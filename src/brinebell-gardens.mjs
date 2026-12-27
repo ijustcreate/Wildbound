@@ -1,5 +1,5 @@
 import {workshop,noise,timber,leaf,copper,stone} from './brinebell-pixel-workshop.mjs';
-import {surveyPoint,brinebellRoadDistance,brinebellSite,brinebellSurface} from './brinebell-layout.mjs';
+import {surveyPoint,brinebellRoadDistance,brinebellSite,brinebellSurface,BRINEBELL_ORCHARD_FENCE} from './brinebell-layout.mjs';
 const flowers=['#d3a4af','#edc3ad','#d8c775','#d5d9ac','#af8cae'];
 function flowerbed(b,x,y,w,seed){
  b.oval(x,y,w/2,5,'#566344');
@@ -43,14 +43,11 @@ export function chimneySmoke(c,h,t){
  for(let i=0;i<6;i++){const phase=(t*.39+i/6)%1,px=x+Math.sin(phase*6+i)*3+phase*20,py=y-phase*42;
   c.save();c.globalAlpha*=.34*(1-phase);b.oval(px,py,3+phase*6,3+phase*4,'#d9d1b4');c.restore();}
 }
-const pasture=[[150,86],[133,74],[109,80],[99,94],[98,119],[111,141],[140,150],[175,153],[191,150]];
 export function harborGardenSubjects(bounds,time){
  const result=[],near=p=>p.x+120>bounds.left&&p.x-120<bounds.right&&p.y+90>bounds.top&&p.y-95<bounds.bottom;
  function add(p,paint){if(near(p))result.push({depth:p.y,brinebellPaint:c=>paint(workshop(c),p)});}
- for(let i=1;i<pasture.length;i++){
-  const a=surveyPoint(...pasture[i-1]),z=surveyPoint(...pasture[i]),n=Math.ceil(Math.hypot(z.x-a.x,z.y-a.y)/31);
-  for(let j=0;j<n;j++){const p={x:a.x+(z.x-a.x)*j/n,y:a.y+(z.y-a.y)*j/n};if(brinebellRoadDistance(p.x,p.y)<26)continue;
-   add(p,b=>{const dx=(z.x-a.x)/n,dy=(z.y-a.y)/n;for(const h of [6,13])b.beam(p.x,p.y-h,p.x+dx,p.y+dy-h,3);b.beam(p.x,p.y,p.x,p.y-19,4);});}
+ for(const f of BRINEBELL_ORCHARD_FENCE)if(!f.open){
+  add(f.a,b=>{for(const h of [6,13])b.beam(f.a.x,f.a.y-h,f.b.x,f.b.y-h,3);b.beam(f.a.x,f.a.y,f.a.x,f.a.y-19,4);});
  }
  const marsh=surveyPoint(992,145);
  for(let i=0;i<38;i++){

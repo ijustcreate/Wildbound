@@ -19,6 +19,7 @@ import {drawTracks} from './environment.mjs';
 import {drawRealmSprite,REALM_COLORS} from './realm-art.mjs';
 import { buildCreationMenu } from './creation-menu.mjs';
 import {drawLobbyBackdrop} from './lobby-backdrop.mjs';
+import {paintAORoomRim} from './ambient-occlusion.mjs';
 import {drawLobbyCeilingWash,drawLobbyCastShadow,drawLobbyActorShadow} from './lobby-lighting.mjs';
 import {LOBBY_CHESS_TABLE,LOBBY_TARGET_LEVER,LOBBY_DESK_BELL,LOBBY_FLOOR} from './lobby-geometry.mjs';
 import {LOBBY_OUTSIDE,LOBBY_ROOM_ART_BOUNDS} from './lobby-room-art.mjs';
@@ -1299,6 +1300,7 @@ export class PlayableLobby {
     c.fillStyle=LOBBY_OUTSIDE;c.fillRect(0,0,w,h);
     c.translate(w/2,h/2);c.scale(view.zoom/2,view.zoom/2);c.translate(-view.x,-view.y);
     this.drawBackdrop(c);
+    paintAORoomRim(c,LOBBY_FLOOR,{depth:16,material:'stone'});
     drawFlooMouseHole(c);
     drawLobbyCeilingWash(c,LOBBY_FLOOR);
     drawTracks(c,this.practice);

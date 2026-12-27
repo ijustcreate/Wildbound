@@ -3,6 +3,9 @@
 import {World, Vec2, Edge, Circle, Polygon, RevoluteJoint} from './vendor/planck-1.5.1.mjs';
 export const PINBALL_FIELD=Object.freeze({w:154,h:204,ballRadius:3.4});
 const P=10, STEP=1/120, R=PINBALL_FIELD.ballRadius;
+// One short coil stroke survives a brief tap. This is the actual revolute
+// drive, not a fake collision kick; fast end-of-travel braking avoids chatter.
+const FLIP_MOTOR_TORQUE=3400, FLIP_BRAKE_ACCEL=410, FLIP_MIN_STROKE=.065;
 const v=(x,y)=>Vec2(x/P,y/P), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const len=(x,y)=>Math.hypot(x,y), pos=b=>({x:b.getPosition().x*P,y:b.getPosition().y*P});
 export const PINBALL_RAILS=Object.freeze([
@@ -50,10 +53,10 @@ export function createPinballPhysics(theme,{onEvent=()=>{}}={}){
  function flipper(x,y,side){
   // Tapered capsule-like paddle, genuine motorized revolute joint.
   const left=side===0,rest=left?.35:Math.PI-.35,up=left?-.62:Math.PI+.62;
-  const body=world.createDynamicBody({position:v(x,y),angle:rest,angularDamping:1.5,gravityScale:0});
-  const f=body.createFixture(Polygon([v(-2,-3),v(1,-4),v(21,-2.1),v(22.5,0),v(21,2.1),v(1,4),v(-2,3)]),{density:3,friction:.13,restitution:.42});f.setUserData({kind:'flipper',i:side,x,y});
-  const j=world.createJoint(RevoluteJoint({enableMotor:true,maxMotorTorque:260,enableLimit:true,lowerAngle:Math.min(0,up-rest)-.012,upperAngle:Math.max(0,up-rest)+.012},staticBody,body,v(x,y)));
-  const o={body,j,x,y,side,rest,up,held:false};flips.push(o);return o;
+  const body=world.createDynamicBody({position:v(x,y),angle:rest,angularDamping:.25,gravityScale:0});
+  const f=body.createFixture(Polygon([v(-2,-3),v(1,-4),v(21,-2.1),v(22.5,0),v(21,2.1),v(1,4),v(-2,3)]),{density:3,friction:.10,restitution:.54});f.setUserData({kind:'flipper',i:side,x,y});
+  const j=world.createJoint(RevoluteJoint({enableMotor:true,maxMotorTorque:FLIP_MOTOR_TORQUE,enableLimit:true,lowerAngle:Math.min(0,up-rest)-.012,upperAngle:Math.max(0,up-rest)+.012},staticBody,body,v(x,y)));
+  const o={body,j,x,y,side,rest,up,held:false,inputHeld:false,pulseUntil:0};flips.push(o);return o;
  }
  flipper(42,183,0);flipper(102,183,1);
  function addBall(x=143,y=184,vx=0,vy=0,waiting=false){
@@ -84,7 +87,13 @@ export function createPinballPhysics(theme,{onEvent=()=>{}}={}){
   else if(e.kind==='wall'||e.kind==='post'||e.kind==='rampRail'){const vel=b.body.getLinearVelocity();if(len(vel.x,vel.y)>8)safeEvent({type:'wall',x:p.x,y:p.y,time})}
  }
  function removeBall(b){const at=pos(b.body);world.destroyBody(b.body);balls=balls.filter(x=>x!==b);for(const k of cooldown.keys())if(k.startsWith(b.id+':'))cooldown.delete(k);safeEvent({type:'drain',x:at.x,y:204,time});}
- function setFlip(f,held){const desired=held?f.up:f.rest,error=desired-f.body.getAngle();f.j.setMotorSpeed(clamp(error*40,-28,28));if(held&&!f.held)safeEvent({type:'flipper',x:f.x,y:f.y,time});f.held=held;}
+ function setFlip(f,inputHeld){
+  if(inputHeld&&!f.inputHeld){f.pulseUntil=time+FLIP_MIN_STROKE;safeEvent({type:'flipper',x:f.x,y:f.y,time});}
+  f.inputHeld=inputHeld;
+  const held=inputHeld||time<f.pulseUntil,desired=held?f.up:f.rest,error=desired-f.body.getAngle();
+  const max=held?34:28,speed=Math.min(max,Math.abs(error)*(held?85:65),Math.sqrt(2*FLIP_BRAKE_ACCEL*Math.abs(error)));
+  f.j.setMotorSpeed(Math.sign(error)*speed);f.held=held;
+ }
  function step({left=false,right=false,nudge=0}={}){
   time+=STEP;flash=Math.max(0,flash-STEP);
   flips.forEach((f,i)=>setFlip(f,i===0?left:right));

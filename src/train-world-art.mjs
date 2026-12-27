@@ -7,6 +7,7 @@ import {trainBellAngle} from './train-journey.mjs';
 import {railwayRaster,railwayRasterReady,driverControlLines} from './railway-raster-health.mjs';
 import {eventTestBoardInScene} from './event-test-scene.mjs';
 import {activeRodStrike,drawLightningRodStrike} from './homestead-lightning-rod.mjs';
+import {paintSceneryAO,paintActorAO,aoMaterial,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {drawHockeyRinkGround,drawHockeyAim,hockeyDrawables,drawHockeyNet,drawHockeyPuck} from './hockey-rink.mjs';
 import {forestNightActive,forestNightField,prepareForestNightWisps} from './night-forest-atmosphere.mjs';
 import {carProject as projectRvBed} from './car-projection.mjs';
@@ -728,7 +729,7 @@ function drawRailPlayerContact(ctx,d,actor,size,renderer,g,shadows=true){
  const wet=actor.swimming||(!onCourt(g?.trainTest)&&!actor.trainRide&&!actor.trainDeck&&!actor.pirateRide&&railwayTravelSurface(d,actor.x,actor.y+(actor.characterSurfaceLift||0))==='water');
  const waterPaths=renderer?.waterShadowPaths;
  if(wet&&(!renderer||!waterPaths))return;
- const contact=actorContact(null,actor,size,true,0);
+ const contact=actorContact(null,actor,size,true,0);contact.material=aoMaterial(d.activeRoom?'stone':actor._biome||(d.wildLands&&g?wildLandsGround(d,actor.x,actor.y):'forest'));
  if(waterPaths&&!actor.trainRide&&!actor.trainDeck&&!actor.pirateRide){contact.waterShadow=wet;contact.projectShadow=shadowWaterContact(waterPaths,actor.x,actor.y,g?.time,size);}
  if(d.activeRoom===DEN&&renderer?.dynamicShadows)contact.overhead=true;
  if(renderer&&!groundLight(actor)){
@@ -1220,7 +1221,7 @@ function drawTrainScene(renderer,g,dt){
  drawOverlookGarden(ctx,overlook,visible,detailZoom>=.28,d.wildLands&&!d.activeRoom?d:null);
  if(overlook)drawOverlookClippings(ctx,g.effects,visible);
  timing?.switchTo(null);
- mark('terrain');if(showRailway){if(detailZoom<.3)drawDistantStations(ctx,t,g,renderer,visible);else drawStationGround(ctx,d,t.time,bounds);}
+ mark('terrain');if(showRailway){if(detailZoom<.3)drawDistantStations(ctx,t,g,renderer,visible);else drawStationGround(ctx,d,t.time,bounds,editView?.shadows!==false);}
  if(showRailway&&detailZoom>=.4)drawPlatformGrass(ctx,t,bounds);
  if(showRailway)drawStationLights(ctx,d,t.time,dark,'ground');
  const pets=hunterPets(g),cutawayRiders=trainCutawaysForView(renderer,t,party,pets,railGroups);
@@ -1314,6 +1315,10 @@ function drawTrainScene(renderer,g,dt){
   drawOutdoorSunShadows(ctx,g,castProps,casters,{strength:playerLighting.sun,bounds,view:renderer,moonlight:true,treesOnly:!renderer.dynamicShadows,
    underCover:a=>railwayTravelSurface(d,a.x,a.y)==='water',waterPaths:renderer.waterShadowPaths});
   timing?.switchTo(null);
+ }
+ if(ambientOcclusionStrength()&&canopyShadows&&!t.wildLandsOverview&&!starting){
+  paintSceneryAO(ctx,renderer,forest,{bounds,baseFor:propBase,visible,cacheKey:'rail:'+String(d.activeRoom||'world')+':'+String(t.activeTwilightReality||''),reduced:siegeView,
+   materialFor:(p,b)=>{const surface=railwayTravelSurface(d,b.x,b.y);return surface==='water'||surface==='shallow'?'water':aoMaterial(d.activeRoom?'stone':p._biome||(d.wildLands?wildLandsGround(d,b.x,b.y):'forest'));}});
  }
  if(editView?.shadows!==false&&playerLighting)renderer.worldLights.drawGround(ctx,playerLighting);
  drawCemeteryMist(ctx,cemeteryMist);
@@ -1822,6 +1827,7 @@ if(d.activeRoom==='shadow'){
    else if(!wetPet&&editView?.shadows!==false&&enemy.hp!==0&&!(enemy.kind==='squirrel'&&enemy.squirrelTree&&enemy.groundHeight>0)){
     if(renderer.dynamicShadows&&(enemy.kind==='forest_fox'||enemy.hunterPet||den&&enemy.denSpider))drawRailPlayerContact(pen,d,enemy,size,renderer,g);
     else if(!(enemy.hunterPet&&enemy.owlVariant)&&(!renderer.dynamicShadows||!outdoorSunShadows||groundLight(enemy)))drawRailPlayerContact(pen,d,enemy,size);
+    else if(!groundLight(enemy)&&!['water','shallow'].includes(railwayTravelSurface(d,enemy.x,enemy.y)))paintActorAO(pen,enemy,size,actorContact(null,enemy,size,true,0),aoMaterial(enemy._biome));
    }
    drawActorGameplayFx(pen,g,enemy,size,'back');
    if(enemy.hunterPet&&(enemy.owlVariant||enemy.kind==='scooby_doo'&&enemy.swimming))

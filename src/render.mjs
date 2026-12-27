@@ -1,3 +1,4 @@
+import {paintSceneryAO,aoMaterial,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {lootScavengerSubjects,lootScavengerPresentation} from './loot-scavengers.mjs';
 import {drawLootScavengerRat,drawLootScavengerHoles,drawScavengerLootTwinkle} from './loot-scavenger-art.mjs';
 import {drawGroundGold,goldGroundRadius} from './ground-gold-art.mjs';
@@ -155,7 +156,7 @@ import {drawExpansion,drawTreeWeb} from './expansion.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
 import {overlookMazeFor,overlookPartBroken} from './overlook-maze.mjs';
 import {drawOverlookGarden,overlookSubjects,drawOverlookSubject,drawOverlookClippings} from './overlook-maze-art.mjs';
-import { waterAt, isShallow, drawTracks, drawProp } from "./environment.mjs";
+import { waterAt, isShallow, drawTracks, drawProp, propBase } from "./environment.mjs";
 import {boardWaterShadowPaths,shadowWaterContact} from './water-shadow-composite.mjs';
 import {playgroundActors,drawPlayground} from './playground-art.mjs';
 import {drawBansheeSteps} from './banshee-steps.mjs';
@@ -828,6 +829,10 @@ export class Renderer {
         }
       }
     }
+    if(ambientOcclusionStrength()&&game.liveEditView?.shadows!==false&&this.lod<2){
+      const bounds={left:this.camera.x-w/(2*this.camera.zoom),right:this.camera.x+w/(2*this.camera.zoom),top:this.camera.y-h/(2*this.camera.zoom),bottom:this.camera.y+h/(2*this.camera.zoom)};
+      paintSceneryAO(ctx,this,this.decor,{bounds,baseFor:propBase,visible:(p,m)=>this.visible(p,w,h,m),materialFor:(p,b)=>waterAt(game,b.x,b.y)==='water'?'water':aoMaterial(game.generatedEnvironment),reduced:reduceFx,cacheKey:cacheWorld});
+    }
     if(dynamicShadows&&game.phase==='play')this.worldLights.drawGround(ctx,this.animator.lighting,(s,radius)=>this.visible(s,w,h,radius));
     drawExpansion(ctx,game,(p,margin=64)=>this.visible(p,w,h,margin),{structuresOnly:true,lightPaint:dynamicShadows?(c,f,paint)=>this.worldLights.drawStructure(c,f,paint,this.animator.lighting):null});
     drawTemple(ctx,game,this.animator,{lightPaint:dynamicShadows?(c,f,paint)=>this.worldLights.drawStructure(c,f,paint,this.animator.lighting):null});
@@ -1040,7 +1045,7 @@ export class Renderer {
       if(game.liveEditView?.shadows!==false&&(a.isMerchant||a.isVillager||a.isQuestNpc||a.hunterPet===true&&!a.controlledBy&&!['water','shallow'].includes(waterAt(game,a.x,a.y)))){
         const npc=a.isMerchant?game.merchant:a;
         if(npc.hunterPet&&dynamicShadows)this.animator.drawPlayerShadow(ctx,npc,game.time,npc.kind==='bat'?34:43,actorContact(game,npc,43,true),runtimeSun(game).azimuth);
-        else if(!npc.swimming&&!npc.carriedBy)paintActorContact(ctx,actorContact(game,npc,43,true),groundLight(npc));
+        else if(!npc.swimming&&!npc.carriedBy)paintActorContact(ctx,{...actorContact(game,npc,43,true),material:aoMaterial(game.generatedEnvironment)},groundLight(npc));
       }
       if(a.isMerchant){drawMerchant(ctx,game,this.animator);continue;}
       if(a.isVillagerCampfire){drawVillagerCampfire(ctx,game,game.villageCampState.fire);continue;}
@@ -1085,7 +1090,7 @@ export class Renderer {
       ctx.globalAlpha *= player || a.isGhostActor ? (a.isGhostActor&&!a.crownSkeleton ? .78 : 1) : enemySightOpacity(game,a,rules.visionRadius)*Math.min(enemyVisibility(game, a), nightEnemyOpacity(game, a));
       if(a.isGhostActor&&!a.crownSkeleton)ctx.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';
       const rigged=player||!!rigSubject(a.kind)||!!(a.sprite&&rigSubject(a.sprite))||WILD_FAUNA_KINDS.includes(a.kind);
-      const contact=actorContact(game,a,size,rigged);
+      const contact=actorContact(game,a,size,rigged);contact.material=aoMaterial(game.generatedEnvironment);
       const floating=waterAt(game,a.x,a.y)==='water'&&!a.holidayReindeer&&!reindeerFrostAt(game,a.x,a.y)&&!(a.jumpHeight>0)&&!(a.groundHeight>0);
       const snowShadow=snowShadowFactor(game,a.x,a.y);
       if(a.kind==='elephant'&&!floating){

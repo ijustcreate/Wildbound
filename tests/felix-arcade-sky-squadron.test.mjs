@@ -26,7 +26,7 @@ test('bomb visibly descends, lands against island structure; regular shots leave
  const g=createSkySquadronGame({seed:45});g.start();step(g,2);let d=g.exportSave();
  const building=d.targets.find(t=>['fort','turret','hangar'].includes(t.type)&&t.y>32&&t.y<155);
  assert.ok(building);d.player.x=building.x;d.player.y=building.y+30;d.player.inv=2;d.shots=[{x:building.x,y:building.y+4,vx:0,vy:-230,t:1}];assert.ok(g.importSave(d));g.setPaused(false);step(g,3);assert.equal(g.inspect().targets.find(t=>t.id===building.id).hp,building.hp);
- d=g.exportSave();const b=d.targets.find(t=>t.id===building.id);d.player.x=b.x;d.player.y=b.y-19;d.player.vx=d.player.vy=0;d.player.inv=2;assert.ok(g.importSave(d));g.setPaused(false);
+ d=g.exportSave();const b=d.targets.find(t=>t.id===building.id);d.player.x=b.x;d.player.y=b.y+34.3;d.player.vx=d.player.vy=0;d.player.inv=2;assert.ok(g.importSave(d));g.setPaused(false);
  step(g,3,{secondary:true});const flight=g.inspect().bombs[0];assert.ok(flight&&flight.elapsed>0&&flight.elapsed<.1);step(g,37);
  assert.equal(g.inspect().targets.some(t=>t.id===building.id),false);assert.equal(g.getState().groundKills,1);
  d=g.exportSave();const boat=d.targets.find(t=>['patrol','gunboat'].includes(t.type)&&t.y>28&&t.y<176);assert.ok(boat);d.player.x=boat.x;d.player.y=boat.y+18;d.player.inv=3;d.shots=Array.from({length:boat.hp},()=>({x:boat.x,y:boat.y+4,vx:0,vy:-230,t:1}));assert.ok(g.importSave(d));g.setPaused(false);step(g,4);assert.ok(!g.inspect().targets.some(t=>t.id===boat.id));assert.ok(g.getState().groundKills>=2);

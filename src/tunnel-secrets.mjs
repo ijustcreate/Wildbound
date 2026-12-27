@@ -35,7 +35,7 @@ export function useStation(g,p,station,say){
   if(s.claimed)say(g,p,'“Keep one for the climb home.” — The last tunnel keeper');
   else if(count(s)<4){
    const missing=['bridge bell','pool lilies','library globe','ore cart'].filter((_,i)=>!s[echoes[i]]);
-   say(g,p,'The lock needs '+missing.join(', ')+'. Follow the gold paws north for the chamber.');
+   say(g,p,'The lock needs '+missing.join(', ')+'. The paw chamber lies north of the fork.');
   }else if(give(p.inventory,SCOOBY_SNACK,5)){
    s.claimed=true;g.uiRevision=(g.uiRevision||0)+1;
    say(g,p,'Four little clicks. Inside the keeper’s lunch tin you find 5 Scooby Snacks!');

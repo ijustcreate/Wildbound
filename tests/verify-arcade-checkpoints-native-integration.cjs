@@ -10,9 +10,14 @@ app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:1280,
  for(const id of games){
   const prefix=width+' '+id,key=['ironwood-siege','midnight-hunt','underhold'].includes(id)?'AAA':null;
   try{
-   check(prefix+' opens',await js(`qa.open('${id}')`));check(prefix+' title',await js("qa.mode()==='title'"));
+   check(prefix+' opens',await js(`qa.open('${id}')`));check(prefix+' initial mode',await js(`qa.mode()==='${id==='prize-claw'?'playing':'title'}'`));
    const fit=await js(`(()=>{const e=qa.dialog(),c=e.querySelector('canvas').getBoundingClientRect(),shell=e.querySelector('.cab-shell').getBoundingClientRect(),footer=e.querySelector('.cab-footer').getBoundingClientRect(),deck=e.querySelector('.cab-control-deck').getBoundingClientRect();return {aspect:c.width/c.height,footer:footer.bottom<=shell.bottom+1,deck:deck.bottom<=shell.bottom+1,w:shell.width,h:shell.height}})()`);
    check(prefix+' cabinet fits',Math.abs(fit.aspect-16/9)<.04&&fit.footer&&fit.deck&&fit.w<=width+1&&fit.h<=height+1,fit);
+   if(id==='prize-claw'){
+    check(prefix+' no splash',await js("qa.dialog().querySelector('.cab-screen-menu').hidden&&!qa.dialog().querySelector('.cab-front-choice')"));
+    await js("qa.click('.cab-coin');qa.advance(2)");check(prefix+' pauses',await js("qa.mode()==='paused'"));
+    check(prefix+' direct reopen free',await js("(()=>{const gold=qa.hero.coins;qa.close();const open=qa.open('prize-claw');return open&&qa.mode()==='playing'&&qa.hero.coins===gold&&qa.save('prize-claw')?.kind==='prize-claw'})()"));await js('qa.close()');continue;
+   }
    await js(`(()=>{if(qa.dialog().querySelector('.cab-profile-use'))qa.click('.cab-profile-use');const newGame=[...qa.dialog().querySelectorAll('.cab-start-choice')].find(b=>b.textContent==='New Game');if(newGame){newGame.click();qa.advance()}else qa.click('.cab-start');if('${id}'==='wildbound-rally'){for(let i=0;i<2&&qa.mode()==='title';i++)qa.click('.cab-start');}else if(qa.mode()==='title'&&qa.dialog().dataset.heroChoosing==='true')qa.click('.cab-start');qa.advance(160);if(qa.mode()==='upgrade'){qa.click('.cab-choice');qa.advance(4)}})()`);
    check(prefix+' plays',await js("qa.mode()==='playing'"),await js('qa.mode()'));
    await js("qa.click('.cab-coin');qa.advance(2)");check(prefix+' pauses',await js("qa.mode()==='paused'"),await js('qa.mode()'));

@@ -54,6 +54,7 @@ import {drawWizardCardPortrait,wizardCardCollectionPopup} from './wizard-card-ui
 import {wizardCardCount} from './wizard-card-collection.mjs';
 import {WIZARD_CARDS} from './wizard-album.mjs';
 import {quidditchRecord,QUIDDITCH_CUP_TIERS,earnedQuidditchCups} from './quidditch-records.mjs';
+import {paintActorAO,paintAmbientContact,paintAORoomRim} from './ambient-occlusion.mjs';
 import {drawStorageBackdrop,drawStorageChest,drawStorageLight,drawStorageDust} from './storage-art.mjs';
 import {storageVisualActor,nearbyStorageChest} from './storage-room.mjs';
 import {storageRoomLoot} from './room-loot-data.mjs';
@@ -1528,6 +1529,7 @@ export class HeroUI {
     if(d?.temple){drawTempleRoom(c,g,p,animator);drawRoomSpellEffects(c,g,p.room);drawWetDrips(c,g,p.room);return;}
     c.imageSmoothingEnabled = false;
     drawStorageBackdrop(c);
+    if(g.liveEditView?.shadows!==false)paintAORoomRim(c,{left:21,top:73,right:299,bottom:219},{depth:8,material:'stone'});
     drawRoomSpellEffects(c,g,p.room);
     const roomTime=g.phase==='lobby'?performance.now()/1000:g.time,owner=g.players.find(q=>q.id===d.owner),online=robotOnline(owner);
     drawBansheeSteps(c,g,{room:p.room,time:roomTime,spacing:10});drawDeathSteps(c,g,{room:p.room,time:roomTime,spacing:10});
@@ -1547,6 +1549,7 @@ export class HeroUI {
     );
     storageChestPoints().forEach(({x,y}, i) => {
       const active=g.players.some(q=>q.room===d.id&&q.ui?.storage===i),near=Math.hypot(x-p.roomX,y-p.roomY)<=50;
+      if(g.liveEditView?.shadows!==false)paintAmbientContact(c,{x,y,rx:24,ry:9,material:'stone',box:true});
       drawStorageChest(c,x,y,i,active,near);c.fillStyle=near?'#edcd83':'#d4bd80';
       c.font = "8px monospace";
       c.textAlign = "center";
@@ -1600,6 +1603,7 @@ export class HeroUI {
       .filter((q) => q.room === d.id)
       .sort((a, b) => a.roomY - b.roomY)) {
       if(q.roomY>=OUTFIT_BENCH.y)paintKeeper();
+      if(g.liveEditView?.shadows!==false)paintActorAO(c,{...q,x:q.roomX,y:q.roomY,jumpHeight:q.roomJumpHeight},43,{},'stone');
       c.fillStyle = "#091c1680";
       c.beginPath();
       c.ellipse(q.roomX, q.roomY + 1, 43 * 0.31, 9, 0, 0, Math.PI * 2);

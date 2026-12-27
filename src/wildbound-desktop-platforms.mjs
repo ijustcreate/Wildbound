@@ -1,10 +1,24 @@
 import { nearestDesktopPoint } from './wildbound-desktop-traversal.mjs';
 
 export const DESKTOP_WINDOW_STEP = 14;
-// The previous desktop floor scale was .5. The requested doubled minimum
-// is the character's normal size; jump motion changes elevation, not size.
-export const DESKTOP_EXPLORER_MIN_SCALE=1;
-export function desktopExplorerScale(_state) { return DESKTOP_EXPLORER_MIN_SCALE; }
+// Entry reduces the projected surface sprite to desktop perspective, not
+// to the former tiny half-height explorer. Ordinary desktop jumps retain
+// that landed size, changing elevation only.
+export const DESKTOP_EXPLORER_MIN_SCALE=.72;
+export const DESKTOP_ENTRY_FALL_SECONDS=.54;
+export function desktopExplorerScale(state) {
+  const t=Math.max(0,Math.min(1,(state.fallTime??DESKTOP_ENTRY_FALL_SECONDS)/DESKTOP_ENTRY_FALL_SECONDS));
+  const eased=t*t*(3-2*t);
+  return 1-(1-DESKTOP_EXPLORER_MIN_SCALE)*eased;
+}
+export function advanceDesktopEntryFall(state,dt,distance=26){
+  if(state.fallTime==null)return 0;
+  const previous=state.fallTime;
+  const elapsed=previous+Math.max(0,dt);
+  state.fallTime=Math.min(DESKTOP_ENTRY_FALL_SECONDS,elapsed);
+  if(elapsed>=DESKTOP_ENTRY_FALL_SECONDS)state.entryLandingAge=(state.entryLandingAge||0)+Math.max(0,elapsed-DESKTOP_ENTRY_FALL_SECONDS);
+  return distance*(state.fallTime**2-previous**2)/DESKTOP_ENTRY_FALL_SECONDS**2;
+}
 // Animator draws its own lift; cancel that translation inside the reusable
 // local stamp, then the overlay applies exactly one desktop-coordinate lift.
 export const desktopStampVisualY=(anchorY,jumpHeight=0)=>anchorY+Math.max(0,jumpHeight||0);

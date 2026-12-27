@@ -14,3 +14,16 @@ test('cabinet yield never spends coins and chair remains available to actual exp
 test('both remains invoke native branching dialogue and all three lore lines are reachable',()=>{const {g,p,a}=setup();for(const rem of FELIX_ARCADE_REMAINS){Object.assign(p,{x:rem.x,y:rem.y});p.ui=null;assert.equal(felixArcadePrompt(g,p),'INSPECT REMAINS');assert.equal(interactFelixArcade(g,p),true);assert.match(npcDialogueView(g,p).text,/But that was a long time ago/);npcDialogueAction(g,p,'felix:time');assert.match(npcDialogueView(g,p).text,/Time doesn’t work the same in here/);npcDialogueAction(g,p,'felix:construct');assert.match(npcDialogueView(g,p).text,/Every thing is a construct/);npcDialogueAction(g,p,'close');assert.equal(p.ui,null);}assert.equal(g.players.length,1);});
 test('remains inspect points and game route leave the real hearth and gallery doorway open',()=>{const {g,p,a}=setup();for(const pt of [{x:68,y:70},{x:520,y:104},{x:540,y:104}])assert.equal(felixArcadeBlocked(pt.x,pt.y,7),false);assert.equal(FELIX_ARCADE_REMAINS.length,2);assert.ok(FELIX_ARCADE_REMAINS.every(o=>o.x>450&&o.y>220));assert.ok(!g.players.includes(a));});
 test('Felix will not hijack dialogue from a second controller, and neither resident nor conversation becomes a player',()=>{const {g,p,a}=setup();const rem=FELIX_ARCADE_REMAINS[0];Object.assign(p,{x:rem.x,y:rem.y});interactFelixArcade(g,p);const ui=p.ui;p.device='pad:2';npcDialogueAction(g,p,'close');assert.equal(p.ui,ui);p.device='keyboard';npcDialogueAction(g,p,'close');assert.equal(p.ui,null);assert.equal(g.players.length,1);assert.notEqual(p.id,a.id);});
+
+test('every canonical cabinet approach wins over nearby remains but inspecting either skeleton still works',async()=>{
+ const {FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,nearestArcadeCabinet}=await import('../src/felix-arcade-layout.mjs');
+ const {nearArcadeFelixRemains}=await import('../src/felix-arcade-resident.mjs');
+ const {g,p}=setup();
+ for(const cab of [...FELIX_ARCADE_CABINETS,...FELIX_ARCADE_FURNITURE.filter(c=>['cocktail','pinball'].includes(c.kind))]){
+  Object.assign(p,arcadeCabinetAccess(cab));p.ui=null;
+  assert.ok(nearestArcadeCabinet(p),cab.id);
+  assert.equal(nearArcadeFelixRemains(p),undefined,cab.id);
+  assert.notEqual(felixArcadePrompt(g,p),'INSPECT REMAINS',cab.id);
+ }
+ for(const rem of FELIX_ARCADE_REMAINS){Object.assign(p,rem);p.ui=null;assert.equal(nearArcadeFelixRemains(p),rem);assert.equal(felixArcadePrompt(g,p),'INSPECT REMAINS');}
+});

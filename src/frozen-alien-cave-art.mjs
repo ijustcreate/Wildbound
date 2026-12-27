@@ -1,3 +1,4 @@
+import {paintActorAO,paintAmbientContact} from './ambient-occlusion.mjs';
 import {ALIEN_CAVE_BOUNDS as B,ALIEN_CAVE_ENTRY,ALIEN_CAVE_POOL as P,ALIEN_CAVE_RETURN,ALIEN_CAVE_ALIEN,ALIEN_CAVE_CHEST,ALIEN_CAVE_THAW_SECONDS,alienCaveFloorDepth,alienCavePoolDepth,alienCaveState,alienCaveNPC,alienCaveChestOpen} from './frozen-alien-cave.mjs';
 import {drawIceChest} from './ice-chest-art.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
@@ -88,6 +89,7 @@ export function drawAlienExteriorPassage(c,g,party,owners){
 }
 export function drawAlienCaveScene(r,g,w,h,bounds,party,promptFor){
  const c=r.ctx,s=alienCaveState(g);drawAlienCaveGround(c,g);
+ if(g.liveEditView?.shadows!==false)paintAmbientContact(c,{x:ALIEN_CAVE_CHEST.x,y:ALIEN_CAVE_CHEST.y,rx:24,ry:8,material:'snow',box:true});
  r.drawWorldLoot(g,w,h);
  const owner=party.find(p=>r.cameraOwnerIds?.includes(p.id))||party[0];
  const subjects=[
@@ -99,7 +101,7 @@ export function drawAlienCaveScene(r,g,w,h,bounds,party,promptFor){
  }},
  ...party.filter(p=>p.hp>0).map(p=>({depth:p.y,draw:()=>{
   if(p.swimming)drawSwimmer(c,p,g.time,a=>r.animator.draw(c,a,g.time,PLAYER_RENDER_SIZE));
-  else{c.save();c.fillStyle='#24394850';c.beginPath();c.ellipse(p.x,p.y+2,10,3,0,0,Math.PI*2);c.fill();c.restore();r.animator.draw(c,p,g.time,PLAYER_RENDER_SIZE);}
+  else{if(g.liveEditView?.shadows!==false)paintActorAO(c,p,PLAYER_RENDER_SIZE,{},'snow');c.save();c.fillStyle='#24394850';c.beginPath();c.ellipse(p.x,p.y+2,10,3,0,0,Math.PI*2);c.fill();c.restore();r.animator.draw(c,p,g.time,PLAYER_RENDER_SIZE);}
   drawBreath(c,p);
  }}))
  ].sort((a,b)=>a.depth-b.depth);

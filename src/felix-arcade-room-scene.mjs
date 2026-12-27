@@ -1,7 +1,8 @@
+import {paintActorAO,paintAmbientContact,paintAOSeam,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {arcadeFelixRenderActor,arcadeFelixResident,FELIX_ARCADE_REMAINS} from './felix-arcade-resident.mjs';
 import {drawArcadeFelixRemains} from './felix-arcade-resident-art.mjs';
 import {worldMouth} from './dialogue-mouth.mjs';
-import {FELIX_ARCADE_NAME,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,nearArcadeSkeeBall} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_NAME,FELIX_ARCADE_FLOOR,FELIX_ARCADE_DOORWAY,FELIX_ARCADE_ANNEX,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,nearArcadeSkeeBall} from './felix-arcade-layout.mjs';
 import {drawArcadeAttract,drawArcadeAmbient,drawArcadeGround,drawArcadeContactShadows,drawArcadeCabinet,drawArcadeCabinetMarquee,drawArcadeFurniture,drawArcadeHearth} from './felix-arcade-room-art.mjs';
 import {arcadeSkeeBallView,arcadeSkeeBallActor} from './felix-arcade-skeeball.mjs';
 import {activeArcadeSeat,arcadeSeatPose} from './felix-arcade-seating.mjs';
@@ -25,7 +26,20 @@ function readBoardRows(){
 export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
  const c=renderer.ctx,t=g.trainTest;
  const time=t?.time||0;
- drawArcadeGround(c);drawArcadeContactShadows(c);renderer.drawWorldLoot(g,w,h);
+ drawArcadeGround(c);
+ if(ambientOcclusionStrength()&&g.liveEditView?.shadows!==false){
+  const f=FELIX_ARCADE_FLOOR,a=FELIX_ARCADE_ANNEX,d=FELIX_ARCADE_DOORWAY,opts={depth:8,material:'interior'};
+  c.save();c.beginPath();for(const r of [f,d,a])c.rect(r.left,r.top,r.right-r.left,r.bottom-r.top);c.clip();
+  for(const r of [f,a]){paintAOSeam(c,r.left,r.top,r.right-r.left,'top',opts);paintAOSeam(c,r.left,r.bottom,r.right-r.left,'bottom',opts);}
+  paintAOSeam(c,f.left,f.top,f.bottom-f.top,'left',opts);paintAOSeam(c,a.right,a.top,a.bottom-a.top,'right',opts);
+  for(const [r,side,x] of [[f,'right',f.right],[a,'left',a.left]]){
+   paintAOSeam(c,x,r.top,d.top-r.top,side,opts);paintAOSeam(c,x,d.bottom,r.bottom-d.bottom,side,opts);
+  }
+  for(const cab of FELIX_ARCADE_CABINETS){const p=arcadeCabinetFootprint(cab);paintAmbientContact(c,{x:cab.x,y:cab.y,rx:p.hx+6,ry:p.hy+5,box:true,material:'interior'});}
+  for(const f of FELIX_ARCADE_FURNITURE)if(f.kind!=='leaderboard')paintAmbientContact(c,{x:f.x,y:f.y,rx:f.hx+5,ry:f.hy+5,box:true,material:'interior'});
+  c.restore();
+ }
+ drawArcadeContactShadows(c);renderer.drawWorldLoot(g,w,h);
  const owners=Array.from(renderer.cameraOwnerIds||[]);
  const nearby=new Set(party.filter(p=>!owners?.length||owners.includes(p.id)).map(p=>nearArcadeAirHockey(p)?'air-hockey':nearArcadeSkeeBall(p)?'skee-ball':nearestArcadeCabinet(p)?.id).filter(Boolean));
  const entries=[
@@ -37,7 +51,7 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
  ];
  for(const o of FELIX_ARCADE_REMAINS)entries.push({depth:o.y,paint:()=>drawArcadeFelixRemains(c,o)});
  const felix=arcadeFelixRenderActor(g,PLAYER_RENDER_SIZE),resident=arcadeFelixResident(g);
- if(felix)entries.push({depth:resident.phase==='sleeping'?191.1:felix.y,paint:()=>{renderer.animator.draw(c,{...felix,speechMouth:worldMouth(party,resident)},g.time,PLAYER_RENDER_SIZE);if(resident.phase==='sleeping'){c.save();c.fillStyle='#ddd0f6';c.font='bold 8px monospace';c.fillText('z',felix.x+5,felix.y-31-Math.sin(time*2)*2);c.restore();}}});
+ if(felix)entries.push({depth:resident.phase==='sleeping'?191.1:felix.y,paint:()=>{if(resident.phase!=='sleeping'&&g.liveEditView?.shadows!==false)paintActorAO(c,felix,PLAYER_RENDER_SIZE,{},'interior');renderer.animator.draw(c,{...felix,speechMouth:worldMouth(party,resident)},g.time,PLAYER_RENDER_SIZE);if(resident.phase==='sleeping'){c.save();c.fillStyle='#ddd0f6';c.font='bold 8px monospace';c.fillText('z',felix.x+5,felix.y-31-Math.sin(time*2)*2);c.restore();}}});
  const seen=new Set();
  const actors=party.filter(p=>!p.room&&p.hp>0);
  for(const owner of actors){
@@ -47,12 +61,13 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
    const transition=tickFlooCompanion(g,owner,pet),drawActor=transition?.actor||pet;
    entries.push({depth:drawActor.y,paint:()=>{
     const size=creatureRenderSize(pet.kind);
+    if(g.liveEditView?.shadows!==false)paintActorAO(c,drawActor,size,{},'interior');
     drawActorGameplayFx(c,g,drawActor,size,'back');renderer.animator.draw(c,drawActor,g.time,size);drawActorGameplayFx(c,g,drawActor,size,'front');
    }});
   }
  }
  for(const p of actors){const seat=activeArcadeSeat(g,p),actor=seat?arcadeSeatPose(p,PLAYER_RENDER_SIZE):arcadeSkeeBallActor(g,p);entries.push({depth:seat?seat.y+seat.hy+.1:p.y,paint:()=>{
-  if(!seat){c.save();c.fillStyle='rgba(15,16,27,.39)';c.beginPath();c.ellipse(p.x,p.y+2,9.5,3,0,0,Math.PI*2);c.fill();c.restore();}
+  if(!seat){if(g.liveEditView?.shadows!==false)paintActorAO(c,p,PLAYER_RENDER_SIZE,{},'interior');c.save();c.fillStyle='rgba(15,16,27,.39)';c.beginPath();c.ellipse(p.x,p.y+2,9.5,3,0,0,Math.PI*2);c.fill();c.restore();}
   // Animator.draw applies native jump/ground lift itself. Pass the original
   // ground anchor and native pose to avoid a second vertical displacement.
   drawActorGameplayFx(c,g,actor,PLAYER_RENDER_SIZE,'back');

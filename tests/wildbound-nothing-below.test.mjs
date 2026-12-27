@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Game } from '../src/core.mjs';
 import { enterWildLands } from '../src/wild-lands.mjs';
 import { saveSession, restoreSession } from '../src/session.mjs';
+import {desktopExplorerScale,DESKTOP_EXPLORER_MIN_SCALE} from '../src/wildbound-desktop-platforms.mjs';
 import { belowWalkablePane, tickBelowNothing } from '../src/wildbound-nothing-below.mjs';
 import { NOTHING_PORTAL, NOTHING_SHORE, NOTHING_EMPRESS_ARRIVAL, nothingHoleAt } from '../src/wildbound-nothing-layout.mjs';
 import { EMPRESS_PEARL } from '../src/wildbound-desktop-items.mjs';
@@ -27,7 +28,9 @@ test('a browser jump can miss the islet, move below, and open real inventory wit
   }
   const lower = jumpFromBank();
   const first = {x:lower.x, y:lower.y};
+  assert.equal(desktopExplorerScale(lower),1);
   for (let i = 0; i < 42; i++) step({x:1});
+  assert.equal(desktopExplorerScale(lower),DESKTOP_EXPLORER_MIN_SCALE);
   assert.ok(lower.x > first.x + 24 && lower.y > first.y + 8);
   const reopened = restoreSession(JSON.parse(JSON.stringify(saveSession(game)))).players[0];
   assert.equal(reopened.nothingDesktop, undefined);

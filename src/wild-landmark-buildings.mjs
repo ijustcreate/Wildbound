@@ -7,6 +7,7 @@ import {rainwheelSite} from './rainwheel-site.mjs';
 import {brinebellBuildings} from './brinebell-layout.mjs';
 import {drawBrinebellFixture} from './brinebell-fixture-art.mjs';
 import {drawSurfaceTempleGround,drawTempleFitting,fittingHeight} from './rainwheel-terrain-art.mjs';
+import {paintHouseAO} from './ambient-occlusion.mjs';
 import {drawHouseFloor,drawHouseWall,drawHouseDoor,drawHouseFenceBand,houseFenceBands,isVerticalHouseFence} from './house-architecture-art.mjs';
 import {houseDoorProgress} from './house-door-motion.mjs';
 import {drawHouseInteriorWalls} from './house-interior-art.mjs';
@@ -98,6 +99,7 @@ export function drawWildBuildingGround(c,d,bounds=null,g=null){
   for(const rug of h.furniture||[])if(!h.temple&&rug.kind==='rug'&&!rug.destroyed&&assetVisible(rug)){
    drawBreakable(c,g||{},rug,(pen,asset)=>drawFurniture(pen,asset,g||{}),'wild-floor-rug:'+(rug.rugPattern||0));
   }
+  if(!h.temple&&g?.liveEditView?.shadows!==false)paintHouseAO(c,h,{bounds,material:h.brinebell?'wood':'stone'});
   if(h.id==='homestead')drawRoofFragments(c,{house:h,time:g?.time},false,visible);
   for(const wall of h.walls)if(!h.temple&&assetVisible(wall,8))drawWallGroundShadow(c,wall);
   for(const asset of [...h.walls,...h.doors,...h.furniture])if((asset.debris?.length||asset.sectionDamage)&&assetVisible(asset,24)){

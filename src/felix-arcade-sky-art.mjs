@@ -1,3 +1,4 @@
+import {paintNativeSkyDragon} from './felix-arcade-sky-dragon-pixels.mjs';
 import {paintNativeSkyAircraft} from './felix-arcade-sky-aircraft-pixels.mjs';
 // Native 1px clusters: hand-authored cut silhouettes and original Wildbound ocean routes.
 const rect=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));};
@@ -58,7 +59,8 @@ export function drawSkyScene(c,stage,scroll,left=83,right=300){const p=PALETTES[
  for(const a of islands)drawIsland(c,a,p,stage);
  const s=scroll*.46,b=Math.floor(s/118),o=s%118;for(let row=-1;row<3;row++){const n=b-row+stage*53;if(hash(n)>.55){const x=left+hash(n*11)*w,y=row*118+o+23;disc(c,x,y,22,7,'#d9e5d521');disc(c,x+11,y-3,18,6,'#d9e5d51d');}}
 }
-export function drawSkyGroundTarget(c,t,time){
+export function drawSkyGroundTarget(c,t,time,theme='planes'){
+ if(theme==='dragons')return drawDragonGroundTarget(c,t,time);
  const x=t.x,y=t.y,flash=t.flash>0,lit=flash?'#eedaaf':'#9d9d7e',edge=flash?'#fae4c8':'#c5b89a',ink='#293940',dark='#52625c',shade='#35494b',metal='#829a93';
  if(t.type==='patrol'||t.type==='gunboat'){
   const big=t.type==='gunboat',w=big?7:5,h=big?14:11;
@@ -80,32 +82,53 @@ export function drawSkyGroundTarget(c,t,time){
  if(t.warning>0){disc(c,x,y+5,3,2,'#f6c374');rect(c,x-1,y+4,2,2,'#fff4c6');}
  if(t.hp<t.maxHp){rect(c,x-6,y+12,12,2,'#332d34');rect(c,x-6,y+12,12*t.hp/t.maxHp,2,'#f0a76f');}
 }
-export function drawSkyBomb(c,b,progress){const u=Math.max(0,Math.min(1,progress)),alt=19*(1-u*u),y=b.y-alt,x=b.x;
- // The projected impact footprint tracks scrolling scenery while the bomb
- // visibly descends from aircraft height. No direct air-bullet hitbox.
- disc(c,x,b.y,5,2,'#1b374b88');disc(c,x,b.y,6,2,'#e9d7a54c');
- const r=u>.64?3:2;disc(c,x,y,r,r+2,'#202d39');rect(c,x-1,y-r,2,r+3,'#b8a978');rect(c,x-1,y-r,1,r+2,'#f0d79e');rect(c,x-2,y-r-2,5,1,'#718b87');
+// Fantasy targets have the same footprint as their aircraft-world peers.
+function drawDragonGroundTarget(c,t,time){
+ const {x,y}=t,flash=t.flash>0,ink='#26353a',shadow='#536263',stone=flash?'#f4dca6':'#9c9a85',lit=flash?'#fff1c9':'#d2c6a1',dark='#6f7469',roof='#875247',roofDark='#513d49',gold='#f1cb7d';
+ const tower=(xx,yy,w,h)=>{rect(c,xx-w-1,yy-h-2,2*w+2,h+5,ink);rect(c,xx-w,yy-h,2*w,h+1,stone);rect(c,xx-w,yy-h,w,1,lit);rect(c,xx+w-2,yy-h,2,h+1,shadow);rect(c,xx-w+1,yy-2,2*w-2,1,dark);for(let i=-w;i<w;i+=4)rect(c,xx+i,yy-h-3,2,3,lit);rect(c,xx-1,yy-h+3,2,4,ink);rect(c,xx,yy-h+3,1,1,gold);};
+ if(t.type==='patrol'||t.type==='gunboat'){
+  const big=t.type==='gunboat',w=big?7:5,h=big?14:11;
+  for(let z=0;z<3;z++){const r=(time*14+z*5)%14;rect(c,x-w-2-r*.15,y+h+r*.4,3,1,'#b5d7cc99');rect(c,x+w+r*.15,y+h+r*.4,3,1,'#9bbdc0a0');}
+  poly(c,[[x,y-h-1],[x+w,y-h+5],[x+w,y+h-4],[x,y+h+2],[x-w,y+h-4],[x-w,y-h+5]],ink);
+  poly(c,[[x,y-h],[x+w-1,y-h+6],[x+w-1,y+h-4],[x,y+h],[x-w+1,y+h-4],[x-w+1,y-h+6]],'#795347');
+  rect(c,x-w+2,y-h+6,w*2-4,h+2,'#bb945e');for(let i=-h+8;i<h-3;i+=4)rect(c,x-w+2,y+i,w*2-4,1,'#8c6349');rect(c,x,y-h+3,1,h+5,ink);poly(c,[[x,y-h+2],[x+w-2,y-h+6],[x+w-3,y+3],[x,y+5]],'#e8d5a7');poly(c,[[x,y-h+2],[x+w-2,y-h+6],[x+w-3,y-h+8],[x,y-h+4]],lit);if(big){rect(c,x-4,y+5,8,5,ink);rect(c,x-3,y+5,6,4,roofDark);rect(c,x-2,y+5,4,1,gold);}else rect(c,x-2,y+6,4,2,ink);
+ }else{
+  const w=t.type==='fort'?13:t.type==='hangar'?11:8;rect(c,x-w-2,y-5,2*w+4,14,'#364a3b66');
+  if(t.type==='turret'){tower(x,y+7,5,13);poly(c,[[x-7,y-5],[x,y-12],[x+7,y-5],[x+5,y-3],[x-5,y-3]],ink);poly(c,[[x-5,y-5],[x,y-11],[x+5,y-5],[x+4,y-4],[x-4,y-4]],roof);lineRoof();}
+  else if(t.type==='fort'){rect(c,x-w,y-6,w*2,14,ink);rect(c,x-w+1,y-5,w*2-2,12,stone);rect(c,x-w+1,y-5,w*2-2,1,lit);for(let k=-w+2;k<w;k+=5)rect(c,x+k,y-8,3,3,lit);tower(x-9,y+5,4,12);tower(x+9,y+5,4,12);rect(c,x-3,y,6,7,ink);rect(c,x-2,y+2,4,5,'#785544');rect(c,x-1,y+2,1,5,gold);}
+  else{tower(x,y+6,10,11);poly(c,[[x-11,y-5],[x,y-12],[x+11,y-5],[x+9,y],[x-9,y]],ink);poly(c,[[x-10,y-5],[x,y-11],[x+10,y-5],[x+8,y-1],[x-8,y-1]],roof);poly(c,[[x,y-11],[x+10,y-5],[x+8,y-1],[x,y-1]],roofDark);rect(c,x-3,y+1,6,5,ink);rect(c,x-2,y+2,4,1,lit);}
+  function lineRoof(){rect(c,x-1,y-10,1,5,lit);rect(c,x,y-12,1,3,ink);rect(c,x+1,y-12,4,2,roof);}
+ }
+ if(t.warning>0){disc(c,x,y+5,3,2,gold);rect(c,x-1,y+4,2,2,'#fff4c6');}
+ if(t.hp<t.maxHp){rect(c,x-6,y+12,12,2,'#332d34');rect(c,x-6,y+12,12*t.hp/t.maxHp,2,'#f0a76f');}
 }
-export function drawSkyAircraft(c,type,x,y,t,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0){
+export function drawSkyBomb(c,b,progress,theme='planes',scrollSpeed=26){const u=Math.max(0,Math.min(1,progress)),forward=b.forward||0,alt=forward?6*(1-u*u)+7*Math.sin(Math.PI*u):19*(1-u*u),y=b.y-alt,x=b.x;
+ // A ground-relative shadow follows the bomb; the soft forward landing mark
+ // stays anchored in the moving terrain and converges with the actual impact.
+ if(forward){const t=.53*(1-u),endY=b.y+(scrollSpeed-forward)*t,endX=x+b.vx*t;disc(c,endX,endY,6,3,'#e9d7a54c');disc(c,endX,endY,3,1,'#23384165');}
+ disc(c,x,b.y,5,2,'#1b374b88');
+ const r=u>.64?3:2;if(theme==='dragons'){disc(c,x,y,r+1,r+1,'#6f3339');disc(c,x,y+1,r,r,'#ef8d4b');rect(c,x-1,y-1,2,3,'#ffd47f');rect(c,x,y,1,1,'#fff4cc');rect(c,x,y-4,1,2,'#a84d38');}else{disc(c,x,y,r,r+2,'#202d39');rect(c,x-1,y-r,2,r+3,'#b8a978');rect(c,x-1,y-r,1,r+2,'#f0d79e');rect(c,x-2,y-r-2,5,1,'#718b87');}
+}
+export function drawSkyAircraft(c,type,x,y,t,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0,theme='planes',span=0){
  const size=type==='boss'?15:type==='bomber'?10:8;
  // Light comes from the upper left; detached soft native-pixel shadow gives
  // airframe height without making the hitbox bigger than its fuselage.
  disc(c,x+4*scale,y+7*scale,Math.max(2,Math.round(size*scale*(roll?.48:1-Math.abs(bank)*.25))),Math.max(2,Math.round(3*scale)),'#162e3e55');
- paintNativeSkyAircraft(c,type,x,y,t,flash,roll,dir,scale,bank,progress);
+ (theme==='dragons'?paintNativeSkyDragon:paintNativeSkyAircraft)(c,type,x,y,t,flash,roll,dir,scale,bank,progress,span);
 }
 export function drawSkyPickup(c,type,x,y,t){const color=type==='power'?'#e7c067':type==='shield'?'#9bd4bd':'#b9a4e3';disc(c,x,y,6,6,'#1b2b39');disc(c,x,y,5,5,color);rect(c,x-3,y-3,3,1,'#fff3cc');if(type==='power'){rect(c,x-1,y-3,2,7,'#473e43');rect(c,x-3,y-1,6,2,'#473e43');}else if(type==='shield'){rect(c,x-3,y-2,6,4,'#345d63');rect(c,x-2,y+2,4,2,'#345d63');}else{rect(c,x-3,y-1,6,2,'#49516f');rect(c,x+1,y-3,2,6,'#49516f');}}
 export function drawSkyBurst(c,f){const a=f.t/f.max,sz=f.big?4:2;rect(c,f.x,f.y,Math.max(1,sz*a),Math.max(1,sz*a),a>.5?['#fff2a6','#ffc16d','#e98055','#8b5a57'][f.color]:'#738083');}
 function txt(c,s,x,y,sz,col){c.font=`bold ${sz}px monospace`;c.textAlign='center';c.textBaseline='top';c.fillStyle=col;c.fillText(s,x,y);}
-export function drawSkyTitle(c,t){
+export function drawSkyTitle(c,t,theme='planes'){
  drawSkyScene(c,1,t*7,0,384);rect(c,0,0,384,216,'#14263549');
  // Native separate moving layers: sea, sunset horizon, clouds and fighter formation.
  disc(c,192,57,96,48,'#e9d49e48');poly(c,[[0,138],[62,111],[108,121],[167,141],[221,134],[277,106],[334,128],[384,117],[384,216],[0,216]],'#274957a6');
  for(let i=0;i<5;i++){const x=(i*97+t*11)%480-42;disc(c,x,83+i%2*13,33,5,'#d4ded43a');disc(c,x+12,81+i%2*13,22,4,'#bbd2d13a');}
- drawSkyAircraft(c,'wing',66+Math.sin(t*1.23)*6,111+Math.sin(t*1.7)*2,t+.1,false,false,0,2.6,.35);
- drawSkyAircraft(c,'ace',317+Math.sin(t*.9)*7,110+Math.sin(t*1.43)*2,t+.7,false,false,0,2.4,-.35);
- drawSkyAircraft(c,'player',192+Math.sin(t*.8)*4,107+Math.sin(t*1.4)*2,t,false,false,0,3,Math.sin(t*.6)*.3);
+ drawSkyAircraft(c,'wing',66+Math.sin(t*1.23)*6,111+Math.sin(t*1.7)*2,t+.1,false,false,0,2.6,.35,0,theme);
+ drawSkyAircraft(c,'ace',317+Math.sin(t*.9)*7,110+Math.sin(t*1.43)*2,t+.7,false,false,0,2.4,-.35,0,theme);
+ drawSkyAircraft(c,'player',192+Math.sin(t*.8)*4,107+Math.sin(t*1.4)*2,t,false,false,0,3,Math.sin(t*.6)*.3,0,theme);
  rect(c,10,5,364,53,'#142c3de6');rect(c,10,5,364,2,'#c3b783');rect(c,10,56,364,2,'#76b7b2');
  txt(c,'SKY',193,7,29,'#1c3a4a');txt(c,'SKY',192,5,29,'#fff1bb');txt(c,'SQUADRON',192,31,22,'#aee0d4');
- rect(c,0,151,384,65,'#132938df');txt(c,'FIVE SORTIES THROUGH THE WILDS',192,151,9,'#ffe1a1');
+ rect(c,0,151,384,65,'#132938df');txt(c,theme==='dragons'?'DRAGON RIDERS · FIVE SORTIES THROUGH THE WILDS':'PROP PLANES · FIVE SORTIES THROUGH THE WILDS',192,151,8,'#ffe1a1');
  txt(c,'A FIRE  /  X BOMB  /  DOUBLE-TAP SIDE TO ROLL',192,206,7,'#c3e2ce');rect(c,0,214,384,2,'#beac76');
 }

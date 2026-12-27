@@ -1,3 +1,4 @@
+import {paintAmbientContact,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {flashCar} from './car-time.mjs';
 import {wheelFlames,drawTimeBarrierFront,drawTimeBarrierSparks} from './car-time-art.mjs';
 import {timeBarrierVisual} from './car-time-speed.mjs';
@@ -30,6 +31,10 @@ export function drawCar(c,v,g){
   const deck=v.submerging?0:groundVehicleDeckHeight(g,v.x,v.y);
   if(deck){c.save();c.translate(0,-deck);}
   const w=v.w||96,h=v.h||144;
+  if(ambientOcclusionStrength()&&g?.liveEditView?.shadows!==false&&!v.submerging&&!v.sink){
+   const corners=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>carProject(v,x,y,0));
+   const xs=corners.map(p=>p.x),ys=corners.map(p=>p.y);paintAmbientContact(c,{x:v.x,y:v.y,rx:(Math.max(...xs)-Math.min(...xs))/2+5,ry:(Math.max(...ys)-Math.min(...ys))/2+4,opacity:.64});
+  }
   paint(c,[[-w*.39,-h*.5],[w*.39,-h*.5],[w*.47,-h*.43],[w*.47,h*.43],[w*.38,h*.5],[-w*.38,h*.5],[-w*.47,h*.43],[-w*.47,-h*.43]].map(([x,y])=>carProject(v,x+3,y+5,0)),'#10282155');
   if(timeOfDay(g||{})==='night'&&!(v.sink>0)){c.save();c.globalAlpha*=.10;for(const side of[-1,1]){const x=side*w*.31;paint(c,[[x-4,-h*.515,20],[x-23,-h*1.35,0],[x+23,-h*1.35,0],[x+4,-h*.515,20]].map(p=>carProject(v,...p)),'#f5e4ad');}c.restore();}
   const seats=Object.values(v.seats||v.occupants||{driver:v.occupiedBy}),occupied=g?.players?.some(p=>seats.includes(p.id));

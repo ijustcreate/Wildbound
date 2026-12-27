@@ -76,6 +76,7 @@ import {
 import { rigSubject } from "./rig-subjects.mjs";
 import { animationFrame } from "./frame-playback.mjs";
 import { spriteToRgba } from "./pixels.mjs";
+import {paintActorAO} from './ambient-occlusion.mjs';
 import {celShadingEnabled} from './cel-shading.mjs';
 import {cutoutSurface} from './cutout-art.mjs';
 import { creatures } from "./definitions.mjs";
@@ -250,6 +251,7 @@ export class Animator {
   // Project the unlit rig alpha once, before scene effects and UI are added.
   drawPlayerShadow(ctx,actor,time,size=48,contact={},azimuth=215){
     if(actor.carriedBy||actor.swimming&&!contact.waterShadow||actor.underBridge)return;
+    paintActorAO(ctx,actor,size,contact,contact.material);
     const mask=this.playerShadowMask??=document.createElement('canvas');
     const half=Math.ceil(size*1.6);
     if(mask.width!==half*2||mask.height!==half*2)mask.width=mask.height=half*2;
@@ -293,7 +295,7 @@ export class Animator {
     ctx.drawImage(mask,-half,-half-lift);
     ctx.restore();
   }
-  draw(ctx, actor, time, size = 48, shadow=false) {
+  draw(ctx, actor, time, size = 48, shadow=false, collectTorch) {
     if(!shadow&&babblefishObserving(ctx))observeBabblefishCritter(ctx,actor,{offset:size*.6,generic:true});
     if(!actor.nightWildEyes&&nightWildAnimal(this.liveHeadwearGame,actor))actor={...actor,nightWildEyes:true};
     if(actor.equipment?.hand1==='album_medivh_relic'&&!actor.guardianFlight)
@@ -397,7 +399,9 @@ export class Animator {
       }
       const consumed=this.twilightReality?.canvas===ctx.canvas&&actor.twilightConsumption>0&&!dreamClearAt(this.twilightReality?.dreamLights,actor.x,actor.y);
       if(consumed)paintTwilightConsumption(ctx,actor,time,size,false);
-      const draw=pen=>celShadingEnabled()&&character&&pen===ctx?this.drawCutoutCharacter(pen,actor,time,size,lighting):this.drawActor(pen,actor,time,size,lighting);
+      const captureTorch=collectTorch?torch=>collectTorch({...torch,scale:size/48,motion:actor.torchMotion}):undefined;
+      if(captureTorch)captureTorch.keepActorTint=true;
+      const draw=pen=>celShadingEnabled()&&character&&pen===ctx?this.drawCutoutCharacter(pen,actor,time,size,lighting,captureTorch):this.drawActor(pen,actor,time,size,lighting,captureTorch);
       const result=twilightRole?paintTwilightActor(this,ctx,actor,time,size,twilightRole,draw):draw(ctx);
       if(consumed)paintTwilightConsumption(ctx,actor,time,size,true);
       drawTacticalTell(ctx,actor,time,size);
@@ -409,7 +413,7 @@ export class Animator {
       );
     return paint();
   }
-  drawCutoutCharacter(ctx,actor,time,size,lighting){
+  drawCutoutCharacter(ctx,actor,time,size,lighting,collectTorch){
     const source=this.cutoutSource=healthyActorRaster(this.cutoutSource,320,320,'actor-cutout');
     const c=source.getContext('2d');c.resetTransform();c.clearRect(0,0,320,320);c.globalAlpha=1;c.filter='none';c.globalCompositeOperation='source-over';c.imageSmoothingEnabled=false;
     const scale=96/size;c.setTransform(scale,0,0,scale,160,160);
@@ -417,9 +421,10 @@ export class Animator {
     this.cutoutPose=null;
     this.drawActor(c,{...actor,x:0,y:0},time,size,null,torch=>torches.push({...torch,x:actor.x+torch.x,y:actor.y+torch.y}));
     const surface=cutoutSurface(source,{pixelScale:2,outputScale:4,pose:this.cutoutPose,size}),span=160*size/48;
-    drawTorchLayer(ctx,torches,actor,time,size,true);
+    if(collectTorch)torches.forEach(collectTorch);
+    else drawTorchLayer(ctx,torches,actor,time,size,true);
     ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(this.litFrame(surface,lighting,span,actor),actor.x-span/2,actor.y-span/2,span,span);ctx.restore();
-    drawTorchLayer(ctx,torches,actor,time,size,false);
+    if(!collectTorch)drawTorchLayer(ctx,torches,actor,time,size,false);
   }
   litFrame(surface,lighting,worldWidth,actor){
     const amount=growthScale(actor)-1;
@@ -727,7 +732,7 @@ export class Animator {
         }
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(
-          this.litFrame(surface,lighting,drawSize,collectTorch?null:actor),
+          this.litFrame(surface,lighting,drawSize,collectTorch&&!collectTorch.keepActorTint?null:actor),
           Math.round(actor.x - drawSize/2),
           Math.round(actor.y - drawSize/2),
           drawSize,
@@ -963,7 +968,7 @@ export class Animator {
         if(poses){poses.delete(actor.id);poses.set(actor.id,prev);}
         this.poseHits++;
         ctx.imageSmoothingEnabled=false;
-        ctx.drawImage(this.litFrame(surface,lighting,drawSize,collectTorch?null:actor),x,y,drawSize,drawSize);
+        ctx.drawImage(this.litFrame(surface,lighting,drawSize,collectTorch&&!collectTorch.keepActorTint?null:actor),x,y,drawSize,drawSize);
         return;
       }
       if(detailed&&!poses)this.localPose=null;
@@ -1007,7 +1012,7 @@ export class Animator {
       const opacity=ctx.globalAlpha;
       if(nameKey==='slime')ctx.globalAlpha*=.74;
       ctx.drawImage(
-        this.litFrame(surface,lighting,drawSize,collectTorch?null:actor),
+        this.litFrame(surface,lighting,drawSize,collectTorch&&!collectTorch.keepActorTint?null:actor),
         x,y,
         drawSize,
         drawSize,

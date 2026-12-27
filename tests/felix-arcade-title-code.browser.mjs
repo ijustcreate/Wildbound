@@ -9,16 +9,24 @@ export async function checkArcadeTitles(qa,{capture=async()=>{},checks=[]}={}){
  const selected=()=>qa.dialog().querySelector('.cab-front-choice.cab-selected')?.textContent;
  for(const id of ids){
   qa.close();ok(id+' opens',qa.open(id));await new Promise(r=>setTimeout(r,70));qa.advance(2);
-  const canvas=qa.dialog().querySelector('canvas'),before=canvas.toDataURL();qa.advance(72);
+  const canvas=qa.dialog().querySelector('canvas'),before=canvas.toDataURL();
+  if(id==='prize-claw'){
+   const gold=qa.hero.coins;
+   ok(id+' opens directly onto free playable machine',qa.mode()==='playing'&&labels().length===0&&qa.dialog().querySelector('.cab-screen-menu').hidden);
+   await capture(id+'-machine');qa.advance(72);
+   ok(id+' aim/idle free',qa.hero.coins===gold);
+   qa.close();ok(id+' stock ledger has no run continuation',p.arcadeContinuationSlots(id,qa.hero).length===0);
+   ok(id+' reopens directly and free',qa.open(id)&&qa.mode()==='playing'&&qa.hero.coins===gold);qa.close();continue;
+  }
+  qa.advance(72);
   ok(id+' native attract animates',canvas.toDataURL()!==before);
   ok(id+' starts with New Game',qa.mode()==='title'&&labels().join(',')==='New Game'&&selected()==='New Game',labels());
   await capture(id+'-title');
   const gold=qa.hero.coins;click('.cab-front-choice');
   for(let n=0;n<4&&qa.mode()==='title';n++)click('.cab-start');
   qa.advance(30);
-  ok(id+' plays using native start',qa.mode()==='playing'&&qa.hero.coins===gold-(id==='prize-claw'?0:1),{mode:qa.mode(),gold:qa.hero.coins,prior:gold});
+  ok(id+' plays using native start',qa.mode()==='playing'&&qa.hero.coins===gold-1,{mode:qa.mode(),gold:qa.hero.coins,prior:gold});
   qa.close();const slots=p.arcadeContinuationSlots(id,qa.hero);
-  if(id==='prize-claw'){ok(id+' stock ledger has no run continuation',slots.length===0);continue;}
   ok(id+' exact save exists',slots.length===1,slots);const slot=slots[0],save=p.readArcadeSave(id,qa.hero,slot);
   ok(id+' opens title rather than auto resumes',qa.open(id)&&qa.mode()==='title'&&labels().join(',')==='New Game,Continue'&&selected()==='New Game',labels());
   await capture(id+'-continue-title');

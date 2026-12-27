@@ -1,3 +1,4 @@
+import {paintActorAO,paintAmbientContact} from './ambient-occlusion.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {withPlayerPoseCache} from './player-motion.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
@@ -162,6 +163,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
   if(!visible(frontage.x,frontage.y,frontage.halfWidth+23,frontage.halfDepth+80))continue;
   if(drawWorkshop(c,frontage,party,objects))continue;
   drawClosedFrontageGround(c,frontage);
+  if(g.liveEditView?.shadows!==false)paintAmbientContact(c,{x:frontage.x,y:frontage.y+frontage.halfDepth,rx:frontage.halfWidth+7,ry:12,box:true,material:'stone',opacity:.72});
   objects.push({depth:frontage.y+frontage.halfDepth,paint:()=>drawClosedFrontage(c,frontage)});
  }
  for(const s of shops){
@@ -219,6 +221,7 @@ export function drawDiagonAlley(renderer,g,w,h,party=g.players.filter(p=>!p.room
    if(inGardenPond(a.player))drawSwimmer(c,a.player,g.time,paint);
    else {
     if(a.partyMember&&g.liveEditView?.shadows!==false)renderer.animator.drawPlayerShadow(c,a.player,g.time,size);
+    else if(g.liveEditView?.shadows!==false&&!a.spectral)paintActorAO(c,a.player,size,{},'stone');
     const conversation=a.player.residentId==='hermione'?g.players.find(p=>p.ui?.alleyResident===a.player.id)?.ui:undefined;
     paintDiagonVisitorForm(c,a.player,g.time,size,paint,false,conversation,g.time,renderer.animator);
    }

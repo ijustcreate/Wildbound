@@ -1,3 +1,4 @@
+import {paintAmbientContact} from './ambient-occlusion.mjs';
 const groundLights = {
  ghost:'#a8ffda', dementor:'#a8ffda', fire_elemental:'#ffab62', water_elemental:'#73d9ff',
 };
@@ -11,6 +12,7 @@ export function groundLight(actor){
 
 export function paintActorContact(ctx,contact,color,opacity=1){
  const {x,y,rx,ry,alpha}=contact;
+ if(!color&&alpha>0&&!contact.waterShadow&&(contact.separation??0)<13)paintAmbientContact(ctx,{x,y,rx:rx*1.3,ry:ry*1.55,opacity:opacity*.58*(1-(contact.separation??0)/14),material:contact.material});
  ctx.save();
  ctx.translate(x,y);
  ctx.scale(rx,ry);
@@ -34,7 +36,7 @@ export function paintActorContact(ctx,contact,color,opacity=1){
 }
 
 export function paintRoomContact(ctx,actor,size,x=actor.x,y=actor.y){
- paintActorContact(ctx,{x,y:y+1,rx:size*.25,ry:size*.10,alpha:.36},groundLight(actor));
+ paintActorContact(ctx,{x,y:y+1,rx:size*.25,ry:size*.10,alpha:.36,separation:Math.max(0,actor.roomJumpHeight||actor.jumpHeight||0),material:'interior'},groundLight(actor));
 }
 export function lootHover(item,time){
  if(item.embedded)return 0;

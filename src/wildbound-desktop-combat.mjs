@@ -7,9 +7,9 @@ import {consumeQuiver} from './quiver.mjs';
 import {jumpMotion,releaseJump,startJump,tickJump} from './jumping.mjs';
 import {desktopContainsPoint,moveOnNothingDesktop,nearestDesktopPoint} from './wildbound-desktop-traversal.mjs';
 import {DESKTOP_WINDOW_STEP,desktopFrameBoundary,desktopPlatformAt,desktopPlatformNearEdge,desktopRectContains,
- desktopWindowBlocks,desktopWindowPlatforms,followDesktopPlatform,standOnDesktopPlatform,
+ advanceDesktopEntryFall,desktopWindowBlocks,desktopWindowPlatforms,followDesktopPlatform,standOnDesktopPlatform,
  stepOffDesktopPlatform} from './wildbound-desktop-platforms.mjs';
-import {desktopGhostAt,hitDesktopGhost,tickDesktopGhosts} from './wildbound-desktop-ghosts.mjs';
+import {desktopGhostAt,desktopGhostBlocks,hitDesktopGhost,tickDesktopGhosts} from './wildbound-desktop-ghosts.mjs';
 
 const iconHeight=14;
 const sameJumpSupport=(a,b)=>!!b&&(a.id&&b.id?a.id===b.id:a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height);
@@ -139,11 +139,12 @@ export function tickDesktopExcursion(game,p,state,input,previous,dt,geometry,gat
  const stalled=input.block&&!state.jumpHeight;
  const mx=stalled?0:x/normal,my=stalled?0:y/normal;
  const stride=jumpMotion(state,mx,my,162,dt);
+ const fallDrop=advanceDesktopEntryFall(state,dt);
  const startIcon=occupied(icons,state.x,state.y,5);
  const platform=platforms.find(window=>window.id===(state.platformId||state.launchPlatformId));
  const height=state.jumpHeight||state.groundHeight||0;
  let crossing=null,jumpCutAttempted=false;
- const moved=moveOnNothingDesktop(geometry.displays,state,stride?.dx??mx*162*dt,stride?.dy??my*162*dt,(px,py)=>{
+ const moved=moveOnNothingDesktop(geometry.displays,state,stride?.dx??mx*162*dt,(stride?.dy??my*162*dt)+fallDrop,(px,py)=>{
   if(height>=DESKTOP_WINDOW_STEP-3){
    const edge=desktopFrameBoundary(geometry.frame,state,{x:px,y:py});
    if(edge){
@@ -163,6 +164,7 @@ export function tickDesktopExcursion(game,p,state,input,previous,dt,geometry,gat
   }
   if(desktopWindowBlocks(platforms,state,px,py,height,3))return true;
   if(height>=iconHeight)return false;
+  if(height<8&&desktopGhostBlocks(state,px,py))return true;
   const block=occupied(icons,px,py,5);
   return !!block&&block!==startIcon;
  });

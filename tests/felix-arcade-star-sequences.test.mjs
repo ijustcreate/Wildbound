@@ -28,7 +28,7 @@ test('capture holds all other entities, bolts, projectiles and clocks through li
  let seen=new Set();for(let i=0;i<180&&savedAgain.getState().sequence;i++){seen.add(savedAgain.getState().sequence);tick(savedAgain,1,{x:-1,fire:true,secondary:true});}
  assert(seen.has('capture-return')&&seen.has('reserve-ready'));assert.equal(savedAgain.getState().sequence,null);const after=savedAgain.exportSave();frozen(before,after,c.uid);
  assert.equal(after.lives,2);assert.equal(after.p.x,192);assert.equal(after.p.respawn,0);assert.equal(after.enemies.find(e=>e.uid===c.uid).phase,'formation');
- assert.deepEqual(sounds,['star-capture','star-capture-lock','star-reserve']);
+ assert.deepEqual(sounds,['star-stage','star-capture','star-capture-lock','star-reserve']);
  tick(savedAgain,1,{x:1});assert(savedAgain.getState().time>after.time&&savedAgain.inspect().player.x>192);
 });
 test('capture on the last reserve finishes once, no new ship or extra life',()=>{
@@ -47,7 +47,7 @@ test('rescue centers player, pauses exact wave, links preserved paired fighter w
  const b=createStarRunnerGame({onSound:id=>cues.push(id)});assert(b.importSave(d));tick(b);assert.equal(b.getState().sequence,'rescue-link');const initial=b.exportSave();assert.equal(initial.lives,d.lives);assert(initial.score>d.score);
  tick(b,24,{x:-1});const halfway=b.exportSave();frozen(initial,halfway);assert(halfway.p.x>initial.p.x&&halfway.p.x<=192);
  const restore=createStarRunnerGame({onSound:id=>cues.push(id)});assert(restore.importSave(halfway));while(restore.getState().sequence)tick(restore,1,{x:-1,fire:true});
- const after=restore.exportSave();frozen(initial,after);assert.equal(after.p.x,192);assert.equal(after.p.dual,true);assert.equal(after.lives,initial.lives);assert.deepEqual(cues,['star-rescue','star-link']);assert(!after.fx.some(f=>f.sequence),'rescue explosion completes during presentation');
+ const after=restore.exportSave();frozen(initial,after);assert.equal(after.p.x,192);assert.equal(after.p.dual,true);assert.equal(after.lives,initial.lives);assert.deepEqual(cues,['star-hit','star-explosion','star-rescue','star-link']);assert(!after.fx.some(f=>f.sequence),'rescue explosion completes during presentation');
 });
 test('all nonbonus stages schedule small settled flights; bonus formations remain unchanged',()=>{
  let maxEnd=0;const g=createStarRunnerGame();g.start();
@@ -62,9 +62,9 @@ test('all nonbonus stages schedule small settled flights; bonus formations remai
  }
  assert(maxEnd<14.5,'largest introduction should remain compact: '+maxEnd);
 });
-test('all six original sci-fi foley buffers are bounded, distinct, non-silent and respect event isolation',()=>{
+test('all original sci-fi foley buffers are bounded, distinct, non-silent and respect event isolation',()=>{
  const hashes=new Set();for(const rate of [44100,48000])for(const id of STAR_SOUND_IDS){
   const ctx={sampleRate:rate,createBuffer:(c,n)=>{const a=new Float32Array(n);return{getChannelData:()=>a}}};const a=starSoundBuffer(ctx,id).getChannelData();let peak=0,energy=0;for(const x of a){assert(Number.isFinite(x));peak=Math.max(peak,Math.abs(x));energy+=x*x;}
   assert(peak>.65&&peak<.70&&energy>0);assert.equal(Math.abs(a[0]),0);assert(Math.abs(a.at(-1))<.001);assert(!MIDNIGHT_SOUND_IDS.includes(id));hashes.add(Array.from(a.slice(0,64)).join(','));
- }assert.equal(hashes.size,12);
+ }assert.equal(hashes.size,STAR_SOUND_IDS.length*2);
 });

@@ -565,6 +565,10 @@
             <p id="crt-filter-help" class="subtle">Gentle scanlines, phosphor glow and curved-screen shading.</p>
               <label class="check-row"><input id="dynamic-shadows-toggle" type="checkbox" aria-describedby="dynamic-shadows-help" /> Dynamic world shadows</label>
               <p id="dynamic-shadows-help" class="subtle">Real-time shadows for simple blobs.</p>
+              <label class="check-row"><input id="ambient-occlusion-toggle" type="checkbox" aria-describedby="ambient-occlusion-help" /> Ambient occlusion</label>
+              <p id="ambient-occlusion-help" class="subtle">Contact depth beneath objects and along room edges, independent of sun shadows.</p>
+              <label class="field-label" for="ambient-occlusion-strength">OCCLUSION STRENGTH</label>
+              <input id="ambient-occlusion-strength" type="range" min="0" max="1" step="0.05" value="0.6" />
               <label class="check-row"><input id="adaptive-effects-toggle" type="checkbox" aria-describedby="adaptive-effects-help" /> Adaptive effects</label>
               <p id="adaptive-effects-help" class="subtle">Simplify shadows and particles below 30 FPS.</p>
             <div id="settings-audio" class="settings-card settings-audio-card">

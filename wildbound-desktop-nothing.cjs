@@ -232,8 +232,10 @@ function installWildboundDesktopNothing({ gameWindow, BrowserWindow, screen, ipc
     if (drag && !actors.some(actor => actor.controller && actor.playerId === drag.playerId)) finishDrag('cancel');
     const visible=[...actors,...latestFrame.items,...latestFrame.shots,...latestFrame.impacts,
       ...latestFrame.ghosts,...latestFrame.ghostLoot,...latestFrame.breaches];
-    const displays = geometry().displays.filter(bounds => (drag && overlays.get(bounds.id) === drag.overlay) || visible.some(({ x, y }) =>
-      x >= bounds.x - 64 && x < bounds.x + bounds.width + 64 && y >= bounds.y - 64 && y < bounds.y + bounds.height + 64));
+    const displays = geometry().displays.filter(bounds => (drag && overlays.get(bounds.id) === drag.overlay) || visible.some(({x,y,heldLights,sizeFactor})=>{
+      const reach=Math.max(64,...(heldLights||[]).map(light=>(Math.max(Math.abs(light.x),Math.abs(light.y))+96*light.scale)*(sizeFactor??1)));
+      return x>=bounds.x-reach&&x<bounds.x+bounds.width+reach&&y>=bounds.y-reach&&y<bounds.y+bounds.height+reach;
+    }));
     for (const [id, overlay] of overlays) {
       if (displays.some(display => display.id === id)) continue;
       if (drag?.overlay === overlay) finishDrag('cancel');

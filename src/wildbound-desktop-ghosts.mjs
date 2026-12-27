@@ -1,10 +1,24 @@
 import { give } from './items.mjs';
 import { REAL_WORLD_PIXEL } from './wildbound-desktop-items.mjs';
 import { desktopContainsPoint, moveOnNothingDesktop } from './wildbound-desktop-traversal.mjs';
+import { DESKTOP_ENTRY_FALL_SECONDS } from './wildbound-desktop-platforms.mjs';
 
 export const DESKTOP_GHOST_MATERIALIZE = .9;
 export const DESKTOP_GHOST_DISPERSE = .46;
 const BODY_RADIUS = 13, GHOST_HP = 23, GHOST_CAP = 3, DROP_CAP = 12, DROP_TTL = 36;
+export const DESKTOP_GHOST_CONTACT=26;
+// Ghost art is centered on its floating body; its planar footpoint is the
+// trailing tail's base. Use that same reference for contact and paint order.
+export const desktopGhostFootY=ghost=>ghost.y+20;
+const solidGhost=ghost=>ghost.hp>0&&ghost.age>=DESKTOP_GHOST_MATERIALIZE;
+const tooClose=(before,after,radius)=>after<radius-1e-6&&after<=before+1e-6;
+export function desktopGhostBlocks(state,x,y){
+  return (state.desktopGhosts||[]).some(ghost=>{
+    if(!solidGhost(ghost))return false;
+    const baseY=desktopGhostFootY(ghost);
+    return tooClose(Math.hypot(state.x-ghost.x,state.y-baseY),Math.hypot(x-ghost.x,y-baseY),DESKTOP_GHOST_CONTACT);
+  });
+}
 
 function spawnPoint(state, geometry, seed) {
   const facing = Math.atan2(state.faceY || 0, state.faceX || 0) + (seed % 2 ? -.38 : .38);
@@ -47,7 +61,7 @@ export function tickDesktopGhosts(game, player, state, geometry, dt) {
   if (!geometry?.displays?.length || !(dt > 0) || player.hp <= 0) return;
   const ghosts = state.desktopGhosts ??= [];
   const loot = state.desktopGhostLoot ??= [];
-  const grounded = !state.platformId && !state.groundHeight && !state.jumpHeight && !state.drag;
+  const grounded = !state.platformId && !state.groundHeight && !state.jumpHeight && !state.drag && (state.fallTime==null||state.fallTime>=DESKTOP_ENTRY_FALL_SECONDS);
   if (grounded) state.desktopGhostSpawn = (state.desktopGhostSpawn ?? .8) - dt;
   if (grounded && state.desktopGhostSpawn <= 0 && ghosts.filter(ghost => ghost.hp > 0).length < GHOST_CAP) {
     const seed = (state.desktopGhostSerial || 0) + 1;
@@ -59,7 +73,6 @@ export function tickDesktopGhosts(game, player, state, geometry, dt) {
     }
   }
 
-  const playerBodyY = state.y - 12 - (state.jumpHeight || state.groundHeight || 0);
   for (const ghost of ghosts) {
     ghost.age += dt;
     if (ghost.hp <= 0) { ghost.dying += dt; continue; }
@@ -72,16 +85,25 @@ export function tickDesktopGhosts(game, player, state, geometry, dt) {
     }
     ghost.cooldown -= dt;
     ghost.lunge = Math.max(0, ghost.lunge - dt);
-    const dx = state.x - ghost.x, dy = playerBodyY - ghost.y, distance = Math.hypot(dx, dy);
+    const dx = state.x - ghost.x, dy = state.y - desktopGhostFootY(ghost), distance = Math.hypot(dx, dy);
     if (Math.abs(dx) > 1) ghost.faceX = Math.sign(dx);
-    if (distance < 19 && ghost.cooldown <= 0) {
+    if (distance < DESKTOP_GHOST_CONTACT+5 && ghost.cooldown <= 0) {
       ghost.cooldown = 1.5;
       ghost.lunge = .22;
       game.hurt?.(player, 6);
     }
-    if (distance > 16 && ghost.hit <= 0) {
-      const speed = ghost.lunge ? 53 : 31;
-      Object.assign(ghost, moveOnNothingDesktop(geometry.displays, ghost, dx / distance * speed * dt, dy / distance * speed * dt));
+    const gap=distance-DESKTOP_GHOST_CONTACT;
+    // An explorer can land inside a ghost; separate smoothly, including
+    // exact coincidence, but never let a pursuing ghost cross the body.
+    if(gap<-.05 || gap>.05&&ghost.hit<=0){
+      const travel=Math.sign(gap)*Math.min(Math.abs(gap),(gap<0?120:ghost.lunge?53:31)*dt);
+      const nx=distance>1e-6?dx/distance:(ghost.seed%2?1:-1),ny=distance>1e-6?dy/distance:0;
+      Object.assign(ghost,moveOnNothingDesktop(geometry.displays,ghost,nx*travel,ny*travel,(x,y)=>{
+        const after=Math.hypot(state.x-x,state.y-(y+20));
+        if(tooClose(distance,after,DESKTOP_GHOST_CONTACT))return true;
+        return ghosts.some(other=>other!==ghost&&solidGhost(other)&&tooClose(
+          Math.hypot(ghost.x-other.x,ghost.y-other.y),Math.hypot(x-other.x,y-other.y),BODY_RADIUS*2));
+      }));
     }
   }
   state.desktopGhosts = ghosts.filter(ghost => ghost.dying === undefined || ghost.dying < DESKTOP_GHOST_DISPERSE);

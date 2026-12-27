@@ -11,10 +11,6 @@ import {drawStarterChest} from './starter-chest.mjs';
 import {wheel,glow,star,oval,rect,line} from './case-pixels.mjs';
 import {stations} from './tunnel-secrets.mjs';
 
-function paw(c,x,y,color){
- oval(c,x,y,4,3,color);
- for(const [dx,dy] of [[-5,-4],[-2,-7],[2,-7],[5,-4]])oval(c,x+dx,y+dy,1,2,color);
-}
 const damp=(x,y)=>x<1370&&!(x>1100&&y>380);
 export function trailFloor(c,{routes},seed){
  // Broken stretches of the old stone road, clipped to the existing dry floor.
@@ -122,9 +118,6 @@ export function dressTrail(c,scene,{seed,mineral,mineralColors,mushrooms,mineSup
  }
  for(const [x,y] of [[1775,431],[1893,373],[2007,337],[2044,311],[2108,311],[556,377],[604,375]]){
   lantern(c,x,y-19);glow(c,x,y-15,38,'#ffac4166');
- }
- for(const [x,y] of [[540,401],[562,418],[594,417],[619,401],[635,378],[620,360],[627,337],[620,316],[626,295],[621,275]]){
-  paw(c,x,y+1,'#342237');paw(c,x,y,'#efb961');glow(c,x,y-2,14,'#ffaa3f49');
  }
 }
 

@@ -4,24 +4,29 @@
 import {rng} from './vendor/ember-vanguard-rng.mjs';
 import {EMBER_STAGES,EMBER_DROPS,EMBER_WEAPONS,emberLevel} from './felix-arcade-ember-levels.mjs';
 import {loadArcadeSpriteAtlas,loadArcadeTerrainAtlas} from './felix-arcade-sprite-art.mjs';
+import {loadEmberBackdropArt} from './felix-arcade-ember-environment.mjs';
 import {drawEmberTitle,drawEmberPlay,drawEmberResult} from './felix-arcade-ember-art.mjs';
 export const EMBER_WIDTH=384,EMBER_HEIGHT=216,EMBER_CAMPAIGN=8;
 const STEP=1/60,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),copy=x=>JSON.parse(JSON.stringify(x));
-const specs={skeleton:{hp:2,speed:25},slime:{hp:1,speed:19},wolf:{hp:2,speed:42},werewolf:{hp:4,speed:43},skeleton_wizard:{hp:3,speed:10,shot:true},spider:{hp:2,speed:30},bat:{hp:1,speed:37,fly:true},imp:{hp:2,speed:26,fly:true,shot:true},golem:{hp:5,speed:14,shot:true},beholder:{hp:4,speed:18,fly:true,shot:true},ghost:{hp:2,speed:26,fly:true,shot:true}};
+const specs={ward_mount:{hp:3,speed:0,shot:true,mount:true},skeleton:{hp:2,speed:25},slime:{hp:1,speed:19},wolf:{hp:2,speed:42},werewolf:{hp:4,speed:43},skeleton_wizard:{hp:3,speed:10,shot:true},spider:{hp:2,speed:30},bat:{hp:1,speed:37,fly:true},imp:{hp:2,speed:26,fly:true,shot:true},golem:{hp:5,speed:14,shot:true},beholder:{hp:4,speed:18,fly:true,shot:true},ghost:{hp:2,speed:26,fly:true,shot:true}};
 const player=(x=30,y=192)=>({x,y,vx:0,vy:0,face:1,aimX:1,aimY:0,grounded:true,drop:0,jumpEdge:false,crouch:false,walk:0,inv:2,cool:0,weapon:'pulse',shield:0,hp:3,shotFlash:0});
 const initial=(seed,best=0)=>({v:1,kind:'ember-vanguard',seed:seed>>>0,mode:'title',stage:1,phase:'explore',room:1,score:0,best:Math.max(0,Math.floor(best)||0),lives:3,time:0,stageTime:0,clock:0,acc:0,uid:1,player:player(),enemies:[],pods:[],loot:[],shots:[],hostiles:[],effects:[],boss:null,camX:0,camY:0,checkpointX:30,checkpointY:192,kills:0,cleared:0,transition:0,rngCount:0,nextLife:6000});
 const actor=(source,uid,stage)=>({...source,uid,originX:source.x,originY:source.y,hp:specs[source.id].hp+Math.floor((stage-1)/4),clock:0,shot:1.2+(uid%5)*.25,dir:-1,flash:0});
 const shootable=(x,y,t,r=0)=>Math.abs(x-t.x)<(t.w||10)/2+r&&Math.abs(y-(t.y-(t.h||20)/2))<(t.h||20)/2+r;
+// The vertical route tops out at world y=0, not at the last ledge.
+// Leave room above the hero and Matriarch for their sprites and the fixed HUD.
+// Preserve the upward-only scrolling ratchet, including ordinary fall behavior.
+const climbCameraY=(level,feetY,prior=feetY-176)=>clamp(Math.min(prior,feetY-138),0,level.floor-170);
 export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onStateChange=()=>{},onSound=()=>{}}={}){
  let ctx=canvas?.getContext?.('2d')||null,d=initial(seed,highScore),level=emberLevel(1),random=rng(d.seed),disposed=false,atlas=null,terrain=null,notice='';
- if(canvas){canvas.width=EMBER_WIDTH;canvas.height=EMBER_HEIGHT;loadArcadeSpriteAtlas().then(v=>{if(!disposed)atlas=v;});loadArcadeTerrainAtlas().then(v=>{if(!disposed)terrain=v;});}
+ if(canvas){loadEmberBackdropArt();canvas.width=EMBER_WIDTH;canvas.height=EMBER_HEIGHT;loadArcadeSpriteAtlas().then(v=>{if(!disposed)atlas=v;});loadArcadeTerrainAtlas().then(v=>{if(!disposed)terrain=v;});}
  const rand=()=>{d.rngCount++;return random();};
  const sound=id=>{try{onSound(id)}catch{}};
  function getState(){return {mode:d.mode,title:'EMBER VANGUARD',score:d.score,highScore:Math.max(d.best,d.score),stage:d.stage,level:d.stage,totalStages:8,stageName:level.name,phase:d.phase,lives:d.lives,hp:d.player.hp,weapon:d.player.weapon,kills:d.kills,boss:d.boss?.hp||0,cleared:d.cleared,time:d.time,resultTitle:d.mode==='won'?'TWILIGHT SEALED':'VANGUARD DOWN',resultAction:'PLAY AGAIN'};}
  function notify(force=false){let s=getState(),k=[s.mode,s.stage,s.phase,s.score,s.lives,s.hp,s.weapon].join('|');if(force||notice!==k){notice=k;try{onStateChange(s)}catch{}}return s}
  function setup(stage,carry=false){const p=d.player;d.stage=stage;level=emberLevel(stage);d.mode='playing';d.phase=level.mode==='corridor'?'chamber':'explore';d.room=1;d.stageTime=0;d.transition=0;d.shots=[];d.hostiles=[];d.effects=[];d.loot=[];d.boss=null;d.enemies=level.enemies.map(s=>actor(s,d.uid++,stage));d.pods=level.pods.map(s=>({...s,uid:d.uid++,hp:1}));
   let x=level.mode==='corridor'?192:level.mode==='climb'?110:30,y=level.mode==='corridor'?190:level.mode==='climb'?level.floor:192;
-  d.player=player(x,y);if(carry){d.player.weapon=p.weapon;d.player.hp=3;d.player.shield=p.shield}d.checkpointX=x;d.checkpointY=y;d.camX=0;d.camY=level.mode==='climb'?y-176:0;
+  d.player=player(x,y);if(carry){d.player.weapon=p.weapon;d.player.hp=3;d.player.shield=p.shield}d.checkpointX=x;d.checkpointY=y;d.camX=0;d.camY=level.mode==='climb'?climbCameraY(level,y):0;
   if(level.mode==='corridor')roomSetup();sound('entry');notify(true);
  }
  function roomSetup(){d.hostiles=[];d.shots=[];d.pods=[];d.enemies=[];const final=d.room===level.rooms;
@@ -44,7 +49,7 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
  function damage(force=false){const p=d.player;if(p.inv>0&&!force)return;if(p.shield&&!force){p.shield=0;p.inv=1.1;spark(p.x,p.y-10,'#8ae2ec',12);sound('hit');return;}
   spark(p.x,p.y-10,'#f09182',10);p.hp-=force?3:1;p.inv=1.7;sound('hit');if(p.hp>0)return;
   d.lives--;if(d.lives<=0){d.mode='lost';d.boss=null;sound('stop');notify(true);return;}
-  const fresh=player(d.checkpointX,d.checkpointY);fresh.inv=3;d.player=fresh;d.hostiles=[];d.shots=[];if(level.mode==='climb')d.camY=fresh.y-176;else d.camX=Math.max(0,fresh.x-90);sound('entry');
+  const fresh=player(d.checkpointX,d.checkpointY);fresh.inv=3;d.player=fresh;d.hostiles=[];d.shots=[];if(level.mode==='climb')d.camY=climbCameraY(level,fresh.y);else d.camX=Math.max(0,fresh.x-90);sound('entry');
  }
  // Directional one-way platform crossing uses the same feet anchor and
  // downward overlap rule as Epoch Strike, adapted to hand-authored ledges.
@@ -95,7 +100,7 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
    const max=level.mode==='climb'?376:level.len-8;let speed=p.crouch?0:82;
    p.vx+=(ix*speed-p.vx)*Math.min(1,dt*(level.theme==='snow'?5:18));p.x=clamp(p.x+p.vx*dt,8,max);feet(p,dt);
    if(level.mode==='climb'){
-    d.camY=clamp(Math.min(d.camY,p.y-138),116,level.floor-170);
+    d.camY=climbCameraY(level,p.y,d.camY);
     if(p.grounded&&p.y<d.checkpointY-75){d.checkpointX=p.x;d.checkpointY=p.y;}
     if(p.y>level.floor+48||p.y>d.camY+238){damage(true);return;}
     if(p.y<=145&&!d.boss)bossStart();
@@ -112,6 +117,12 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
   const view=e=>level.mode==='corridor'||(e.x>d.camX-44&&e.x<d.camX+428&&e.y>d.camY-64&&e.y<d.camY+260);
   for(const e of d.enemies){if(!view(e))continue;e.clock+=dt;e.flash=Math.max(0,e.flash-dt);e.shot-=dt;
    const s=specs[e.id];e.dir=p.x<e.x?-1:1;
+   if(s.mount){
+    // Mounted ward: stationary base registered to the same platform as its art.
+    // The native pixel chamber lights amber for the final .4s, then fires.
+    if(e.shot<=0){e.shot=2.35+(e.uid%4)*.24;hostile(e.x+e.dir*11,e.y-13,p,0,62+d.stage*3);spark(e.x+e.dir*11,e.y-13,'#efd29b',3);sound('enemy');}
+    continue;
+   }
    if(level.mode==='corridor'){
     if(d.stage===4)e.x=clamp(e.originX+Math.sin(e.clock*.9+e.uid)*18,32,352);
    }else if(!e.seal){if(s.fly)e.y=e.originY-14+Math.sin(e.clock*2.5+e.uid)*15;
@@ -150,7 +161,7 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
   if(s.enemies.some(e=>!specs[e.id]||!Number.isFinite(e.hp+e.clock+e.originX+e.originY+e.shot))||s.boss&&(!Number.isFinite(s.boss.hp+s.boss.x+s.boss.y+s.boss.clock)||s.boss.id!==lev.actor))return false;
   return Number.isFinite(s.seed)&&Number.isFinite(s.uid)&&Number.isFinite(s.checkpointX+s.checkpointY+s.transition+s.clock+s.best+s.nextLife);
  }
- function importSave(s){if(disposed||!validateSave(s))return false;d=copy(s);level=emberLevel(d.stage);random=rng(d.seed);for(let k=0;k<d.rngCount;k++)random();notify(true);return true;}
+ function importSave(s){if(disposed||!validateSave(s))return false;d=copy(s);level=emberLevel(d.stage);if(level.mode==='climb')d.camY=climbCameraY(level,d.player.y,d.camY);random=rng(d.seed);for(let k=0;k<d.rngCount;k++)random();notify(true);return true;}
  function dispose(){disposed=true;ctx=null;sound('stop');return true;}
  return Object.freeze({getState,start,restart,setPaused,update,draw,inspect:()=>copy(d),exportSave,importSave,validateSave,dispose});
 }

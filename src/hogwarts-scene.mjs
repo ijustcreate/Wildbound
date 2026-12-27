@@ -1,3 +1,4 @@
+import {paintActorAO} from './ambient-occlusion.mjs';
 import {drawKnownHearthRunes} from './floo-travel.mjs';
 import {ALLEY_SHOP_HEARTH as RUNE_SHOP} from './diagon-alley.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
@@ -126,7 +127,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  else if(divination)drawDivinationTowerGround(ctx,map,g.time,view,settings);
  else if(moving)drawMovingGalleryGround(ctx,moving,stairs,g.time);
  else{
-  drawHogwartsCastleGround(ctx,room,view);
+  drawHogwartsCastleGround(ctx,room,view,g.liveEditView?.shadows!==false);
   if(room==='hogwarts-b2'&&view.left<1184&&view.right>936&&view.top<2040&&view.bottom>1841)drawMuseumGalleryFloor(ctx);
   drawHogwartsRoomLight(ctx,g,room,view,settings);
  }
@@ -149,7 +150,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  }
  const props=greenhouse?hogwartsGreenhouseSubjects(greenhouse,g.time):tunnel?hogwartsTunnelSubjects(g.time,view):divination?divinationTowerSubjects(map,g.time,view,
   {...settings,crystalActive:id=>divinationCrystalActive(g,id)}):moving?movingGallerySubjects(moving,stairs,view):[
-  ...hogwartsCastleSubjects(room,g.time,id=>flooFireTint(g,id),view,id=>hogwartsPropActive(g,id),g.trainTest.design),
+  ...hogwartsCastleSubjects(room,g.time,id=>flooFireTint(g,id),view,id=>hogwartsPropActive(g,id),g.trainTest.design,g.liveEditView?.shadows!==false),
   ...hogwartsCritterSubjects(g,view,renderer.animator),
  ];
  props.push(...libraryShelfSubjects(room,view,g.trainTest.design),...libraryFurnitureSubjects(g,room,view));
@@ -180,7 +181,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   if(!actual){ctx.save();ctx.translate(x,y);subject.paint(ctx);ctx.restore();continue;}
   if(actual.visitorCreature){drawDiagonVisitingCreature(ctx,actual,g.time);continue;}
   const lift=(actual.jumpHeight||0)+(actual.groundHeight||0)+(actual.owlHeight||0);
-  if(actual.hp>0&&!subject.seated&&!subject.overOpening){ctx.fillStyle='#16152275';ctx.fillRect(Math.round(actual.x-10),Math.round(actual.y-2),20,4);}
+  if(actual.hp>0&&!subject.seated&&!subject.overOpening){if(g.liveEditView?.shadows!==false&&!tunnel)paintActorAO(ctx,actual,actual.size||PLAYER_RENDER_SIZE,{},'stone');ctx.fillStyle='#16152275';ctx.fillRect(Math.round(actual.x-10),Math.round(actual.y-2),20,4);}
   const actor=lift?{...actual,y:actual.y-lift}:actual;
   const size=actor.size||PLAYER_RENDER_SIZE;
   drawActorGameplayFx(ctx,g,actor,size,'back');

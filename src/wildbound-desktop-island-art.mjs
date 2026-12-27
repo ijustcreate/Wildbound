@@ -7,6 +7,8 @@ import {forestHash,forestNoise} from './forest-landscape.mjs';
 import {nothingDesktopItemAt, pointInsideNothingShape} from './wildbound-desktop-traversal.mjs';
 import {drawNothingBackdrop} from './wildbound-nothing-backdrop.mjs';
 import { BELOW_FALL_SECONDS } from './wildbound-nothing-below.mjs';
+import {desktopExplorerScale} from './wildbound-desktop-platforms.mjs';
+import {desktopLanternEffect,paintDesktopHeldLights} from './wildbound-desktop-held-light.mjs';
 import { PLAYER_RENDER_SIZE } from './render-settings.mjs';
 import { drawItem } from './item-art.mjs';
 
@@ -363,9 +365,15 @@ export function drawBelowNothingPlayers(ctx, game, renderer) {
     const pose = { ...player, id: 'below-' + player.id, x: 40, y: 59, faceX: state.faceX, faceY: state.faceY,
       moving: state.moving, step: state.step, moveSpeed: state.moving ? 84 : 0, movementGait: state.moving ? 'walk' : 'idle',
       animationAction: fall < 1 ? 'jump_fall' : state.moving ? 'walk' : 'idle' };
+    const heldLights=[],sizeFactor=desktopExplorerScale(state);
     if(state.pearlReturn)paintPearlRecall(pen,pose.x,pose.y,PLAYER_RENDER_SIZE,state.pearlReturn.age);
-    renderer.animator.draw(pen, pose, game.time, PLAYER_RENDER_SIZE);
-    const left = Math.round(state.x) - 40, top = Math.round(state.y) - 59;
+    renderer.animator.draw(pen, pose, game.time, PLAYER_RENDER_SIZE,false,torch=>heldLights.push({...torch,x:torch.x-pose.x,y:torch.y-pose.y,kind:'torch'}));
+    const lantern=desktopLanternEffect(player,PLAYER_RENDER_SIZE,heldLights.length);if(lantern)heldLights.push(lantern);
+    const lightActor={heldLights,sizeFactor,lightTime:game.time};
+    const lightLayer=(x,y)=>nothingHoleAt(x,y)?'opening':'below';
+    paintDesktopHeldLights(ctx,lightActor,state.x,state.y,'glow',lightLayer);
+    paintDesktopHeldLights(ctx,lightActor,state.x,state.y,'behind',lightLayer);
+    const left = Math.round(state.x - 40*sizeFactor), top = Math.round(state.y - 59*sizeFactor),span=Math.round(80*sizeFactor);
     ctx.save();
     path(ctx, NOTHING_CUTOUT_WORLD);
     ctx.clip('evenodd');
@@ -378,7 +386,7 @@ export function drawBelowNothingPlayers(ctx, game, renderer) {
       drawItem(ctx, item.type, item.x, item.y - 3, 10, item.dye);
       ctx.restore();
     }
-    ctx.drawImage(belowSprite, left, top);
+    ctx.drawImage(belowSprite, left, top,span,span);
     ctx.restore();
 
     // Outside the opening only the explorer's faint silhouette shows through
@@ -390,11 +398,12 @@ export function drawBelowNothingPlayers(ctx, game, renderer) {
     pen.restore();
     ctx.save();
     path(ctx, NOTHING_CUTOUT_WORLD);
-    ctx.rect(left, top, 80, 80);
+    ctx.rect(left, top, span, span);
     ctx.clip('evenodd');
     ctx.globalAlpha *= .31;
-    ctx.drawImage(belowSprite, left, top);
+    ctx.drawImage(belowSprite, left, top,span,span);
     ctx.restore();
+    paintDesktopHeldLights(ctx,lightActor,state.x,state.y,'front',lightLayer);
   }
 }
 

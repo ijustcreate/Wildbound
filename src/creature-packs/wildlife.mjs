@@ -626,16 +626,23 @@ function paintWildlife(c,actor,time,model,suppliedPose){
     if(kind==='sheep'){
       const growth=Math.max(0,Math.min(1,actor.woolGrowth??shape.woolGrowth??1));
       const coat=growth<.05?{...pal,wool:'#c9b5a3',light:'#ead4bc',body:'#b4a18f'}:pal;
-      // One continuous fleece mass carries the silhouette; a few edge scallops
-      // describe wool without dotting the full body.
-      volume('full rounded fleece mantle','pelvis',shape.bodyWidth*(.68+.96*growth),shape.bodyLength*(.83+.19*growth),shape.bodyHeight*(.56+1.04*growth),{...coat,body:coat.wool,light:coat.light,shade:coat.body,outline:pal.outline});
-      volume('connected fleece shoulders','chest',shape.bodyWidth*(.55+.85*growth),5+1.6*growth,shape.bodyHeight*(.52+.78*growth),{...coat,body:coat.wool,light:coat.light,shade:coat.body,outline:pal.outline});
-      for(let i=0;i<Math.round(growth*5);i++){
-        const t=(i-2)/2,center=projectPoint([pose.pelvis[0]+t*shape.bodyWidth*.8,pose.pelvis[1]+2,pose.pelvis[2]+shape.bodyHeight*.55],d);
-        layers.push({id:'fleece scallop '+i,bone:'pelvis',bones:['pelvis'],depth:center.depth+.15,fn:()=>{
-          c.fillStyle=pal.shade;c.fillRect(Math.round(center.x)-2,Math.round(center.y),5,3);
-          c.fillStyle=pal.wool;c.fillRect(Math.round(center.x)-2,Math.round(center.y)-1,4,2);
-        }});
+      // Grow along the back before thickening the flanks. The previous coat
+      // nearly doubled both girth and height but barely changed its length,
+      // making a round ball that buried the face and lower limbs. Keep the
+      // shorn proportions and native bone anchors; the growing mantle sits
+      // a little farther toward the rump, with a tapered raised shoulder.
+      const fleece={...coat,body:coat.wool,light:coat.light,shade:coat.body,outline:pal.outline};
+      const mantleCentre=pose.pelvis.map((v,i)=>i===1?v-shape.bodyLength*.24*growth:v);
+      layers.push({id:'full rounded fleece mantle',bone:'pelvis',bones:['pelvis'],depth:p.pelvis.depth,fn:()=>pixelVolume(c,mantleCentre,
+        shape.bodyWidth*(.68+.46*growth),shape.bodyLength*(.83+.34*growth),shape.bodyHeight*(.56+.43*growth),d,fleece)});
+      volume('connected fleece shoulders','chest',shape.bodyWidth*(.55+.43*growth),5+1.8*growth,shape.bodyHeight*(.52+.48*growth),fleece);
+      // Two low, overlapping curls lie *behind* the mantle, so only the
+      // softened ridge is exposed. Unlike surface dots, they are part of the
+      // same turning silhouette and the side-view back is subtly uneven.
+      if(growth>.25)for(let i=0;i<2;i++){
+        const curl=[mantleCentre[0]+(i?-.9:.9)*growth,mantleCentre[1]+shape.bodyLength*(i?-.44:.36)*growth,mantleCentre[2]+shape.bodyHeight*(i?.55:.62)*growth];
+        layers.push({id:'fleece scallop '+i,bone:'pelvis',bones:['pelvis'],depth:p.pelvis.depth-.02,fn:()=>pixelVolume(c,curl,
+          shape.bodyWidth*(.24+.34*growth),shape.bodyLength*(.18+.20*growth),shape.bodyHeight*(.13+.30*growth),d,fleece)});
       }
       if(p.head){
         volume('dark sheep face','head',shape.headRadius*.83,3.2,4.5,{...pal,body:pal.face,light:pal.muzzle,shade:pal.outline,outline:pal.outline});

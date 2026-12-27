@@ -255,8 +255,8 @@ async function verifyProjectedLayers(app, stamp, output) {
     if (!(outside.visible > outline.visible && outline.visible > 0 && outside.peak > aperture.peak && aperture.peak > outline.peak && opaqueTree.visible === 0)) {
       throw Error('Desktop compositing did not produce separate exterior, silhouette, aperture and opaque-tree pixels: ' + JSON.stringify(samples));
     }
-    const { desktopExplorerScale } = await import('../src/wildbound-desktop-platforms.mjs');
-    const factors = [0,7,14,42].map(jumpHeight => desktopExplorerScale({jumpHeight}));
+    const { desktopExplorerScale, DESKTOP_ENTRY_FALL_SECONDS } = await import('../src/wildbound-desktop-platforms.mjs');
+    const factors = [0,.35,.7,1].map(progress => desktopExplorerScale({fallTime:progress*DESKTOP_ENTRY_FALL_SECONDS}));
     overlay.webContents.send('wildbound-nothing:paint', {
       bounds: {x:0,y:0}, content: {x:700,y:0,width:100,height:226}, holes: [], items: [],
       actors: points.map((x,i) => ({x,y:135,landingAge:2,stamp,sizeFactor:factors[i]})),
@@ -267,11 +267,11 @@ async function verifyProjectedLayers(app, stamp, output) {
       sizes=(await read()).map(sample=>sample.visible);
       if(sizes[3])break;
     }
-    if (!(sizes[0]<sizes[1] && sizes[1]<sizes[2] && Math.abs(sizes[2]-sizes[3])<sizes[2]*.1))
+    if (!(sizes[0]>sizes[1] && sizes[1]>sizes[2] && sizes[2]>=sizes[3]))
       throw Error('Unexpected desktop size progression '+JSON.stringify(sizes));
     await overlay.webContents.executeJavaScript(`(${({points}) => {
       document.body.style.background = '#273239';
-      const labels = ['Desktop', 'Rising', 'Window', 'Flying'];
+      const labels = ['Surface entry', 'Descending', 'Nearing desktop', 'Landed'];
       labels.forEach((label, index) => {
         const caption = document.createElement('span');
         caption.textContent = label;

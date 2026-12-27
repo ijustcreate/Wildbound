@@ -1,3 +1,4 @@
+import {paintActorAO,paintSceneryAO,paintAORoomRim,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {drawToys,pondEnding} from './miniature-railway.mjs';
 import {drawHolidayWork} from './holiday-work-art.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
@@ -279,6 +280,7 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
    if(thanksgiving)drawThanksgivingInterior(c,b,t.time,{furniture:false});
    if(christmas)christmasInterior(c,b,t.time);
    else roomTrim(c,b,room.theme,t.time);
+   if(g.liveEditView?.shadows!==false){const half=b.halfWidth||b.w/2,front=b.h?b.h/2:b.front,back=b.back??-front;paintAORoomRim(c,{left:b.x-half,top:b.y+back,right:b.x+half,bottom:b.y+front},{material:'wood',depth:8});}
   }
  });
  paintLayout(()=>drawSeasonalVerge(c,room.theme,layoutBounds,t.time));
@@ -326,6 +328,11 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
  }
  if(easter)for(const butterfly of easterButterflySubjects(g,t.time,layoutBounds))scene.push({...butterfly,easterButterfly:true,layoutProp:true});
  const pocket=pocketConsoleSubject(g,visible);if(pocket)scene.push({...pocket.station,pocket:true,y:pocket.depth});
+ if(ambientOcclusionStrength()&&g.liveEditView?.shadows!==false)paintLayout(()=>{
+  const props=scene.filter(a=>a.layoutProp).map(a=>a.tree!==undefined||a.halloweenTree?{...a,kind:'tree',size:a.halloweenTree?.size||a.size||92}:a.halloweenRock?{...a,kind:'rock'}:a.halloweenHouse||a.thanksgivingBuilding||a.christmasBuilding||a.house?{...a,kind:'house',size:a.w||a.halfWidth*2||80}:a);
+  if(outdoors)c.clip(outdoors,'evenodd');
+  paintSceneryAO(c,renderer,props,{bounds:layoutBounds,visible:layoutVisible,cacheKey:'holiday:'+room.id,materialFor:()=>christmas?'snow':'grass'});
+ });
  const sortDepth=actor=>{
   const depth=actor.depth??actor.y;
   // The exit presents its opening to players approaching from north of the sill.
@@ -381,6 +388,7 @@ export function drawHolidayRoom(renderer,g,w,h,bounds,party,prompt){
    continue;
   }
   if(!visible(actor,140))continue;
+  if(g.liveEditView?.shadows!==false&&!actor.pocket)paintActorAO(c,actor,party.includes(actor)?PLAYER_RENDER_SIZE:actor.size||43,{},christmas?'snow':'grass');
   if(actor.figure==='turkey'||actor.holidayTurkey)turkeyShadow(c,actor);
   if(actor.pocket)drawPocketConsole(c,g.pocketConsole);
   else if(actor.holidayCast){

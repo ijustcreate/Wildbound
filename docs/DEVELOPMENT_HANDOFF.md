@@ -1,3 +1,7 @@
+# December 27 extended world and arcade playtest refinements
+
+Ambient occlusion, corrected tunnel and world interactions, wildlife, and refined arcade games. [Combined handoff](history/2026-12-27-extended-world-arcade-playtest.md).
+
 # December 27 playtest refinement
 
 Star Runner, Rally, tarot, digital arcade Floo, Felix's arcade lore, and Neff beanies. [Combined handoff](history/2026-12-27-playtest-six-feature-release.md).

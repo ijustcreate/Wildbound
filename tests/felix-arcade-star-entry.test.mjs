@@ -55,16 +55,39 @@ test('challenge-stage flyby retains its original five eight-ship waves and no at
  for(let i=0;i<60*25&&g.getState().stage===4;i++){g.update(dt,{});assert.equal(g.inspect().hostiles.length,0)}
  assert.equal(g.getState().stage,5);
 });
-test('actual native renderer keeps a formed ship hull rigid instead of flapping pixels',()=>{
- const colors=new Set(['#426e82','#69bca5','#c0f1bb','#e0f9cb','#d4a5e6']),pixels=[];
- const ctx={fillRect(x,y,w,h){if(colors.has(this.fillStyle)&&x>150&&x<230&&y>45&&y<90)pixels.push([x,y,w,h,this.fillStyle]);}};
- const g=createStarRunnerGame({canvas:{getContext:()=>ctx}});g.start();
- const s=g.exportSave(),e=s.enemies.find(e=>e.id==='moth');
- Object.assign(e,{phase:'formation',row:0,col:3,age:0,cast:999,heading:0});
- s.enemies=[e];s.phase='fleet';s.p.inv=999;s.diveClock=s.shotClock=999;assert(g.importSave(s));
- g.update(dt,{});g.draw();const first=pixels.splice(0);assert(first.length>40);
- for(let i=0;i<12;i++){
-  for(let k=0;k<6;k++)g.update(dt,{});
-  g.draw();assert.deepEqual(pixels.splice(0),first,'Stationary native hull changed shape');
+test('native formed ships articulate wing tips and ports while keeping their central hull and slot fixed',()=>{
+ const palettes={
+  moth:['#426e82','#69bca5','#c0f1bb','#e0f9cb','#d4a5e6','#f1d4f9'],
+  hornet:['#805d67','#d69467','#ffcd7c','#fff0b4','#a95867','#f9de89','#fff3b9'],
+  crystal:['#746aa2','#ac9add','#d0b6ea','#f9e5f2','#b8e5ee','#d2c6f1'],
+  sentinel:['#875272','#d9868c','#ffe0b8','#efa7a8','#fadd9d','#ffe5b9'],
+  captor:['#374b66','#5d9d9d','#b6e0b6','#d5f0d1','#6cc8cf','#fcf3bc','#526580','#ecc991','#e8ffe9','#9de2db'],
+  crown:['#70547b','#c69374','#f7cf87','#f4e5b2','#99dccb','#fffde0','#9d666d','#ffc48c','#fff3b5','#f7b97f']
+ };
+ for(const [id,palette] of Object.entries(palettes)){
+  const colors=new Set(palette),pixels=[];
+  const ctx={fillRect(x,y,w,h){if(colors.has(this.fillStyle)&&x>130&&x<245&&y>26&&y<114)pixels.push([x,y,w,h,this.fillStyle]);}};
+  const g=createStarRunnerGame({canvas:{getContext:()=>ctx}});g.start();
+  const s=g.exportSave(),e=s.enemies.find(e=>e.id==='moth');
+  const boss=id==='crown',command=boss||id==='captor';
+  Object.assign(e,{id,phase:'formation',row:command?-1:1,col:3,age:0,cast:999,heading:0});
+  s.enemies=[e];s.phase='fleet';s.p.inv=999;s.diveClock=s.shotClock=999;assert(g.importSave(s));
+  const states=new Set(),shapes=new Set(),hulls=new Set();let point;
+  for(let i=0;i<32;i++){
+   for(let k=0;k<6;k++)g.update(dt,{});
+   const unit=g.inspect().enemies[0];const where=[unit.x,unit.y,unit.heading];
+   if(point)assert.deepEqual(where,point);else point=where;
+   g.draw();
+   const frame=pixels.splice(0).filter(([x,y])=>Math.abs(x-unit.x)<24&&Math.abs(y-unit.y)<14);
+   assert(frame.length>30,id);
+   states.add(JSON.stringify(frame));shapes.add(JSON.stringify(frame.map(v=>v.slice(0,4))));
+   // Identity pixels inside the central hull remain in their exact places
+   // (lamp brightness is allowed to change, not its position).
+   hulls.add(JSON.stringify(frame.filter(([x])=>Math.abs(x-unit.x)<=2).map(v=>v.slice(0,4)).sort()));
+  }
+  assert(states.size>1,id+' needs an individual animated detail');
+  assert.equal(hulls.size,1,id+' central hull drifted');
+  if(['moth','hornet','sentinel'].includes(id))assert(shapes.size>1,id+' wings should actually articulate');
+  else assert.equal(shapes.size,1,id+' armored center should not flap');
  }
 });

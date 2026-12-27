@@ -33,6 +33,7 @@ import {worldGridSettings,setWorldGridSettings} from './src/world-grid.mjs';
 import {radarMinimapEnabled,setRadarMinimapEnabled} from './src/radar-minimap-setting.mjs';
 import {boardMarkerEnabled,setBoardMarkerEnabled} from './src/board-marker-setting.mjs';
 import {dynamicShadowsEnabled,setDynamicShadowsEnabled} from './src/shadow-settings.mjs';
+import {ambientOcclusionSettings,setAmbientOcclusionSettings} from './src/ambient-occlusion.mjs';
 import {adaptiveEffectsEnabled,setAdaptiveEffects} from './src/simulation-cadence.mjs';
 import {hudIcon} from './src/hud-icons.mjs';
 import {playControlIcon,syncPlayPvpBadge} from './src/play-chrome-icons.mjs';
@@ -1797,6 +1798,8 @@ const campHints={
  'cel-shading-toggle':'Smooth shared edges on cutout shapes.',
  'crt-filter-toggle':'Give the world a gentle retro CRT look while keeping the interface crisp.',
  'dynamic-shadows-toggle':'Use real-time shadows in the world.',
+ 'ambient-occlusion-toggle':'Add subtle contact depth around grounded objects and walls.',
+ 'ambient-occlusion-strength':'Adjust contact depth without changing the sun shadows.',
  'adaptive-effects-toggle':'Temporarily simplify shadows and particles below 30 FPS.',
  'sound-toggle':'Turn music and all sound effects on or off.',
  'controller-layout':'Choose a preset or your own bindings.',
@@ -1965,6 +1968,12 @@ $('world-grid-toggle').onchange=e=>setWorldGridSettings({enabled:e.target.checke
 $('world-grid-style').onchange=e=>setWorldGridSettings({style:e.target.value});
 $('world-grid-opacity').addEventListener('input',e=>setWorldGridSettings({opacity:Number(e.target.value)}));
 $("dynamic-shadows-toggle").checked=dynamicShadowsEnabled();
+const ao=ambientOcclusionSettings();
+$('ambient-occlusion-toggle').checked=ao.enabled;
+$('ambient-occlusion-strength').value=String(ao.strength);
+$('ambient-occlusion-toggle').onchange=e=>setAmbientOcclusionSettings({enabled:e.target.checked});
+$('ambient-occlusion-strength').addEventListener('input',e=>setAmbientOcclusionSettings({strength:Number(e.target.value)}));
+
 $("adaptive-effects-toggle").checked=adaptiveEffectsEnabled();
 $("adaptive-effects-toggle").onchange=e=>setAdaptiveEffects(e.target.checked);
 $("dynamic-shadows-toggle").onchange=e=>{const enabled=setDynamicShadowsEnabled(e.target.checked);renderer?.setDynamicShadows(enabled);};

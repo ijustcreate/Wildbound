@@ -1,3 +1,4 @@
+import {paintAOSeam,ambientOcclusionStrength,paintAmbientContact} from './ambient-occlusion.mjs';
 import {CASTLE_PLAN_SIZE, CASTLE_SCALE, CASTLE_ROOFS, HOGWARTS_CASTLE_PLANS} from './hogwarts-castle-plans.mjs';
 import {drawHogwartsFloor, drawHogwartsPlan, hogwartsDecoration, paintHogwartsSubject} from './hogwarts-castle-art.mjs';
 import {hogwartsArchitecture,paintHogwartsWall} from './hogwarts-castle-architecture.mjs';
@@ -297,9 +298,21 @@ export function moveCastleProp(design,key,world,themed){
   return true;
 }
 
-export function drawHogwartsCastleGround(c,id,bounds) {
+export function drawHogwartsCastleGround(c,id,bounds,ambient=true) {
   const plan=HOGWARTS_CASTLE_PLANS[id];
-  if(plan) drawHogwartsFloor(c,id,plan,decoration.get(id),bounds,architectureFor(id));
+  if(plan){
+    const architecture=architectureFor(id);
+    drawHogwartsFloor(c,id,plan,decoration.get(id),bounds,architecture);
+    // Cached floor is always unchanged. Only the current frame receives the
+    // additional ambient rim, so a settings toggle never invalidates art.
+    if(ambient&&ambientOcclusionStrength()){
+      c.save();c.scale(CASTLE_SCALE,CASTLE_SCALE);
+      for(const wall of architecture.walls){if(wall.kind==='rail'||wall.kind==='jamb'||wall.kind==='threshold'||bounds&&(wall.bounds.right*CASTLE_SCALE<bounds.left-16||wall.bounds.left*CASTLE_SCALE>bounds.right+16||wall.bounds.bottom*CASTLE_SCALE<bounds.top-16||wall.bounds.top*CASTLE_SCALE>bounds.bottom+16))continue;
+        c.save();c.translate(wall.x,wall.y);c.rotate(wall.angle);paintAOSeam(c,0,3,wall.length/CASTLE_SCALE,'top',{material:'stone',depth:7,opacity:.8});c.restore();
+      }
+      c.restore();
+    }
+  }
 }
 
 function architectureFor(id) {
@@ -326,6 +339,7 @@ export function hogwartsCastleSubjects(id,time,flooGreen,bounds,propActive,desig
   );
   const props=objects.filter(prop=>prop.dynamic&&inView(prop)).map(prop=>({depth:(prop.y+prop.h)*CASTLE_SCALE,paint:c=>{
     c.save();c.scale(CASTLE_SCALE,CASTLE_SCALE);
+    if(ambient&&prop.w>0&&prop.h>0&&!['rug','sconce','banner','painting'].includes(prop.kind))paintAmbientContact(c,{x:prop.x+prop.w/2,y:prop.y+prop.h*.7,rx:prop.w/2+3,ry:Math.min(22,prop.h*.35+4),box:true,material:'stone',opacity:.75});
     paintHogwartsSubject(c,prop,time,flooGreen,prop.id&&propActive?.(prop.id));
     c.restore();
   }}));

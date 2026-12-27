@@ -1,4 +1,5 @@
-import {desktopExplorerScale,desktopStampVisualY} from './wildbound-desktop-platforms.mjs';
+import {desktopExplorerScale,desktopStampVisualY,DESKTOP_ENTRY_FALL_SECONDS} from './wildbound-desktop-platforms.mjs';
+import {desktopLanternEffect} from './wildbound-desktop-held-light.mjs';
 import {PEARL_RECALL_SECONDS,paintPearlRecall} from './nothing-pearl-recall.mjs';
 import {togetherParty} from './party-travel.mjs';
 import {prepareNothingBackdrop} from './wildbound-nothing-backdrop.mjs';
@@ -56,7 +57,7 @@ function enterNothing(game, player, entry) {
   resetMovement(player);
   Object.assign(player, entry.home);
   Object.defineProperty(player, 'nothingDesktop', { configurable: true, writable: true,
-    value: { ...entry, landedAt: NOW(), step: 0, faceX:player.faceX, faceY:player.faceY } });
+    value: { fallTime:0, ...entry, landedAt: NOW(), step: 0, faceX:player.faceX, faceY:player.faceY } });
 }
 
 export function returnFromNothing(game, player, usePearl = true) {
@@ -353,6 +354,7 @@ function actorFrame(player, time, content, views, game, animator) {
   });
   const scale=PLAYER_RENDER_SIZE*(view?.camera.zoom||1)*(view?.sy||2);
   const sizeFactor = desktopExplorerScale(state);
+  const falling=state.fallTime<DESKTOP_ENTRY_FALL_SECONDS;
   const stampSize=Math.max(120,Math.ceil(scale*1.55));
   const anchorX=stampSize/2,anchorY=Math.round(stampSize*2/3);
   const visual = {
@@ -363,16 +365,27 @@ function actorFrame(player, time, content, views, game, animator) {
     wingHover: !dragging && !!state.wingHover,
     jumpHeight:dragging?0:state.jumpHeight||0,jumpVelocity:dragging?0:state.jumpVelocity||0,jumpAge:state.jumpAge||0,landTime:state.landTime||0,
     attack:dragging?0:state.attack||0,attackDuration:state.attackDuration||0,attackClip:state.attackClip,charge:state.charge||0,
-    animationAction:dragging?'idle':state.attack>0?null:state.jumpHeight>0?'jump':state.moving?'run':'idle',
+    animationAction:dragging?'idle':falling?'jump_fall':state.attack>0?null:state.jumpHeight>0?'jump':state.moving?'run':'idle',
   };
   const key = [dragging,visual.wingHover,visual.faceX,visual.faceY,Math.floor(visual.step*4),visual.moving,visual.attackClip,
-    Math.floor(visual.attack*28),Math.floor(visual.jumpAge*24),Math.floor(time*7),Math.round(scale),visual.field?.shrinkingCandyRemaining>0,state.pearlReturn?Math.floor(state.pearlReturn.age*32):-1].join('/');
-  const cached = stampCache.get(player);
-  const stamp = cached?.key === key ? cached.stamp : paintStamp(ctx => {if(state.pearlReturn)paintPearlRecall(ctx,visual.x,anchorY,scale,state.pearlReturn.age);animator.draw(ctx,visual,time,scale);},stampSize);
-  stampCache.set(player, { key, stamp });
+    Math.floor(visual.attack*28),Math.floor(visual.jumpAge*24),Math.floor(time*12),Math.round(scale),visual.animationAction,visual.equipment?.hand1,visual.equipment?.hand2,visual.field?.shrinkingCandyRemaining>0,state.pearlReturn?Math.floor(state.pearlReturn.age*32):-1].join('/');
+  let cached = stampCache.get(player);
+  if(cached?.key!==key){
+    const heldLights=[];
+    const stamp=paintStamp(ctx => {
+      if(state.pearlReturn)paintPearlRecall(ctx,visual.x,anchorY,scale,state.pearlReturn.age);
+      animator.draw(ctx,visual,time,scale,false,torch=>heldLights.push({...torch,x:torch.x-anchorX,y:torch.y-anchorY,kind:'torch'}));
+    },stampSize);
+    const lantern=desktopLanternEffect(player,scale,heldLights.length);
+    if(lantern)heldLights.push(lantern);
+    cached={key,stamp,heldLights};
+    stampCache.set(player,cached);
+  }
   return {playerId:player.id,controller:controllerPlayer(player),dragging,sizeFactor,gripSize:scale*sizeFactor,
     x:state.drag?.x??state.x,y:state.drag?.y??state.y,lift:dragging?0:state.jumpHeight||state.groundHeight||0,
-    platformId:dragging?null:state.platformId||state.launchPlatformId,landingAge:time-state.landedAt,stamp,occluded,anchorX,anchorY};
+    platformId:dragging?null:state.platformId||state.launchPlatformId,
+    landingAge:falling?-1:state.entryLandingAge??time-state.landedAt-DESKTOP_ENTRY_FALL_SECONDS,
+    stamp:cached.stamp,heldLights:cached.heldLights,lightTime:time,occluded,anchorX,anchorY};
 }
 
 // Include the wallpaper prefetch radius and the entire cutout even for

@@ -1,4 +1,4 @@
-import {FELIX_ARCADE_ROOM,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,felixArcadeBlocked} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,nearestArcadeCabinet,felixArcadeBlocked} from './felix-arcade-layout.mjs';
 import {activeArcadeSeat,arcadeSeatPose} from './felix-arcade-seating.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
 import {createResidentNavigation} from './resident-navigation.mjs';
@@ -73,7 +73,12 @@ export function tickFelixArcadeResident(g,dt){
 }
 export function arcadeFelixRenderActor(g,size){const a=arcadeFelixResident(g);return a?.phase==='sleeping'?arcadeSeatPose(a,size):a?.phase==='playing'?{...a,animationAction:'idle'}:a;}
 export function nearArcadeFelix(g,p){const a=arcadeFelixResident(g);return !!a&&distance(a,p)<=27;}
-export function nearArcadeFelixRemains(p){return FELIX_ARCADE_REMAINS.find(o=>distance(o,p)<=22);}
+export function nearArcadeFelixRemains(p){
+ const remains=FELIX_ARCADE_REMAINS.filter(o=>distance(o,p)<=22).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+ if(!remains)return undefined;
+ const cabinet=nearestArcadeCabinet(p);
+ return cabinet&&distance(arcadeCabinetAccess(cabinet),p)<=distance(remains,p)?undefined:remains;
+}
 const lines={
  hello:['You came through the fire? Ha! I haven’t seen a new face in a very long time. I’m Felix. Pick a game if you like. I’ll make room.',['arrival','floo','games','visitors']],
  arrival:['I came in expecting to play a game for a little while. Then I couldn’t find the way home. The fire just turned blue when I touched it. It never takes me anywhere.',['floo','time','construct']],

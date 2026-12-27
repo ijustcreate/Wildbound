@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><link rel="stylesheet" href="../src/felix-arcade-air-hockey.css"><style>body{background:#142027;margin:0}</style></head><body><script type="module">
 import {openFelixArcadeCabinet,closeFelixArcadeCabinet,tickFelixArcadeCabinet} from '../src/felix-arcade-cabinet.mjs';
 import {openFelixAirHockey,closeFelixAirHockey,tickFelixAirHockey} from '../src/felix-arcade-air-hockey.mjs';
-import {readArcadeSave} from '../src/felix-arcade-persistence.mjs';
+import {readArcadeSave,arcadeContinuationSlots} from '../src/felix-arcade-persistence.mjs';
 const d=()=>document.querySelector('#felix-arcade-cabinet'),checks=[],shots={};const ok=(condition,label)=>{if(!condition)throw Error(label);checks.push(label)};
 const hero=(id,coins=0,device='keyboard')=>({id,device,profileId:'credit-qa-'+id,name:'Credit QA '+id,hp:100,x:140,y:180,wildLandsRoom:'felix-arcade',coins,inventory:Array(32).fill(null),field:{}});
 const world=(...players)=>({phase:'play',players,trainTest:{design:{wildLands:true,activeRoom:'felix-arcade'},expeditionRoomActors:{}},persisted:0,persist(){this.persisted++;this.lastCoins=this.players.map(p=>p.coins)}});
@@ -47,7 +47,7 @@ window.runCreditQA=async()=>{
  h.coins=0;ok(openFelixAirHockey({game:hw,playerId:h.id,seed:10}),'hockey saved reopen');hc('CONTINUE');ok(h.coins===0&&d().dataset.match==='solo','hockey saved Continue free');closeFelixAirHockey('close');
  const ha=hero(71,1),hb=hero(72,0,'pad:1'),hh=world(ha,hb);ok(openFelixAirHockey({game:hh,playerId:ha.id,seed:10}),'hockey invitation open');hc('JOIN');ok(ha.coins===0&&hb.coins===0&&d().dataset.match==='duo','hockey invitation host only pays, guest zero');closeFelixAirHockey('close');
  // Physical claw drop is a credit, not cabinet entry, aim, or claim.
- const c=hero(80,0),cw=world(c);ok(openFelixArcadeCabinet({game:cw,playerId:c.id,gameId:'prize-claw',seed:17}),'claw opens free');begin(cw);ok(mode()==='playing'&&c.coins===0,'claw aim free');
+ const c=hero(80,0),cw=world(c);ok(openFelixArcadeCabinet({game:cw,playerId:c.id,gameId:'prize-claw',seed:17}),'claw opens free');ok(mode()==='playing'&&c.coins===0&&d().querySelector('.cab-screen-menu').hidden&&!d().querySelector('.cab-front-choice'),'claw aim opens directly without splash');
  const canvas=d().querySelector('canvas'),rect=canvas.getBoundingClientRect(),prize=cw.trainTest.felixArcadeClaw.entries.find(p=>p.status==='stock');
  const sx=151+(prize.x/100-.5)*(220+prize.z*.96),sy=102+prize.z*1.04;
  canvas.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:rect.left+sx*rect.width/384,clientY:rect.top+sy*rect.height/216}));step(cw,180);
@@ -57,4 +57,46 @@ window.runCreditQA=async()=>{
  return {ok:true,checks,reserved};
  }catch(e){return {ok:false,checks,error:e.stack,dialog:d()?.innerText,mode:mode()};}
 }
+
+// Standalone native cabinet test for the physical machine's splash-free entry.
+// It deliberately exercises the three real host input routes without modifying
+// game profiles, and uses a new disposable expedition per route.
+window.runClawDirectQA=()=>{
+ const results=[],check=(condition,label)=>{if(!condition)throw Error(label);results.push(label)};
+ const open=(g,h)=>openFelixArcadeCabinet({game:g,playerId:h.id,gameId:'prize-claw',seed:17});
+ const aim=(g)=>{
+  const canvas=d().querySelector('canvas'),r=canvas.getBoundingClientRect();
+  const p=g.trainTest.felixArcadeClaw.entries.find(q=>q.status==='stock'&&q.x>50);
+  canvas.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left+(151+(p.x/100-.5)*(220+p.z*.96))*r.width/384,clientY:r.top+(102+p.z*1.04)*r.height/216}));
+  step(g,180);
+ };
+ const direct=(g,h,label)=>{
+  check(open(g,h),label+' opened');
+  check(mode()==='playing'&&d().dataset.frontTitle==='false'&&d().querySelector('.cab-screen-menu').hidden&&!d().querySelector('.cab-front-choice'),label+' directly plays with no title');
+  check(d().querySelector('.cab-start').getAttribute('aria-label')==='DROP',label+' actual drop control');
+  check(d().querySelector('.cab-coin-light').textContent==='1G / DROP',label+' transparent price');
+ };
+ try{
+  const h=hero(180,0),g=world(h);direct(g,h,'empty purse');
+  const stock=g.trainTest.felixArcadeClaw,ledger=stock.entries.map(p=>p.id+':'+p.status).join(',');
+  check(h.coins===0&&stock.dropSerial===0,'opening never spends and stock stays undropped');
+  aim(g);click('.cab-start',g);step(g,2);check(h.coins===0&&stock.dropSerial===0,'zero gold blocks a drop');
+  h.coins=3;const paidBefore=g.persisted;key('KeyZ',g);check(h.coins===2&&stock.dropSerial===1&&g.persisted===paidBefore+1,'keyboard fresh drop charges exactly once and persists');
+  key('KeyZ',g);check(h.coins===2&&stock.dropSerial===1,'repeat in-flight drop cannot charge again');
+  click('.cab-coin',g);check(mode()==='paused'&&h.coins===2,'pause free');click('.cab-coin',g);check(mode()==='playing'&&h.coins===2,'resume free');
+  closeFelixArcadeCabinet('qa-direct');check(!d()&&h.coins===2,'exit free');direct(g,h,'reopen');
+  check(g.trainTest.felixArcadeClaw===stock&&stock.entries.map(p=>p.id+':'+p.status).join(',')===ledger&&stock.dropSerial===1&&h.coins===2,'reopen preserves expedition ledger without new drop');
+  check(readArcadeSave('prize-claw',h)?.kind==='prize-claw'&&arcadeContinuationSlots('prize-claw',h).length===0,'existing personal snapshot retained with no run continuation');closeFelixArcadeCabinet('qa-reopen');
+  const p=hero(181,3,'pad:0'),pg=world(p);direct(pg,p,'controller');aim(pg);const ps=pg.trainTest.felixArcadeClaw;
+  pad([0]);step(pg,15);check(p.coins===3&&ps.dropSerial===0,'opening held A is not a paid drop');
+  pad([],[0]);step(pg);pad([0]);step(pg);pad([0],[0]);step(pg,15);check(p.coins===2&&ps.dropSerial===1,'controller release and fresh A pays exactly once');pad([],[0]);step(pg);pad([1]);check(!d()&&p.coins===2,'controller B exits free');
+  const t=hero(182,3),tg=world(t);direct(tg,t,'touch');aim(tg);const b=d().querySelector('.cab-start');
+  b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'touch',pointerId:12,isPrimary:true,button:0}));step(tg);
+  b.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerType:'touch',pointerId:12,isPrimary:true,button:0}));b.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));step(tg,15);
+  check(t.coins===2&&tg.trainTest.felixArcadeClaw.dropSerial===1,'touch down/up/click pays once');closeFelixArcadeCabinet('qa-touch');
+  const o=hero(183,3),og=world(o);check(openFelixArcadeCabinet({game:og,playerId:o.id,gameId:'star-runner',seed:17}),'other cabinet opened');
+  check(mode()==='title'&&d().dataset.frontTitle==='true'&&d().querySelector('.cab-front-choice').textContent==='New Game'&&o.coins===3,'other cabinet retains free title and New Game');closeFelixArcadeCabinet('qa-other');
+  return {ok:true,checks:results};
+ }catch(e){return {ok:false,checks:results,error:e.stack,dialog:d()?.innerText,mode:mode()};}
+};
 </script></body></html>

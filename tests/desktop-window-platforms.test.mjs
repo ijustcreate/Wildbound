@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {tickDesktopExcursion} from '../src/wildbound-desktop-combat.mjs';
-import {desktopExplorerScale,desktopWindowPlatforms} from '../src/wildbound-desktop-platforms.mjs';
+import {desktopExplorerScale,desktopWindowPlatforms,DESKTOP_EXPLORER_MIN_SCALE,DESKTOP_ENTRY_FALL_SECONDS} from '../src/wildbound-desktop-platforms.mjs';
 import {addDesktopWorldRift,desktopBreachAt,desktopBreachHole,desktopWorldRiftAt,
   sanitizeDesktopRips,strikeDesktopBreach} from '../src/wildbound-desktop-rifts.mjs';
 
@@ -108,17 +108,17 @@ test('one jump onto stacked windows reaches a seam even when they extend behind 
   assert.equal(strikes[0]?.side,'left');
 });
 
-test('desktop scale stays normal through takeoff, landing and a fall',()=>{
+test('only entry descent shrinks the explorer; ordinary desktop platform jumps retain landed scale',()=>{
   const {state,tick}=fixture();
-  assert.equal(desktopExplorerScale(state),1);
+  assert.equal(desktopExplorerScale(state),DESKTOP_EXPLORER_MIN_SCALE);
   tick(45,{x:1});
   tick(3,{jump:true,x:1});
-  assert.equal(desktopExplorerScale(state),1);
+  assert.equal(desktopExplorerScale(state),DESKTOP_EXPLORER_MIN_SCALE);
   tick(25,{jump:true,x:1});
   tick(35);
-  assert.equal(desktopExplorerScale(state),1);
+  assert.equal(desktopExplorerScale(state),DESKTOP_EXPLORER_MIN_SCALE);
   tick(40,{}, {...geometry,windows:[]});
-  assert.equal(desktopExplorerScale(state),1);
+  assert.equal(desktopExplorerScale(state),DESKTOP_EXPLORER_MIN_SCALE);
 });
 
 test('holding Jump with flight wings rises smoothly and releasing lands on a window',()=>{
@@ -127,17 +127,17 @@ test('holding Jump with flight wings rises smoothly and releasing lands on a win
   player.equipment.shoulders='succubus_wings';
   tick(4,{jump:true,x:1});
   const rising=desktopExplorerScale(state);
-  assert.equal(rising,1);
+  assert.equal(rising,DESKTOP_EXPLORER_MIN_SCALE);
   tick(34,{jump:true,x:1});
   assert.ok(state.wingHover && state.jumpHeight>14);
-  assert.equal(desktopExplorerScale(state),1);
+  assert.equal(desktopExplorerScale(state),DESKTOP_EXPLORER_MIN_SCALE);
   tick(40,{jump:true});
   assert.equal(state.platformId,null);
   assert.equal(state.jumpHeight,42);
   tick(45);
   assert.equal(state.wingHover,false);
   assert.equal(state.platformId,stage.id);
-  assert.equal(desktopExplorerScale(state),1);
+  assert.equal(desktopExplorerScale(state),DESKTOP_EXPLORER_MIN_SCALE);
 });
 
 test('a deliberate jump opens a world-cut only with real synthetic window or icon support',()=>{
@@ -151,4 +151,18 @@ test('a deliberate jump opens a world-cut only with real synthetic window or ico
   if(support==='none'){assert.equal(jumps,0);assert.equal(entered,0);}
   else {assert.equal(jumps,1);assert.ok(entered>=1);assert.ok(breaches[0]?.open);assert.equal(game.trainTest.desktopRips.length,1);}
  }
+});
+
+test('desktop entry pose eases from surface size to a moderate stable desktop size, and drops progressively',()=>{
+  const {state,tick}=fixture({x:140,y:400,fallTime:0});
+  state.desktopGhostSpawn=200;
+  const scales=[desktopExplorerScale(state)],origin=state.y;
+  for(let i=0;i<40;i++){tick(1);scales.push(desktopExplorerScale(state));}
+  assert.equal(scales[0],1);
+  assert.equal(scales.at(-1),DESKTOP_EXPLORER_MIN_SCALE);
+  assert.ok(scales[8]<scales[0]&&scales[8]>scales.at(-1));
+  assert.ok(scales.every((value,i)=>!i||value<=scales[i-1]));
+  assert.ok(state.y>origin+25&&state.y<=origin+27);
+  assert.equal(state.fallTime,DESKTOP_ENTRY_FALL_SECONDS);
+  tick(30,{jump:true});assert.equal(desktopExplorerScale(state),DESKTOP_EXPLORER_MIN_SCALE);
 });

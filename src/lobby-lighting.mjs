@@ -1,3 +1,4 @@
+import {paintAmbientContact} from './ambient-occlusion.mjs';
 import {playerPose,projectPoint,facingIndex} from './player-motion.mjs';
 import {LOBBY_FLOOR} from './lobby-geometry.mjs';
 
@@ -58,6 +59,7 @@ export function drawLobbyCeilingWash(c,{left=0,top=70,right=1024,bottom=590}={})
 
 /** Compact, slightly skewed cast shadow under an object in the top-lit room. */
 export function drawLobbyCastShadow(c,x,y,width,depth=14){
+  paintAmbientContact(c,{x,y,rx:width*.5+8,ry:depth*.7+5,material:'stone',box:true,opacity:.8});
   const half=width/2;
   c.save();c.translate(x+2,y+3);
   const falloff=c.createLinearGradient(0,0,0,depth+5);

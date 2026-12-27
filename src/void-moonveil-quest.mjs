@@ -4,6 +4,7 @@ import {drawCampsite,campsiteSubjects,campsitePrompt,interactCampsite} from './w
 import {expeditionReality as inTwilightReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {ITEMS,give,take} from './items.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
+import {fossilButterflySubjects,drawFossilButterfly} from './fossil-hollow-wildlife.mjs';
 export {FOSSIL_HOLLOW};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const state=t=>t.voidMoonveilQuest??={stage:'unmet',awakened:false,fossilLit:false};
@@ -51,11 +52,12 @@ export function fossilHollowSubjects(g,b,view,viewers,dt){
  const living=!!t.activeTwilightReality;
  const target=living?g.players.filter(p=>surface(g,p)&&inTwilightReality(g,p)).sort((a,b)=>distance(a,NOSE)-distance(b,NOSE))[0]:null;
  const parts=hollowArtSubjects(living,state(t),t.time,target,view,viewers,dt);
- if(!living)parts.push(...campsiteSubjects(camp(t)).map(subject=>({...subject,part:'camp',fossilHollow:true})));
+ if(!living){parts.push(...campsiteSubjects(camp(t)).map(subject=>({...subject,part:'camp',fossilHollow:true})));parts.push(...fossilButterflySubjects(g,b,t.time));}
  return [...hollowBorder,...parts];
 }
 export function drawFossilHollow(c,g,time,subject){
  const t=g.trainTest;
+ if(subject.part==='butterfly'){drawFossilButterfly(c,subject);return;}
  if(subject.part==='camp'){drawCampsite(c,camp(t),time,g,false,subject.campPart,subject.index);return;}
  drawHollowArt(c,subject,time);
 }

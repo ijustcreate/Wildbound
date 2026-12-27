@@ -1,3 +1,4 @@
+import {paintActorAO,paintAmbientContact} from './ambient-occlusion.mjs';
 import {dressCircuit,circuitMotion,circuitSite} from './case-circuit-art.mjs';
 import {museumBackdrop,museumSite,museumProp} from './museum-rooms-art.mjs';
 import {drawMuseumPlan} from './museum-blueprint.mjs';
@@ -268,6 +269,7 @@ export function drawScoobyCaseScene(renderer,g,w,h,bounds,party,actors,promptFor
   if(s.companion){drawExpeditionCompanion(c,s.companion,g.time,PLAYER_RENDER_SIZE);continue;}
   if(s.actor){
    const a=s.actor.scoobyCaseBoss===room.id?costumedActor(room,s.actor):s.actor,size=a.size||PLAYER_RENDER_SIZE;
+   if(g.liveEditView?.shadows!==false)paintActorAO(c,a,size,{},'stone');
    c.save();c.translate(Math.round(a.x),Math.round(a.y));poly(c,p.contact,[[-12,-1],[8,-1],[12,3],[5,6],[-9,5]]);c.restore();
    drawActorGameplayFx(c,g,a,size,'back');
    renderer.animator.draw(c,a,g.time,size);
@@ -278,7 +280,7 @@ export function drawScoobyCaseScene(renderer,g,w,h,bounds,party,actors,promptFor
   if(s.exit)drawExit(c,room,p,time);
   else if(s.site&&room.route&&s.site.id!=='museum-plan')circuitSite(c,s.site,room,state,time);
   else if(s.site)museumSite(c,s.site,room,state,time);
-  else{c.translate(s.prop.x,s.prop.y);if(room.annex&&!room.beat)museumProp(c,s.prop,state,time);else plotProp(c,p,s.prop,time,state,renderer.animator,room);}
+  else{if(g.liveEditView?.shadows!==false&&/crate|barrel|shelf|rock|tree|bench|shed|table|chair|statue/.test(s.prop.kind||''))paintAmbientContact(c,{x:s.prop.x,y:s.prop.y,rx:Math.min(38,(s.prop.w||s.prop.size||35)*.5+3),ry:10,material:'stone',opacity:.75});c.translate(s.prop.x,s.prop.y);if(room.annex&&!room.beat)museumProp(c,s.prop,state,time);else plotProp(c,p,s.prop,time,state,renderer.animator,room);}
   c.restore();
  }
  for(const actor of actors)witnessBadge(c,actor,room,state,time);

@@ -26,14 +26,11 @@ function buildPortal(q,sign,gauge){
  // reads from the fixed overhead camera at near-horizontal rail headings.
  // Its ground-level mouth and both rail crossings remain truly transverse.
  const batter=Math.abs(Math.sin(q.a))<.25?.52:0;
- const P=(along,cross,height=0)=>{
-  if(sign!==-1)return project(along-height*batter,cross,height);
-  const [x,y]=project(along-height*batter,0,height);
-  const [cx,cy]=project(0,cross,0),turn=Math.PI*.27;
-  // Clockwise fascia orientation; the barrel still advances along the real
-  // tunnel axis, so the sides and threshold remain rooted to the rail line.
-  return [x+cx*Math.cos(turn)-cy*Math.sin(turn),y+cx*Math.sin(turn)+cy*Math.cos(turn)];
- };
+ // Apply the same surveyed projection to the aperture, masonry, barrel,
+ // lamps and rock footings on both shores. Rotating the cross-vector for
+ // just the western facade made the painted mouth disagree with the track,
+ // player passage and clip plane even though the route itself was correct.
+ const P=(along,cross,height=0)=>project(along-height*batter,cross,height);
  const poly=(points,color)=>pixelPolygon(c,points.map(p=>({x:p[0],y:p[1]})),color);
  const line=(a,b,color,width=1)=>pixelLine(c,{x:a[0],y:a[1]},{x:b[0],y:b[1]},color,width);
  const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};

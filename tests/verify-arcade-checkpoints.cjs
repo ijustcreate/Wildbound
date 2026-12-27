@@ -19,10 +19,16 @@ const games=['midnight-hunt','star-runner','crystal-stack','ironwood-siege','und
    await p.goto(base+'/tests/felix-arcade-checkpoints.browser.html');await p.waitForFunction(()=>window.qa);
    for(const id of games){
     const start=await p.evaluate(id=>{const q=window.qa;return q.open(id)},id);check(viewport.width+' '+id+' opens',start);
-    const before=await p.evaluate(()=>qa.mode());check(id+' initial title',before==='title',before);
+    const before=await p.evaluate(()=>qa.mode());check(id+' initial mode',before===(id==='prize-claw'?'playing':'title'),before);
     const d=p.locator('#felix-arcade-cabinet');
     const r=await d.evaluate(el=>{const c=el.querySelector('canvas').getBoundingClientRect(),shell=el.querySelector('.cab-shell').getBoundingClientRect(),footer=el.querySelector('.cab-footer').getBoundingClientRect(),deck=el.querySelector('.cab-control-deck').getBoundingClientRect();return {aspect:c.width/c.height,footer:footer.bottom<=shell.bottom+1,deck:deck.bottom<=shell.bottom+1,w:shell.width,h:shell.height}});
     check(id+' fits physical cabinet',Math.abs(r.aspect-16/9)<.04&&r.footer&&r.deck&&r.w<=viewport.width&&r.h<=viewport.height,r);
+    if(id==='prize-claw'){
+     check(id+' no splash',await p.evaluate(()=>qa.dialog().querySelector('.cab-screen-menu').hidden&&!qa.dialog().querySelector('.cab-front-choice')));
+     await p.screenshot({path:dir+'/'+viewport.width+'-'+id+'.png'});
+     await p.evaluate(()=>{qa.click('.cab-coin');qa.advance(2)});check(id+' pauses',await p.evaluate(()=>qa.mode())==='paused');
+     check(id+' direct reopen free',await p.evaluate(()=>{const gold=qa.hero.coins;qa.close();return qa.open('prize-claw')&&qa.mode()==='playing'&&qa.hero.coins===gold&&qa.save('prize-claw')?.kind==='prize-claw'}));await p.evaluate(()=>qa.close());continue;
+    }
     await p.evaluate(()=>{if(qa.dialog().querySelector('.cab-profile-use'))qa.click('.cab-profile-use');qa.click('.cab-start');if(qa.mode()==='title'&&qa.dialog().dataset.heroChoosing==='true')qa.click('.cab-start');qa.advance(160);if(qa.mode()==='upgrade'){qa.click('.cab-choice');qa.advance(4)}});
     check(id+' plays',await p.evaluate(()=>qa.mode())==='playing',await p.evaluate(()=>qa.mode()));
     await p.evaluate(()=>{qa.click('.cab-coin');qa.advance(2)});

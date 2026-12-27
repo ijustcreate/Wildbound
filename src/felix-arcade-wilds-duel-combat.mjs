@@ -7,24 +7,24 @@
 const F=1/60;
 const move=(startup,active,recovery,reach,stun,force,level,box,extra={})=>Object.freeze({startup,activeFrames:active,recovery,start:startup*F,active:active*F,total:(startup+active+recovery)*F,reach,stun:stun*F,force,level,box:Object.freeze(box),...extra});
 export const DUEL_MOVES=Object.freeze({
- light:move(4,3,11,0,13,44,'mid',[7,32,-46,-27],{damage:.80,cancel:['medium','special','rising']}),
- medium:move(7,4,15,5,18,65,'mid',[8,38,-44,-24],{damage:1.13,cancel:['heavy','special','rising']}),
- heavy:move(11,5,23,9,25,108,'mid',[9,44,-48,-22],{damage:1.52,cancel:['special']}),
+ light:move(4,3,11,0,13,44,'mid',[7,32,-60,-27],{damage:.80,cancel:['medium','special','rising']}),
+ medium:move(7,4,15,5,18,65,'mid',[8,38,-59,-24],{damage:1.13,cancel:['heavy','special','rising']}),
+ heavy:move(11,5,23,9,25,108,'mid',[9,44,-62,-22],{damage:1.52,cancel:['special']}),
  lightKick:move(6,4,12,7,15,55,'mid',[8,39,-32,-14],{damage:.88,cancel:['mediumKick','special']}),
  mediumKick:move(9,5,19,13,21,82,'mid',[10,45,-38,-14],{damage:1.22,cancel:['special']}),
  heavyKick:move(14,5,26,19,29,116,'mid',[9,51,-52,-13],{damage:1.6,knockdown:.43}),
- crouchJab:move(4,3,10,0,12,35,'mid',[7,29,-28,-13],{damage:.68,cancel:['crouchCross','special']}),
- crouchCross:move(7,4,16,4,17,60,'mid',[8,34,-32,-12],{damage:1.08,cancel:['special','rising']}),
+ crouchJab:move(4,3,10,0,12,35,'mid',[7,29,-38,-13],{damage:.68,cancel:['crouchCross','special']}),
+ crouchCross:move(7,4,16,4,17,60,'mid',[8,34,-40,-12],{damage:1.08,cancel:['special','rising']}),
  low:move(5,4,14,2,15,54,'low',[8,35,-13,-2],{damage:.8,cancel:['sweep','special']}),
  sweep:move(10,5,23,12,25,87,'low',[7,44,-14,0],{damage:1.22,knockdown:.48}),
  lowRoundhouse:move(14,5,27,17,28,112,'low',[8,49,-17,0],{damage:1.50,knockdown:.60}),
- uppercut:move(8,6,26,6,26,84,'mid',[3,32,-68,-21],{damage:1.38,launch:100,knockdown:.38}),
- air:move(5,6,11,7,16,70,'high',[7,35,-43,-23],{damage:.92,air:true}),
- airHeavy:move(9,7,19,11,23,91,'high',[7,42,-43,-19],{damage:1.48,air:true}),
+ uppercut:move(8,6,26,6,26,84,'mid',[3,32,-86,-21],{damage:1.38,launch:100,knockdown:.38}),
+ air:move(5,6,11,7,16,70,'high',[7,35,-61,-23],{damage:.92,air:true}),
+ airHeavy:move(9,7,19,11,23,91,'high',[7,42,-61,-19],{damage:1.48,air:true}),
  airKick:move(7,7,13,15,18,82,'high',[7,46,-37,-11],{damage:1.12,air:true}),
  airHeavyKick:move(10,8,19,19,24,103,'high',[8,50,-35,-8],{damage:1.54,air:true}),
  special:move(14,5,25,12,26,109,'mid',[8,43,-42,-15],{damage:1.78}),
- rising:move(6,8,27,6,27,92,'mid',[1,35,-75,-18],{damage:1.65,launch:140,knockdown:.55}),
+ rising:move(6,8,27,6,27,92,'mid',[1,35,-95,-18],{damage:1.65,launch:140,knockdown:.55}),
  throw:move(5,2,22,0,22,124,'throw',[4,27,-40,-9],{damage:1.38,knockdown:.64}),
 });
 const moveCache=new Map();
@@ -38,7 +38,10 @@ export function duelMoveFor(cfg,kind){
  if(id==='golem'){startup+=2;recovery+=3;}
  if(id==='werewolf'&&kind==='throw'){startup=Math.max(3,startup-1);recovery-=2;}
  if(id==='skeleton_wizard'&&kind==='special'){startup+=2;recovery+=1;}
- const d=Object.freeze({...base,startup,activeFrames:active,recovery,start:startup*F,active:active*F,total:(startup+active+recovery)*F});moveCache.set(key,d);return d;
+ const body=DUEL_BODIES[id]||DUEL_BODIES.hero;
+ const tall=['uppercut','rising','light','medium','heavy','air','airHeavy'].includes(kind),crouch=['crouchJab','crouchCross'].includes(kind);
+ const box=tall||crouch?Object.freeze([base.box[0],base.box[1],base.box[2]-(body[crouch?2:1]-DUEL_BODIES.hero[crouch?2:1]),base.box[3]]):base.box;
+ const d=Object.freeze({...base,box,startup,activeFrames:active,recovery,start:startup*F,active:active*F,total:(startup+active+recovery)*F});moveCache.set(key,d);return d;
 }
 export const DUEL_BODIES=Object.freeze({
  hero:[12,77,51],skeleton:[11,78,52],werewolf:[15,85,56],skeleton_wizard:[12,89,58],imp:[10,69,47],golem:[18,102,67]

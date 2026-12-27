@@ -10,10 +10,19 @@ export const insideRibs=({x,y})=>{
  return u>=-41&&u<=19&&Math.abs(v-(u*.37-6))<20;
 };
 export const hollowClearing=(x,y)=>((x-FOSSIL_HOLLOW.x)/415)**2+((y-FOSSIL_HOLLOW.y)/285)**2<1;
-const artScale=3;
+export const FOSSIL_ART_SCALE=3;
+const artScale=FOSSIL_ART_SCALE;
 const ribs=Array.from({length:9},(_,i)=>({
  x:-43+i*7.5,y:-24+i*3.05,h:16+10*Math.sin((i+1)*Math.PI/11),front:i!==4,
 }));
+// Shared painted bone centre-lines. The native squirrel paths use these same
+// polylines, including the deliberately missing front rib at the ritual gap.
+export const FOSSIL_SPINE=Object.freeze([[-105,-46],[-98,-53],[-85,-52],[-74,-42],[-67,-29],[-54,-25],[-42,-25],[-26,-20],[-8,-13],[9,-6],[22,2],[33,10],[45,17]].map(Object.freeze));
+export const FOSSIL_RIB_PATHS=Object.freeze(ribs.map(({x,y,h,front},index)=>Object.freeze({
+ index,back:Object.freeze([[x,y],[x+1,y-7],[x+7,y-h*.67],[x+13,y-h],[x+17,y-h+1],[x+19,y-h+5]].map(Object.freeze)),
+ front:front?Object.freeze([[x-1,y+1],[x-5,y+4],[x-9,y+7],[x-13,y+h*.7],[x-11,y+h],[x-7,y+h+3],[x-4,y+h+3]].map(Object.freeze)):null,
+})));
+export const FOSSIL_DAISIES=Object.freeze([[-95,-10],[-62,2],[-35,22],[1,35],[34,45],[88,45]].map(Object.freeze));
 // Capsule ends and radius use native sprite pixels. Clearance heights use world units.
 const livingContacts=[
  [-76,-31,-61,-22,4,24],[-58,-14,-36,-5,12,76],[-36,-5,7,11,12,84],
@@ -84,11 +93,11 @@ const fossilAntlers=[
  [{pts:[[64,12],[66,3],[73,-7],[77,-18],[76,-28]],w:4,tip:2},{pts:[[69,-1],[65,-10],[66,-17]],w:3,tip:1},{pts:[[75,-12],[83,-17],[86,-25]],w:3,tip:1},{pts:[[77,-20],[81,-27],[82,-34]],w:3,tip:1}],
 ];
 function fossil(c,lit,front){
- const spine=[[-105,-46],[-98,-53],[-85,-52],[-74,-42],[-67,-29],[-54,-25],[-42,-25],[-26,-20],[-8,-13],[9,-6],[22,2],[33,10],[45,17]];
+ const spine=FOSSIL_SPINE;
  const ivory=lit?'#b9fae9':'#e5d6b7',shadow=lit?'#64a9aa':'#ae9f83',detail=lit?'#3e797f':'#8b8067';
  if(!front){
   // Far ribs first, behind the backbone and proximal limb joints.
-  for(const {x,y,h} of ribs)fossilNetwork(c,[{pts:[[x,y],[x+1,y-7],[x+7,y-h*.67],[x+13,y-h],[x+17,y-h+1],[x+19,y-h+5]],w:3,tip:2}],lit,true);
+  for(const rib of FOSSIL_RIB_PATHS)fossilNetwork(c,[{pts:rib.back,w:3,tip:2}],lit,true);
   fossilNetwork(c,[{pts:spine.slice(0,5),w:3,tip:3},{pts:spine.slice(4),w:5,tip:4}],lit);
   // Vertebral processes sit *on* the spine and partially hide rib roots.
   for(const [i,[x,y]] of spine.slice(4).entries()){
@@ -102,11 +111,12 @@ function fossil(c,lit,front){
   fossilNetwork(c,[{pts:[[22,2],[30,-5],[38,2],[39,10],[30,12]],w:4},{pts:[[32,13],[24,28],[37,34],[48,33]],w:4,tip:3}],lit);
  }
  if(front){
-  for(const {x,y,h,front:hasFront} of ribs){
-   if(!hasFront)continue;
+  for(const rib of FOSSIL_RIB_PATHS){
+   if(!rib.front)continue;
+   const {x,y,h}=ribs[rib.index];
    // Near rib joins the underside of the vertebra, curves outward and ends
    // at the same grounded contact. The intentionally open ritual gap remains.
-   fossilNetwork(c,[{pts:[[x-1,y+1],[x-5,y+4],[x-9,y+7],[x-13,y+h*.7],[x-11,y+h],[x-7,y+h+3],[x-4,y+h+3]],w:3,tip:2}],lit);
+   fossilNetwork(c,[{pts:rib.front,w:3,tip:2}],lit);
    if(!lit&&Math.round(x)%3===0){c.fillStyle='#8f956b';c.fillRect(Math.round(x-9),Math.round(y+h+1),2,1);}
   }
   return;
@@ -226,6 +236,15 @@ function hollowLayer(living,lit,front){
  const layer={base,mask,depths,strips};
  layers.set(key,layer);
  return layer;
+}
+// Use the actual art strip's foot depth, not a single landmark-wide sort
+// value. Supported animals remain visible on top of their painted rib while
+// ordinary ground actors still sort and fade as before.
+export function fossilSupportDepth(x,depth){
+ if(typeof document==='undefined')return depth;
+ const sx=Math.floor(((x-FOSSIL_HOLLOW.x)/artScale+originX)/stripWidth)*stripWidth;
+ if(sx<0||sx>=tileWidth)return depth;
+ return Math.max(depth,...[false,true].map(front=>(hollowLayer(false,false,front).depths.get(sx)??-Infinity)+.4));
 }
 function coversViewer(layer,viewer,bob){
  const foot=(viewer.foot-FOSSIL_HOLLOW.y)/artScale+originY-bob;

@@ -86,6 +86,57 @@ export function brinebellRoadDistance(x,y){
  return Math.min(Math.sqrt(best),Math.max(0,Math.hypot(x-BRINEBELL.x,(y-BRINEBELL.y)*1.12)-95));
 }
 export const brinebellRoadAt=(x,y)=>brinebellRoadDistance(x,y)<18;
+// The visible split-rail paddock is built from short panels; collision and
+// painting share the exact panel endpoints, including the missing road gate.
+const pasture=[[150,86],[133,74],[109,80],[99,94],[98,119],[111,141],[140,150],[175,153],[191,150]];
+export const BRINEBELL_ORCHARD_FENCE=Object.freeze(pasture.slice(1).flatMap((point,i)=>{
+ const a=surveyPoint(...pasture[i]),z=surveyPoint(...point),n=Math.ceil(Math.hypot(z.x-a.x,z.y-a.y)/31);
+ return Array.from({length:n},(_,j)=>{
+  const start={x:a.x+(z.x-a.x)*j/n,y:a.y+(z.y-a.y)*j/n};
+  const end={x:a.x+(z.x-a.x)*(j+1)/n,y:a.y+(z.y-a.y)*(j+1)/n};
+  return Object.freeze({id:'orchard-'+i+'-'+j,a:start,b:end,width:3.5,height:16,open:brinebellRoadDistance(start.x,start.y)<26});
+ });
+}));
+const side=(x,y,w,h)=>Object.freeze({x,y,w,h,kind:'fence'});
+export const BRINEBELL_FIELD_FENCES=Object.freeze((f=>[
+ side(f.x,f.y,CROFT_GATE_X-f.x-32,6),side(CROFT_GATE_X+32,f.y,f.x+f.w-CROFT_GATE_X-32,6),
+ side(f.x,f.y,6,f.h),side(f.x+f.w-6,f.y,6,f.h),
+ side(f.x,f.y+f.h,f.w/2-35,6),side(f.x+f.w/2+35,f.y+f.h,f.w/2-35,6)
+])(BRINEBELL_FIELD));
+const fieldSections=BRINEBELL_FIELD_FENCES.map((f,i)=>{
+ // Native house-wall paint uses this ground axis for its rail and post feet.
+ const horizontal=f.w>=f.h,a=horizontal?{x:f.x,y:f.y+f.h-4}:{x:f.x+f.w/2,y:f.y};
+ return {id:'croft-'+i,a,b:{x:a.x+(horizontal?f.w:0),y:a.y+(horizontal?0:f.h)},width:4,height:20};
+});
+const solidFenceSections=[...BRINEBELL_ORCHARD_FENCE.filter(f=>!f.open),...fieldSections];
+export function brinebellPatioFenceSection(f){
+ // paintCourtyard uses rounded native raster dimensions and an inset rail
+ // along y=h-6, not the full decorative flower-bed bounding rectangle.
+ const x=Math.round(f.x),y=Math.round(f.y-(f.artLift||0))+Math.round(f.h+(f.artLift||0))-6;
+ return {id:f.id,a:{x:x+5,y},b:{x:x+Math.round(f.w)-6,y},width:3.5,height:19};
+}
+export function brinebellFenceSections(design){
+ return [...solidFenceSections,...brinebellBuildings(design).flatMap(h=>h.furniture)
+  .filter(f=>f.brinebellPart==='patiofence'&&!f.destroyed).map(brinebellPatioFenceSection)];
+}
+function fenceBlocks(f,x,y,r,overFence,from){
+ // The normal stock held jump reaches ~31 world pixels. Low rail tops
+ // (16-20) can be cleared, while a short tap or ground approach cannot.
+ if(overFence||(from?.jumpHeight||0)>=f.height)return false;
+ const reach=f.width+r;
+ if(x<Math.min(f.a.x,f.b.x)-reach||x>Math.max(f.a.x,f.b.x)+reach||
+    y<Math.min(f.a.y,f.b.y)-reach||y>Math.max(f.a.y,f.b.y)+reach)return false;
+ const next=distance2(x,y,f.a,f.b);
+ if(next>=reach*reach)return false;
+ // An old save or descending jump may start overlapping a rail. Allow
+ // movement out (not deeper in) rather than pinning the actor inside it.
+ if(from){
+  const previous=distance2(from.x,from.y,f.a,f.b);
+  if(previous<reach*reach&&next>previous+1e-6)return false;
+ }
+ return true;
+}
+
 function inside(x,y,pts){
  let result=false;
  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
@@ -350,8 +401,9 @@ function brinebellCollisionBucket(design,x,y){
  }
  return buckets.get(Math.floor(x/bin)+','+Math.floor(y/bin))||[];
 }
-function itemBlocks(item,x,y,r,from){
+function itemBlocks(item,x,y,r,from,overFence){
  if(item.destroyed)return false;
+ if(item.brinebellPart==='patiofence')return fenceBlocks(brinebellPatioFenceSection(item),x,y,r,overFence,from);
  if(item.brinebellPart==='awning')return [10,item.w-10].some(dx=>Math.abs(item.x+dx-x)<4+r&&Math.abs(item.y+item.h-5-y)<5+r);
  if(item.brinebellPart==='witchHearth')return hearthBlocks({x:item.x+item.w/2,y:item.y+item.h},x,y,r,from);
  return item.solid&&inRect(item,x,y,r);
@@ -362,18 +414,16 @@ export function brinebellBlocked(design,x,y,r=0,overFence=false,from=null){
   for(const {shape,kind} of brinebellCollisionBucket(design,x,y)){
    if(kind==='tree'){
     if(!shape.depleted&&Math.hypot(shape.x-x,shape.rootY-y)<13+r)return true;
-   }else if(kind==='item'?itemBlocks(shape,x,y,r,from):!shape.destroyed&&inRect(shape,x,y,r))return true;
+   }else if(kind==='item'?itemBlocks(shape,x,y,r,from,overFence):!shape.destroyed&&inRect(shape,x,y,r))return true;
   }
  }else{
   for(const h of brinebellBuildings(design)){
    for(const b of h.walls)if(!b.destroyed&&inRect(b,x,y,r))return true;
-   for(const b of h.furniture)if(itemBlocks(b,x,y,r,from))return true;
+   for(const b of h.furniture)if(itemBlocks(b,x,y,r,from,overFence))return true;
    for(const tree of h.trees)if(!tree.harborPlant&&!tree.depleted&&Math.hypot(tree.x-x,tree.rootY-y)<13+r)return true;
   }
  }
- const f=BRINEBELL_FIELD;
- if(!overFence&&inRect(f,x,y,r+4)&&!inRect(f,x,y,-r-6))return !(Math.abs(x-BRINEBELL_GATE.x)<32-r&&y>f.y+f.h-16-r||Math.abs(x-CROFT_GATE_X)<31-r&&y<f.y+16+r);
- return false;
+ return solidFenceSections.some(f=>fenceBlocks(f,x,y,r,overFence,from));
 }
 
 // Build planting drifts once, then give each world independent editable copies.

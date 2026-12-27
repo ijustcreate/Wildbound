@@ -95,7 +95,20 @@ export function cabinetLayout(pane){
 // Physical face buttons can differ from a game's historical semantic engine
 // API. The host and joined board share the remap, keeping menu A confirmation
 // and both held inputs independent (including simultaneous presses).
-export function mapCabinetPlayInput(config,input){
+// Controller owners requested reversed pinball sides. Keep keyboard-owned
+// controls and the touch joystick's direction unchanged; pad-owned physical
+// face controls and their matching on-screen A / X buttons share their labels.
+export const reversedPinballPad=(config,device)=>!!config?.pinball&&String(device).startsWith('pad:');
+export const cabinetActionLabel=(config,device)=>reversedPinballPad(config,device)?config.secondary:config.action;
+export const cabinetSecondaryLabel=(config,device)=>reversedPinballPad(config,device)?config.action:config.secondary;
+export function cabinetPlayVector(config,device,keys,pad,pointer){
+ return cabinetStrongestVector(keys,reversedPinballPad(config,device)?{x:-pad.x,y:pad.y}:pad,pointer);
+}
+export function mapCabinetPlayInput(config,input,device){
+ if(reversedPinballPad(config,device)){
+  const a=!!(input.action||input.fire),x=!!input.secondary;
+  return {...input,action:x,fire:x,secondary:a};
+ }
  if(!config?.swapJumpBubble)return input;
  const jump=!!(input.action||input.fire),bubble=!!input.secondary;
  return {...input,action:bubble,fire:bubble,secondary:jump};

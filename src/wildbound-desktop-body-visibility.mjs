@@ -1,5 +1,6 @@
 /** Clip native actor silhouettes in desktop coordinates without inspecting
  * window contents. All inputs are the already-authorized rectangle bounds. */
+import {desktopGhostFootY} from './wildbound-desktop-ghosts.mjs';
 const pool=[],scratch={};let slot=0;
 function surface(owner,key,w,h){
  let cv=owner[key];if(!cv)cv=owner[key]=document.createElement('canvas');
@@ -35,10 +36,12 @@ export function desktopPlayerPacket(actor,image,x,y,scene){
  if(!image)return null;
  const scale=actor.sizeFactor??1,lift=Math.round(Math.max(0,actor.lift||0)),w=Math.ceil(image.width*scale),h=Math.ceil(image.height*scale);
  const left=Math.round(x-(actor.anchorX??60)*scale)-3,top=Math.round(y-lift-(actor.anchorY??80)*scale)-3;
- return packet(left,top,w+6,h+6,scene,lift,actor.platformId,actor.occluded,.96,(c)=>c.drawImage(image,3,3,w,h));
+ const p=packet(left,top,w+6,h+6,scene,lift,actor.platformId,actor.occluded,.96,(c)=>c.drawImage(image,3,3,w,h));
+ p.depth=y;p.sortX=x;return p;
 }
 export function desktopGhostPacket(ghost,x,y,scene,draw){
- return packet(x-34,y-40,68,76,scene,0,null,false,1,(c)=>draw(c,ghost,34,40,'desktop'));
+ const p=packet(x-34,y-40,68,76,scene,0,null,false,1,(c)=>draw(c,ghost,34,40,'desktop'));
+ p.depth=y+(desktopGhostFootY(ghost)-ghost.y);p.sortX=x;return p;
 }
 // Connected dirty rectangles union the body silhouettes before expanding the
 // shared outline. This removes double outlines where ghosts overlap one
@@ -69,13 +72,16 @@ function outlines(c,packets){
   c.save();c.globalAlpha=.72;c.drawImage(outline,g.x,g.y);c.restore();
  }
 }
+export const desktopBodyDepthOrder=packets=>packets.filter(Boolean).sort((a,b)=>(a.depth??a.y)-(b.depth??b.y)||(a.sortX??a.x)-(b.sortX??b.x));
 export function paintDesktopBodies(c,packets){
- packets=packets.filter(Boolean);outlines(c,packets);
+ packets=desktopBodyDepthOrder(packets);outlines(c,packets);
  for(const p of packets){
+  p.before?.(c);
   const cv=surface(scratch,'paint',p.w,p.h),pc=cv.getContext('2d');
   pc.drawImage(p.body,0,0);pc.globalCompositeOperation='destination-out';pc.drawImage(p.cover,0,0);pc.drawImage(p.opening,0,0);
   c.save();c.globalAlpha=p.opacity;c.drawImage(cv,p.x,p.y);c.restore();
   pc.globalCompositeOperation='source-over';pc.clearRect(0,0,p.w,p.h);pc.drawImage(p.body,0,0);pc.globalCompositeOperation='destination-in';pc.drawImage(p.opening,0,0);
   c.save();c.globalAlpha=p.opacity*.82;c.drawImage(cv,p.x,p.y);c.restore();
+  p.after?.(c);
  }
 }

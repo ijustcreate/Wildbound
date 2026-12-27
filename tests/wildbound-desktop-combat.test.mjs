@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {desktopGhostFootY,DESKTOP_GHOST_CONTACT} from '../src/wildbound-desktop-ghosts.mjs';
 import {tickDesktopExcursion,traceDesktopStrike} from '../src/wildbound-desktop-combat.mjs';
 import {Game} from '../src/core.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
@@ -89,4 +90,26 @@ test('a full normal jump or a broom dismount lands on the Empress’s islet',()=
  assert.equal(p.broomMount,undefined);
  assert.equal(p.jumpHeight,0);
  assert.equal(p.inventory[0].type,'flying_broom');
+});
+
+test('grounded explorers cannot walk through solid ghosts from any cardinal direction; a retreat is still possible',()=>{
+ for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const qa=fixture(),state=qa.state;Object.assign(state,{x:210-dx*90,y:160-dy*90,desktopGhostSpawn:200});
+  const ghost={x:210,y:140,hp:23,age:2,hit:0,cooldown:0,lunge:0,faceX:1,seed:1};
+  state.desktopGhosts=[ghost];
+  qa.frame({x:dx,y:dy},55);
+  const distance=Math.hypot(state.x-ghost.x,state.y-desktopGhostFootY(ghost));
+  assert.ok(distance>=DESKTOP_GHOST_CONTACT-.05,`footpoint contact failed ${dx},${dy}: ${distance}`);
+  assert.ok((ghost.x-state.x)*dx+(desktopGhostFootY(ghost)-state.y)*dy>0);
+  qa.frame({x:-dx,y:-dy},12);
+  assert.ok(Math.hypot(state.x-ghost.x,state.y-desktopGhostFootY(ghost))>DESKTOP_GHOST_CONTACT);
+ }
+});
+test('materializing ghosts do not block locomotion and existing landing overlap separates',()=>{
+ const qa=fixture(),state=qa.state;
+ const ghost={x:95,y:90,hp:23,age:0,hit:0,cooldown:0,lunge:0,faceX:1,seed:1};
+ state.desktopGhosts=[ghost];state.desktopGhostSpawn=200;
+ qa.frame({x:1},10);assert.ok(state.x>100,'not-yet-solid ghost does not block');
+ Object.assign(state,{x:95,y:110});ghost.age=2;
+ qa.frame({},30);assert.ok(Math.hypot(state.x-ghost.x,state.y-desktopGhostFootY(ghost))>=DESKTOP_GHOST_CONTACT-.05);
 });

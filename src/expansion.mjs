@@ -16,6 +16,7 @@ export {drawTreeWeb} from './spider-tree-web-art.mjs';
 import {nearbyScenery} from './performance.mjs';
 import {drawFurniture,drawWindow} from './house-render.mjs';
 import {surfaceAction,visibleSurfaceItems} from './house-surfaces.mjs';
+import {paintHouseAO} from './ambient-occlusion.mjs';
 import {drawHouseFloor,drawHouseWall,drawHouseDoor,isVerticalHouseFence} from './house-architecture-art.mjs';
 import {houseDoorProgress,setHouseDoorOpen} from './house-door-motion.mjs';
 import {drawHouseInteriorWalls} from './house-interior-art.mjs';
@@ -310,6 +311,7 @@ export function drawExpansion(c,g,visible=()=>true,{floorOnly=false,structuresOn
   if(!g.house)return;
   if(g.generatedEnvironment==='house'){
     drawHouseFloor(c,g.house);
+    if(g.liveEditView?.shadows!==false)paintHouseAO(c,g.house,{visible});
     drawRoofFragments(c,g,false,visible);
 
   }else if(g.house.temple)drawHouseInteriorWalls(c,g.house,g.players,visible,{always:true});

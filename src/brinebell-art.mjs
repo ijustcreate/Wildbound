@@ -9,8 +9,9 @@ import {deckPosition,drawSchooner,drawSchoonerWake} from './brinebell-schooner.m
 import {drawBush} from './forest.mjs';
 import {drawBeachGull} from './beach-art.mjs';
 import {drawFiddleNotes} from './brinebell-fiddle.mjs';
-import {drawHouseWall,drawHouseFloor} from './house-architecture-art.mjs';
-import {CROFT_GATE_X,BRINEBELL_FIELD,BRINEBELL_DOCKS,OWNED_PIER,BRINEBELL_ROADS,brinebellBuildings,townScale,surveyPoint} from './brinebell-layout.mjs';
+import {paintHouseAO} from './ambient-occlusion.mjs';
+import {drawHouseWall,drawHouseFloor,houseFenceBands,drawHouseFenceBand,isVerticalHouseFence} from './house-architecture-art.mjs';
+import {BRINEBELL_FIELD_FENCES,BRINEBELL_DOCKS,OWNED_PIER,BRINEBELL_ROADS,brinebellBuildings,townScale,surveyPoint} from './brinebell-layout.mjs';
 import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
 import {chimneySmoke,yardPlanting,harborGardenSubjects} from './brinebell-gardens.mjs';
 import {drawHarborBuilding} from './brinebell-buildings-art.mjs';
@@ -44,7 +45,7 @@ function paintDock(c,d){
 export function drawBrinebellGround(c,g,bounds){
  if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return;
  const dream=iriDreamGeometry(g);
- if(g.trainTest.activeTwilightReality){if(iriDreamVisible(g,g.players,dream)&&overlaps(bounds,dream.floor)){drawHouseFloor(c,dream.house);shadeHarborFloor(c,dream.house);drawIriCircle(c,dream,g.time||0);for(const f of dream.house.furniture)if(f.ground&&overlaps(bounds,f))drawBrinebellFixture(c,f);}return;}
+ if(g.trainTest.activeTwilightReality){if(iriDreamVisible(g,g.players,dream)&&overlaps(bounds,dream.floor)){drawHouseFloor(c,dream.house);shadeHarborFloor(c,dream.house);if(g.liveEditView?.shadows!==false)paintHouseAO(c,dream.house,{bounds,material:'wood'});drawIriCircle(c,dream,g.time||0);for(const f of dream.house.furniture)if(f.ground&&overlaps(bounds,f))drawBrinebellFixture(c,f);}return;}
  for(const d of BRINEBELL_DOCKS.slice(1))if(visible(bounds,d.x,d.y,600)){
   paintDock(c,d);
   const x=d.pierX??d.x,y=d.pierY??d.y;
@@ -74,18 +75,13 @@ export function drawBrinebellGround(c,g,bounds){
    }
   }
   if(inside&&h.floors.some(f=>overlaps(bounds,f))){
-   drawHouseFloor(c,h);shadeHarborFloor(c,h);if(h.key==='herbs'&&iriDreamVisible(g,g.players,dream))drawIriCircle(c,dream,g.time||0);
+   drawHouseFloor(c,h);shadeHarborFloor(c,h);if(g.liveEditView?.shadows!==false)paintHouseAO(c,h,{bounds,material:'wood'});if(h.key==='herbs'&&iriDreamVisible(g,g.players,dream))drawIriCircle(c,dream,g.time||0);
   }
-  for(const f of h.furniture)if(f.ground&&f.brinebellPart!=='stonebridge'&&(!f.brinebellHouse||inside)&&overlaps(bounds,f))drawBrinebellFixture(c,f);
+  for(const f of h.furniture)if(f.ground&&f.brinebellPart!=='stonebridge'&&f.brinebellPart!=='patiofence'&&(!f.brinebellHouse||inside)&&overlaps(bounds,f))drawBrinebellFixture(c,f);
  }
 }
 // The arch is composited after the lower water actors and before upper walkers.
 export function drawBrinebellStoneBridge(c,g,bounds){if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom||g.trainTest.activeTwilightReality)return;for(const h of brinebellBuildings(g.trainTest.design))for(const f of h.furniture)if(f.brinebellPart==='stonebridge'&&overlaps(bounds,f))drawBrinebellFixture(c,f);}
-const fences=f=>{
- const side=(x,y,w,h)=>({x,y,w,h,kind:'fence'});
- return [side(f.x,f.y,CROFT_GATE_X-f.x-32,6),side(CROFT_GATE_X+32,f.y,f.x+f.w-CROFT_GATE_X-32,6),side(f.x,f.y,6,f.h),side(f.x+f.w-6,f.y,6,f.h),
-  side(f.x,f.y+f.h,f.w/2-35,6),side(f.x+f.w/2+35,f.y+f.h,f.w/2-35,6)];
-};
 function iriSubjects(g,bounds,animator,owners){
  const geom=iriDreamGeometry(g),result=[];
  if(!geom||!overlaps(bounds,{x:geom.floor.x-80,y:geom.floor.y-180,w:geom.floor.w+160,h:geom.floor.h+260}))return result;
@@ -132,8 +128,16 @@ export function brinebellSubjects(g,bounds,animator,owners){
    result.push({depth:tree.rootY,brinebellPaint:c=>tree.harborPlant?drawHarborPlant(c,tree,g):tree.kind==='bush'?drawBush(c,tree,g.time):drawHarborTree(c,tree,g,tree.id.startsWith('apple-'))});
   }
  }
- for(const fence of fences(BRINEBELL_FIELD))if(visible(bounds,fence.x,fence.y,550))
-  result.push({depth:fence.y+fence.h,brinebellPaint:c=>drawHouseWall(c,fence)});
+ for(const fence of BRINEBELL_FIELD_FENCES)if(visible(bounds,fence.x,fence.y,550)){
+  if(isVerticalHouseFence(fence)){
+   for(const band of houseFenceBands(fence))result.push({depth:band.depth,brinebellPaint:c=>drawHouseFenceBand(c,fence,band)});
+  }else result.push({depth:fence.y+fence.h,brinebellPaint:c=>drawHouseWall(c,fence)});
+ }
+ // The inn's patio fence was previously painted below every actor as floor
+ // decor. Sort the existing raster on its post-foot axis, like the other rails.
+ for(const h of brinebellBuildings(g.trainTest.design))for(const f of h.furniture)
+  if(f.brinebellPart==='patiofence'&&!f.destroyed&&overlaps(bounds,f))
+   result.push({depth:f.y+f.h-6,brinebellPaint:c=>drawBrinebellFixture(c,f)});
  const boats=brinebellBoats(g),actors=brinebellActors(g);
  const ferryUnderway=boats.some(b=>b.ferry&&b.route);
  for(const a of [...actors,...brinebellSheep(g)])if(!(a.id===IRI_PRIMARY&&iriDreamDiscovered(g)&&iriDreamVisible(g))&&!(ferryUnderway&&a.id==='brinebell_tam')&&visible(bounds,a.x,a.y,90)){

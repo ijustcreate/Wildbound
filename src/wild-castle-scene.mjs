@@ -1,3 +1,4 @@
+import {paintAOWalls,paintAmbientContact,paintActorAO} from './ambient-occlusion.mjs';
 import {drawKnownHearthRunes} from './floo-travel.mjs';
 import {ALLEY_SHOP_HEARTH as RUNE_SHOP} from './diagon-alley.mjs';
 import {drawVigilGround,drawVigilHealth,drawWardenCrown} from './vigil-fight-art.mjs';
@@ -23,7 +24,7 @@ import {drawSnowyOwl} from './snowy-owl-art.mjs';
 import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
 
 import {drawCoffin,drawPip} from './dracula-art.mjs';
-export function drawCastleResident(c, renderer, actor, time) {
+export function drawCastleResident(c, renderer, actor, time, ambient=true) {
  const {x,y}=actor;
  const pip=actor.inventory?.some(item=>item?.type==='pip_the_bat'&&item.qty>0);
  if(actor.sleeping){
@@ -34,6 +35,7 @@ export function drawCastleResident(c, renderer, actor, time) {
  if(pip)drawPip(c,x+Math.cos(time*2)*25,y-70+Math.sin(time*4)*5,time);
  if(actor.owlVariant)drawSnowyOwl(c,actor,time,28);
  else{
+  if(ambient)paintActorAO(c,actor,PLAYER_RENDER_SIZE,{},'stone');
   c.fillStyle='#1717184d';c.fillRect(Math.round(x-9),Math.round(y-1),19,4);
   renderer.animator.draw(c,actor,time,PLAYER_RENDER_SIZE*(actor.id==='greyhaven-wart'?.88:1));
   if(actor.floatingBook){
@@ -93,7 +95,9 @@ export {drawInteractionPrompts as drawCastlePrompts};
 
 export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHeroes=[]){
  const ctx=renderer.ctx,origin=CASTLE_INTERIOR_ORIGIN,raised=g.trainTest.greyhavenBridgeRaised===true;
- ctx.save();ctx.translate(origin.x,origin.y);drawCastleInteriorGround(ctx,story,g.time,raised);ctx.restore();
+ ctx.save();ctx.translate(origin.x,origin.y);drawCastleInteriorGround(ctx,story,g.time,raised);
+ if(g.liveEditView?.shadows!==false){const plan=castleInteriorPlan(story);if(plan){paintAOWalls(ctx,plan.walls,plan.floors);for(const f of plan.furniture||[])if(f.w>0&&f.h>0)paintAmbientContact(ctx,{x:f.x+f.w/2,y:f.y+f.h*.67,rx:f.w/2+4,ry:Math.min(24,f.h*.33+5),material:'stone',box:true,opacity:.72});}}
+ ctx.restore();
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
  const warden=story===4&&g.enemies.find(e=>e.vigilRole==='warden'&&e.hp>0);
@@ -122,14 +126,14 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
   if(subject.companion){drawExpeditionCompanion(ctx,subject.companion,g.time,PLAYER_RENDER_SIZE);continue;}
   const actor=subject.actor;
   if(actor){
-   if(!subject.seated){ctx.fillStyle='#1717184d';ctx.fillRect(Math.round(actor.x-11),Math.round(actor.y-2),22,5);}
+   if(!subject.seated){if(g.liveEditView?.shadows!==false)paintActorAO(ctx,actor,PLAYER_RENDER_SIZE,{},'stone');ctx.fillStyle='#1717184d';ctx.fillRect(Math.round(actor.x-11),Math.round(actor.y-2),22,5);}
    drawActorGameplayFx(ctx,g,actor,PLAYER_RENDER_SIZE,'back');
    renderer.animator.draw(ctx,actor,g.time,PLAYER_RENDER_SIZE);
    drawActorGameplayFx(ctx,g,actor,PLAYER_RENDER_SIZE,'front');
    if(actor===warden)drawWardenCrown(ctx,warden);
   }else{
    ctx.save();ctx.translate(origin.x,origin.y);
-   if(subject.resident)drawCastleResident(ctx,renderer,subject.resident,g.time);
+   if(subject.resident)drawCastleResident(ctx,renderer,subject.resident,g.time,g.liveEditView?.shadows!==false);
    else subject.paint(ctx);
    ctx.restore();
   }

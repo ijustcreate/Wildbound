@@ -9,7 +9,7 @@ app.whenReady().then(async()=>{
   await w.loadFile(path.join(root,'tests/felix-arcade-checkpoints.browser.html'));await wait();
   const r=await js(`(async()=>{localStorage.clear();const m=await import('./felix-arcade-title-code.browser.mjs');const checks=[];try{await m.checkArcadeTitles(qa,{checks});return {checks}}catch(e){return {checks,error:String(e.stack||e)}}})()`);checks=r.checks;if(r.error)throw Error(r.error);
   for(const [width,height] of [[1280,800],[390,844]]){w.setContentSize(width,height);for(const id of ['underhold','frog-crossing','ghost-maze','prize-claw','wilds-duel','sky-squadron']){
-    const fit=await js(`(()=>{qa.close();qa.open('${id}');qa.advance(20);const d=qa.dialog(),r=d.getBoundingClientRect();return [...d.querySelectorAll('.cab-front-choice')].every(b=>{const q=b.getBoundingClientRect();return q.top>=r.top&&q.bottom<=r.bottom&&q.width>42})})()`);
+    const fit=await js(`(()=>{qa.close();qa.open('${id}');qa.advance(20);const d=qa.dialog(),r=d.getBoundingClientRect();if('${id}'==='prize-claw'&&(d.dataset.phase!=='playing'||!d.querySelector('.cab-screen-menu').hidden))return false;return [...d.querySelectorAll('${id}'==='prize-claw'?'.cab-start,.cab-exit':'.cab-front-choice')].every(b=>{const q=b.getBoundingClientRect();return q.top>=r.top&&q.bottom<=r.bottom&&q.width>('${id}'==='prize-claw'?24:42)})})()`);
     checks.push({name:width+' '+id+' start and continue fit',ok:fit});if(!fit)throw Error('title controls clipped');
     fs.writeFileSync(path.join(out,width+'-'+id+'.png'),(await w.webContents.capturePage()).toPNG());
   }}

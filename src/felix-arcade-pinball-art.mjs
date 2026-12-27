@@ -135,7 +135,7 @@ export function drawPinballPlay(c,theme,m){
  word(c,layout.ramp,327,72,p.bright,9,'center');
  for(let i=0;i<3;i++){disk(c,304+i*23,93,5,p.ink);disk(c,304+i*23,92,4,s.rolloverMask&(1<<i)?p.glow:p.metalDark);}
  P(c,284,105,86,30,s.multiball?p.accent:p.ink);word(c,s.multiball?layout.bonus:'MULTIBALL',327,110,p.glow,theme==='west'?9:7,'center');word(c,s.multiball?'DOUBLE SCORE':'COMPLETE BANK',327,122,p.text,7,'center');
- word(c,'Z/A LEFT FLIP',327,142,p.text,8,'center');word(c,'X RIGHT FLIP',327,155,p.text,8,'center');word(c,'HOLD DOWN',327,169,p.text,8,'center');word(c,'RELEASE TO FIRE',327,181,p.bright,7,'center');
+ word(c,m.controllerLayout?'A RIGHT FLIP':'Z/A LEFT FLIP',327,142,p.text,8,'center');word(c,m.controllerLayout?'X LEFT FLIP':'X RIGHT FLIP',327,155,p.text,8,'center');word(c,'HOLD DOWN',327,169,p.text,8,'center');word(c,'RELEASE TO FIRE',327,181,p.bright,7,'center');
  P(c,288,195,78,5,p.ink);P(c,289,196,Math.round(76*m.charge),3,p.glow);
  c.save();c.translate(115,6);P(c,-3,-3,160,210,p.ink);P(c,-2,-2,158,208,p.edge);boardSurface(c,theme,layout);
  for(const [a,b] of PINBALL_RAILS)scan(c,[a,b],2,p);

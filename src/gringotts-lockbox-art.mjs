@@ -1,3 +1,4 @@
+import {paintActorAO,paintAmbientContact} from './ambient-occlusion.mjs';
 import {bankCartPosition,bankLockboxPrompt} from './gringotts-lockbox.mjs';
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
 
@@ -184,20 +185,21 @@ export function drawBankLockboxes(renderer,game,width,height,party){
   for(let i=3;i<route.length-1;i+=2)lamp(context,route[i][0],route[i][1]-23,game.time);
   rect(context,door.x-17,door.y-35,34,31,'#62516c');
   rect(context,door.x-15,door.y-33,30,27,'#796479');
-  if(progress>0)goldenChest(context,chest.x,chest.y);
+  if(progress>0){if(game.liveEditView?.shadows!==false)paintAmbientContact(context,{x:chest.x,y:chest.y,rx:18,ry:6,material:'stone',box:true});goldenChest(context,chest.x,chest.y);}
   lockboxGate(context,door,progress);
   const position={x:x+(moving?Math.sin(game.time*19):0),y,angle};
   cart(context,position,0,false);cart(context,rear,43,false);
   const driver=moving ? {x:position.x+11*Math.cos(angle),y:y+11*Math.sin(angle),faceX:Math.cos(angle),faceY:Math.sin(angle)}
     : {x:dock.x+39,y:dock.y-6,faceX:-.8,faceY:.6};
-  if(!moving)rect(context,driver.x-7,driver.y-1,14,3,'#201e2b88');
+  if(!moving){if(game.liveEditView?.shadows!==false)paintActorAO(context,driver,36,{},'stone');rect(context,driver.x-7,driver.y-1,14,3,'#201e2b88');}
   renderer.animator.draw(context,{id:'bank-driver',name:'Perch',...driver,sprite:'alley_goblin',kind:'alley_goblin',
     goblinRole:'banker',hp:1},game.time,36);
+  if(game.liveEditView?.shadows!==false)paintActorAO(context,attendant,36,{},'stone');
   renderer.animator.draw(context,{id:'bank-attendant',...attendant,sprite:'alley_goblin',kind:'alley_goblin',
     goblinRole:'banker',faceX:-.8,faceY:.6,hp:1},game.time,36);
   for(const p of party.sort((a,b)=>a.y-b.y)){
     const shown=p.bankingRider?{...p,y:p.y-1,animationAction:'train_sit'}:p;
-    renderer.animator.draw(context,shown,game.time,43);
+    if(!p.bankingRider&&game.liveEditView?.shadows!==false)paintActorAO(context,p,43,{},'stone');renderer.animator.draw(context,shown,game.time,43);
   }
   cart(context,position,0,true);cart(context,rear,43,true);
   context.restore();

@@ -1,3 +1,4 @@
+import {paintActorAO} from './ambient-occlusion.mjs';
 import {trialRoom} from './sister-layout.mjs';
 import {drawTrainToast} from './train-toast.mjs';
 import {drawTrialGround,drawTrialMap,trialActor,trialShadow} from './sister-temple-art.mjs';
@@ -50,6 +51,7 @@ export function drawVoidPyramidRoomScene(renderer,g,w,h,bounds,party,followers,p
   if(subject.paint){subject.paint();continue;}
   if(subject.companion){drawExpeditionCompanion(c,subject,g.time);continue;}
   const a=subject.actor,size=a.size||PLAYER_RENDER_SIZE;
+  if(g.liveEditView?.shadows!==false)paintActorAO(c,a,size,{},temple?'stone':'void');
   if(a.hp>0&&temple)trialShadow(c,a,size);
   else if(a.hp>0){
    c.fillStyle='#100c1b90';c.beginPath();c.ellipse(Math.round(a.x),Math.round(a.y),size*.21,size*.075,0,0,Math.PI*2);c.fill();

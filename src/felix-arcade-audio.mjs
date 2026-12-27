@@ -112,6 +112,28 @@ const STAR_CUES=Object.freeze({
  'star-reserve':[.34,105,390,.71,.12,5],
  'star-rescue':[.30,660,1250,.42,.135,18],
  'star-link':[.16,450,710,.25,.13,7],
+ // Original gameplay foley (short, non-musical transients). Different
+ // envelopes and noise bands give readable, non-fatiguing combat contrast.
+ 'star-fire':[.095,1270,510,.10,.235,18,'laser'],
+ 'star-enemy-fire':[.13,470,180,.24,.18,31,'laser'],
+ 'star-hit':[.12,260,120,.76,.24,15,'impact'],
+ 'star-explosion':[.25,138,42,.78,.29,13,'explosion'],
+ 'star-boss-explosion':[.63,106,25,.85,.33,9,'explosion'],
+ 'star-player-hit':[.38,195,43,.65,.30,12,'explosion'],
+ 'star-warning':[.19,560,795,.23,.15,24,'warning'],
+ 'star-dive':[.24,330,145,.72,.18,5,'air'],
+ 'star-pulse':[.28,1450,240,.31,.27,20,'pulse'],
+ 'star-stage':[.29,135,620,.30,.22,8,'engine'],
+ 'star-boss-entry':[.41,80,130,.58,.26,12,'engine'],
+ 'star-bonus-start':[.33,540,1175,.20,.20,14,'spark'],
+ 'star-bonus-formation':[.17,690,1050,.26,.20,17,'spark'],
+ 'star-stage-clear':[.35,470,840,.18,.25,11,'spark'],
+ 'star-bonus-clear':[.47,720,1380,.15,.24,10,'spark'],
+ 'star-extra-life':[.26,535,1245,.13,.20,22,'spark'],
+ 'star-respawn':[.22,115,440,.41,.20,9,'engine'],
+ 'star-win':[.49,340,920,.23,.27,8,'spark'],
+ 'star-loss':[.52,360,65,.43,.26,8,'impact'],
+
 });
 export const STAR_SOUND_IDS=Object.freeze(Object.keys(STAR_CUES));
 export const BURROW_SOUND_IDS=Object.freeze(['burrow-oof']);
@@ -189,7 +211,7 @@ export function duelSoundBuffer(ctx,id){
 }
 export function starSoundBuffer(ctx,id){
  const recipe=STAR_CUES[id];if(!recipe)return null;
- const [duration,start,end,noise,,rattle]=recipe,rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ const [duration,start,end,noise,,rattle,kind]=recipe,rate=ctx.sampleRate||44100,TAU_LOCAL=Math.PI*2,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
  let seed=0x278b619a,phase=0,slow=0,fast=0,peak=0;const filter=hz=>1-Math.exp(-2*Math.PI*hz/rate),low=filter(250),high=filter(5200);
  for(let i=0;i<a.length;i++){
   const t=i/rate,q=t/duration;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;slow+=low*(n-slow);fast+=high*(n-fast);
@@ -199,6 +221,19 @@ export function starSoundBuffer(ctx,id){
   const shape=id==='star-reserve'?Math.sin(Math.PI*q)**.62:id==='star-capture-lock'?Math.exp(-q*4.5):Math.sin(Math.PI*q)**.45;
   const env=clamp(t/.006)*clamp((duration-t)/.024)*shape;
   let sample=env*(tone*(1-noise)*tremble+noise*grit);if(id==='star-link')sample+=env*grit*.15;
+  // Common transient ingredients, but distinct contextual textures:
+  // short oscillator discharge, filtered impact, rocket air, power-up spark.
+  const attack=clamp(t/.003),fade=clamp((duration-t)/.018),on=attack*fade;
+  if(kind==='laser')sample=on*Math.exp(-q*3.6)*(.74*tone+.12*Math.sin(phase*4.09)+noise*(fast-slow)*1.5);
+  else if(kind==='impact')sample=on*Math.exp(-q*5.1)*(.24*tone+slow*1.2+(fast-slow)*1.8+(n-fast)*.27);
+  else if(kind==='explosion'){
+   const crack=Math.exp(-q*11),body=Math.exp(-q*3.25),tail=Math.exp(-q*1.9);
+   sample=on*(crack*((n-fast)*.65+(fast-slow)*.9)+body*(tone*.40+slow*1.6)+tail*(fast-slow)*.82)*(1-.14*Math.sin(t*TAU_LOCAL*rattle));
+  }else if(kind==='air')sample=on*Math.sin(Math.PI*q)**1.20*((fast-slow)*1.8+slow*.60+.10*tone);
+  else if(kind==='warning')sample=on*Math.sin(Math.PI*q)**.75*tone*(.55+.45*Math.sin(t*TAU_LOCAL*rattle)**2);
+  else if(kind==='pulse')sample=on*Math.exp(-q*1.75)*(.35*tone+.19*Math.sin(phase*.5)+.27*Math.sin(phase*1.83)+.24*grit);
+  else if(kind==='engine')sample=on*Math.sin(Math.PI*q)**.85*(tone*.62+slow*1.4+(fast-slow)*.4);
+  else if(kind==='spark')sample=on*Math.sin(Math.PI*q)**.58*(tone*.76+Math.sin(phase*2.37)*.13+grit*.22)*tremble;
   a[i]=sample;peak=Math.max(peak,Math.abs(sample));
  }
  const gain=.68/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=gain;return b;
@@ -239,9 +274,9 @@ export class MidnightSfx{
  play(id){
   const a=this.audio,c=a?.ctx;if(!CUES[id]||!a?.enabled||a.pageActive===false||!a.settings?.master||!a.settings?.sfx||!c||c.state!=='running'||!a.buses?.sfx)return false;
   if(c!==this.context){this.stop();this.cache.clear();this.last.clear();this.context=c;}
-  const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:id.startsWith('maze-dot')?.10:.09;
+  const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:id.startsWith('maze-dot')?.10:id==='star-fire'?.10:id==='star-enemy-fire'?.11:id==='star-explosion'?.075:id==='star-dive'?.16:id==='star-warning'?.20:.09;
   if(now-prior<throttle)return false;
-  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
+  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear|star-(?:player-hit|loss|stage-clear|bonus-clear|capture|rescue|link|reserve|extra-life)/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
   let source,gain,v;
   try{if(!this.cache.has(id))this.cache.set(id,midnightSoundBuffer(c,id));
    source=c.createBufferSource();gain=c.createGain();source.buffer=this.cache.get(id);gain.gain.value=CUES[id][4];

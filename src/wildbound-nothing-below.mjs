@@ -1,9 +1,10 @@
 import { clipNothingShapeToPane, pointInsideNothingShape } from './wildbound-desktop-traversal.mjs';
 import { NOTHING_OUTER_WORLD, NOTHING_SHORE } from './wildbound-nothing-layout.mjs';
 import { PLAYER_RENDER_SIZE } from './render-settings.mjs';
+import { advanceDesktopEntryFall, DESKTOP_ENTRY_FALL_SECONDS } from './wildbound-desktop-platforms.mjs';
 
 export const BELOW_SIZE = PLAYER_RENDER_SIZE;
-export const BELOW_FALL_SECONDS = .42;
+export const BELOW_FALL_SECONDS = DESKTOP_ENTRY_FALL_SECONDS;
 
 function nearestEdge(polygon, x, y) {
   let nearest, best = Infinity;
@@ -44,12 +45,10 @@ export function belowWalkablePane(view) {
 }
 
 export function tickBelowNothing(state, input, dt) {
-  const before = state.fallTime;
-  state.fallTime = Math.min(BELOW_FALL_SECONDS, before + dt);
+  const drop = advanceDesktopEntryFall(state,dt,14);
   const mx = input.x || 0, my = input.y || 0;
   const strength = Math.max(1, Math.hypot(mx, my));
   const stride = dt * 84 / strength;
-  const drop = 14 * (state.fallTime ** 2 - before ** 2) / BELOW_FALL_SECONDS ** 2;
   const x = state.x + mx * stride, y = state.y + my * stride + drop;
   const area = state.walkablePane || NOTHING_OUTER_WORLD;
   const point = pointInsideNothingShape(area, x, y) ? { x, y } : nearestEdge(area, x, y);

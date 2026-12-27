@@ -36,5 +36,18 @@ export function emberLevel(stage){
  for(let x=130,i=0;x<len-180;x+=112,i++){const y=i%3===1?floor-52:floor;if(y<floor)platforms.push(ledge(x-32,y,82));enemies.push({x,y,id:s.foes[i%s.foes.length],at:i});if(i%2===0)pods.push({x:x+28,y:y-30,type:EMBER_DROPS[(i+stage)%EMBER_DROPS.length]});}
  if(s.theme==='ember'||s.theme==='void')for(let x=180;x<len-190;x+=250)hazards.push({x,y:floor,w:18,phase:x%7});
  if(s.theme==='hangar')for(let x=310;x<len-200;x+=280)platforms.push(ledge(x-22,floor-78,90));
+ // Original static ward emplacements keyed to actual terrain. Select an
+ // uninterrupted ground site away from gaps, hazard vents or roaming foes,
+ // and a real elevated platform with enough width to support the base.
+ if(['forest','ember','hangar','void'].includes(s.theme)){
+  for(const desired of [190,Math.floor(len*.54)]){
+   const sites=platforms.filter(a=>a.w>=54&&a.x+18<len-320&&a.x+a.w-18>100)
+    .map(a=>({a,x:Math.max(a.x+18,Math.min(a.x+a.w-18,desired))}))
+    .filter(({a,x})=>x>100&&x<len-320&&!hazards.some(h=>a.y===floor&&Math.abs(h.x-x)<h.w+18)&&!enemies.some(e=>Math.abs(e.x-x)<24&&Math.abs(e.y-a.y)<12))
+    .sort((u,v)=>Math.abs(u.x-desired)-Math.abs(v.x-desired)||u.a.y-v.a.y);
+   const site=sites.find(({a,x})=>!enemies.some(e=>e.id==='ward_mount'&&Math.abs(e.x-x)<90));
+   if(site)enemies.push({x:site.x,y:site.a.y,id:'ward_mount',w:24,h:20,at:enemies.length});
+  }
+ }
  return {...s,platforms,enemies,pods,hazards,floor};
 }

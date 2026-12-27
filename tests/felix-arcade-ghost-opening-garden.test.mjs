@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createGhostMazeGame,GHOST_MAZES,LEGACY_GHOST_OPENING,GHOST_PROFILES,mazeDirections,mazeNeighbor,MAZE_COLS as W,MAZE_ROWS as H} from '../src/felix-arcade-ghost-maze.mjs';
+import {createGhostMazeGame,GHOST_MAZES,LEGACY_GHOST_OPENING,GHOST_PROFILES,CINDER_PALETTE,cinderPigment,mazeDirections,mazeNeighbor,MAZE_COLS as W,MAZE_ROWS as H} from '../src/felix-arcade-ghost-maze.mjs';
 import {drawGhostGardenTerrain} from '../src/felix-arcade-ghost-garden-art.mjs';
 const idx=(x,y)=>y*W+x;
 test('original symmetric garden opening has meaningful loops, all 293 dots accessible, actual pen and reciprocal warp',()=>{
@@ -21,5 +21,10 @@ test('garden terrain native drawing bounded, only cached static geometry; origin
  drawGhostGardenTerrain(c,m,{W,H,T:10,OX:57,OY:3,tunnelY:9});
  assert(calls.length<5000&&calls.length>500);assert(calls.every(a=>a.slice(1).every(Number.isInteger)&&a[3]>0&&a[4]>0));assert.equal(m.cells,before);assert(calls.some(a=>a[0]==='#426f46')&&calls.some(a=>a[0]==='#574e40'));
  const roles=GHOST_PROFILES.map(g=>g.role);assert.deepEqual(roles,['DIRECT','AMBUSH','VECTOR','RETREAT']);assert.equal(GHOST_PROFILES[2].label,'INTERCEPT');assert(GHOST_PROFILES[2].description.includes('opposite side of Cinder'));
- assert.deepEqual(GHOST_PROFILES.map(g=>g.color),['#ed767b','#f0a4ca','#75dce6','#efad67']);
+ assert.deepEqual(GHOST_PROFILES.map(g=>g.color),['#e34651','#f0a4ca','#75dce6','#efad67']);
+});
+
+test('Cinder native mint atlas tones map to four distinct deep-red/crimson pigments, not yellow',()=>{
+ const native=[[52,42,61],[116,156,134],[186,217,185],[237,255,229]];assert.deepEqual(native.map(rgb=>cinderPigment(...rgb)),CINDER_PALETTE);
+ for(const [r,g,b] of CINDER_PALETTE){assert(r>g*1.7&&r>b*1.7);assert(Math.abs(g-b)<20);}
 });

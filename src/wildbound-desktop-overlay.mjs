@@ -2,6 +2,7 @@ import { pointInsideNothingShape } from './wildbound-desktop-traversal.mjs';
 import {desktopPlatformAt,desktopRectContains,desktopWindowPlatforms} from './wildbound-desktop-platforms.mjs';
 import {drawDesktopGhost,drawDesktopGhostLoot} from './wildbound-desktop-ghost-art.mjs';
 import {drawDesktopBreach} from './wildbound-desktop-rifts.mjs';
+import {paintDesktopHeldLights} from './wildbound-desktop-held-light.mjs';
 import {beginDesktopBodyFrame,desktopPlayerPacket,desktopGhostPacket,paintDesktopBodies} from './wildbound-desktop-body-visibility.mjs';
 
 const canvas = document.querySelector('canvas');
@@ -82,9 +83,9 @@ function place(point, content, holes, platforms, frame) {
 }
 
 function drawDesktopActorGroundFx(actor, x, y, layer) {
-  const age = Math.max(0, actor.landingAge || 0);
+  const age = actor.landingAge ?? 0;
   const lift=Math.round(Math.max(0,actor.lift||0));
-  if (age < .42 && layer !== 'below') {
+  if (age >= 0 && age < .42 && layer !== 'below') {
     ctx.save();
     ctx.globalAlpha = .48 * (1 - age / .42);
     ctx.strokeStyle = '#c9bfd2';
@@ -192,7 +193,16 @@ overlay.onPaint(async ({bounds,actors,items,shots=[],impacts=[],ghosts=[],ghostL
     if (actor.dragging) continue;
     const x = px(actor), y = py(actor), layer = pointLayer(actor);
     drawDesktopActorGroundFx(actor,x,y,layer);
-    packets.push(desktopPlayerPacket(actor,actorImages[index],x,y,scene));
+    // All glow goes under actors; torch particles still respect the rig's
+    // front/back hand order and each actor's footpoint depth.
+    const lightLayer=(lx,ly)=>pointLayer({x:lx+bounds.x,y:ly+bounds.y,lift:actor.lift,platformId:actor.platformId});
+    paintDesktopHeldLights(ctx,actor,x,y,'glow',lightLayer);
+    const packet=desktopPlayerPacket(actor,actorImages[index],x,y,scene);
+    if(packet){
+      packet.before=c=>paintDesktopHeldLights(c,actor,x,y,'behind',lightLayer);
+      packet.after=c=>paintDesktopHeldLights(c,actor,x,y,'front',lightLayer);
+      packets.push(packet);
+    }
     if (actor.controller && actorImages[index] && !(layer === 'below' && actor.occluded)) {
       const size = actor.gripSize || 48;
       grips.push({playerId:actor.playerId,x,y:y-Math.round(Math.max(0,actor.lift||0)),width:size*.36,height:size});
@@ -202,7 +212,12 @@ overlay.onPaint(async ({bounds,actors,items,shots=[],impacts=[],ghosts=[],ghostL
   for(const impact of impacts)drawDesktopImpact(impact,px(impact),py(impact),pointLayer(impact));
   for(const breach of breaches)drawDesktopBreach(ctx,breach,px(breach),py(breach),performance.now()/1000);
   for (const [index, actor] of actors.entries()) {
-    if(actor.dragging){const image=actorImages[index],scale=actor.sizeFactor??1;if(image)ctx.drawImage(image,Math.round(px(actor)-(actor.anchorX??60)*scale),Math.round(py(actor)-(actor.anchorY??80)*scale),Math.round(image.width*scale),Math.round(image.height*scale));}
+    if(actor.dragging){
+      const image=actorImages[index],scale=actor.sizeFactor??1,x=px(actor),y=py(actor);
+      paintDesktopHeldLights(ctx,actor,x,y,'glow');paintDesktopHeldLights(ctx,actor,x,y,'behind');
+      if(image)ctx.drawImage(image,Math.round(x-(actor.anchorX??60)*scale),Math.round(y-(actor.anchorY??80)*scale),Math.round(image.width*scale),Math.round(image.height*scale));
+      paintDesktopHeldLights(ctx,actor,x,y,'front');
+    }
   }
   protectedRects = gameUI.map(rect => ({ ...rect, x: rect.x + content.x - bounds.x, y: rect.y + content.y - bounds.y }));
   for (const rect of protectedRects) ctx.clearRect(rect.x, rect.y, rect.width, rect.height);

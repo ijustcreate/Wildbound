@@ -41,7 +41,7 @@ const RESCUE_TOTAL=1.18;
 const entryFlightGroups=7; // at most a small flight at once; never overlap the next launch.
 
 // MIT code from pinned upstream stats.js, formation.js, animation.js.
-const STAR_ANIMATION={flapMs:170,rotationSteps:8};
+const STAR_ANIMATION={rotationSteps:8};
 function createStats() {
   return { shotsFired: 0, hits: 0 };
 }
@@ -102,10 +102,6 @@ function clampFormationCentre(centreX, screenWidth, layout = {}) {
   // returning an inverted range.
   if (min > max) return screenWidth / 2;
   return Math.min(Math.max(centreX, min), max);
-}
-
-function flapFrameAt(elapsedMs) {
-  return Math.floor(elapsedMs / STAR_ANIMATION.flapMs) % 2;
 }
 
 /** Snap a heading to the nearest of the cabinet's sixteen orientations. */
@@ -180,6 +176,69 @@ const ALIENS={
  crown:{rows:['.....q..Q..q.....','....qq.QQQ.qq....','..qqqqQQWQQqqqq..','.qqqQQQWWWQQQqqq.','qqQqQWWWWWWWQqQqq','qqQQQWWCCCWWQQQqq','.QQQWWCCACCWWQQQ.','.QwWQWCCCCCWQWwQ.','..QQQQWWWWWQQQQ..','...qqQwwwwwQqq...','.....qHHHHHq.....','.......a.a.......'],colors:{q:'#70547b',Q:'#c69374',W:'#f7cf87',w:'#f4e5b2',C:'#99dccb',A:'#fffde0',H:'#9d666d',a:'#ffc48c'}},
 };
 ALIENS.captor={rows:ALIENS.crown.rows,colors:{q:'#374b66',Q:'#5d9d9d',W:'#b6e0b6',w:'#d5f0d1',C:'#6cc8cf',A:'#fcf3bc',H:'#526580',a:'#ecc991'}};
+// Native pixel attachment poses. The fuselage and its world transform never
+// animate: each wing hinge is an outer-only, one-pixel motion on a fixed grid.
+// Individual cycles/UID phase offsets avoid formation-wide insect twitch.
+// The crystalline, tractor and commander hulls use active facets/ports instead
+// of inventing wingbeats where the original silhouette has only armor.
+const ALIEN_MOTION=Object.freeze({
+ moth:{period:.83,hinge:4,tip:6,style:'lift',lamp:'a',lit:'#f1d4f9'},
+ hornet:{period:1.06,hinge:4,tip:6,style:'sweep',lamp:'a',lit:'#fff3b9'},
+ crystal:{period:1.28,hinge:99,tip:99,style:'facet',lamp:'L',lit:'#d2c6f1'},
+ sentinel:{period:1.44,hinge:5,tip:6,style:'claw',lamp:'a',lit:'#ffe5b9'},
+ captor:{period:1.64,hinge:99,tip:99,style:'tractor',lamp:'A',lit:'#e8ffe9'},
+ crown:{period:1.95,hinge:99,tip:99,style:'reactor',lamp:'A',lit:'#fff3b5'},
+});
+const alienPoseCache=Object.fromEntries(Object.entries(ALIENS).map(([id,s])=>{
+ const m=ALIEN_MOTION[id],width=Math.max(...s.rows.map(v=>v.length)),height=s.rows.length,mx=(width-1)/2,my=(height-1)/2;
+ // Fixed local coordinates and three discrete native hinge positions.
+ // Draw the stationary hull after attachments so seams cannot tear.
+ const frames=[];
+ for(const pose of [-1,0,1])for(let light=0;light<2;light++){
+  const attachments=[],hull=[];
+  for(let j=0;j<height;j++)for(let i=0;i<s.rows[j].length;i++){
+   const k=s.rows[j][i];if(!s.colors[k])continue;
+   let x=i-mx,y=j-my;const d=Math.abs(x),wing=d>=m.hinge;
+   if(wing&&(d>=m.tip||(m.style==='lift'&&d>=5&&j>=3))){
+    // The moth's broad distal wing plane flexes together, keeping the
+    // fixed antennae and central cockpit visibly separate from the motion.
+    if(m.style==='lift'&&j>=3)y+=pose;
+    else if(m.style==='sweep'){y+=pose;if(pose===1&&d>=7)x-=Math.sign(x);}
+    else if(m.style==='claw'){if(pose!==0)y+=pose;if(pose===1&&d>=7)x-=Math.sign(x);}
+   }
+   // Crystal facets only glint on the side tips, never on the main armor;
+   // captain and commander energize their single central lens.
+   const glow=k===m.lamp&&(id!=='crystal'||(d>=4&&j<=4));
+   // Command craft have paired side ports and a single central lens.
+   // Alternating their illumination makes the larger armor feel powered
+   // without wing motion or moving any edge pixel at arrival.
+   const sidePort=(id==='captor'||id==='crown')&&k==='w'&&d>=4&&j===7;
+   const color=light&&glow?m.lit:sidePort&&!light?(id==='captor'?'#9de2db':'#f7b97f'):s.colors[k];
+   (wing?attachments:hull).push([x,y,color]);
+  }
+  frames.push(attachments.concat(hull));
+ }
+ return [id,frames];
+}));
+function alienFrame(e,t){
+ const m=ALIEN_MOTION[e.id];
+ const travel=e.phase==='entry'||e.phase==='boss-entry',held=e.phase==='capture-lift'||e.phase==='beam';
+ const active=['dive','return','bonus','beam-approach'].includes(e.phase);
+ const clock=t*(active?1.25:1)/m.period+(e.uid||0)*.381966+(e.id==='hornet'?.15:0),osc=Math.sin(clock*TAU);
+ // Avoid motion during convoy ingress and tractor lock. A small light
+ // remains alive while the entering rigid hull banks down its exact path.
+ const pose=travel||held?0:osc>.50?1:osc<-.50?-1:0;
+ const light=Math.sin((t/m.period+(e.uid||0)*.618034)*TAU)>.05?1:0;
+ return alienPoseCache[e.id][(pose+1)*2+light];
+}
+function drawAlien(c,e,t,x,y,scale=1,heading=0){
+ const cs=Math.cos(heading),sn=Math.sin(heading),size=Math.max(1,px(scale));
+ for(const [dx,dy,color] of alienFrame(e,t)){const sx=dx*scale,sy=dy*scale;
+  c.fillStyle=e.hit>0?'#fff6e2':color;
+  c.fillRect(px(x+sx*cs-sy*sn-scale/2),px(y+sx*sn+sy*cs-scale/2),size,size);
+ }
+}
+
 const GLYPHS={
  'A':['01110','10001','10001','11111','10001','10001','10001'],'B':['11110','10001','10001','11110','10001','10001','11110'],
  'C':['01111','10000','10000','10000','10000','10000','01111'],'D':['11110','10001','10001','10001','10001','10001','11110'],
@@ -208,13 +267,11 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
  str=String(str).toUpperCase();if(align==='center')x-=textWidth(str,size)/2;if(align==='right')x-=textWidth(str,size);x=px(x);y=px(y);
  ctx.fillStyle=color;for(const c of str){const g=GLYPHS[c]||GLYPHS['?'];for(let r=0;r<7;r++)for(let k=0;k<g[r].length;k++)if(g[r][k]==='1')ctx.fillRect(x+k*size,y+r*size,size,size);x+=(g[0].length+1)*size}
 }
-function drawSprite(c,s,x,y,scale=1,flash=false,heading=0,flap=0){
+function drawSprite(c,s,x,y,scale=1,flash=false,heading=0){
  const width=Math.max(...s.rows.map(v=>v.length)),height=s.rows.length;
  const cs=Math.cos(heading),sn=Math.sin(heading),size=Math.max(1,px(scale));
  for(let j=0;j<height;j++){const row=s.rows[j];for(let i=0;i<row.length;i++){let k=row[i];if(k==='.'||!s.colors[k])continue;
-    // A synchronous shared two-frame wingbeat and quantized dive heading
-    // are original ship visuals driven by the upstream animation helpers.
-    const sx=(i-(width-1)/2)*scale,sy=(j-(height-1)/2+(flap&&Math.abs(i-(width-1)/2)>width*.31?1:0))*scale;
+    const sx=(i-(width-1)/2)*scale,sy=(j-(height-1)/2)*scale;
     c.fillStyle=flash?'#fff6e2':s.colors[k];c.fillRect(px(x+sx*cs-sy*sn-scale/2),px(y+sx*sn+sy*cs-scale/2),size,size);
  }}
 }
@@ -255,9 +312,9 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
     dualFighter:!!p?.dual,captured:enemies.some(e=>e.captured),bossHp:boss?Math.ceil(boss.hp):0,bossMaxHp:boss?.maxHp||0,pulseReady:!p||p.pulseCd<=0,pulseCooldown:p?.pulseCd||0,sectorName:GALAXY[sectorOf(stage)-1]?.title,choices:[]};
  }
  function notify(force=false){if(!available()||!onStateChange)return;const s=getState();const key=[s.mode,s.score,s.highScore,s.lives,s.stage,s.stagePhase,s.sequence,s.remaining,Math.floor(s.time),s.bossHp].join('|');if(force||key!==stateKey){stateKey=key;onStateChange(s)}}
- function finish(won){if(mode==='lost'||mode==='won')return;mode=won?'won':'lost';if(won)score+=lives*1000+Math.round(hitMissRatio(shotStats)*10);
+ function finish(won){if(mode==='lost'||mode==='won')return;mode=won?'won':'lost';emit(won?'star-win':'star-loss');if(won)score+=lives*1000+Math.round(hitMissRatio(shotStats)*10);
   const prior=hi;hi=Math.max(hi,score);if(onHighScore&&(hi>prior||won))onHighScore({score,highScore:hi,time,won,lives,stage});notify(true);}
- function addScore(n){score+=n;while(score>=nextLife){if(lives<5){lives++;burst(p?.x||W/2,SHIP_Y,'#b0e4d0',12,'+1 SHIP')};nextLife+=20000}}
+ function addScore(n){score+=n;while(score>=nextLife){if(lives<5){lives++;emit('star-extra-life');burst(p?.x||W/2,SHIP_Y,'#b0e4d0',12,'+1 SHIP')};nextLife+=20000}}
  function burst(x,y,color,n=10,label=null){if(fx.length>=FX_CAP)return;let count=Math.min(n,FX_CAP-fx.length);
    for(let i=0;i<count;i++){const a=random()*TAU,s=22+random()*58,t=.22+random()*.28;fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t,max:t,color,size:i%3===0?2:1})}
    if(label&&fx.length<FX_CAP)fx.push({x,y:y-8,vx:0,vy:-12,t:.8,max:.8,color,label});
@@ -348,6 +405,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    scheduleFlights(groups);
   }
   if(p){p.inv=Math.max(p.inv,1);p.reload=0;p.capture=null;p.rescue=null;p.bonusGroupKills=Array(5).fill(0);p.bonusTarget=cfg.bonus?cfg.rows*cfg.cols:0;}
+  emit(cfg.bonus?'star-bonus-start':waveOf(n)===6?'star-boss-entry':'star-stage');
  }
  function start(s=defaultSeed){if(!available())return false;runSeed=Number(s)||defaultSeed;random=rng(runSeed);stars=starBackdrop(runSeed);score=time=kills=uid=0;shotStats=createStats();lives=3;nextLife=20000;mode='playing';p={x:W/2,y:SHIP_Y,vx:0,reload:0,inv:1.6,respawn:0,lastAction:false,lastSecondary:false,flash:0,pulseCd:0,pulse:0,dual:false,capture:null,rescue:null};fx=[];beginStage(1);notify(true);return true}
  function restart(){return start(defaultSeed)}
@@ -355,30 +413,30 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
  function shoot(){
   if(mode!=='playing'||phase==='clear'||p.respawn>0||p.capture||p.rescue||p.reload>0||bolts.length+(p.dual?2:1)>SHOT_CAP)return false;
   for(const off of p.dual?[-8,8]:[0])bolts.push({x:p.x+off,y:p.y-9,vx:0,vy:-252});
-  p.reload=.18;p.flash=.09;shotStats=recordShot(shotStats,p.dual?2:1);stageShots+=p.dual?2:1;return true;
+  p.reload=.18;p.flash=.09;shotStats=recordShot(shotStats,p.dual?2:1);stageShots+=p.dual?2:1;emit('star-fire');return true;
  }
  function pulse(){
   if(mode!=='playing'||phase==='clear'||p.respawn>0||p.capture||p.rescue||p.pulseCd>0)return false;
   p.pulseCd=PULSE_COOLDOWN;p.pulse=.52;p.inv=Math.max(p.inv,.72);
   // A bounded defensive field, not a screen wipe: reward a well-timed escape.
   for(let i=hostiles.length-1;i>=0;i--){const b=hostiles[i];if(Math.hypot(b.x-p.x,b.y-p.y)<58){burst(b.x,b.y,'#9cd9e7',3);hostiles.splice(i,1);}}
-  burst(p.x,p.y,'#b9f4ef',18,'PULSE');return true;
+  burst(p.x,p.y,'#b9f4ef',18,'PULSE');emit('star-pulse');return true;
  }
- function hostile(x,y,a,speed=79,color='#f39b88'){if(hostiles.length>=HOSTILE_CAP)return;hostiles.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,color});}
- function aimShoot(e,spread=0,speed=77){const aim=clamp(Math.atan2(SHIP_Y-e.y,p.x-e.x),.34,Math.PI-.34);hostile(e.x,e.y+6,aim+spread,speed,e.id==='crystal'?'#f1a9ff':'#ffab8b')}
+ function hostile(x,y,a,speed=79,color='#f39b88'){if(hostiles.length>=HOSTILE_CAP)return false;hostiles.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,color});return true;}
+ function aimShoot(e,spread=0,speed=77){const aim=clamp(Math.atan2(SHIP_Y-e.y,p.x-e.x),.34,Math.PI-.34);if(hostile(e.x,e.y+6,aim+spread,speed,e.id==='crystal'?'#f1a9ff':'#ffab8b'))emit('star-enemy-fire');}
  function hurtShip(){
    if(p.inv>0||p.respawn>0||p.capture||p.rescue||phase==='clear'||mode!=='playing'||STAGES[stage-1].bonus)return false;
-   if(p.dual){p.dual=false;p.inv=1.35;burst(p.x,p.y,'#ffc59e',17,'WING LOST');return true;}
+   emit('star-player-hit');if(p.dual){p.dual=false;p.inv=1.35;burst(p.x,p.y,'#ffc59e',17,'WING LOST');return true;}
     lives--;burst(p.x,p.y,'#ffc59e',26,'SHIP LOST');bolts=[];hostiles=[];chain=0;chainTimer=0;
    if(lives<=0){finish(false);return true}
    p.respawn=.66;p.inv=2.2;p.reload=0;return true;
  }
  function killEnemy(e){
-   if(e.dead)return;const fxStart=fx.length,rescuing=!!(e.captured&&e.phase!=='formation'&&!p.dual&&!p.capture&&!p.rescue);
+   if(e.dead)return;emit(e.id==='crown'?'star-boss-explosion':'star-explosion');const fxStart=fx.length,rescuing=!!(e.captured&&e.phase!=='formation'&&!p.dual&&!p.capture&&!p.rescue);
     if(e.captured){if(e.phase!=='formation'&&!p.dual&&!p.capture&&!p.rescue){p.rescue={x:e.x,y:e.y-15,fromX:p.x,age:0};p.vx=0;p.respawn=0;emit('star-rescue');burst(e.x,e.y,'#b7eff5',10);}else burst(e.x,e.y,'#e5b8b2',8,'FIGHTER LOST');e.captured=false;}
     if(p.capture?.boss===e.uid){p.capture=null;p.inv=1.5;}
     e.dead=true;kills++;stageKills++;
-    if(STAGES[stage-1].bonus&&(p.bonusGroupKills??=Array(5).fill(0),++p.bonusGroupKills[e.row]===8)){addScore(1000+e.row*250);burst(W/2,SHIP_Y-28,'#f8d98e',8,'FORMATION CLEAR');}
+    if(STAGES[stage-1].bonus&&(p.bonusGroupKills??=Array(5).fill(0),++p.bonusGroupKills[e.row]===8)){emit('star-bonus-formation');addScore(1000+e.row*250);burst(W/2,SHIP_Y-28,'#f8d98e',8,'FORMATION CLEAR');}
    chain=chainTimer>0?Math.min(8,chain+1):1;chainTimer=1.5;
    const moving=['dive','return','bonus','warning'].includes(e.phase);
    let n=TYPES[e.id].score*(moving?2:1)+Math.max(0,chain-1)*20;
@@ -390,14 +448,14 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    burst(e.x,e.y,TYPES[e.id].color,boss?32:10,moving?'+'+n:null);
    if(rescuing)for(let i=fxStart;i<fx.length;i++)fx[i].sequence=true;
  }
- function strikeEnemy(e){if(e.dead)return;shotStats=recordHit(shotStats);stageHits++;e.hp--;e.hit=.12;if(e.hp<=0)killEnemy(e);else burst(e.x,e.y,TYPES[e.id].color,4);}
+ function strikeEnemy(e){if(e.dead)return;shotStats=recordHit(shotStats);stageHits++;e.hp--;e.hit=.12;if(e.hp<=0)killEnemy(e);else{emit('star-hit');burst(e.x,e.y,TYPES[e.id].color,4);}}
  function chooseDiver(){
    const avail=enemies.filter(e=>!e.dead&&e.phase==='formation'&&!command(e));
    if(!avail.length)return;const cfg=STAGES[stage-1],active=enemies.filter(e=>e.phase==='dive'||e.phase==='warning'||e.phase==='return').length;
    const wave=waveOf(stage),pair=wave===2?.34:wave>=5?.56:0,limit=Math.min(5,2+Math.floor(wave/2));const count=pair>0&&random()<pair?2:1;if(active>=limit)return;
    for(let i=0;i<Math.min(count,limit-active)&&avail.length;i++){
      // Bias outer edges and lower rows; pairs can challenge opposite lanes.
-     const index=Math.floor(random()*avail.length),e=avail.splice(index,1)[0];e.phase='warning';e.age=0;e.warning=wave===1?.71:wave===3?.67:.62-(wave>=5?.12:0);e.fired=false;
+     const index=Math.floor(random()*avail.length),e=avail.splice(index,1)[0];e.phase='warning';e.age=0;e.warning=wave===1?.71:wave===3?.67:.62-(wave>=5?.12:0);e.fired=false;emit('star-warning');
    }
  }
  function beginReturn(e){e.phase='return';e.age=0;e.delay=.28;e.edge=e.x<W/2?-26:W+26;e.returnX=clamp(e.x,24,W-24);}
@@ -415,7 +473,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
     if(e.cast<=0&&!enemies.some(q=>q!==e&&command(q)&&['beam-approach','beam','capture-lift'].includes(q.phase))){
      const beamTurn=e.id!=='crown'||((e.castCount??0)%2===0);e.castCount=(e.castCount??0)+1;
      if(beamTurn&&!p.dual&&!p.capture&&!p.rescue&&!enemies.some(q=>q.captured)&&!e.captured){e.phase='beam-approach';e.age=0;e.sx=e.x;e.sy=e.y;e.aim=clamp(p.x,45,W-45);e.beamDwell=0;}
-     else {e.phase='warning';e.age=0;e.warning=.65;}
+     else {e.phase='warning';e.age=0;e.warning=.65;emit('star-warning');}
     }
    }
   }else if(e.phase==='beam-approach'){
@@ -428,13 +486,13 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
      p.capture={boss:e.uid,x:p.x,y:p.y,age:0,originX:e.x,originY:e.y,spent:false};e.phase='capture-lift';e.age=0;p.vx=0;emit('star-capture');return;
     }
    }else e.beamDwell=0;
-   if(e.age>2.4){e.phase='dive';e.age=0;e.sx=e.x;e.sy=e.y;e.aim=e.x;e.side=side;e.dur=1.0;e.fired=true;}
+   if(e.age>2.4){e.phase='dive';e.age=0;e.sx=e.x;e.sy=e.y;e.aim=e.x;e.side=side;e.dur=1.0;e.fired=true;emit('star-dive');}
   }else if(e.phase==='capture-lift'){
    // Only the sequence clock may move the captor while the entire wave is held.
    if(!p.capture){e.phase='formation';e.age=0;e.x=v.x;e.y=v.y;e.cast=1.8;}
   }else if(e.phase==='warning'){
    e.x=v.x;e.y=v.y+Math.sin(e.age*23)*2;
-   if(e.age>=e.warning){e.phase='dive';e.age=0;e.sx=e.x;e.sy=e.y;e.aim=clamp(p.x+(random()-.5)*33,20,W-20);e.side=e.x<e.aim?1:-1;e.dur=(waveOf(stage)>=5?1.75:2.05)+random()*.34;e.fired=false;}
+   if(e.age>=e.warning){e.phase='dive';e.age=0;e.sx=e.x;e.sy=e.y;e.aim=clamp(p.x+(random()-.5)*33,20,W-20);e.side=e.x<e.aim?1:-1;e.dur=(waveOf(stage)>=5?1.75:2.05)+random()*.34;e.fired=false;emit('star-dive');}
   }else if(e.phase==='dive'){
    const q=clamp(e.age/e.dur,0,1),fade=Math.sin(Math.PI*q);
    const weave=e.id==='hornet'?Math.sin(q*TAU*1.35)*43:e.id==='crystal'?Math.sin(q*TAU)*22:e.id==='sentinel'?Math.sin(q*TAU*2)*21:Math.sin(q*Math.PI)*32;
@@ -458,9 +516,9 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    if(phase==='clear'||mode!=='playing')return;
    const cfg=STAGES[stage-1];hostiles=[];bolts=[];phase='clear';phaseTimer=1.8;
    stageClearBonus=Math.round((waveOf(stage)+(sectorOf(stage)-1)*.4)*350)+Math.round(stageHits/Math.max(1,stageShots)*350)+(cfg.bonus?stageKills*75+(bonusEscaped===0?1800:0):0);
-   addScore(stageClearBonus);burst(p.x,SHIP_Y-14,'#e9e8b9',12);
+   emit(cfg.bonus?'star-bonus-clear':'star-stage-clear');addScore(stageClearBonus);burst(p.x,SHIP_Y-14,'#e9e8b9',12);
    // Long campaign milestone: one reserve and a three-ship safety floor, capped.
-   if(waveOf(stage)===6&&stage<STAR_RUNNER_STAGES&&lives<5){const before=lives;lives=Math.max(3,lives+1);burst(p.x,SHIP_Y-24,'#b0e4d0',8,'+'+(lives-before)+(lives-before>1?' SHIPS':' SHIP'));}
+   if(waveOf(stage)===6&&stage<STAR_RUNNER_STAGES&&lives<5){const before=lives;lives=Math.max(3,lives+1);emit('star-extra-life');burst(p.x,SHIP_Y-24,'#b0e4d0',8,'+'+(lives-before)+(lives-before>1?' SHIPS':' SHIP'));}
  }
  function tickSequence(dt,input){
    // These are presentation/placement-only clocks, not world time. No
@@ -499,7 +557,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    time+=dt;stageAge+=dt;
    p.inv=Math.max(0,p.inv-dt);p.pulseCd=Math.max(0,p.pulseCd-dt);p.pulse=Math.max(0,p.pulse-dt);p.reload=Math.max(0,p.reload-dt);p.flash=Math.max(0,p.flash-dt);
    chainTimer=Math.max(0,chainTimer-dt);if(chainTimer<=0)chain=0;
-   if(p.respawn>0){p.respawn=Math.max(0,p.respawn-dt);if(p.respawn===0)p.x=W/2}
+   if(p.respawn>0){p.respawn=Math.max(0,p.respawn-dt);if(p.respawn===0){p.x=W/2;emit('star-respawn');}}
    let x=Number(input.x)||0;if(!Number.isFinite(x))x=0;x=Math.abs(x)<.14?0:clamp(x,-1,1);
    const activeAction=!!input.action,trigger=!!input.fire||(activeAction&&!p.lastAction);p.lastAction=activeAction;
    const secondary=!!input.secondary;
@@ -533,7 +591,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
      let target=null,bestY=-Infinity;
      if(!remove)for(const e of enemies){if(e.dead||e.x<-16||e.x>W+16||e.y<TOP-10||e.y>H+10)continue;const r=TYPES[e.id].r;
        if(segmentDistance(ox,oy,b.x,b.y,e.x,e.y)<r&&e.y>bestY){target=e;bestY=e.y;}}
-     let captured=null;if(!remove)for(const e of enemies){if(e.dead||!e.captured)continue;const cy=e.y-15;if(segmentDistance(ox,oy,b.x,b.y,e.x,cy)<6&&cy>bestY){captured=e;bestY=cy;}}if(captured){captured.captured=false;burst(captured.x,captured.y-15,'#eba7a7',9,'FIGHTER LOST');remove=true;}else if(target){strikeEnemy(target);remove=true;}
+     let captured=null;if(!remove)for(const e of enemies){if(e.dead||!e.captured)continue;const cy=e.y-15;if(segmentDistance(ox,oy,b.x,b.y,e.x,cy)<6&&cy>bestY){captured=e;bestY=cy;}}if(captured){captured.captured=false;emit('star-player-hit');burst(captured.x,captured.y-15,'#eba7a7',9,'FIGHTER LOST');remove=true;}else if(target){strikeEnemy(target);remove=true;}
      if(remove)bolts.splice(i,1);
      if(p.rescue){enemies=enemies.filter(e=>!e.dead);return;}
    }
@@ -656,7 +714,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    background(c,time,stage);
    for(const e of enemies){
      if(e.dead||e.x<-24||e.x>W+24||e.y<-22||e.y>H+22)continue;
-     const boss=e.id==='crown',s=ALIENS[e.id];
+     const boss=e.id==='crown';
      const lift=e.phase==='capture-lift'&&p.capture?.boss===e.uid&&!p.capture.spent;
      if(e.phase==='beam'||lift){
       const a=lift?p.capture.age:e.age,q=lift?smooth(clamp(a/CAPTURE_LIFT,0,1)):0,openness=lift?1:clamp(e.age/.38,0,1);
@@ -671,12 +729,11 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
        // Only a tiny downward red chevron: readable even over a full convoy.
        const wx=px(e.x),wy=px(e.y)+(boss?19:10);c.fillStyle='#ffbd8d';c.fillRect(wx-3,wy,2,1);c.fillRect(wx+2,wy,2,1);c.fillRect(wx-1,wy+1,3,1);
      }
-     // Arrival and holding units are rigid spacecraft, not synchronous
-     // flapping insects. Snap the centre before rotating the entry hull;
-     // otherwise fractional translations change the rounded pixel pattern.
+     // Integer-centred hulls preserve the deliberate entry banks, while
+     // attachment-only poses animate settled / attacking ships independently.
      const entry=e.phase==='entry'||e.phase==='boss-entry',steady=entry||e.phase==='formation'||e.phase==='boss';
-     drawSprite(c,s,steady?px(e.x):e.x,steady?px(e.y):e.y,boss?2:1,e.hit>0,
-      entry||['dive','return','bonus','beam-approach'].includes(e.phase)?e.heading||0:0,boss||steady?0:flapFrameAt(time*1000));
+     drawAlien(c,e,time,steady?px(e.x):e.x,steady?px(e.y):e.y,boss?2:1,
+      entry||['dive','return','bonus','beam-approach'].includes(e.phase)?e.heading||0:0);
      if(e.phase==='dive'||e.phase==='return'){c.fillStyle='#c6a5ea';c.fillRect(px(e.x)-1,px(e.y)-8,3,2)}
      if(e.captured)drawSprite(c,SHIP,e.x,e.y-15,.75,false,Math.PI);
      if(e.hp<e.maxHp&&!boss){c.fillStyle='#502840';c.fillRect(px(e.x)-5,px(e.y)-8,10,1);c.fillStyle='#e5b9da';c.fillRect(px(e.x)-5,px(e.y)-8,Math.ceil(10*e.hp/e.maxHp),1);}
@@ -732,8 +789,8 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
  }
  function drawAttract(c){
    drawStarTitleScene(c);
-   drawSprite(c,ALIENS.moth,70,120+Math.sin(attract*3)*3,2);drawSprite(c,ALIENS.hornet,117,120+Math.sin(attract*3+1)*3,2);drawSprite(c,SHIP,W/2,123,2);
-   drawSprite(c,ALIENS.crystal,267,116+Math.sin(attract*3+2)*3,2);drawSprite(c,ALIENS.sentinel,313,116+Math.sin(attract*3+3)*3,2);
+   drawAlien(c,{id:'moth',uid:1,phase:'formation'},attract,70,120,2);drawAlien(c,{id:'hornet',uid:2,phase:'formation'},attract,117,120,2);drawSprite(c,SHIP,W/2,123,2);
+   drawAlien(c,{id:'crystal',uid:3,phase:'formation'},attract,267,116,2);drawAlien(c,{id:'sentinel',uid:4,phase:'formation'},attract,313,116,2);
    pixText(c,'10 SECTORS / 60 STAGES',W/2,139,'#c5c6ed',1,'center');
    pixText(c,'HOLD A - FIRE / X - PULSE',W/2,151,'#abdbcf',1,'center');
 

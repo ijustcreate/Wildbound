@@ -52,7 +52,7 @@ function distanceMap(maze,target,allowPen=false){
 }
 const PATH_MAPS=new WeakMap([...GHOST_MAZES,LEGACY_GHOST_OPENING].map(m=>[m,{home:distanceMap(m,HOME,true),exit:distanceMap(m,EXIT,true)}]));
 export const GHOST_PROFILES=Object.freeze([
- {id:'ember',name:'CINDER',role:'DIRECT',color:'#ed767b',hue:330,description:'Chases your present position.',corner:{x:25,y:1},release:0,pellets:0,home:HOME},
+ {id:'ember',name:'CINDER',role:'DIRECT',color:'#e34651',description:'Chases your present position.',corner:{x:25,y:1},release:0,pellets:0,home:HOME},
  {id:'velvet',name:'VELVET',role:'AMBUSH',color:'#f0a4ca',hue:295,description:'Aims four tiles ahead of your facing direction.',corner:{x:1,y:1},release:4,pellets:15,home:idx(11,10)},
  {id:'mist',name:'MIST',role:'VECTOR',label:'INTERCEPT',color:'#75dce6',hue:145,description:'Anticipates where you are headed and tries to intercept from the opposite side of Cinder.',corner:{x:25,y:19},release:9,pellets:32,home:idx(15,10)},
  {id:'marigold',name:'MARIGOLD',role:'RETREAT',color:'#efad67',hue:0,description:'Chases at a distance, but retreats toward its corner when close.',corner:{x:1,y:19},release:14,pellets:55,home:idx(13,11)},
@@ -81,17 +81,35 @@ const phaseSchedule=level=>[7,20,7,20,level>1?3:5,20,3,1e9];
 const phaseName=i=>i%2?'chase':'scatter';
 const wrapDistance=(a,b)=>{let dx=Math.abs(a.x-b.x);if(Math.abs(a.y-TUNNEL_Y)<.7&&Math.abs(b.y-TUNNEL_Y)<.7)dx=Math.min(dx,W-dx);return Math.hypot(dx,a.y-b.y);};
 const nativeDirs=[4,2,0,6],maxLives=5;
+// Use an indexed, four-tone palette for Cinder: the shared mint atlas + CSS
+// sepia/hue-rotate clipped its brightest body into yellow. Keep exact alpha
+// and native silhouette; each 32px direction/frame is recolored only once.
+const cinderFrames=new WeakMap();
+export const CINDER_PALETTE=Object.freeze([[79,29,44],[166,42,55],[226,65,76],[255,139,136]].map(Object.freeze));
+export function cinderPigment(r,g,b){const l=(r*54+g*183+b*19)/256;return CINDER_PALETTE[l<90?0:l<183?1:l<230?2:3];}
+function drawCinderSprite(c,atlas,{x,y,direction,frame,scale}){
+ if(!atlas)return false;
+ let frames=cinderFrames.get(atlas);if(!frames)cinderFrames.set(atlas,frames=new Map());
+ const key=direction+':'+frame;let image=frames.get(key);
+ if(!image){try{
+  image=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(32,32):c.canvas?.ownerDocument?.createElement('canvas');if(!image)return false;
+  image.width=image.height=32;const pen=image.getContext('2d',{willReadFrequently:true});if(!pen||!drawArcadeSprite(pen,atlas,{id:'ghost',x:16,y:27,direction,frame,action:'walk'}))return false;
+  const pixels=pen.getImageData(0,0,32,32);for(let i=0;i<pixels.data.length;i+=4){if(!pixels.data[i+3])continue;const rgb=cinderPigment(...pixels.data.subarray(i,i+3));pixels.data.set(rgb,i);}
+  pen.putImageData(pixels,0,0);frames.set(key,image);
+ }catch{return false;}}
+ const size=Math.max(1,Math.round(32*scale));c.save();c.imageSmoothingEnabled=false;c.drawImage(image,Math.round(x-16*scale),Math.round(y-27*scale),size,size);c.restore();return true;
+}
 export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onStateChange=null,onSound=null,assets=null}={}){
  let c=canvas?.getContext?.('2d')||null;if(canvas){canvas.width=384;canvas.height=216;}
  let atlas=assets?.atlas||assets?.sprites||null,disposed=false,terrainCache=null,terrainId=null,hedgeRaster=null,hedgeRasterId=null;
  const assetsReady=canvas&&!atlas?loadArcadeSpriteAtlas().then(a=>{if(!disposed)atlas=a;}):Promise.resolve(atlas);
  const baseSeed=Number(seed)||0x46a913;
- let random=rng(baseSeed),mode='title',maze=GHOST_MAZES[0],level=1,score=0,high=Math.max(0,Number(highScore)||0),lives=3,extraLife=false,pellets=new Set(maze.pelletCells),p=actor(START,1),ghosts=[],queued=-1,phaseIndex=0,phaseClock=0,fright=0,chain=0,lifeTime=0,lifePellets=0,totalTime=0,freeze=0,transition='',fruit=null,fruitMilestones=[],popups=[],portalFx=[],sig='',tallHedges=false,hedgeHeld=false,stepDistance=0,stepSerial=0,footprints=[];
+ let random=rng(baseSeed),mode='title',maze=GHOST_MAZES[0],level=1,score=0,high=Math.max(0,Number(highScore)||0),lives=3,extraLife=false,pellets=new Set(maze.pelletCells),p=actor(START,1),ghosts=[],queued=-1,phaseIndex=0,phaseClock=0,fright=0,chain=0,lifeTime=0,lifePellets=0,totalTime=0,freeze=0,transition='',fruit=null,fruitMilestones=[],popups=[],portalFx=[],sig='',tallHedges=false,hedgeHeld=false,stepDistance=0,stepSerial=0,hauntClock=0,footprints=[];
  function sound(id){try{onSound?.(id)}catch{}}
  function state(){return {title:'GHOST MAZE',mode,score,highScore:Math.max(high,score),level,lives,totalPellets:maze.pelletCells.length,pelletsRemaining:pellets.size,frightened:fright,ghostChain:chain,phase:phaseName(phaseIndex),notice:transition==='clear'?'MAZE CLEARED':transition==='death'?'SPIRIT CAUGHT':transition==='ready'?'READY':'',layoutId:maze.id,tallHedges,holdLabel:tallHedges?"HEDGES TALL":"HEDGES LOW",resultTitle:mode==="lost"?"THE CRYPT WINS":null,resultAction:mode==="lost"?"TRY AGAIN":null};}
  function emit(force=false){const s=state(),key=[s.mode,s.score,s.level,s.lives,s.pelletsRemaining,s.phase,s.notice,Math.ceil(s.frightened*2),s.tallHedges].join('|');if(force||key!==sig){sig=key;onStateChange?.(s);}}
  function addScore(v){score+=v;high=Math.max(high,score);if(score>=10000&&!extraLife){extraLife=true;lives=Math.min(maxLives,lives+1);}}
- function resetActors(){stepDistance=0;footprints=[];p=actor(START,1);queued=-1;phaseIndex=0;phaseClock=0;fright=0;chain=0;lifeTime=0;lifePellets=0;
+ function resetActors(){stepDistance=0;hauntClock=0;footprints=[];p=actor(START,1);queued=-1;phaseIndex=0;phaseClock=0;fright=0;chain=0;lifeTime=0;lifePellets=0;
    ghosts=GHOST_PROFILES.map((profile,i)=>({...actor(i===0?EXIT:profile.home,i===0?1:0),id:profile.id,index:i,mode:i===0?'chase':'pen',wait:0,recovered:false}));}
  function setupLevel(){portalFx=[];maze=GHOST_MAZES[(level-1)%GHOST_MAZES.length];pellets=new Set(maze.pelletCells);fruit=null;fruitMilestones=[];popups=[];resetActors();freeze=.85;transition='ready';}
  function start(newSeed=baseSeed){if(disposed)return false;random=rng(newSeed);level=1;score=0;lives=3;extraLife=false;totalTime=0;mode='playing';setupLevel();sound('maze-menu');emit(true);return true;}
@@ -149,7 +167,7 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
   const before=position(p);moveActor(p,maze,dt,playerSpeed,playerChoose,a=>collectCell(a.cell),false);const after=position(p);
   const moved=wrapDistance(before,after),wrapped=Math.abs(before.x-after.x)>W/2;
   if(wrapped)stepDistance=0;
-  else if(moved>0&&moved<2){stepDistance+=moved;if(stepDistance>=.9){stepDistance-=.9;const cue=['maze-step-a','maze-step-c','maze-step-b','maze-step-a','maze-step-b'][stepSerial%5],v=MAZE_DIRS[p.dir]||MAZE_DIRS[2],side=stepSerial++%2?1:-1;sound(cue);
+  else if(moved>0&&moved<2){stepDistance+=moved;if(stepDistance>=.9){stepDistance-=.9;const cue=['maze-step-a','maze-step-c','maze-step-b','maze-step-a','maze-step-b'][Math.floor(stepSerial/2)%5],v=MAZE_DIRS[p.dir]||MAZE_DIRS[2],side=stepSerial++%2?1:-1;if(side===-1)sound(cue);
     const x=OX+after.x*T+T/2-v.x*3-v.y*side,y=OY+after.y*T+T/2+1-v.y*3+v.x*side,tx=Math.floor((x-OX)/T),ty=Math.floor((y-OY)/T);
     if(tx>=0&&tx<W&&ty>=0&&ty<H&&maze.cells[idx(tx,ty)]==='.'){footprints.push({x,y,t:.72,dir:p.dir});if(footprints.length>12)footprints.shift();}
   }}
@@ -163,6 +181,17 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
     moveActor(g,maze,dt,speed*(slowTunnel&&g.mode!=='return'?.61:1),chooseGhost,arrivedGhost,g.mode==='return'||g.mode==='release');
   }
   checkCollision();
+  // A ghost breath is a single local cue, not a drone or another soundtrack.
+  // Listen for the nearest threatening ghost only. Distance bands also set
+  // the interval, so four nearby ghosts never cause four overlapping cues.
+  if(!transition&&(hauntClock-=dt)<=0){
+   const here=position(p);let nearest=Infinity;
+   for(const g of ghosts)if(g.mode==='chase')nearest=Math.min(nearest,wrapDistance(here,position(g)));
+   if(nearest<=1.7){sound('maze-haunt-close');hauntClock=.85;}
+   else if(nearest<=3){sound('maze-haunt-near');hauntClock=1.22;}
+   else if(nearest<=4.6){sound('maze-haunt-far');hauntClock=1.7;}
+   else hauntClock=.14;
+  }
  }
  let titleTime=0;
  function update(dt,input={}){if(mode==='title'){titleTime=(titleTime+Math.max(0,Math.min(.05,Number(dt)||0)))%600;return state();}if(disposed||mode!=='playing')return state();if(input.secondary&&!hedgeHeld){tallHedges=!tallHedges;emit(true);}hedgeHeld=!!input.secondary;let t=clamp(Number(dt)||0,0,.14);while(t>1e-7&&mode==='playing'){const h=Math.min(t,1/120);step(h,input);t-=h;}emit();return state();}
@@ -213,9 +242,13 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
   const color=weak?(flashing?'#ecf2e2':'#829fd0'):profile.color;
   const drawAt=x=>{
    if(returning){pixelShape(['ww.ww','wb.wb'],{w:'#dce9e9',b:'#5187b6'},x-2,q.y-1);return;}
-   rect(x-4,q.y+4,9,1,color);rect(x-3,q.y+5,7,1,color);if(atlas){c.save();c.filter=weak?(flashing?'grayscale(1) brightness(1.6)':'sepia(1) saturate(2) hue-rotate(170deg)'):'sepia(1) saturate(2.2) hue-rotate('+profile.hue+'deg)';
-    drawArcadeSprite(c,atlas,{id:'ghost',x,y:q.y+6,direction:nativeDirs[g.dir<0?2:g.dir],action:'walk',frame:Math.floor(totalTime*7+g.index)%4,scale:.78});c.restore();
-   }else pixelShape(['..cc...','.cccc..','.cwcw..','cccccc.','.cccc..','..cc.c.','...c...'],{c:color,w:'#eff6d0'},x-3,q.y-4);
+   rect(x-4,q.y+4,9,1,color);rect(x-3,q.y+5,7,1,color);
+   const pose={x,y:q.y+6,direction:nativeDirs[g.dir<0?2:g.dir],action:'walk',frame:Math.floor(totalTime*7+g.index)%4,scale:.78};
+   if(!weak&&g.index===0){if(drawCinderSprite(c,atlas,pose))return;}
+   else if(atlas){c.save();c.filter=weak?(flashing?'grayscale(1) brightness(1.6)':'sepia(1) saturate(2) hue-rotate(170deg)'):'sepia(1) saturate(2.2) hue-rotate('+profile.hue+'deg)';
+    const drawn=drawArcadeSprite(c,atlas,{id:'ghost',...pose});c.restore();if(drawn)return;
+   }
+   pixelShape(['..cc...','.cccc..','.cwcw..','cccccc.','.cccc..','..cc.c.','...c...'],{c:color,w:'#eff6d0'},x-3,q.y-4);
   };drawAt(q.x);if(q.x<OX+5)drawAt(q.x+W*T);if(q.x>OX+W*T-5)drawAt(q.x-W*T);
  }
  function drawHUD(){
@@ -304,7 +337,7 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
    if(s.fruit!==null&&(!s.fruit||s.fruit.cell!==START||!finite(s.fruit.time,0,8)||!integer(s.fruit.value,100,1500)))return false;
    const milestones=[Math.floor(nextMaze.pelletCells.length*.32),Math.floor(nextMaze.pelletCells.length*.68)];
    if(!Array.isArray(s.fruitMilestones)||s.fruitMilestones.length>2||new Set(s.fruitMilestones).size!==s.fruitMilestones.length||s.fruitMilestones.some(n=>!milestones.includes(n)))return false;
-   ({mode,level,score,lives,extraLife,p,ghosts,queued,phaseIndex,phaseClock,fright,chain,lifeTime,lifePellets,totalTime,freeze,transition,fruit,fruitMilestones}=s);maze=nextMaze;tallHedges=s.tallHedges===true;hedgeHeld=false;stepDistance=0;footprints=[];pellets=new Set(s.pellets);random=rng(s.rng);high=Math.max(high,s.high,score);popups=[];portalFx=[];footprints=[];emit(true);return true;
+   ({mode,level,score,lives,extraLife,p,ghosts,queued,phaseIndex,phaseClock,fright,chain,lifeTime,lifePellets,totalTime,freeze,transition,fruit,fruitMilestones}=s);maze=nextMaze;tallHedges=s.tallHedges===true;hedgeHeld=false;stepDistance=0;hauntClock=0;footprints=[];pellets=new Set(s.pellets);random=rng(s.rng);high=Math.max(high,s.high,score);popups=[];portalFx=[];footprints=[];emit(true);return true;
  }
  function dispose(){if(disposed)return false;sound('maze-stop');disposed=true;c=atlas=terrainCache=hedgeRaster=null;pellets.clear();ghosts=[];popups=[];return true;}
  resetActors();emit(true);

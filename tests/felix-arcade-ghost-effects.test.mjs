@@ -27,3 +27,15 @@ test('original buffers finite, distinct, at most .4s; per-owner pause, dedupe an
  const arrays=GHOST_SOUND_IDS.map(id=>ghostSoundBuffer(ctx,id).getChannelData());assert(arrays.every(a=>a.length<=3200&&a.every(Number.isFinite)&&a.some(v=>v!==0)));assert.equal(new Set(arrays.map(a=>a.slice(0,64).join())).size,GHOST_SOUND_IDS.length);
  const audio={ctx,enabled:true,pageActive:true,settings:{master:1,sfx:1},buses:{sfx:{}}};bindArcadeEffectsMixer(audio);const a=createGhostEffects(),b=createGhostEffects();assert(a('maze-dot-a'));assert(!a('maze-dot-a'));assert(b('maze-dot-a'));assert.equal(active,2);a('maze-stop');assert.equal(active,1);audio.settings.sfx=0;assert(!b('maze-ward'));b('maze-stop');assert.equal(active,0);
 });
+
+test('ghost breath responds to the nearest threat distance, not every ghost or repeated frame',()=>{
+ const make=distance=>{const {g,s,sounds}=fixture();s.p=actor(idx(13,15));s.queued=-1;const m=g.inspect().maze;const target=m.pelletCells.find(cell=>distance(Math.hypot(cell%W-13,Math.floor(cell/W)-15)));assert(Number.isInteger(target));s.ghosts[0]={...s.ghosts[0],...actor(target,0),mode:'chase'};assert(g.importSave(s));return {g,sounds};};
+ for(const [predicate,id] of [[d=>d===1,'maze-haunt-close'],[d=>d>=2&&d<=2.8,'maze-haunt-near'],[d=>d>=3.8&&d<=4.3,'maze-haunt-far']]){const {g,sounds}=make(predicate);step(g,1,-1);assert(sounds.includes(id));step(g,10,-1);assert.equal(sounds.filter(i=>i.startsWith('maze-haunt')).length,1);}
+ const {g,sounds}=make(d=>d<.1?false:d>9);step(g,1,-1);assert(!sounds.some(i=>i.startsWith('maze-haunt')));g.setPaused();step(g,100,-1);assert(!sounds.some(i=>i.startsWith('maze-haunt')));
+});
+test('coin and footstep one-shots are audible but bounded; ghost proximity bands increase gain',async()=>{
+ const {GHOST_CUES}=await import('../src/felix-arcade-ghost-audio.mjs');
+ assert(GHOST_CUES['maze-dot-a'][4]>=.09);assert(GHOST_CUES['maze-step-a'][4]>=.06);
+ assert(GHOST_CUES['maze-haunt-far'][4]<GHOST_CUES['maze-haunt-near'][4]&&GHOST_CUES['maze-haunt-near'][4]<GHOST_CUES['maze-haunt-close'][4]);
+ const {g,s,sounds}=fixture();s.p=actor(idx(13,15),1);s.queued=1;assert(g.importSave(s));step(g,60,1);assert(sounds.some(id=>id.startsWith('maze-dot')));const foot=sounds.filter(id=>id.startsWith('maze-step'));assert(foot.length>=2&&foot.length<=4);
+});

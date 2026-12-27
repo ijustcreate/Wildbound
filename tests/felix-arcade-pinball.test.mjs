@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPinballPhysics,PINBALL_TABLES} from '../src/felix-arcade-pinball-physics.mjs';
 import {createWildWestPinballGame,createJungleTemplePinballGame} from '../src/felix-arcade-pinball.mjs';
+import {mapCabinetPlayInput,cabinetPlayVector,cabinetActionLabel,cabinetSecondaryLabel} from '../src/felix-arcade-cabinet-input.mjs';
 const step=(engine,n,inputs={})=>{for(let i=0;i<n;i++)engine.step(typeof inputs==='function'?inputs(i):inputs)};
 test('table colliders and stories differ; Planck flippers are real moving motorized joints',()=>{
  assert.notDeepEqual(PINBALL_TABLES.west.bumpers,PINBALL_TABLES.jungle.bumpers);
@@ -51,5 +52,66 @@ test('three whole balls end a session; pause freezes; score retained through res
   assert.equal(g.getState().mode,'lost',g.inspect().theme);
   assert.equal(g.getState().balls,0);const score=g.getState().score;
   g.restart();assert.equal(g.getState().score,0);assert.equal(g.getState().highScore,Math.max(42,score));assert.equal(g.getState().balls,3);
+ }
+});
+
+test('both actual flippers snap up in 75ms, settle with no overshoot and return naturally',()=>{
+ for(const theme of ['west','jungle']) {
+  const p=createPinballPhysics(theme),read=()=>p.inspect().flippers;
+  step(p,2,{left:true,right:true});
+  assert.ok(read()[0].angle<.24&&read()[1].angle>Math.PI-.24,'first 16.7ms responds');
+  step(p,7,{left:true,right:true});
+  assert.ok(Math.abs(read()[0].angle+.62)<.03&&Math.abs(read()[1].angle-(Math.PI+.62))<.04,'75ms full stroke');
+  step(p,30,{left:true,right:true});
+  assert.ok(Math.abs(read()[0].angle+.62)<.005&&Math.abs(read()[1].angle-(Math.PI+.62))<.005,'hold at physical stop');
+  step(p,12);
+  assert.ok(Math.abs(read()[0].angle-.35)<.015&&Math.abs(read()[1].angle-(Math.PI-.35))<.015,'100ms natural return');
+  assert.equal(p.inspect().events.filter(e=>e.type==='flipper').length,2,'held inputs do not retrigger coil');
+ }
+});
+test('one 120Hz tap kicks a real incoming ball hard on both sides; passive flippers do not boost',()=>{
+ for(const theme of ['west','jungle'])for(const left of [true,false]){
+  const active=createPinballPhysics(theme),passive=createPinballPhysics(theme);
+  const x=left?59:85;active.addBall(x,175,0,95);passive.addBall(x,175,0,95);
+  let strongest=0,passiveStrongest=0;
+  for(let i=0;i<16;i++){
+   active.step(i===0?{left,right:!left}:{});passive.step();
+   strongest=Math.min(strongest,active.inspect().balls[0]?.vy??0);
+   passiveStrongest=Math.min(passiveStrongest,passive.inspect().balls[0]?.vy??0);
+  }
+  assert.ok(active.inspect().events.some(e=>e.type==='flip-contact'),theme);
+  assert.ok(strongest<-350,theme+' physical launch '+strongest);
+  assert.ok(Math.abs(strongest)>3*Math.abs(passiveStrongest),theme+' passive vs powered '+passiveStrongest+' / '+strongest);
+  assert.equal(active.inspect().events.filter(e=>e.type==='flipper').length,1);
+ }
+});
+test('sub-physics-step tap is latched; same input directions and simultaneous faces on both themes',()=>{
+ for(const make of [createWildWestPinballGame,createJungleTemplePinballGame]){
+  const g=make();g.start();g.update(.002,{fire:true});g.update(.01,{});
+  assert.ok(g.inspect().physics.flippers[0].angle<.34);assert.equal(g.inspect().physics.flippers[1].held,false);
+  for(let i=0;i<5;i++)g.update(1/60,{});
+  assert.ok(g.inspect().physics.flippers[0].angle<-.5,'minimum stroke reached peak before release');
+ }
+});
+
+test('pinball controller remap changes only this cabinet and both held buttons remain independent',()=>{
+ const config={pinball:true,action:'LEFT FLIPPER',secondary:'RIGHT FLIPPER'},zero={x:0,y:0};
+ assert.equal(cabinetActionLabel(config,'pad:0'),'RIGHT FLIPPER');
+ assert.equal(cabinetSecondaryLabel(config,'pad:0'),'LEFT FLIPPER');
+ assert.equal(cabinetActionLabel(config,'keyboard'),'LEFT FLIPPER');
+ assert.deepEqual(cabinetPlayVector(config,'pad:0',zero,{x:-.9,y:.1},zero),{x:.9,y:.1});
+ assert.deepEqual(cabinetPlayVector(config,'pad:0',zero,zero,{x:-.9,y:.1}),{x:-.9,y:.1});
+ assert.deepEqual(cabinetPlayVector(config,'keyboard',{x:-1,y:0},zero,zero),{x:-1,y:0});
+ const raw={action:true,fire:true,secondary:false};
+ assert.equal(mapCabinetPlayInput({fire:true},raw,'pad:0'),raw);
+ assert.equal(mapCabinetPlayInput(config,raw,'keyboard'),raw);
+ for(const make of [createWildWestPinballGame,createJungleTemplePinballGame]){
+  for(const input of [raw,{action:false,fire:false,secondary:true},{action:true,fire:true,secondary:true}]){
+   const a=make(),b=make();a.start();b.start();
+   const mapped=mapCabinetPlayInput(config,input,'pad:0');
+   for(let i=0;i<5;i++){a.update(1/60,mapped);b.update(1/60,mapCabinetPlayInput(config,input,'keyboard'));}
+   const aa=a.inspect().physics.flippers,bb=b.inspect().physics.flippers;
+   assert.deepEqual(aa.map(f=>f.held),bb.map(f=>f.held).reverse());
+  }
  }
 });

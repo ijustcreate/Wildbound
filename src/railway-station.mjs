@@ -18,6 +18,7 @@ import {furnitureHeight} from './house-design.mjs';
 import {wildLandsBridgeDeck} from './wild-lands-geography.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {drawMountedClock,drawPostClock} from './wall-clock.mjs';
+import {paintHouseAO} from './ambient-occlusion.mjs';
 import {drawHouseFloor} from './house-architecture-art.mjs';
 import {drawFurniture} from './house-render.mjs';
 import {drawStationTicketBooth,makeStationTicketBooth,ticketBoothFootprint} from './station-ticket-booth.mjs';
@@ -615,7 +616,7 @@ function stationVisualFloor(house) {
  }
  return saved;
 }
-export function drawStationGround(c,d,time,bounds=null){
+export function drawStationGround(c,d,time,bounds=null,ambient=true){
  for(const world of railwayStations(d)){
   if(!stationInView(world,bounds))continue;
   const house=stationAssetHouse(world,stationHouse(world));
@@ -624,6 +625,8 @@ export function drawStationGround(c,d,time,bounds=null){
   drawStationPlatform(c,world.station,platformSamples(world),bounds);
   drawHouseFloor(c,stationVisualFloor(house));
   if(!world.station.platformOnly)stationCanvas(c,world,()=>drawStationFloorDetails(c,world.station));
+  // Distant station rasters intentionally pass no bounds: never bake AO into those caches.
+  if(bounds&&ambient)paintHouseAO(c,{...house,floors:stationVisualFloor(house).floors},{bounds,material:'stone'});
  }
 }
 export function stationSubjects(d,time,cats,bounds=null){
