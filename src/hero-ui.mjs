@@ -57,7 +57,8 @@ import {quidditchRecord,QUIDDITCH_CUP_TIERS,earnedQuidditchCups} from './quiddit
 import {drawStorageBackdrop,drawStorageChest,drawStorageLight,drawStorageDust} from './storage-art.mjs';
 import {storageVisualActor,nearbyStorageChest} from './storage-room.mjs';
 import {storageRoomLoot} from './room-loot-data.mjs';
-import {drawRoomLootItem,nearbyRoomLoot,roomLootPrompt} from './room-loot.mjs';
+import {roomScavengerView} from './room-loot-scavengers.mjs';
+import {drawRoomLootItem,drawRoomScavengers,nearbyRoomLoot,roomLootPrompt} from './room-loot.mjs';
 import {privateStorageRoom,storageRoomRepresentative,storagePanelBox,storageRoomCamera,STORAGE_VIEW} from './storage-view.mjs';
 import {robotOnline,nearStorageRobot,ROBOT_REPAIR_SECONDS} from './storage-repair.mjs';
 import { drawPortal } from "./portal-art.mjs";
@@ -76,6 +77,7 @@ const el = (tag, text, cls) => {
   return e;
 };
 function itemDisplayName(item,def){
+ if(item?.type==='gold')return 'Gold';
  if(def?.wizardCardCollection)return `${def.name} · ${wizardCardCount(item)} / ${WIZARD_CARDS.length}`;
  return (item?.type?.startsWith('sister_saber_')&&cleanSaberName(item.roll?.customName))||stolenHeartName(item)||def?.name||'Empty slot';
 }
@@ -717,8 +719,8 @@ export class HeroUI {
         b.style.setProperty('--rarity',RARITIES[def?.rarity]||RARITIES.common);
         if(item){
           const icon=el('canvas');icon.width=icon.height=48;icon.className='item-icon';drawItem(icon.getContext('2d'),item.type,24,24,48);b.append(icon);
-          if(item.qty>1)b.append(el('span',String(item.qty),'inventory-quantity'));
-          if(def)this.itemTooltip(panel,b,game,p,item);else b.title=item.type;
+          if(item.qty>1||item.type==='gold')b.append(el('span',String(item.qty),'inventory-quantity'));
+          if(def)this.itemTooltip(panel,b,game,p,item);else b.title=item.type==='gold'?item.qty+' gold · adds to wallet':item.type;
           b.ondblclick=()=>{switchTo(mode,index);game.inventoryAction(p,'use');};
           if(!canAccess(game,p,!deposit)||(deposit&&protectedItem(p,item.type)))b.classList.add('locked-item');
         }
@@ -727,7 +729,7 @@ export class HeroUI {
       section.append(grid);
       if(victory&&active&&!deposit){
         const selectedItem=list[u.index],selectedDef=ITEMS[selectedItem?.type];
-        section.append(el('p',selectedItem&&selectedDef?`${selectedDef.name}${selectedItem.qty>1?' ×'+selectedItem.qty:''} · ${selectedDef.description||'Reward item'}`:'Select a reward to see its details.','victory-item-detail'));
+        section.append(el('p',selectedItem?.type==='gold'?selectedItem.qty+' gold · adds to wallet':selectedItem&&selectedDef?`${selectedDef.name}${selectedItem.qty>1?' ×'+selectedItem.qty:''} · ${selectedDef.description||'Reward item'}`:'Select a reward to see its details.','victory-item-detail'));
       }
       if(!fullPack&&(deposit||list.length>24)){
         const pages=compact?compact.pages:Math.ceil((deposit?32:list.length)/24),nav=el('nav',null,'storage-pages');
@@ -1589,7 +1591,7 @@ export class HeroUI {
     c.restore();
     let keeperPainted=false;const paintKeeper=()=>{if(!keeperPainted){drawOutfitKeeper(c,owner,owner===p?p:null,performance.now()/1000,p.device==='keyboard'?'E':controllerButtonNames(liveControllerFamily(p))[3]);keeperPainted=true;}};
     const floorItems=storageRoomLoot(g,d);
-    for(const item of floorItems)drawRoomLootItem(c,item,12,g.time);
+    const scavengerView=roomScavengerView(g,p);for(const item of floorItems)drawRoomLootItem(c,item,12,g.time,scavengerView);drawRoomScavengers(c,scavengerView);
     for (const q of g.players
       .filter((q) => q.room === d.id)
       .sort((a, b) => a.roomY - b.roomY)) {

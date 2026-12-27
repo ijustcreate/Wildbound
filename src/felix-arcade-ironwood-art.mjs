@@ -258,6 +258,12 @@ export function drawIronwoodTitle(ctx,cover,{time=0,highScore=0,text=null}={}){
  // visible behind the letterforms and the bottom call-to-action.
  logo(ctx,'IRONWOOD',9,4);logo(ctx,'SIEGE',42,3);
  rect(ctx,100,67,184,10,'#24212c');rect(ctx,145,65,94,1,'#d8ae73');text?.(ctx,'THE KING HAS SEALED THE WILDS',192,69,'#f1d9a3',1,'center');
+ // Glowing brazier reflections and breeze-driven sparks, kept near the
+ // sides to retain the illustrated warrior/keep composition and clear logo.
+ for(const [i,x,y] of [[0,41,145],[1,342,135],[2,316,157]]){const q=(time*16+i*11)%30;rect(ctx,x+Math.round(Math.sin(q*.3+i)*7),y-q,2,1,q<12?'#ffd78f':'#b7865e');rect(ctx,x-1,y-4,3,1,Math.floor(time*6+i)%2?'#f9d5a0':'#c08e58');}
+ // A small specular glint travels along the existing native blade.
+ const travel=(time*.52)%1,sx=145+Math.round(122*travel),sy=158-Math.round(56*travel);
+ rect(ctx,sx,sy,3,1,'#fff3cf');rect(ctx,sx+1,sy-1,1,3,'#f9e1b6');
  // The host overlays the actual engraved New Game / Continue / Code choices.
  // Do not paint a second inaccessible PRESS START behind them.
  if(highScore>0){rect(ctx,4,202,82,11,'#211e29');text?.(ctx,'BEST '+String(Math.floor(highScore)).padStart(6,'0'),7,204,'#edd09e',1,'left');}

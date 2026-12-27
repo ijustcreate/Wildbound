@@ -703,7 +703,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    drawSprite(c,ALIENS.crystal,267,116+Math.sin(attract*3+2)*3,2);drawSprite(c,ALIENS.sentinel,313,116+Math.sin(attract*3+3)*3,2);
    pixText(c,'10 SECTORS / 60 STAGES',W/2,139,'#c5c6ed',1,'center');
    pixText(c,'HOLD A - FIRE / X - PULSE',W/2,151,'#abdbcf',1,'center');
-   pixText(c,'PRESS START',W/2,166,Math.floor(attract*2)%2?'#c4a26d':'#fbe1a3',2,'center');
+
    pixText(c,'HIGH SCORE '+fmt(hi),W/2,191,'#a9ccdd',1,'center');
  }
  function draw(){

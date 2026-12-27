@@ -1,3 +1,5 @@
+import {dreamRealmSources,dreamClearAt,heldDreamember,DREAMEMBER_RADIUS} from './iri-dream.mjs';
+import {visibleDreamLights,restoreDreamScene,drawDreamRefraction} from './dreamember-render.mjs';
 import {inTwilightReality, twilightRealityTransition} from './twilight-reality.mjs';
 import {hasHeldTorch} from './torch-flame.mjs';
 import {railwayRasterReady,railwayRaster} from './railway-raster-health.mjs';
@@ -30,11 +32,12 @@ export function twilightActorView(renderer, game) {
   if (!party.some(player => inTwilightReality(game, player))) return null;
   const monsters = new Set((game.enemies || []).filter(actor =>
     !actor.unattackable && actor.faction !== 'ally' && actor.faction !== 'neutral').map(actor => actor.id));
-  return {canvas: renderer.ctx.canvas, monsters, players: new Set(party.map(player => player.id)),footLights:new Map()};
+  return {canvas: renderer.ctx.canvas, monsters, players: new Set(party.map(player => player.id)),footLights:new Map(),dreamLights:dreamRealmSources(game,party)};
 }
 
 export function twilightActorRole(view, context, actor) {
   if (!view || view.canvas !== context.canvas || actor.id == null || actor.patronus) return '';
+  if(actor.iriDreamResident||dreamClearAt(view.dreamLights,actor.x,actor.y))return '';
   if (view.players.has(actor.id)) return 'explorer';
   return view.monsters.has(actor.id) || actor.faction === 'enemy' ? 'monster' : 'resident';
 }
@@ -370,10 +373,14 @@ export function drawTwilightWorld(renderer, game, w, h) {
   const party = viewers(game, renderer.cameraOwnerIds);
   const active = party.some(player => inTwilightReality(game, player));
   const transition = activeRipple(game, renderer.cameraOwnerIds);
-  if (!active && !transition) return;
+  const ordinaryLights=party.filter(p=>!inTwilightReality(game,p)&&p.hp>0&&heldDreamember(p)).map(p=>({kind:'lantern',x:p.x,y:p.y-15-(p.jumpHeight||0)-(p.groundHeight||0),radius:DREAMEMBER_RADIUS}));
+  if (!active && !transition) {drawDreamRefraction(renderer.ctx,visibleDreamLights(renderer.camera,w,h,ordinaryLights),game.time||0);return;}
   const c = renderer.ctx;
   const reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const t = transition?.progress ?? 1;
+  const dreamLights=active?visibleDreamLights(renderer.camera,w,h,dreamRealmSources(game,party)):[];
+  const raw=dreamLights.length?(renderer.dreamRaw??=document.createElement('canvas')):null;
+  const restore=raw&&copyScene(raw,c,w,h,'none');
   const grade = active ? transition?.entering ? .78 + smooth(t / .62) * .22 : 1 : (1 - smooth(t / .64)) * .75;
   if (grade > .004) {
     const time = reduced ? 0 : game.time;
@@ -404,7 +411,7 @@ export function drawTwilightWorld(renderer, game, w, h) {
     paintFloorMist(c, renderer.camera, time, w, h, grade);
     paintMotes(c, renderer.camera, time, w, h, grade);
   }
-  if (!transition) return;
+  if (!transition) {if(restore)restoreDreamScene(renderer,raw,dreamLights,w,h,game.time);drawDreamRefraction(c,dreamLights,game.time);return;}
 
   c.save();
   if (!reduced) ripple(renderer.twilightRefraction ??= document.createElement('canvas'), c, w, h, t);
@@ -412,4 +419,5 @@ export function drawTwilightWorld(renderer, game, w, h) {
   c.fillRect(0, 0, w, h);
   if (!reduced) waveRings(c,w,h,t);
   c.restore();
+  if(restore)restoreDreamScene(renderer,raw,dreamLights,w,h,game.time);drawDreamRefraction(c,[...dreamLights,...visibleDreamLights(renderer.camera,w,h,ordinaryLights)],game.time);
 }

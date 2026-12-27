@@ -1,3 +1,6 @@
+import {iriDreamCandleLights} from './iri-dream.mjs';
+import {lootScavengerSubjects} from './loot-scavengers.mjs';
+import {drawLootScavengerRat} from './loot-scavenger-art.mjs';
 import {drawBullywugCampEmote} from './bullywug-camp-social.mjs';
 import {drawEnemyAwareness} from './enemy-awareness.mjs';
 import {trainBellAngle} from './train-journey.mjs';
@@ -52,6 +55,7 @@ import {drawEditorAtlas,overviewZoom} from './live-edit-atlas.mjs';
 import {drawHoles} from './digging.mjs';
 import {drawLichChest,LICH_TREASURE} from './lich-treasure.mjs';
 import {drawGroundWeb,webSilkOpacity} from './spider-web-art.mjs';
+import {webDistance,webReach} from './spider-colony-webs.mjs';
 import {drawTreeWeb} from './spider-tree-web-art.mjs';
 import {drawLeafShade} from './forest-tree-art.mjs';
 import {visitDiagonCritters} from './diagon-critters.mjs';
@@ -1102,7 +1106,7 @@ function drawTrainScene(renderer,g,dt){
  if(!t.wildLandsOverview){if(wildIceHasMeltedProps(t))forest=forest.filter(p=>!wildIcePropMelted(t,p));g.scenery=forest;}
  if(!starting)prepareSceneryPoses(t,g,bounds,renderer.splitChild?renderer.cameraViewId:'shared');
  mark('props');
- const nests=(g.webs||[]).filter(web=>web.wildNest&&visible(web,web.radius+180));
+ const nests=(g.webs||[]).filter(web=>web.wildNest&&visible(web,web.radius+180)).sort((a,b)=>Number(!!b.wildColonyLink)-Number(!!a.wildColonyLink));
  let nestsPainted=false,firePatchesPainted=false;
  if(neighborhood){
   drawCourt(ctx,bounds,courtObjects,false,g,renderer.animator,lawnMask=>{
@@ -1288,7 +1292,7 @@ function drawTrainScene(renderer,g,dt){
   ?prepareCemeteryNight(renderer,bounds,t.time,dark,forest,treeSubjects,(x,y)=>wildLandsGround(d,x,y)==='graveyard',t.keeperPair&&!t.keeperHome?[...worldParty,t.keeperPair.man,t.keeperPair.dog]:worldParty,t.cemeteryMarkers,showRailway?exteriorCars:[]):null;
  const cemeteryView=visibleGrounding&&!d.activeRoom&&detailZoom>=.42&&lightProps.some(p=>p.graveyard);
  const extraLights=cottage?cottageLightSources(g):cemeteryView?cemeteryLights(lightProps,cemeteryMist,dark,t.time):[];
- extraLights.push(...lighthouseBeamLights(g));
+ extraLights.push(...lighthouseBeamLights(g),...iriDreamCandleLights(g,worldParty));
  if(den)extraLights.push({x:8030,y:3660,height:270,radius:500,intensity:1.05,color:'#ccdcff',owner:'silkfall-ceiling'});
  const residents=cottage?cottageCompany(t):d.wildLands&&!d.activeRoom&&!starting&&!t.wildLandsOverview&&detailZoom>=.3&&
   bounds.right>1900&&bounds.left<4500&&bounds.bottom>5000&&bounds.top<7000
@@ -1536,6 +1540,7 @@ function drawTrainScene(renderer,g,dt){
  const parkedRides=[];
  if(!d.activeRoom&&!t.finalGame?.western&&t.finalGame?.homeRides?.length)drawParked(ctx,g,parkedRides);
  const objects=[
+  ...lootScavengerSubjects(g,visible,renderer.cameraOwnerIds).map(rat=>({lootScavengerRat:rat,depth:rat.y})),
   ...(g.effects||[]).filter(fx=>waterEntrySplashFx(fx)&&visible(fx,110)).map(fx=>({waterEntrySplash:fx,depth:fx.y})),
   ...hockeyDrawables(g,visible),
   ...wardrobeWildsDrawables(g,bounds),
@@ -1802,6 +1807,7 @@ if(d.activeRoom==='shadow'){
   drawSnowyOwl(ctx,o.owl,g.time,38,{reflection:wet||renderer.dynamicShadows||editView?.shadows===false});continue;
  }if(o.frog){const a=o.frog,lift=a.trainRide?20+(cs[a.trainRide.car]?.z||0):0;drawChocolateFrog(ctx,{...a,y:a.y-lift},g.time);continue;}if(o.wildBuildingAsset){drawWildBuildingSubject(ctx,g,o);continue;}
  if(o.flooCompanion){drawExpeditionCompanion(ctx,o.flooCompanion,g.time);continue;}
+ if(o.lootScavengerRat){drawLootScavengerRat(ctx,o.lootScavengerRat,g.time);continue;}
  if(o.gardenCritter){drawCritter(ctx,o.gardenCritter,g.time);continue;}
  if(o.smokeMonster){drawSmokeMonsterSubject(ctx,o.smokeMonster,g.time);continue;}
  if(o.enemy){
@@ -1872,7 +1878,7 @@ if(d.activeRoom==='shadow'){
  if(nests.length&&/tree|palm|gravestone|mausoleum|cemetery_fence/.test(o.tree.kind)){
   let opacity=0;
   for(const web of nests){
-   const distance=Math.hypot(o.tree.x-web.x,o.tree.y-web.y),reach=web.radius+(o.tree.size||0)*.32;
+   const distance=webDistance(web,o.tree.x,o.tree.y),reach=webReach(web)+(o.tree.size||0)*.32;
    if(distance<reach)opacity=Math.max(opacity,webSilkOpacity(web.clearProgress,distance/reach));
   }
   if(opacity>0){ctx.save();ctx.globalAlpha*=opacity;drawTreeWeb(ctx,{...o.tree,webbed:true},t.time,g);ctx.restore();}

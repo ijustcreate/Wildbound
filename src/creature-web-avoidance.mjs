@@ -1,3 +1,4 @@
+import {webClosestPoint,webDistance,webPathDistance,webReach} from './spider-colony-webs.mjs';
 // Soft, local AI-only avoidance. Physical web movement drag remains independent.
 const CELL=256,LOOK=28,cache=new WeakMap(),steering=new WeakMap();
 const exempt=new Set(['spider','tarantula','baby_spider','bat','bee','wasp','tsetse','dragonfly','fairy','bird','pelican','raven','crow','grave_moth','butterfly','spider_egg']);
@@ -31,20 +32,23 @@ export function steerAroundCreatureWeb(g,a,dx,dy,radius=8,clear=()=>true){
  let hit=null,nearest=Infinity;
  for(const w of candidates){
   if(w.clearStartedAt!=null)continue;
-  const safe=w.radius+Math.min(38,radius)+4,d=Math.hypot(a.x-w.x,a.y-w.y),s=score(a,w,ux,uy,look);
+  const safe=webReach(w)+Math.min(38,radius)+4,d=webDistance(w,a.x,a.y),s=w.wildColonyLink?webPathDistance(w,a.x,a.y,a.x+ux*look,a.y+uy*look):score(a,w,ux,uy,look);
   if(s>=safe||d>safe+look||d>=safe&&s>=d-.1)continue;
   const priority=d-safe;if(priority<nearest){nearest=priority;hit={w,d,safe};}
  }
  if(!hit){steering.delete(a);return null;}
- const {w,d,safe}=hit;const rx=d>.001?(a.x-w.x)/d:ux,ry=d>.001?(a.y-w.y)/d:uy;
+ const {w,d,safe}=hit,near=webClosestPoint(w,a.x,a.y),reach=webReach(w);
+ const span=w.wildColonyLink?Math.hypot(w.bx-w.ax,w.by-w.ay):0;
+ const sign=(Number(a.id)||0)%2?1:-1;
+ const rx=d>.001?(a.x-near.x)/d:span>1e-6?(w.by-w.ay)/span*sign:ux,ry=d>.001?(a.y-near.y)/d:span>1e-6?-(w.bx-w.ax)/span*sign:uy;
  // Legacy actors may already be inside: head toward the nearest edge, not
  // along its perimeter. Outside, choose and remember the tangent until clear.
  const tangent= -ry*ux+rx*uy;
  const prior=steering.get(a),preferred=prior?.w===w?prior.side:Math.abs(tangent)>.08?Math.sign(tangent):(Number(a.id)||0)%2?1:-1;
  for(const side of [preferred,-preferred]){
-  const push=d< w.radius ? 1.2 : d<safe ? .35 : -.04;
+  const push=d<reach ? 1.2 : d<safe ? .35 : -.04;
   const tx=-ry*side+rx*push,ty=rx*side+ry*push;
-  const vx=d< w.radius ? rx+.3*tx:tx,vy=d< w.radius?ry+.3*ty:ty,n=Math.hypot(vx,vy)||1;
+  const vx=d<reach ? rx+.3*tx:tx,vy=d<reach?ry+.3*ty:ty,n=Math.hypot(vx,vy)||1;
   const sx=vx/n,sy=vy/n;
   if(!clear(a.x+sx*Math.min(12,look),a.y+sy*Math.min(12,look)))continue;
   steering.set(a,{w,side});return {dx:sx*length,dy:sy*length};

@@ -1,3 +1,4 @@
+import {switchForestColonyWebLayer} from './spider-colony-webs.mjs';
 const layerActors=['enemies','loot','pickups','baits','spells','arrows','traps','effects','xpOrbs','ghosts',
   'villageFollowers','bananas','boomerangs','rifleShots','fireballs','scenery','firePatches','arrowIcePatches','succubusKisses','impBombs','impFireCircles','barricades'];
 const scopes=new WeakMap();
@@ -31,6 +32,7 @@ function activateLayer(g,room,twilight=expeditionReality(g)){
   const t=g.trainTest,source=currentExpeditionRoom(g),previousReality=expeditionReality(g);
   const layers=t.expeditionRoomActors,from=expeditionSceneKey(source,previousReality),to=expeditionSceneKey(room,twilight);
   if(from===to)return;
+  switchForestColonyWebLayer(g,t,from,to);
   layers[from]=Object.fromEntries(layerActors.map(key=>[key,g[key]||[]]));
   const next=layers[to]||{};
   if(twilight&&!layers[to]){

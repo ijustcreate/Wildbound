@@ -7,7 +7,7 @@ import {webSilkOpacity} from './spider-web-art.mjs';
 export function silkfallWebAnchorStrength(webs=[],x,y){
  let left=0,right=0;
  for(const w of webs||[]){
-  if(!w.wildNest||w.room!=='surface'||!(w.radius>0)||w.clearProgress>=1)continue;
+  if(!w.wildNest||w.wildColonyLink||w.room!=='surface'||!(w.radius>0)||w.clearProgress>=1)continue;
   for(const side of [-1,1]){
    const distance=Math.hypot(w.x-(x+side*104),w.y-y),reach=w.radius+15;
    if(distance>=reach)continue;

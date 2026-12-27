@@ -3,6 +3,7 @@ import {tickHousePlantTendrils,plantSenseRange} from './house-plant-tendrils.mjs
 import {wildNight,nightWildAggro,nightWildDamage} from './night-wildlife.mjs';
 import {DEN_GATE} from './spider-den.mjs';
 import {WEB_CLEAR_SECONDS} from './spider-web-art.mjs';
+import {forestColonyMember,forestColonyRealm,syncForestColonyLinks} from './spider-colony-webs.mjs';
 import {tickWildRoam,stopWildRoam} from './wild-roaming.mjs';
 import {wakeReedSharks,reedSharkTargets} from './reed-shark-encounters.mjs';
 import {retireReedSharks} from './reed-shark-data.mjs';
@@ -69,6 +70,12 @@ const CELL=512,WAKE_NEAR=490,WAKE_FAR=940,SLEEP_DISTANCE=1660;
 // Streaming makes a habitat available well before a resident notices an explorer.
 const NOTICE_RADIUS=128, PURSUIT_RADIUS=208, CHASE_RADIUS=365;
 const MAX_LIVE=24,MAX_LOCAL=12,REGROW_TIME=480;
+const ORDINARY_POPULATION=Object.freeze({multiplier:1,maxLive:MAX_LIVE,maxLocal:MAX_LOCAL,cavernLocal:7});
+const VOID_POPULATION=Object.freeze({multiplier:4,maxLive:MAX_LIVE*4,maxLocal:MAX_LOCAL*4,cavernLocal:7*4});
+// The active reality belongs to this simulation layer, not to an individual
+// camera. Never multiply the ordinary world or authored one-off encounters.
+export const wildBiomePopulationLimits=t=>t?.design?.wildLands&&t.activeTwilightReality===true?VOID_POPULATION:ORDINARY_POPULATION;
+const extraVoidKey=(key,index)=>key+':void-'+index;
 export const SKUNK_FOREST_CHANCE=.095, MAX_WILD_SKUNKS=2;
 export function rareForestSkunkCell(d,cx,cy){
  const seed=Number(d.seed)||Number(d.forestSeed)||0;
@@ -141,21 +148,27 @@ export function wildBiomeSafe(t,x,y,spawnKey){
 }
 
 export const wildSnakeVariantFor=(biome,roll)=>biome==='desert'?'rattlesnake':biome==='forest'&&roll<.62?'kingsnake':'green';
-function groupPlan(d,cx,cy,key){
- const seed=Number(d.seed)||Number(d.forestSeed)||0;
+function groupPlan(d,cx,cy,key,slot=0){
+ // Slot zero keeps every original seed and save identity. Three additional
+ // copies of the same native group per existing 512px cell use separate
+ // deterministic home candidates; the candidate monster count is truly 4x.
+ const seed=Number(d.seed)||Number(d.forestSeed)||0,placementSeed=seed+slot*7919;
  const biome=wildLandsGround(d,cx*CELL+CELL/2,cy*CELL+CELL/2),group=biomeGroups[biome];
  if(!group)return null;
  const roll=i=>wildHash(cx*79+i*241+seed,cy*137-seed+i*197);
+ const positionRoll=i=>wildHash(cx*79+i*241+placementSeed,cy*137-placementSeed+i*197);
  const kinds=group[Math.floor(roll(1)*group.length)];
- const positionsFor=(index,count=7)=>Array.from({length:count},(_,i)=>{
+ // Extra homes get more alternates to avoid crowding; actual collision
+ // work remains limited by the existing per-tick probe budget.
+ const positionsFor=(index,count=7)=>Array.from({length:count*(slot?2:1)},(_,i)=>{
    const offset=index*17+i+2;
-   return {x:Math.floor(cx*CELL+48+roll(offset)*416),y:Math.floor(cy*CELL+48+roll(offset+113)*416)};
+   return {x:Math.floor(cx*CELL+48+positionRoll(offset)*416),y:Math.floor(cy*CELL+48+positionRoll(offset+113)*416)};
  });
  // Separate deterministic solitary skunk population, independent of combat group selection.
- const skunk=biome==='forest'&&rareForestSkunkCell(d,cx,cy)?
+ const skunk=slot===0&&biome==='forest'&&rareForestSkunkCell(d,cx,cy)?
   {kind:'skunk',key:key+':skunk',positions:positionsFor(21),newArrival:true}:null;
  if(!d.activeRoom&&['forest','jungle'].includes(biome)&&['vine','carnivorous_flower'].includes(kinds[0])){
-  const pack=woodlandPlantPack(key,roll(217)*Math.PI*2,2+Number(roll(209)<.33));
+  const pack=woodlandPlantPack(key,positionRoll(217)*Math.PI*2,2+Number(roll(209)<.33));
   const members=kinds.slice(1).map((kind,index)=>({kind,key:key+':'+(index+1),positions:positionsFor(index+1),newArrival:true,...(kind==='snake'?{snakeVariant:wildSnakeVariantFor(biome,roll(249+index))}:{})}));
   return {key,biome,pack,plantColony:true,dens:positionsFor(0,14),members,skunk};
  }
@@ -163,7 +176,7 @@ function groupPlan(d,cx,cy,key){
   const brood=['spider','baby_spider','baby_spider','baby_spider','spider_egg'];
   if(roll(209)<.5)brood.push('spider_egg');
   const pack=brood.map((kind,i)=>{
-   const angle=roll(217)*Math.PI*2+(i-1)*Math.PI*2/5;
+   const angle=positionRoll(217)*Math.PI*2+(i-1)*Math.PI*2/5;
    return {kind,key:key+':nest:'+i,offset:{x:i?Math.round(74*Math.cos(angle)):0,y:i?Math.round(74*Math.sin(angle)):0}};
   });
   return {key,biome,pack,nest:true,dens:positionsFor(0),members:[],skunk};
@@ -172,7 +185,7 @@ function groupPlan(d,cx,cy,key){
   kind:'wolf',key:`${key}:${index}`,
  })):null;
  if(wolves){
-  const angle=roll(217)*Math.PI*2;
+  const angle=positionRoll(217)*Math.PI*2;
   for(const [index,wolf] of wolves.entries()){
    const bearing=angle+index*Math.PI*2/wolves.length;
    wolf.offset={x:Math.round(67*Math.cos(bearing)),y:Math.round(67*Math.sin(bearing))};
@@ -315,7 +328,7 @@ function wakeSwampAnaconda(g,t,anchors,live,active){
  }
 }
 
-function wakeMerlockCamps(g,t,anchors,live,active){
+function wakeMerlockCamps(g,t,anchors,live,active,limits){
  const d=t.design;
  for(const camp of effectiveMerlockCamps(g)){
   if(!anchors.some(p=>distance(p,camp)<MERLOCK_CAMP_WAKE))continue;
@@ -324,7 +337,7 @@ function wakeMerlockCamps(g,t,anchors,live,active){
    const record=t.wildBiomeSpawns?.[member.key];
    return !active.has(member.key)&&(record?.defeatedAt==null||t.time-record.defeatedAt>=REGROW_TIME);
   });
-  if(!pending.length||pending.length+nearby>MAX_LOCAL||pending.length+live.length>MAX_LIVE)continue;
+  if(!pending.length||pending.length+nearby>limits.maxLocal||pending.length+live.length>limits.maxLive)continue;
   if(!merlockCampGround(d,camp)||!streamRegion(t,camp.x,camp.y,8))continue;
   if([t.route,...(t.otherRoutes||[])].some(route=>route&&nearestTrainTrack(route,camp.x,camp.y).distance<200))continue;
   const points=pending.map(member=>{
@@ -420,10 +433,10 @@ function hibernate(g,t,anchors){
  return live;
 }
 
-function placePack(g,t,plan,live,active,anchors,probe){
+function placePack(g,t,plan,live,active,anchors,probe,limits){
  const saved=t.wildBiomeSpawns||{},present=live.filter(e=>e.group===plan.key);
  const due=plan.pack.filter(w=>!active.has(w.key)&&!(saved[w.key]?.defeatedAt!=null&&t.time-saved[w.key].defeatedAt<REGROW_TIME));
- if(!due.length||live.length+due.length>MAX_LIVE)return 0;
+ if(!due.length||live.length+due.length>limits.maxLive)return 0;
  if(plan.plantColony&&live.filter(isWildPlant).length+due.length>8)return 0;
  const savedMember=plan.pack.find(w=>saved[w.key]?.home&&(!plan.plantColony||saved[w.key].layout===WILD_PLANT_LAYOUT)||present.some(e=>e.wildSpawnKey===w.key));
  const home=savedMember&&(present.find(e=>e.wildSpawnKey===savedMember.key)||saved[savedMember.key].home);
@@ -439,7 +452,7 @@ function placePack(g,t,plan,live,active,anchors,probe){
   if(plan.plantColony&&!home&&live.some(e=>isWildPlant(e)&&e.group!==plan.key&&distance(e,den)<1100))continue;
   const points=due.map(member=>({x:den.x+member.offset.x,y:den.y+member.offset.y}));
   if(points.some(point=>!anchors.some(p=>distance(p,point)<WAKE_FAR)||g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR)))continue;
-  if(points.some(point=>live.filter(e=>distance(e,point)<WAKE_FAR).length+points.length>MAX_LOCAL))continue;
+  if(points.some(point=>live.filter(e=>distance(e,point)<WAKE_FAR).length+points.length>limits.maxLocal))continue;
   if(plan.plantColony&&!home){
    if(!probe()||!fixedPlacement(g,t,plan,plan.pack[0],den,live)||!woodlandPlantEdge(t,den)||!woodlandPlantViewClear(t,den,'giant'))continue;
    if(!due.every((member,index)=>member.wildPlantRole==='giant'||probe()&&fixedPlacement(g,t,plan,member,points[index],live)&&woodlandPlantViewClear(t,points[index],member.wildPlantRole)))continue;
@@ -477,22 +490,31 @@ export function syncWildWebs(g){
  }
  if(!nests.size&&!g.webs?.some(w=>w.wildNest))return;
  const room=roomKey(g.trainTest?.design||{}),now=g.trainTest?.time??g.time??0;
- const prior=new Map((g.webs||[]).filter(w=>w.wildNest).map(w=>[w.group,w]));
+ const twilight=!!g.trainTest?.activeTwilightReality,realm=forestColonyRealm(twilight);
+ const oldLinks=(g.webs||[]).filter(w=>w.wildColonyLink);
+ const prior=new Map((g.webs||[]).filter(w=>w.wildNest&&!w.wildColonyLink).map(w=>[w.group,w]));
  const webs=(g.webs||[]).filter(w=>!w.wildNest);
  for(const [group,members] of nests){
-  const e=members[0],old=prior.get(group),roaming=String(group).startsWith('roaming-web:'),w=old?.room===room?old:{x:roaming?e.homeX:e.nestX,y:roaming?e.homeY:e.nestY,radius:roaming?(String(e.wildSpawnKey||'').startsWith('silkfall-sentry-')?96:114):145,group,wildNest:true,room};
+  const e=members[0],old=prior.get(group),roaming=String(group).startsWith('roaming-web:');
+  const radius=roaming?(String(e.wildSpawnKey||'').startsWith('silkfall-sentry-')?96:114):145;
+  const colony=members.some(e=>forestColonyMember(e,room));
+  const w=old?.room===room&&(!old.wildForestColony||old.colonyRealm===realm)?old:{x:roaming?e.homeX:e.nestX,y:roaming?e.homeY:e.nestY,radius,group,wildNest:true,room};
+  if(colony){w.wildForestColony=true;w.colonyRealm=realm;w.colonyBaseRadius=radius;if(!Number.isFinite(w.radius))w.radius=radius;}
   w.members=[...new Set([...(w.members||[]),...members.map(e=>e.wildSpawnKey).filter(Boolean)])];
   delete w.clearStartedAt;delete w.clearProgress;webs.push(w);prior.delete(group);
  }
  for(const w of prior.values()){
-  if(w.room!==room)continue;
+  if(w.room!==room||w.wildForestColony&&w.colonyRealm!==realm)continue;
   // Missing actors can be asleep, not dead. Require actual defeat evidence.
   const defeated=w.members?.length&&w.members.every(key=>g.trainTest?.wildBiomeSpawns?.[key]?.defeatedAt!=null||g.enemies.some(e=>e.wildSpawnKey===key&&e.hp<=0));
   if(w.clearStartedAt==null&&!defeated)continue;
   w.clearStartedAt??=now;w.clearProgress=Math.max(0,(now-w.clearStartedAt)/WEB_CLEAR_SECONDS);
   if(w.clearProgress<1)webs.push(w);
  }
- g.webs=webs;
+ const next=[...webs,...syncForestColonyLinks(g,webs,oldLinks,room,twilight,now,WEB_CLEAR_SECONDS)];
+ // Stable colonies retain their array identity so AI spatial buckets remain
+ // reusable between the existing quarter-second refreshes.
+ if(!g.webs||g.webs.length!==next.length||next.some((w,i)=>g.webs[i]!==w))g.webs=next;
 }
 
 export function applyNortheastShoreSpecies(g,e){
@@ -505,8 +527,8 @@ export function tickWildBiomeSpawns(g){
  if(!enabled(d)||t.wildLandsOverview||d.activeRoom&&!t.expeditionRoomActors&&!t.wildBiomeRoomActors?.surface)return;
  if(!runtimes.has(t))runtimes.set(t,new Map());
  const scenes=runtimes.get(t),key=(t.activeTwilightReality?'twilight:':'')+roomKey(d);
- if(!scenes.has(key))scenes.set(key,{next:t.time+.45,plans:new Map(),invalid:new Map()});
- const runtime=scenes.get(key);
+ if(!scenes.has(key))scenes.set(key,{next:t.time+.45,plans:new Map(),invalid:new Map(),rotation:0});
+ const runtime=scenes.get(key),limits=wildBiomePopulationLimits(t);
  if(t.time<runtime.next)return;
  runtime.next=t.time+.35;
  retireReedSharks(g);
@@ -516,7 +538,7 @@ export function tickWildBiomeSpawns(g){
  if(!d.activeRoom)tickLavenderHives(g,t,anchors,nativeWildProps,streamRegion);
  if(d.activeRoom==='caverns')g.enemies=g.enemies.filter(e=>!legacyCavernSpawn(e));
  const live=hibernate(g,t,g.players.filter(p=>p.hp>0&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator));
- if(!anchors.length||live.length>=MAX_LIVE)return;
+ if(!anchors.length||live.length>=limits.maxLive)return;
  const boardEncounter=!d.activeRoom&&t.homesteadBoard?.encounter;
  if(boardEncounter&&!live.some(e=>e.wildSpawnKey===BOARD_ENCOUNTER)&&anchors.some(p=>distance(p,boardEncounter)<WAKE_FAR)){
   const {kind,biome}=boardEncounter,plan={key:BOARD_ENCOUNTER,biome},member={kind,key:BOARD_ENCOUNTER};
@@ -527,12 +549,12 @@ export function tickWildBiomeSpawns(g){
   }
  }
  const active=new Set(live.map(e=>e.wildSpawnKey)),area=new Map(),room=roomKey(d);
- wakeFieldSharks(g,t,anchors,live,active,spawn,MAX_LIVE,FIELD_SHARK_WHEAT_HABITATS,wildLandsSurfaceAt,streamRegion);
+ wakeFieldSharks(g,t,anchors,live,active,spawn,limits.maxLive,FIELD_SHARK_WHEAT_HABITATS,wildLandsSurfaceAt,streamRegion);
  wakeCemeterySkull(g,t,anchors,live,active);
  wakeSwampAnaconda(g,t,anchors,live,active);
- wakeReedSharks(g,t,anchors,live,active,spawn,MAX_LIVE);
- if(!d.activeRoom)wakeMerlockCamps(g,t,anchors,live,active);
- if(live.length>=MAX_LIVE)return;
+ wakeReedSharks(g,t,anchors,live,active,spawn,limits.maxLive);
+ if(!d.activeRoom)wakeMerlockCamps(g,t,anchors,live,active,limits);
+ if(live.length>=limits.maxLive)return;
  for(const p of anchors){
   const cx=Math.floor(p.x/CELL),cy=Math.floor(p.y/CELL);
   for(let y=cy-2;y<=cy+2;y++)for(let x=cx-2;x<=cx+2;x++){
@@ -544,12 +566,38 @@ export function tickWildBiomeSpawns(g){
  const plans=!d.activeRoom&&anchors.some(p=>distance(p,DEN_GATE)<WAKE_FAR)?[sentries]:[];
  if(!d.activeRoom&&!t.activeTwilightReality)plans.push(...FROSTMERE_ELEMENTAL_PLANS.filter(plan=>plan.members.some(member=>member.positions.some(at=>anchors.some(p=>distance(p,at)<WAKE_FAR)))));
  if(!d.activeRoom)plans.push(...GREYHAVEN_FOX_PLANS.filter(plan=>plan.members.some(member=>anchors.some(p=>distance(p,member.positions[0])<WAKE_FAR))));
- if(d.activeRoom==='caverns')plans.push(...HOLLOWDEEP_POPULATIONS.filter(plan=>plan.members.some(member=>member.positions.some(at=>anchors.some(p=>distance(p,at)<WAKE_FAR)))));
- else for(const cell of [...area.values()].sort((a,b)=>a.gap-b.gap)){
-  if(!runtime.plans.has(cell.key))runtime.plans.set(cell.key,groupPlan(d,cell.x,cell.y,cell.key));
-  const plan=runtime.plans.get(cell.key);
-  if(plan)plans.push(plan);
+ // Preserve the originally authored homes in every plane. Only the
+ // Void's ambient resident plans receive three extra group slots. The
+ // chamber residents use their original validated alternate floor points;
+ // scripted camps, sentries and bosses are never duplicated.
+ const procedural=[];
+ if(d.activeRoom==='caverns'){
+  const nearby=HOLLOWDEEP_POPULATIONS.filter(plan=>plan.members.some(member=>member.positions.some(at=>anchors.some(p=>distance(p,at)<WAKE_FAR))));
+  procedural.push(...nearby);
+  for(let slot=1;slot<limits.multiplier;slot++)for(const plan of nearby){
+   const key=extraVoidKey(plan.key,slot);
+   if(!runtime.plans.has(key))runtime.plans.set(key,{...plan,key,members:plan.members.map(member=>{
+    const shift=(slot*5)%Math.max(1,member.positions.length);
+    return {...member,key:extraVoidKey(member.key,slot),positions:[...member.positions.slice(shift),...member.positions.slice(0,shift)]};
+   })});
+   procedural.push(runtime.plans.get(key));
+  }
+ }else{
+  const cells=[...area.values()].sort((a,b)=>a.gap-b.gap);
+  for(let slot=0;slot<limits.multiplier;slot++)for(const cell of cells){
+   const key=slot===0?cell.key:extraVoidKey(cell.key,slot);
+   if(!runtime.plans.has(key))runtime.plans.set(key,groupPlan(d,cell.x,cell.y,key,slot));
+   const plan=runtime.plans.get(key);
+   if(plan)procedural.push(plan);
+  }
  }
+ // A crowded cell's failed probes must not permanently starve its
+ // neighbours. Rotate the Void's procedural attempt order, retaining
+ // fixed placement/streaming guards and the ordinary 18-probe budget.
+ if(limits.multiplier>1&&procedural.length){
+  const start=(runtime.rotation++)%procedural.length;
+  plans.push(...procedural.slice(start),...procedural.slice(0,start));
+ }else plans.push(...procedural);
  const placeMember=(plan,member)=>{
   const record=t.wildBiomeSpawns?.[member.key];
   if(active.has(member.key)||record?.defeatedAt!=null&&t.time-record.defeatedAt<REGROW_TIME)return false;
@@ -561,7 +609,7 @@ export function tickWildBiomeSpawns(g){
   for(const [index,point] of positions.entries()){
    if(!record?.home&&invalid.has(index)||!anchors.some(p=>distance(p,point)<WAKE_FAR)||
       g.players.some(p=>p.hp>0&&distance(p,point)<(plan===sentries?84:WAKE_NEAR)))continue;
-   if(live.filter(e=>distance(e,point)<WAKE_FAR).length>=(d.activeRoom==='caverns'?7:MAX_LOCAL))continue;
+   if(live.filter(e=>distance(e,point)<WAKE_FAR).length>=(d.activeRoom==='caverns'?limits.cavernLocal:limits.maxLocal))continue;
    if(++tries>18)return true;
    const clear=fixedPlacement(g,t,plan,member,point,live,Boolean(record?.home));
    if(clear===null)continue;
@@ -573,7 +621,7 @@ export function tickWildBiomeSpawns(g){
    if(enemy){
     if(record?.defeatedAt!=null)delete t.wildBiomeSpawns[member.key];
     active.add(member.key);live.push(enemy);
-    return ++placed>=3||live.length>=MAX_LIVE;
+    return ++placed>=3||live.length>=limits.maxLive;
    }
   }
   return false;
@@ -588,12 +636,12 @@ export function tickWildBiomeSpawns(g){
  const explorerBiomes=new Set(anchors.map(p=>wildLandsGround(d,p.x,p.y)));
  if([...explorerBiomes].some(b=>b==='forest'||b==='jungle')&&plans.some(plan=>plan.plantColony)&&new Set(live.filter(e=>e.wildWolfPackSize&&anchors.some(p=>distance(p,e)<WAKE_FAR)).map(e=>e.group)).size<2){
   let wolfTries=0;
-  for(const plan of plans){if(plan.pack?.[0]?.kind!=='wolf')continue;placed+=placePack(g,t,plan,live,active,anchors,()=>++wolfTries<=12);if(placed>=3||live.length>=MAX_LIVE)return;if(wolfTries>=12)break;}
+  for(const plan of plans){if(plan.pack?.[0]?.kind!=='wolf')continue;placed+=placePack(g,t,plan,live,active,anchors,()=>++wolfTries<=12,limits);if(placed>=3||live.length>=limits.maxLive)return;if(wolfTries>=12)break;}
  }
  // A colony is several bodies where a single vine once was. Reserve one
  // ordinary slime slot after the first few native residents have settled, so
  // the new sprouts cannot crowd the smaller wildlife out of the local ecology.
- if(live.length>=6&&live.length<MAX_LIVE){
+ if(live.length>=6&&live.length<limits.maxLive){
   const localSlimeBiomes=[...explorerBiomes].filter(b=>['forest','jungle','beach'].includes(b));
   for(const biome of localSlimeBiomes){
    if(live.some(e=>e.kind==='slime'&&e.wildSpawnBiome===biome&&anchors.some(p=>distance(p,e)<WAKE_FAR)))continue;
@@ -607,8 +655,8 @@ export function tickWildBiomeSpawns(g){
  }
  for(const plan of plans){
   if(plan.pack){
-   placed+=placePack(g,t,plan,live,active,anchors,()=>++tries<=18);
-   if(placed>=3||tries>=18||live.length>=MAX_LIVE)return;
+   placed+=placePack(g,t,plan,live,active,anchors,()=>++tries<=18,limits);
+   if(placed>=3||tries>=18||live.length>=limits.maxLive)return;
   }
   for(const member of plan.members)if(placeMember(plan,member))return;
  }

@@ -1,5 +1,6 @@
 import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import {FELIX_ARCADE_BOUNDS as B,FELIX_ARCADE_FLOOR as F,FELIX_ARCADE_CABINETS as CABINETS,FELIX_ARCADE_FURNITURE as FURNITURE,FELIX_ARCADE_DECOR as RUGS,FELIX_ARCADE_HEARTH as HEARTH,FELIX_ARCADE_GAME_TITLES as TITLES,FELIX_ARCADE_LEADERBOARD as BOARD,arcadeCabinetFootprint,arcadeCabinetAccess} from './felix-arcade-layout.mjs';
+import {drawArcadeAnnexGround,drawArcadeAnnexFurniture} from './felix-arcade-annex-art.mjs';
 import {CABINET_SPRITE_SIZE as SPRITE,CABINET_SPRITE_ROWS as ROWS} from './felix-arcade-cabinet-pixels.mjs';
 
 const px=(c,col,x,y,w=1,h=1)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
@@ -176,6 +177,7 @@ function paintFloor(c){
  // layout is authored once; the centered middle starburst marks the social aisle.
  for(const [i,r] of RUGS.entries())carpet(c,r.x,r.y,r.w,r.h,i===1?'#332a42':'#3e2b4c',i===1?'#695577':'#71527b');
  floorHub(c);
+ drawArcadeAnnexGround(c);
  // Open center and clear access lanes: no redundant PLAY floor labels.
 }
 let cachedGround;
@@ -253,7 +255,7 @@ export function drawArcadeLeaderboard(c,board=BOARD,rows=boardRowsFallback){
  const entries=boardRowsFallback.map(g=>({...g,...rows?.find?.(r=>r?.gameId===g.gameId),title:g.title}));
  const key=entries.map(r=>[r.gameId,r.score]).join('|');
  const width=136,height=32,left=Math.round(board.x-width/2),top=1;
- const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','prize-claw':'CLW','air-hockey':'HCK','ghost-maze':'GST','sky-squadron':'SKY'};
+ const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','prize-claw':'CLW','air-hockey':'HCK','ghost-maze':'GST','sky-squadron':'SKY','ember-vanguard':'EMB','wildwest-pinball':'WSP','jungle-temple-pinball':'JTP','skee-ball':'SKE'};
  const scoreFit=n=>n==null||!Number.isFinite(n)?'---':n<10000?String(Math.floor(n)):n<1000000?Math.floor(n/1000)+'K':fitScore(n);
  function paint(p){
   px(p,'#191824',0,0,width,height);px(p,'#604452',1,1,width-2,height-2);
@@ -261,22 +263,23 @@ export function drawArcadeLeaderboard(c,board=BOARD,rows=boardRowsFallback){
   px(p,'#25323c',3,2,width-6,height-4);px(p,'#373947',4,2,width-8,6);px(p,'#695c63',4,7,width-8,1);
   chalkText(p,'LOCAL RECORDS',width/2,2,'#f1d19c',true);
   for(const x of [4,width-5]){px(p,'#e1b981',x,3,1,1);px(p,'#ad8058',x,height-5,1,1);}
-  for(let col=1;col<4;col++)px(p,'#4d5962',3+col*33,8,1,23);
+  for(let col=1;col<5;col++)px(p,'#4d5962',3+col*26,8,1,23);
   for(let i=0;i<entries.length;i++){
-   const row=entries[i],x=4+(i%4)*33,y=Math.round(9+Math.floor(i/4)*5.5);
+   const row=entries[i],x=4+(i%5)*26,y=Math.round(9+Math.floor(i/5)*5.5);
    chalkText(p,short[row.gameId]||row.title.slice(0,3),x,y,'#99c9bf');
    const score=scoreFit(row.score),sw=chalkWidth(score);
-   chalkText(p,sw>18?score.slice(0,4):score,x+31-Math.min(sw,15),y,row.score==null?'#7e9295':'#f4d190');
+   const fit=sw>11?score.slice(0,3):score;chalkText(p,fit,x+24-chalkWidth(fit),y,row.score==null?'#7e9295':'#f4d190');
   }
   // Three tiny grounded status lights in the otherwise vacant last row.
-  for(let i=0;i<3;i++)px(p,i===0?'#f0d59c':i===1?'#94d7b0':'#677d85',width-21+i*5,28,2,2);
+  // Remaining final cells are empty: no status light over a score row.
  }
  let cached=slateCache.get(key);
  if(!railwayRasterReady(cached)){slateCache.delete(key);const img=newCanvas(width,height,'arcade-records');if(img){const p=img.getContext('2d');p.imageSmoothingEnabled=false;paint(p);cached=img;if(slateCache.size>=2)slateCache.delete(slateCache.keys().next().value);slateCache.set(key,img);}}
  if(railwayRasterReady(cached))c.drawImage(cached,left,top);
  else paint({set fillStyle(v){c.fillStyle=v;},fillRect(x,y,w,h){c.fillRect(x+left,y+top,w,h);}});
 }
-export function drawArcadeFurniture(c,o,leaderboardRows){
+export function drawArcadeFurniture(c,o,leaderboardRows,time=0,skeeState=null){
+ if(drawArcadeAnnexFurniture(c,o,time,skeeState))return;
  const {x,y}=o;
  const r=(col,a,b,w,h)=>px(c,col,x+a,y+b,w,h);
  if(o.kind==='leaderboard'){drawArcadeLeaderboard(c,o,leaderboardRows);return;}
@@ -348,9 +351,9 @@ export function drawArcadeCabinetMarquee(c,cabinet){
  // Rear-facing machines sit alongside the new display bay. Compact lettering
  // and offset tabs stay connected to their silhouette without covering the
  // blackboard or the neighboring cabinet's full name.
- const bottom=cabinet.y>250,compact=bottom||cabinet.id==='prize-claw',title=cabinet.title.toUpperCase(),half=Math.ceil(((compact?chalkWidth(title):textWidth(title))+6)/2);
+ const bottom=cabinet.y>250,compact=bottom||cabinet.id==='prize-claw'||cabinet.kind==='pinball'||cabinet.kind==='skee-ball',title=cabinet.title.toUpperCase(),half=Math.ceil(((compact?chalkWidth(title):textWidth(title))+6)/2);
  const x=Math.max(half+4,Math.min(B.w-half-4,cabinet.x+(cabinet.id==='wildbound-rally'?-21:cabinet.id==='wilds-duel'?-6:cabinet.id==='prize-claw'?4:cabinet.id==='midnight-hunt'?-20:cabinet.id==='crystal-stack'?-6:cabinet.id==='underhold'?-24:cabinet.id==='ironwood-siege'?6:0)));
- const y=Math.max(2,cabinet.y-(cabinet.id==='underhold'?82:cabinet.kind==='cocktail'||cabinet.kind==='air-hockey'?39:61));
+ const y=Math.max(2,cabinet.y-(cabinet.id==='underhold'?82:cabinet.kind==='cocktail'||cabinet.kind==='air-hockey'?39:cabinet.kind==='pinball'?58:cabinet.kind==='skee-ball'?101:61));
  px(c,'#1b1928',x-half,y-1,half*2,11);px(c,arcadeColor(cabinet),x-half+1,y,half*2-2,9);
  px(c,'#332236',x-half+2,y+1,half*2-4,7);
  if(compact)chalkText(c,title,x,y+2,arcadeColor(cabinet),true);else pixelText(c,title,x,y+2,1,arcadeColor(cabinet),true);

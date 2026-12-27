@@ -1,3 +1,4 @@
+import {paintNativeSkyAircraft} from './felix-arcade-sky-aircraft-pixels.mjs';
 // Native 1px clusters: hand-authored cut silhouettes and original Wildbound ocean routes.
 const rect=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));};
 const hash=n=>{n=Math.imul(n^n>>>16,0x45d9f3b);n=Math.imul(n^n>>>16,0x45d9f3b);return ((n^n>>>16)>>>0)/4294967296};
@@ -7,20 +8,104 @@ const PALETTES=[['#245668','#326f7f','#497f87','#ccbb80','#7d984e','#456b49','#9
 // Connected irregular shoreline: the same seeded contour at each erosion step,
 // preventing round stamp islands and water/sand seams as the ground scrolls.
 function coast(c,x,y,rx,ry,col,key,pad=0){const hh=Math.max(2,ry+pad),ww=Math.max(2,rx+pad),phase=hash(key*91)*6.28;for(let v=-Math.floor(hh);v<=hh;v++){const q=v/hh,shape=Math.sqrt(Math.max(0,1-q*q)),lobe=.85+.18*Math.sin(q*5+phase)+.12*Math.sin(q*11+phase*.7),shift=Math.sin(q*4+phase)*ww*.13,half=ww*shape*lobe;rect(c,x+shift-half,y+v,Math.max(1,2*half),1,col);}}
-function island(c,x,y,rx,ry,p,key){coast(c,x,y+2,rx,ry,p[1],key,7);coast(c,x,y,rx,ry,p[2],key,3);coast(c,x,y,rx,ry,p[3],key);coast(c,x-1,y-2,rx,ry,p[4],key,-5);coast(c,x+4,y+3,Math.max(2,rx*.48),Math.max(2,ry*.55),p[5],key+17);for(let j=0;j<28;j++){const a=hash(key*211+j*17)*Math.PI*2,r=Math.sqrt(hash(key*83+j*73)),xx=x+Math.cos(a)*rx*.57*r,yy=y+Math.sin(a)*ry*.65*r,sz=2+Math.floor(hash(key+j*997)*5);disc(c,xx+1,yy+1,sz,sz*.7,p[5]);disc(c,xx,yy,sz-1,sz-1,p[4]);rect(c,xx-sz+2,yy-sz+2,2,1,p[6]);}if(rx>21&&key%4===0){rect(c,x-10,y-ry+12,20,5,'#5c5d57');rect(c,x-8,y-ry+13,16,1,'#c7b78c');for(let i=-7;i<=7;i+=5)rect(c,x+i,y-ry+16,3,2,'#ab9b7a');}}
-export function drawSkyScene(c,stage,scroll,left=83,right=300){const p=PALETTES[Math.max(0,Math.min(4,stage-1))],w=right-left,base=Math.floor(scroll/112),off=scroll%112;rect(c,left,0,w,216,p[0]);for(let row=-2;row<4;row++){const k=base-row,yy=row*112+off;for(let j=0;j<21;j++){const x=left+hash(k*73+j*7+stage*331)*w,y=yy+hash(k*991+j*97)*112;rect(c,x,y,3+hash(k+j*59)*12,1,j%4===0?p[2]:p[1]);if(j%9===0)rect(c,x+4,y+2,3,1,p[1]);}for(let j=0;j<2;j++){const n=k*19+j*37+stage*101;if(hash(n)<.23)continue;const x=left+(j?1:0)*w*.57+hash(n*27)*w*.43,y=yy+25+hash(n*31)*78,rx=14+hash(n*13)*31,ry=17+hash(n*41)*38;island(c,x,y,rx,ry,p,n);}if(stage>=3&&hash(k+stage*83)>.58){const x=left+hash(k*23+901)*(w-20),y=yy+52;rect(c,x-2,y-11,17,24,'#d3d5c0');rect(c,x,y-11,13,24,'#55686f');rect(c,x+2,y-7,9,4,'#77878a');rect(c,x+6,y+8,1,11,'#dee1c7');}}
- // Wisps are low-contrast in-world sky overlays with independent slow parallax.
+function island(c,x,y,rx,ry,p,key){coast(c,x,y+2,rx,ry,p[1],key,7);coast(c,x,y,rx,ry,p[2],key,3);coast(c,x,y,rx,ry,p[3],key);coast(c,x-1,y-2,rx,ry,p[4],key,-5);coast(c,x+4,y+3,Math.max(2,rx*.48),Math.max(2,ry*.55),p[5],key+17);for(let j=0;j<18;j++){const a=hash(key*211+j*17)*Math.PI*2,r=Math.sqrt(hash(key*83+j*73)),xx=x+Math.cos(a)*rx*.57*r,yy=y+Math.sin(a)*ry*.65*r,sz=2+Math.floor(hash(key+j*997)*5);disc(c,xx+1,yy+1,sz,sz*.7,p[5]);disc(c,xx,yy,sz-1,sz-1,p[4]);rect(c,xx-sz+2,yy-sz+2,2,1,p[6]);}for(let j=0;j<7;j++){const a=hash(key*9+j*33)*Math.PI*2,xx=x+Math.cos(a)*rx*.69,yy=y+Math.sin(a)*ry*.73;rect(c,xx,yy+1,3,2,'#6a6555');rect(c,xx-1,yy,3,1,'#8e8c72');rect(c,xx-1,yy-1,2,1,'#b9b49a');}if(rx>21&&key%4===0){rect(c,x-10,y-ry+12,20,5,'#5c5d57');rect(c,x-8,y-ry+13,16,1,'#c7b78c');for(let i=-7;i<=7;i+=5)rect(c,x+i,y-ry+16,3,2,'#ab9b7a');}}
+function terrainRows(stage,scroll,left,right){
+ const w=right-left,base=Math.floor(scroll/112),off=scroll%112,rows=[],islands=[];
+ for(let row=-2;row<4;row++){const k=base-row,yy=row*112+off;rows.push({k,yy});for(let j=0;j<2;j++){const n=k*19+j*37+stage*101;if(hash(n)<.23)continue;
+ const x=left+j*w*.57+hash(n*27)*w*.43,y=yy+25+hash(n*31)*78,rx=14+hash(n*13)*31,ry=17+hash(n*41)*38;
+ islands.push({id:'land:'+stage+':'+k+':'+j,row:k,key:n,x,y,rx,ry});}}return {rows,islands};
+}
+export function skySurfaceLayout(stage,scroll,left=83,right=300){
+ const {rows,islands}=terrainRows(stage,scroll,left,right),out=[];
+ // Use the actual island centers and retain their row identity as they scroll.
+ // One fort per row, with adequate land footprint; no floating structures.
+ for(const {k,yy} of rows){const possible=islands.filter(a=>a.row===k&&a.x>left+15&&a.x<right-15&&a.rx>20&&a.ry>23);
+  if(possible.length){const a=possible[Math.floor(hash(k*71+stage)*possible.length)],types=['turret','fort','hangar'];
+   out.push({id:'site:'+stage+':'+k,row:k,type:types[Math.floor(hash(a.key*119+91)*types.length)],x:a.x,y:a.y});}
+  const y=yy+70+hash(k*67+stage*83)*19;
+  const lanes=Array.from({length:8},(_,j)=>left+18+j*(right-left-36)/7),offset=Math.floor(hash(k*91+stage*813)*lanes.length);
+  // The same seeded candidate and surrounding rows are used each frame,
+  // reject boats that would intersect shore rather than shifting them later.
+  for(let j=0;j<lanes.length;j++){const x=lanes[(j+offset)%lanes.length];
+   if(islands.some(a=>((x-a.x)/(a.rx*1.3+15))**2+((y-a.y)/(a.ry*1.18+17))**2<1))continue;
+   out.push({id:'boat:'+stage+':'+k,row:k,type:hash(k*33+stage*9)>.6?'gunboat':'patrol',x,y});break;
+  }
+ }
+ return out;
+}
+const islandCache=new Map();
+function paintIsland(c,a,p){island(c,a.x,a.y,a.rx,a.ry,p,a.key);
+ if(a.rx<23)return;for(let j=0;j<5;j++){const dx=(hash(a.key*113+j*29)-.5)*a.rx*.95,dy=(hash(a.key*79+j*71)-.5)*a.ry*.75;
+  const x=a.x+dx,y=a.y+dy;rect(c,x+1,y+2,5,3,p[5]);rect(c,x,y+1,1,4,'#675a43');disc(c,x,y-1,3,3,p[5]);disc(c,x-1,y-2,2,2,p[4]);rect(c,x-1,y-4,2,1,p[6]);}
+}
+function drawIsland(c,a,p,stage){
+ // Same crisp native painter, baked once per deterministic terrain contour.
+ // Retain only current/nearby rows. Fall back to direct paint if a surface
+ // cannot be allocated or has lost its context.
+ if(typeof c.drawImage!=='function'||(typeof OffscreenCanvas!=='function'&&typeof document==='undefined')){paintIsland(c,a,p);return;}
+ const key=stage+':'+a.key;
+ let entry=islandCache.get(key);
+ if(entry?.ctx?.isContextLost?.()){islandCache.delete(key);entry=null;}
+ if(entry&&++entry.uses%120===0&&entry.ctx.getImageData){try{if(entry.ctx.getImageData(Math.floor(entry.w/2),Math.floor(entry.h/2),1,1).data[3]===0){islandCache.delete(key);entry=null;}}catch{islandCache.delete(key);entry=null;}}
+ try{if(!entry){const w=Math.ceil(a.rx+14)*2,h=Math.ceil(a.ry+14)*2,surface=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):Object.assign(document.createElement('canvas'),{width:w,height:h}),ctx=surface.getContext('2d');
+  if(!ctx){paintIsland(c,a,p);return;}paintIsland(ctx,{...a,x:w/2,y:h/2},p);entry={surface,ctx,w,h,uses:0};
+  if(islandCache.size>=48)islandCache.delete(islandCache.keys().next().value);islandCache.set(key,entry);
+ }
+ c.imageSmoothingEnabled=false;c.drawImage(entry.surface,Math.round(a.x-entry.w/2),Math.round(a.y-entry.h/2));}catch{islandCache.delete(key);paintIsland(c,a,p);}
+}
+export function drawSkyScene(c,stage,scroll,left=83,right=300){const p=PALETTES[Math.max(0,Math.min(4,stage-1))],w=right-left,{rows,islands}=terrainRows(stage,scroll,left,right);
+ rect(c,left,0,w,216,p[0]);for(const {k,yy} of rows){for(let j=0;j<21;j++){const x=left+hash(k*73+j*7+stage*331)*w,y=yy+hash(k*991+j*97)*112;rect(c,x,y,3+hash(k+j*59)*12,1,j%4===0?p[2]:p[1]);if(j%9===0)rect(c,x+4,y+2,3,1,p[1]);}}
+ for(const a of islands)drawIsland(c,a,p,stage);
  const s=scroll*.46,b=Math.floor(s/118),o=s%118;for(let row=-1;row<3;row++){const n=b-row+stage*53;if(hash(n)>.55){const x=left+hash(n*11)*w,y=row*118+o+23;disc(c,x,y,22,7,'#d9e5d521');disc(c,x+11,y-3,18,6,'#d9e5d51d');}}
 }
-const AIR={player:['#182b37','#396a85','#a4c8c4','#e8cc74','#fcf2bf'],scout:['#452e3e','#a65b58','#e7aa75','#ecc78f','#fae1b4'],wing:['#34384b','#797c68','#bac08e','#f6dd9d','#f3efc5'],interceptor:['#33334a','#8f617e','#df99a7','#e7bd96','#fff3c4'],bomber:['#28313c','#5b7777','#a5b897','#d3c294','#f3e8c9'],ace:['#1f2e3e','#467981','#80c2c4','#d6a576','#edebba'],boss:['#292b39','#5c6769','#93a794','#e4b983','#fff5c0']};
-export function drawSkyAircraft(c,type,x,y,t,flash=false,roll=false,dir=0,scale=1){const a=AIR[type]||AIR.scout,boss=type==='boss',big=type==='bomber',player=type==='player',s=(boss?2.4:big?1.45:1)*scale,sy=player?1:-1,bank=roll?Math.max(.16,Math.abs(Math.cos(t*15))):1;const wingScale=type==='scout'?.76:type==='interceptor'?1.05:type==='ace'?1.18:boss?1.14:1;const X=v=>x+(Math.abs(v)>3?Math.sign(v)*(3+(Math.abs(v)-3)*wingScale):v)*s*bank,Y=v=>y+v*s*sy,P=(xx,yy,w,h,col)=>{const x1=X(xx),x2=X(xx+w),y1=Y(yy),y2=Y(yy+h);rect(c,Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1),col)},path=(p,col)=>poly(c,p.map(([xx,yy])=>[X(xx),Y(yy)]),col);const col=flash?'#fff0bd':a[1],hi=flash?'#fff9d5':a[2];
- // Shadow reads altitude; actual hitbox is fuselage-centric, not wings.
- disc(c,x+4*s,y+6*s,Math.max(2,Math.round((boss?10:7)*s*bank)),Math.max(2,Math.round(3*s)),'#162e3e55');
- path([[-3,-9],[3,-9],[4,-4],[11,-1],[12,2],[3,1],[3,7],[7,8],[7,10],[0,9],[-7,10],[-7,8],[-3,7],[-3,1],[-12,2],[-11,-1],[-4,-4]],a[0]);
- path([[-2,-8],[2,-8],[3,-4],[10,-1],[10,1],[2,0],[2,7],[5,8],[5,9],[-5,9],[-5,8],[-2,7],[-2,0],[-10,1],[-10,-1],[-3,-4]],col);
- P(-1,-8,2,13,hi);P(-7,-2,5,1,hi);P(2,-2,5,1,hi);P(-8,-1,5,2,a[1]);P(3,-1,5,2,a[1]);P(-2,4,4,2,a[1]);if(type==='interceptor'||type==='ace'){path([[-3,-3],[-10,2],[-8,4],[-3,0]],col);path([[3,-3],[10,2],[8,4],[3,0]],col);}if(player){P(-4,-2,2,3,a[3]);P(2,-2,2,3,a[3]);P(-1,0,2,3,'#517a8a');}P(-9,-1,2,2,a[3]);P(7,-1,2,2,a[3]);P(-2,-4,4,5,'#182f40');P(-1,-4,2,3,'#547d8e');P(-1,-4,1,2,'#b8d5cc');P(-1,5,2,3,a[3]);
- if(big||boss){for(const q of [-6,6]){P(q-2,-6,4,8,a[0]);P(q-1,-6,2,7,hi);P(q-1,-7,2,2,a[3]);P(q-3,-7,6,1,'#d8e1c1aa');}}else{P(-1,-10,2,3,a[3]);const f=Math.floor(t*24)%3;P(f===0?-5:-3,-11,f===0?10:6,1,a[4]);if(f===1)P(0,-13,1,5,'#dcdfc3a0');}if(boss){P(-4,-5,8,3,a[3]);P(-3,-4,6,1,a[4]);P(-9,-1,3,3,'#e9a16c');P(6,-1,3,3,'#e9a16c');}}
+export function drawSkyGroundTarget(c,t,time){
+ const x=t.x,y=t.y,flash=t.flash>0,lit=flash?'#eedaaf':'#9d9d7e',edge=flash?'#fae4c8':'#c5b89a',ink='#293940',dark='#52625c',shade='#35494b',metal='#829a93';
+ if(t.type==='patrol'||t.type==='gunboat'){
+  const big=t.type==='gunboat',w=big?7:5,h=big?14:11;
+  for(let q=0;q<3;q++){const r=((time*18+q*4)%14);rect(c,x-w-2-r*.18,y+h+r*.45,3,1,'#b5d7cc99');rect(c,x+w+r*.18,y+h+r*.45,3,1,'#9bbdc0a0');}
+  poly(c,[[x,y-h-1],[x+w,y-h+5],[x+w,y+h],[x+w-2,y+h+2],[x-w+2,y+h+2],[x-w,y+h],[x-w,y-h+5]],ink);
+  poly(c,[[x,y-h+1],[x+w-1,y-h+6],[x+w-1,y+h],[x-w+1,y+h],[x-w+1,y-h+6]],big?dark:'#8a5746');
+  poly(c,[[x,y-h+2],[x+w-2,y-h+7],[x+w-2,y+h-2],[x-w+2,y+h-2],[x-w+2,y-h+7]],big?metal:'#c0996b');
+  rect(c,x-3,y-3,6,8,ink);rect(c,x-2,y-3,4,5,lit);rect(c,x-2,y-3,4,1,edge);rect(c,x-1,y-1,3,2,'#3a676d');rect(c,x,y+5,1,4,edge);
+  if(big){disc(c,x,y-8,3,3,ink);disc(c,x,y-8,2,2,metal);rect(c,x-1,y-12,2,5,edge);disc(c,x,y+8,3,2,shade);}else{rect(c,x-3,y+5,2,2,edge);rect(c,x+1,y+5,2,2,edge);}
+ }else{
+  const big=t.type==='fort',hangar=t.type==='hangar',w=big?14:hangar?13:9;
+  rect(c,x-w-3,y-5,w*2+6,14,'#364a3b66');poly(c,[[x-w,y-5],[x+w,y-5],[x+w+2,y+5],[x+w-2,y+8],[x-w-2,y+8],[x-w-2,y+3]],ink);
+  rect(c,x-w,y-5,w*2,12,dark);rect(c,x-w,y-8,w*2,10,lit);for(let j=-w+2;j<w-2;j+=4){rect(c,x+j,y+4,3,1,'#718078');rect(c,x+j+1,y-1,3,1,'#b6aa89');}rect(c,x-w,y-8,w*2,2,edge);rect(c,x+w-4,y-7,4,9,shade);rect(c,x-w,y+2,w*2,2,ink);
+  for(let k=-w+3;k<w-2;k+=6){rect(c,x+k,y-4,1,4,shade);rect(c,x+k-2,y+4,4,1,lit);}
+  if(hangar){for(let j=-2;j<3;j++)rect(c,x-w+2,y-9+j*1.3,w*2-4,1,j<0?edge:metal);for(let j=-w+3;j<=w-3;j+=4)rect(c,x+j,y-8,1,6,'#6f807b');rect(c,x-5,y-3,10,6,ink);rect(c,x-4,y-2,8,4,'#5a756a');rect(c,x-4,y-2,3,1,edge);rect(c,x+w-2,y-7,1,10,dark);}
+  else{const radius=big?7:5;disc(c,x,y-4,radius+1,radius-2,ink);disc(c,x,y-5,radius,radius-2,metal);disc(c,x-1,y-6,radius-2,radius-3,lit);rect(c,x-1,y-3,3,8,ink);rect(c,x,y-3,1,7,edge);if(big){for(const side of [-1,1]){rect(c,x+side*(w-4)-2,y-8,4,4,ink);rect(c,x+side*(w-4)-1,y-9,3,2,edge);}}}
+ }
+ // Tiny readiness glint / HP indicator is a readable gameplay tell.
+ if(t.warning>0){disc(c,x,y+5,3,2,'#f6c374');rect(c,x-1,y+4,2,2,'#fff4c6');}
+ if(t.hp<t.maxHp){rect(c,x-6,y+12,12,2,'#332d34');rect(c,x-6,y+12,12*t.hp/t.maxHp,2,'#f0a76f');}
+}
+export function drawSkyBomb(c,b,progress){const u=Math.max(0,Math.min(1,progress)),alt=19*(1-u*u),y=b.y-alt,x=b.x;
+ // The projected impact footprint tracks scrolling scenery while the bomb
+ // visibly descends from aircraft height. No direct air-bullet hitbox.
+ disc(c,x,b.y,5,2,'#1b374b88');disc(c,x,b.y,6,2,'#e9d7a54c');
+ const r=u>.64?3:2;disc(c,x,y,r,r+2,'#202d39');rect(c,x-1,y-r,2,r+3,'#b8a978');rect(c,x-1,y-r,1,r+2,'#f0d79e');rect(c,x-2,y-r-2,5,1,'#718b87');
+}
+export function drawSkyAircraft(c,type,x,y,t,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0){
+ const size=type==='boss'?15:type==='bomber'?10:8;
+ // Light comes from the upper left; detached soft native-pixel shadow gives
+ // airframe height without making the hitbox bigger than its fuselage.
+ disc(c,x+4*scale,y+7*scale,Math.max(2,Math.round(size*scale*(roll?.48:1-Math.abs(bank)*.25))),Math.max(2,Math.round(3*scale)),'#162e3e55');
+ paintNativeSkyAircraft(c,type,x,y,t,flash,roll,dir,scale,bank,progress);
+}
 export function drawSkyPickup(c,type,x,y,t){const color=type==='power'?'#e7c067':type==='shield'?'#9bd4bd':'#b9a4e3';disc(c,x,y,6,6,'#1b2b39');disc(c,x,y,5,5,color);rect(c,x-3,y-3,3,1,'#fff3cc');if(type==='power'){rect(c,x-1,y-3,2,7,'#473e43');rect(c,x-3,y-1,6,2,'#473e43');}else if(type==='shield'){rect(c,x-3,y-2,6,4,'#345d63');rect(c,x-2,y+2,4,2,'#345d63');}else{rect(c,x-3,y-1,6,2,'#49516f');rect(c,x+1,y-3,2,6,'#49516f');}}
 export function drawSkyBurst(c,f){const a=f.t/f.max,sz=f.big?4:2;rect(c,f.x,f.y,Math.max(1,sz*a),Math.max(1,sz*a),a>.5?['#fff2a6','#ffc16d','#e98055','#8b5a57'][f.color]:'#738083');}
 function txt(c,s,x,y,sz,col){c.font=`bold ${sz}px monospace`;c.textAlign='center';c.textBaseline='top';c.fillStyle=col;c.fillText(s,x,y);}
-export function drawSkyTitle(c,t){drawSkyScene(c,1,t*8,0,384);rect(c,0,0,384,216,'#14263548');for(let q=0;q<7;q++)rect(c,0,q*33,384,1,'#acc7b91a');disc(c,192,55,90,48,'#d9c98a34');poly(c,[[0,137],[86,112],[124,117],[170,132],[213,132],[274,110],[384,132],[384,216],[0,216]],'#24475580');drawSkyAircraft(c,'player',192,119,t,false,false,0,4);drawSkyAircraft(c,'wing',73,127,t+.1,false,false,0,2.6);drawSkyAircraft(c,'ace',310,115,t+.7,false,false,0,2.4);for(const x of [70,314])rect(c,x-13,156,26,2,'#f1d5a2');rect(c,15,12,354,55,'#152d3de0');txt(c,'SKY',192,9,31,'#fff1bb');txt(c,'SQUADRON',192,38,22,'#aee0d4');rect(c,20,165,344,33,'#132938df');txt(c,'FIVE SORTIES THROUGH THE WILDS',192,162,10,'#ffe1a1');txt(c,'A FIRE / X BARREL ROLL',192,203,8,'#c3e2ce');rect(c,0,0,384,2,'#beac76');rect(c,0,214,384,2,'#beac76');}
+export function drawSkyTitle(c,t){
+ drawSkyScene(c,1,t*7,0,384);rect(c,0,0,384,216,'#14263549');
+ // Native separate moving layers: sea, sunset horizon, clouds and fighter formation.
+ disc(c,192,57,96,48,'#e9d49e48');poly(c,[[0,138],[62,111],[108,121],[167,141],[221,134],[277,106],[334,128],[384,117],[384,216],[0,216]],'#274957a6');
+ for(let i=0;i<5;i++){const x=(i*97+t*11)%480-42;disc(c,x,83+i%2*13,33,5,'#d4ded43a');disc(c,x+12,81+i%2*13,22,4,'#bbd2d13a');}
+ drawSkyAircraft(c,'wing',66+Math.sin(t*1.23)*6,111+Math.sin(t*1.7)*2,t+.1,false,false,0,2.6,.35);
+ drawSkyAircraft(c,'ace',317+Math.sin(t*.9)*7,110+Math.sin(t*1.43)*2,t+.7,false,false,0,2.4,-.35);
+ drawSkyAircraft(c,'player',192+Math.sin(t*.8)*4,107+Math.sin(t*1.4)*2,t,false,false,0,3,Math.sin(t*.6)*.3);
+ rect(c,10,5,364,53,'#142c3de6');rect(c,10,5,364,2,'#c3b783');rect(c,10,56,364,2,'#76b7b2');
+ txt(c,'SKY',193,7,29,'#1c3a4a');txt(c,'SKY',192,5,29,'#fff1bb');txt(c,'SQUADRON',192,31,22,'#aee0d4');
+ rect(c,0,151,384,65,'#132938df');txt(c,'FIVE SORTIES THROUGH THE WILDS',192,151,9,'#ffe1a1');
+ txt(c,'A FIRE  /  X BOMB  /  DOUBLE-TAP SIDE TO ROLL',192,206,7,'#c3e2ce');rect(c,0,214,384,2,'#beac76');
+}

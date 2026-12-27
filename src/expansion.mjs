@@ -1,3 +1,4 @@
+import {webTouches} from './spider-colony-webs.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {mushroomActive} from './strange-mushroom.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
@@ -161,7 +162,7 @@ const airborne=(a)=>!!(a?.flying||a?.flightHeight||a?.roostHeight||a?.impFlightH
   (a?.jumpHeight||0)>2||['bat','bee','wasp','tsetse','dragonfly','fairy','bird','pelican','raven','crow'].includes(a?.kind));
 export const webSlow=(g,a)=>{
  const owner=(g.players||[]).find(p=>p===a),controlled=owner?.controlledFollowerId?controlledFollower(g,owner):null;
- return !isSpider(a)&&!isSpider(controlled)&&!airborne(a)&&g.webs?.some(w=>w.clearStartedAt==null&&Math.hypot(a.x-w.x,a.y-w.y)<w.radius);
+ return !isSpider(a)&&!isSpider(controlled)&&!airborne(a)&&g.webs?.some(w=>w.clearStartedAt==null&&webTouches(w,a.x,a.y));
 };
 const webMaintenance=new WeakMap();
 const webAnchorKind=kind=>['tree','palm','snow_tree','mangrove','old_cypress','grave_forest_tree','leafless_tree','gravestone','mausoleum','cemetery_fence','cemetery_gate'].includes(kind);
@@ -177,9 +178,9 @@ export function maintainSpiderWebs(g, dt = 0) {
   state.cleared=false;state.clock-=dt;
   for (const w of g.webs || []) {
     const nearby = adults.some(e => Math.hypot(e.x - w.x, e.y - w.y) < w.radius + 80);
-    if (nearby) w.radius = Math.min(220, w.radius + dt * 0.8);
+    if (nearby&&!w.wildForestColony&&!w.wildColonyLink) w.radius = Math.min(220, w.radius + dt * 0.8);
     if(state.clock<=0)for (const prop of nearbyScenery(g.scenery||[],w.x,w.y,w.radius+100))
-      if (webAnchorKind(prop.kind) && Math.hypot(prop.x-w.x,prop.y-w.y)<w.radius+(prop.size||0)*.32){prop.webbed=true;state.marked.add(prop);}
+      if (webAnchorKind(prop.kind) && webTouches(w,prop.x,prop.y,(prop.size||0)*.32)){prop.webbed=true;state.marked.add(prop);}
   }
   if(state.clock<=0)state.clock=.25;
 }
@@ -254,7 +255,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   let target=targets.sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];
   let pursuitLeash=null;
   if (adultSpider(e)) {
-    const web = (g.webs || []).filter(w => w.group === e.group || Math.hypot(e.x-w.x,e.y-w.y)<w.radius+30).sort((a,b)=>Math.hypot(e.x-a.x,e.y-a.y)-Math.hypot(e.x-b.x,e.y-b.y))[0];
+    const web = (g.webs || []).filter(w => !w.wildColonyLink&&(w.group === e.group || Math.hypot(e.x-w.x,e.y-w.y)<w.radius+30)).sort((a,b)=>Math.hypot(e.x-a.x,e.y-a.y)-Math.hypot(e.x-b.x,e.y-b.y))[0];
     if (web) {
       if(target){
         e.webEggCooldown = Math.max(0, (e.webEggCooldown ?? 45) - dt);

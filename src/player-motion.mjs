@@ -2257,7 +2257,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             if(swing){limb(c,hand,tip,3,'#452e20');limb(c,hand,tip,1,'#c08c53');pixel(tip.x-2,tip.y-2,5,5,'#9d4c27');}
             else if(submergedEquipment(actor)&&weapon==='torch'){
               limb(c,hand,tip,3,'#452e20');limb(c,hand,tip,1,'#a98453');pixel(tip.x-2,tip.y-2,5,5,'#65523c');pixel(tip.x-1,tip.y-2,3,1,'#3f382e');
-            }else if(submergedEquipment(actor)&&weaponId==='lantern'){
+            }else if(submergedEquipment(actor)&&['lantern','dreamember_lantern'].includes(weaponId)){
               pixel(hand.x-4,hand.y+1,8,11,'#342b26');pixel(hand.x-3,hand.y+3,6,7,'#756847');pixel(hand.x-2,hand.y+4,4,5,'#333b3a');pixel(hand.x-4,hand.y+9,8,2,'#a58c54');
             }else drawItem(c, weaponId, hand.x, hand.y + (weapon === "lantern" ? 5 : -7), 15);
             if(weapon === "torch"&&!submergedEquipment(actor)){

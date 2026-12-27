@@ -100,7 +100,7 @@ export class LobbyPractice extends Game {
       const s=members.get(p.id);if(!s?.spawned)continue;
       const a=this.players.find(a=>a.id===p.id)||this.createActor(p,s);
       // Lobby position remains owned by its member state (also used by diagnostics).
-      a.x=s.x;a.y=s.y;
+      a.x=s.x;a.y=s.y;a.lobbyScavengerHidden=!!(p.room||p.lobbyDisconnected);
       a.equipment=structuredClone(p.equipment);a.inventory=structuredClone(p.inventory);
       if(p.npcQuests?.owl_emporium){
         (a.npcQuests??={}).owl_emporium=p.npcQuests.owl_emporium;
@@ -122,7 +122,7 @@ export class LobbyPractice extends Game {
     }
     // Practice retains cooldowns but replenishes consumables from the selected hero.
     for(const a of this.players){const p=players.find(p=>p.id===a.id);a.inventory=structuredClone(p.inventory);}
-    this.loot=this.loot.slice(-40);this.traps=this.traps.slice(-40);
+    this.traps=this.traps.slice(-40);
   }
 }
 

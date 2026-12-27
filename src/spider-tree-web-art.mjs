@@ -3,15 +3,22 @@ import {leafClusterMotion,vegetationWindStrength} from './vegetation-motion.mjs'
 
 export function drawTreeWeb(c,p,time=0,g={}){
  if(!p.webbed||p.falling||p.fallen||p.depleted)return;
- const size=Math.max(18,p.size||40),cx=p.x,top=p.y-size*.56;
- c.save();c.globalAlpha*=.72;
+ const size=Math.max(18,p.size||40),cx=p.x,top=p.y-size*.56,twilight=g?.trainTest?.activeTwilightReality===true;
+ const shimmer=(a,b,index)=>{
+  if(!twilight)return;
+  const t=(time*.29+index*.31+Math.abs(cx)%19/19)%1,fade=Math.sin(Math.PI*t);
+  const at=q=>({x:a.x+(b.x-a.x)*q,y:a.y+(b.y-a.y)*q});
+  c.save();c.globalAlpha*=.15+.3*fade;pixelLine(c,at(Math.max(0,t-.04)),at(Math.min(1,t+.04)),'#dfddff',1);c.restore();
+ };
+ c.save();c.globalAlpha*=twilight?.84:.72;
  if(!['tree','palm','snow_tree','mangrove','old_cypress','grave_forest_tree','leafless_tree'].includes(p.kind)){
   const width=Math.max(14,p.width||size*.72),depth=Math.max(12,p.depth||size*.45),y=p.kind==='mausoleum'?p.y-size*.34:p.y-size*.14;
   const bounds=[{x:cx-width*.53,y:y-depth*.28},{x:cx-width*.42,y:y-depth*.48},{x:cx+width*.37,y:y-depth*.45},{x:cx+width*.53,y:y-depth*.13},{x:cx+width*.42,y:y+depth*.35},{x:cx-width*.38,y:y+depth*.46},{x:cx-width*.53,y:y+depth*.12}];
   pixelPolygon(c,bounds,'#c8c4d116');
   for(let i=0;i<9;i++){
    const t=i/8,x=cx-width*.48+t*width*.96;
-   pixelLine(c,{x:cx,y:y-depth*.44},{x:Math.round(x+Math.sin(i*2.2)*depth*.25),y:y+depth*.43},i%3?'#dcdae19b':'#f0edf0b5',1);
+   const a={x:cx,y:y-depth*.44},b={x:Math.round(x+Math.sin(i*2.2)*depth*.25),y:y+depth*.43};
+   pixelLine(c,a,b,i%3?'#dcdae19b':'#f0edf0b5',1);if(i%3===0)shimmer(a,b,i);
   }
   for(let i=1;i<=4;i++){
    const yy=y-depth*.44+i*depth*.17,rx=width*(.12+i*.09),arc=[];
@@ -36,7 +43,7 @@ export function drawTreeWeb(c,p,time=0,g={}){
   for(let i=0;i<edges.length;i++){
    const edge=edges[i],a=fan.start+(fan.end-fan.start)*i/count;
    const mid={x:Math.round((fan.x+edge.x)*.5+Math.sin(a)*size*.025),y:Math.round((fan.y+edge.y)*.5+size*.025)};
-   const color=i%3===0?'#f0edf0bc':'#d8d9e19a';pixelLine(c,{x:fan.x,y:fan.y},mid,color,1);pixelLine(c,mid,edge,color,1);
+   const color=i%3===0?'#f0edf0bc':'#d8d9e19a';pixelLine(c,{x:fan.x,y:fan.y},mid,color,1);pixelLine(c,mid,edge,color,1);if(i===1||i===4)shimmer(mid,edge,i+f*5);
   }
   for(let ring=1;ring<=3;ring++){
    const t=ring/4,arc=[];

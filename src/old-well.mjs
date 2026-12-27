@@ -28,7 +28,8 @@ import {drawHunterPet} from './hunter-pet-render.mjs';
 import {finishMagicBolt} from './magic-bolt-effects.mjs';
 import {drawRoomSpellEffects} from './room-spell-effects.mjs';
 import {drawSpriteStackProp} from './sprite-stack-props.mjs';
-import {collectRoomLoot,drawRoomLootItem,nearbyRoomLoot,roomLootPrompt} from './room-loot.mjs';
+import {roomScavengerView,frightenRoomLootScavengers} from './room-loot-scavengers.mjs';
+import {collectRoomLoot,drawRoomLootItem,drawRoomScavengers,nearbyRoomLoot,roomLootPrompt} from './room-loot.mjs';
 import {UNDERGROUND_VIEW} from './underground-view.mjs';
 import {PLAYER_RENDER_SIZE,creatureRenderSize} from './render-settings.mjs';
 import {caveEdgeMask,drawCaveWallCell} from './cave-wall-art.mjs';
@@ -317,12 +318,13 @@ function hitWellEnemy(g, s, e, damage, p) {
   e.hp = Math.max(0, e.hp - damage); e.hit = .18; e.state = e.hp ? 'hunt' : 'defeated';
   if (!e.hp) {
     e.killedBy = p.id;
-    s.drops.push({id: e.id + '-drop', x: e.x, y: e.y, type: e.kind === 'spider' ? 'relic_dust' : 'magic_essence', qty: 1});
+    s.drops.push({id: e.id + '-drop', x: e.x, y: e.y, type: e.kind === 'spider' ? 'relic_dust' : 'magic_essence', qty: 1,source:'Enemy drop'});
     g.persist?.();
   }
   g.onSound?.('hit', p);
 }
 function attackInWell(g, p, s, input, charge = 0, slot = 'hand1') {
+  if(!ITEMS[p.equipment?.[slot]]?.magic)frightenRoomLootScavengers(g,p);
   if(catchChocolateFrog(g,p))return;
   const weapon = ITEMS[p.equipment?.[slot]];
   if (weapon?.utility) return;
@@ -690,10 +692,9 @@ export function drawOldWellRoom(c, g, p, animator = null, view=WELL_VIEW) {
   rect(c, ch.x - 12, ch.y - (ch.opened ? 22 : 13), 24, 6, '#c19456');
   rect(c, ch.x - 8, ch.y - 11, 2, 14, '#d2ba79'); rect(c, ch.x + 6, ch.y - 11, 2, 14, '#d2ba79');
   rect(c, ch.x - 2, ch.y - 6, 4, 4, '#edcf80');
-  for (const drop of s.drops) {
-    if(drop.manualPickup&&c.drawImage)drawRoomLootItem(c,drop,12,g.time);
-    else rect(c,drop.x-2,drop.y-2-lootHover(drop,g.time||0)*.5,4,4,ITEMS[drop.type]?.color||'#eac093');
-  }
+  const scavengerView=roomScavengerView(g,p);
+  for(const drop of s.drops)drawRoomLootItem(c,drop,drop.manualPickup?12:8,g.time,scavengerView);
+  drawRoomScavengers(c,scavengerView,r=>known.has(tileIndex(s,Math.floor(r.x/16),Math.floor(r.y/16))));
   for (const e of s.enemies.filter(e => e.hp > 0)) if (known.has(tileIndex(s, Math.floor(e.x / 16), Math.floor(e.y / 16)))) {
     if(animator)paintRoomContact(c,e,creatureRenderSize(e.kind));
     if(animator)animator.draw(c,{...e,room:d.id},g.time||0,creatureRenderSize(e.kind));else drawCaveCreature(c,e,g.time||0);

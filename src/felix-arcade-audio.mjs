@@ -116,9 +116,17 @@ const STAR_CUES=Object.freeze({
 export const STAR_SOUND_IDS=Object.freeze(Object.keys(STAR_CUES));
 export const BURROW_SOUND_IDS=Object.freeze(['burrow-oof']);
 // Original short aircraft foley; no song or external sample.
-const SKY_CUES=Object.freeze({'sky-fire':[.065,160,58,.88,.07],'sky-explosion':[.24,120,39,.86,.15],'sky-crash':[.45,165,35,.91,.16],'sky-hit':[.17,190,65,.7,.12],'sky-roll':[.24,255,110,.77,.09],'sky-power':[.17,440,730,.18,.10],'sky-launch':[.36,55,188,.6,.12],'sky-boss':[.4,80,55,.7,.14],'sky-boss-down':[.68,120,25,.86,.19],'sky-clear':[.28,290,490,.24,.12]});
+const SKY_CUES=Object.freeze({'sky-fire':[.065,160,58,.88,.07],'sky-bomb':[.18,280,85,.55,.08],'sky-bomb-impact':[.22,110,35,.88,.12],'sky-ground-fire':[.09,280,100,.72,.06],'sky-surface-down':[.32,120,32,.9,.13],'sky-explosion':[.24,120,39,.86,.15],'sky-crash':[.45,165,35,.91,.16],'sky-hit':[.17,190,65,.7,.12],'sky-roll':[.24,255,110,.77,.09],'sky-power':[.17,440,730,.18,.10],'sky-launch':[.36,55,188,.6,.12],'sky-boss':[.4,80,55,.7,.14],'sky-boss-down':[.68,120,25,.86,.19],'sky-clear':[.28,290,490,.24,.12]});
 export const SKY_SOUND_IDS=Object.freeze(Object.keys(SKY_CUES));
+const PINBALL_CUES=Object.freeze({
+ 'pinball-flipper':[.065,340,104,.7,.10],'pinball-flip-contact':[.07,830,640,.65,.10],'pinball-launch':[.14,115,550,.7,.12],
+ 'pinball-ready':[.14,360,530,.2,.07],'pinball-wall':[.035,980,710,.68,.045],'pinball-bumper':[.12,760,330,.38,.13],
+ 'pinball-sling':[.09,470,930,.52,.11],'pinball-target':[.13,530,890,.38,.10],'pinball-rollover':[.09,1100,1350,.1,.08],
+ 'pinball-route':[.23,390,790,.22,.11],'pinball-bonus':[.43,400,1220,.12,.14],'pinball-drain':[.28,330,66,.45,.12],
+ 'pinball-multiball-end':[.16,640,170,.30,.09],
+});
 const CUES=Object.freeze({
+ ...PINBALL_CUES,
  ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,...SKY_CUES,'burrow-oof':[.23,155,56,.80,.16],
  'hockey-dash':[.15,210,75,.64,.105],'hockey-dash-hit':[.12,790,230,.51,.14],
  'hockey-tap':[.065,1280,680,.67,.125], 'hockey-strike':[.12,830,320,.72,.175], 'hockey-wall':[.09,460,180,.78,.14],
@@ -135,7 +143,7 @@ const CUES=Object.freeze({
  'interact':[.12,330,180,.28,.10], 'key-pickup':[.18,650,1010,.09,.13], 'chest-open':[.24,430,750,.26,.15], 'chest-locked':[.10,110,74,.52,.09],
 });
 export const FROG_SOUND_IDS=Object.freeze(['car-near','splash','home-arrive','frog-win','frog-loss']);
-export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)&&!SKY_SOUND_IDS.includes(id)));
+export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)&&!SKY_SOUND_IDS.includes(id)&&!Object.hasOwn(PINBALL_CUES,id)));
 // Original nonmusical water foley: noisy initial water sheet, then irregular
 // small splatter impacts and a gently thinning runoff tail. No oscillators or
 // pitched drum envelope, no external recordings, no runtime audio graph cost.
@@ -294,6 +302,7 @@ export function stopDuelEffects(){duelSfx?.stop();}
 export function playStarEffect(id){return STAR_SOUND_IDS.includes(id)&&starSfx?.play(id)||false;}
 export function stopStarEffects(){starSfx?.stop();}
 
+export function createPinballEffects(){const effects=new MidnightSfx(mixer);return id=>id==='pinball-stop'?(effects.stop(),true):Object.hasOwn(PINBALL_CUES,id)&&effects.play(id);}
 export function createSkyEffects(){const effects=new MidnightSfx(mixer);return id=>id==='sky-stop'?(effects.stop(),true):SKY_SOUND_IDS.includes(id)&&effects.play(id);}
 export function createGhostEffects(){const effects=new MidnightSfx(mixer);return id=>id==='maze-stop'?(effects.stop(),true):GHOST_SOUND_IDS.includes(id)&&effects.play(id);}
 export function playBurrowEffect(id){return BURROW_SOUND_IDS.includes(id)&&burrowSfx?.play(id)||false;}

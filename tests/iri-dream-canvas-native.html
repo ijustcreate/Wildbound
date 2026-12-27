@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Dreamember native canvas regression</title>
+<script type="module">
+import {visibleDreamLights,restoreDreamScene,drawDreamRefraction} from '../src/dreamember-render.mjs';
+import {drawIriCircle,drawIriCandle} from '../src/iri-dream-art.mjs';
+try {
+ const createCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+ const raw=createCanvas(320,200),out=createCanvas(320,200),r=raw.getContext('2d'),c=out.getContext('2d');
+ r.fillStyle='#60a040';r.fillRect(0,0,320,200);c.fillStyle='#402070';c.fillRect(0,0,320,200);
+ const lights=visibleDreamLights({x:0,y:0,zoom:1},320,200,[{x:-60,y:0,radius:60,kind:'lantern'},{x:0,y:0,radius:60,kind:'lantern'},{x:115,y:0,radius:55,kind:'candle',clip:{x:90,y:-30,w:80,h:60}}]);
+ restoreDreamScene({ctx:c},raw,lights,320,200,0);
+ const px=(x,y)=>Array.from(c.getImageData(x,y,1,1).data).join(',');
+ const expected=[[100,100,'96,160,64,255'],[130,100,'96,160,64,255'],[10,10,'64,32,112,255'],[275,100,'96,160,64,255'],[235,100,'64,32,112,255']];
+ for(const [x,y,color] of expected)if(px(x,y)!==color)throw Error('pixel '+x+','+y+': '+px(x,y)+' expected '+color);
+ drawDreamRefraction(c,lights,0);drawIriCircle(c,{candle:{x:100,y:100}},0);drawIriCandle(c,{candle:{x:100,y:100}},0);
+ if(visibleDreamLights({x:1000,y:1000,zoom:1},160,100,[{x:0,y:0,radius:100}]).length!==0)throw Error('offscreen');
+ window.dreamTest={ok:true};
+}catch(e){window.dreamTest={ok:false,error:String(e.stack||e)}}
+</script>

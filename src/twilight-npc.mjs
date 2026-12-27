@@ -19,9 +19,11 @@ function speakerName(label) {
     ? label.toLowerCase().replace(/(^|\s)\p{L}/gu, letter => letter.toUpperCase()) : label;
 }
 
+import {nearIriDreamSpeaker} from './iri-dream.mjs';
 export function twilightSpeaker(game, player, prompt = '') {
   if (!inTwilightReality(game, player) || player.ui || player.hp <= 0 ||
       game.trainTest?.design.activeRoom === 'diagon') return null;
+  if(nearIriDreamSpeaker(game,player))return null;
   const speechLabel = /^(?:talk to|listen to|speak to|speak with|challenge|ask(?! scooby to sniff)) /i;
   const address = prompt.split(' · ').find(part => speechLabel.test(part))?.replace(speechLabel,'');
   const service = serviceSpeakers[prompt.split(' · ').at(-1)] ||
@@ -47,7 +49,7 @@ export function twilightMumbleView(player, speaker) {
 export function usesTwilightMumble(game, player) {
   const {ui} = player;
   return ui?.shop === 'npc-dialogue' && inTwilightReality(game, player) &&
-    !ui.flooInvite && !ui.flooHearth && !ui.hogwartsCrystal && !ui.bankLockbox && !Number.isInteger(ui.museumExhibit);
+    !ui.iriDream && !ui.flooInvite && !ui.flooHearth && !ui.hogwartsCrystal && !ui.bankLockbox && !Number.isInteger(ui.museumExhibit);
 }
 
 export function twilightMumbleAction(game, player, action) {

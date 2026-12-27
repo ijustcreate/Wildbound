@@ -19,7 +19,8 @@ import {damageEnemy} from './enemy-damage.mjs';
 import {activePatronuses} from './patronus.mjs';
 import {drawMagicBolt} from './magic-bolt-render.mjs';
 import {drawRoomSpellEffects} from './room-spell-effects.mjs';
-import {nearbyRoomLoot,roomLootPrompt} from './room-loot.mjs';
+import {roomScavengerView} from './room-loot-scavengers.mjs';
+import {drawRoomLootItem,drawRoomScavengers,nearbyRoomLoot,roomLootPrompt} from './room-loot.mjs';
 import {paintSwordImpact} from './sword-feel.mjs';
 import {drawFlyingArrow,drawArrowTrail} from './embedded-arrow.mjs';
 import {merchantSites} from './traveling-merchant.mjs';
@@ -193,7 +194,7 @@ export function hitCryptEnemy(g, s, e, amount, p, damageType = 'physical') {
         if (!s.coffin.rewardsDropped) {
           s.coffin.rewardsDropped = true;
           for (const [n, type] of CRYPT_REWARDS.entries())
-            s.drops.push({id: e.id + '-' + type, x: e.x + (n ? 12 : -12), y: e.y + 8, type, qty: 1});
+            s.drops.push({id: e.id + '-' + type, x: e.x + (n ? 12 : -12), y: e.y + 8, type, qty: 1,source:'Boss reward'});
         }
         s.hazards = []; g.message?.('The Coffin Warden falls. Its shield and flame sword remain.');
       } else s.drops.push({id: e.id + '-drop', x: e.x, y: e.y,
@@ -557,10 +558,10 @@ export function drawMausoleumRoom(c, g, p, d, camera, animator = null,view=UNDER
     rect(c, ch.x - 2, ch.y - 6, 4, 4, '#ecd291');
   }
   if (knownPoint(s.coffin)) coffin(c, s.coffin);
-  for (const drop of s.drops) if (knownPoint(drop)) rect(c, drop.x - 3, drop.y - 3, 6, 6, ITEMS[drop.type]?.color || '#eac093');
+  const scavengerView=roomScavengerView(g,p);if(s.theme!=='mausoleum')for(const drop of s.drops)if(knownPoint(drop))drawRoomLootItem(c,drop,8,g.time,scavengerView);
   }
   const ch=s.chest;
-  if(s.theme==='mausoleum')for(const drop of s.drops||[])if(knownPoint(drop)){if(c.drawImage)drawItem(c,drop.type,drop.x,drop.y,18);else rect(c,drop.x-3,drop.y-3,6,6,ITEMS[drop.type]?.color||'#eac093');}
+  if(s.theme==='mausoleum')for(const drop of s.drops||[])if(knownPoint(drop))drawRoomLootItem(c,drop,18,g.time,scavengerView);drawRoomScavengers(c,scavengerView,knownPoint);
   const actors=[...s.enemies.filter(e=>(e.hp>0||e.defeated&&(e.deathTimer||0)<3.5)&&e.state!=='dormant'&&knownPoint(e)).map(e=>({...e,cryptEnemy:true})),...g.players.filter(q=>q.room===d.id).map(q=>({...q,x:q.roomX,y:q.roomY,kind:q.kind,sprite:'player'})),...activePatronuses(g,d.id).filter(knownPoint)].sort((a,b)=>a.y-b.y);
   for(const actor of actors){
     if(actor.patronus){animator?.draw(c,actor,time,43);continue;}

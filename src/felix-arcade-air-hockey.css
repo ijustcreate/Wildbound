@@ -106,3 +106,9 @@ dialog#felix-arcade-cabinet.wb-felix-air-hockey{
 /* Lobby remains an accessible menu; let the native illustrated table show through. */
 #felix-arcade-cabinet .ah-stage[data-phase="lobby"] .ah-menu{background:linear-gradient(90deg,#122c3955,#122c39d9 28%,#122c39d9 72%,#122c3955)}
 #felix-arcade-cabinet[data-portrait=true] .ah-stage[data-phase="lobby"] .ah-menu{background:linear-gradient(180deg,#122c3955,#122c39d9 25%,#122c39d9 75%,#122c3955)}
+
+
+/* Code selection uses the same owned three-letter save editor as cabinets.
+   Its frame belongs inside the air-hockey menu, not outside the table. */
+#felix-arcade-cabinet.wb-felix-air-hockey .ah-menu:has(.cab-profile-editor){justify-content:center;overflow:auto}
+#felix-arcade-cabinet.wb-felix-air-hockey .cab-profile-editor{position:relative;inset:auto;width:100%;max-height:100%;overflow:auto;box-sizing:border-box;margin:auto}

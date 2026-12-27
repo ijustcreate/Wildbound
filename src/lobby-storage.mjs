@@ -1,3 +1,4 @@
+import {tickRoomLootScavengers} from './room-loot-scavengers.mjs';
 import {playerInput} from './inventory-input.mjs';
 import {tickStorageRoom} from './storage-room.mjs';
 
@@ -54,4 +55,5 @@ export function tickLobbyStorage(game,practice,state,inputs,dt){
   }
   // Persist only after restoring expedition coordinates and the real portal list.
   if(changed)game.persist();
+  game.scavengerRoomTime=practice.time;tickRoomLootScavengers(game,dt,practice.time);
 }

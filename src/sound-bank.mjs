@@ -151,6 +151,7 @@ CUES.wallBreak.files.push(...oga('item_wood_01'));
 CUES.treeBreak.files.push(...oga('wood_01'));
 CUES.shield.files.push(...oga('metal_01'));
 CUES.magic.files.push(...oga('spell_fire_01'));
+CUES.goldPickup={synthesis:'gold-pickup',bus:'sfx',gain:.30,group:'reward',priority:55,polyphony:6,cooldown:0,distance:420,maxDuration:.30};
 CUES.coin={files:oga('item_coins_01,item_coins_02'),bus:'sfx',gain:.24,group:'reward',priority:55,polyphony:6,cooldown:90,distance:520,maxDuration:.9};
 CUES.lobbyBell={synthesis:'lobby-bell',gain:.42,priority:76,group:'lobby-bell',polyphony:1,cooldown:650,maxDuration:.67,spatial:false};
 CUES.lobbyKick={...impact('impactSoft_heavy',.13),rate:1.32,maxDuration:.32};

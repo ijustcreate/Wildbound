@@ -52,7 +52,7 @@ export function carriedLight(p, packedIntensity = .92) {
   }).filter(Boolean);
   // Merely carrying a lantern or torch improves visibility; combat effects are
   // deliberately checked against equipment slots in night-equipment.mjs.
-  const packed=(p.inventory||[]).some(item=>item&&['torch','lantern'].includes(item.type));
+  const packed=(p.inventory||[]).some(item=>item&&['torch','lantern','dreamember_lantern'].includes(item.type));
   if(packed&&!submerged)equipped.push({radius:280,intensity:packedIntensity,color:'#ffbd70',inventoryLight:true});
   return equipped.sort((a, b) => b.radius - a.radius)[0] || null;
 }
@@ -61,7 +61,7 @@ export function sightRadius(g, p, base = 280) {
   return Math.max(ambient, carriedLight(p)?.radius || 0) * (g.weather?.type === 'monsoon' ? 0.8 : 1);
 }
 export function lightSources(g,room=null) {
-  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,expeditionReality(g,p),p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
+  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,expeditionReality(g,p),p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern','dreamember_lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
   const fireKey=[...(g.spells||[]).filter(b=>b.fire&&b.life>0),...(g.fireballs||[]).filter(b=>!b.ice&&!b.water&&b.life>0),...(g.effects||[]).filter(f=>f.particle==='cinder-trail'&&f.life>0)].map(f=>[f.x,f.y,f.life].join(',')).join(';');
   const packedIntensity=g.trainTest?.design?.wildLands ? .32 : .92;
   const cacheKey=frameKey+':'+fireKey+':'+packedIntensity+':'+(g.uiRevision||0)+elementalLightFrameKey(g);

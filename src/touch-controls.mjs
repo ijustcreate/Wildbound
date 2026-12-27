@@ -39,6 +39,8 @@ export function mountTouchControls({option, join, pause, settings}) {
   const actions = overlay.querySelector('.touch-actions');
   const utilities = overlay.querySelector('.touch-utilities');
   const buttons = overlay.querySelectorAll('[data-touch-action]:not([data-touch-action="pause"])');
+  const arcadeButtons = [...arcadePad.querySelectorAll('button')];
+  const arcadePointers = new Map();
   const guardButton = actions.querySelector('[data-touch-action="block"]');
   const attackButton = actions.querySelector('[data-touch-action="attack"]');
   const pressed = new Map();
@@ -56,7 +58,22 @@ export function mountTouchControls({option, join, pause, settings}) {
     guardButton.style.transform = '';
     attackButton.removeAttribute('data-guard-target');
   };
+  const arcadeHeld = action => {
+    for (const contact of arcadePointers.values()) if (contact.directions.has(action)) return true;
+    return false;
+  };
+  const paintArcade = () => {
+    for (const button of arcadeButtons) button.toggleAttribute('data-held', arcadeHeld(button.dataset.touchAction));
+  };
+  const resetArcade = () => {
+    const ids = [...arcadePointers.keys()];
+    arcadePointers.clear();
+    for (const id of ids) if (arcadePad.hasPointerCapture(id)) arcadePad.releasePointerCapture(id);
+    for (const button of arcadeButtons) pulses.delete(button.dataset.touchAction);
+    paintArcade();
+  };
   const reset = () => {
+    resetArcade();
     stick = aim = null;
     guardAttack = false;
     resetGuardDrag();
@@ -122,10 +139,62 @@ export function mountTouchControls({option, join, pause, settings}) {
     thumb.style.transform = '';
   };
 
+  // Capture the whole cross rather than each arrow: an iOS touch keeps the
+  // original event target as it slides, so hit-test its *current* coordinates.
+  // Match the three-by-three visual grid; the middle is neutral and its four
+  // unpainted corners combine adjacent arrows, as on a physical D-pad.
+  const directionsAt = event => {
+    const {left, top, width, height} = arcadePad.getBoundingClientRect();
+    const x = (event.clientX - left) / width, y = (event.clientY - top) / height;
+    const directions = new Set();
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return directions;
+    if (x < 1/3) directions.add('tvleft');
+    else if (x > 2/3) directions.add('tvright');
+    if (y < 1/3) directions.add('tvup');
+    else if (y > 2/3) directions.add('tvdown');
+    return directions;
+  };
+  const moveArcade = event => {
+    const contact = arcadePointers.get(event.pointerId);
+    if (!contact) return;
+    const next = directionsAt(event);
+    if (next.size !== contact.directions.size || [...next].some(action => !contact.directions.has(action))) {
+      contact.slid = true;
+      contact.directions = next;
+      paintArcade();
+    }
+  };
+  arcadePad.onpointerdown = event => {
+    if (!arcadeActive || event.button !== 0 || arcadePointers.has(event.pointerId)) return;
+    event.preventDefault();
+    for (const button of arcadeButtons) pulses.delete(button.dataset.touchAction);
+    arcadePointers.set(event.pointerId, {directions: directionsAt(event), since: performance.now(), slid: false});
+    arcadePad.setPointerCapture(event.pointerId);
+    paintArcade();
+  };
+  arcadePad.onpointermove = moveArcade;
+  arcadePad.onpointerup = arcadePad.onpointercancel = arcadePad.onlostpointercapture = event => {
+    const contact = arcadePointers.get(event.pointerId);
+    if (!contact) return;
+    // Only a stationary quick tap gets the original short input pulse. After
+    // any glide, never reassert a previously held direction on release.
+    if (event.type === 'pointerup') moveArcade(event);
+    if (event.type === 'pointerup' && !contact.slid) {
+      for (const action of contact.directions) pulses.set(action, contact.since + 100);
+    }
+    arcadePointers.delete(event.pointerId);
+    paintArcade();
+  };
+  for (const button of arcadeButtons) {
+    button.onclick = event => {
+      if (arcadeActive && event.detail === 0) pulses.set(button.dataset.touchAction, performance.now() + 100);
+    };
+  }
+
   for (const button of buttons) {
     const action = button.dataset.touchAction;
+    if (action.startsWith('tv')) continue;
     button.onpointerdown = event => {
-      if (action.startsWith('tv') && !arcadeActive) return;
       if (event.button !== 0 || pressed.has(action)) return;
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
@@ -181,14 +250,10 @@ export function mountTouchControls({option, join, pause, settings}) {
         overlay.classList.toggle('touch-arcade-active', arcadeActive);
         arcadePad.inert = !arcadeActive;
         arcadePad.setAttribute('aria-hidden', String(!arcadeActive));
-        for (const button of arcadePad.querySelectorAll('button')) {
-          pressed.delete(button.dataset.touchAction);
-          pulses.delete(button.dataset.touchAction);
-          button.removeAttribute('data-held');
-        }
+        resetArcade();
       }
       if (!playing || !next) return null;
-      const held = action => pressed.has(action) || (pulses.get(action) ?? 0) > now;
+      const held = action => pressed.has(action) || (action.startsWith('tv') && arcadeHeld(action)) || (pulses.get(action) ?? 0) > now;
       const triggeredGuardAttack = guardAttack; guardAttack = false;
       const x = stick?.x ?? 0, y = stick?.y ?? 0;
       return {

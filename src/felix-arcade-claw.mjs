@@ -229,7 +229,9 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   }
  }
  function openAt(){if(picked){const pose=gripPose();heldAnim={p:picked,from:pose.screen,size:Math.round(clawPrizeDef(picked.type).size*(.93+pose.z/200))};picked=null;pickInfo=null;resetCarry();fallProgress=0}}
+ let titleTime=0;
  function update(dt,input={}){
+  if(mode==='title'){titleTime=(titleTime+Math.max(0,Math.min(.05,Number(dt)||0)))%600;return state();}
   if(disposed||!validMode.has(mode)||mode!=='playing')return state();
   if(!stillHere()){mode='lost';note('ADVENTURE CLOSED');notify(true);return state()}
   const act=!!(input.action||input.fire),special=!!input.secondary,tap=!!input.pointerTap;
@@ -356,7 +358,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  }
  function render(){
   if(!ctx||disposed)return false;
-  ctx.imageSmoothingEnabled=false;if(mode==='title'){drawArcadeTitleArt(ctx,'prize-claw');return true;}fill(0,0,384,216,'#171522');
+  ctx.imageSmoothingEnabled=false;if(mode==='title'){drawArcadeTitleArt(ctx,'prize-claw',titleTime);return true;}fill(0,0,384,216,'#171522');
   // Cabinet marquee, glass well, chrome/aluminium side rails and coin-free prize chute.
   fill(0,0,384,20,'#271f33');fill(0,19,384,1,'#d09967');
   fill(5,3,4,13,'#e7a360');fill(11,3,2,13,'#f7d5a2');

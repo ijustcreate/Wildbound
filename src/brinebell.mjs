@@ -13,6 +13,7 @@ import {openObservatory} from './observatory-ui.mjs';
 import {brinebellBuildings,BRINEBELL_FIELD,BRINEBELL_GATE,BRINEBELL_APPLES,surveyPoint,BRINEBELL_LOST,BRINEBELL_DOCKS,brinebellAt,brinebellBlocked} from './brinebell-layout.mjs';
 import {brinebellBoatChoices,startBrinebellVoyage,brinebellBoatPrompt,interactBrinebellBoat,tickBrinebellBoats} from './brinebell-boats.mjs';
 
+import {iriDreamDiscovered,iriDreamGeometry,tickIriDream,IRI_PRIMARY} from './iri-dream.mjs';
 export const FLEECE_DAYS=3;
 export const FOLLOW_SECONDS=180;
 const active=g=>g.trainTest?.design.wildLands&&!g.trainTest.design.activeRoom&&!g.trainTest.activeTwilightReality;
@@ -60,6 +61,7 @@ export function brinebellActors(g){
   const state=brinebellState(g);if(!state)return [];
   return BRINEBELL_CAST.map(spec=>{
     const a=state.actors.find(a=>a.id===spec.id);
+    if(spec.id===IRI_PRIMARY&&iriDreamDiscovered(g)){const point=iriDreamGeometry(g)?.primary;if(point)Object.assign(a,point,{moving:false,walking:false,animationAction:'idle',faceX:1,faceY:0,activity:'keeping the dream candle lit'});delete a.sleepBedId;delete a.bedRest;delete a.sleepHouseId;}
     return Object.assign(a,{kind:'player',sprite:spec.id,name:spec.name,title:spec.title,hp:1,maxHp:1,
       fiddleHappy:(a.fiddleHappyUntil||0)>(g.sky?.elapsed??g.time),brinebellCostume:spec.key,appearance:spec.appearance,equipment:{},brinebellSpec:spec});
   });
@@ -85,6 +87,7 @@ function walkResident(g,a,target,dt){
 }
 export function brinebellSchedule(g,npc){
   const spec=npc.brinebellSpec||BRINEBELL_CAST.find(n=>n.id===npc.id);
+  if(spec.id===IRI_PRIMARY&&iriDreamDiscovered(g))return {...(iriDreamGeometry(g)?.primary||spec.home),activity:'keeping the dream candle lit'};
   const hour=wildClockHour(g);
   if(hour<5||hour>=22){const bed=brinebellBedFor(g.trainTest.design,spec);return bed?{...bed,activity:'sleeping'}:{...spec.home,activity:'resting at home'};}
   if(spec.key==='ena'&&(hour>=18||hour<7))return {...spec.work,activity:'tending the beacon'};
@@ -106,6 +109,7 @@ function moveSheep(g,s,target,dt,speed){
 }
 function tickVillage(g,state,dt,nearby){
   for(const a of brinebellActors(g)){
+    if(a.id===IRI_PRIMARY&&iriDreamDiscovered(g))continue;
     const ferry=state.boats.find(b=>b.ferry);
     if(a.id==='brinebell_tam'&&(ferry?.route||ferry?.dock!=='brinebell')){a.moving=false;a.animationAction=ferry?.route?'scull_oar':'hold_oar';continue;}
     if(a.id==='brinebell_jory'&&fiddlePlaying(g,state)){a.moving=false;a.animationAction='play_violin';a.activity='playing a harbor reel';continue;}
@@ -132,6 +136,7 @@ function tickVillage(g,state,dt,nearby){
 export function tickBrinebell(g,dt){
   if(!g.trainTest?.design.wildLands)return;
   const state=brinebellState(g);
+  tickIriDream(g,state);
   // The saved world clock grows fleece even while the party visits another room.
   tickBrinebellBoats(g,dt);
   tickFiddle(g,state);
@@ -156,7 +161,7 @@ export function tickBrinebell(g,dt){
   }
 }
 const onFoot=(g,p)=>active(g)&&p.hp>0&&!p.ui&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.vehicleId&&!p.brinebellBoat;
-const nearbyNpc=(g,p)=>brinebellActors(g).filter(a=>distance(a,p)<57).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+const nearbyNpc=(g,p)=>brinebellActors(g).filter(a=>!(a.id===IRI_PRIMARY&&iriDreamDiscovered(g))&&distance(a,p)<57).sort((a,b)=>distance(a,p)-distance(b,p))[0];
 const nearbySheep=(g,p)=>brinebellSheep(g).filter(a=>distance(a,p)<48).sort((a,b)=>distance(a,p)-distance(b,p))[0];
 export const canShear=p=>[p.equipment?.hand1,p.equipment?.hand2].some(id=>id==='brinebell_shears'||id==='dagger'||ITEMS[id]?.base==='dagger');
 function nearBeaconScope(g,p){
@@ -229,10 +234,10 @@ function reward(g,p,item,qty,cost){
   if(!give(draft,item,qty)){notice(g,'Make room in your backpack, then speak to me again.');return false;}
   p.inventory=draft;return true;
 }
-export function validBrinebellDialogue(g,p){return !!(p.ui?.brinebell&&active(g)&&brinebellActors(g).some(a=>a.id===p.ui.brinebell&&distance(a,p)<=95));}
+export function validBrinebellDialogue(g,p){return !!(p.ui?.brinebell&&!(p.ui.brinebell===IRI_PRIMARY&&iriDreamDiscovered(g))&&active(g)&&brinebellActors(g).some(a=>a.id===p.ui.brinebell&&distance(a,p)<=95));}
 export function brinebellDialogue(g,p){
   const npc=brinebellActors(g).find(a=>a.id===p.ui?.brinebell),q=records(p);
-  if(!npc||distance(npc,p)>95||!active(g))return {npc:npc||{name:'Brinebell resident',title:'Brinebell'},text:'The conversation has ended.',choices:[goodbye]};
+  if(!npc||!validBrinebellDialogue(g,p))return {npc:npc||{name:'Brinebell resident',title:'Brinebell'},text:'The conversation has ended.',choices:[goodbye]};
   const key=npc.brinebellSpec.key,choices=[],errand=BRINEBELL_ERRANDS[key];
   let text={
     rowan_native:'I mark the deep water in blue. Those little crosses are rocks I found the hard way. Ask the boatwright how much a new keel costs.',

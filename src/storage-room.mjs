@@ -5,6 +5,7 @@ import {roomBlocked,ROOM_STATIONS,storageChestPoints} from './shops.mjs';
 import {nearOutfitKeeper} from './outfit-keeper-station.mjs';
 import {tickRobotRepair,storageOwner,robotOnline,nearStorageRobot,openRobotIntroduction} from './storage-repair.mjs';
 import {storageRoomLoot} from './room-loot-data.mjs';
+import {frightenRoomLootScavengers} from './room-loot-scavengers.mjs';
 import {collectRoomLoot,nearbyRoomLoot} from './room-loot.mjs';
 export function nearbyStorageChest(p){
   if(p.ui||p.roomJumpHeight>0||p.hp<=0)return -1;
@@ -39,7 +40,7 @@ function tickStorageJump(game,p,input,dt){
 
 // The expedition and lobby use the same room movement and station interactions.
 export function tickStorageRoom(game,p,input,dt,interact=false,loot=input.loot&&!p.previousInput?.loot){
-  if(input.attack&&!p.previousInput?.attack){if(!catchChocolateFrog(game,p)){p.attack=.3;game.onSound?.('swing',p);}}
+  if(input.attack&&!p.previousInput?.attack){if(!catchChocolateFrog(game,p)){frightenRoomLootScavengers(game,p);p.attack=.3;game.onSound?.('swing',p);}}
   tickStorageJump(game,p,input,dt);
   const bodies=roomContacts(game,p,p.room);
   relieveRoomOverlap(game,p,bodies,(x,y)=>x<25||x>295||y<45||y>218||roomBlocked(x,y),dt);

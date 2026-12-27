@@ -190,6 +190,11 @@ export const ITEMS = {
       meleeBurn: { duration: 2, damage: 1 },
       description: "Either hand · a weak, flaming strike that can ignite enemies and trees.",
   },
+  dreamember_lantern: {
+    name:'Dreamember Lantern',base:'lantern',slot:'hand1',eitherHand:true,damage:3,reach:42,stack:1,supplyOnly:true,color:'#edc776',artColor:'#edc776',
+    lightSource:{radius:150,intensity:1,color:'#ffdf91'},fire:{duration:2,damage:1,meltRadius:24},meleeBurn:{duration:2,damage:1},
+    description:'Iri relit your trail lantern with Dreamember. Held in either hand, its light recalls ordinary Wildbound colours within the Void. It provides no protection from its dangers.',
+  },
   torch: {
     reach:52,
     name: "Trail torch", slot: "hand1", eitherHand: true, damage: 5,

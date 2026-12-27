@@ -5,7 +5,8 @@ export const ARCADE_GAMES=Object.freeze([
  ['midnight-hunt','Midnight Hunt'],['star-runner','Star Runner'],['crystal-stack','Crystal Stack'],
  ['air-hockey','Air Hockey'],['ironwood-siege','Ironwood Siege'],['underhold','Underhold'],
  ['burrow-blitz','Burrow Blitz'],['bubble-burrow','Bubble Burrow'],['frog-crossing','Frog Crossing'],
- ['wilds-duel','Wilds Duel'],['wildbound-rally','Wildbound Rally'],['prize-claw','Prize Claw'],['ghost-maze','Ghost Maze'],['sky-squadron','Sky Squadron'],
+ ['wilds-duel','Wilds Duel'],['wildbound-rally','Wildbound Rally'],['prize-claw','Prize Claw'],['ghost-maze','Ghost Maze'],['sky-squadron','Sky Squadron'],['ember-vanguard','Ember Vanguard'],
+ ['wildwest-pinball','Wild West Pinball'],['jungle-temple-pinball','Jungle Temple Pinball'],['skee-ball','Skee-Ball'],
 ].map(([gameId,title])=>Object.freeze({gameId,title})));
 const known=new Set(ARCADE_GAMES.map(g=>g.gameId));
 const PREFIX='wildbound-felix-arcade-v2:';
@@ -26,16 +27,16 @@ export function arcadeProfileKey(hero){
 function safeGet(key){try{return globalThis.localStorage?.getItem(key)??null;}catch{return null;}}
 function safeSet(key,value){try{const storage=globalThis.localStorage;if(!storage)return false;value===null?storage.removeItem(key):storage.setItem(key,value);return true;}catch{return false;}}
 function safeParse(raw){try{return raw?JSON.parse(raw):null;}catch{return null;}}
-const initialsOK=slot=>typeof slot==='string'&&/^[A-Z]{3}$/.test(slot);
+export const arcadeInitialsOK=slot=>typeof slot==='string'&&/^[A-Z]{3}$/.test(slot);
 export const IRONWOOD_SAVE_WORDS=Object.freeze(['ASH','BARK','BIRCH','BLADE','BOAR','BONE','BRIAR','CAVE','CROW','DAWN','ELK','EMBER','FERN','FLINT','FOX','FROST','GATE','HART','IRON','IVY','KEEP','MOSS','OAK','OWL','PINE','RAVEN','ROOT','RUNE','SAGE','STAR','STONE','WOLF']);
 const wordSet=new Set(IRONWOOD_SAVE_WORDS);
-const initialsGames=new Set(['midnight-hunt','underhold','ironwood-siege']);
+const initialsGame=gameId=>known.has(gameId)&&gameId!=='prize-claw';
 const wordCode=slot=>typeof slot==='string'&&slot.split('-').length===3&&slot.split('-').every(w=>wordSet.has(w));
-const validSlot=(gameId,slot)=>initialsOK(slot)||(gameId==='ironwood-siege'&&wordCode(slot));
+const validSlot=(gameId,slot)=>arcadeInitialsOK(slot)||(gameId==='ironwood-siege'&&wordCode(slot));
 export const displayArcadeSlot=slot=>slot==='legacy'?'LEGACY':String(slot||'').replaceAll('-',' ');
 function saveBase(gameId,hero){const profile=arcadeProfileKey(hero);return known.has(gameId)&&profile?PREFIX+'save:'+gameId+':'+encodeURIComponent(profile):null;}
 function rawSlot(base,slot){return slot==='legacy'||slot==null?base:base+':initials:'+slot;}
-function getLetterAliases(gameId,hero){const base=saveBase(gameId,hero);if(!base)return {};const raw=safeParse(safeGet(base+':letter-aliases'));return raw&&typeof raw==='object'&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter(([k,v])=>initialsOK(k)&&(gameId==='ironwood-siege'&&wordCode(v)||v==='legacy'))):{};}
+function getLetterAliases(gameId,hero){const base=saveBase(gameId,hero);if(!base)return {};const raw=safeParse(safeGet(base+':letter-aliases'));return raw&&typeof raw==='object'&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter(([k,v])=>arcadeInitialsOK(k)&&(gameId==='ironwood-siege'&&wordCode(v)||v==='legacy'))):{};}
 function physicalSlots(base){try{const storage=globalThis.localStorage;if(!storage||!base)return [];const prefix=base+':initials:';return Array.from({length:storage.length},(_,i)=>storage.key(i)).filter(k=>k?.startsWith(prefix)).map(k=>k.slice(prefix.length));}catch{return [];}}
 // Existing snapshots remain byte-for-byte in their original keys. The letter
 // alias map is per character, so old exact word-code reads remain possible;
@@ -43,8 +44,9 @@ function physicalSlots(base){try{const storage=globalThis.localStorage;if(!stora
 function migrateLetterCodes(gameId,hero){
  const base=saveBase(gameId,hero);if(!base)return {};
  const aliases=getLetterAliases(gameId,hero),slots=physicalSlots(base);let dirty=false;
- for(const code of slots.filter(initialsOK))if(Object.hasOwn(aliases,code)){delete aliases[code];dirty=true;}
- const used=new Set([...slots.filter(initialsOK),...Object.keys(aliases)]),values=new Set(Object.values(aliases));
+ for(const [code,slot] of Object.entries(aliases))if(!safeParse(safeGet(rawSlot(base,slot)))?.snapshot){delete aliases[code];dirty=true;}
+ for(const code of slots.filter(arcadeInitialsOK))if(Object.hasOwn(aliases,code)){delete aliases[code];dirty=true;}
+ const used=new Set([...slots.filter(arcadeInitialsOK),...Object.keys(aliases)]),values=new Set(Object.values(aliases));
  const sources=gameId==='ironwood-siege'?slots.filter(wordCode).filter(slot=>safeParse(safeGet(rawSlot(base,slot)))?.snapshot).sort():[];if(safeParse(safeGet(base))?.snapshot)sources.unshift('legacy');
  for(const slot of sources){if(values.has(slot))continue;
    let code=slot==='legacy'?'AAA':slot.split('-').map(w=>w[0]).join('');
@@ -56,18 +58,18 @@ function migrateLetterCodes(gameId,hero){
 }
 export const migrateIronwoodCodes=hero=>migrateLetterCodes('ironwood-siege',hero);
 export const migrateMidnightInitials=hero=>migrateLetterCodes('midnight-hunt',hero);
-const usesLetterAliases=gameId=>gameId==='ironwood-siege'||gameId==='midnight-hunt';
-function idFor(gameId,hero,slot='legacy'){const base=saveBase(gameId,hero);if(!base)return null;if(slot==='legacy'||slot==null)return base;if(!initialsGames.has(gameId)||!validSlot(gameId,slot))return null;
+const usesLetterAliases=initialsGame;
+function idFor(gameId,hero,slot='legacy'){const base=saveBase(gameId,hero);if(!base)return null;if(slot==='legacy'||slot==null)return base;if(!initialsGame(gameId)||!validSlot(gameId,slot))return null;
  // A real letter-key takes precedence over legacy aliases, even if another
  // version imported a save after aliases were created.
- if(usesLetterAliases(gameId)&&initialsOK(slot)){const raw=rawSlot(base,slot);if(safeGet(raw)!=null)return raw;const alias=getLetterAliases(gameId,hero)[slot];if(alias)return rawSlot(base,alias);}
+ if(usesLetterAliases(gameId)&&arcadeInitialsOK(slot)){const raw=rawSlot(base,slot);if(safeGet(raw)!=null)return raw;const alias=getLetterAliases(gameId,hero)[slot];if(alias)return rawSlot(base,alias);}
  return rawSlot(base,slot);
 }
-export function arcadeInitialsSlots(gameId,hero){const base=saveBase(gameId,hero);if(!base||!initialsGames.has(gameId))return [];const slots=physicalSlots(base);if(usesLetterAliases(gameId)){const aliases=migrateLetterCodes(gameId,hero);return [...new Set([...slots.filter(initialsOK),...Object.keys(aliases)])].filter(slot=>readArcadeSave(gameId,hero,slot)).sort();}return slots.filter(slot=>validSlot(gameId,slot)&&readArcadeSave(gameId,hero,slot)).sort();}
-const lastKey=(gameId,hero)=>{const p=arcadeProfileKey(hero);return p&&initialsGames.has(gameId)?PREFIX+'initials-selected:'+gameId+':'+encodeURIComponent(p):null;};
+export function arcadeInitialsSlots(gameId,hero){const base=saveBase(gameId,hero);if(!base||!initialsGame(gameId))return [];const slots=physicalSlots(base);if(usesLetterAliases(gameId)){const aliases=migrateLetterCodes(gameId,hero);return [...new Set([...slots.filter(arcadeInitialsOK),...Object.keys(aliases)])].filter(slot=>readArcadeSave(gameId,hero,slot)).sort();}return slots.filter(slot=>validSlot(gameId,slot)&&readArcadeSave(gameId,hero,slot)).sort();}
+const lastKey=(gameId,hero)=>{const p=arcadeProfileKey(hero);return p&&initialsGame(gameId)?PREFIX+'initials-selected:'+gameId+':'+encodeURIComponent(p):null;};
 export function arcadeLastInitials(gameId,hero){const key=lastKey(gameId,hero),slot=key?safeGet(key):null;if(usesLetterAliases(gameId)){
  const aliases=migrateLetterCodes(gameId,hero),alias=Object.keys(aliases).find(k=>aliases[k]===slot);if(alias){safeSet(key,alias);return alias;}
- if(initialsOK(slot))return slot;return arcadeInitialsSlots(gameId,hero)[0]||null;
+ if(arcadeInitialsOK(slot))return slot;return ['ironwood-siege','midnight-hunt'].includes(gameId)?arcadeInitialsSlots(gameId,hero)[0]||null:null;
  }return validSlot(gameId,slot)||slot==='legacy'?slot:null;}
 export function rememberArcadeInitials(gameId,hero,slot){const key=lastKey(gameId,hero);return !!key&&(slot==='legacy'||validSlot(gameId,slot))&&safeSet(key,slot);}
 export function readArcadeSave(gameId,hero,slot='legacy'){
@@ -79,7 +81,7 @@ export function readArcadeSave(gameId,hero,slot='legacy'){
 export function writeArcadeSave(gameId,hero,snapshot,slot='legacy',runId=null){
  const key=idFor(gameId,hero,slot);if(!key)return false;
  if(snapshot==null)return safeSet(key,null);
- if(initialsGames.has(gameId)&&validSlot(gameId,slot)&&!readArcadeSave(gameId,hero,slot)&&arcadeInitialsSlots(gameId,hero).length>=8)return false;
+ if(initialsGame(gameId)&&validSlot(gameId,slot)&&!readArcadeSave(gameId,hero,slot)&&arcadeInitialsSlots(gameId,hero).length>=8)return false;
  try{
   const raw=JSON.stringify({v:1,gameId,profile:arcadeProfileKey(hero),savedAt:Date.now(),snapshot,...(validRunId(runId)?{runId}:{})});
   // Protect the other games from an unbounded particle list or storage quota
@@ -87,6 +89,45 @@ export function writeArcadeSave(gameId,hero,snapshot,slot='legacy',runId=null){
   if(raw.length>MAX_SAVE_LENGTH)return false;
   return safeSet(key,raw);
  }catch{return false;}
+}
+// Only a genuine resumable game is offered on the attract screen. The stock
+// ledger of Prize Claw is expedition state, not a resumable arcade run.
+export function arcadeResumable(gameId,snapshot,validate=null){
+ if(!snapshot||gameId==='prize-claw'||typeof snapshot!=='object')return false;
+ if(snapshot.game&&snapshot.game!==gameId||snapshot.kind&&snapshot.kind!==gameId)return false;
+ const mode=snapshot.mode??snapshot.state?.mode;
+ let valid=['playing','paused','map','upgrade'].includes(mode);
+ if(gameId==='crystal-stack')valid=Array.isArray(snapshot.board)&&Array.isArray(snapshot.queue);
+ if(gameId==='underhold')valid=Number.isInteger(snapshot.nextDepth)||Number.isInteger(snapshot.depth)&&Array.isArray(snapshot.tiles);
+ if(gameId==='ironwood-siege'&&mode==='won'&&snapshot.campaignWon)valid=true;
+ if(gameId==='wildbound-rally'&&['won','lost'].includes(mode)&&snapshot.cup&&snapshot.cup.results?.length<snapshot.cup.total)valid=true;
+ if(gameId==='air-hockey')valid=valid&&snapshot.state?.match==='solo';
+ if(!valid)return false;
+ try{return !validate||validate(snapshot)!==false;}catch{return false}
+}
+export function arcadeDisplayedSaveCode(gameId,hero,slot){
+ if(slot==='legacy'&&initialsGame(gameId)){const aliases=migrateLetterCodes(gameId,hero);return Object.keys(aliases).find(k=>aliases[k]==='legacy')||'LEGACY';}
+ return slot?displayArcadeSlot(slot):'';
+}
+export function arcadeContinuationSlots(gameId,hero,validate=null){
+ if(!initialsGame(gameId))return [];
+ return arcadeInitialsSlots(gameId,hero).filter(slot=>arcadeResumable(gameId,readArcadeSave(gameId,hero,slot),validate));
+}
+// New Game doesn't silently overwrite another adventure, including migrated
+// legacy data. First run retains the established legacy slot for compatibility;
+// later runs get an unused code. At the eight-slot cap a fresh run remains
+// playable but unsaved until a slot frees. No existing record is deleted.
+export function freshArcadeSaveSlot(gameId,hero,{preferLegacy=false}={}){
+ if(!initialsGame(gameId))return 'legacy';
+ const base=saveBase(gameId,hero);if(!base)return null;
+ const slots=arcadeInitialsSlots(gameId,hero),physical=physicalSlots(base);
+ if(slots.length>=8)return null;
+ const occupied=new Set([...physical,...slots,...Object.keys(getLetterAliases(gameId,hero))]);
+ if(preferLegacy&&!safeGet(base)&&!occupied.size)return 'legacy';
+ const last=arcadeLastInitials(gameId,hero);
+ if(arcadeInitialsOK(last)&&!occupied.has(last))return last;
+ for(let i=0;i<17576;i++){const code=String.fromCharCode(65+Math.floor(i/676),65+Math.floor(i/26)%26,65+i%26);if(!occupied.has(code))return code;}
+ return null;
 }
 // Historical entries without an owner ID can only be reconciled by name when
 // precisely one known profile carried that name in this game. Never fold two

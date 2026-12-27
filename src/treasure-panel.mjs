@@ -15,7 +15,10 @@ function drawVictoryPrizePanel(panel,g,p,el,button,controls,rows,offer){
  header.append(el('strong','Victory chest'),el('span',p.name),button('×','close',()=>click('close')));panel.append(header);
  const surface=el('div','','victory-prize-containers');
  const chest=el('section','','victory-prize-chest');chest.setAttribute('aria-label','Your victory rewards');
- const chestHead=el('div','','victory-prize-heading');chestHead.append(el('strong','Your rewards'),el('small',offer?'Choose 1 • '+offer.coins+' gold':'Personal prize claimed'));chest.append(chestHead);
+ const chestHead=el('div','','victory-prize-heading');chestHead.append(el('strong','Your rewards'));
+ const reward=el('small',offer?'Choose 1 • '+offer.coins+' gold':'Personal prize claimed');
+ if(offer){const icon=el('canvas');icon.width=icon.height=24;icon.style.verticalAlign='middle';icon.style.marginRight='4px';icon.setAttribute('aria-hidden','true');drawItem(icon.getContext('2d'),'gold',12,12,24);reward.prepend(icon);}
+ chestHead.append(reward);chest.append(chestHead);
  const grid=el('div','','victory-prize-grid');
  rows.forEach((row,i)=>{
   const item=row.item,d=ITEMS[item?.type],b=button('','treasure-row-'+i,()=>{if(u.index!==i)click('select:'+i);click('use');});

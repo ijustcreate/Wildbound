@@ -151,7 +151,9 @@ import {wardrobeLucyDialogueView,wardrobeLucyDialogueAction} from './wardrobe-lu
 import {wardrobeTumnusDialogueView,wardrobeTumnusDialogueAction} from './wardrobe-wilds-site.mjs';
 import {partyTravelView,partyTravelAction} from "./party-travel.mjs";
 import {libraryDialogueView,libraryDialogueAction} from './library-dialogue.mjs';
+import {iriDreamDialogueView,iriDreamDialogueAction} from './iri-dream.mjs';
 export function npcDialogueView(g,p){
+  if(p.ui?.iriDream)return withExpeditionPlayer(g,p,()=>iriDreamDialogueView(g,p));
   if(p.ui?.arcadePrizeBooth)return {title:'Prize Booth',text:'Coming Soon',choices:[{label:'Close',action:'close'}]};
   if(p.ui?.cemeteryResident)return cemeteryDialogueView(g,p);
   if(p.ui?.charonFerry)return charonFerryView(g,p);
@@ -251,6 +253,7 @@ function ordinaryDialogueView(g,p){
 function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!npc.imperio&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
 import {dialogueChoice} from './dialogue-mouth.mjs';
 export function npcDialogueAction(g,p,action){
+  if(p.ui?.iriDream)return withExpeditionPlayer(g,p,()=>iriDreamDialogueAction(g,p,action));
   if(p.ui?.arcadePrizeBooth){if(['close','use','choice:0'].includes(action)){p.ui=null;p.consumeInput=true;}return true;}
   if(p.ui?.cemeteryResident)return cemeteryDialogueAction(g,p,action);
   if(p.ui?.charonFerry)return charonFerryAction(g,p,action);

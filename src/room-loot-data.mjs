@@ -28,7 +28,7 @@ export function dropRoomLoot(game,p,type,qty=1,metadata={}) {
   if(door.temple)return dropTempleLoot(game,p,type,qty,metadata);
   const items=door.oldWell?(door.well.drops??=[]):((game.storageRoomLoot??={})[storageRoomKey(door)]??=[]);
   const item={...structuredClone(metadata),id:game.nextId++,x:p.roomX,y:p.roomY,type,qty,
-    source:p.name+' dropped',manualPickup:true};
+    source:p.name+' dropped',manualPickup:true,playerDropped:true,scavengerRealm:p.twilightReality===true?'void':'ordinary'};
   items.push(item);
   game.onSound?.('drop',p);
   return item;

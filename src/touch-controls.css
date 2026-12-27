@@ -121,7 +121,7 @@ body.touch-input-enabled {
   transition: transform 360ms cubic-bezier(.22, .85, .25, 1.035), opacity 180ms ease;
   pointer-events: none;
 }
-.touch-arcade-active .touch-arcade { opacity: 1; transform: translateY(0) scale(1); }
+.touch-arcade-active .touch-arcade { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; touch-action: none; }
 .touch-controls .touch-arcade [data-touch-action] {
   width: 44px;
   height: 44px;

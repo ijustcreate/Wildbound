@@ -1,3 +1,4 @@
+import {dreamClearAt} from './iri-dream.mjs';
 import {observeBabblefishCritter,babblefishObserving} from './babblefish-emotes.mjs';
 import {nightWildAnimal} from './night-wildlife.mjs';
 import {guardianFlight} from './guardian-raven.mjs';
@@ -394,7 +395,7 @@ export class Animator {
         const {bounds,hatBounds}=playerHeadwearPickingBounds(actor,time,size,rig.data,headwear.itemId);
         recordHeadwearTarget(this.liveHeadwearGame,headwear,bounds,hatBounds,headwearView);
       }
-      const consumed=this.twilightReality?.canvas===ctx.canvas&&actor.twilightConsumption>0;
+      const consumed=this.twilightReality?.canvas===ctx.canvas&&actor.twilightConsumption>0&&!dreamClearAt(this.twilightReality?.dreamLights,actor.x,actor.y);
       if(consumed)paintTwilightConsumption(ctx,actor,time,size,false);
       const draw=pen=>celShadingEnabled()&&character&&pen===ctx?this.drawCutoutCharacter(pen,actor,time,size,lighting):this.drawActor(pen,actor,time,size,lighting);
       const result=twilightRole?paintTwilightActor(this,ctx,actor,time,size,twilightRole,draw):draw(ctx);

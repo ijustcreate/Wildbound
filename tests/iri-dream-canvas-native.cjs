@@ -1,0 +1,4 @@
+const {app,BrowserWindow}=require('electron'),path=require('node:path'),fs=require('node:fs'),os=require('node:os');
+app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wb-dream-test-')));
+app.commandLine.appendSwitch('mute-audio');
+app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false}});w.webContents.setAudioMuted(true);try{await w.loadFile(path.join(process.cwd(),'tests/iri-dream-canvas-native.html'));let result;for(let n=0;n<100&&!result;n++){result=await w.webContents.executeJavaScript('window.dreamTest||null');if(!result)await new Promise(r=>setTimeout(r,50));}if(!result?.ok)throw Error(JSON.stringify(result));console.log('PASS actual Electron Canvas dream masking');app.exit(0)}catch(e){console.error(e);app.exit(1)}});

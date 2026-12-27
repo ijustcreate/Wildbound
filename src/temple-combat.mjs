@@ -1,3 +1,4 @@
+import {frightenRoomLootScavengers} from './room-loot-scavengers.mjs';
 import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {heightReach} from './player-height.mjs';
 import {catchChocolateFrog} from './chocolate-frogs.mjs';
@@ -26,6 +27,7 @@ export function templeCombatInput(g,p,input,dt){
   if(ranged&&input.attack)p.charge=Math.min(1.2,(p.charge||0)+dt);
   const fired=ranged?!input.attack&&old.attack:input.attack&&!old.attack;
   if(!fired||p.templeAttackCooldown>0)return;
+  if(!ranged)frightenRoomLootScavengers(g,p);
   const charge=p.charge||0;p.charge=0;p.templeAttackCooldown=.38;
   const n=Math.hypot(p.faceX||0,p.faceY||0)||1,aim={x:(p.faceX||0)/n,y:(p.faceY||0)/n};
   for(const slot of slots.length?slots:['hand1']){

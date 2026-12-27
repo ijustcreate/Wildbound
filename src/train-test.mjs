@@ -1,5 +1,7 @@
+import {tickInactiveLootScavengers} from './loot-scavengers.mjs';
 import {hockeyPrompt,interactFrostmereHockey,tickHockeyRink,tickHockeyCoachDialogue,hockeyNetBlocked} from './hockey-rink.mjs';
 import {FELIX_ARCADE_ROOM,felixArcadeBlocked} from './felix-arcade-layout.mjs';
+import {tickArcadeSkeeBall} from './felix-arcade-skeeball.mjs';
 import {tickArcadeSeat} from './felix-arcade-seating.mjs';
 import {inFelixArcade,felixArcadePrompt,interactFelixArcade,arcadeExplorerOccupied} from './felix-arcade-room.mjs';
 import {beholderPetFlies} from './beholder-pet-flight.mjs';
@@ -215,6 +217,7 @@ import {finishHomesteadDive,homesteadSpringboardAt,homesteadSpringboardSupport,l
 import {floatingRider,syncFloatingPlatform} from './floating-platforms.mjs';
 import {beginNothingDrop,beginNothingRiftDrop,nothingHoleAt,tickNothingDesktopPlayer} from './wildbound-desktop-portal.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
+import {interactIriDream,iriDreamPrompt,validIriDreamDialogue} from './iri-dream.mjs';
 import {openTwilightMumble,twilightSpeaker} from './twilight-npc.mjs';
 import {tickMoonwalk} from './wildbound-desktop-moonwalk.mjs';
 import {tickTwilightCrossing,tickTwilightFall,TWILIGHT_MAP_BOUNDS} from './wildbound-twilight-edge.mjs';
@@ -524,6 +527,7 @@ export function trainInteraction(g,p,cs=null){
  if(expeditionRoom(g,p)===TWILIGHT_PYRAMID_ROOM||twilightPyramidCanEnter(g,p))return interactTwilightPyramid(g,p);
  cs??=trainCarsForService(train);
  if(searchFallenStar(g,p)||tendHollowCamp(g,p)||openVoidMoonveil(g,p))return true;
+ if(interactIriDream(g,p))return true;
  if(inTwilightReality(g,p)&&openTwilightMumble(g,p,twilightSpeaker(g,p,worldTrainPrompt(g,p))))return true;
  if(inBankLockboxes(g))return interactBankLockbox(g,p);
  if(inDiagonArena(g))return interactDiagonArena(g,p);
@@ -685,6 +689,7 @@ function worldTrainPrompt(g,p){
  if(redwood)return key+' · '+redwood;
  if(redwoodCanopyActive(t,p))return '';
  const castle=castlePrompt(g,p);if(castle)return key+' · '+castle;
+ const dream=!r&&iriDreamPrompt(g,p);if(dream)return key+' · '+dream;
  const brinebell=!r&&brinebellPrompt(g,p);if(brinebell)return key+' · '+brinebell;
  const reedwatch=!r&&reedwatchPrompt(g,p);if(reedwatch)return key+' · '+reedwatch;
  const greyhaven=!r&&greyhavenCastPrompt(g,p);
@@ -754,6 +759,7 @@ export function tickTrainTest(g,dt,inputs){
   try{return tickTrainTestLayer(g,dt,inputs);}
   finally{
    focusExpeditionLayer(g);
+   tickInactiveLootScavengers(g);
    tickCinderWraithPursuit(g,Math.min(dt,.05),new Set(g.players.map(p=>expeditionSceneFor(g,p))));
   }
  }
@@ -777,6 +783,7 @@ export function tickTrainTest(g,dt,inputs){
    for(const player of players)if(player.hp<=0)tickTwilightConsumption(g,player,0);
   },scene.twilight);
  }finally{focusExpeditionLayer(g);}
+ tickInactiveLootScavengers(g);
  tickCinderWraithPursuit(g,elapsed,new Set(scenes.keys()));
  if(['play','won'].includes(g.phase)&&!g.players.some(p=>p.hp>0))g.phase='lost';
  return true;
@@ -793,6 +800,7 @@ function tickFelixArcadeExplorer(g,p,dt,inputs){
   clearSwordPolish(p);
   return;
  }
+ if(tickArcadeSkeeBall(g,p,input,old,dt))return;
  observeFlooHearth(g,p,DISCOVERY_SHOP);
  if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
  p.consumeInput=!!p.ui;p.swimming=false;delete p.underWildIce;
@@ -984,6 +992,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    }
    p.trainVisualLift=p.trainGround;return;
   }
+  if(p.ui?.iriDream&&!validIriDreamDialogue(g,p)){p.ui=null;p.consumeInput=false;}
   if(p.ui?.brinebell&&!validBrinebellDialogue(g,p)){p.ui=null;p.consumeInput=false;}
   if(p.ui){
    p.charge=0;p.moving=false;

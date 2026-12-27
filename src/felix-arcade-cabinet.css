@@ -908,3 +908,21 @@ dialog#felix-arcade-cabinet {
  image-rendering:pixelated;
 }
 #felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick:active::after{transform:none}
+/* Explicit native attract menu. Keep the native art visible and the New Game
+   action directly above Continue. Only the real save picker intercepts entry. */
+#felix-arcade-cabinet .cab-title-front{pointer-events:none}
+#felix-arcade-cabinet .cab-front-choices{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);display:grid;grid-template-columns:1fr;justify-items:stretch;gap:3px;width:36%;min-width:110px;padding:4px;box-sizing:border-box;border:1px solid #ad9469;background:#14272deb;box-shadow:0 2px 0 #111d25;pointer-events:auto}
+#felix-arcade-cabinet .cab-front-choices .cab-front-choice{width:100%;max-width:none;min-height:clamp(27px,4.1vw,42px);font:900 clamp(12px,2vw,17px)/1.1 'Courier New',monospace;box-sizing:border-box;padding:3px 4px;letter-spacing:.035em;border:1px solid #797a66;background:#293d40;color:#f0d8a5;box-shadow:inset 0 1px #52655a;border-radius:0;clip-path:none;text-shadow:none}
+#felix-arcade-cabinet .cab-front-choices .cab-front-choice.cab-selected,#felix-arcade-cabinet .cab-front-choices .cab-front-choice:focus-visible{background:#d9b879;color:#213238;border-color:#fff1b6;outline:1px solid #dfc78e;box-shadow:inset 0 2px #f5e4b2}
+#felix-arcade-cabinet .cab-title-front .cab-profile-editor{pointer-events:auto;inset:3% 7%;max-height:94%;align-content:center}
+#felix-arcade-cabinet .cab-title-front .cab-profile-actions{max-width:100%;overflow:auto}
+#felix-arcade-cabinet[data-game="wilds-duel"][data-front-title="true"] .cab-duel-title-tools{display:none}
+#felix-arcade-cabinet .cab-party-front{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;padding-bottom:3px}
+#felix-arcade-cabinet .cab-party-front-choice{width:45%;min-width:70px;min-height:20px;padding:2px 4px;border-radius:0;pointer-events:auto}
+#felix-arcade-cabinet .cab-party-front-choice.cab-selected{background:#dbbd80;color:#26363c;border-color:#ffedb9}
+@media(max-width:500px){#felix-arcade-cabinet .cab-front-choices{width:42%;bottom:2%;gap:2px;padding:3px}#felix-arcade-cabinet .cab-front-choices .cab-front-choice{min-height:26px;padding:3px;font-size:12px}}
+
+#felix-arcade-cabinet[data-game="ember-vanguard"]{--cab-lit:#edca87;--cab-trim:#9bb698;--cab-case:#34564e;--cab-shade:#20343c}
+#felix-arcade-cabinet[data-game="ember-vanguard"] .cab-marquee{background:linear-gradient(110deg,#244335,#597260 53%,#2b4149)}
+#felix-arcade-cabinet[data-game="ember-vanguard"] .cab-marquee-name{color:#ffe5ad;text-shadow:2px 2px #a57556,3px 4px #1d3036}
+#felix-arcade-cabinet[data-game="ember-vanguard"] .cab-front-choices{width:35%;bottom:2%}

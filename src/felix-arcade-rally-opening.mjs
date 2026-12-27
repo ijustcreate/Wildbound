@@ -25,13 +25,13 @@ export function drawRallyOpening(c,{atlas,drawCar,text,stage='intro',circuit=fal
  // Near hills carry tiny silhouettes and car-size contact shadows.
  function pine(x,y,h){rect(x-1,y-h*.42,3,h*.43,'#4c4239');for(let i=0;i<3;i++){const top=y-h+i*h*.19,half=3+i*h*.22;poly([[x,top],[x-half,top+h*.45],[x+half,top+h*.45]],i%2?'#32594b':'#244a41');rect(x-half*.4,top+h*.39,half*.7,1,'#8b9d72');}}
  for(const [x,y,h] of [[4,149,42],[28,150,29],[52,138,24],[67,132,17],[333,150,22],[355,163,37],[379,167,47]])pine(x,y,h);
- for(const [id,x,y,heading,scale] of [['court-car-2',267,154,-.66,1.42],['pickup-red',112,157,.68,1.53],['court-car-0',191,153,.45,2.24]]){rect(x-16*scale,y-1,34*scale,4*scale,'#3d4946');drawCar(c,atlas,{id,x,y,heading,scale});}
+ for(const [id,bx,y,heading,scale] of [['court-car-2',267,142,-.66,1.42],['pickup-red',112,142,.68,1.53],['court-car-0',191,138,.45,2.24]]){const x=bx+Math.round(Math.sin(time*1.65+bx)*3);for(let i=0;i<5;i++){const age=(time*17+i*7)%26;rect(x-10-age,y+3+(i%3)*2,3+i%3,2,'#c7b48c82');}rect(x-16*scale,y-1,34*scale,4*scale,'#3d4946');drawCar(c,atlas,{id,x,y,heading,scale});}
  // Letterboxed masthead, copper pixel bevel and checker flags.
  rect(0,0,W,53,'#1b3536');rect(0,51,W,2,'#bd9a69');rect(0,54,W,1,'#263c3d');
  for(let i=0;i<5;i++)for(let j=0;j<3;j++)if((i+j)%2===0){rect(10+i*5,13+j*5,5,5,'#c7d4ba');rect(350+i*5,13+j*5,5,5,'#c7d4ba');}
  txt('WILDBOUND',193,9,'#17292b',3);txt('WILDBOUND',192,8,'#f9d990',3);
  txt('RALLY',193,34,'#e9ac61',2);txt('RALLY',192,33,'#fff0b8',2);
  function card(x,y,w,h,label,sub,active){rect(x,y,w,h,'#1b2b2b');rect(x+1,y+1,w-2,h-2,active?'#f8daa0':'#947e5b');rect(x+2,y+2,w-4,h-4,active?'#3a6251':'#263e3a');rect(x+4,y+3,w-8,1,active?'#b1d29b':'#536857');txt(label,x+w/2,y+6,active?'#ffe7af':'#d1d8bb',1);if(sub)txt(sub,x+w/2,y+16,active?'#d8edc0':'#adbda9',1);}
- if(stage==='intro'){card(103,161,178,26,'START NEW RACE',null,true);rect(0,203,W,13,'#172e2d');txt('A / Z / TAP TO START',192,206,'#eee4bc');}
+ if(stage==='intro'){rect(0,203,W,13,'#172e2d');txt('FOREST / BEACH / DESERT',192,206,'#eee4bc');}
  else{rect(0,68,W,84,'#253d38');rect(6,72,W-12,1,'#b69f75');txt('CHOOSE YOUR RACE FORMAT',192,82,'#ffe1a1',2);card(26,108,156,33,'SINGLE RACE','CHOOSE ANY COURSE',!circuit);card(202,108,156,33,'3-RACE CIRCUIT','COMBINED POINTS',circuit);card(129,161,126,26,'CONTINUE',null,true);rect(0,203,W,13,'#172e2d');txt('LEFT / RIGHT FORMAT   A CONTINUE',192,206,'#eee4bc');}
 }

@@ -1,8 +1,9 @@
 import {pixelLine} from './pixel-shapes.mjs';
 import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 
 const cache=new Map();
-const dissolving=new WeakMap();
+const dissolving=new WeakMap(),colonySilk=new WeakMap();
 export const WEB_RASTER_LIMIT=12;
 export const WEB_CLEAR_SECONDS=8;
 // A feathered front travels inward without shrinking or sliding the silk.
@@ -53,11 +54,114 @@ export function groundWebMotion(w,time=0,g={}){
  const pulse=vegetationWind(w.x,w.y,time,vegetationWindStrength(g));
  return {x:Math.round(pulse*.8),y:Math.round(Math.sin(time*1.8+w.x*.013+w.y*.009)),s:1+Math.max(-.018,Math.min(.018,pulse*.007))};
 }
+// Links are distinct woven bridges, not enlarged circles. Longitudinal silk
+// bows in/out from both rosettes; short cross-stitches join those strands
+// into a continuous tapestry. At the endpoints they taper inside the homes.
+const rows=Object.freeze([-1,-.66,-.33,0,.33,.66,1]);
+export function colonySilkPoint(w,t,row){
+ const length=Math.hypot(w.bx-w.ax,w.by-w.ay)||1,dx=(w.bx-w.ax)/length,dy=(w.by-w.ay)/length;
+ const taper=.54+.46*Math.sin(Math.PI*t);
+ const warp=Math.sin(t*Math.PI*2+row*1.15)*2.6*Math.sin(Math.PI*t);
+ const v=row*w.halfWidth*taper+warp;
+ return {x:w.ax+(w.bx-w.ax)*t-dy*v,y:w.ay+(w.by-w.ay)*t+dx*v};
+}
+function paintColonySilk(c,w){
+ const length=Math.hypot(w.bx-w.ax,w.by-w.ay),steps=Math.max(5,Math.min(28,Math.ceil(length/13)));
+ for(const [i,row] of rows.entries()){
+  let a=colonySilkPoint(w,0,row);
+  for(let n=1;n<=steps;n++){
+   const b=colonySilkPoint(w,n/steps,row);
+   pixelLine(c,a,b,i===3?'#dedbe679':i%3===0?'#d8d5e370':'#cac7d75b',i===3?2:1);a=b;
+  }
+ }
+ // Varied sag and node spacing gives the silk a handmade shape rather than a
+ // grid, while staying near the physical link's capsule edge.
+ const bands=Math.max(3,Math.min(18,Math.floor(length/14)));
+ for(let n=1;n<=bands;n++){
+  const t=n/(bands+1),bend=(n%2?1:-1)*Math.min(.035,3/Math.max(1,length));
+  let a=colonySilkPoint(w,t+bend,rows[0]);
+  for(let i=1;i<rows.length;i++){
+   const b=colonySilkPoint(w,Math.max(0,Math.min(1,t+bend*rows[i]*rows[i])),rows[i]);
+   pixelLine(c,a,b,n%3===0?'#ddd7e176':'#ccc8d761',1);a=b;
+  }
+ }
+ for(let i=0;i<4;i++){
+  const t=.18+i*.21,row=i%2?1:-1,a=colonySilkPoint(w,t,row);
+  const b=colonySilkPoint(w,Math.min(1,t+.026),row*1.12);
+  pixelLine(c,a,b,'#dbd3e272',1);
+ }
+}
+function twilightSilk(g){return g?.trainTest?.activeTwilightReality===true;}
+function circleShimmer(c,w,time,radius,flow){
+ const phase=(radius%13)*.31,edge=steppedRing(0,0,radius,radius*.72,phase,36);
+ c.save();const baseAlpha=c.globalAlpha;
+ for(let i=0;i<6;i++){
+  // Vary direction and speed per nest without random flicker. Each compact
+  // glint advances along the same original spoke as the visible silk.
+  const spoke=(i*5+Math.abs(Math.floor(w.x+w.y))%16)%16,a=edge[spoke*2];
+  const t=(time*.24+i*.183+((Math.abs(w.x+w.y*2)%71)/71))%1;
+  const light=Math.sin(t*Math.PI);if(light<.08)continue;
+  const alpha=webSilkOpacity(w.clearProgress,t)*(.12+.29*light);
+  const point=q=>({x:w.x+flow.x+a.x*q*flow.s,y:w.y+flow.y+a.y*q});
+  if(alpha<=0)continue;
+  c.globalAlpha=baseAlpha*alpha;
+  pixelLine(c,point(Math.max(.02,t-.019)),point(Math.min(.99,t+.019)),i%2?'#e6e2ff':'#becafc',1);
+ }
+ c.restore();
+}
+function linkShimmer(c,w,time,offset){
+ c.save();const baseAlpha=c.globalAlpha,opacity=Math.max(0,1-(w.clearProgress||0));if(opacity<=0){c.restore();return;}
+ for(let i=0;i<5;i++){
+  const lane=rows[(i*3+Math.abs(Math.floor(w.x+w.y))%rows.length)%rows.length];
+  const t=(time*.23+i*.211+((Math.abs(w.x+w.y)%73)/73))%1,light=Math.sin(t*Math.PI),a=colonySilkPoint(w,Math.max(0,t-.025),lane),b=colonySilkPoint(w,Math.min(1,t+.025),lane);
+  const alpha=opacity*(.13+light*.29);c.globalAlpha=baseAlpha*alpha;
+  pixelLine(c,{x:a.x+offset.x,y:a.y+offset.y},{x:b.x+offset.x,y:b.y+offset.y},i%2?'#e6e2ff':'#becafc',1);
+ }
+ c.restore();
+}
+function linkRaster(w){
+ if(typeof document==='undefined')return null;
+ let entry=colonySilk.get(w),now=globalThis.performance?.now?.()??Date.now();
+ if(entry&&(!railwayRasterReady(entry.canvas)||now>=entry.nextCheck)){
+  let healthy=false;
+  try{healthy=railwayRasterReady(entry.canvas)&&entry.pen.getImageData(entry.checkX,entry.checkY,1,1).data[3]>0;}catch{}
+  if(!healthy){colonySilk.delete(w);entry=null;}else entry.nextCheck=now+1500;
+ }
+ if(!entry){
+  const margin=Math.ceil(w.halfWidth*1.18)+10,left=Math.floor(Math.min(w.ax,w.bx)-margin),top=Math.floor(Math.min(w.ay,w.by)-margin);
+  const {canvas,context:pen}=railwayRaster(Math.ceil(Math.abs(w.bx-w.ax)+margin*2+2),Math.ceil(Math.abs(w.by-w.ay)+margin*2+2),'forest-colony-silk');
+  if(!pen)return null;pen.translate(-left,-top);paintColonySilk(pen,w);pen.setTransform(1,0,0,1,0,0);
+  const middle=colonySilkPoint(w,.5,0),checkX=Math.round(middle.x-.5)-left,checkY=Math.round(middle.y-.5)-top;
+  entry={canvas,pen,left,top,checkX,checkY,nextCheck:now+1500};
+  try{if(pen.getImageData(checkX,checkY,1,1).data[3]>0)colonySilk.set(w,entry);}catch{}
+ }
+ return entry;
+}
+export function drawColonyGroundWeb(c,w,time=0,g={}){
+ if(w.clearProgress>=1||![w.ax,w.ay,w.bx,w.by,w.halfWidth].every(Number.isFinite)||!(w.halfWidth>0))return;
+ const opacity=Math.max(0,1-(w.clearProgress||0)),twilight=twilightSilk(g);
+ const offset=groundWebMotion(w,time,g),raster=linkRaster(w);
+ c.save();c.globalAlpha*=opacity;
+ const paint=()=>{if(raster)c.drawImage(raster.canvas,raster.left+offset.x,raster.top+offset.y);else{c.save();c.translate(offset.x,offset.y);paintColonySilk(c,w);c.restore();}};
+ paint();
+ // Twilight receives modest extra light even without a moving glint; no
+ // colored wash or haze in the daylight material.
+ if(twilight){c.globalAlpha*=.17;paint();}
+ c.restore();
+ if(twilight)linkShimmer(c,w,time,offset);
+}
+
 export function drawGroundWeb(c,w,time=0,g={}){
+ if(w.wildColonyLink)return drawColonyGroundWeb(c,w,time,g);
  if(!Number.isFinite(w.x)||!Number.isFinite(w.y)||!Number.isFinite(w.radius)||w.radius<=0)return;
  if(w.clearProgress>=1)return;
  const radius=Math.min(220,Math.max(12,Math.round(w.radius/4)*4));
- if(typeof document==='undefined'){paint(c,w.x,w.y,radius);return;}
+ const twilight=twilightSilk(g);
+ if(typeof document==='undefined'){
+  paint(c,w.x,w.y,radius);
+  if(twilight){c.save();c.globalAlpha*=.17;paint(c,w.x,w.y,radius);c.restore();circleShimmer(c,w,time,radius,{x:0,y:0,s:1});}
+  return;
+ }
  let entry=cache.get(radius);
  if(!entry){
   const canvas=document.createElement('canvas');canvas.width=radius*2+32;canvas.height=Math.ceil(radius*1.44)+32;
@@ -88,6 +192,11 @@ export function drawGroundWeb(c,w,time=0,g={}){
  // The existing cached silk image breathes around its fixed collision centre;
  // Canvas scale does not modify the web radius, dissolve mask or saved state.
  const flow=groundWebMotion(w,time,g),width=Math.round(canvas.width*flow.s),height=canvas.height;
- c.drawImage(canvas,Math.round(w.x-width/2+flow.x),Math.round(w.y-height/2+flow.y),width,height);
+ const x=Math.round(w.x-width/2+flow.x),y=Math.round(w.y-height/2+flow.y);
+ c.drawImage(canvas,x,y,width,height);
+ if(twilight){
+  c.save();c.globalAlpha*=.17;c.drawImage(canvas,x,y,width,height);c.restore();
+  circleShimmer(c,w,time,radius,flow);
+ }
 }
 export const webRasterStats=()=>({entries:cache.size,limit:WEB_RASTER_LIMIT});

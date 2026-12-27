@@ -1,3 +1,4 @@
+import {frightenLootScavengers} from './loot-scavengers.mjs';
 import {hitLighthouseRailing} from './wildbound-twilight-lighthouse.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
 import {strikeHockeyPuck} from './hockey-rink.mjs';
@@ -1247,6 +1248,7 @@ export class Game {
       Math.round(charge * 16));
     const damage=baseDamage*giantDamageScale(p),environmentDamage=baseDamage*giantSceneryScale(p);
     const melee = meleeProfile(p);
+    if(!environmentOnly&&!isCharmed(p)&&swordLoadout(p))frightenLootScavengers(this,p,melee.range);
     const puckHit=!environmentOnly&&!isCharmed(p)&&ITEMS[melee.weaponId]?.hockeyStick&&strikeHockeyPuck(this,p,{...melee,charge});
     const handItems=[p.equipment.hand1,p.equipment.hand2].filter(Boolean);
     if(!environmentOnly&&handItems.includes(EXCALIBUR)&&p.hp>0&&p.hp>=p.maxHp){
@@ -1659,8 +1661,8 @@ export class Game {
     this.eventSpawnCount = groups.reduce((sum, enemy) => sum + Math.max(0, Number(enemy.count) || 0), 0);
     const group = this.nextId++;
     let lanternAssigned = this.players.some((p) =>
-      (p.inventory || []).some((i) => i?.type === "lantern") ||
-      Object.values(p.equipment || {}).includes("lantern"),
+      (p.inventory || []).some((i) => ["lantern","dreamember_lantern"].includes(i?.type)) ||
+      Object.values(p.equipment || {}).some(i=>["lantern","dreamember_lantern"].includes(i)),
     );
     let first = null;
     let spawned = 0;

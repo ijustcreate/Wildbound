@@ -4,7 +4,7 @@ import {ARCADE_GAMES,arcadeProfileKey,readArcadeSave,writeArcadeSave,readArcadeB
 let data=new Map(),quota=false;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>data.get(k)??null,setItem:(k,v)=>{if(quota)throw new Error('quota');data.set(k,String(v));},removeItem:k=>data.delete(k)}});
 const dad={profileId:'hero-dad',name:'Dad',device:'keyboard'},kid={profileId:'hero-kid',name:'Thistle',device:'pad:0'};
-test('all fourteen titles appear with blank scores on a fresh profile',()=>{assert.equal(ARCADE_GAMES.length,14);assert.equal(readArcadeLeaderboard().length,14);assert.ok(readArcadeLeaderboard().every(r=>r.score===null));});
+test('all unique registered titles appear with blank scores on a fresh profile',()=>{assert.equal(new Set(ARCADE_GAMES.map(g=>g.gameId)).size,ARCADE_GAMES.length);assert.equal(readArcadeLeaderboard().length,ARCADE_GAMES.length);for(const id of ['sky-squadron','wildwest-pinball','jungle-temple-pinball','skee-ball'])assert.ok(ARCADE_GAMES.some(g=>g.gameId===id));assert.ok(readArcadeLeaderboard().every(r=>r.score===null));});
 test('save is scoped by character, on the same device even when controller changes',()=>{
  const input={v:2,board:[1,2,3],rng:12};assert.ok(writeArcadeSave('crystal-stack',dad,input));input.board[0]=99;
  assert.deepEqual(readArcadeSave('crystal-stack',{...dad,device:'pad:3'}),{v:2,board:[1,2,3],rng:12});

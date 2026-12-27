@@ -1,4 +1,5 @@
 import {railwayRaster,railwayRasterReady,watchRailwayRaster} from './railway-raster-health.mjs';
+import {drawGoldIcon} from './ground-gold-art.mjs';
 import {paintGreyAlienItem} from './grey-alien-art.mjs';
 import {paintAnacondaFang} from './anaconda-fang-art.mjs';
 import {paintBuriedTreasure,BURIED_TREASURE_ITEMS} from './buried-treasure-items.mjs';
@@ -583,7 +584,7 @@ function paintItemBase(c, type) {
     green = "#82aa63";
   const def = ITEMS[type],
     originalType = type;
-  type = ['stick','sapphire','reedwatch_ward_lantern','broom_speed_potion'].includes(originalType)?originalType:itemKind(type);
+  type = ['stick','sapphire','reedwatch_ward_lantern','dreamember_lantern','broom_speed_potion'].includes(originalType)?originalType:itemKind(type);
   if(def?.warlockGear){
     const cloth=def.artColor,bone='#d0c2a2',ink='#292332',mint='#81ceb1';
     if(type==='hat'){r(9,2,6,3,ink);r(6,5,12,4,cloth);r(4,9,16,12,ink);r(5,9,3,11,cloth);r(16,9,3,11,cloth);r(8,8,8,2,bone);r(8,11,8,6,'#443344');r(9,12,2,1,mint);r(13,12,2,1,mint);}
@@ -623,6 +624,8 @@ function paintItemBase(c, type) {
       r(7,3,10,3,'#a78a56');r(5,7,14,15,'#4b827d');r(7,7,10,14,'#9bcbc180');r(7,8,2,11,'#d0efdf');r(5,21,14,2,'#b1d8c8');if(type!=='empty_jar'){r(10,13,type==='caught_frog'?5:3,5,type==='caught_fairy'?'#c7a1dd':type==='caught_dragonfly'?'#85c6cd':'#759c51');r(10,12,1,1,'#f3eebb');r(14,12,1,1,'#f3eebb');}break;
     case 'critter_cage': case 'caught_bird': case 'caught_white_mouse': case 'caught_scavenger':
       r(3,7,19,15,'#493e2e');if(type!=='critter_cage')r(8,12,type==='caught_bird'?6:8,7,type==='caught_white_mouse'?'#e5e7dc':type==='caught_bird'?'#bca477':'#9b886f');for(let i=4;i<23;i+=4)r(i,7,1,15,'#bea775');r(3,6,19,2,'#bea775');r(3,21,19,2,'#bea775');r(10,3,5,3,'#bea775');break;
+    case 'dreamember_lantern':
+      r(8,2,9,2,dark);r(7,4,2,5,gold);r(16,4,2,5,gold);r(5,8,15,3,dark);r(6,11,13,9,gold);r(8,11,9,8,'#b9e8ae');r(11,13,3,5,'#61b77f');r(12,13,1,3,'#f2ffce');r(5,20,15,3,dark);r(11,9,2,2,gold);break;
     case 'reedwatch_ward_lantern':
       r(8,2,9,2,dark); r(7,4,2,5,gold); r(16,4,2,5,gold);
       r(5,8,15,3,dark); r(6,11,13,9,'#55644a'); r(8,11,9,8,'#9ad68e');
@@ -1124,6 +1127,7 @@ function applyItemDye(c, dye, size) {
   c.restore();
 }
 export function drawItem(c, type, x, y, size = 24, dye = null) {
+  if(type==='gold'){drawGoldIcon(c,x,y,size);return;}
   c.save();
   c.imageSmoothingEnabled = false;
   c.drawImage(

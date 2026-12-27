@@ -1,3 +1,5 @@
+import {lootScavengerPresentation,lootScavengerSubjects} from './loot-scavengers.mjs';
+import {drawLootScavengerRat,drawLootScavengerHoles,drawScavengerLootTwinkle} from './loot-scavenger-art.mjs';
 import {mountUniversalDialogue,dialogueFooter,dialogueDimensions,universalDialoguePanel} from './universal-dialogue.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
 import {LOBBY_VICTORY_CHEST,LOBBY_VICTORY_FOOTPRINT} from './classic-victory-lobby.mjs';
@@ -320,7 +322,7 @@ export class PlayableLobby {
       if(this.state.flooTrip===trip)this.closeFlooTrip(trip,result?.reason||'The fireplace could not open a route.');
     });
   }
-  dropItem(player,type,qty,metadata={}){const member=this.state.members.get(player.id);if(!member?.spawned)return false;return this.practice.dropLoot(member.x,member.y,type,qty,player.name+' dropped',true,metadata);}
+  dropItem(player,type,qty,metadata={}){const member=this.state.members.get(player.id);if(!member?.spawned)return false;return this.practice.dropLoot(member.x,member.y,type,qty,player.name+' dropped',true,{...metadata,playerDropped:true});}
   returnFromTv(){
     const game=this.getGame();
     this.tvWildbound?.releaseOwnedDrops();
@@ -1218,7 +1220,9 @@ export class PlayableLobby {
     c.save();
     for(const t of this.practice.traps){c.strokeStyle='#dbbd76';c.lineWidth=3;c.beginPath();c.ellipse(t.x,t.y,15,8,0,0,Math.PI*2);c.stroke();}
     for(const b of this.practice.baits){c.fillStyle='#dc9880';c.fillRect(b.x-4,b.y-3,8,6);}
-    for(const a of this.practice.loot){if(a.embedded&&ARROW_TYPES.includes(a.type))drawEmbeddedArrow(c,a,this.practice.time,this.showLootDetails?.());else{drawItem(c,a.type,a.x,a.y-(a.z||0),26);if(a.qty>1){c.fillStyle='#fff2c4';c.font='bold 10px system-ui';c.textAlign='right';c.fillText(String(a.qty),a.x+14,a.y+13);}}}
+    drawLootScavengerHoles(c,this.practice);
+    for(const drop of this.practice.loot){const look=lootScavengerPresentation(this.practice,drop);if(look?.hidden)continue;const a=look?{...drop,x:look.x,y:look.y+(look.sink||0)}:drop;c.save();if(look)c.globalAlpha*=look.alpha;if(a.embedded&&ARROW_TYPES.includes(a.type))drawEmbeddedArrow(c,a,this.practice.time,this.showLootDetails?.());else{drawItem(c,a.type,a.x,a.y-(a.z||0),26);if(a.qty>1){c.fillStyle='#fff2c4';c.font='bold 10px system-ui';c.textAlign='right';c.fillText(String(a.qty),a.x+14,a.y+13);}}if(look?.twinkle)drawScavengerLootTwinkle(c,a.x,a.y-5,this.practice.time,a.id);c.restore();}
+    for(const rat of lootScavengerSubjects(this.practice))drawLootScavengerRat(c,rat,this.practice.time);
     c.restore();
   }
   drawPractice(c){

@@ -534,8 +534,8 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
  function card(title,subtitle,foot){rect(ctx,30,48,324,120,'#102630ee');rect(ctx,30,48,324,2,'#bb805f');rect(ctx,30,166,324,2,'#5b4857');pxText(ctx,'FELIX’S ARCADE  /  TABLE 04',192,56,'#b7e0cd',10,'center');pxText(ctx,title,192,76,'#ffeeab',21,'center');pxText(ctx,subtitle,192,106,'#eed1a1',11,'center');pxText(ctx,foot,192,140,Math.floor(attract*2)%2?'#b6dfcf':'#f3e2b4',10,'center');}
  function draw(){if(disposed||!ctx)return;ctx.imageSmoothingEnabled=false;
   if(s.mode==='title'){
-   drawBurrowTitleScene(ctx);
-   const h={x:34+Math.sin(attract*2)*2,y:116,dir:3,moving:true};drawActor(h,'hero',1.65);drawActor({x:350,y:116,dir:1,moving:true},'slime',1.5);
+   drawBurrowTitleScene(ctx,attract,atlas);
+   const h={x:34+Math.sin(attract*2)*2,y:116,dir:3,moving:true};if(!drawArcadeSprite(ctx,atlas,{id:'hero',x:h.x,y:h.y,direction:6,action:'attack',frame:Math.floor(attract*5)%4,scale:1.65}))drawActor(h,'hero',1.65);
    rockDraw(ctx,35,87);rockDraw(ctx,349,87);rect(ctx,43,133,15,2,'#b7dfc3');rect(ctx,56,131,4,6,'#f7d78c');
    return;
   }

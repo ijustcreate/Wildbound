@@ -1,3 +1,5 @@
+import {iriDreamGeometry,iriDreamVisible,iriDreamActors,iriDreamDiscovered,IRI_PRIMARY} from './iri-dream.mjs';
+import {drawIriCircle,drawIriCandle} from './iri-dream-art.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {drawBedSleeper} from './house-living.mjs';
 import {shadeHarborFloor,dressWindow} from './brinebell-room-art.mjs';
@@ -40,7 +42,9 @@ function paintDock(c,d){
  }
 }
 export function drawBrinebellGround(c,g,bounds){
- if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom||g.trainTest.activeTwilightReality)return;
+ if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return;
+ const dream=iriDreamGeometry(g);
+ if(g.trainTest.activeTwilightReality){if(iriDreamVisible(g,g.players,dream)&&overlaps(bounds,dream.floor)){drawHouseFloor(c,dream.house);shadeHarborFloor(c,dream.house);drawIriCircle(c,dream,g.time||0);for(const f of dream.house.furniture)if(f.ground&&overlaps(bounds,f))drawBrinebellFixture(c,f);}return;}
  for(const d of BRINEBELL_DOCKS.slice(1))if(visible(bounds,d.x,d.y,600)){
   paintDock(c,d);
   const x=d.pierX??d.x,y=d.pierY??d.y;
@@ -70,7 +74,7 @@ export function drawBrinebellGround(c,g,bounds){
    }
   }
   if(inside&&h.floors.some(f=>overlaps(bounds,f))){
-   drawHouseFloor(c,h);shadeHarborFloor(c,h);
+   drawHouseFloor(c,h);shadeHarborFloor(c,h);if(h.key==='herbs'&&iriDreamVisible(g,g.players,dream))drawIriCircle(c,dream,g.time||0);
   }
   for(const f of h.furniture)if(f.ground&&f.brinebellPart!=='stonebridge'&&(!f.brinebellHouse||inside)&&overlaps(bounds,f))drawBrinebellFixture(c,f);
  }
@@ -82,10 +86,24 @@ const fences=f=>{
  return [side(f.x,f.y,CROFT_GATE_X-f.x-32,6),side(CROFT_GATE_X+32,f.y,f.x+f.w-CROFT_GATE_X-32,6),side(f.x,f.y,6,f.h),side(f.x+f.w-6,f.y,6,f.h),
   side(f.x,f.y+f.h,f.w/2-35,6),side(f.x+f.w/2+35,f.y+f.h,f.w/2-35,6)];
 };
+function iriSubjects(g,bounds,animator,owners){
+ const geom=iriDreamGeometry(g),result=[];
+ if(!geom||!overlaps(bounds,{x:geom.floor.x-80,y:geom.floor.y-180,w:geom.floor.w+160,h:geom.floor.h+260}))return result;
+ const party=g.players.filter(p=>!owners?.length||owners.includes(p.id));
+ if(!iriDreamVisible(g,party,geom)){
+  if(g.trainTest.activeTwilightReality)result.push({depth:geom.floor.y+geom.floor.h,brinebellPaint:c=>drawHarborBuilding(c,geom.house,true)});
+  return result;
+ }
+ if(g.trainTest.activeTwilightReality)for(const a of geom.house.walls)if(a.kind==='window'&&!a.destroyed)result.push({depth:a.y+a.h+1,brinebellPaint:c=>dressWindow(c,a,'herbs',true)});
+ result.push({depth:geom.candle.y,brinebellPaint:c=>drawIriCandle(c,geom,g.time||0)});
+ for(const a of iriDreamActors(g,geom))result.push({depth:a.y,brinebellPaint:c=>animator.draw(c,a,g.time,48*(a.brinebellSpec.scale||1))});
+ return result;
+}
 export function brinebellSubjects(g,bounds,animator,owners){
- if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom||g.trainTest.activeTwilightReality)return [];
+ if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return [];
+ if(g.trainTest.activeTwilightReality)return iriSubjects(g,bounds,animator,owners);
  const result=harborWoodland(bounds).map(tree=>({depth:tree.rootY,brinebellPaint:c=>drawHarborTree(c,tree,g)}));
- result.push(...harborGardenSubjects(bounds,g.time||0));
+ result.push(...harborGardenSubjects(bounds,g.time||0),...iriSubjects(g,bounds,animator,owners));
  const night=timeOfDay(g)==='night';
  const clock=g.time||0;
  for(const [i,[u,v]] of [[210,520],[431,533],[720,456],[291,491]].entries()){
@@ -118,7 +136,7 @@ export function brinebellSubjects(g,bounds,animator,owners){
   result.push({depth:fence.y+fence.h,brinebellPaint:c=>drawHouseWall(c,fence)});
  const boats=brinebellBoats(g),actors=brinebellActors(g);
  const ferryUnderway=boats.some(b=>b.ferry&&b.route);
- for(const a of [...actors,...brinebellSheep(g)])if(!(ferryUnderway&&a.id==='brinebell_tam')&&visible(bounds,a.x,a.y,90)){
+ for(const a of [...actors,...brinebellSheep(g)])if(!(a.id===IRI_PRIMARY&&iriDreamDiscovered(g)&&iriDreamVisible(g))&&!(ferryUnderway&&a.id==='brinebell_tam')&&visible(bounds,a.x,a.y,90)){
   const scale=a.kind==='sheep'?38:48*(a.brinebellSpec?.scale||1);
   if(a.sleepBedId&&a.bedRest){
    const house=brinebellBuildings(g.trainTest.design).find(h=>h.id===a.sleepHouseId),bed=house?.furniture.find(f=>f.id===a.sleepBedId&&!f.destroyed);

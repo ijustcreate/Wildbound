@@ -1,3 +1,6 @@
+import {tickRoomLootScavengers} from './room-loot-scavengers.mjs';
+import {tickLootScavengers,lootScavengerCarried} from './loot-scavengers.mjs';
+import {rollEnemyGold,validGoldQty,creditGroundGold} from './ground-gold.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {ensureOutfits,openOutfitKeeper,outfitInventoryAction} from './outfit-keeper.mjs';
 import {isVictoryStorage,victoryGridNavigation} from './victory-chest-ui.mjs';
@@ -485,9 +488,15 @@ export const adventureMethods = {
     return true;
   },
   dropLoot(x, y, type, qty = 1, source = "Ground loot", manualPickup = false,metadata={}) {
+    if(type==='gold'){
+      if(!validGoldQty(qty))return false;
+      const position=metadata.railwaySurface?{x,y,railwaySurface:metadata.railwaySurface,railwayLootLift:metadata.railwayLootLift}:lootSpot(this,x,y);
+      const item={id:this.nextId++,...position,type,qty,source,manualPickup:false};
+      this.loot.push(item);return item;
+    }
     this.onSound("drop",{x,y});
     if(ARROW_TYPES.includes(type)&&!metadata.railwaySurface){
-      const near=this.loot.find(l=>l.type===type&&!l.railwaySurface&&!l.surfaceEmbedded&&Math.hypot(l.x-x,l.y-y)<24);
+      const near=this.loot.find(l=>l.type===type&&!lootScavengerCarried(l)&&!l.railwaySurface&&!l.surfaceEmbedded&&Math.hypot(l.x-x,l.y-y)<24);
       return arrowDrop(this,{...(near?{x:near.x,y:near.y}:lootSpot(this,x,y)),type,...metadata},qty,source);
     }
     const position = type==='void_moonshard'?{x,y}:metadata.railwaySurface
@@ -568,7 +577,7 @@ export const adventureMethods = {
   },
   nearbyLoot(p) {
     return this.loot
-      .filter((l) => canReachRailwayLoot(p,l) && dist(p, l) < 65)
+      .filter((l) => l.type!=='gold' && !lootScavengerCarried(l) && canReachRailwayLoot(p,l) && dist(p, l) < 65)
       .sort((a, b) => dist(a, p) - dist(b, p))[0];
   },
   nearbyArrow(p) {
@@ -599,8 +608,15 @@ export const adventureMethods = {
   },
   collect(p, l, quick = false) {
     if(p.fate==='ghost')return false;
-    if (!l || !this.loot.includes(l) || !canReachRailwayLoot(p,l) || dist(p, l) > 65 + stat(p, "magnet"))
+    if (!l || lootScavengerCarried(l) || !this.loot.includes(l) || !canReachRailwayLoot(p,l) || dist(p, l) > 65 + stat(p, "magnet"))
       return false;
+    if(l.type==='gold'){
+      if(p.hp<=0||p.room||p.ui||p.broomMount||p.wingHover||p.vehicleId||(p.jumpHeight||0)>8||(p.redwoodTier||0)>0||l.quicksandHidden||dist(p,l)>=25||!creditGroundGold(p,l.qty))return false;
+      this.loot=this.loot.filter(i=>i!==l);
+      record(p,'lootRecovered',l.qty);
+      actionFeedback(this,p,{key:'gold',text:'Gold',quantity:l.qty});
+      this.onSound('goldPickup',p);this.persist();return true;
+    }
     const skill=ITEMS[l.type]?.skillScroll;
     if (skill) {
       initializeField(p).skillScrolls[skill]=true;
@@ -1145,6 +1161,10 @@ export const adventureMethods = {
         to = u.panel === "chest" ? p.inventory : storage;
       if (!from || !to || !from[u.index]) return;
       const item=from[u.index],takenType=item.type,name=stolenHeartName(item)||ITEMS[takenType]?.name||'Item';
+      if(u.panel==='chest'&&takenType==='gold'){
+        if(!creditGroundGold(p,item.qty))return;
+        from[u.index]=null;u.notice=item.qty+' gold taken.';this.onSound('goldPickup',p);this.persist();return;
+      }
       if (transfer(from, to, u.index, storageCapacity(this, p, to))) {
         u.notice = name + (u.panel === "chest" ? " taken." : " stored.");
         u.index = Math.max(0, Math.min(u.index, from.length - 1));
@@ -1552,25 +1572,30 @@ export const adventureMethods = {
   },
   tickAutomaticLoot(p,blocked=false){
         for (const orb of [...this.xpOrbs]) this.collectXP(p, orb);
-        for (const l of [...this.loot])
+        for (const l of [...this.loot]){
+          if(l.type==='gold'){if(!blocked)this.collect(p,l);continue;}
           if (
             !blocked &&
+            !lootScavengerCarried(l) &&
             canReachRailwayLoot(p,l) &&
             !l.manualPickup &&
             l.type !== "potion" &&
             l.type !== "stamina_potion" &&
-            ITEMS[l.type].stack &&
+            ITEMS[l.type]?.stack &&
             dist(p, l) < 25 + stat(p, "magnet")
           ) {
             if (ITEMS[l.type].relic||canGive(p.inventory, l.type, l.qty)) this.collect(p, l);
             else this.inventoryFullNotice(p, l.id ?? l.type);
           }
+        }
   },
   tickWorldLoot(dt){
     tickZonkoFireworks(this);
     tickXPOrbs(this,dt);
     tickMeltingIce(this,dt);tickArrowIce(this,dt);
     if(this.time>=(this.arrowCompactAt||0)){compactArrowDrops(this);this.arrowCompactAt=this.time+1;}
+    tickLootScavengers(this,dt);
+    delete this.scavengerRoomTime;tickRoomLootScavengers(this,dt,this.time);
   },
   tickWeaponInput(p,i,old,dt){
         // A short release strikes. Holding the same button commits to the dive.
@@ -2181,6 +2206,8 @@ export const adventureMethods = {
       if(!a.rock&&!a.ice)arrowDrop(this,{...a,x:e.x+(a.hitOffsetX||0),y:e.y+(a.hitOffsetY||0),z:0},1,'Recovered arrow');
     }
     this.arrows = this.arrows.filter((a) => a.enemy !== e.id);
+    const gold=rollEnemyGold(e,this.random,bossReward);
+    if(gold)this.dropLoot(e.x+12,e.y+10,'gold',gold,'Enemy gold');
     this.persist();
   },
 };

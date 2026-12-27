@@ -1,3 +1,6 @@
+import {lootScavengerSubjects,lootScavengerPresentation} from './loot-scavengers.mjs';
+import {drawLootScavengerRat,drawLootScavengerHoles,drawScavengerLootTwinkle} from './loot-scavenger-art.mjs';
+import {drawGroundGold,goldGroundRadius} from './ground-gold-art.mjs';
 import {drawEnemyAwareness} from './enemy-awareness.mjs';
 import {beginBabblefishFrame,finishBabblefishFrame,cancelBabblefishFrame} from './babblefish-emotes.mjs';
 import {damageDebug,drawDamageDebug} from './damage-range-debug.mjs';
@@ -467,7 +470,10 @@ export class Renderer {
       ctx.fillStyle = "#e0ffff";
       ctx.fillRect(Math.round(orb.x - 1), Math.round(y - 2), 2, 2);
     }
+    drawLootScavengerHoles(ctx,game,(p,r)=>this.visible(p,w,h,r),this.cameraOwnerIds);
     this.drawLootItems(game,w,h,game.loot,false);
+    // Custom interior renderers paint furniture/actors after their ground pass.
+    if(game.trainTest?.design?.activeRoom)for(const rat of lootScavengerSubjects(game,(p,r)=>this.visible(p,w,h,r)&&canSee(game,p),this.cameraOwnerIds))drawLootScavengerRat(ctx,rat,game.time);
     for (const b of game.baits) {
       if(b.type==='fruit'){drawItem(ctx,'fruit',b.x,b.y-4,fruitSize(b,16));continue;}
       ctx.fillStyle = "#dc9880";
@@ -485,8 +491,23 @@ export class Renderer {
     this.lootSelection={game,byPlayer};
     for (const l of items) {
       if (!!l.railwaySurface!==attached) continue;
-      const {x,y,railwayLootLift}=positionFor?.(l)||l;
+      const look=attached?null:lootScavengerPresentation(game,l,this.cameraOwnerIds);
+      if(look?.hidden)continue;
+      const {x:anchorX,y:anchorY,railwayLootLift}=positionFor?.(l)||l;
+      const x=look?.x??anchorX,y=look?.y??anchorY;
       const groundY=y-(railwayLootLift??rainwheelHeight(game.trainTest?.design,x,y))+(l.quicksandSink||0);
+      if(l.type==='gold'){
+        if(!this.visible({x,y:groundY},w,h,40)||!canSee(game,l)||l.quicksandHidden)continue;
+        const goldY=groundY+(look?.sink||0); if(look){ctx.save();ctx.globalAlpha*=look.alpha;}
+        if(game.liveEditView?.shadows!==false)paintActorContact(ctx,{x,y:goldY+3,rx:goldGroundRadius(l.qty),ry:3,alpha:.29});
+        drawGroundGold(ctx,x,goldY,l.qty,game.time,l.id);
+        ctx.save();ctx.font='bold 6px monospace';ctx.textAlign='right';
+        const label=String(l.qty),width=Math.max(8,label.length*4+2),right=Math.round(x+goldGroundRadius(l.qty));
+        ctx.fillStyle='#101e18';ctx.fillRect(right-width,Math.round(goldY+6),width,8);
+        ctx.fillStyle='#f0e6c5';ctx.fillText(label,right-1,Math.round(goldY+12));ctx.restore();
+        if(look?.twinkle)drawScavengerLootTwinkle(ctx,x,goldY,game.time,l.id);if(look)ctx.restore();
+        continue;
+      }
       if(l.palmFall){
         const f=l.palmFall,u=Math.max(0,(game.time-f.start)/.56);
         if(u<1){
@@ -495,14 +516,15 @@ export class Renderer {
           continue;
         }
       }
-      const lootY=groundY-lootHover(l,game.time);
+      const lootY=groundY-lootHover(l,game.time)+(look?.sink||0);
       if (!this.visible({x,y:lootY}, w, h, 40)) continue;
       if (!canSee(game, l)) continue;
       if(l.quicksandHidden)continue;
+      if(look){ctx.save();ctx.globalAlpha*=look.alpha;}
       if(game.liveEditView?.shadows!==false)paintActorContact(ctx,{
         x,y:groundY+(l.embedded?1:5),rx:l.embedded?3:7,ry:l.embedded?1.5:2.6,alpha:.33
       });
-      const selected = selectedLoot.has(l);
+      const selected = selectedLoot.has(l)&&!look?.sink;
       if (selected) {
         ctx.strokeStyle = "#f0d79d";
         ctx.lineWidth = 1;
@@ -532,6 +554,8 @@ export class Renderer {
         ctx.fillStyle = "#f0e6c5";
         ctx.fillText(l.qty, x + 13, lootY + 11);
       }
+      if(look?.twinkle)drawScavengerLootTwinkle(ctx,x,lootY,game.time,l.id);
+      if(look)ctx.restore();
     }
   }
   drawCombatProjectiles(game,w,h,shown=()=>true){const ctx=this.ctx;
@@ -861,6 +885,7 @@ export class Renderer {
     if(!sealCapture&&game.eventTestBoard&&boardVisible(game.eventTestBoard))this.boardBase(ctx,game,game.eventTestBoard);
     const actors = this.actorQueue;
     actors.length = 0;
+    if(!sealCapture)for(const rat of lootScavengerSubjects(game,(p,r)=>this.visible(p,w,h,r)&&canSee(game,p),this.cameraOwnerIds))actors.push({lootScavengerRat:rat,drawDepth:rat.y});
     if(!sealCapture)for(const q of broomTrailParticles(game))if(this.visible(q,w,h,12))actors.push({broomTrail:q,drawDepth:q.depth});
     if(game.trainTest?.digging?.lichChest&&!game.trainTest.digging.lichChest.opened&&this.visible(LICH_TREASURE,w,h,60))
       actors.push({lichChest:true,drawDepth:LICH_TREASURE.y});
@@ -985,6 +1010,7 @@ export class Renderer {
       this.treeTierAlpha.set(tree,alpha);frameTierFade.set(tree,alpha);return alpha;
     };
     for (const a of actors) {
+      if(a.lootScavengerRat){drawLootScavengerRat(ctx,a.lootScavengerRat,game.time);continue;}
       if(a.waterEntrySplash){drawWaterEntrySplash(ctx,game,a.waterEntrySplash);continue;}
       if(a.houseRoof){drawHouseRoofGeometry(ctx,a.houseRoof,false);drawHouseRoofLightGeometry(ctx,game,a.houseRoof);continue;}
       if(a.campsite){drawCampsite(ctx,a.campsite,game.time,game,true,a.campPart,a.index);continue;}

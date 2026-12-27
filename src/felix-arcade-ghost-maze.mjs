@@ -164,7 +164,8 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
   }
   checkCollision();
  }
- function update(dt,input={}){if(disposed||mode!=='playing')return state();if(input.secondary&&!hedgeHeld){tallHedges=!tallHedges;emit(true);}hedgeHeld=!!input.secondary;let t=clamp(Number(dt)||0,0,.14);while(t>1e-7&&mode==='playing'){const h=Math.min(t,1/120);step(h,input);t-=h;}emit();return state();}
+ let titleTime=0;
+ function update(dt,input={}){if(mode==='title'){titleTime=(titleTime+Math.max(0,Math.min(.05,Number(dt)||0)))%600;return state();}if(disposed||mode!=='playing')return state();if(input.secondary&&!hedgeHeld){tallHedges=!tallHedges;emit(true);}hedgeHeld=!!input.secondary;let t=clamp(Number(dt)||0,0,.14);while(t>1e-7&&mode==='playing'){const h=Math.min(t,1/120);step(h,input);t-=h;}emit();return state();}
  function rect(x,y,w,h,fill){c.fillStyle=fill;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));}
  function text(value,x,y,color='#e3ddbb',size=8,align='left'){c.fillStyle=color;c.font='bold '+size+'px monospace';c.textAlign=align;c.textBaseline='top';c.fillText(String(value),Math.round(x),Math.round(y));}
  function box(x,y,w,h,fill='#1a3037',edge='#637f78'){rect(x,y,w,h,edge);rect(x+1,y+1,w-2,h-2,fill);}
@@ -274,7 +275,7 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
   for(const cap of caps)for(const light of lights){const d=Math.hypot(cap.xx+T/2-light.x,cap.yy-light.y);if(d<13)drawGhostHedgeCapLight(c,cap,light.x,light.y,light.color,light.strength*(1-d/14));}
  }
  function draw(){
-  if(disposed||!c)return false;c.imageSmoothingEnabled=false;if(mode==='title'){drawArcadeTitleArt(c,'ghost-maze');return true;}board();
+  if(disposed||!c)return false;c.imageSmoothingEnabled=false;if(mode==='title'){drawArcadeTitleArt(c,'ghost-maze',titleTime,atlas);return true;}board();
   c.save();c.beginPath();c.rect(OX,OY,W*T,H*T);c.clip();
   drawFootprints();drawPortalAmbient();drawGhostGate();drawGhostLights();drawPlayerLanternLight();for(const g of ghosts)ghostDraw(g);
   drawPortalFx();playerDraw();drawHedgeForeground();

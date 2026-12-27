@@ -1,3 +1,7 @@
+# December 27 arcade, Dreamember and Twilight scavengers
+
+New animated title/save flows, Sky Squadron, Ember Vanguard, physical pinball and Skee-Ball annex, slide D-pad, denser Void colonies, Iri's Dreamember lantern, all-zone Twilight rat cleanup and visible gold drops. [Combined feature and test handoff](history/2026-12-27-arcade-dreamember-combined.md).
+
 # December 26 playtest follow-up: arcade and world polish
 
 Felix's Arcade now contains thirteen playable activities with individual polish, a new tabletop Ghost Maze, clearer walkways, proximity cabinet labels, attract animations, and a back-wall records board. [Arcade overview](history/2026-12-26-felix-arcade-second-pass.md). The world changes cover safer fireplaces, wildlife/shoreline behavior, localized plant fire, corrected homestead/garage movement, train cast and cab refinements, and improved creature animation. [World checks](history/2026-12-26-world-polish-combined.md). Prior alphas and saved profiles are preserved; the intermittent East Forest accelerated-canvas visibility bug is still open.
