@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><style>body{background:#101821;margin:0}canvas{width:768px;height:432px;image-rendering:pixelated}</style><canvas id="game"></canvas><script type="module">
+import {createSurvivorGame} from '../src/felix-arcade-survivor.mjs';
+const g=createSurvivorGame({seed:17,canvas:document.querySelector('canvas')});await g.assetsReady;g.start();
+window.pose=(x,y)=>{let d=g.exportSave();Object.assign(d.p,{x,y});d.enemies=[];d.waveBanner=0;g.importSave(d);g.draw();return true;};window.depth=(side)=>{const grave=g.inspect().footprints.find(v=>v.kind==="grave"&&v.x===378&&v.y===304); return pose(grave.x,grave.y+side);};window.ready=true;pose(1120,704);
+</script>

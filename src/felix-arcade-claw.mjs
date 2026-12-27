@@ -68,17 +68,17 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  // Upstream spring-damper calculation, scaled to the compact 0–100 playfield.
  function resetSwing(){Object.assign(swing,{x:0,z:0,vx:0,vz:0,mx:0,mz:0,px:x,pz:z})}
  function updateSwing(delta){const dt=Math.min(Math.max(delta,1e-4),.05),vx=(x-swing.px)/dt,vz=(z-swing.pz)/dt,ax=(vx-swing.mx)/dt,az=(vz-swing.mz)/dt;swing.mx=vx;swing.mz=vz;swing.px=x;swing.pz=z;
-  swing.vx+=(-26*swing.x-4.2*swing.vx-ax*.045)*dt;swing.vz+=(-26*swing.z-4.2*swing.vz-az*.045)*dt;swing.x=clamp(swing.x+swing.vx*dt,-7,7);swing.z=clamp(swing.z+swing.vz*dt,-7,7)
+  swing.vx+=(-30*swing.x-6.8*swing.vx-ax*.017)*dt;swing.vz+=(-30*swing.z-6.8*swing.vz-az*.017)*dt;swing.x=clamp(swing.x+swing.vx*dt,-2.8,2.8);swing.z=clamp(swing.z+swing.vz*dt,-2.8,2.8)
  }
  function resetDropSwing(){Object.assign(dropSwing,{x:0,z:0,vx:0,vz:0,mx:0,mz:0});aimVx=aimVz=aimQuiet=0;}
  function pendulum(dt,vx=0,vz=0){
   // The cart/rope is a damped physical pendulum. A motionless start has
   // precisely zero angle; actual cart acceleration swings the hook.
-  dropSwing.vx+=(-18*dropSwing.x-3.4*dropSwing.vx-(vx-dropSwing.mx)/dt*.16)*dt;
-  dropSwing.vz+=(-18*dropSwing.z-3.4*dropSwing.vz-(vz-dropSwing.mz)/dt*.16)*dt;
+  dropSwing.vx+=(-24*dropSwing.x-5.8*dropSwing.vx-(vx-dropSwing.mx)/dt*.065)*dt;
+  dropSwing.vz+=(-24*dropSwing.z-5.8*dropSwing.vz-(vz-dropSwing.mz)/dt*.065)*dt;
   dropSwing.mx=vx;dropSwing.mz=vz;
-  dropSwing.x=clamp(dropSwing.x+dropSwing.vx*dt,-5,5);
-  dropSwing.z=clamp(dropSwing.z+dropSwing.vz*dt,-4,4);
+  dropSwing.x=clamp(dropSwing.x+dropSwing.vx*dt,-1.8,1.8);
+  dropSwing.z=clamp(dropSwing.z+dropSwing.vz*dt,-1.5,1.5);
   if(Math.abs(dropSwing.x)+Math.abs(dropSwing.vx)<.005&&vx===0)dropSwing.x=dropSwing.vx=0;
   if(Math.abs(dropSwing.z)+Math.abs(dropSwing.vz)<.005&&vz===0)dropSwing.z=dropSwing.vz=0;
  }
@@ -155,12 +155,12 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   elapsed+=dt;
   if(phase==='lowering'){const beforeX=x,beforeZ=z;if(elapsed<=.25){const dx=Number(input.x)||0,dz=Number(input.y)||0,mag=Math.hypot(dx,dz);if(mag>.13){const speed=(precision?.32:1)/Math.max(1,mag);x=clamp(x+dx*34*speed*dt,7,93);z=clamp(z+dz*29*speed*dt,6,58);}}pendulum(dt,(x-beforeX)/dt,(z-beforeZ)/dt);descent=smooth(clamp(elapsed/.98,0,1));nudgeClaw(dt,.7);if(elapsed>=.98){descent=1;phase='closing';elapsed=0}}
   else if(phase==='closing'){pendulum(dt);const t=clamp(elapsed/.36,0,1);close=t<.55?smooth(t/.55)*.82:t<.75?.82:.82+smooth((t-.75)/.25)*.18;nudgeClaw(dt,1.1);if(elapsed>=.36){close=1;chooseOnClose();phase='lifting';elapsed=0}}
-  else if(phase==='lifting'){pendulum(dt);const t=clamp(elapsed/.8,0,1);descent=1-smooth(t);if(pickInfo)pickInfo.centering=smooth(Math.min(1,t*2));if(picked){updateSwing(dt);if(slipOutcome==='top'&&t>.58){wiggle=Math.sin(elapsed*64)*Math.min(4,(t-.58)*11);if(t>.65)note('HOLDING ON...',1);}}if(elapsed>=.8){descent=0;if(picked&&slipOutcome==='top')releaseFall(picked,'top');phase='travel';elapsed=0;travelFrom={x,z};resetDropSwing()}}
+  else if(phase==='lifting'){pendulum(dt);const t=clamp(elapsed/.8,0,1);descent=1-smooth(t);if(pickInfo)pickInfo.centering=smooth(Math.min(1,t*2));if(picked){updateSwing(dt);if(slipOutcome==='top'&&t>.58){wiggle=Math.sin(elapsed*64)*Math.min(2.5,(t-.58)*8);if(t>.65)note('HOLDING ON...',1);}}if(elapsed>=.8){descent=0;if(picked&&slipOutcome==='top')releaseFall(picked,'top');phase='travel';elapsed=0;travelFrom={x,z};resetDropSwing()}}
   else if(phase==='travel'){
    const t=clamp(elapsed/1.2,0,1),tx=clamp(t/.84,0,1),tz=clamp((t-.16)/.84,0,1);x=lerp(travelFrom.x,chute.x,smooth(tx));z=lerp(travelFrom.z,chute.z,smooth(tz));if(picked)updateSwing(dt);
    // A seeded slip is selected once per paid attempt. Off-center mass also sets
    // grip strength. A weak, swaying catch can slip on acceleration.
-   if(picked&&slipOutcome==='travel'&&t>.22){wiggle=Math.sin(elapsed*64)*Math.min(4,(t-.22)*17);if(t>.32)note('GRIP WOBBLING...',1);if(t>=.49)releaseFall(picked,'travel');}
+   if(picked&&slipOutcome==='travel'&&t>.22){wiggle=Math.sin(elapsed*64)*Math.min(2.5,(t-.22)*12);if(t>.32)note('GRIP WOBBLING...',1);if(t>=.49)releaseFall(picked,'travel');}
    if(picked&&pickInfo&&elapsed>.36&&!slip&&!slipOutcome){
     const sway=Math.hypot(swing.x,swing.z)/7;
     const gripLoss=pickInfo.error*.90+Math.max(0,pickInfo.def.mass-.75)*.19+sway*.26;

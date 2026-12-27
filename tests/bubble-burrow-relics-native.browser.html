@@ -1,0 +1,21 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#121f32}canvas{width:768px;height:432px;image-rendering:pixelated}</style><canvas id="arena"></canvas><script type="module">
+import {createBubbleBurrowGame} from '../src/felix-arcade-bubble-burrow.mjs';
+import {burrowTimeLimit} from '../src/felix-arcade-bubble-burrow-relics.mjs';
+import {collectBurrowRelics} from './bubble-burrow-relic-pilot.mjs';
+import {makeBurrowBot} from './bubble-burrow-bot.mjs';
+const canvas=document.querySelector('canvas'),shots={},checks=[];
+const check=(v,k)=>{if(!v)throw Error(k);checks.push(k)};
+const shot=(g,k)=>{g.draw();shots[k]=canvas.toDataURL('image/png')};
+for(let stage=1;stage<=6;stage++){
+ const g=createBubbleBurrowGame({canvas,seed:42});await g.assetsReady;g.start();const d=g.exportSave();d.stage=stage;d.timeLeft=burrowTimeLimit(stage)-20;d.player.inv=100;d.enemies=d.enemies.map(e=>({...e,status:'trapped'}));check(g.importSave(d),'isolated stage '+stage+' navigation fixture');
+ shot(g,'stage-'+stage+'-relics');check(collectBurrowRelics(g),'all three stage '+stage+' relics collected via actual jump/walk input');check(g.getState().score===1190,'stage '+stage+' once-only 1190 points');if(stage===1)shot(g,'all-relics');
+}
+const g=createBubbleBurrowGame({canvas,seed:42});await g.assetsReady;g.start();const initial=g.exportSave(),bot=makeBurrowBot();shot(g,'entry');
+let wrapped=false;for(let i=0;i<60;i++){let prev=g.inspect().player.x;g.update(1/60,{x:-1});if(prev<40&&g.inspect().player.x>300){wrapped=true;shot(g,'actual-edge-wrap');break;}}
+check(wrapped&&g.getState().lives===4,'actual side wrap remains safe across edge-expanded art');
+let d=g.exportSave();d.timeLeft=.02;d.relicMask=1;d.score=120;check(g.importSave(d),'time-expiry controlled checkpoint');shot(g,'time-warning');g.update(.04);check(g.getState().lives===3&&g.getState().timeLeft>79.5&&g.getState().relics===1,'time expiry life and reset with progress retained');shot(g,'timeout-respawn');
+g.restart();let stages=new Set(),goals=new Set(),timerMin=999;
+for(let i=0;i<60*180&&g.getState().mode==='playing';i++){const s=g.inspect();stages.add(s.state.stage);if(s.state.foesCleared&&s.state.relics<3&&!shots['foes-clear-find-relics'])shot(g,'foes-clear-find-relics');if(s.state.roundClearing){if(s.state.relics!==3||s.state.remaining!==0)throw Error('Premature clear');goals.add(s.state.stage);}timerMin=Math.min(timerMin,s.state.timeLeft);g.update(1/60,bot(s));}
+check(g.getState().mode==='won'&&g.getState().cleared===6&&stages.size===6&&goals.size===6,'normal actual full six-stage campaign completes every required enemy/relic goal');check(!!shots['foes-clear-find-relics'],'actual post-combat safe traversal screenshot');shot(g,'campaign-win');
+window.burrowRelicQA={checks,shots,score:g.getState().score,lives:g.getState().lives,time:g.getState().time,timerMin};
+</script>

@@ -134,3 +134,12 @@
 .plr-reader:not(.plr-physical-mode) .plr-spread{max-width:100%;max-height:100%;align-self:center;justify-self:center}
 .plr-reader:not(.plr-physical-mode) .plr-leaf{min-width:0;min-height:0}
 .plr-reader:not(.plr-physical-mode) .plr-stage{grid-template-rows:minmax(0,1fr)}
+/* Controller highlight is local to a reader and does not steal DOM focus from
+   another explorer. Keep the hint slim and only visible after pad input. */
+.plr-reader button.plr-pad-selected:not(:disabled){outline:2px solid #ffe38a;outline-offset:1px;box-shadow:0 0 7px #f7dc84a0,0 2px #241b14;filter:brightness(1.09)}
+.plr-reader[data-pad-active=true] .plr-help{display:block!important;grid-column:1/-1;color:#e4d3a7;font-size:10px;line-height:1.1;padding:1px 0}
+.plr-reader:not(.plr-physical-mode) .plr-physical-tools{position:static;grid-column:1/-1;display:flex;justify-content:center;gap:5px;padding:0;background:transparent}
+.plr-reader:not(.plr-physical-mode) .plr-physical-tools button{min-height:28px;min-width:44px;padding:3px 8px}
+.plr-reader:not(.plr-physical-mode) .plr-page-body{font-size:calc(clamp(14px,1.15vw,19px)*var(--plr-ereader-zoom,1))}
+.plr-reader.plr-one-page:not(.plr-physical-mode) .plr-page-body{font-size:calc(16px*var(--plr-ereader-zoom,1))}
+@media(pointer:coarse){.plr-reader:not(.plr-physical-mode) .plr-physical-tools button{min-height:44px}}

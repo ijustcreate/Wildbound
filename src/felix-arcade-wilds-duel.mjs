@@ -5,6 +5,7 @@
 import * as art from './felix-arcade-sprite-art.mjs';
 import {DUEL_MOVES,duelMoveFor,duelOverlap,duelRect,duelAttackBox,duelHurtboxes,resolveDuelPush,recordDuelDirection,duelMotion} from './felix-arcade-wilds-duel-combat.mjs';
 import {drawWildsDuelFighter} from './felix-arcade-wilds-duel-fighters.mjs';
+import {decideDuelCPU,duelAIInterval,duelAILevel} from './felix-arcade-wilds-duel-ai.mjs';
 export const WILDS_DUEL_WIDTH=384,WILDS_DUEL_HEIGHT=216;
 const W=384,H=216,FLOOR=181,MAX_STEP=1/60,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),round=Math.round;
 const rng=seed=>{let n=(Number(seed)||0xa75b92a)>>>0;const roll=()=>{n=(n+0x6d2b79f5)>>>0;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};roll.state=()=>n;roll.restore=v=>{n=v>>>0;};return roll;};
@@ -46,18 +47,20 @@ function fallback(c,f,x,y,scale,face,flash){
  rect(c,x-5*scale,y-19*scale,10*scale,9*scale,'#25252e');rect(c,x-4*scale,y-18*scale,8*scale,6*scale,col);rect(c,x-4*scale,y-10*scale,8*scale,7*scale,col);
  rect(c,x-5*scale,y-3*scale,4*scale,3*scale,'#25252e');rect(c,x+1*scale,y-3*scale,4*scale,3*scale,'#25252e');rect(c,x+(face>0?2:-3)*scale,y-16*scale,2*scale,2*scale,'#f8ebbc');
 }
-export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onStateChange=null,onHighScore=null,players=1,assets=null}={}){
+export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onStateChange=null,onHighScore=null,players=1,assets=null,onSound=null,difficulty='normal'}={}){
  let ctx=canvas?.getContext?.('2d')||null;if(canvas){canvas.width=W;canvas.height=H;if(ctx)ctx.imageSmoothingEnabled=false;}
- const initialSeed=Number(seed)||0x7c5331;
+ const initialSeed=Number(seed)||0x7c5331;let aiDifficulty=duelAILevel(difficulty);
  let disposed=false,atlas=assets?.atlas||assets?.sprites||null,terrain=assets?.terrain||null;
  const pending=[];if(!atlas&&canvas)pending.push(art.loadArcadeSpriteAtlas().then(v=>{if(!disposed)atlas=v}));if(!terrain&&canvas)pending.push(art.loadArcadeTerrainAtlas().then(v=>{if(!disposed)terrain=v}));
  const assetsReady=Promise.allSettled(pending);
  let random=rng(initialSeed),count=players===2?2:1,selected=[0,1],selAxis=[0,0],mode='title',fighters=[],time=0,roundTime=60,round=1,wins=[0,0],score=0,p2Score=0,high=Math.max(0,Math.floor(Number(highScore)||0)),phase='ready',phaseTime=0,attract=0,hitstop=0,shake=0,shots=[],effects=[],winner=null,roundWinner=null,signature='',aiClock=0,aiInput={},arena=0,stageSelection=-1;
+ const emitSound=id=>{try{onSound?.(id)}catch{}};
+ const kickKind=k=>/kick|sweep|roundhouse|^low$/i.test(k);
  function makeFighter(i){
   const cfg=WILDS_DUEL_FIGHTERS[selected[i]];
   return {id:i,cfg,x:i===0?112:272,y:FLOOR,vx:0,vy:0,face:i===0?1:-1,hp:cfg.hp,maxHp:cfg.hp,stun:0,blockstun:0,knockdown:0,wakeInv:0,landRecovery:0,dirs:[],flash:0,guard:false,crouch:false,attack:null,combo:0,comboTimer:0,hitChain:0,energy:45,anim:{state_name:'idle',frame_index:0},animClock:0,lastA:false,lastB:false,lastUp:false,lastAttack:null,buffer:null,bufferTime:0,grounded:true,lastDir:0,tapDir:0,tapTimer:0,dash:0,dashCd:0,guardAge:1,parry:0,hitLabel:'',labelTime:0,trail:[],aiStyle:i===0?'human':cfg.tag};
  }
- function getState(){return {title:'WILDS DUEL',mode,players:count,score,playerScores:[score,p2Score],highScore:high,time,round,roundTime:Math.ceil(roundTime),roundPhase:phase,wins:[...wins],winner,roundWinner,arena,arenaName:LEVELS[arena],stageSelection,stageName:stageSelection<0?'RANDOM':LEVELS[stageSelection],selection:[...selected],fighterNames:selected.map(i=>WILDS_DUEL_FIGHTERS[i].name),hp:fighters[0]?.hp??WILDS_DUEL_FIGHTERS[selected[0]].hp,maxHp:fighters[0]?.maxHp??WILDS_DUEL_FIGHTERS[selected[0]].hp,p2Hp:fighters[1]?.hp??WILDS_DUEL_FIGHTERS[selected[1]].hp,p2MaxHp:fighters[1]?.maxHp??WILDS_DUEL_FIGHTERS[selected[1]].hp,energy:Math.floor(fighters[0]?.energy??45),attackKinds:fighters.map(f=>f.attack?.kind||null),choices:[]};}
+ function getState(){return {title:'WILDS DUEL',mode,resultTitle:mode==='won'?'VICTORY':mode==='lost'?(count===2?'PLAYER TWO VICTORY':'DEFEAT'):undefined,resultAction:['won','lost'].includes(mode)?'FIGHTER SELECT':undefined,players:count,score,playerScores:[score,p2Score],highScore:high,time,round,roundTime:Math.ceil(roundTime),roundPhase:phase,wins:[...wins],winner,roundWinner,arena,arenaName:LEVELS[arena],stageSelection,stageName:stageSelection<0?'RANDOM':LEVELS[stageSelection],selection:[...selected],fighterNames:selected.map(i=>WILDS_DUEL_FIGHTERS[i].name),hp:fighters[0]?.hp??WILDS_DUEL_FIGHTERS[selected[0]].hp,maxHp:fighters[0]?.maxHp??WILDS_DUEL_FIGHTERS[selected[0]].hp,p2Hp:fighters[1]?.hp??WILDS_DUEL_FIGHTERS[selected[1]].hp,p2MaxHp:fighters[1]?.maxHp??WILDS_DUEL_FIGHTERS[selected[1]].hp,energy:Math.floor(fighters[0]?.energy??45),attackKinds:fighters.map(f=>f.attack?.kind||null),choices:[]};}
  function notify(force=false){if(!onStateChange||disposed)return;let s=getState(),k=JSON.stringify([s.mode,s.players,s.score,s.playerScores,s.highScore,s.round,s.roundTime,s.roundPhase,s.arena,s.stageSelection,s.wins,s.winner,s.selection,s.hp,s.p2Hp,s.energy]);if(force||k!==signature){signature=k;onStateChange(s)}}
  function setupRound(){fighters=[makeFighter(0),makeFighter(1)];roundTime=60;phase='ready';phaseTime=1.55;shots=[];effects=[];hitstop=shake=aiClock=0;aiInput={};roundWinner=null;}
  function setPlayerCount(n){if(disposed||![1,2].includes(n)||mode==='playing'||mode==='paused')return false;count=n;notify(true);return true;}
@@ -68,8 +71,31 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
  function restart(){return start(initialSeed);}
  function setPaused(v=true){if(disposed)return false;if(v&&mode==='playing'){mode='paused';notify(true);return true}if(!v&&mode==='paused'){mode='playing';fighters.forEach(f=>{f.lastA=f.lastB=f.lastUp=false;f.lastAttack=null;});notify(true);return true}return false}
  function burst(x,y,col,n=14){for(let i=0;i<n&&effects.length<100;i++){const a=random()*Math.PI*2,s=30+random()*90,t=.17+random()*.28;effects.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t,max:t,col});}}
- function finish(w){winner=w;mode=w===0?'won':'lost';if(w===0)score+=1000+Math.round(roundTime*10);else if(count===2)p2Score+=1000+Math.round(roundTime*10);high=Math.max(score,high);onHighScore?.({score,highScore:high,playerScores:[score,p2Score],won:w===0,winner:w,players:count});notify(true);}
- function finishRound(w){if(phase!=='fight')return;roundWinner=w;if(w!==null)wins[w]++;if(w===0)score+=500;else if(w===1&&count===2)p2Score+=500;phase='result';phaseTime=2.2;shots=[];notify(true);}
+ function finish(w){winner=w;mode=w===0?'won':'lost';emitSound('duel-match-win');if(w===0)score+=1000+Math.round(roundTime*10);else if(count===2)p2Score+=1000+Math.round(roundTime*10);high=Math.max(score,high);onHighScore?.({score,highScore:high,playerScores:[score,p2Score],won:w===0,winner:w,players:count});notify(true);}
+ function finishRound(w){if(phase!=='fight'&&phase!=='ko')return;emitSound('duel-round-win');roundWinner=w;if(w!==null)wins[w]++;if(w===0)score+=500;else if(w===1&&count===2)p2Score+=500;phase='result';phaseTime=2.2;shots=[];notify(true);}
+ // A knock-out locks the already-decided round but preserves gravity and
+ // momentum until both fighters have landed and the defeated body settles.
+ function beginKO(w){
+  if(phase!=='fight')return;roundWinner=w;phase='ko';phaseTime=.32;shots=[];
+  for(const f of fighters){f.attack=null;f.buffer=null;f.bufferTime=0;f.guard=false;f.crouch=false;f.dash=0;f.trail=[];f.hitLabel='';f.labelTime=0;f.koImpact=false;if(f.hp>0&&f.grounded)f.vx=0;}
+  notify(true);
+ }
+ function settleKO(dt){
+  let grounded=true;for(const f of fighters){
+   const airborne=!f.grounded||f.vy<0||f.y<FLOOR-.01;
+   f.flash=Math.max(0,f.flash-dt);f.labelTime=Math.max(0,f.labelTime-dt);
+   if(airborne){f.grounded=false;f.vy+=590*dt;f.y+=f.vy*dt;if(f.y>=FLOOR){f.y=FLOOR;f.vy=0;f.grounded=true;}}
+   f.x=clamp(f.x+f.vx*dt,18,W-18);f.vx*=Math.pow(f.grounded?.0001:.16,dt);
+   if(f.grounded&&f.hp<=0&&!f.koImpact){f.koImpact=true;emitSound('duel-ko-impact');burst(f.x,FLOOR-3,'#d0b59b',12);shake=Math.max(shake,2);}
+   if(!f.grounded)grounded=false;
+   if(f.hp<=0)f.anim={state_name:'death',frame_index:0};
+  }
+  if(grounded){phaseTime=Math.max(0,phaseTime-dt);if(phaseTime<=0){for(const f of fighters){f.vx=f.vy=0;f.y=FLOOR;f.grounded=true;}finishRound(roundWinner);}}
+ }
+ function returnToTitle(){
+  if(disposed||!['won','lost'].includes(mode))return false;
+  mode='title';fighters=[];shots=[];effects=[];phase='ready';phaseTime=0;winner=roundWinner=null;wins=[0,0];round=1;score=p2Score=time=0;roundTime=60;hitstop=shake=aiClock=0;aiInput={};selAxis=[0,0];notify(true);return true;
+ }
  function request(f,kind){
   if(!ARMS[kind]||f.hp<=0||f.knockdown>0)return false;
   if(f.stun>0||f.landRecovery>0){f.buffer=kind;f.bufferTime=.14;return false;}
@@ -111,6 +137,7 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
   if(chaining)damage=Math.max(2,Math.round(damage*Math.max(.55,1-(attacker.hitChain||0)*.12)));
   if(blocked)damage=perfect?0:kind==='special'?Math.min(Math.max(0,target.hp-1),Math.max(1,Math.floor(damage*.14))):0;
   if(a&&a.kind===kind)a.hitResult=blocked?'block':'hit';
+  emitSound(blocked?(perfect?'duel-parry':'duel-block'):kind==='throw'?'duel-throw':kind==='special'||kind==='rising'?'duel-special-hit':kickKind(kind)?(/heavy|roundhouse|sweep/i.test(kind)?'duel-heavy-kick':'duel-kick'):/heavy|uppercut/i.test(kind)?'duel-heavy-punch':'duel-punch');
   if(perfect){target.parry=.30;target.energy=Math.min(100,target.energy+8);target.hitLabel='JUST GUARD';target.labelTime=.72;}
   else{target.hitLabel=blocked?'GUARD':counter?'COUNTER HIT':kind==='throw'?'THROW':kind==='rising'?'RISING STRIKE':kind==='special'?cfg.special:level==='low'?'LOW HIT':kind==='uppercut'?'RISING CUT':level==='high'?'AIR STRIKE':kind==='heavyKick'?'ROUNDHOUSE':kind==='heavy'?'HEAVY HIT':'';target.labelTime=.55;}
   target.hp=Math.max(0,target.hp-damage);target.blockstun=blocked?(perfect?.08:Math.min(.26,d.stun*.55)):0;
@@ -119,7 +146,7 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
   if(!blocked){
    target.attack=null;target.buffer=null;target.guard=false;target.dash=0;
    if(d.launch){target.vy=-d.launch;target.grounded=false;}
-   if(d.knockdown){target.knockdown=Math.max(target.knockdown,d.knockdown);target.stun=Math.max(target.stun,d.knockdown);}
+   if(d.knockdown){const grounded=target.grounded&&target.knockdown<=0;target.knockdown=Math.max(target.knockdown,d.knockdown);target.stun=Math.max(target.stun,d.knockdown);if(grounded&&target.hp>0)emitSound('duel-knockdown');}
    attacker.energy=Math.min(100,attacker.energy+8);target.energy=Math.min(100,target.energy+6);attacker.hitChain=chaining?Math.min(8,attacker.hitChain+1):1;
    if(attacker.id===0)score+=damage*10;else if(count===2)p2Score+=damage*10;
   }else{attacker.hitChain=0;target.energy=Math.min(100,target.energy+3);}
@@ -129,24 +156,8 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
  }
  function cpu(f,other,dt){
   aiClock-=dt;if(aiClock>0)return aiInput;
-  aiClock=.19+random()*.18;
-  const dist=Math.abs(other.x-f.x),toward=Math.sign(other.x-f.x),r=random(),danger=other.attack&&other.attack.t>.055&&dist<other.cfg.reach+20,airborne=!other.grounded;
-  let x=0,y=0,a=false,b=false,attack=null;
-  if(f.knockdown||f.stun>0){x=-toward;y=r<.45?1:0;}
-  else if(danger&&r<.34){x=-toward;y=other.attack.def.level==='low'?1:0;}
-  else if(airborne&&dist<46&&r<.45){y=1;attack='heavy';}
-  else if(dist>f.cfg.reach+10){
-   x=toward;
-   if(dist>90&&f.energy>=30&&['RANGED','COMBO','BALANCED'].includes(f.cfg.tag)&&r<.29){attack='special';x=0;}
-   else if(r<.13)y=-1;
-  }else{
-   const pool=f.cfg.tag==='KICKS'?['lightKick','mediumKick','heavyKick','lightKick','mediumKick']:f.cfg.tag==='COMBO'?['light','medium','lightKick','medium']:f.cfg.tag==='TANK'?['heavy','mediumKick','heavyKick']:['light','medium','heavy','lightKick','mediumKick'];
-   if(r<.60){attack=pool[Math.floor(random()*pool.length)];y=r<.16?1:0;if(f.cfg.tag==='GRAPPLE'&&dist<30&&r<.36){attack='heavy';x=toward;}}
-   else if(r<.82&&f.energy>=30){attack='special';x=toward;}
-   else{x=-toward;y=r>.95?-1:0;}
-  }
-  if(f.lastAttack===attack)attack=null;
-  return aiInput={x,y,a,b,attack};
+  aiClock=duelAIInterval(aiDifficulty,random);
+  return aiInput=decideDuelCPU(f,other,shots,random,aiDifficulty,aiInput);
  }
  function move(f,other,v,dt){
   f.flash=Math.max(0,f.flash-dt);f.labelTime=Math.max(0,f.labelTime-dt);f.parry=Math.max(0,f.parry-dt);f.tapTimer=Math.max(0,f.tapTimer-dt);f.dashCd=Math.max(0,f.dashCd-dt);f.dash=Math.max(0,f.dash-dt);
@@ -185,7 +196,7 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
    f.vx*=Math.pow(.04,dt);
   }
   f.x=clamp(f.x+f.vx*dt,18,W-18);
-  if(!f.grounded||f.vy<0){f.vy+=590*dt;f.y+=f.vy*dt;if(f.y>=FLOOR){f.y=FLOOR;f.vy=0;f.grounded=true;f.landRecovery=Math.max(f.landRecovery,f.attack?.def?.air ? .10 : .065);if(f.attack?.def.air)f.attack=null;}}
+  if(!f.grounded||f.vy<0){f.vy+=590*dt;f.y+=f.vy*dt;if(f.y>=FLOOR){if(f.knockdown>0&&f.hp>0)emitSound('duel-knockdown');f.y=FLOOR;f.vy=0;f.grounded=true;f.landRecovery=Math.max(f.landRecovery,f.attack?.def?.air ? .10 : .065);if(f.attack?.def.air)f.attack=null;}}
   if(f.attack){f.attack.t+=dt;if(f.attack.t>=f.attack.def.total){f.attack=null;if(f.buffer&&f.bufferTime>0){const k=f.buffer;f.buffer=null;request(f,k);}}}
   f.energy=Math.min(100,f.energy+dt*2.0);
   const clip=f.hp<=0?'death':f.attack?'attack':Math.abs(f.vx)>8&&!f.guard?'walk':'idle';f.animClock+=dt;
@@ -197,29 +208,30 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
    const a=f.attack,box=duelAttackBox(f,a);if(!box)continue;
    const o=fighters[1-f.id];if(a.kind==='special'&&!['werewolf','skeleton'].includes(f.cfg.id)){
     a.hit=true;const isMagus=f.cfg.id==='skeleton_wizard',isImp=f.cfg.id==='imp',isStone=f.cfg.id==='golem';
-    if(shots.length<8)shots.push({owner:f.id,x:f.x+a.face*20,y:f.y-(isStone?8:35),vx:a.face*(isStone?122:isMagus?146:isImp?225:186),t:2.0,col:f.cfg.color,r:isStone?9:isMagus?10:isImp?5:7,level:isStone?'low':'mid',style:isStone?'wave':isMagus?'orb':isImp?'spark':'burst'});continue;
+    if(shots.length<8){emitSound('duel-projectile');shots.push({owner:f.id,x:f.x+a.face*20,y:f.y-(isStone?8:35),vx:a.face*(isStone?122:isMagus?146:isImp?225:186),t:2.0,col:f.cfg.color,r:isStone?9:isMagus?10:isImp?5:7,level:isStone?'low':'mid',style:isStone?'wave':isMagus?'orb':isImp?'spark':'burst'});}continue;
    }
    if(a.kind==='throw'&&(!o.grounded||o.knockdown>0||o.stun>0))continue;
-   const boxes=duelHurtboxes(o),hit=boxes.some(h=>duelOverlap(box,h));if(hit){a.hit=true;active.push([f,o,a.kind,a.combo]);}
+   const boxes=duelHurtboxes(o),hit=boxes.some(h=>duelOverlap(box,h));if(hit){a.hit=true;active.push([f,o,a.kind,a.combo]);}else if(!a.sfxSwing){a.sfxSwing=true;emitSound(kickKind(a.kind)?'duel-kick-whiff':'duel-whiff');}
   }
   for(const [a,b,k,c] of active)deal(a,b,k,c);
  }
  function tick(dt,controls){
   time+=dt;shake=Math.max(0,shake-dt*20);
   for(let i=effects.length-1;i>=0;i--){let e=effects[i];e.t-=dt;e.x+=e.vx*dt;e.y+=e.vy*dt;if(e.t<=0)effects.splice(i,1);}
-  if(hitstop>0){hitstop=Math.max(0,hitstop-dt);const vs=[input(controls),input(controls.p2)];for(let i=0;i<count;i++){const f=fighters[i],v=vs[i];recordDuelDirection(f.dirs,v,f.face,time);if(v.attack&&v.attack!==f.lastAttack){f.buffer=chooseAttack(f,fighters[1-i],v.attack,v);f.bufferTime=.18;f.lastAttack=v.attack;}}return}
-  if(phase!=='fight'){phaseTime-=dt;if(phaseTime<=0){if(phase==='ready'){phase='fight';phaseTime=0;}else if(wins.some(n=>n>=2)){finish(wins[0]>=2?0:1);}else{if(roundWinner!==null){round++;arena=(arena+1)%LEVELS.length;}setupRound();}}return}
+  if(hitstop>0){hitstop=Math.max(0,hitstop-dt);if(phase==='ko')return;const vs=[input(controls),input(controls.p2)];for(let i=0;i<count;i++){const f=fighters[i],v=vs[i];recordDuelDirection(f.dirs,v,f.face,time);if(v.attack&&v.attack!==f.lastAttack){f.buffer=chooseAttack(f,fighters[1-i],v.attack,v);f.bufferTime=.18;f.lastAttack=v.attack;}}return}
+  if(phase==='ko'){settleKO(dt);return;}
+  if(phase!=='fight'){phaseTime-=dt;if(phaseTime<=0){if(phase==='ready'){phase='fight';phaseTime=0;emitSound('duel-round-start');}else if(wins.some(n=>n>=2)){finish(wins[0]>=2?0:1);}else{if(roundWinner!==null){round++;arena=(arena+1)%LEVELS.length;}setupRound();}}return}
   roundTime=Math.max(0,roundTime-dt);
   const a=fighters[0],b=fighters[1],p1=input(controls),p2=count===2?input(controls.p2):cpu(b,a,dt);
   move(a,b,p1,dt);move(b,a,p2,dt);
   resolveDuelPush(a,b,W);
   resolveAttacks();
   for(const s of shots){s.x+=s.vx*dt;s.t-=dt;}
-  for(let i=shots.length-1;i>=0;i--){let s=shots[i];if(!s)continue;const j=shots.findIndex((v,k)=>k<i&&v.owner!==s.owner&&Math.abs(v.x-s.x)<(v.r||7)+(s.r||7)&&Math.abs(v.y-s.y)<(v.r||7)+(s.r||7));if(j>=0){burst((s.x+shots[j].x)/2,(s.y+shots[j].y)/2,'#ead9ac',9);shots.splice(i,1);shots.splice(j,1);i--;}}
+  for(let i=shots.length-1;i>=0;i--){let s=shots[i];if(!s)continue;const j=shots.findIndex((v,k)=>k<i&&v.owner!==s.owner&&Math.abs(v.x-s.x)<(v.r||7)+(s.r||7)&&Math.abs(v.y-s.y)<(v.r||7)+(s.r||7));if(j>=0){emitSound('duel-clash');burst((s.x+shots[j].x)/2,(s.y+shots[j].y)/2,'#ead9ac',9);shots.splice(i,1);shots.splice(j,1);i--;}}
   for(let i=shots.length-1;i>=0;i--){let s=shots[i],o=fighters[1-s.owner];if(s.t<=0||s.x<0||s.x>W){shots.splice(i,1);continue;}
    const r=s.r||7,box=duelRect(s.x-r,s.y-r,s.x+r,s.y+r);if(duelHurtboxes(o).some(h=>duelOverlap(box,h))){deal(fighters[s.owner],o,'special',1,s.x-Math.sign(s.vx)*r,s.level);shots.splice(i,1);}
   }
-  if(a.hp<=0||b.hp<=0||roundTime<=0){const ar=a.hp/a.maxHp,br=b.hp/b.maxHp;finishRound(Math.abs(ar-br)<.00001?null:ar>br?0:1)}
+  if(a.hp<=0||b.hp<=0||roundTime<=0){const ar=a.hp/a.maxHp,br=b.hp/b.maxHp;const w=Math.abs(ar-br)<.00001?null:ar>br?0:1;if(a.hp<=0||b.hp<=0)beginKO(w);else finishRound(w)}
  }
  function update(dt,controls={}){if(disposed)return getState();let t=clamp(Number(dt)||0,0,.15);
   if(mode==='title'){attract+=t;const arr=[input(controls),input(controls.p2)],side=controls.selectSide===1?1:0;for(let i=0;i<2;i++){let v=count===1?(i===side?arr[0]:input()):arr[i];let x=Math.abs(v.x)>.5?Math.sign(v.x):Math.abs(v.y)>.55?Math.sign(v.y)*3:0;if(x&&x!==selAxis[i])selectFighter(i,selected[i]+x);selAxis[i]=x;}return getState();}
@@ -304,15 +316,26 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
   c.save();if(shake)c.translate(Math.sin(time*80)*shake,0);for(const f of [...fighters].sort((a,b)=>a.y-b.y))drawFighter(c,f);
   for(const s of shots){const r=s.r||7;if(s.style==='wave'){for(let i=0;i<4;i++)rect(c,s.x-i*3*Math.sign(s.vx),s.y-3+i,5,4,s.col);rect(c,s.x-2,s.y-5,4,5,'#e3e7bc');}else{ellipse(c,s.x,s.y,r,r*.66,s.col);rect(c,s.x-r*.46,s.y-2,Math.max(3,r*.9),4,'#fff1bc');}}
   for(const e of effects){c.globalAlpha=Math.min(1,e.t/e.max*2);rect(c,e.x,e.y,2,2,e.col)}c.globalAlpha=1;c.restore();hud(c);
-  if(mode==='paused'||mode==='lost'||mode==='won'){panel(c,64,66,256,76);text(c,mode==='paused'?'PAUSED':winner===0?'PLAYER ONE WINS':count===2?'PLAYER TWO WINS':'CPU WINS',W/2,79,16,'#f5d99f','center');text(c,mode==='paused'?'START TO RESUME':`MATCH ${wins[0]} - ${wins[1]}  /  START REMATCH`,W/2,114,9,'#bdded5','center');}
+  if(mode==='paused'){panel(c,64,66,256,76);text(c,'PAUSED',W/2,79,16,'#f5d99f','center');text(c,'START TO RESUME',W/2,114,9,'#bdded5','center');}
+  else if(mode==='won'||mode==='lost'){
+   const champ=fighters[winner],win=winner===0||count===2;rect(c,0,0,W,H,'#151b2b');panel(c,11,9,362,198);
+   border(c,15,13,354,190,win?'#bf9e68':'#a27673');rect(c,19,17,346,33,win?'#475247':'#513c48');
+   text(c,count===2?'PLAYER '+(winner+1)+' WINS':winner===0?'VICTORY':'DEFEAT',W/2,21,21,win?'#f7d99a':'#efb996','center');
+   if(champ){drawWildsDuelFighter(c,{...champ,guard:false,crouch:false,knockdown:0,stun:0,attack:null,anim:{state_name:'idle',frame_index:0}},{x:90,y:173,face:1,scale:champ.cfg.scale*.85});}
+   text(c,champ?.cfg.name||'CHAMPION',236,65,13,champ?.cfg.color||'#e7d6af','center');
+   text(c,'MATCH RESULT',236,87,9,'#c1ccd1','center');text(c,wins[0]+'  -  '+wins[1],236,103,22,'#f5dc9b','center');
+   text(c,'P1 SCORE '+score,236,137,9,'#e7d6af','center');if(count===2)text(c,'P2 SCORE '+p2Score,236,151,9,'#e7d6af','center');
+   rect(c,116,176,240,23,'#34414b');border(c,116,176,240,23,'#ac9b7b');text(c,'A / START  FIGHTER SELECT',236,182,10,'#dbe4d7','center');
+  }
   else if(phase==='ready'){text(c,'ROUND '+round,W/2,75,21,'#f5db9b','center');text(c,phaseTime<.45?'FIGHT!':'GET READY',W/2,104,13,'#e6b8a1','center');}
+  else if(phase==='ko'){text(c,'K.O.',W/2,67,21,'#f5d99f','center');}
   else if(phase==='result'){text(c,roundWinner===null?'DRAW':roundTime<=0?'TIME UP':'K.O.',W/2,75,24,'#f5d99f','center');text(c,roundWinner===null?'REPLAY ROUND':roundWinner===0?'PLAYER ONE TAKES ROUND':count===2?'PLAYER TWO TAKES ROUND':'CPU TAKES ROUND',W/2,108,10,'#bdded5','center');}
   else if(fighters[0]?.hitChain>1)text(c,fighters[0].hitChain+' HIT COMBO!',22,55,10,'#f4d698');
   return true;
  }
  function exportSave(){
   if(disposed||mode==='title')return null;
-  return clone({version:1,game:'wilds-duel',random:random.state(),count,selected,mode,fighters,time,roundTime,round,wins,score,p2Score,high,phase,phaseTime,attract,hitstop,shake,shots,effects,winner,roundWinner,aiClock,aiInput,arena,stageSelection});
+  return clone({version:1,game:'wilds-duel',random:random.state(),count,selected,mode,fighters,time,roundTime,round,wins,score,p2Score,high,phase,phaseTime,attract,hitstop,shake,shots,effects,winner,roundWinner,aiClock,aiInput,aiDifficulty,arena,stageSelection});
  }
  function importSave(raw,validateOnly=false){
   if(disposed||!raw||raw.version!==1||raw.game!=='wilds-duel'||raw.count!==count||!['playing','paused','won','lost'].includes(raw.mode))return false;
@@ -321,14 +344,14 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
    if(!Array.isArray(v.fighters)||v.fighters.length!==2||v.fighters.some((f,i)=>f.id!==i||!finite(f.hp,0,WILDS_DUEL_FIGHTERS[v.selected[i]].hp)||!finite(f.x,0,W)||!finite(f.y,-H,FLOOR)||!finite(f.energy,0,100)||!f.anim||!ANIM.states[f.anim.state_name]||f.attack&&!ARMS[f.attack.kind]))return false;
    if(!Number.isInteger(v.round)||v.round<1||v.round>99||!finite(v.phaseTime,0,3)||!finite(v.attract,0,1e7)||!finite(v.hitstop,0,2)||!finite(v.shake,0,100)||!finite(v.aiClock,-1,2)||!finite(v.high,0,1e10)||!v.aiInput||![null,0,1].includes(v.winner)||![null,0,1].includes(v.roundWinner))return false;
    if(v.fighters.some(f=>!Array.isArray(f.trail)||f.trail.length>10||!finite(f.guardAge,0,100)||!finite(f.vx,-1000,1000)||!finite(f.vy,-1000,1000)||f.attack&&(!finite(f.attack.t,0,Math.max(ARMS[f.attack.kind].total,.85))||![-1,1].includes(f.attack.face))))return false;
-   if(!finite(v.random,0,4294967295)||!finite(v.roundTime,0,60)||!finite(v.time,0,1e7)||!finite(v.score,0,1e10)||!Number.isInteger(v.arena)||v.arena<0||v.arena>=LEVELS.length||!['ready','fight','result'].includes(v.phase)||!Array.isArray(v.wins)||v.wins.length!==2||!v.wins.every(x=>Number.isInteger(x)&&x>=0&&x<=2)||!Array.isArray(v.shots)||v.shots.length>100||!Array.isArray(v.effects)||v.effects.length>100)return false;
+   if(!finite(v.random,0,4294967295)||!finite(v.roundTime,0,60)||!finite(v.time,0,1e7)||!finite(v.score,0,1e10)||!Number.isInteger(v.arena)||v.arena<0||v.arena>=LEVELS.length||!['ready','fight','ko','result'].includes(v.phase)||!Array.isArray(v.wins)||v.wins.length!==2||!v.wins.every(x=>Number.isInteger(x)&&x>=0&&x<=2)||!Array.isArray(v.shots)||v.shots.length>100||!Array.isArray(v.effects)||v.effects.length>100)return false;
    for(const f of v.fighters){f.lastAttack=f.lastAttack||null;f.cfg=WILDS_DUEL_FIGHTERS[v.selected[f.id]];for(const k of ['blockstun','knockdown','wakeInv','landRecovery'])if(!finite(f[k],0,2))f[k]=0;f.dirs=Array.isArray(f.dirs)?f.dirs.filter(d=>['N','U','D','B','F','UB','UF','DB','DF'].includes(d.dir)&&finite(d.t,0,1e7)).slice(-10):[];if(f.attack){f.attack.def=duelMoveFor(f.cfg,f.attack.kind);f.attack.t=Math.min(f.attack.t,f.attack.def.total);f.attack.hitResult=['hit','block'].includes(f.attack.hitResult)?f.attack.hitResult:null;}}
-   if(validateOnly)return true;random.restore(v.random);selected=v.selected;mode=v.mode;fighters=v.fighters;time=v.time;roundTime=v.roundTime;round=v.round;wins=v.wins;score=v.score;p2Score=finite(v.p2Score,0,1e10)?v.p2Score:0;high=Math.max(high,v.high||0,score);phase=v.phase;phaseTime=v.phaseTime;attract=v.attract;hitstop=v.hitstop;shake=v.shake;shots=v.shots;effects=v.effects;winner=v.winner;roundWinner=v.roundWinner;aiClock=v.aiClock;aiInput=v.aiInput;arena=v.arena;stageSelection=Number.isInteger(v.stageSelection)&&v.stageSelection>=-1&&v.stageSelection<LEVELS.length?v.stageSelection:-1;notify(true);return true;
+   if(validateOnly)return true;random.restore(v.random);selected=v.selected;mode=v.mode;fighters=v.fighters;time=v.time;roundTime=v.roundTime;round=v.round;wins=v.wins;score=v.score;p2Score=finite(v.p2Score,0,1e10)?v.p2Score:0;high=Math.max(high,v.high||0,score);phase=v.phase;phaseTime=v.phaseTime;attract=v.attract;hitstop=v.hitstop;shake=v.shake;shots=v.shots;effects=v.effects;winner=v.winner;roundWinner=v.roundWinner;aiClock=v.aiClock;aiInput=v.aiInput;aiDifficulty=duelAILevel(v.aiDifficulty??aiDifficulty);arena=v.arena;stageSelection=Number.isInteger(v.stageSelection)&&v.stageSelection>=-1&&v.stageSelection<LEVELS.length?v.stageSelection:-1;notify(true);return true;
   }catch{return false;}
  }
  function dispose(){if(disposed)return false;disposed=true;fighters=[];shots=[];effects=[];ctx=null;return true;}
- function inspect(){return {state:getState(),fighters:fighters.map(f=>({...f,cfg:{...f.cfg},attack:f.attack?{...f.attack,def:{...f.attack.def}}:null,anim:{...f.anim},dirs:(f.dirs||[]).map(d=>({...d})),hurtboxes:duelHurtboxes(f),hitbox:duelAttackBox(f)})),shots:shots.map(s=>({...s})),hitstop,disposed};}
- notify(true);return Object.freeze({getState,start,restart,setPaused,setPlayerCount,selectFighter,selectFighterAt,cycleStage,update,draw,dispose,inspect,exportSave,importSave,validateSave:raw=>importSave(raw,true),assetsReady});
+ function inspect(){return {state:getState(),fighters:fighters.map(f=>({...f,cfg:{...f.cfg},attack:f.attack?{...f.attack,def:{...f.attack.def}}:null,anim:{...f.anim},dirs:(f.dirs||[]).map(d=>({...d})),hurtboxes:duelHurtboxes(f),hitbox:duelAttackBox(f)})),shots:shots.map(s=>({...s})),hitstop,aiPlan:count===1?aiInput.plan||'ready':null,aiDifficulty,disposed};}
+ notify(true);return Object.freeze({getState,start,restart,returnToTitle,setPaused,setPlayerCount,selectFighter,selectFighterAt,cycleStage,update,draw,dispose,inspect,exportSave,importSave,validateSave:raw=>importSave(raw,true),assetsReady});
 }
 
 /*

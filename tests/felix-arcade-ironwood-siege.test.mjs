@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createIronwoodSiegeGame,ironwoodContacts,ironwoodPursuit,ironwoodMove,IRONWOOD_STAGES} from '../src/felix-arcade-ironwood-siege.mjs';
+import {createIronwoodSiegeGame,ironwoodContacts,ironwoodPursuit,ironwoodMove,IRONWOOD_STAGES,IRONWOOD_ARENA_WIDTH} from '../src/felix-arcade-ironwood-siege.mjs';
 const tick=(g,n,input={})=>{for(let i=0;i<n;i++)g.update(1/60,input)};
 test('MIT adaptation preserves actor proximity, lane weighting and pursuit offset',()=>{
  const a=[{id:1,x:0,y:0},{id:2,x:10,y:0},{id:3,x:0,y:16},{id:4,x:0,y:0,enabled:false}];
@@ -85,9 +85,9 @@ test('replay may improve best stars but cannot farm campaign score, kills, healt
 test('legacy four and six stage saves preserve class, active wave and local coordinates without replaying earlier route',()=>{
  for(const [count,old,expected] of [[4,1,6],[4,3,24],[6,4,20]]){
   const g=createIronwoodSiegeGame({seed:99});g.start(99,'archer');const s=g.exportSave();
-  delete s.routeVersion;delete s.stageId;delete s.completed;delete s.ratings;delete s.mapSelected;delete s.stageStats;delete s.campaignWon;delete s.replay;
-  s.stage=old;s.player.x=old*448+77;s.camera=old*448;s.player.hp=49;s.player.mana=37;s.score=1234;s.kills=9;s.time=123;s.props=s.props.slice(0,count*2);s.enemies=s.enemies.map(e=>({...e,x:old*448+130,emerge:0,entryPortal:0}));
-  const h=createIronwoodSiegeGame();assert(h.importSave(s));assert.equal(h.getState().stage,expected+1);assert.equal(h.getState().mapUnlocked,expected);assert.equal(h.getState().completedStages.length,expected);assert.equal(h.getState().heroClass,'archer');assert.equal(h.getState().hp,49);assert.equal(h.getState().mana,37);assert.equal(h.getState().score,1234);assert.equal(h.snapshot().player.x,expected*448+77);
+  delete s.routeVersion;delete s.arenaWidth;delete s.stageId;delete s.completed;delete s.ratings;delete s.mapSelected;delete s.stageStats;delete s.campaignWon;delete s.replay;
+  s.stage=old;s.player.x=old*448+77;s.camera=old*448;s.player.hp=49;s.player.mana=37;s.score=1234;s.kills=9;s.time=123;s.props=s.props.slice(0,count*2).map((p,i)=>({...p,x:Math.floor(i/2)*448+(i%2?285:104)}));s.enemies=s.enemies.map(e=>({...e,x:old*448+130,emerge:0,entryPortal:0}));
+  const h=createIronwoodSiegeGame();assert(h.importSave(s));assert.equal(h.getState().stage,expected+1);assert.equal(h.getState().mapUnlocked,expected);assert.equal(h.getState().completedStages.length,expected);assert.equal(h.getState().heroClass,'archer');assert.equal(h.getState().hp,49);assert.equal(h.getState().mana,37);assert.equal(h.getState().score,1234);assert.equal(h.snapshot().player.x,expected*IRONWOOD_ARENA_WIDTH+77);
   const current=h.exportSave();assert.equal(current.routeVersion,2);assert.equal(current.stageId,IRONWOOD_STAGES[expected].id);
  }
 });

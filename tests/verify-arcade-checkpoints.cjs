@@ -29,16 +29,16 @@ const games=['midnight-hunt','star-runner','crystal-stack','ironwood-siege','und
     check(id+' pauses',await p.evaluate(()=>qa.mode())==='paused');
     await p.screenshot({path:dir+'/'+viewport.width+'-'+id+'.png'});
     await p.evaluate(()=>qa.close());
-    const saved=await p.evaluate(id=>qa.save(id,qa.hero,id==='ironwood-siege'?'ASH-FOX-OAK':['midnight-hunt','underhold'].includes(id)?'AAA':undefined),id);
+    const saved=await p.evaluate(id=>qa.save(id,qa.hero,['ironwood-siege','midnight-hunt','underhold'].includes(id)?'AAA':undefined),id);
     check(id+' saves to owner',!!saved);
-    check(id+' other account is isolated',await p.evaluate(id=>qa.save(id,qa.guest,id==='ironwood-siege'?'ASH-FOX-OAK':['midnight-hunt','underhold'].includes(id)?'AAA':undefined),id)===null);
+    check(id+' other account is isolated',await p.evaluate(id=>qa.save(id,qa.guest,['ironwood-siege','midnight-hunt','underhold'].includes(id)?'AAA':undefined),id)===null);
     await p.reload();await p.waitForFunction(()=>window.qa);
-    check(id+' reload preserved snapshot',!!await p.evaluate(id=>qa.save(id,qa.hero,id==='ironwood-siege'?'ASH-FOX-OAK':['midnight-hunt','underhold'].includes(id)?'AAA':undefined),id));
+    check(id+' reload preserved snapshot',!!await p.evaluate(id=>qa.save(id,qa.hero,['ironwood-siege','midnight-hunt','underhold'].includes(id)?'AAA':undefined),id));
     await p.evaluate(id=>qa.open(id),id);
     if(id==='wilds-duel')await p.evaluate(()=>qa.click('.cab-start'));
-    if(['midnight-hunt','underhold','crystal-stack','ironwood-siege','frog-crossing'].includes(id)){check(id+' opens title offering Continue and New Game',await p.evaluate(()=>qa.mode()==='title'&&[...qa.dialog().querySelectorAll('.cab-start-choice')].map(b=>b.textContent).join(',')==='Continue,New Game'));await p.evaluate(()=>qa.click('.cab-start-choice'));}
-    check(id+' restored run',await p.evaluate(()=>qa.mode())===(['midnight-hunt','underhold','crystal-stack','ironwood-siege','frog-crossing'].includes(id)?'playing':'paused'),await p.evaluate(()=>qa.mode()));
-    await p.evaluate(id=>{if(!['midnight-hunt','underhold','crystal-stack','ironwood-siege','frog-crossing'].includes(id))qa.click('.cab-start');if(qa.mode()==='upgrade')qa.click('.cab-choice');qa.advance(5);qa.close()},id);
+    if(['midnight-hunt','underhold','crystal-stack','ironwood-siege','frog-crossing','bubble-burrow'].includes(id)){check(id+' opens title offering Continue and New Game',await p.evaluate(id=>qa.mode()==='title'&&[...qa.dialog().querySelectorAll('.cab-start-choice')].map(b=>b.textContent).join(',')===(['ironwood-siege','bubble-burrow'].includes(id)?'New Game,Continue':'Continue,New Game'),id));await p.evaluate(id=>{const choices=qa.dialog().querySelectorAll('.cab-start-choice');choices[['ironwood-siege','bubble-burrow'].includes(id)?1:0].click();qa.advance()},id);}
+    check(id+' restored run',await p.evaluate(()=>qa.mode())===(['midnight-hunt','underhold','crystal-stack','ironwood-siege','frog-crossing','bubble-burrow'].includes(id)?'playing':'paused'),await p.evaluate(()=>qa.mode()));
+    await p.evaluate(id=>{if(!['midnight-hunt','underhold','crystal-stack','ironwood-siege','frog-crossing','bubble-burrow'].includes(id))qa.click('.cab-start');if(qa.mode()==='upgrade')qa.click('.cab-choice');qa.advance(5);qa.close()},id);
     check(id+' restored and exited',await p.evaluate(()=>!qa.isOpen()));
    }
    // A real second local player accepts the cabinet invitation. Each board

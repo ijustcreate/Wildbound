@@ -32,13 +32,13 @@ test('MIT grid adaptation preserves version, tunnel carving and rock support',()
  const g=new BurrowGrid(),v=g.getStateHash();assert.ok(g.isEmpty(0,0));assert.ok(g.isDirt(3,5));assert.ok(g.dig(3,5));assert.ok(g.isEmpty(3,5));assert.equal(g.getStateHash(),v+1);assert.equal(g.dig(3,5),false);g.clearHorizontalTunnel(4,6,3);assert.ok(g.isEmpty(5,3));g.placeRock(4,4);assert.ok(g.isRock(4,4));assert.ok(g.hasDirtBelow(4,4));g.removeRock(4,4);assert.ok(g.isEmpty(4,4));
 });
 test('movement is four-way, carves tiles and awards score',()=>{
- const g=start(),a=g.inspect();steps(g,40,{x:0,y:1});const b=g.inspect();
+ const g=start(),a=g.inspect();steps(g,140,{x:0,y:1});const b=g.inspect();
  assert.ok(b.player.y>a.player.y+20);assert.equal(a.player.x,b.player.x);assert.ok(b.state.digs>a.state.digs&&b.state.score>a.state.score);
 });
 test('pause/resume/restart + score persistence',()=>{
  const g=start();steps(g,36,{x:-1});const a=g.getState();assert.ok(g.setPaused(true));steps(g,90,{y:1});assert.equal(g.getState().time,a.time);assert.ok(g.setPaused(false));steps(g,1,{x:1});assert.ok(g.getState().time>a.time);g.restart();assert.equal(g.getState().score,0);assert.ok(g.getState().highScore>=a.score);
 });
-test('explicit X builds a connected ladder; downward mining does not build, upward air needs ladder',()=>{const g=start();steps(g,21,{y:1});steps(g,3,{});assert.equal(g.getState().ladders,0);const before=g.inspect().player.y;steps(g,15,{y:-1});assert.equal(g.inspect().player.y,before,'no jump');steps(g,40,{y:-1,secondary:true});assert(g.getState().ladders>=2);assert(g.inspect().player.y<before);});
+test('explicit X builds a connected ladder; downward mining does not build outside the six starter segments',()=>{const g=start();steps(g,73,{y:1});steps(g,3,{});assert.equal(g.getState().ladders,6);const before=g.inspect().player.y;steps(g,15,{y:-1});assert.equal(g.inspect().player.y,before,'no jump');steps(g,40,{y:-1,secondary:true});assert(g.getState().ladders>=7);assert(g.inspect().player.y<before);});
 test('deterministic full loss with idle explorer and enemy tunnel phasing',()=>{
  const g=start();let phase=false;for(let i=0;i<60*180&&g.getState().mode==='playing';i++){g.update(1/60,{});if(i%30===0)phase||=g.inspect().enemies.some(e=>e.phase);}
  assert.ok(phase);assert.equal(g.getState().mode,'lost');assert.equal(g.getState().lives,0);
@@ -61,7 +61,7 @@ test('release pump reduces actual partial pressure before a foe can pop',()=>{
 export {route};
 test('ore is exposed, collected exactly once, and persisted across local resume',()=>{
  const g=start();let a=g.inspect();assert.ok(a.ore.some(o=>o.x===9&&o.y===1));
- steps(g,21,{y:1});steps(g,3,{});steps(g,30,{x:-1});a=g.inspect();assert.equal(a.state.oreCount,1);assert.ok(a.ore.find(o=>o.x===9&&o.y===1).claimed);
+ steps(g,73,{y:1});steps(g,3,{});steps(g,73,{x:-1});a=g.inspect();assert.equal(a.state.oreCount,1);assert.ok(a.ore.find(o=>o.x===9&&o.y===1).claimed);
  const saved=JSON.parse(JSON.stringify(g.exportSave())),h=make({highScore:20000});assert.equal(h.importSave(saved),true);
  assert.deepEqual(h.inspect().tiles,a.tiles);assert.deepEqual(h.inspect().ore,a.ore);assert.equal(h.getState().oreCount,a.state.oreCount);assert.equal(h.getState().highScore,20000);
  steps(h,25,{x:1});steps(h,25,{x:-1});assert.equal(h.getState().oreCount,1);
@@ -86,7 +86,7 @@ test('rock drops only after excavation and crushes a tangible tunnel foe',()=>{
  const g=start(),save=g.exportSave(),r=save.rocks[0];const gx=r.x-1,gy=r.y+1;
  Object.assign(save.player,{gx,gy,tx:gx,ty:gy,x:gx*16+8,y:gy*16+8,remaining:0,dir:3,moveDir:3,entering:0});save.tiles[gy][gx]=0;save.tiles[gy][r.x]=1;save.tiles[gy][r.x+1]=0;save.tiles[gy+1][r.x]=0;
  const e=save.foes.find(e=>e.id==='slime');Object.assign(e,{gx:r.x,gy:gy+1,tx:r.x,ty:gy+1,x:r.x*16+8,y:(gy+1)*16+8,remaining:0,phase:false,stun:3,entering:0});save.state.inv=4;assert.ok(g.importSave(save));
- steps(g,5,{x:1});assert.equal(g.inspect().tiles[gy][r.x],1);assert.equal(g.inspect().rocks[0].mode,'fixed');steps(g,25,{x:1});steps(g,90,{});assert.ok(g.getState().rockKills>=1);assert.ok(g.getState().kills>=1);
+ steps(g,5,{x:1});assert.equal(g.inspect().tiles[gy][r.x],1);assert.equal(g.inspect().rocks[0].mode,'fixed');steps(g,69,{x:1});steps(g,90,{});assert.ok(g.getState().rockKills>=1);assert.ok(g.getState().kills>=1);
 });
 test('legacy v1 non-ghost in dirt is restored to a valid open tunnel, without changing its identity',()=>{
  const g=start(),save=g.exportSave();const e=save.foes.find(e=>e.id==='slime');Object.assign(e,{gx:0,gy:4,tx:1,ty:4,x:8,y:72,remaining:16,phase:true,dir:3});assert.ok(g.importSave(save));const st=g.inspect(),q=st.enemies.find(q=>q.uid===e.uid&&q.id==='slime');assert.equal(q.phase,false);assert.equal(st.tiles[q.gy][q.gx],0);assert.equal(q.id,'slime');
@@ -94,19 +94,28 @@ test('legacy v1 non-ghost in dirt is restored to a valid open tunnel, without ch
 
 
 test('an actual mid-stride pump can stop a foe in connected air without corrupting movement or facing',()=>{
- const g=start(),save=g.exportSave();save.tiles[1][12]=0;save.tiles[1][13]=0;save.tiles[2][11]=1;Object.assign(save.player,{gx:11,gy:1,tx:11,ty:1,x:184,y:24,remaining:0,dir:3,moveDir:3,entering:0});const e=save.foes.find(e=>e.id==='slime');Object.assign(e,{gx:13,gy:1,tx:13,ty:1,x:216,y:24,remaining:0,phase:false,stun:2,entering:0});assert.ok(g.importSave(save));
+ const g=start(),save=g.exportSave();save.tiles[1][12]=0;save.tiles[1][13]=0;save.tiles[2][11]=1;save.ladders=save.ladders.filter(k=>k!=='11,2');Object.assign(save.player,{gx:11,gy:1,tx:11,ty:1,x:184,y:24,remaining:0,dir:3,moveDir:3,entering:0});const e=save.foes.find(e=>e.id==='slime');Object.assign(e,{gx:13,gy:1,tx:13,ty:1,x:216,y:24,remaining:0,phase:false,stun:2,entering:0});assert.ok(g.importSave(save));
  steps(g,4,{x:1});const a=g.inspect();assert.ok(a.player.remaining>0);steps(g,16,{x:1,action:true});const b=g.inspect();assert.equal(b.player.dir,3);assert.equal(b.player.remaining,a.player.remaining);assert.ok(b.enemies.find(q=>q.id==='slime').pressure>0);steps(g,8,{x:-1});const c=g.inspect();assert.ok(c.player.x<b.player.x);assert.equal(c.player.dir,1);
 });
 
-test('mining is a short stationary contact animation before a real dirt strike, not auto excavation or ladder',()=>{
- const g=start(),a=g.inspect(),x=a.player.gx,y=a.player.gy+1;steps(g,5,{y:1});let t=g.inspect();assert(t.player.mine&&t.player.mine.t>0);assert.equal(t.player.x,a.player.x);assert.equal(t.player.y,a.player.y);assert.equal(t.tiles[y][x],1);assert.equal(t.state.ladders,0);
- steps(g,8,{y:1});t=g.inspect();assert.equal(t.tiles[y][x],0);assert.equal(t.state.ladders,0);assert(t.player.y>a.player.y);
+test('mining requires exactly three taps across one full second held, release cancels and no other ladder is built',()=>{
+ const g=start(),a=g.inspect(),x=a.player.gx,y=a.player.gy+1;steps(g,10,{y:1});steps(g,1,{});assert.equal(g.inspect().player.mine,null);assert.equal(g.inspect().tiles[y][x],1);assert.equal(g.getState().miningTaps,0);
+ steps(g,20,{y:1});let t=g.inspect();assert(t.player.mine&&t.player.mine.t>0);assert.equal(t.player.x,a.player.x);assert.equal(t.player.y,a.player.y);assert.equal(t.tiles[y][x],1);assert.equal(t.state.ladders,6);assert.equal(t.state.miningTaps,1);
+ steps(g,20,{y:1});assert.equal(g.getState().miningTaps,2);assert.equal(g.inspect().tiles[y][x],1);
+ steps(g,19,{y:1});assert.equal(g.inspect().tiles[y][x],1);steps(g,1,{y:1});t=g.inspect();assert.equal(t.state.miningTaps,3);assert.equal(t.tiles[y][x],0);assert.equal(t.state.ladders,6);steps(g,2,{y:1});assert(g.inspect().player.y>a.player.y);
+});
+test('authored shaft starts with six ladders; the route down and up works without constructing any',()=>{
+ const g=start();assert.deepEqual(g.inspect().ladders,Array.from({length:6},(_,i)=>'11,'+i));steps(g,1,{x:1});steps(g,16);assert.equal(g.inspect().player.gx,11);steps(g,55,{y:1});steps(g,5);assert.equal(g.inspect().player.gy,5);assert.equal(g.getState().digs,0);steps(g,55,{y:-1});steps(g,5);assert.equal(g.inspect().player.gy,0);assert.equal(g.getState().ladders,6);const save=g.exportSave();save.ladders=save.ladders.filter(k=>k!=='11,3');assert(g.importSave(save));assert(!g.inspect().ladders.includes('11,3'),'broken ladder not resurrected on restore');
+});
+test('one freestanding ladder on flat ground supports climbing atop, stable standing and sideways dismount',()=>{
+ const g=start(),s=g.exportSave();for(let x=7;x<=10;x++){s.tiles[4][x]=0;s.tiles[5][x]=0;s.tiles[6][x]=1;}s.ladders=[];Object.assign(s.player,{gx:8,gy:5,tx:8,ty:5,x:136,y:88,remaining:0,entering:0});for(const e of s.foes)e.stun=999;s.state.inv=999;s.state.roundDelay=0;assert(g.importSave(s));
+ steps(g,1,{secondary:true});steps(g,12,{y:-1});steps(g,5);assert.equal(g.inspect().player.gy,4);assert.deepEqual(g.inspect().ladders,['8,5']);steps(g,60);assert.equal(g.inspect().player.gy,4);assert(!g.inspect().player.falling);steps(g,30,{x:1});steps(g,10);assert(g.inspect().player.gx>8);assert.equal(g.inspect().player.gy,5);assert.equal(g.getState().ladders,1);
 });
 test('rock crushes ladder segments, hurts player (normal life rules), and lost support makes invulnerable player fall',()=>{
  for(const immune of [0,5]){
   const g=start(),s=g.exportSave(),r=s.rocks[0],gy=r.y+1;for(let y=gy;y<=gy+3;y++)s.tiles[y][r.x]=0;s.tiles[gy+4][r.x]=1;
   s.ladders=[r.x+','+gy,r.x+','+(gy+1)];Object.assign(s.player,{gx:r.x,tx:r.x,gy,ty:gy,x:r.x*16+8,y:gy*16+8,remaining:0,entering:0});s.state.inv=immune;s.state.roundDelay=0;for(const e of s.foes)e.stun=10;
-  assert(g.importSave(s));steps(g,90,{});const q=g.inspect();assert(!q.ladders.includes(r.x+','+gy));assert(!q.ladders.includes(r.x+','+(gy+1)));assert(['fall','gone'].includes(q.rocks[0].mode));if(immune)assert(q.player.y>s.player.y&&q.state.lives===3);else assert.equal(q.state.lives,2);
+  assert(g.importSave(s));steps(g,120,{});const q=g.inspect();assert(!q.ladders.includes(r.x+','+gy));assert(!q.ladders.includes(r.x+','+(gy+1)));assert(['fall','gone'].includes(q.rocks[0].mode));if(immune)assert(q.player.y>s.player.y&&q.state.lives===3);else assert.equal(q.state.lives,2);
  }
 });
 test('sticky white spider web slows movement, alive owner reacts; slick slime slides, silk rappel stays in actual air; trails save and expire',()=>{

@@ -14,7 +14,7 @@ export const WIZARD_CARDS=Object.freeze([
   {...gryffindor,hand1:'starter_wand'}),
  card('hermione_granger','Hermione Granger',
   'A gifted Gryffindor whose rigorous research and spellwork repeatedly help Harry and Ron.',
-  {skin:'#c8916b',hair:'curls',hairColor:'#5d3c2d',shirt:'#8d6350',eyeColor:'#5d483c'},
+  {skin:'#c8916b',hair:'waves',hairColor:'#775139',shirt:'#8d6350',eyeColor:'#5d483c'},
   {...gryffindor,hand1:'alley_ashwood_wand'}),
  card('ron_weasley','Ron Weasley',
   'Harry and Hermione’s Gryffindor friend. He directs the winning moves in Hogwarts’ giant game of wizard chess.',

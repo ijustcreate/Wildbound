@@ -111,11 +111,12 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
   const help=element('div','plr-help','Left / Right · Turn page  •  Up / Down · Read  •  Contents · Y / X  •  Back · Close');
   root.append(header,stage,footer,help);container.append(root);
   let active=false,record=null,selected=null,index=0,single=false,tocOpen=false,chapterCursor=0,request=0;
-  let manualFocus=false,jumpOpen=false,jumpPage=0,jumpInput,jumpBox,focusChoice,readChoice,speedChoice,voiceChoice,voiceIndex=0,narrationSpeed=1,speaking=false,paused=false,speech=null;
+  let padFocus=null,padActive=false,triggerState=[{held:false,next:0},{held:false,next:0}],ereaderZoom=1,modeChoice=null,manualFocus=false,jumpOpen=false,jumpPage=0,jumpInput,jumpBox,focusChoice,readChoice,speedChoice,voiceChoice,voiceIndex=0,narrationSpeed=1,speaking=false,paused=false,speech=null;
   const speechVoices=()=>window.speechSynthesis?.getVoices().filter(v=>v.localService)||[];
   let localPageChange,localClose,localModeChange,localBookmarkChange,markedPage=null,markButton,returnMarkButton,axisX=0,axisY=0,priorButtons=[],blurResize,resizeTimer;
   let mode=initialMode==='ereader'?'ereader':'book',physical=null,zoom=1,panOn=false,panDrag=null,physicalToken=0,pageFocus=false,focusPanX=0,focusPanY=0,focusScale=0,focusZoom=1,gesture=null,pinch=null;
   const pointers=new Map();
+  const padHelp='Up: view mode | Down: controls | LB/RB: pages | LT/RT: zoom | Y: tools | B: back/close';
   const readerHelp=help.textContent,physicalHelp='Drag a page corner · L / R turn · LT / RT zoom · Right stick pan · View mode · B close';
   const wide=()=>root.clientWidth>=690;
   const portraitPhysical=()=>root.clientWidth<690&&root.clientHeight>root.clientWidth*1.07;
@@ -129,12 +130,12 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     blurResize=new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(refreshSize,0);});blurResize.observe(root);
   }
   function syncModeClass(){
-    const real=mode==='book';root.classList.toggle('plr-physical-mode',real);root.classList.toggle('plr-one-page',!real&&single);root.dataset.readerMode=mode;
+    const real=mode==='book';if(!real){pageFocus=false;root.classList.remove('plr-page-focus');}root.classList.toggle('plr-physical-mode',real);root.classList.toggle('plr-one-page',!real&&single);root.dataset.readerMode=mode;
     modeButton.textContent=real?'E-reader':'Physical book';modeButton.setAttribute('aria-label',real?'Switch to E-reader':'Switch to physical book');
     // Only the physical view uses a unified bottom bar. E-reader keeps its
     // original navigation DOM and accessible controls.
-    if(real){footer.append(physicalTools,help);}else{stage.append(physicalTools);root.append(help);}
-    help.textContent=real?(pageFocus?portraitHelp:physicalHelp):readerHelp;
+    footer.append(physicalTools,help);coverView.hidden=pan.hidden=!real;
+    syncZoomControls();updateHelp();
   }
   function stopPhysical(){
     physicalToken++;physical?.destroy();physical=null;physicalView.hidden=physicalTools.hidden=true;
@@ -148,7 +149,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
       focusPanX=focusPanY=focusScale=0;gesture=pinch=null;pointers.clear();
       physical?.setFocusMode(pageFocus);
     }
-    if(mode==='book')help.textContent=pageFocus?portraitHelp:physicalHelp;
+    updateHelp();
   }
   function toggleFocus(){if(mode!=='book')return false;if(portraitPhysical())return false;manualFocus=!manualFocus;syncPageFocus();setZoom(1);return true;}
   function stopNarration(){if(narrationOwner===root){window.speechSynthesis?.cancel();narrationOwner=null;}speaking=paused=false;speech=null;}
@@ -171,7 +172,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     if(!record||!state)return;
     pageLabel.textContent=state.closed?'Cover':pageFocus?'Page '+(state.page+1)+' / '+record.pageCount:state.visibleStart===state.visibleEnd?'Page '+(state.visibleStart+1)+' / '+record.pageCount:'Pages '+(state.visibleStart+1)+'–'+(state.visibleEnd+1)+' / '+record.pageCount;
     prev.disabled=state.closed==='front'||pageFocus&&!state.closed&&state.page===0;
-    next.disabled=state.closed==='back'||pageFocus&&!state.closed&&state.page===record.pageCount-1;
+    next.disabled=state.closed==='back'||pageFocus&&!state.closed&&state.page===record.pageCount-1;repairPadFocus();
   }
   function fitPhysical(reposition=false,drawState=null){
     if(mode!=='book'||physicalView.hidden)return;
@@ -182,7 +183,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
       const b=drawState?.focusBounds||state?.focusBounds||{cx:690,cy:380,width:360,height:510};
       const turning=drawState?.turning??state?.turning;
       const fit=Math.min(w/Math.max(1,b.width),h/Math.max(1,b.height))*.98;
-      if(!turning||!focusScale||focusZoom!==zoom){focusScale=fit*zoom;focusZoom=zoom;}
+      if(!turning||drawState?.coverTurning||state?.coverTurning||!focusScale||focusZoom!==zoom){focusScale=fit*zoom;focusZoom=zoom;}
       const scale=focusScale,width=1000*scale,height=680*scale;
       const dx=Math.max(0,(b.width*scale-w)/2+12),dy=Math.max(0,(b.height*scale-h)/2+12);
       if(zoom===1)focusPanX=focusPanY=0;
@@ -205,8 +206,22 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     }
     physicalCanvas.style.width=canvasWidth+'px';physicalCanvas.style.height=canvasHeight+'px';physicalCanvas.style.marginTop='0';
   }
-  function setZoom(value){zoom=Math.round(clamp(value,1,3)*100)/100;physicalView.classList.toggle('plr-zoomed',zoom>1);plus.disabled=zoom>=3;minus.disabled=zoom<=1;reset.textContent=zoom===1?'Fit':Math.round(zoom*100)+'%';fitPhysical(true);if(zoom===1&&panOn)togglePan(false);}
-  function zoomBy(delta){setZoom(zoom+delta);}
+  function updateHelp(){help.textContent=padActive?padHelp:mode==='book'?(pageFocus?portraitHelp:physicalHelp):readerHelp;root.dataset.padActive=String(padActive);}
+  function activeZoom(){return mode==='book'?zoom:ereaderZoom;}
+  function syncZoomControls(){
+    const z=activeZoom();physicalView.classList.toggle('plr-zoomed',zoom>1);
+    plus.disabled=z>=3;minus.disabled=z<=1;minus.textContent=mode==='ereader'?'A−':'−';plus.textContent=mode==='ereader'?'A+':'+';
+    minus.setAttribute('aria-label',mode==='ereader'?'Decrease text size':'Zoom out');plus.setAttribute('aria-label',mode==='ereader'?'Increase text size':'Zoom in');
+    reset.textContent=z===1?'Fit':Math.round(z*100)+'%';root.style.setProperty('--plr-ereader-zoom',String(ereaderZoom));
+    repairPadFocus();
+  }
+  function setZoom(value){
+    const z=Math.round(clamp(value,1,3)*100)/100;
+    if(mode==='ereader')ereaderZoom=z;
+    else{zoom=z;physicalView.classList.toggle('plr-zoomed',zoom>1);fitPhysical(true);if(zoom===1&&panOn)togglePan(false);}
+    syncZoomControls();
+  }
+  function zoomBy(delta){setZoom(activeZoom()+delta);}
   function togglePan(value=!panOn){panOn=!!value;physicalView.classList.toggle('plr-panning',panOn);pan.setAttribute('aria-pressed',String(panOn));return panOn;}
   function panBy(dx,dy){
     if(pageFocus){if(zoom>1){focusPanX-=dx;focusPanY-=dy;fitPhysical();}}
@@ -253,17 +268,18 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     if(e.ctrlKey||e.metaKey){e.preventDefault();zoomBy(e.deltaY<0?.25:-.25);}
     else if(pageFocus&&zoom>1){e.preventDefault();panBy(e.deltaX,e.deltaY);}
   },{passive:false});
+  spread.addEventListener('wheel',e=>{if(mode==='ereader'&&(e.ctrlKey||e.metaKey)){e.preventDefault();zoomBy(e.deltaY<0?.25:-.25);}},{passive:false});
   async function displayMode(){
     if(!record||!active)return false;syncModeClass();
-    if(mode==='ereader'){stopPhysical();render();return true;}
+    if(mode==='ereader'){stopPhysical();physicalTools.hidden=false;render();return true;}
     stopPhysical();const token=++physicalToken;spread.hidden=true;status.hidden=false;status.textContent='Opening the physical book…';pageLabel.textContent='';prev.disabled=next.disabled=true;toc.disabled=false;physicalView.hidden=false;physicalTools.hidden=false;syncPageFocus();setZoom(1);
     physical=createPhysicalBook({canvas:physicalCanvas,
       onPageChange:page=>{if(token!==physicalToken||!active||mode!=='book')return;if(page!==index)stopNarration();index=page;notifyPage();},
-      onDraw:state=>{if(token!==physicalToken||!active||mode!=='book'||(!pageFocus&&zoom>1))return;fitPhysical(false,state);},
+      onDraw:state=>{if(token!==physicalToken||!active||mode!=='book'||(!pageFocus&&zoom>1&&!state?.coverTurning))return;fitPhysical(false,state);},
       onState:state=>{if(token!==physicalToken||!record)return;labelPhysical(state);fitPhysical();},onError:message=>{if(token!==physicalToken||!active)return;status.hidden=false;status.textContent=message+' • ';status.append(button('Read in E-reader',()=>setMode('ereader'),'plr-control'));}});
     physical.setFocusMode(pageFocus);const ok=await physical.open(record,index);if(!active||token!==physicalToken||mode!=='book')return false;if(ok){physical.setBookmark(markedPage);status.hidden=true;syncContents();syncPageFocus();fitPhysical();labelPhysical(physical.state());return true;}return false;
   }
-  async function setMode(value){const nextMode=value==='ereader'?'ereader':'book';if(!active)return false;if(mode===nextMode&&record)return true;mode=nextMode;tocOpen=false;syncModeClass();(localModeChange||onModeChange)?.(mode);return record?displayMode():true;}
+  async function setMode(value){const nextMode=value==='ereader'?'ereader':'book';if(!active)return false;if(mode===nextMode&&record)return true;mode=nextMode;tocOpen=false;setPadFocus(null);syncModeClass();(localModeChange||onModeChange)?.(mode);return record?displayMode():true;}
   function jump(page,direction=0,notify=true) {
     if(!record)return false;
     const n=clamp(Math.floor(Number(page)||0),0,record.pages.length-1);
@@ -284,6 +300,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     contentsPane.hidden=!tocOpen;
     toc.setAttribute('aria-expanded',String(tocOpen));
     if(!tocOpen){if(jumpBox)jumpBox.hidden=true;jumpOpen=false;return;}
+    if(modeChoice)modeChoice.textContent=mode==='book'?'Switch to E-reader':'Switch to physical book';
     if(focusChoice){focusChoice.textContent=pageFocus?'Show whole spread':'Focus on one page';focusChoice.disabled=portraitPhysical()||mode!=='book';}if(readChoice){readChoice.textContent=speaking?(paused?'Resume reading aloud':'Pause reading aloud'):'Read this page aloud';readChoice.disabled=!speechVoices().length||(narrationOwner&&narrationOwner!==root);}if(speedChoice)speedChoice.textContent='Narration speed: '+narrationSpeed+'x';if(voiceChoice){const voices=speechVoices();voiceChoice.textContent='Narrator: '+(voices[voiceIndex%voices.length]?.name||'device voice unavailable');voiceChoice.disabled=!voices.length;}
     const rows=[...contentsPane.querySelectorAll('.plr-contents-choice')];if(markButton)markButton.textContent=markedPage===index?'Bookmark set on this page':'Place bookmark on page '+(index+1);if(returnMarkButton){returnMarkButton.textContent=Number.isInteger(markedPage)?'Return to bookmark · page '+(markedPage+1):'No fixed bookmark yet';returnMarkButton.disabled=!Number.isInteger(markedPage);}
     rows.forEach((b,i)=>{b.classList.toggle('plr-selected',i===chapterCursor);if(i===chapterCursor)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
@@ -291,7 +308,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
   }
   function toggleContents(value=!tocOpen) {
     if(!record)return false;
-    tocOpen=!!value;
+    tocOpen=!!value;setPadFocus(null);
     if(tocOpen) {
       chapterCursor=0;
       chapterCursor=clamp(chapterCursor,0,contentsPane.querySelectorAll('.plr-contents-choice').length-1);
@@ -322,13 +339,13 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     }
     const visibleEnd=Math.min(index+(single?1:2),record.pages.length);
     pageLabel.textContent=single||index+1===visibleEnd?('Page '+(index+1)+' / '+record.pages.length):('Pages '+(index+1)+'–'+visibleEnd+' / '+record.pages.length);
-    prev.disabled=index===0;next.disabled=visibleEnd>=record.pages.length;toc.disabled=false;
+    prev.disabled=index===0;next.disabled=visibleEnd>=record.pages.length;toc.disabled=false;syncZoomControls();
     status.hidden=true;spread.hidden=false;fitEreader();syncContents();
   }
   async function open(bookId,options={}) {
     const meta=portableLibraryBook(bookId);
     if(!meta)return false;
-    const token=++request;active=true;selected=meta;record=null;tocOpen=false;index=0;
+    const token=++request;active=true;selected=meta;record=null;tocOpen=false;index=0;padActive=false;setPadFocus(null);axisX=axisY=0;priorButtons=[];triggerState=[{held:false,next:0},{held:false,next:0}];zoom=ereaderZoom=1;
     stopNarration();manualFocus=false;stopPhysical();localClose=options.onClose;localPageChange=options.onPageChange;localModeChange=options.onModeChange;localBookmarkChange=options.onBookmarkChange;markedPage=Number.isInteger(options.bookmark)?options.bookmark:null;mode=(options.mode??initialMode)==='ereader'?'ereader':'book';syncModeClass();
     root.hidden=false;
     root.style.setProperty('--plr-cover',meta.coverColor);
@@ -344,7 +361,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
       contentsPane.replaceChildren(element('h3','','Contents & reading tools'));
       const list=element('div','plr-contents-list');
       list.append(button('First page',()=>jump(0),'plr-contents-choice'));
-      markButton=button('Place bookmark',()=>{markedPage=index;physical?.setBookmark(index);localBookmarkChange?.(sourcePage(index),selected,{leaf:index,layout:record.layoutVersion||0});toggleContents(false);},'plr-contents-choice');returnMarkButton=button('Return to bookmark',()=>{if(Number.isInteger(markedPage))jump(markedPage);},'plr-contents-choice');list.append(markButton,returnMarkButton);const coverChoice=button('View cover',()=>{toggleContents(false);if(mode==='ereader')setMode('book').then(()=>physical?.showCover());else physical?.showCover();},'plr-contents-choice');list.append(coverChoice);focusChoice=button('Focus on one page',()=>{toggleContents(false);toggleFocus();},'plr-contents-choice');list.append(focusChoice);list.append(button('Go to page...',()=>showJump(true),'plr-contents-choice'));readChoice=button('Read this page aloud',toggleNarration,'plr-contents-choice');list.append(readChoice,button('Stop narration',()=>{stopNarration();syncContents();},'plr-contents-choice'));speedChoice=button('Narration speed: 1x',()=>{const speeds=[.75,1,1.25,1.5];narrationSpeed=speeds[(speeds.indexOf(narrationSpeed)+1)%speeds.length];if(speaking)speakPage();syncContents();},'plr-contents-choice');voiceChoice=button('Narrator',()=>{voiceIndex++;if(speaking)speakPage();syncContents();},'plr-contents-choice');list.append(speedChoice,voiceChoice);
+      markButton=button('Place bookmark',()=>{markedPage=index;physical?.setBookmark(index);localBookmarkChange?.(sourcePage(index),selected,{leaf:index,layout:record.layoutVersion||0});toggleContents(false);},'plr-contents-choice');returnMarkButton=button('Return to bookmark',()=>{if(Number.isInteger(markedPage))jump(markedPage);},'plr-contents-choice');list.append(markButton,returnMarkButton);const coverChoice=button('View cover',()=>{toggleContents(false);if(mode==='ereader')setMode('book').then(()=>physical?.showCover());else physical?.showCover();},'plr-contents-choice');list.append(coverChoice);focusChoice=button('Focus on one page',()=>{toggleContents(false);toggleFocus();},'plr-contents-choice');list.append(focusChoice);list.append(button('Go to page...',()=>showJump(true),'plr-contents-choice'));readChoice=button('Read this page aloud',toggleNarration,'plr-contents-choice');list.append(readChoice,button('Stop narration',()=>{stopNarration();syncContents();},'plr-contents-choice'));speedChoice=button('Narration speed: 1x',()=>{const speeds=[.75,1,1.25,1.5];narrationSpeed=speeds[(speeds.indexOf(narrationSpeed)+1)%speeds.length];if(speaking)speakPage();syncContents();},'plr-contents-choice');voiceChoice=button('Narrator',()=>{voiceIndex++;if(speaking)speakPage();syncContents();},'plr-contents-choice');list.append(speedChoice,voiceChoice);modeChoice=button('Switch reader mode',()=>setMode(mode==='book'?'ereader':'book'),'plr-contents-choice');list.append(modeChoice);
       for(const entry of record.contents||[])list.append(button(entry.label,()=>jump(entry.page),'plr-contents-choice'));
       jumpBox=element('div','plr-jump-box');jumpBox.hidden=true;jumpInput=element('input');jumpInput.type='number';jumpInput.min='1';jumpInput.max=String(record.pages.length);jumpInput.setAttribute('aria-label','Page number');jumpBox.append(element('label','','Go to page'),button('-10',()=>jumpStep(-10)),button('-1',()=>jumpStep(-1)),jumpInput,button('+1',()=>jumpStep(1)),button('+10',()=>jumpStep(10)),button('Go',commitJump),button('Cancel',()=>showJump(false)));const closeTools=button('Return to book',()=>toggleContents(false),'plr-control');closeTools.title='D-pad to choose, A select, B return';contentsPane.append(list,closeTools,jumpBox);
       const ok=await displayMode();if(!ok||!active||token!==request)return false;if(options.focusOnOpen??focusOnOpen)root.focus({preventScroll:true});return true;
@@ -357,7 +374,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
   }
   function close(){
     if(!active)return false;
-    stopNarration();const meta=selected;active=false;request++;root.hidden=true;
+    stopNarration();setPadFocus(null);padActive=false;updateHelp();const meta=selected;active=false;request++;root.hidden=true;
     stopPhysical();record=null;selected=null;spread.replaceChildren();contentsPane.replaceChildren();
     tocOpen=false;const handler=localClose||onClose;
     localClose=localPageChange=localModeChange=null;handler?.(meta,index);
@@ -394,30 +411,79 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
       else toggleContents();
     }else if(tocOpen&&(e.key==='Enter'||e.key===' ')&&e.target===root){e.preventDefault();e.stopPropagation();chooseChapter();}
   });
-  // A reader instance belongs to one local explorer. Only the game's supplied
-  // pad is consulted; other pads keep their normal game routing.
+  function enabled(button){return !!button&&!button.disabled&&!button.hidden&&!!button.getClientRects().length;}
+  const footerControls=()=>[prev,toc,next].filter(enabled);
+  const toolControls=()=>[coverView,minus,plus,pan,reset].filter(enabled);
+  const headerControls=()=>[modeButton,closeButton].filter(enabled);
+  function setPadFocus(button){
+    if(padFocus)padFocus.classList.remove('plr-pad-selected');
+    padFocus=button&&enabled(button)?button:null;
+    if(padFocus)padFocus.classList.add('plr-pad-selected');
+    root.dataset.controllerFocus=padFocus?.getAttribute('aria-label')||padFocus?.textContent||'page';
+  }
+  function repairPadFocus(){
+    if(!padFocus||enabled(padFocus))return;
+    const group=physicalTools.contains(padFocus)?toolControls():footer.contains(padFocus)?footerControls():headerControls();
+    const rect=padFocus.getBoundingClientRect();
+    setPadFocus(group.sort((a,b)=>Math.abs(a.getBoundingClientRect().x-rect.x)-Math.abs(b.getBoundingClientRect().x-rect.x))[0]||null);
+  }
+  function focusNavigate(dir){
+    if(!padFocus){if(dir==='up')setPadFocus(modeButton);else if(dir==='down')setPadFocus(enabled(toc)?toc:footerControls()[0]);return;}
+    const inHead=header.contains(padFocus),inTools=physicalTools.contains(padFocus);
+    if(dir==='left'||dir==='right'){
+      const list=inHead?headerControls():[...footerControls(),...toolControls()],i=list.indexOf(padFocus);
+      if(i>=0)setPadFocus(list[clamp(i+(dir==='left'?-1:1),0,list.length-1)]);
+    }else if(dir==='up'){
+      if(inTools)setPadFocus(enabled(toc)?toc:footerControls()[0]);else if(!inHead)setPadFocus(null);
+    }else if(dir==='down'){
+      if(inHead)setPadFocus(null);else if(!inTools){
+        const group=toolControls();if(group.length){const x=padFocus.getBoundingClientRect().x;setPadFocus(group.sort((a,b)=>Math.abs(a.getBoundingClientRect().x-x)-Math.abs(b.getBoundingClientRect().x-x))[0]);}
+      }
+    }
+  }
+  function triggerStep(pad,index,now){
+    const b=pad.buttons?.[index],state=triggerState[index-6],value=Number(b?.value)||0;
+    const held=!!b?.pressed||value>(state.held?.22:.40);
+    if(!held){state.held=false;state.next=0;return false;}
+    if(!state.held){state.held=true;state.next=now+280;return true;}
+    if(now>=state.next){state.next=now+125;return true;}
+    return false;
+  }
+  function panReading(dx,dy){
+    if(mode==='book'){panBy(dx,dy);return;}
+    const bodies=[...spread.querySelectorAll('.plr-page-body')];if(dy<0)bodies.reverse();
+    const body=bodies.find(b=>dy>0?b.scrollTop+b.clientHeight<b.scrollHeight-2:b.scrollTop>0);
+    body?.scrollBy({top:dy,behavior:'auto'});
+  }
+  // Every reader instance owns only its supplied explorer controller. Keep
+  // synthetic gamepad highlights local; never steal keyboard focus in co-op.
   function controller(pad,previous=priorButtons){
     if(!active||!pad)return false;
-    const pressed=i=>!!pad.buttons?.[i]?.pressed&&!previous?.[i];
+    const pressed=i=>!!pad.buttons?.[i]?.pressed&&!(typeof previous?.[i]==='object'?previous[i]?.pressed:previous?.[i]);
     const x=Math.abs(pad.axes?.[0]||0)>.55?Math.sign(pad.axes[0]):0;
     const y=Math.abs(pad.axes?.[1]||0)>.55?Math.sign(pad.axes[1]):0;
-    const left=pressed(14)||pressed(4)||x<0&&axisX>=0;
-    const right=pressed(15)||pressed(5)||x>0&&axisX<=0;
-    const up=pressed(12)||y<0&&axisY>=0,down=pressed(13)||y>0&&axisY<=0;
+    const horizontal=Math.abs(pad.axes?.[0]||0)>=Math.abs(pad.axes?.[1]||0);
+    const left=pressed(14)||horizontal&&x<0&&axisX>=0;
+    const right=pressed(15)||horizontal&&x>0&&axisX<=0;
+    const up=pressed(12)||!horizontal&&y<0&&axisY>=0,down=pressed(13)||!horizontal&&y>0&&axisY<=0;
+    const lb=pressed(4),rb=pressed(5),now=performance.now(),lt=triggerStep(pad,6,now),rt=triggerStep(pad,7,now);
     axisX=x;axisY=y;priorButtons=(pad.buttons||[]).map(b=>!!b.pressed);
-    if(pressed(1)){if(jumpOpen){showJump(false);return true;}if(tocOpen)toggleContents(false);else close();return true;}
+    if(!padActive&&(left||right||up||down||lt||rt||lb||rb||pad.buttons?.some(b=>b.pressed))){padActive=true;updateHelp();}
+    if(pressed(1)){if(jumpOpen){showJump(false);return true;}if(tocOpen){toggleContents(false);return true;}if(padFocus){setPadFocus(null);return true;}close();return true;}
     if(!record)return true;
-    if(jumpOpen){if(left)jumpStep(-1);else if(right)jumpStep(1);else if(up)jumpStep(10);else if(down)jumpStep(-10);else if(pressed(0))commitJump();return true;}
+    if(jumpOpen){if(left||lb)jumpStep(-1);else if(right||rb)jumpStep(1);else if(up)jumpStep(10);else if(down)jumpStep(-10);else if(pressed(0))commitJump();return true;}
     if(pressed(8)||pressed(9)){setMode(mode==='book'?'ereader':'book');return true;}
     if(pressed(3)){toggleContents();return true;}
-    if(pressed(2)){if(tocOpen){toggleContents(false);}else if(mode==='book'){physical?.showCover();}else toggleContents();return true;}
-    if(mode==='book'&&!tocOpen){if(pressed(6))zoomBy(-.25);if(pressed(7))zoomBy(.25);if(pressed(10))toggleFocus();if(pressed(11))setZoom(1);const rx=pad.axes?.[2]||0,ry=pad.axes?.[3]||0;if(Math.abs(rx)>.22||Math.abs(ry)>.22)panBy(rx*12,ry*12);}
-    if(tocOpen){
-      if(up)chapterStep(-1);else if(down)chapterStep(1);else if(pressed(0))chooseChapter();
-      return true;
-    }
-    if(left)move(-1);else if(right)move(1);else if(up)scroll(-1);else if(down)scroll(1);else if(pressed(0))move(1);
+    if(pressed(2)){if(tocOpen){toggleContents(false);}else if(mode==='book'){setPadFocus(null);physical?.showCover();}else toggleContents();return true;}
+    if(tocOpen){if(up)chapterStep(-1);else if(down)chapterStep(1);else if(pressed(0))chooseChapter();return true;}
+    if(lt!==rt)zoomBy(lt?-.25:.25);
+    if(pressed(10)&&mode==='book')toggleFocus();
+    if(pressed(11))setZoom(1);
+    const rx=pad.axes?.[2]||0,ry=pad.axes?.[3]||0;if(Math.abs(rx)>.22||Math.abs(ry)>.22)panReading(rx*12,ry*12);
+    if(lb||rb){setPadFocus(null);move(lb?-1:1);return true;}
+    if(padFocus){if(left)focusNavigate('left');else if(right)focusNavigate('right');else if(up)focusNavigate('up');else if(down)focusNavigate('down');else if(pressed(0)&&enabled(padFocus)){padFocus.click();repairPadFocus();}return true;}
+    if(left)move(-1);else if(right)move(1);else if(up)focusNavigate('up');else if(down)focusNavigate('down');else if(pressed(0))move(1);
     return true;
   }
-  return {open,close,destroy,controller,goTo:jump,move,toggleContents,setMode,get mode(){return mode;},get pageFocus(){return pageFocus&&mode==='book';},get physicalState(){return physical?.state()||null;},get active(){return active;},get book(){return selected;},get page(){return index;},get element(){return root;}};
+  return {open,close,destroy,controller,goTo:jump,move,toggleContents,setMode,get mode(){return mode;},get zoom(){return activeZoom();},get pageFocus(){return pageFocus&&mode==='book';},get physicalState(){return physical?.state()||null;},get active(){return active;},get book(){return selected;},get page(){return index;},get element(){return root;}};
 }

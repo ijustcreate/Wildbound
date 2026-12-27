@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FrogAmbience,FROG_SOUND_IDS,midnightSoundBuffer,frogRiverBuffer,MidnightSfx} from '../src/felix-arcade-audio.mjs';
+import {FrogAmbience,FROG_SOUND_IDS,midnightSoundBuffer,frogSplashBuffer,frogRiverBuffer,MidnightSfx} from '../src/felix-arcade-audio.mjs';
 const param=()=>({value:0,setTargetAtTime(v){this.value=v}});
 const node=()=>({gain:param(),frequency:param(),Q:param(),connect(n){this.output=n},disconnect(){this.output=null}});
 function fixture(){
@@ -28,4 +28,9 @@ test('stationary river proximity refreshes callback for unmute; leaving shore em
  for(let i=0;i<150;i++)g.update(1/60,{});const before=levels.length;for(let i=0;i<36;i++)g.update(1/60,{});
  assert(levels.length>before+1);assert(levels.at(-1)>.55);
  g.setPaused(true);assert.equal(levels.at(-1),0);g.dispose();
+});
+
+
+test('watery splash has broadband non-tonal impact, staggered droplet tail, stable peak and no click',()=>{
+ for(const rate of [44100,48000]){const a=fixture();a.ctx.sampleRate=rate;const data=frogSplashBuffer(a.ctx).getChannelData(0),old=midnightSoundBuffer(a.ctx,'splash').getChannelData(0);assert.deepEqual(data,old);assert.equal(data.length,Math.ceil(.34*rate));assert.equal(data[0],0);assert(Math.abs(data.at(-1))<.002);let peak=0,energy=0,tail=0,low=0,lp=0;const k=1-Math.exp(-2*Math.PI*240/rate);for(let i=0;i<data.length;i++){const v=data[i];lp+=k*(v-lp);low+=lp*lp;peak=Math.max(peak,Math.abs(v));energy+=v*v;if(i>rate*.16)tail+=v*v;}assert(peak>.63&&peak<.65);assert(tail/energy>.045);assert(low/energy<.12);assert(Math.sqrt(energy/data.length)>.055);}
 });

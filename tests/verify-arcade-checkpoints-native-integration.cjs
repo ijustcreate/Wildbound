@@ -8,20 +8,26 @@ app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:1280,
  for(const [width,height] of [[1280,720],[390,844]]){
  w.setContentSize(width,height);await w.loadFile(path.join(root,'tests/felix-arcade-checkpoints.browser.html'));await waitQa();await js('localStorage.clear()');
  for(const id of games){
-  const prefix=width+' '+id,key=id==='ironwood-siege'?'ASH-FOX-OAK':['midnight-hunt','underhold'].includes(id)?'AAA':null;
+  const prefix=width+' '+id,key=['ironwood-siege','midnight-hunt','underhold'].includes(id)?'AAA':null;
   try{
    check(prefix+' opens',await js(`qa.open('${id}')`));check(prefix+' title',await js("qa.mode()==='title'"));
    const fit=await js(`(()=>{const e=qa.dialog(),c=e.querySelector('canvas').getBoundingClientRect(),shell=e.querySelector('.cab-shell').getBoundingClientRect(),footer=e.querySelector('.cab-footer').getBoundingClientRect(),deck=e.querySelector('.cab-control-deck').getBoundingClientRect();return {aspect:c.width/c.height,footer:footer.bottom<=shell.bottom+1,deck:deck.bottom<=shell.bottom+1,w:shell.width,h:shell.height}})()`);
    check(prefix+' cabinet fits',Math.abs(fit.aspect-16/9)<.04&&fit.footer&&fit.deck&&fit.w<=width+1&&fit.h<=height+1,fit);
-   await js(`(()=>{if(qa.dialog().querySelector('.cab-profile-use'))qa.click('.cab-profile-use');const newGame=[...qa.dialog().querySelectorAll('.cab-start-choice')].find(b=>b.textContent==='New Game');if(newGame){newGame.click();qa.advance()}else qa.click('.cab-start');if(qa.mode()==='title'&&qa.dialog().dataset.heroChoosing==='true')qa.click('.cab-start');qa.advance(160);if(qa.mode()==='upgrade'){qa.click('.cab-choice');qa.advance(4)}})()`);
+   await js(`(()=>{if(qa.dialog().querySelector('.cab-profile-use'))qa.click('.cab-profile-use');const newGame=[...qa.dialog().querySelectorAll('.cab-start-choice')].find(b=>b.textContent==='New Game');if(newGame){newGame.click();qa.advance()}else qa.click('.cab-start');if('${id}'==='wildbound-rally'){for(let i=0;i<2&&qa.mode()==='title';i++)qa.click('.cab-start');}else if(qa.mode()==='title'&&qa.dialog().dataset.heroChoosing==='true')qa.click('.cab-start');qa.advance(160);if(qa.mode()==='upgrade'){qa.click('.cab-choice');qa.advance(4)}})()`);
    check(prefix+' plays',await js("qa.mode()==='playing'"),await js('qa.mode()'));
    await js("qa.click('.cab-coin');qa.advance(2)");check(prefix+' pauses',await js("qa.mode()==='paused'"),await js('qa.mode()'));
-   await js('qa.close()');const read=(who)=>`qa.save('${id}',qa.${who},${key?JSON.stringify(key):'undefined'})`;
+   if(id==='frog-crossing'){
+    const quick=await js(`(()=>{const gold=qa.hero.coins;qa.close();qa.open('frog-crossing');const paused=qa.mode()==='paused';qa.click('.cab-start');const resumed=qa.mode()==='playing'&&qa.hero.coins===gold;qa.close();return {paused,resumed};})()`);
+    check(prefix+' accidental quick reopen pauses and resumes free',quick.paused&&quick.resumed,quick);
+   }else await js('qa.close()');const read=(who)=>`qa.save('${id}',qa.${who},${key?JSON.stringify(key):'undefined'})`;
    check(prefix+' saves owner',!!await js(read('hero')));check(prefix+' guest isolated',await js(read('guest')+'===null'));
    await w.loadFile(path.join(root,'tests/felix-arcade-checkpoints.browser.html'));await waitQa();
    check(prefix+' reload preserved',!!await js(read('hero')));await js(`qa.open('${id}')`);
    await js(`(()=>{if(qa.mode()==='title'){if('${id}'==='wilds-duel'){const c=[...qa.dialog().querySelectorAll('.cab-duel-option')].find(b=>b.textContent==='CONTINUE'&&!b.hidden);if(c){c.click();qa.advance()}}else{const c=[...qa.dialog().querySelectorAll('.cab-start-choice')].find(b=>b.textContent==='Continue');if(c){c.click();qa.advance()}}}if(qa.mode()==='paused')qa.click('.cab-start');qa.advance(3);if(qa.mode()==='upgrade')qa.click('.cab-choice');})()`);
-   check(prefix+' resumes',await js("qa.mode()==='playing'"),await js('qa.mode()'));
+   if(id==='frog-crossing'){
+    const title=await js(`qa.mode()==='title'&&[...qa.dialog().querySelectorAll('.cab-start-choice')].map(b=>b.textContent).join(',')==='New Game'`);
+    check(prefix+' ordinary reload shows only New Game',title,await js('qa.mode()'));
+   }else check(prefix+' resumes',await js("qa.mode()==='playing'"),await js('qa.mode()'));
    await js('qa.close()');check(prefix+' exits',await js('!qa.isOpen()'));
   }catch(e){check(prefix+' unexpected exception',false,e.message);try{await js('if(window.qa&&qa.isOpen())qa.close()')}catch{}}
  }

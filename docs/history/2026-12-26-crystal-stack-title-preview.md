@@ -1,0 +1,7 @@
+# Crystal Stack opening screen and preview fit
+
+The original title used very thin letters in a generic rectangle; duplicated side crystals overlapped UI, with Continue selected by default. Rebuilt native 384x216 title with custom faceted jade/sunstone pixel glyphs, beveled carved shield and sprites in depth-separated prism groups, actual tile-art decoration, readable record and subtitle. Dedicated crystalline DOM control style uses intact accessible controls, compact portrait positioning and readable touch targets. New Game is default selection even with a valid checkpoint; explicitly selecting Continue resumes free, New Game uses existing one-credit behavior. This applies only to Crystal Stack.
+
+All seven hold/next pieces use centered integer native fit. J/L are turned horizontally only in preview; their true spawn/turn/placement rules are untouched. No save format, game logic, cost, or local records changed.
+
+22/22 Crystal Stack engine checks including input-only win and preview bounds, 26/26 muted Electron actual title and cabinet tests including real portrait touch New Game/Continue, keyboard/controller explicit Continue, and real portrait L/J/I. Zero renderer errors. Native captures at test-output/crystal-title-contact-native/{before-desktop-title,before-portrait-title,01-desktop-title,02-portrait-title,07-preview-LJI,08-preview-TSZ,09-preview-O,10-portrait-preview-LJI}.png and report.json. No package/deploy by this worker.

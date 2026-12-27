@@ -99,14 +99,14 @@ test('legacy 13-car garage and active Villa race migrate by stable identity, not
  assert.ok(b.importSave(old));assert.equal(b.getState().selectedCar,'court-car-0');assert.equal(b.snapshot().player.profile,'court-car-0');assert.equal(b.snapshot().player.x,old.player.x);assert.equal(b.getState().mode,'paused');assert.equal(b.selectCar('villa-car'),false);
 });
 
-test('five-race cup runs all five tracks, persists between races, and keeps a stable competitor roster',()=>{
+test('three-race circuit runs modern courses, persists between races, and keeps a stable competitor roster',()=>{
  let g=createWildboundRallyGame({seed:42});g.selectCar('court-car-0');assert.ok(g.selectTrack('cup'));assert.equal(g.getState().cupMode,true);g.start();let profiles=g.snapshot().rivals.map(r=>r.profile);
- for(let round=0;round<RALLY_TRACKS.length;round++){
+ for(let round=0;round<3;round++){
   assert.equal(g.getState().trackIndex,round);assert.equal(g.getState().cupRound,round+1);assert.deepEqual(g.snapshot().rivals.map(r=>r.profile),profiles);
   const result=drive(g,0);assert.equal(result.lap,3);assert.ok(result.finishPosition>=1&&result.finishPosition<=4);
   const save=g.exportSave();assert.equal(save.cup.results.length,round+1);assert.equal(save.cup.results[round].rows.length,4);assert.equal(result.cupStandings.length,4);
   const b=createWildboundRallyGame();assert.ok(b.importSave(save));assert.deepEqual(b.getState().cupStandings,g.getState().cupStandings);g=b;
-  if(round<RALLY_TRACKS.length-1){assert.equal(g.getState().resultAction,'NEXT RACE');g.restart();}
+  if(round<2){assert.equal(g.getState().resultAction,'NEXT RACE');g.restart();}
  }
  assert.equal(g.getState().resultTitle,'CUP RESULTS');assert.equal(g.getState().resultAction,'RACE AGAIN');g.restart();assert.equal(g.getState().cupRound,1);assert.equal(g.getState().trackIndex,0);
 });

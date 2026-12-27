@@ -22,14 +22,15 @@ window.runCreditQA=async()=>{
   ok(openFelixArcadeCabinet({game:g,playerId:p.id,gameId:id,seed:13}),id+' open');ok(p.coins===0,id+' open free');
   begin(g);
   if(id==='ironwood-siege'){ok(mode()==='title'&&d().dataset.heroChoosing==='true',id+' hero selection free');begin(g);}
+  if(id==='wildbound-rally'){ok(d().dataset.rallyStage==='format'&&p.coins===0,id+' format free');begin(g);ok(d().dataset.rallyStage==='garage'&&p.coins===0,id+' garage free');begin(g);}
   ok(mode()==='title'&&p.coins===0&&g.persisted===0,id+' zero Gold blocked');
   p.coins=3;begin(g);ok(mode()==='playing'&&p.coins===2&&g.lastCoins[0]===2,id+' new start exactly -1 and persisted');
   key('KeyP',g);ok(mode()==='paused'&&p.coins===2,id+' pause free');key('KeyP',g);ok(mode()==='playing'&&p.coins===2,id+' resume free');
   key('KeyP',g);if(d().querySelector('.cab-new-run')){p.coins=0;key('KeyX',g);ok(mode()==='paused'&&p.coins===0,id+' no Gold blocks restart');
   p.coins=2;key('KeyX',g);ok(mode()==='playing'&&p.coins===1,id+' new run costs once');}else key('KeyP',g);
   step(g,8);closeFelixArcadeCabinet('credit-test');
-  const saved=readArcadeSave(id,p,id==='ironwood-siege'?'ASH-FOX-OAK':['midnight-hunt','underhold'].includes(id)?'AAA':undefined);
-  if(saved){p.coins=0;ok(openFelixArcadeCabinet({game:g,playerId:p.id,gameId:id,seed:13}),id+' reopen saved');if(mode()==='title'){if(id==='wilds-duel')key('KeyV',g);else if(d().querySelector('.cab-start-choice'))click('.cab-start-choice:first-child',g);else begin(g);}if(mode()==='paused')click(d().querySelector('.cab-menu-confirm')?'.cab-menu-confirm':'.cab-start',g);ok(mode()==='playing'&&p.coins===0,id+' Continue free with empty purse');closeFelixArcadeCabinet('credit-resume');}
+  const saved=readArcadeSave(id,p,['ironwood-siege','midnight-hunt','underhold'].includes(id)?'AAA':undefined);
+  if(saved){p.coins=0;ok(openFelixArcadeCabinet({game:g,playerId:p.id,gameId:id,seed:13}),id+' reopen saved');if(mode()==='title'){if(id==='wilds-duel')key('KeyV',g);else if(d().querySelector('.cab-start-choice'))click(['ironwood-siege','bubble-burrow'].includes(id)?'.cab-start-choice:nth-child(2)':'.cab-start-choice:first-child',g);else begin(g);}if(mode()==='paused')click(d().querySelector('.cab-menu-confirm')?'.cab-menu-confirm':'.cab-start',g);ok(mode()==='playing'&&p.coins===0,id+' Continue free with empty purse');closeFelixArcadeCabinet('credit-resume');}
  }
  // Keyboard/controller press and release: same host run, no double charge.
  const p=hero(50,2,'pad:0'),g=world(p);ok(openFelixArcadeCabinet({game:g,playerId:p.id,gameId:'star-runner',seed:8}),'pad host open');pad();pad([0]);step(g);pad([0],[0]);step(g,15);pad([], [0]);ok(mode()==='playing'&&p.coins===1,'controller held confirm costs once');closeFelixArcadeCabinet('pad');

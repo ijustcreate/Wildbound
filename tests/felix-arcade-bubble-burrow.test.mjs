@@ -103,7 +103,7 @@ test('eight-way aiming has exact normalized directions and release falls back to
 test('empty bubbles expire earlier; captive struggles for five seconds, bursts without score and physically lands from its bubble',()=>{
  const g=game({seed:12});g.start();g.update(0,{action:true,y:-1});tick(g,.4,{x:-1});
  const empty=g.inspect().bubbles[0];assert.equal(empty.phase,'float');assert.equal(empty.enemy,null);assert.ok(empty.life<=3.4);tick(g,3.8,{x:-1});assert.ok(!g.inspect().bubbles.some(b=>b.uid===empty.uid));
- g.restart();g.update(0,{action:true});tick(g,.5);const caught=g.inspect().bubbles.find(b=>b.enemy),id=caught.enemy.uid;assert.ok(caught.life>4.8&&caught.life<=5.4);const before=g.getState().score;let released=null;
+ g.restart();const isolated=g.exportSave();isolated.relicMask=7;assert(g.importSave(isolated));g.update(0,{action:true});tick(g,.5);const caught=g.inspect().bubbles.find(b=>b.enemy),id=caught.enemy.uid;assert.ok(caught.life>4.8&&caught.life<=5.4);const before=g.getState().score;let released=null;
  for(let i=0;i<360;i++){const was=g.inspect().bubbles.find(b=>b.enemy?.uid===id);g.update(1/60,{x:-1});const e=g.inspect().enemies.find(e=>e.uid===id);if(e.escapeFall){released=e;assert.ok(was);assert.ok(Math.abs(e.x-was.x)<2);assert.ok(Math.abs(e.y-(was.y+e.h*.45))<3);break}}
  assert.ok(released);assert.equal(released.status,'active');assert.ok(released.angry);assert.equal(g.getState().score,before);
  let landed=released;

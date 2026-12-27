@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LOBBY_FLOOR} from '../src/lobby-geometry.mjs';
-import {FELIX_ARCADE_ROOM,FELIX_ARCADE_NAME,FELIX_ARCADE_SCALE,FELIX_ARCADE_FLOOR,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_HEARTH,FELIX_ARCADE_PRIMARY,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,arcadeCabinetFootprint,felixArcadeBlocked,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,FELIX_ARCADE_LEADERBOARD,nearArcadeLeaderboard,FELIX_ARCADE_GAME_TITLES,FELIX_ARCADE_GHOST_MAZE} from '../src/felix-arcade-layout.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_NAME,FELIX_ARCADE_SCALE,FELIX_ARCADE_FLOOR,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_HEARTH,FELIX_ARCADE_PRIMARY,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,arcadeCabinetFootprint,felixArcadeBlocked,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,FELIX_ARCADE_LEADERBOARD,nearArcadeLeaderboard,FELIX_ARCADE_GAME_TITLES,FELIX_ARCADE_GHOST_MAZE,FELIX_ARCADE_DECOR,arcadeCabinetForward} from '../src/felix-arcade-layout.mjs';
 import {CABINET_SPRITE_SIZE,CABINET_SPRITE_ROWS} from '../src/felix-arcade-cabinet-pixels.mjs';
 test('the separate arcade uses exact normalized lobby dimensions',()=>{
  assert.equal(FELIX_ARCADE_ROOM,'felix-arcade');assert.equal(FELIX_ARCADE_NAME,'Felix’s Arcade');
@@ -100,12 +100,14 @@ test('the physical leaderboard has a solid support, clear readable sides and all
 test('all thirteen local high score rows draw without malformed user names or giant score overflow',async()=>{
  const {drawArcadeLeaderboard}=await import('../src/felix-arcade-room-art.mjs');const board=FELIX_ARCADE_LEADERBOARD;
  let calls=0,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
- const c={fillRect(x,y,w,h){assert.ok(Number.isFinite(x+y+w+h));calls++;left=Math.min(left,x);right=Math.max(right,x+w);top=Math.min(top,y);bottom=Math.max(bottom,y+h)}};
+ const written=new Set();let color='';
+ const c={set fillStyle(v){color=v},fillRect(x,y,w,h){assert.ok(Number.isFinite(x+y+w+h));calls++;left=Math.min(left,x);right=Math.max(right,x+w);top=Math.min(top,y);bottom=Math.max(bottom,y+h);if(color==='#99c9bf'){const col=Math.floor((x-(board.x-68)-4)/33),row=Math.floor((y-1-9)/5.5);if(col>=0&&col<4&&row>=0&&row<4)written.add(row*4+col)}}};
  const rows=Object.entries(FELIX_ARCADE_GAME_TITLES).map(([gameId,title],i)=>({gameId,title,playerName:'<💚Test😀 VERY LONG NAME '+i+' !!!>',score:9999999999999999-i}));
  drawArcadeLeaderboard(c,board,rows);
- assert.ok(calls>1000);
- assert.ok(left>=board.x-67&&right<=board.x+67);
- assert.ok(top>=0&&bottom<=70);
+ assert.ok(calls>400&&calls<1000,'compact pixel display has bounded native paint complexity');
+ assert.ok(left>=board.x-68&&right<=board.x+68);
+ assert.ok(top>=0&&bottom<=FELIX_ARCADE_FLOOR.top,'all physical records remain entirely on rear wall');
+ assert.equal(written.size,13,'all 13 abbreviated games actually have native title pixels');
 });
 
 test('Ghost Maze tabletop is reachable from both seats and routes to its own game',()=>{const o=FELIX_ARCADE_GHOST_MAZE;for(const y of [o.y-o.hy-12,o.y+o.hy+12]){assert.equal(felixArcadeBlocked(o.x,y,7),false);assert.equal(nearestArcadeCabinet({x:o.x,y,hp:100})?.id,'ghost-maze');}assert.equal(felixArcadeBlocked(o.x,o.y,7),true);});
@@ -119,4 +121,16 @@ test('projected attract pixels animate with bounded paint calls and ambient dust
  calls.length=0;drawArcadeAttract(ctx,{...cab,dir:4},1);assert.equal(calls.length,0);
  calls.length=0;drawArcadeAmbient(ctx,1,[{x:10,y:10,hp:100,moving:false}]);assert.equal(calls.length,16);
  calls.length=0;drawArcadeAmbient(ctx,1,[{x:10,y:10,hp:100,moving:true}]);assert.equal(calls.length,19);
+});
+
+test('requested room arrangement keeps every marquee and fixture in its intended live position',()=>{
+ const by=id=>FELIX_ARCADE_CABINETS.find(c=>c.id===id), prop=id=>FELIX_ARCADE_FURNITURE.find(f=>f.id===id);
+ assert.deepEqual([by('prize-claw').x,by('prize-claw').y,by('prize-claw').dir],[340,72,0]);assert.deepEqual([by('crystal-stack').x,by('crystal-stack').y,by('crystal-stack').dir],[379,294,4]);
+ for(const id of ['burrow-blitz','bubble-burrow']){const c=by(id),f=arcadeCabinetForward(c);assert.equal(c.dir,7);assert.ok(f.x>0&&f.y>0);}
+ for(const id of ['underhold','frog-crossing']){const c=by(id),f=arcadeCabinetForward(c);assert.equal(c.dir,1);assert.ok(f.x<0&&f.y>0);}
+ const bench=prop('bench'),counter=prop('counter'),seat=prop('counter-stool');assert.equal(bench.y+bench.hy,FELIX_ARCADE_FLOOR.bottom);assert.equal(counter.x+counter.hx,FELIX_ARCADE_FLOOR.right);assert.ok(seat.y+seat.hy<counter.y-counter.hy);assert.ok(Math.abs(seat.x-counter.x)<counter.hx);assert.equal(prop('left-chair'),undefined);
+ assert.equal(FELIX_ARCADE_DECOR.length,3);const [top,middle,bottom]=FELIX_ARCADE_DECOR;assert.ok(FELIX_ARCADE_DECOR.every(r=>r.w>r.h&&r.x+r.w/2===260&&r.w===top.w&&r.h===top.h));assert.equal(middle.y-top.y,bottom.y-middle.y);
+ // The exact opaque sprite runs no longer overlap any part of the wall sign.
+ const sign={left:201,right:319,top:2,bottom:31},S=CABINET_SPRITE_SIZE;
+ for(const c of FELIX_ARCADE_CABINETS){const rows=CABINET_SPRITE_ROWS[c.theme][c.dir][1];for(let y=0;y<rows.length;y++){const yy=c.y-S.y+y;if(yy<sign.top||yy>sign.bottom)continue;for(let i=0;i<rows[y].length;i+=3){const x=c.x-S.x+rows[y][i],end=x+rows[y][i+1];assert.ok(end<=sign.left||x>=sign.right,c.id+' blocks the wall sign');}}}
 });

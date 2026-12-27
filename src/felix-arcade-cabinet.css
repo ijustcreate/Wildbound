@@ -607,3 +607,106 @@ dialog#felix-arcade-cabinet {
 #felix-arcade-cabinet[data-game="wilds-duel"][data-phase="title"] .cab-duel-title-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 #felix-arcade-cabinet[data-game="wilds-duel"][data-phase="title"] .cab-duel-option{min-height:34px;white-space:normal;line-height:1.1}
 #felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-option[hidden]{display:none!important}
+/* Crystal Stack: carved, faceted controls are in the quiet central stone
+   field, not over the surrounding crystal clusters. Existing hit targets,
+   selection semantics and accessibility state remain shared with the host. */
+#felix-arcade-cabinet[data-game="crystal-stack"] .cab-title-resume .cab-start-choices{
+ width:61%;bottom:6.5%;padding:4px;gap:6px;box-sizing:border-box;
+ background:#0c1f2bf5;border:2px solid #3c6672;border-radius:0;
+ box-shadow:inset 0 0 0 1px #172f40,0 3px 0 #07131e;
+}
+#felix-arcade-cabinet[data-game="crystal-stack"] .cab-start-choice{
+ border:2px solid #4b7884;border-left-color:#79a4a5;border-top-color:#9bb7b7;
+ border-right-color:#294d5d;border-bottom-color:#243d4d;border-radius:0;
+ background:linear-gradient(#36565e 0 16%,#243e4c 16% 78%,#1b303e 78%);
+ color:#c5e2d8;text-shadow:1px 2px #142431;box-shadow:inset 0 0 0 1px #132936;
+ font-size:clamp(12px,2.1vw,18px);font-weight:900;
+}
+#felix-arcade-cabinet[data-game="crystal-stack"] .cab-start-choice.cab-selected,
+#felix-arcade-cabinet[data-game="crystal-stack"] .cab-start-choice:focus-visible{
+ background:linear-gradient(#d8f4cb 0 15%,#a4dabb 15% 76%,#729c9a 76%);
+ border-color:#b5e4d5 #4d8a88 #43696f #e1ebc3;color:#17333e;text-shadow:0 1px #e6f2c1;
+ outline:1px solid #9ed2cc;box-shadow:inset 0 0 0 1px #6caca0;
+}
+#felix-arcade-cabinet[data-game="crystal-stack"][data-compact=true] .cab-title-resume .cab-start-choices{width:64%;bottom:2.5%;gap:5px;padding:3px}
+/* Ironwood Siege menu is carved bronze-and-leather lettering laid directly
+   into the lower part of the original cover. The hero's face and title stay
+   uncovered; no second PRESS START card or separate legacy menu. */
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-title-resume .cab-start-choices{
+ display:grid;grid-template-columns:1fr;width:34%;bottom:2.8%;gap:3px;padding:0;
+ background:none;border:0;border-radius:0;box-shadow:none;
+}
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-title-resume .cab-start-choice,
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-title-resume .cab-profile-change{
+ width:100%;max-width:none;min-height:clamp(28px,4.6vw,40px);box-sizing:border-box;
+ font:900 clamp(12px,2.1vw,18px)/1.1 "Courier New",monospace;letter-spacing:.02em;
+ padding:3px 12px;color:#e8d3a9;background:linear-gradient(#765641 0 11%,#4e382c 11% 74%,#35292a 74%);
+ border:2px solid #ba9363;border-right-color:#6a4b3a;border-bottom-color:#503a2e;border-radius:0;
+ text-shadow:1px 2px #241b23;box-shadow:inset 0 0 0 1px #392b29,0 2px 0 #151720;
+ clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px);
+}
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-title-resume .cab-selected,
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-title-resume button:focus-visible{
+ color:#332623;background:linear-gradient(#f3e5b1 0 12%,#d4aa73 12% 77%,#a66f46 77%);
+ border-color:#f5deb0 #b38458 #966443 #f4e9bc;text-shadow:0 1px #f7dea2;outline:0;box-shadow:inset 0 0 0 1px #795540,0 2px 0 #181c20;
+}
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-title-resume .cab-start-choice:disabled{opacity:.48;cursor:default}
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-title-resume .cab-profile-tag{bottom:calc(2.8% + clamp(28px,4.6vw,40px)*2 + 10px);background:#332724f2;color:#f3dbab;border:1px solid #b68c5d;border-radius:0;white-space:normal;text-align:center}
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-profile-ironwood-code{background:#302722fa;border:2px solid #cba06a;bottom:2%;max-height:63%;padding:5px;border-radius:0}
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-profile-ironwood-code .cab-profile-actions{gap:4px}
+#felix-arcade-cabinet[data-game="ironwood-siege"][data-compact=true] .cab-title-resume .cab-start-choices{width:43%;bottom:1.8%;gap:2px}
+#felix-arcade-cabinet[data-game="ironwood-siege"][data-compact=true] .cab-title-resume .cab-start-choice,
+#felix-arcade-cabinet[data-game="ironwood-siege"][data-compact=true] .cab-title-resume .cab-profile-change{min-height:28px;font-size:12px;padding:3px 8px}
+#felix-arcade-cabinet[data-game="ironwood-siege"][data-compact=true] .cab-profile-ironwood-code{max-height:92%;inset:auto 10% 2%;padding:4px}
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-party-menu:not(:has(.cab-profile-editor)){display:flex;flex-flow:column;align-items:center;justify-content:flex-end;gap:2px;padding-bottom:3px}
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-party-menu .cab-party-start-choice,
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-party-menu .cab-profile-change{width:52%;min-height:20px;max-height:28px;padding:1px 3px;font-size:10px;border-color:#b38e64;background:#503a2e;color:#f4dbb0}
+#felix-arcade-cabinet[data-game="ironwood-siege"] .cab-party-menu .cab-selected{background:#d5aa73;color:#2d2426}
+
+/* Rally-specific native title cards are drawn at exact canvas positions; the
+ accessible HTML button is an invisible hit target, never a box on the grid. */
+#felix-arcade-cabinet[data-game="wildbound-rally"][data-rally-stage="garage"] .cab-mode-title .cab-menu-confirm{top:96.8%;left:83%;width:32%;height:6%;}
+#felix-arcade-cabinet[data-game="wildbound-rally"] [data-rally-stage] .cab-party-menu .cab-party-confirm{position:absolute;left:50%;top:80.1%;transform:translate(-50%,-50%);width:45%;height:12%;min-height:0;color:transparent;background:transparent;border:1px solid transparent;padding:0;box-shadow:none;}
+#felix-arcade-cabinet[data-game="wildbound-rally"] [data-rally-stage="garage"] .cab-party-menu .cab-party-confirm{top:96.8%;left:83%;width:32%;height:6%;}
+
+/* Wilds Duel: genuine two-row arcade punch/kick caps with a separate special.
+   Preserve every button, accessible name, pointer target and gamepad binding. */
+#felix-arcade-cabinet[data-game="wilds-duel"][data-phase="playing"] .cab-control-deck{grid-template-columns:minmax(62px,.72fr) minmax(42px,.55fr) minmax(158px,2fr);align-items:center;gap:4px;padding:5px 6px 6px}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attacks{grid-template-columns:repeat(4,minmax(33px,52px));grid-template-rows:repeat(2,auto);justify-content:center;align-items:center;gap:5px;max-width:245px;margin-inline:auto;}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attack{position:relative;display:grid;place-items:center;box-sizing:border-box;width:100%;aspect-ratio:1;min-height:35px;max-width:52px;padding:3px;clip-path:var(--cab-pixel-disc);border-radius:0;border:3px solid #192b34;background:linear-gradient(#a5c7ca 0 12%,#6da8b3 12% 30%,#3a7e90 30% 72%,#245363 72% 88%,#193c4d 88%);color:#fff4d4;text-shadow:1px 1px #15303b;font:bold clamp(8px,2.2vw,11px)/1.05 monospace;box-shadow:inset 0 2px #e2f5e7,inset 2px 0 #96bec0,inset -2px -3px #102631;cursor:pointer;touch-action:manipulation}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attack:nth-child(-n+3){border-color:#3c2739;background:linear-gradient(#edb0a5 0 12%,#d68182 12% 30%,#b65770 30% 70%,#843c57 70% 88%,#542e44 88%);box-shadow:inset 0 2px #ffe0c9,inset 2px 0 #d9958f,inset -2px -3px #462a3c}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attack:last-child{grid-column:4;grid-row:1 / span 2;align-self:center;min-height:35px;border-color:#53452d;background:linear-gradient(#f5e4a5 0 12%,#ddc476 12% 30%,#af8e3f 30% 72%,#7b602c 72% 88%,#4c3d29 88%);box-shadow:inset 0 2px #fff2cc,inset 2px 0 #e8c77c,inset -2px -3px #4d3d29}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attack::before{content:"";position:absolute;width:28%;height:8%;top:12%;left:21%;background:#fff1ceaa;pointer-events:none}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attack:active{transform:translateY(1px);filter:brightness(1.18);box-shadow:inset 0 3px #1c2430,inset 0 -1px #fff2c6}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attack:focus-visible{outline:2px solid #fff0a6;outline-offset:-4px;filter:brightness(1.2)}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-touch2{min-height:0;grid-template-columns:minmax(55px,.7fr) minmax(160px,2fr);gap:8px;padding:6px 10px;background:linear-gradient(90deg,#263e44,#30494c,#263e44);border:1px solid #526c6d;box-shadow:inset 0 2px #476064,inset 0 -2px #142d33}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick{justify-self:center;position:relative;width:58px;height:58px;box-sizing:border-box;border:2px solid #677b79;clip-path:var(--cab-small-cut);background:#20353d;color:transparent;box-shadow:inset 2px 2px #52716f,inset -2px -2px #14272e;touch-action:none}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick::before{content:"";position:absolute;left:50%;top:55%;width:33px;height:33px;transform:translate(-50%,-50%);clip-path:var(--cab-pixel-disc);background:linear-gradient(#101c26 0 18%,#788581 18% 27%,#3b514f 27% 75%,#121e27 75%)}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick::after{content:"P2";position:absolute;left:50%;top:15%;width:28px;height:28px;transform:translateX(-50%);clip-path:var(--cab-pixel-disc);display:grid;place-items:center;background:linear-gradient(#add8e3 0 15%,#72afbf 15% 38%,#427f94 38% 76%,#254f69 76%);color:#eaf8f3;font:900 10px monospace;text-shadow:1px 1px #254f69;box-shadow:inset 0 2px #eaf5e9,inset 0 -3px #173c50}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick:active::after{transform:translate(-50%,3px)}
+#felix-arcade-cabinet[data-game="wilds-duel"][data-phase="playing"] .cab-face-buttons .cab-exit{height:28px;width:38px}
+#felix-arcade-cabinet[data-game="wilds-duel"][data-tiny="true"] .cab-duel-attacks{gap:3px;grid-template-columns:repeat(4,minmax(28px,44px))}
+#felix-arcade-cabinet[data-game="wilds-duel"][data-tiny="true"] .cab-duel-attack{min-height:30px;border-width:2px;font-size:8px;padding:1px}
+#felix-arcade-cabinet[data-game="wilds-duel"][data-tiny="true"][data-phase="playing"] .cab-control-deck{grid-template-columns:minmax(45px,.55fr) minmax(34px,.45fr) minmax(132px,2fr);padding-inline:3px;gap:3px}
+/* Bubble Burrow: native pearl/cave material in the menu, real hitboxes.
+   The result hit target aligns to y127 text instead of floating under the
+   card; the former gold X NEW RUN badge now nests inside the pause card. */
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-title-resume .cab-start-choices{width:58%;bottom:9%;background:transparent;border:0;gap:6px;padding:3px;box-sizing:border-box}
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-title-resume .cab-start-choice{
+ border:2px solid #70bcae;border-top-color:#bce5db;border-left-color:#a3d5ce;border-right-color:#397e91;border-bottom-color:#315b78;
+ border-radius:0;background:linear-gradient(#416c7e 0 14%,#254963 14% 78%,#1b354e 78%);color:#d3efdf;
+ text-shadow:1px 2px #152839;box-shadow:inset 0 0 0 1px #1a3a4e,0 2px 0 #10293d;
+ clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);
+ font:900 clamp(12px,2.1vw,18px)/1.1 "Courier New",monospace;
+}
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-title-resume .cab-start-choice.cab-selected,#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-title-resume .cab-start-choice:focus-visible{
+ background:linear-gradient(#e5f7d8 0 12%,#a3e6d5 12% 77%,#72adbd 77%);color:#1d3a51;border-color:#d6f6dd #70b9bd #589aaf #bce8db;outline:0;text-shadow:0 1px #e8f9db;
+}
+#felix-arcade-cabinet[data-game="bubble-burrow"][data-compact=true] .cab-title-resume .cab-start-choices{width:65%;bottom:6.5%;gap:4px;padding:2px}
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-screen-menu:is(.cab-mode-paused,.cab-mode-won,.cab-mode-lost) .cab-menu-confirm{top:60.8%!important;width:50%;height:9.5%;outline:none;border:1px solid transparent;background:transparent}
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-screen-menu:is(.cab-mode-paused,.cab-mode-won,.cab-mode-lost) .cab-menu-confirm:focus-visible{outline:1px solid #8ce4d5;outline-offset:0;border-color:transparent;background:#5db9ba10}
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-screen-menu:is(.cab-mode-paused,.cab-mode-won,.cab-mode-lost) .cab-menu-confirm:hover{border-color:#74cabb;background:#74cabb18;filter:none}
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-mode-paused .cab-new-run{top:67.5%;bottom:auto;min-height:25px;background:#23465b;border:1px solid #80bdbb;border-bottom-color:#3b7588;border-radius:0;box-shadow:inset 0 0 0 1px #1a354a;color:#d0eee2;font:800 clamp(10px,1.5vw,14px)/1.15 monospace;text-shadow:1px 1px #182f42}
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-mode-paused .cab-new-run:focus-visible{outline:1px solid #9eead8;outline-offset:0}
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-party-menu .cab-party-start-choice{min-width:70px;background:#254963;border-color:#70bcae;color:#d3efdf}
+#felix-arcade-cabinet[data-game="bubble-burrow"] .cab-party-menu .cab-selected{background:#a3e6d5;color:#1d3a51}

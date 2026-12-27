@@ -20,8 +20,9 @@ SOFTWARE.
 // MIT declarations at pinned README and package.json; conventional notice
 // supplied with author/year from package/commit metadata. No upstream art/audio.
 import {drawArcadeSprite, loadArcadeSpriteAtlas} from './felix-arcade-sprite-art.mjs';
+import {updateBurrowSpiderPose,burrowSpiderRappelTarget,drawBurrowSpider,drawBurrowWallSilk} from './felix-arcade-burrow-spider.mjs';
 export const BURROW_WIDTH=384,BURROW_HEIGHT=216;
-export const BURROW_RULES=Object.freeze({cols:24,rows:11,tile:16,fieldY:22,waves:5,lives:3,pumpRange:52,pumpSeconds:.64,ghostStuckSeconds:7,entranceSeconds:.46,miningSeconds:.14,ladderBuildSeconds:.23});
+export const BURROW_RULES=Object.freeze({cols:24,rows:11,tile:16,fieldY:22,waves:5,lives:3,pumpRange:52,pumpSeconds:.64,ghostStuckSeconds:7,entranceSeconds:.46,miningSeconds:1,ladderBuildSeconds:.23});
 const W=BURROW_WIDTH,H=BURROW_HEIGHT,T=BURROW_RULES.tile,ROWS=BURROW_RULES.rows,COLS=BURROW_RULES.cols,FY=BURROW_RULES.fieldY;
 const AIR=0,DIRT=1,ROCK=2;const DIRS=[{x:0,y:1,face:0},{x:-1,y:0,face:2},{x:0,y:-1,face:4},{x:1,y:0,face:6}];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),rnd=x=>Math.round(x),valid=(x,y)=>x>=0&&x<COLS&&y>=0&&y<ROWS;
@@ -76,7 +77,7 @@ function spiderWall(grid,e){
  const a=(e.dir+1)%4,b=(e.dir+3)%4,preferred=e.wall??0;
  const d=[preferred===a||preferred===b?preferred:null,a,b].find(v=>v!=null&&blocked(v))??wallAt(grid,e.gx,e.gy,preferred);e.wall=d;return d;
 }
-function rollSpiderWall(e,dt){if(e.id!=='spider'||e.wall==null)return;const target=e.wall*Math.PI/2;let angle=Number.isFinite(e.wallVisual)?e.wallVisual:target,delta=(((target-angle+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2))-Math.PI;if(Math.abs(Math.abs(delta)-Math.PI)<.001&&e.wallSweep>0)delta=Math.PI;e.wallVisual=((angle+clamp(delta,-dt*16,dt*16))%(Math.PI*2)+Math.PI*2)%(Math.PI*2);}
+function rollSpiderWall(e,dt){if(e.id==='spider')updateBurrowSpiderPose(e,dt);}
 function patrol(grid,e,random){const options=DIRS.map((_,i)=>i).filter(i=>{const q=nextTile(e,i);return grid.isEmpty(q.x,q.y);});if(!options.length)return null;const back=(e.dir+2)%4;let forward=options.filter(d=>d!==back);if(!forward.length){forward=options;if(e.id==='spider'){const opposite=((e.wall??0)+2)%4,q=nextTile(e,opposite);if(!grid.isEmpty(q.x,q.y)){e.wallSweep=((e.dir-(e.wall??0)+4)%4===1)?1:-1;e.wall=opposite;}}}if(e.id==='spider'){const side=e.wall??0;const boundary=forward.filter(d=>{const q=nextTile(e,d);return wallAt(grid,q.x,q.y,side)!=null;});if(boundary.length)forward=boundary;const favored=[(side+3)%4,e.dir,(side+1)%4,(side+2)%4];return favored.find(d=>forward.includes(d))??forward[0];}return forward.includes(e.dir)?e.dir:forward[Math.floor(random()*forward.length)];}
 function pxText(ctx,str,x,y,color='#f9e0a2',size=10,align='left'){
  ctx.textAlign=align;ctx.textBaseline='top';ctx.font='bold '+size+'px monospace';ctx.fillStyle='#101923';ctx.fillText(String(str),rnd(x)+1,rnd(y)+1);ctx.fillStyle=color;ctx.fillText(String(str),rnd(x),rnd(y));
@@ -115,7 +116,7 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
  let best=Math.max(0,Math.floor(Number(highScore)||0)),random=rng(seed),grid=new BurrowGrid(),s,p,foes=[],rocks=[],ore=[],ladders=new Set(),treasure=null,trails=[],particles=[],attract=0,cache=null,cacheVersion=-1;
  function notify(){onStateChange?.(getState());}
  const mark=(mode)=>{s.mode=mode;notify();};
- function createState(){return {mode:'title',score:0,highScore:best,lives:BURROW_RULES.lives,wave:1,totalWaves:BURROW_RULES.waves,time:0,levelTime:0,pressure:0,latched:null,beam:null,charges:2,shockTime:0,inv:1.2,roundDelay:0,message:'',kills:0,rockKills:0,digs:0,toolHeld:false,bonus:null,rockDrops:0,oreCount:0,treasures:0,ladderCount:0,buildClock:0,pausedFrom:'playing'};}
+ function createState(){return {mode:'title',score:0,highScore:best,lives:BURROW_RULES.lives,wave:1,totalWaves:BURROW_RULES.waves,time:0,levelTime:0,pressure:0,latched:null,beam:null,charges:2,shockTime:0,inv:1.2,roundDelay:0,message:'',kills:0,rockKills:0,digs:0,toolHeld:false,bonus:null,rockDrops:0,oreCount:0,treasures:0,ladderCount:0,miningTaps:0,buildClock:0,pausedFrom:'playing'};}
  s=createState();p=node(10,0);
  function points(n){s.score+=n;best=Math.max(best,s.score);s.highScore=best;}
  function particle(x,y,color,n=8){for(let i=0;i<n;i++){let a=random()*Math.PI*2,m=12+random()*35;particles.push({x,y,vx:Math.cos(a)*m,vy:Math.sin(a)*m,t:.35+random()*.25,c:color});}if(particles.length>64)particles.splice(0,particles.length-64);}
@@ -128,6 +129,9 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
  function buildWave(){
   grid=new BurrowGrid();cacheVersion=-1;foes=[];rocks=[];ore=[];ladders=new Set();treasure=null;trails=[];particles=[];s.ladderCount=0;s.buildClock=0;s.levelTime=0;s.latched=null;s.beam=null;s.pressure=0;s.charges=2;s.shockTime=0;s.inv=1.25;s.roundDelay=.8;s.message=STRATA[s.wave-1].name;s.rockDrops=0;s.bonus=null;
   p={...node(10,0,3),entering:BURROW_RULES.entranceSeconds};grid.clearVerticalTunnel(11,0,5);grid.clearHorizontalTunnel(8,15,5);
+  // Only the authored entrance shaft starts with a free ladder. Fresh strata
+  // get their own entrance; dug tunnels elsewhere still require the X tool.
+  for(let gy=0;gy<=5;gy++)ladders.add('11,'+gy);s.ladderCount=ladders.size;
   // Keep the surface escape; later strata feature additional side pockets.
   if(s.wave===3)grid.clearHorizontalTunnel(20,22,10);
   if(s.wave===4)grid.clearHorizontalTunnel(1,3,10);
@@ -182,13 +186,17 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
   return true;
  }
  function leaveTrail(e){
-  if(e.id!=='spider'&&e.id!=='slime'||!solidBelow(e)||e.id==='spider'&&e.wall!==0||!grid.isEmpty(e.gx,e.gy))return;
-  const kind=e.id==='spider'?'web':'slime',existing=trails.find(t=>t.x===e.gx&&t.y===e.gy&&t.kind===kind&&t.owner===e.uid);
-  if(existing)existing.t=5.5;else{if(trails.length>=72)trails.shift();trails.push({x:e.gx,y:e.gy,kind,owner:e.uid,t:5.5});}
+  if(!['spider','slime'].includes(e.id)||!grid.isEmpty(e.gx,e.gy))return;
+  if(e.id==='slime'&&!solidBelow(e))return;
+  const kind=e.id==='spider'?'web':'slime',wall=kind==='web'?(e.wall??0):0;
+  if(kind==='web'&&grid.isEmpty(e.gx+DIRS[wall].x,e.gy+DIRS[wall].y))return;
+  const existing=trails.find(t=>t.x===e.gx&&t.y===e.gy&&t.kind===kind&&t.owner===e.uid&&(kind!=='web'||(t.wall??0)===wall));
+  if(existing)existing.t=5.5;else{if(trails.length>=72)trails.shift();trails.push({x:e.gx,y:e.gy,kind,owner:e.uid,t:5.5,...(kind==='web'?{wall}:{})});}
  }
  const ladderKey=(x,y)=>x+','+y,hasLadder=(x,y)=>ladders.has(ladderKey(x,y));
  const solidBelow=a=>a.gy>=ROWS-1||!grid.isEmpty(a.gx,a.gy+1);
- const supported=a=>solidBelow(a)||hasLadder(a.gx,a.gy);
+ // The tile above one freestanding ladder is a valid top standing surface.
+ const supported=a=>solidBelow(a)||hasLadder(a.gx,a.gy)||hasLadder(a.gx,a.gy+1);
  function addLadder(x,y){if(!valid(x,y)||!grid.isEmpty(x,y)||hasLadder(x,y))return false;ladders.add(ladderKey(x,y));s.ladderCount=ladders.size;s.message='LADDER BUILT';particle((x+.5)*T,(y+.5)*T,'#dfb77a',4);return true;}
  function tool(input,requested,dt){
   const held=!!input.secondary;s.buildClock=Math.max(0,(s.buildClock||0)-dt);
@@ -211,18 +219,25 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
   p.falling=false;p.fallSpeed=0;
   if(p.mine){
    if(requested!==p.mine.dir||input.action||input.fire||input.pump){p.mine=null;return;}
-   p.mine.t=Math.max(0,p.mine.t-dt*(p.webbed?.6:1));p.dir=p.mine.dir;p.moving=false;
-   if(p.mine.t>0)return;
+   p.mine.t=Math.max(0,p.mine.t-dt);p.dir=p.mine.dir;p.moving=false;
+   const count=Math.min(3,Math.floor((1-p.mine.t)*3+1e-8));
+   while((p.mine.taps||0)<count){p.mine.taps=(p.mine.taps||0)+1;s.miningTaps=(s.miningTaps||0)+1;
+    const d=DIRS[p.mine.dir],cx=p.x+d.x*8,cy=p.y+d.y*8,col=SOILS[s.wave-1][Math.min(3,Math.floor(p.mine.y/3))][1];
+    // Deterministic contact chips: no changes to AI random state or excavation.
+    for(let n=0;n<3;n++)particles.push({x:cx,y:cy,vx:-d.x*(9+n*4)+d.y*(n-1)*12,vy:-d.y*(9+n*4)-d.x*(n-1)*12,t:.20+n*.04,c:col});
+    if(particles.length>64)particles.splice(0,particles.length-64);
+   }
+   if(p.mine.t>1e-8)return;
    const target=p.mine;p.mine=null;dig(target.x,target.y);
-   if(target.dir===2&&!hasLadder(target.x,target.y))return;
+   if(target.dir===2&&!hasLadder(target.x,target.y)&&!hasLadder(p.gx,p.gy))return;
    move(p,target.dir,grid,(x,y)=>grid.isEmpty(x,y));return;
   }
   if(requested==null&&p.slide>0&&[1,3].includes(p.slideDir)&&grid.isEmpty(nextTile(p,p.slideDir).x,nextTile(p,p.slideDir).y)){move(p,p.slideDir,grid,(x,y)=>grid.isEmpty(x,y));return;}
   if(requested==null||input.action||input.fire||input.pump)return;
   if(p.slick&&requested%2===1){p.slide=.24;p.slideDir=requested;}
   p.dir=requested;const q=nextTile(p,requested);if(!valid(q.x,q.y)||grid.isRock(q.x,q.y))return;
-  if(grid.isDirt(q.x,q.y)){p.mine={x:q.x,y:q.y,dir:requested,t:BURROW_RULES.miningSeconds,max:BURROW_RULES.miningSeconds};p.moving=false;return;}
-  if(requested===2&&!hasLadder(q.x,q.y))return; // no jumping into open space
+  if(grid.isDirt(q.x,q.y)){p.mine={x:q.x,y:q.y,dir:requested,t:Math.max(0,BURROW_RULES.miningSeconds-dt),max:BURROW_RULES.miningSeconds,taps:0};p.moving=false;return;}
+  if(requested===2&&!hasLadder(q.x,q.y)&&!hasLadder(p.gx,p.gy))return; // climb onto ladder top, never jump
   move(p,requested,grid,(x,y)=>grid.isEmpty(x,y));
  }
  function spiderChoice(e){
@@ -239,14 +254,25 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
   e.wall=wallAt(grid,e.gx,e.gy,(d+hand+4)%4)??e.wall;
   return d;
  }
- function skeletonChoice(e){
+ // A grounded creature never deliberately steps onto an air cell with no
+ // floor underneath. Actual support loss still invokes the existing fall.
+ function groundedChoice(e){
   if(!solidBelow(e))return grid.isEmpty(e.gx,e.gy+1)?0:null;
-  const options=[toward(e,p),e.dir,1,3].filter((v,i,a)=>a.indexOf(v)===i&&v%2===1&&grid.isEmpty(nextTile(e,v).x,nextTile(e,v).y));
-  return options[0]??null;
+  const safe=(x,y)=>grid.isEmpty(x,y)&&solidBelow({gx:x,gy:y});
+  const options=[1,3].filter(d=>{const q=nextTile(e,d);return safe(q.x,q.y);});
+  if(!options.length)return null;
+  const target=tileAt(p.x,p.y),desired=target.x<e.gx?1:3;
+  // Pursue the player only when there is a continuous supported route on
+  // this floor. Otherwise keep an existing patrol heading until a boundary.
+  if(target.y===e.gy&&target.x!==e.gx&&options.includes(desired)){
+   let connected=true;for(let x=e.gx+DIRS[desired].x;x!==target.x+DIRS[desired].x;x+=DIRS[desired].x)if(!safe(x,e.gy)){connected=false;break;}
+   if(connected)return desired;
+  }
+  return options.includes(e.dir)?e.dir:options[0];
  }
  function playEnemy(e,dt){
   if(e.dead)return;
-  e.webHunt=Math.max(0,(e.webHunt||0)-dt);e.rappelCd=Math.max(0,(e.rappelCd||0)-dt);e.rappel=Math.max(0,(e.rappel||0)-dt);
+  e.webHunt=Math.max(0,(e.webHunt||0)-dt);e.rappelCd=Math.max(0,(e.rappelCd||0)-dt);e.rappel=Math.max(0,(e.rappel||0)-dt);if(e.rappelTargetY!=null&&e.remaining>0&&e.moveDir===0)e.rappel=Math.max(e.rappel,.10);
   rollSpiderWall(e,dt);
   if(e.id==='spider'&&e.wallTurn>0){e.wallTurn=Math.max(0,e.wallTurn-dt);if(e.wallTurn<=0){e.wall=e.nextWall;e.dir=e.turnDir;move(e,e.turnDir,grid,(x,y)=>grid.isEmpty(x,y));}return;}
   if(e.entering>0){e.entering=Math.max(0,e.entering-dt);return;}
@@ -257,7 +283,7 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
   if(e.id!=='ghost'){e.phase=false;e.stuckTime=0;e.phaseEnteredDirt=false;}
   const connected=e.id==='ghost'?(sameCell(e,p)||tunnelPath(grid,e,p)!=null):true;
   if(!e.phase){e.stuckTime=connected?0:(e.stuckTime||0)+dt;e.phaseClock=Math.max(0,BURROW_RULES.ghostStuckSeconds-e.stuckTime);}
-  if(e.remaining>0){const flight=e.id==='bat'?1.12:e.id==='imp'?.87+.34*Math.max(0,Math.sin(s.time*3+e.uid)):e.id==='spider'?(e.webHunt>0?1.75:1.23):1;const falling=e.id==='skeleton'&&e.moveDir===0;const landed=advance(e,falling?125:e.rappel>0?90:e.speed*(e.phase?.83:flight),dt);if(landed)leaveTrail(e);if(landed&&e.id==='spider'){const side=(e.dir+(e.wallHand||1)+4)%4;e.wall=wallAt(grid,e.gx,e.gy,side)??e.wall;}}
+  if(e.remaining>0){const flight=e.id==='bat'?1.12:e.id==='imp'?.87+.34*Math.max(0,Math.sin(s.time*3+e.uid)):e.id==='spider'?(e.webHunt>0?1.75:1.23):1;const falling=(e.id==='skeleton'||e.id==='zombie')&&e.moveDir===0;const landed=advance(e,falling?125:e.rappel>0?90:e.speed*(e.phase?.83:flight),dt);if(landed&&e.id==='spider'&&e.rappelTargetY==null){const side=(e.dir+(e.wallHand||1)+4)%4;e.wall=wallAt(grid,e.gx,e.gy,side)??e.wall;}if(landed)leaveTrail(e);}
   if(e.id==='ghost'&&!e.phase&&e.stuckTime>=BURROW_RULES.ghostStuckSeconds&&e.remaining===0&&!connected){
    e.phase=true;e.phaseEnteredDirt=false;e.phaseUntil=0;
   }
@@ -273,7 +299,16 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
     if(d==null){d=toward(e,p);const choices=[d,(d+1)%4,(d+3)%4,(d+2)%4];d=choices.find(j=>{const q=nextTile(e,j);return valid(q.x,q.y)&&!grid.isRock(q.x,q.y);})??null;}
     if(d!=null)move(e,d,grid,(x,y)=>!grid.isRock(x,y));
    }else{
-    if(e.id==='spider'){if(e.rappelCd<=0&&e.gx===p.gx&&p.gy===e.gy+1&&grid.isEmpty(e.gx,e.gy+1)&&!solidBelow(e)){e.rappel=.55;e.rappelCd=4.5;e.rappelAnchor=e.y;d=0;}else d=spiderChoice(e);}else if(e.id==='skeleton')d=skeletonChoice(e);else{d=tunnelPath(grid,e,p);if(d==null&&!sameCell(e,p))d=patrol(grid,e,random);}
+    if(e.id==='spider'){
+     if(e.rappelTargetY!=null){
+      if(e.gy<e.rappelTargetY&&grid.isEmpty(e.gx,e.gy+1)){e.rappel=Math.max(.15,e.rappel||0);d=0;}
+      else{e.rappelTargetY=null;e.rappel=0;e.wall=wallAt(grid,e.gx,e.gy,(e.dir+(e.wallHand||1)+4)%4)??e.wall;leaveTrail(e);}
+     }
+     if(d==null){const target=e.rappelCd<=0?burrowSpiderRappelTarget(grid,e,p,T):null;
+      if(target!=null){leaveTrail(e);e.rappelTargetY=target;e.rappel=(target-e.gy)*T/90+.28;e.rappelCd=4.5;e.rappelAnchor=e.y;d=0;}
+      else{leaveTrail(e);d=spiderChoice(e);}
+     }
+    }else if(e.id==='skeleton'||e.id==='zombie')d=groundedChoice(e);else{d=tunnelPath(grid,e,p);if(d==null&&!sameCell(e,p))d=patrol(grid,e,random);}
     if(d!=null)move(e,d,grid,(x,y)=>grid.isEmpty(x,y));
    }
   }
@@ -323,7 +358,7 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
    else{s.wave++;buildWave();notify();}
   }
  }
- function getState(){return {mode:s.mode,score:s.score,highScore:best,lives:s.lives,wave:s.wave,totalWaves:BURROW_RULES.waves,time:s.time,level:s.wave,pressure:s.pressure,kills:s.kills,digs:s.digs,rockKills:s.rockKills,charges:s.charges,remaining:foes.filter(e=>!e.dead).length,message:s.message,stageName:STRATA[s.wave-1].name,oreCount:s.oreCount,ladders:ladders.size,treasures:s.treasures||0,treasureFound:!!treasure?.claimed};}
+ function getState(){return {mode:s.mode,score:s.score,highScore:best,lives:s.lives,wave:s.wave,totalWaves:BURROW_RULES.waves,time:s.time,level:s.wave,pressure:s.pressure,kills:s.kills,digs:s.digs,rockKills:s.rockKills,charges:s.charges,remaining:foes.filter(e=>!e.dead).length,message:s.message,stageName:STRATA[s.wave-1].name,oreCount:s.oreCount,ladders:ladders.size,miningTaps:s.miningTaps||0,treasures:s.treasures||0,treasureFound:!!treasure?.claimed};}
  function update(dt,input={}){if(disposed)return getState();dt=clamp(Number(dt)||0,0,.05);if(s.mode==='title'){attract+=dt;return getState();}if(s.mode!=='playing')return getState();
   const n=Math.max(1,Math.ceil(dt/(1/90)));for(let i=0;i<n&&s.mode==='playing';i++)step(dt/n,input);notify();return getState();
  }
@@ -373,11 +408,12 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
   if(!p.mine)return;
   // Solid face remains until the strike, with a small chip at contact.
   const d=DIRS[p.mine.dir],a=center(p.gx,p.gy),x=a.x+d.x*8,y=a.y+d.y*8+FY,f=1-p.mine.t/p.mine.max;
-  if(f>.55){rect(ctx,x-2,y-2,4,3,'#d09f67');rect(ctx,x+d.y*3,y-d.x*3,2,2,'#e9bf85');}
+  const taps=p.mine.taps||0,phase=(f*3)%1;if(phase>.72){rect(ctx,x-2,y-2,4,3,'#d09f67');rect(ctx,x+d.y*3,y-d.x*3,2,2,'#e9bf85');}
+  for(let j=0;j<3;j++)rect(ctx,x+d.y*(j-1)*3-d.x*2,y-d.x*(j-1)*3-d.y*2,2,2,j<taps?'#f5d49a':'#805f48');
  }
  function drawActor(a,id,scale=1,alpha=1,action=null){
   ctx.save();ctx.globalAlpha=alpha;
-  const frame=Math.floor(s.time*9)%4,actionName=action||(a.moving?'walk':'idle');
+  const frame=id==='hero'&&p.mine?Math.min(3,Math.floor(((1-p.mine.t/p.mine.max)*3%1)*4)):Math.floor(s.time*9)%4,actionName=action||(a.moving?'walk':'idle');
   if(id!=='hero'&&!a.phase&&Number.isFinite(a.gx)&&Number.isFinite(a.gy)){
    ctx.beginPath();for(let yy=a.gy-2;yy<=a.gy+2;yy++)for(let xx=a.gx-2;xx<=a.gx+2;xx++)if(grid.isEmpty(xx,yy))ctx.rect(xx*T,yy*T+FY,T,T);ctx.clip();
   }
@@ -386,9 +422,7 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
   // collision/target anchor remains the navigable centerline.
   const duration=BURROW_RULES.entranceSeconds,drop=a.entering>0?Math.min(12,Math.max(0,a.entering/duration)*12):0;
   let x=a.x,y=a.y+FY-drop,face=DIRS[a.dir].face;if(id==='bat')y+=Math.sin(s.time*8+a.uid)*2.4-2;else if(id==='imp')y+=Math.sin(s.time*3+a.uid)*1.5-1;
-  if(id==='spider'&&a.wall!=null){const angle=Number.isFinite(a.wallVisual)?a.wallVisual:a.wall*Math.PI/2;x-=Math.sin(angle)*3;y+=Math.cos(angle)*3;ctx.translate(rnd(x),rnd(y));ctx.rotate(angle);x=0;y=0;
-   face=((a.dir-(a.wall||0)+4)%4===1)?2:6;
-  }
+  if(id==='spider'&&a.wall!=null){drawBurrowSpider(ctx,a,x,y,scale,s.time);ctx.restore();return;}
   const feet=y+(id==='spider'?4:7);
   if(!drawArcadeSprite(ctx,atlas,{id,x,y:feet,direction:face,action:actionName,frame,scale}))fallbackActor(ctx,id,x,y,a.dir,frame,scale);
   ctx.restore();
@@ -396,7 +430,7 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
  }
  function scene(){
   paintTerrain();
-  for(const t of trails){const a=center(t.x,t.y),y=a.y+FY+6;ctx.globalAlpha=Math.min(1,t.t);if(t.kind==='web'){rect(ctx,a.x-7,y,15,1,'#dbcfc2');rect(ctx,a.x-5,y-3,1,3,'#e7e0d7');rect(ctx,a.x-1,y-2,1,2,'#fff1db');rect(ctx,a.x+4,y-3,1,3,'#d7ced0');}else{rect(ctx,a.x-7,y,15,2,'#477b57');rect(ctx,a.x-5,y-1,10,1,'#9ed486');}ctx.globalAlpha=1;}
+  for(const t of trails){const a=center(t.x,t.y),y=a.y+FY+6;ctx.globalAlpha=Math.min(1,t.t);if(t.kind==='web'){drawBurrowWallSilk(ctx,a.x,a.y+FY,t.wall??0);}else{rect(ctx,a.x-7,y,15,2,'#477b57');rect(ctx,a.x-5,y-1,10,1,'#9ed486');}ctx.globalAlpha=1;}
   for(const key of ladders){const [gx,gy]=key.split(',').map(Number),x=gx*T+3,y=gy*T+FY;rect(ctx,x-1,y,12,T,'#26323a');rect(ctx,x,y,2,T,'#9b6c42');rect(ctx,x+8,y,2,T,'#a87749');for(let i=3;i<T;i+=5){rect(ctx,x+1,y+i,8,2,'#d5a66a');rect(ctx,x+1,y+i,8,1,'#f2c68a');}}
   if(treasure&&!treasure.claimed){const {x,y}=center(treasure.x,treasure.y),cy=y+FY;if(grid.isEmpty(treasure.x,treasure.y)){rect(ctx,x-7,cy-5,14,10,'#593525');rect(ctx,x-6,cy-4,12,8,'#b27b42');rect(ctx,x-6,cy-4,12,2,'#f3d47c');rect(ctx,x-1,cy-1,3,3,'#ffec9a');}else{rect(ctx,x-3,cy-2,6,4,'#b98c4d');rect(ctx,x-2,cy-3,3,2,'#fae099');}}
   for(const o of ore)if(!o.claimed){
@@ -414,7 +448,7 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
   if(s.shockTime>.05){const rad=57*(1-s.shockTime/.75);ctx.strokeStyle='#e0c26c';ctx.globalAlpha=s.shockTime/.75;ctx.beginPath();ctx.arc(p.x,p.y+FY,rad,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
   if(s.inv>0){const x=p.x,y=p.y+FY;rect(ctx,x-8,y-7,2,1,'#87bdb3');rect(ctx,x+7,y+6,2,1,'#cde4cd');}
   drawActor(p,'hero',.9,s.inv>0&&Math.floor(s.time*10)%2===0?.77:1,s.beam||p.mine?'attack':null);
-  if(p.mine){const d=DIRS[p.mine.dir],f=1-p.mine.t/p.mine.max,x=p.x+d.x*(5+4*f),y=p.y+FY+d.y*(5+4*f),dx=d.y,dy=-d.x;for(let j=0;j<5;j++)rect(ctx,x-d.x*j,y-d.y*j,1,1,'#aa7651');for(let j=-2;j<=2;j++)rect(ctx,x+dx*j,y+dy*j,2,1,'#d9e7d9');}
+  if(p.mine){const d=DIRS[p.mine.dir],f=((1-p.mine.t/p.mine.max)*3)%1,x=p.x+d.x*(5+4*f),y=p.y+FY+d.y*(5+4*f),dx=d.y,dy=-d.x;for(let j=0;j<5;j++)rect(ctx,x-d.x*j,y-d.y*j,1,1,'#aa7651');for(let j=-2;j<=2;j++)rect(ctx,x+dx*j,y+dy*j,2,1,'#d9e7d9');}
 
   if(s.beam){const q=DIRS[p.dir];const sx=rnd(p.x+q.x*6),sy=rnd(p.y+FY+q.y*6),ex=rnd(s.beam.x),ey=rnd(s.beam.y+FY);
    ctx.lineWidth=4;ctx.strokeStyle='#263845';ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
@@ -461,13 +495,13 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
  function importSave(v){
   const num=(o,ks)=>o&&ks.every(k=>Number.isFinite(o[k]));
   const actor=o=>num(o,['gx','gy','x','y','tx','ty','remaining','dir'])&&[o.gx,o.gy,o.tx,o.ty].every(Number.isInteger)&&valid(o.gx,o.gy)&&valid(o.tx,o.ty)&&o.x>=0&&o.x<=W&&o.y>=0&&o.y<=ROWS*T&&Number.isInteger(o.dir)&&o.dir>=0&&o.dir<4&&o.remaining>=0&&o.remaining<=T;
-  if(disposed||!v||v.version!==1||v.game!=='burrow-blitz'||!num(v,['best','rng'])||!num(v.state,['wave','score','lives','time','levelTime','pressure','charges','shockTime','inv','roundDelay','kills','rockKills','digs','rockDrops','oreCount'])||!['playing','paused','won','lost'].includes(v.state.mode)||!Number.isInteger(v.state.wave)||v.state.wave<1||v.state.wave>BURROW_RULES.waves||v.state.lives<0||v.state.lives>BURROW_RULES.lives||v.state.charges<0||v.state.charges>3||(v.state.bonus!==null&&!num(v.state.bonus,['x','y','t']))||!actor(v.player)||!Array.isArray(v.tiles)||v.tiles.length!==ROWS||!v.tiles.every(row=>Array.isArray(row)&&row.length===COLS&&row.every(n=>[AIR,DIRT,ROCK].includes(n)))||!Array.isArray(v.foes)||v.foes.length>9||!v.foes.every(e=>actor(e)&&num(e,['uid','pressure','phaseClock','phaseUntil','stun','aiTimer','speed'])&&['slime','spider','ghost','bat','imp','skeleton','golem'].includes(e.id))||!Array.isArray(v.rocks)||v.rocks.length>4||!v.rocks.every(r=>num(r,['x','y','px','py','timer','vy'])&&valid(r.x,r.y)&&['fixed','warn','fall','gone'].includes(r.mode))||!Array.isArray(v.ore)||v.ore.length>4||!v.ore.every(o=>o&&valid(o.x,o.y)&&Number.isInteger(o.x)&&Number.isInteger(o.y)))return false;
+  if(disposed||!v||v.version!==1||v.game!=='burrow-blitz'||!num(v,['best','rng'])||!num(v.state,['wave','score','lives','time','levelTime','pressure','charges','shockTime','inv','roundDelay','kills','rockKills','digs','rockDrops','oreCount'])||!['playing','paused','won','lost'].includes(v.state.mode)||!Number.isInteger(v.state.wave)||v.state.wave<1||v.state.wave>BURROW_RULES.waves||v.state.lives<0||v.state.lives>BURROW_RULES.lives||v.state.charges<0||v.state.charges>3||(v.state.bonus!==null&&!num(v.state.bonus,['x','y','t']))||!actor(v.player)||!Array.isArray(v.tiles)||v.tiles.length!==ROWS||!v.tiles.every(row=>Array.isArray(row)&&row.length===COLS&&row.every(n=>[AIR,DIRT,ROCK].includes(n)))||!Array.isArray(v.foes)||v.foes.length>9||!v.foes.every(e=>actor(e)&&num(e,['uid','pressure','phaseClock','phaseUntil','stun','aiTimer','speed'])&&['slime','spider','ghost','bat','imp','skeleton','zombie','golem'].includes(e.id))||!Array.isArray(v.rocks)||v.rocks.length>4||!v.rocks.every(r=>num(r,['x','y','px','py','timer','vy'])&&valid(r.x,r.y)&&['fixed','warn','fall','gone'].includes(r.mode))||!Array.isArray(v.ore)||v.ore.length>4||!v.ore.every(o=>o&&valid(o.x,o.y)&&Number.isInteger(o.x)&&Number.isInteger(o.y)))return false;
   const cp=JSON.parse(JSON.stringify(v));
   if(cp.ladders!==undefined&&(!Array.isArray(cp.ladders)||cp.ladders.length>COLS*ROWS||new Set(cp.ladders).size!==cp.ladders.length||cp.ladders.some(k=>typeof k!=='string'||!/^\d+,\d+$/.test(k)||!valid(...k.split(',').map(Number))||cp.tiles[Number(k.split(',')[1])][Number(k.split(',')[0])]!==AIR)))return false;
-  if(cp.trails!==undefined&&(!Array.isArray(cp.trails)||cp.trails.length>72||cp.trails.some(t=>!valid(t.x,t.y)||!['web','slime'].includes(t.kind)||!Number.isFinite(t.owner)||!Number.isFinite(t.t)||t.t<=0||t.t>5.5)))return false;
+  if(cp.trails!==undefined&&(!Array.isArray(cp.trails)||cp.trails.length>72||cp.trails.some(t=>!valid(t.x,t.y)||!['web','slime'].includes(t.kind)||!Number.isFinite(t.owner)||!Number.isFinite(t.t)||t.t<=0||t.t>5.5||(t.wall!==undefined&&(!Number.isInteger(t.wall)||t.wall<0||t.wall>3)))))return false;
   if(cp.treasure!==undefined&&cp.treasure!==null&&(!valid(cp.treasure.x,cp.treasure.y)||typeof cp.treasure.claimed!=='boolean'||typeof cp.treasure.name!=='string'||!Number.isFinite(cp.treasure.value)))return false;
   if(cp.player.mine&&(!valid(cp.player.mine.x,cp.player.mine.y)||![0,1,2,3].includes(cp.player.mine.dir)||!Number.isFinite(cp.player.mine.t)||cp.player.mine.t<0||cp.player.mine.t>BURROW_RULES.miningSeconds))return false;
-  s=cp.state;p=cp.player;foes=cp.foes;rocks=cp.rocks;ore=cp.ore;ladders=new Set(cp.ladders||[]);treasure=cp.treasure??null;trails=cp.trails||[];s.treasures=s.treasures||0;s.ladderCount=ladders.size;s.buildClock=0;
+  s=cp.state;p=cp.player;foes=cp.foes;rocks=cp.rocks;ore=cp.ore;ladders=new Set(cp.ladders||[]);treasure=cp.treasure??null;trails=cp.trails||[];s.treasures=s.treasures||0;s.ladderCount=ladders.size;s.miningTaps=Number.isFinite(s.miningTaps)?Math.max(0,s.miningTaps|0):0;s.buildClock=0;if(p.mine&&p.mine.max!==BURROW_RULES.miningSeconds)p.mine=null;
   // Migrate older v1 saves safely: legacy non-ghosts may have been saved in
   // dirt during the old global phase timer. Return them to the nearest open
   // cell; never retain an illegal in-solid trajectory or consume progress.

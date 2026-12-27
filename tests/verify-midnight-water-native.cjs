@@ -1,0 +1,6 @@
+const {app,BrowserWindow}=require('electron');const fs=require('node:fs'),path=require('node:path');
+const out=path.resolve('test-output','midnight-organic-paths');fs.mkdirSync(out,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(out,'profile-')));
+app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:780,height:480,webPreferences:{backgroundThrottling:false}});w.webContents.setAudioMuted(true);let errors=[];w.webContents.on('console-message',(e,l,m)=>{if(l>=3)errors.push(m)});try{await w.loadFile(path.resolve('tests/midnight-water-native.browser.html'));for(let k=0;k<80;k++){if(await w.webContents.executeJavaScript('!!window.qa'))break;if(errors.length)throw Error(errors.join(';'));await new Promise(r=>setTimeout(r,100));}
+const result=await w.webContents.executeJavaScript('({qa,firstPNG,secondPNG,marsh:showMarsh(),snow:showSnow(),forest:showForest()})');
+for(const [id,key] of [['water-frame-a','firstPNG'],['water-frame-b','secondPNG'],['water-after-marsh','marsh'],['water-after-snow','snow'],['water-after-forest','forest']])fs.writeFileSync(path.join(out,id+'.png'),Buffer.from(result[key].split(',')[1],'base64'));
+console.log(JSON.stringify({muted:w.webContents.isAudioMuted(),errors,...result.qa}));app.exit(errors.length?1:0)}catch(e){console.error(e,errors);app.exit(1)}});

@@ -1,3 +1,6 @@
+import {huntPressure} from './felix-arcade-survivor-pressure.mjs';
+import {drawHuntLightning} from './felix-arcade-survivor-lightning.mjs';
+import {drawHuntLanternGlow} from './felix-arcade-survivor-lantern.mjs';
 // Midnight Hunt â€” the local, host-driven cabinet game for Felix's Arcade.
 // Broad phase and pool classes vendored under MIT; weapon level scaling /
 // spread and chain-hit algorithms adapted from upstream weapons.js. Provenance:
@@ -10,11 +13,18 @@ import {drawHuntEquippedHero,HUNT_GEAR_WEAPONS} from './felix-arcade-survivor-ge
 import {createFlamePath,validFlamePath,flamePathStats,drawFlamePatch,drawHuntArea} from './felix-arcade-survivor-effects.mjs';
 import {drawSurvivorIcon} from './felix-arcade-survivor-icons.mjs';
 import {survivorLayout,survivorPathAt} from './felix-arcade-survivor-layout.mjs';
-import {huntClimate,huntWater,huntBuildings,huntInside,huntSolid,huntDoorRoute,huntLocalTypes,paintHuntGround,paintHuntHouseBase,paintHuntHouseTop,paintHuntWaterActor} from './felix-arcade-survivor-world.mjs';
+import {huntKeyDrop} from './felix-arcade-survivor-key-drop.mjs';
+import {HUNT_ZONE_RADIUS,HUNT_ZONE_DURATION,HUNT_ZONE_HALF,huntZoneContains,huntZoneGuardianKind,drawHuntControlZone,drawHuntGoalMap} from './felix-arcade-survivor-objectives.mjs';
+import {huntWallHit,huntWallClear,huntWallDepth,huntShotActorHit} from './felix-arcade-survivor-building-collision.mjs';
+import {HUNT_WORLD_WIDTH,HUNT_WORLD_HEIGHT,huntClimate,huntDecorTile,huntGroundFlowerAllowed,huntWater,huntBuildings,huntInside,huntSolid,huntDoorRoute,huntLocalTypes,paintHuntGround,paintHuntHouseBase,paintHuntHouseTop,paintHuntWaterActor} from './felix-arcade-survivor-world.mjs';
 
+import {drawHuntWaterRipples} from './felix-arcade-survivor-water-ripples.mjs';
+import {HUNT_MAP_VERSION,migrateHuntMap} from './felix-arcade-survivor-map-save.mjs';
+import {huntTerrainIndex} from './felix-arcade-survivor-terrain-index.mjs';
+import {createHuntTreeWiggle} from './felix-arcade-survivor-tree-wiggle.mjs';
 export const SURVIVOR_WIDTH=384, SURVIVOR_HEIGHT=216;
 export const SURVIVOR_WAVE_SECONDS=40, SURVIVOR_TOTAL_WAVES=13;
-const WW=1120,WH=704,CAP=176,GEM_CAP=180,PROJECTILE_CAP=150,FX_CAP=108,MAX_STEP=1/60,DASH_COOLDOWN=3.2;
+const WW=HUNT_WORLD_WIDTH,WH=HUNT_WORLD_HEIGHT,CAP=176,GEM_CAP=180,PROJECTILE_CAP=150,FX_CAP=108,MAX_STEP=1/60,DASH_COOLDOWN=3.2;
 const TAU=Math.PI*2, clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const fmtTime=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');
@@ -64,16 +74,18 @@ const WAVE_STORIES=[
  'GOLEMS RUMBLE BEFORE THEY STOMP','BREAK THE MIDNIGHT EYE'
 ];
 function regionAt(x,y){
- if(x<WW*.33&&y<WH*.43)return REGIONS[1];
- if(x<WW*.33&&y>WH*.55)return REGIONS[2];
- if(huntClimate(x,y)==='desert')return Math.hypot(x-927,y-538)<65?REGIONS[3]:{...REGIONS[3],name:'SANDSTONE REACH'};
- if(huntClimate(x,y)==='snow')return REGIONS[4];
+ if(Math.hypot(x-WW/2,y-WH/2)<55)return REGIONS[0];
+ const cl=huntClimate(x,y);
+ if(cl==='forest'&&x<WW*.33&&y<WH*.43)return REGIONS[1];
+ if(cl==='marsh')return REGIONS[2];
+ if(cl==='desert')return Math.hypot(x-1854,y-1076)<65?REGIONS[3]:{...REGIONS[3],name:'SANDSTONE REACH'};
+ if(cl==='snow')return REGIONS[4];
  return REGIONS[0];
 }
-const LANDMARKS=[{x:200,y:150,kind:'grave'},{x:171,y:540,kind:'marsh'},{x:927,y:538,kind:'ruin'},{x:914,y:156,kind:'frost'},{x:WW/2,y:WH/2,kind:'shrine'}];
+const LANDMARKS=[{x:400,y:300,kind:'grave'},{x:342,y:1080,kind:'marsh'},{x:1854,y:1076,kind:'ruin'},{x:1828,y:312,kind:'frost'},{x:WW/2,y:WH/2,kind:'shrine'}];
 export const WEAPONS=Object.freeze({
  wand:{id:'wand',title:'Thorn Wand',description:'Fires enchanted bolts at the nearest foe.',kind:'bolt',baseDamage:18,baseCooldown:.82,baseRange:135,color:'#91e6c3',count:1},
- sword:{id:'sword',title:'Wayfarer Blade',description:'Sweeps steel in a close arc around you.',kind:'sword',baseDamage:16,baseCooldown:1.35,baseRange:36,color:'#f8d484',count:1},
+ sword:{id:'sword',title:'Wayfarer Blade',description:'Face a foe to sweep steel in a short forward arc.',kind:'sword',baseDamage:16,baseCooldown:.90,baseRange:36,color:'#f8d484',count:1},
  charms:{id:'charms',title:'Warding Charms',description:'Protective charms orbit and strike nearby monsters.',kind:'orbit',baseDamage:10,baseCooldown:.35,baseRange:27,color:'#dcb3f4',count:2},
  frost:{id:'frost',title:'Frost Rune',description:'A freezing pulse slows and damages nearby foes.',kind:'nova',baseDamage:14,baseCooldown:3.1,baseRange:52,color:'#8cdbf4',count:1},
  spark:{id:'spark',title:'Storm Lantern',description:'Lightning leaps between clustered enemies.',kind:'chain',baseDamage:24,baseCooldown:2.3,baseRange:125,color:'#fff09a',count:2},
@@ -92,7 +104,8 @@ export const PASSIVES=Object.freeze({
  haste:{title:'Quick Hands',description:'10% shorter attack cooldowns',max:6},
  range:{title:'Star Silver',description:'+12% weapon range and area',max:5},
  swift:{title:'Travel Boots',description:'+8% movement speed',max:5},
- magnet:{title:'Amber Amulet',description:'+18% gem magnet radius',max:5},
+ magnet:{title:'Amber Amulet',description:'+18% XP gem magnet radius',max:5},
+ itemmagnet:{title:'Copper Lodestone',description:'Draws keys and health items toward you; each rank increases reach.',max:5},
  heart:{title:'Campfire Heart',description:'+18 maximum HP and restore 18 HP',max:5},
  guard:{title:'Oakguard Talisman',description:'Reduce contact and projectile damage by 8%',max:5},
  harvest:{title:'Sage Pouch',description:'+12% experience from gems',max:5},
@@ -133,25 +146,28 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
 function weaponStats(w,p){
  const def=WEAPONS[w.id],l=w.level-1,evolved=w.level>=5;
  // Adapted from the exact MIT upstream Weapon scaling functions.
- return {damage:def.baseDamage*(1+l*.2)*(1+(p.passives.might||0)*.15+(p.focus||0))*(evolved?1.35:1),
+ const tierDamage=def.kind==='sword'?(.92+l*.02):(.75+l*.0625),tierRange=.72+l*.07;
+ return {damage:def.baseDamage*tierDamage*(1+l*.2)*(1+(p.passives.might||0)*.15+(p.focus||0))*(evolved?1.35:1),
  cooldown:def.baseCooldown*Math.pow(.92,l)*Math.pow(.90,p.passives.haste||0)*(evolved?.83:1),
- range:def.baseRange*(1+l*.1)*(1+(p.passives.range||0)*.12),
+ range:def.baseRange*tierRange*(1+l*.1)*(1+(p.passives.range||0)*.12),
  evolved};
 }
+const terrainBySeed=new Map();
 function makeTerrain(seed){
+ if(terrainBySeed.has(seed))return terrainBySeed.get(seed);
  const r=rng(seed^0x293abf);const decor=[];
  for(let y=20;y<WH-20;y+=16) for(let x=18;x<WW-18;x+=16){
    let t=r();if(t<.18) decor.push({x:x+Math.floor(r()*9)-4,y:y+Math.floor(r()*7)-3,k:Math.floor(r()*5),variant:Math.floor(r()*4)});
  }
  // Larger visual landmarks scattered deterministically in a haunted Wilds clearing.
  const layout=survivorLayout(seed),buildings=huntBuildings(layout);
- for(let i=0;i<740;i++){const x=28+r()*(WW-56),y=27+r()*(WH-54);
-  if(survivorPathAt(layout,x,y)||LANDMARKS.some(l=>dist(l,{x,y})<47)||huntWater(x,y)!=='land'||buildings.some(b=>x>b.x-24&&x<b.x+b.w+24&&y>b.y-20&&y<b.y+b.h+25)||decor.some(l=>l.k>=5&&dist(l,{x,y})<16))continue;
+ for(let i=0;i<2960;i++){const x=28+r()*(WW-56),y=27+r()*(WH-54);
+  if(survivorPathAt(layout,x,y)||survivorPathAt(layout,x+12,y)||survivorPathAt(layout,x-12,y)||survivorPathAt(layout,x,y+9)||survivorPathAt(layout,x,y-9)||LANDMARKS.some(l=>dist(l,{x,y})<47)||huntWater(x,y)!=='land'||buildings.some(b=>x>b.x-24&&x<b.x+b.w+24&&y>b.y-20&&y<b.y+b.h+25)||decor.some(l=>l.k>=5&&dist(l,{x,y})<16))continue;
   const cl=huntClimate(x,y);if(cl==='desert'&&r()<.78)continue;
   decor.push({x,y,k:r()<.76?6:5+Math.floor(r()*3),variant:Math.floor(r()*3)});}
  for(const l of layout.ruins)if(!LANDMARKS.some(a=>dist(a,l)<65)&&huntWater(l.x,l.y)==='land'&&!buildings.some(b=>Math.hypot(l.x-b.x-b.w/2,l.y-b.y-b.h/2)<65))decor.push({...l,k:8});
  decor.sort((a,b)=>a.y-b.y);
- return decor;
+ if(terrainBySeed.size>=12)terrainBySeed.delete(terrainBySeed.keys().next().value);terrainBySeed.set(seed,decor);return decor;
 }
 
 // Native tree art has a wide canopy but a narrow trunk at the anchor.
@@ -180,13 +196,14 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  if(!terrainAtlas&&canvas&&typeof art.loadArcadeTerrainAtlas==='function')pending.push(Promise.resolve(art.loadArcadeTerrainAtlas()).then(a=>{if(!disposed){terrainAtlas=a;groundCache=null}}).catch(()=>{}));
  const assetsReady=Promise.allSettled(pending);
  let high=Math.max(0,Math.floor(Number(highScore)||0)), best=Math.max(0,Number(bestTime)||0);
- let runSeed=readySeed,random=rng(readySeed), terrain=makeTerrain(readySeed),buildings=huntBuildings(survivorLayout(readySeed)),footprints=terrainFootprints(terrain),attractTime=0;
+ let runSeed=readySeed,random=rng(readySeed), terrain=makeTerrain(readySeed),buildings=huntBuildings(survivorLayout(readySeed)),footprints=terrainFootprints(terrain),terrainIndex=huntTerrainIndex(terrain),footprintIndex=huntTerrainIndex(footprints),attractTime=0;
+ const treeWiggle=createHuntTreeWiggle((...bounds)=>terrainIndex.query(...bounds),v=>v.k===6&&huntClimate(v.x,v.y)!=='desert'&&huntWater(v.x,v.y)==='land');
  const spatial=new SpatialHash(28);
  // Exact upstream free-list class handles high-churn effects and projectiles.
  const projPool=new Pool(()=>({}), (p,o)=>Object.assign(p,o), {maxSize:PROJECTILE_CAP,prealloc:50});
  const fxPool=new Pool(()=>({}), (p,o)=>Object.assign(p,o), {maxSize:FX_CAP,prealloc:32});
  let mode='title', resumeMode='playing',p=null,time=0,level=1,xp=0,wave=1,score=0,kills=0,spawnClock=0,burstClock=0,clock=0,uid=0,bossSpawned=false,bossDead=false;
- let enemies=[],gems=[],projectiles=[],hazards=[],fx=[],deaths=[],choices=[],stateSig='',waveBanner=0,shrines=[],objectives=[],trails=[],friendlyZones=[],miniWaves=[],regenClock=0;
+ let enemies=[],gems=[],projectiles=[],hazards=[],fx=[],deaths=[],choices=[],stateSig='',waveBanner=0,shrines=[],objectives=[],trails=[],friendlyZones=[],miniWaves=[],regenClock=0,pendingChestRewards=0,rewardSource='level';
  const flamePath=createFlamePath();
  const available=()=>!disposed;
  const emitSound=id=>{try{onSound?.(id)}catch{}};
@@ -194,20 +211,20 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  function getState(){
    const boss=enemies.find(e=>e.id==='beholder'&&!e.dead)||enemies.find(e=>e.mini&&!e.dead);
    return {title:'MIDNIGHT HUNT',mode,score,highScore:high,bestTime:best,time,wave,waveName:SURVIVOR_ENEMIES[wave-1]?.title||'The Midnight Eye',totalWaves:13,
-    level,xp,xpNeeded:xpNeeded(),hp:p?.hp??100,maxHp:p?.maxHp??100,kills,keys:p?.keys||0,bossHp:boss?Math.max(0,boss.hp):0,bossMaxHp:boss?.maxHp||0,bossName:boss?(huntEliteProfile(boss.id)?.name||'THE MIDNIGHT EYE'):null,
+    level,xp,xpNeeded:xpNeeded(),rewardSource,pendingChestRewards,hp:p?.hp??100,maxHp:p?.maxHp??100,kills,keys:p?.keys||0,bossHp:boss?Math.max(0,boss.hp):0,bossMaxHp:boss?.maxHp||0,bossName:boss?(huntEliteProfile(boss.id)?.name||'THE MIDNIGHT EYE'):null,
     region:p?regionAt(p.x,p.y).name:'THE HOLLOW',moonSigils:shrines.filter(s=>s.claimed).length,totalSigils:4,layoutId:survivorLayout(runSeed).id,objectives:objectives.map(o=>({...o})),dashReady:!p||p.dashCd<=0,dashCooldown:p?.dashCd||0,choices:choices.map(c=>({...c})),weapons:(p?.weapons||[]).map(w=>({id:w.id,title:WEAPONS[w.id].title,level:w.level})),passives:{...(p?.passives||{})}};
  }
  function notify(force=false){
    if(!available()||!onStateChange)return;const s=getState();
-   const sig=JSON.stringify([s.mode,s.score,s.wave,s.level,s.hp,s.maxHp,s.xp,s.choices,s.highScore,s.kills,s.keys,Math.floor(s.time),s.bossHp?Math.floor(s.bossHp):0]);
+   const sig=JSON.stringify([s.mode,s.score,s.wave,s.level,s.rewardSource,s.pendingChestRewards,s.hp,s.maxHp,s.xp,s.choices,s.highScore,s.kills,s.keys,Math.floor(s.time),s.bossHp?Math.floor(s.bossHp):0]);
    if(force||sig!==stateSig){stateSig=sig;onStateChange(s);}
  }
  function recycle(){for(const e of projectiles)projPool.release(e);for(const e of fx)fxPool.release(e);}
  function start(newSeed=readySeed){
-  if(!available())return false;recycle();runSeed=Number(newSeed)||readySeed;random=rng(runSeed);terrain=makeTerrain(runSeed);buildings=huntBuildings(survivorLayout(runSeed));footprints=terrainFootprints(terrain);groundCache=null;
+  if(!available())return false;recycle();runSeed=Number(newSeed)||readySeed;random=rng(runSeed);terrain=makeTerrain(runSeed);buildings=huntBuildings(survivorLayout(runSeed));footprints=terrainFootprints(terrain);terrainIndex=huntTerrainIndex(terrain);footprintIndex=huntTerrainIndex(footprints);treeWiggle.reset();groundCache=null;
   mode='playing';resumeMode='playing';time=score=kills=xp=clock=uid=0;wave=level=1;spawnClock=.14;burstClock=9;bossSpawned=bossDead=false;
-  p={x:WW/2,y:WH/2,hp:100,maxHp:100,dir:0,moving:false,inv:0,attack:0,dashCd:0,dash:0,dashX:0,dashY:0,lastSecondary:false,keys:0,passives:{},weapons:[{id:'wand',level:1,cd:0},{id:'sword',level:1,cd:.2}]};
-  enemies=[];gems=[];projectiles=[];hazards=[];fx=[];deaths=[];choices=[];spatial.clear();waveBanner=3.2;stateSig='';shrines=LANDMARKS.filter(l=>l.kind!=='shrine').map(l=>({x:l.x,y:l.y,kind:l.kind,claimed:false}));objectives=[];trails=[];friendlyZones=[];miniWaves=[];regenClock=0;flamePath.reset();
+  p={x:WW/2,y:WH/2,hp:100,maxHp:100,dir:0,moving:false,inv:0,attack:0,dashCd:0,dash:0,dashX:0,dashY:0,lastSecondary:false,keys:0,passives:{},weapons:[{id:'sword',level:1,cd:0}],visualWeapon:'sword'};
+  enemies=[];gems=[];projectiles=[];hazards=[];fx=[];deaths=[];choices=[];spatial.clear();waveBanner=3.2;stateSig='';shrines=LANDMARKS.filter(l=>l.kind!=='shrine').map(l=>({x:l.x,y:l.y,kind:l.kind,claimed:false}));objectives=[];trails=[];friendlyZones=[];miniWaves=[];regenClock=0;pendingChestRewards=0;rewardSource='level';flamePath.reset();
   // A small, approachable initial group on the four surrounding sides.
   for(let n=0;n<10;n++)spawnEnemy(0,true);emitSound('start');
   notify(true);return true;
@@ -237,7 +254,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    return [skills,upgrade,{...pick(items),category:'ITEM'}];
  }
  function enterUpgrade(){
-  if(mode!=='playing'||xp<xpNeeded())return false;xp-=xpNeeded();level++;choices=upgradeChoices();mode='upgrade';emitSound('level-up');notify(true);return true;
+  if(mode!=='playing')return false;if(pendingChestRewards>0){pendingChestRewards--;rewardSource='chest';}else{if(xp<xpNeeded())return false;xp-=xpNeeded();level++;rewardSource='level';}choices=upgradeChoices();mode='upgrade';emitSound('level-up');notify(true);return true;
  }
  function chooseUpgrade(index){
   if(!available()||mode!=='upgrade')return false;const choice=typeof index==='number'?choices[index]:choices.find(c=>c.id===index);
@@ -247,16 +264,22 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   else if(id==='heal'){p.hp=Math.min(p.maxHp,p.hp+40);score+=30;}
    else if(id==='i:cache'){xp+=12;score+=80;}else if(id==='u:focus'){p.focus=(p.focus||0)+.03;}
   // Small recovery keeps an arcade-length run forgiving, while enemies scale up.
-  p.hp=Math.min(p.maxHp,p.hp+10);choices=[];mode='playing';p.inv=Math.max(.52,p.inv);enterUpgrade();notify(true);return true;
+  if(rewardSource==='level')p.hp=Math.min(p.maxHp,p.hp+(wave<=3?10:wave<=7?7:5));rewardSource='level';choices=[];mode='playing';p.inv=Math.max(.52,p.inv);enterUpgrade();notify(true);return true;
  }
- function addFx(o){if(fx.length>=FX_CAP)return;fx.push(fxPool.acquire({kind:'spark',t:.36,max:.36,x:0,y:0,color:'#f4ddb3',...o}));}
+ function addFx(o){if(fx.length>=FX_CAP)return;if(o.kind==='ring')treeWiggle.shock(o.x,o.y,o.range,o.max||o.t||.4,time);fx.push(fxPool.acquire({kind:'spark',t:.36,max:.36,x:0,y:0,color:'#f4ddb3',...o}));}
  function addBolt(o){if(projectiles.length>=PROJECTILE_CAP)return false;projectiles.push(projPool.acquire({uid:++uid,age:0,life:3,r:3,hostile:false,damage:1,pierce:0,color:'#b5e4bb',hit:new Set(),style:'bolt',returned:false,blast:0,...o}));return true;}
  function spawnEnemy(index,close=false,placement=null){
   const def=SURVIVOR_ENEMIES[index];if(!def||!p||enemies.length>=CAP||(index===12&&bossSpawned))return false;
   const cx=clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH),cy=clamp(p.y-SURVIVOR_HEIGHT*.5,0,WH-SURVIVOR_HEIGHT);
    const outside=(x,y)=>x<cx-17||x>cx+SURVIVOR_WIDTH+17||y<cy-22||y>cy+SURVIVOR_HEIGHT+17;
-   let x,y,found=false;const gap=def.r+5,base=placement?.angle??random()*TAU;
+   let x,y,found=false;const gap=def.r+5,base=placement?.angle??random()*TAU,guardian=placement?.guardian;
    const valid=(x,y)=>!huntSolid(buildings,x,y,3)&&!buildings.some(b=>huntInside(b,x,y))&&(!placement?.local||huntLocalTypes(x,y,wave).includes(index))&&!(huntWater(x,y)==='deep'&&![2,3,4,12].includes(index));
+   // A zone guardian approaches from beyond its actual colored perimeter.
+   // Never teleport into the player's feet, building or crowded mob.
+   if(guardian)for(let n=0;n<42&&!found;n++){const angle=base+(n%14)*TAU/14,reach=HUNT_ZONE_RADIUS+20+Math.floor(n/14)*21;
+     x=clamp(guardian.x+Math.cos(angle)*reach,12,WW-12);y=clamp(guardian.y+Math.sin(angle)*reach,16,WH-12);
+     found=dist(p,{x,y})>50&&dist(guardian,{x,y})>HUNT_ZONE_RADIUS+7&&valid(x,y)&&!enemies.some(e=>!e.dead&&dist(e,{x,y})<gap+e.def.r);
+   }
    for(let n=0;n<40&&!found;n++){const angle=base+(n===0?0:(n%2?1:-1)*Math.ceil(n/2)*.23);
      const reach=Math.max(placement?.radius??150,Math.min((SURVIVOR_WIDTH*.5+36)/Math.max(.01,Math.abs(Math.cos(angle))),(SURVIVOR_HEIGHT*.5+40)/Math.max(.01,Math.abs(Math.sin(angle)))))+random()*24;
      x=clamp(p.x+Math.cos(angle)*reach,12,WW-12);y=clamp(p.y+Math.sin(angle)*reach,16,WH-12);
@@ -266,7 +289,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    if(!found)return false;
    const mini=!!placement?.mini;
    const hp=huntEliteHp(def,wave,mini);
-  enemies.push({id:def.id,uid:++uid,def,x,y,mini,local:!!placement?.local,hp,maxHp:hp,age:0,phase:random()*TAU,dir:survivorDirection(p.x-x,p.y-y),dead:false,slow:0,hit:0,cast:2.3+random()*2.3,attack:0,warning:0,bossPhase:0});
+  enemies.push({id:def.id,uid:++uid,def,x,y,mini,local:!!placement?.local,...(guardian?{guardianZone:guardian.id}:{}),hp,maxHp:hp,age:0,phase:random()*TAU,dir:survivorDirection(p.x-x,p.y-y),dead:false,slow:0,hit:0,cast:guardian?1.35+random()*.55:2.3+random()*2.3,attack:0,warning:0,bossPhase:0});
   if(mini||index===12)emitSound('boss-arrive');
   if(index===12){bossSpawned=true;waveBanner=4.7;addFx({kind:'ring',x,y,color:'#ea9df5',range:50,t:.65,max:.65});}
   return true;
@@ -274,17 +297,23 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  function moveActor(e,vx,vy,h){
  const water=huntWater(e.x,e.y),factor=e===p?(water==='deep'?.70:water==='shallow'?.88:1):(['bat','ghost','beholder','slime'].includes(e.id)?1:water==='deep'?.82:water==='shallow'?.94:1);
  const nx=clamp(e.x+vx*h*factor,9,WW-9),ny=clamp(e.y+vy*h*factor,12,WH-8);
- // Legacy saves may lie on a newly introduced wall; let actors leave any old overlapping solid.
- const solid=(x,y)=>huntSolid(buildings,x,y,2)||(e===p&&footprints.some(o=>Math.abs(x-o.x)<o.rx+2&&Math.abs(y-o.y)<o.ry+2));
- const stuck=solid(e.x,e.y);
- if(stuck||!solid(nx,e.y))e.x=nx;
- if(stuck||!solid(e.x,ny))e.y=ny;
+ // Sweep the actual actor footprint, including high-speed dash/repel.
+ const radius=e===p?2:Math.min(4,Math.max(2,(e.def?.r||5)*.42));
+ const solid=(x,y)=>huntSolid(buildings,x,y,radius)||(e===p&&footprintIndex.query(x-8,y-8,x+8,y+8).some(o=>Math.abs(x-o.x)<o.rx+2&&Math.abs(y-o.y)<o.ry+2));
+ const pass=(x,y)=>{
+   const depth=huntWallDepth(buildings,e.x,e.y,radius);
+   if(depth>0)return huntWallDepth(buildings,x,y,radius)<depth;
+   if(solid(e.x,e.y)&&e===p&&!huntSolid(buildings,e.x,e.y,radius))return !huntSolid(buildings,x,y,radius);
+   return !solid(x,y)&&huntWallClear(buildings,e.x,e.y,x,y,radius);
+ };
+ if(pass(nx,e.y))e.x=nx;
+ if(pass(e.x,ny))e.y=ny;
  }
  function shootAt(e,a,speed,damage,color){emitSound('enemy-shot');return addBolt({x:e.x,y:e.y-5,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:3.6,r:e.id==='imp'?2.5:3,hostile:true,damage,color,style:e.id==='imp'?'enemy-fire':e.id==='skeleton_archer'?'enemy-arrow':'bolt'});}
  function damagePlayer(a){
   if(mode!=='playing'||p.inv>0)return false;
-  const reduce=1-(p.passives.guard||0)*.08;p.hp=Math.max(0,p.hp-Math.max(1,Math.round(a*reduce)));p.inv=.72;
-  addFx({kind:'float',x:p.x,y:p.y-19,text:'-'+Math.max(1,Math.round(a*reduce)),color:'#ffb0a3',t:.65,max:.65});
+  const reduce=1-(p.passives.guard||0)*.08,amount=Math.max(1,Math.round(a*reduce*huntPressure(wave).damage));p.hp=Math.max(0,p.hp-amount);p.inv=.72;
+  addFx({kind:'float',x:p.x,y:p.y-19,text:'-'+amount,color:'#ffb0a3',t:.65,max:.65});
   emitSound('hurt');if(p.hp<=0)finish(false);return true;
  }
  function dropGem(e){
@@ -298,10 +327,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   if((kills%18===0||random()<.016)&&gems.length<GEM_CAP)gems.push({x:e.x+4,y:e.y-2,kind:'health',xp:0,age:0});
  }
  function dropKey(e){
-  // Each boss guarantees one; deterministic uncommon ordinary drop (1/48)
+  // Each boss guarantees one; deterministic rare ordinary drop (1/96)
   // does not perturb the run's random upgrade or spawn stream.
-  const boss=e.mini||e.id==='beholder',roll=((Math.imul(e.uid,0x45d9f3b)^runSeed)>>>0)%48;
-  if(!boss&&roll!==0)return;
+  const boss=e.mini||e.id==='beholder';
+  if(!huntKeyDrop(e.uid,runSeed,boss))return;
   if(gems.length>=GEM_CAP){
     const health=gems.findIndex(g=>g.kind==='health');
     if(health>=0)gems.splice(health,1);
@@ -325,10 +354,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   if(e.hp<=0)killEnemy(e);
   return amt;
  }
- function nearestEnemy(x,y,range,excluded=null){
+ function nearestEnemy(x,y,range,excluded=null,visible=null){
   let bestE=null,bestD=range;
   // Reuses upstream exact SpatialHash query, while filtering dead records.
-  for(const e of spatial.queryRect(x,y,range)){if(e.dead||excluded?.has(e.uid))continue;const d=Math.hypot(e.x-x,e.y-y);if(d<bestD){bestD=d;bestE=e}}
+  for(const e of spatial.queryRect(x,y,range)){if(e.dead||excluded?.has(e.uid))continue;const d=Math.hypot(e.x-x,e.y-y);if(d<bestD&&(!visible||visible(e))){bestD=d;bestE=e}}
   return bestE;
  }
  function weaponAttack(w,h){
@@ -340,7 +369,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
     return;
   }
   if(w.cd>0)return;
-  const target=nearestEnemy(p.x,p.y,a.range);if(!target&&def.kind!=='cardinal'){w.cd=.12;return;}
+  const aimed=['burst','return','bolt','beam','chain'].includes(def.kind),sword=def.kind==='sword';
+  const facing=Math.atan2(Math.cos(p.dir*Math.PI/4),-Math.sin(p.dir*Math.PI/4)),arc=a.evolved?TAU:Math.PI*(.66+(w.level-1)*.13);
+  const facingEnemy=e=>{const angle=Math.atan2(e.y-p.y,e.x-p.x),diff=Math.abs(Math.atan2(Math.sin(angle-facing),Math.cos(angle-facing)));return diff<=arc/2&&huntWallClear(buildings,p.x,p.y-5,e.x,e.y-6,1);};
+  const target=nearestEnemy(p.x,p.y,a.range,null,sword?facingEnemy:aimed?e=>huntWallClear(buildings,p.x,p.y-6,e.x,e.y-6,def.kind==='burst'||def.kind==='return'?4:2):null);if(!target&&def.kind!=='cardinal'){w.cd=.12;return;}
   w.cd=a.cooldown;emitSound(def.kind==='sword'?'sword':def.kind==='bolt'?'wand':'magic');
   switch(def.kind){
    case 'burst':case 'return':{
@@ -355,26 +387,27 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
       addFx({kind:'ring',x:p.x,y:p.y,range:a.range,color:def.color,t:.45,max:.45});break;
     }
     case 'cardinal':{
-      const n=a.evolved?8:4;for(let i=0;i<n;i++){const ang=i*TAU/n;addBolt({x:p.x,y:p.y-6,vx:Math.cos(ang)*130,vy:Math.sin(ang)*130,life:1.8,r:2,damage:a.damage,color:def.color,pierce:a.evolved?5:2,style:'needle'});}break;
+      const n=a.evolved?8:4;for(let i=0;i<n;i++){const ang=i*TAU/n;addBolt({x:p.x,y:p.y-6,vx:Math.cos(ang)*130,vy:Math.sin(ang)*130,life:Math.min(1.8,a.range/130+.08),r:2,damage:a.damage,color:def.color,pierce:a.evolved?5:2,style:'needle'});}break;
     }
     case 'beam':{
       const ang=Math.atan2(target.y-p.y,target.x-p.x),dx=Math.cos(ang),dy=Math.sin(ang),wide=a.evolved?18:9;
-      for(const e of spatial.queryRect(p.x,p.y,a.range))if(!e.dead){const x=e.x-p.x,y=e.y-p.y;if(x*dx+y*dy>0&&x*dx+y*dy<a.range&&Math.abs(x*dy-y*dx)<wide+e.def.r)damageEnemy(e,a.damage)}
-      addFx({kind:'lightning',x:p.x,y:p.y-5,x2:p.x+dx*a.range,y2:p.y-5+dy*a.range,color:def.color,t:.24,max:.24});break;
+      for(const e of spatial.queryRect(p.x,p.y,a.range))if(!e.dead){const x=e.x-p.x,y=e.y-p.y;if(x*dx+y*dy>0&&x*dx+y*dy<a.range&&Math.abs(x*dy-y*dx)<wide+e.def.r&&huntWallClear(buildings,p.x,p.y-5,e.x,e.y-6,1))damageEnemy(e,a.damage)}
+      const reach=(huntWallHit(buildings,p.x,p.y-5,p.x+dx*a.range,p.y-5+dy*a.range,1)??1)*a.range;
+      addFx({kind:'lightning',x:p.x,y:p.y-5,x2:p.x+dx*reach,y2:p.y-5+dy*reach,color:def.color,t:.24,max:.24});break;
     }
     case 'bolt':{
     // Adapted _fireProjectile(): closest aim + symmetrical level-scaled spread.
     const count=def.count+Math.floor((w.level-1)/2)+(a.evolved?1:0),ang=Math.atan2(target.y-p.y,target.x-p.x);
     const spread=(a.evolved?19:13)*Math.PI/180;
     for(let i=0;i<count;i++){
-      let t=ang+(i-(count-1)/2)*spread;addBolt({x:p.x,y:p.y-6,vx:Math.cos(t)*126,vy:Math.sin(t)*126,life:1.8,r:def.pierce?2:3,damage:a.damage,color:def.color,pierce:def.pierce?(a.evolved?4:2):0,style:def.pierce?'needle':'bolt'});
+      let t=ang+(i-(count-1)/2)*spread;addBolt({x:p.x,y:p.y-6,vx:Math.cos(t)*126,vy:Math.sin(t)*126,life:Math.min(1.8,a.range/126+.08),r:def.pierce?2:3,damage:a.damage,color:def.color,pierce:def.pierce?(a.evolved?4:2):0,style:def.pierce?'needle':'bolt'});
     }
-    p.attack=.21;p.dir=survivorDirection(target.x-p.x,target.y-p.y,p.dir);break;
+    p.attack=.21;if(!p.moving)p.dir=survivorDirection(target.x-p.x,target.y-p.y,p.dir);break;
    }
    case 'sword':{
-    const angle=Math.atan2(target.y-p.y,target.x-p.x),wide=a.evolved?TAU:Math.PI*1.25;
-    for(const e of spatial.queryRect(p.x,p.y,a.range))if(!e.dead){let d=dist(e,p),b=Math.atan2(e.y-p.y,e.x-p.x),diff=Math.abs(Math.atan2(Math.sin(b-angle),Math.cos(b-angle)));if(d<=a.range+e.def.r&&diff<=wide/2)damageEnemy(e,a.damage);}
-    addFx({kind:'slash',x:p.x,y:p.y-5,angle,wide,range:a.range,color:def.color,t:.23,max:.23});p.attack=.25;p.dir=survivorDirection(target.x-p.x,target.y-p.y,p.dir);break;
+    const angle=facing,wide=arc;
+    for(const e of spatial.queryRect(p.x,p.y,a.range+9))if(!e.dead&&dist(e,p)<=a.range+e.def.r&&facingEnemy(e))damageEnemy(e,a.damage);
+    addFx({kind:'slash',x:p.x,y:p.y-5,angle,wide,range:a.range,color:def.color,t:.23,max:.23});p.attack=.25;break;
    }
    case 'nova':{
     for(const e of spatial.queryRect(p.x,p.y,a.range))if(!e.dead&&dist(p,e)<a.range+e.def.r)damageEnemy(e,a.damage,a.evolved?3:1.5);
@@ -383,10 +416,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    case 'chain':{
     // Adapted upstream _fireInstant chain extension: Set prevents duplicate
     // strikes, each next hop finds a nearby foe using the spatial broad phase.
-    const hit=new Set();let current=target,origin={x:p.x,y:p.y-7};const count=def.count+Math.floor(w.level/2)+(a.evolved?2:0);
+    const hit=new Set();let current=target,origin={x:p.x,y:p.y-7};const count=Math.min(6,w.level+(a.evolved?1:0));
     for(let i=0;i<count&&current;i++){
       hit.add(current.uid);damageEnemy(current,a.damage*Math.pow(.87,i));addFx({kind:'lightning',x:origin.x,y:origin.y,x2:current.x,y2:current.y-6,color:def.color,t:.22,max:.22});
-      origin=current;current=nearestEnemy(current.x,current.y,a.range*.6,hit);
+      origin=current;current=nearestEnemy(current.x,current.y,a.range*.6,hit,e=>huntWallClear(buildings,origin.x,origin.y-6,e.x,e.y-6,1));
     }break;
    }
   }
@@ -396,9 +429,9 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   hazards.push({x:e.x,y:e.y,r,damage,t:delay,max:delay,active:false});e.attack=.45;
  }
  function updateEnemy(e,dt){
-  if(e.dead)return;e.age+=dt;e.cast-=dt;e.hit=Math.max(0,e.hit-dt);e.attack=Math.max(0,e.attack-dt);e.slow=Math.max(0,e.slow-dt);
+  if(e.dead)return;e.age+=dt;const pressure=huntPressure(wave);e.cast-=dt/(e.warning>0?1:pressure.rest);e.hit=Math.max(0,e.hit-dt);e.attack=Math.max(0,e.attack-dt);e.slow=Math.max(0,e.slow-dt);
   const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx),u=dx/d,v=dy/d;
-  let speed=e.def.speed*(e.slow>0?.58:1),mx=u,my=v;let move=true;
+  let speed=e.def.speed*pressure.speed*(e.slow>0?.58:1),mx=u,my=v;let move=true;
   const beat=e.age+e.phase;
   const elite=e.mini?huntEliteProfile(e.id):null;
   if(elite){
@@ -479,23 +512,38 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
     if(dd<r){const theta=(e.uid*1.618+s.uid*.31)%TAU;ax+=(dd<.11?Math.cos(theta):sx/dd)*(r-dd)/r;ay+=(dd<.11?Math.sin(theta):sy/dd)*(r-dd)/r;n++;}
   }
   if(e.id==='slime'&&e.age>.2&&(!e.trailX||Math.hypot(e.x-e.trailX,e.y-e.trailY)>8)){e.trailX=e.x;e.trailY=e.y;if(trails.length<126)trails.push({x:e.x,y:e.y,t:.8});}
-   if(move){const route=huntDoorRoute(buildings,e,p);if(route&&speed>0&&!(e.eliteCharge>0||e.pounce>0||e.charge>0)){const d=Math.hypot(route.x-e.x,route.y-e.y)||1;mx=(route.x-e.x)/d;my=(route.y-e.y)/d;ax=ay=0;}const vvX=mx*speed+ax*16,vvY=my*speed+ay*16,ox=e.x,oy=e.y;moveActor(e,vvX,vvY,dt);if(Math.hypot(e.x-ox,e.y-oy)>.02)e.dir=survivorDirection(e.x-ox,e.y-oy,e.dir);e.moving=Math.hypot(e.x-ox,e.y-oy)>dt*2;}
-  if(dist(e,p)<e.def.r+6){if(damagePlayer(e.def.damage))e.attack=.26;}
+   if(move){const radius=Math.min(4,Math.max(2,(e.def?.r||5)*.42)),route=huntDoorRoute(buildings,e,p,radius);if(route&&!(e.warning>0||e.recovery>0||e.eliteCharge>0||e.pounce>0||e.charge>0)){speed=Math.max(speed,e.def.speed*(e.slow>0?.58:1)*.74);const d=Math.hypot(route.x-e.x,route.y-e.y)||1;mx=(route.x-e.x)/d;my=(route.y-e.y)/d;ax=ay=0;}const vvX=mx*speed+ax*16,vvY=my*speed+ay*16,ox=e.x,oy=e.y;moveActor(e,vvX,vvY,dt);if(Math.hypot(e.x-ox,e.y-oy)>.02)e.dir=survivorDirection(e.x-ox,e.y-oy,e.dir);e.moving=Math.hypot(e.x-ox,e.y-oy)>dt*2;}
+  if(dist(e,p)<e.def.r+6&&huntWallClear(buildings,e.x,e.y,p.x,p.y,0)){if(damagePlayer(e.def.damage))e.attack=.26;}
  }
  function updateProjectiles(dt){
-   for(let i=projectiles.length-1;i>=0;i--){const b=projectiles[i];b.age+=dt;if(b.style==='return'&&b.age>=.72){if(!b.returned){b.hit=new Set();b.returned=true;}const dx=p.x-b.x,dy=p.y-6-b.y,n=Math.hypot(dx,dy)||1;b.vx=dx/n*140;b.vy=dy/n*140;if(n<9)b.age=b.life;}b.x+=b.vx*dt;b.y+=b.vy*dt;
+   for(let i=projectiles.length-1;i>=0;i--){
+    const b=projectiles[i];b.age+=dt;
+    if(b.style==='return'&&b.age>=.72){if(!b.returned){b.hit=new Set();b.returned=true;}const dx=p.x-b.x,dy=p.y-6-b.y,n=Math.hypot(dx,dy)||1;b.vx=dx/n*140;b.vy=dy/n*140;if(n<9)b.age=b.life;}
+    const x=b.x,y=b.y,xx=x+b.vx*dt,yy=y+b.vy*dt,wall=huntWallHit(buildings,x,y,xx,yy,b.r);
+    const limit=wall===null?1:Math.max(0,wall-.001);b.x=x+(xx-x)*limit;b.y=y+(yy-y)*limit;
     let remove=b.age>=b.life||b.x<0||b.y<0||b.x>WW||b.y>WH;
-    if(!remove&&b.hostile){if(Math.hypot(p.x-b.x,p.y-6-b.y)<b.r+5){damagePlayer(b.damage);remove=true;}}
-    if(!remove&&!b.hostile)for(const e of spatial.queryRect(b.x,b.y,21)){if(e.dead||b.hit.has(e.uid))continue;
-       if(Math.hypot(e.x-b.x,e.y-6-b.y)<e.def.r+b.r){b.hit.add(e.uid);damageEnemy(e,b.damage);addFx({kind:'burst',x:b.x,y:b.y,color:b.color,t:.17,max:.17});if(b.pierce<=0){remove=true;break}b.pierce--;}
+    if(!remove&&b.hostile){
+      const t=huntShotActorHit(x,y,xx,yy,p.x,p.y-6,b.r+5);
+      if(t!==null&&t<=limit&&huntWallClear(buildings,x+(xx-x)*t,y+(yy-y)*t,p.x,p.y-6,.1)){b.x=x+(xx-x)*t;b.y=y+(yy-y)*t;damagePlayer(b.damage);remove=true;}
     }
-    if(remove){if(b.blast>0){for(const e of spatial.queryRect(b.x,b.y,b.blast))if(!e.dead&&dist(e,b)<b.blast+e.def.r)damageEnemy(e,b.damage*.75);addFx({kind:'ring',x:b.x,y:b.y,range:b.blast,color:b.color,t:.4,max:.4});}projectiles.splice(i,1);projPool.release(b);}
+    if(!remove&&!b.hostile){
+     const hits=[];
+     for(const e of spatial.queryRect((x+b.x)/2,(y+b.y)/2,Math.hypot(b.x-x,b.y-y)/2+23)){
+       if(e.dead||b.hit.has(e.uid))continue;
+       const t=huntShotActorHit(x,y,xx,yy,e.x,e.y-6,e.def.r+b.r);
+       if(t===null||t>limit||!huntWallClear(buildings,x+(xx-x)*t,y+(yy-y)*t,e.x,e.y-6,.1))continue;hits.push({e,t});
+     }
+     if(hits.length>1)hits.sort((a,b)=>a.t-b.t);
+     for(const {e,t} of hits){if(e.dead)continue;b.hit.add(e.uid);damageEnemy(e,b.damage);const hx=x+(xx-x)*t,hy=y+(yy-y)*t;addFx({kind:'burst',x:hx,y:hy,color:b.color,t:.17,max:.17});if(b.pierce<=0){b.x=hx;b.y=hy;remove=true;break;}b.pierce--;}
+    }
+    if(wall!==null&&!remove){remove=true;addFx({kind:'burst',x:b.x,y:b.y,color:'#b3a18c',t:.16,max:.16});}
+    if(remove){if(b.blast>0){for(const e of spatial.queryRect(b.x,b.y,b.blast))if(!e.dead&&dist(e,b)<b.blast+e.def.r&&huntWallClear(buildings,b.x,b.y,e.x,e.y-6,.1))damageEnemy(e,b.damage*.75);addFx({kind:'ring',x:b.x,y:b.y,range:b.blast,color:b.color,t:.4,max:.4});}projectiles.splice(i,1);projPool.release(b);}
    }
  }
  function collectGems(dt){
-  const magnet=52*(1+(p.passives.magnet||0)*.18);
+  const xpMagnet=52*(1+(p.passives.magnet||0)*.18),itemRank=p.passives.itemmagnet||0,itemMagnet=itemRank>0?28+(itemRank-1)*10:0;
   for(let i=gems.length-1;i>=0;i--){const g=gems[i];g.age+=dt;
-   const d=dist(g,p);if(d<magnet){const t=Math.min(1,dt*(g.age<.4?5:8));g.x+=(p.x-g.x)*t;g.y+=(p.y-g.y)*t;}
+   const d=dist(g,p),magnet=g.kind==='xp'?xpMagnet:itemMagnet;if(d<magnet){const t=Math.min(1,dt*(g.age<.4?5:8));g.x+=(p.x-g.x)*t;g.y+=(p.y-g.y)*t;}
    if(d<8){
      if(g.kind==='xp'){emitSound('pickup');p.harvestCarry=(p.harvestCarry||0)+g.xp*(p.passives.harvest||0)*.12;const bonus=Math.floor(p.harvestCarry);p.harvestCarry-=bonus;xp+=g.xp+bonus;score+=g.xp;}
      else if(g.kind==='key'){p.keys=(p.keys||0)+g.xp;emitSound('key-pickup');addFx({kind:'float',x:p.x,y:p.y-19,text:'KEY +'+g.xp,color:'#f7d780',t:.8,max:.8});}
@@ -532,10 +580,23 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    if(w>=2&&w<=12&&w%2===0)spawnTreasure(site.x+24+offset,site.y-10+offset,'wave:'+w);
    if(w>=3&&w<=11&&w%2===1)objectives.push({id:'zone:'+w,kind:'zone',x:site.x-25+offset,y:site.y+18-offset,progress:0,done:false});
  }
+ function wakeZoneGuardian(o){
+  if(o.guardianSpawned)return true;
+  const existing=enemies.find(e=>e.guardianZone===o.id);
+  if(existing){o.guardianSpawned=true;o.guardianUid=existing.uid;return true;}
+  if(time<(o.guardianRetryAt||0))return false;
+  o.guardianRetryAt=time+.5;
+  if(enemies.length>=CAP){let far=-1,gap=-1;for(let i=0;i<enemies.length;i++){const e=enemies[i];if(e.mini||e.id==='beholder'||e.dead)continue;const d=dist(e,p);if(d>gap){gap=d;far=i;}}if(far<0)return false;enemies.splice(far,1);}
+  const id=huntZoneGuardianKind(huntClimate(o.x,o.y),Number(String(o.id).split(':')[1])||wave),index=SURVIVOR_ENEMIES.findIndex(e=>e.id===id);
+  if(index<0||!spawnEnemy(index,false,{mini:true,guardian:o}))return false;
+  o.guardianSpawned=true;o.guardianUid=uid;delete o.guardianRetryAt;
+  addFx({kind:'float',x:o.x,y:o.y-18,text:'GUARDIAN!',color:'#ffd38e',t:1.5,max:1.5});
+  return true;
+ }
  function updateObjectives(dt){
    for(const o of objectives){if(o.done)continue;
-     if(o.kind==='zone'){if(dist(o,p)<=31)o.progress=Math.min(7,o.progress+dt);else o.progress=Math.max(0,o.progress-dt*.35);if(o.progress>=7){o.done=true;emitSound('treasure');score+=400;xp+=10;p.hp=Math.min(p.maxHp,p.hp+15);addFx({kind:'ring',x:o.x,y:o.y,range:50,color:'#c6ecb0',t:.65,max:.65});spawnTreasure(o.x,o.y,'reward:'+o.id)}}
-     else if(dist(o,p)<15){if(!p.keys){if(!o.lockNotice||time-o.lockNotice>2){o.lockNotice=time;emitSound('chest-locked');addFx({kind:'float',x:o.x,y:o.y-19,color:'#f2b58a',text:'NEED KEY',t:1,max:1});}continue;}p.keys--;o.done=true;emitSound('chest-open');score+=Math.round(220*(1+(p.passives.fortune||0)*.12));xp+=8;p.hp=Math.min(p.maxHp,p.hp+25);p.dashCd=0;addFx({kind:'float',x:o.x,y:o.y-19,color:'#fbe4a0',text:'TREASURE',t:1,max:1});}
+     if(o.kind==='zone'){if(huntZoneContains(o,p))o.progress=Math.min(HUNT_ZONE_DURATION,o.progress+dt);else o.progress=Math.max(0,o.progress-dt*.35);if(o.progress>=HUNT_ZONE_HALF&&!o.guardianSpawned)wakeZoneGuardian(o);if(o.progress>=HUNT_ZONE_DURATION){o.done=true;emitSound('treasure');score+=400;xp+=10;p.hp=Math.min(p.maxHp,p.hp+15);addFx({kind:'ring',x:o.x,y:o.y,range:HUNT_ZONE_RADIUS+12,color:'#c6ecb0',t:.65,max:.65});spawnTreasure(o.x,o.y,'reward:'+o.id)}}
+     else if(dist(o,p)<15){if(!p.keys){if(!o.lockNotice||time-o.lockNotice>2){o.lockNotice=time;emitSound('chest-locked');addFx({kind:'float',x:o.x,y:o.y-19,color:'#f2b58a',text:'NEED KEY',t:1,max:1});}continue;}p.keys--;o.done=true;pendingChestRewards++;emitSound('chest-open');score+=Math.round(220*(1+(p.passives.fortune||0)*.12));xp+=8;p.hp=Math.min(p.maxHp,p.hp+25);p.dashCd=0;addFx({kind:'float',x:o.x,y:o.y-19,color:'#fbe4a0',text:'TREASURE',t:1,max:1});}
    }
  }
  function step(dt,move,secondary=false){
@@ -563,6 +624,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   if(dashing&&Math.floor(time*45)%2===0)addFx({kind:'dash',x:p.x,y:p.y,color:'#83c4bc',t:.20,max:.20,dir:p.dir});
   const beforeX=p.x,beforeY=p.y;
   moveActor(p,mx*speed*(dashing?2.6:1),my*speed*(dashing?2.6:1),dt);p.moving=Math.hypot(mx,my)>.12;if(p.moving)p.dir=survivorDirection(mx,my,p.dir);
+  treeWiggle.approach(p.x,p.y,p.x-beforeX,p.y-beforeY,time);
   const flameWeapon=p.weapons.find(w=>w.id==='flamepath');
   if(flameWeapon&&Math.hypot(p.x-beforeX,p.y-beforeY)>.01&&huntWater(p.x,p.y)==='land')flamePath.deposit(p.x,p.y,flamePathStats(flameWeapon.level,weaponStats(flameWeapon,p)));
 
@@ -579,10 +641,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
     const maxType=Math.min(11,wave-1), roll=random();
     let i=roll<.55?maxType:Math.floor(random()*(maxType+1));
     if(wave===13)i=roll<.38?0:roll<.7?8:Math.floor(random()*12);
-    if(wave>=3&&wave<10&&roll>.91)i=13;
+    if(wave>=2&&wave<=9&&roll>1-(wave<=4?.20:wave<=6?.16:.10))i=13;
     spawnEnemy(i);
-    spawnClock=wave===13?.44:Math.max(.16,.78-wave*.049);
-    if(wave>=3&&wave<13&&random()<(wave>=9?.52:.38)&&enemies.length<CAP)spawnEnemy(Math.floor(random()*(maxType+1)));
+    spawnClock=huntPressure(wave).spawn;
+    if(wave>=3&&random()<huntPressure(wave).extra&&enemies.length<CAP)spawnEnemy(Math.floor(random()*(maxType+1)));
   }
   // Periodic packs/rings produce the characteristic horde pressure rather
   // than relying solely on single enemies from random sides. Lower waves
@@ -590,15 +652,15 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   // Burst admission obeys the same hard live-entity cap.
   burstClock-=dt;
   if(burstClock<=0){
-    const count=Math.min(CAP-enemies.length,wave===13?12:Math.min(24,4+Math.floor(wave*1.55)));
+    const count=Math.min(CAP-enemies.length,huntPressure(wave).pack);
     const a=random()*TAU, pattern=wave%4;
     for(let i=0;i<count;i++){
       const angle=pattern===0?a+i*TAU/count:pattern===1?a+(i-(count-1)/2)*.13:pattern===2?a+(i%2)*Math.PI+(Math.floor(i/2)-count/4)*.19:a+(i%3)*TAU/3+(Math.floor(i/3)-count/6)*.16;
       const radius=185+random()*37;
-      const kind=wave===13?(random()<.52?0:random()<.7?8:Math.floor(random()*12)):random()<.65?wave-1:Math.floor(random()*wave);
+      let kind=wave===13?(random()<.52?0:random()<.7?8:Math.floor(random()*12)):random()<.65?wave-1:Math.floor(random()*wave);if(wave>=2&&wave<=6&&i%7===6)kind=13;
       spawnEnemy(kind,false,{angle,radius});
     }
-    burstClock=wave===13?7:Math.max(6.5,15-wave*.7);
+    burstClock=huntPressure(wave).packTime;
   }
   spatial.insertAll(enemies);for(const e of enemies){if(mode!=='playing')break;updateEnemy(e,dt);}
   if(mode!=='playing')return;
@@ -636,23 +698,24 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    const layout=survivorLayout(runSeed);
    paintHuntGround(c,x,y,xx,yy,(a,b)=>survivorPathAt(layout,a,b)||Math.hypot(a-WW*.50,b-WH*.50)<24||buildings.some(h=>Math.abs(a-h.x-h.w/2)<6&&b>h.y+h.h-2&&b<h.y+h.h+18),layout.id);
  }
- function createGroundCache(){
-   // Cache opaque native 16px terrain once per run and atlas arrival; the
-   // cabinet redraws only the 384Ã—216 crop. No browser globals at module import.
+ function groundChunk(x,y){
+   const size=128,key=x+':'+y;
+   groundCache??=new Map();
+   if(groundCache.has(key)){const off=groundCache.get(key);groundCache.delete(key);groundCache.set(key,off);return off;}
    let off;
-   try{if(typeof OffscreenCanvas!=='undefined')off=new OffscreenCanvas(WW,WH);else if(canvas?.ownerDocument?.createElement){off=canvas.ownerDocument.createElement('canvas');off.width=WW;off.height=WH}}
+   try{if(typeof OffscreenCanvas!=='undefined')off=new OffscreenCanvas(size,size);else if(canvas?.ownerDocument?.createElement){off=canvas.ownerDocument.createElement('canvas');off.width=size;off.height=size}}
    catch{return null}
-   if(!off)return null;let cc=off.getContext?.('2d');if(!cc)return null;
-   cc.imageSmoothingEnabled=false;for(let y=0;y<WH;y+=16)for(let x=0;x<WW;x+=16)groundTile(cc,x,y,x,y);
-   // Muted scenery makes high-key micro sprites readable, but keeps the
-   // explicitly authored green Wildbound turf, blue stones and tan trails.
-   cc.fillStyle='rgba(22,31,37,.16)';cc.fillRect(0,0,WW,WH);
-   return off;
+   if(!off)return null;const cc=off.getContext?.('2d');if(!cc)return null;
+   cc.imageSmoothingEnabled=false;
+   for(let j=0;j<size;j+=16)for(let i=0;i<size;i+=16)groundTile(cc,x+i,y+j,i,j);
+   cc.fillStyle='rgba(22,31,37,.16)';cc.fillRect(0,0,size,size);
+   if(groundCache.size>=28)groundCache.delete(groundCache.keys().next().value);
+   groundCache.set(key,off);return off;
  }
  function landmark(c,l,cx,cy){
    const x=px(l.x-cx),y=px(l.y-cy);
    if(l.kind==='grave'){
-     for(const [dx,dy] of [[-34,-15],[10,-17],[-35,17],[15,15]]){drawTile(c,'gravestone',x+dx,y+dy,1.5);drawTile(c,'moss_stones',x+dx+2,y+dy+16);}
+     for(const [dx,dy] of [[-34,-15],[10,-17],[-35,17],[15,15]]){if(mode==='title'||!p)drawTile(c,'gravestone',x+dx,y+dy,1.5);drawTile(c,'moss_stones',x+dx+2,y+dy+16);}
    }else if(l.kind==='marsh'){
      for(const [dx,dy] of [[-20,-11],[1,-8],[-8,7],[17,12]])drawTile(c,'fern',x+dx,y+dy);
      c.fillStyle='#60857c';for(let i=0;i<5;i++)c.fillRect(x-20+i*9,y+8+(i%2)*4,4,1);
@@ -666,10 +729,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
      }
    }else if(l.kind==='frost'){
      for(const [dx,dy] of [[-26,-10],[19,-16],[-14,15],[20,13]])drawTile(c,'snow_pine',x+dx,y+dy-17,2);
-     drawTile(c,'ice_crystal',x-8,y-10,1.5);drawTile(c,'ice_crystal',x+5,y+7);
+     if(huntClimate(l.x,l.y)==='snow'){drawTile(c,'ice_crystal',x-8,y-10,1.5);drawTile(c,'ice_crystal',x+5,y+7);}
    }else{
      // Courtyard with a stepped moon shrine and matching four watch lanterns.
-     for(const [dx,dy] of [[-39,-26],[32,-26],[-39,23],[32,23]]){drawTile(c,'lantern',x+dx,y+dy);c.globalAlpha=.12;c.fillStyle='#f2c783';c.fillRect(x+dx-3,y+dy+8,20,14);c.globalAlpha=1;}
+     for(const [dx,dy] of [[-39,-26],[32,-26],[-39,23],[32,23]]){drawHuntLanternGlow(c,x+dx+7,y+dy+15);drawTile(c,'lantern',x+dx,y+dy);}
      c.fillStyle='#1d2b32';c.fillRect(x-16,y+8,33,6);c.fillStyle='#687576';c.fillRect(x-15,y+4,31,6);c.fillStyle='#a2a49a';c.fillRect(x-13,y+3,27,1);
      drawTile(c,'shrine',x-12,y-17,1.5);drawTile(c,'runes',x-8,y+12);
      // Grounded low monastery walls frame the sanctuary, but stay passable.
@@ -678,15 +741,15 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  }
  function background(c,cx,cy){
    c.fillStyle='#17262b';c.fillRect(0,0,SURVIVOR_WIDTH,SURVIVOR_HEIGHT);
-   if(!groundCache)groundCache=createGroundCache();
-   if(groundCache)c.drawImage(groundCache,cx,cy,SURVIVOR_WIDTH,SURVIVOR_HEIGHT,0,0,SURVIVOR_WIDTH,SURVIVOR_HEIGHT);
-   else {
-     const tx0=Math.floor(cx/16)*16,ty0=Math.floor(cy/16)*16;
-     for(let y=ty0;y<cy+SURVIVOR_HEIGHT;y+=16)for(let x=tx0;x<cx+SURVIVOR_WIDTH;x+=16)groundTile(c,x,y,x-cx,y-cy);
+   for(let y=Math.floor(cy/128)*128;y<cy+SURVIVOR_HEIGHT;y+=128)for(let x=Math.floor(cx/128)*128;x<cx+SURVIVOR_WIDTH;x+=128){
+    const off=groundChunk(x,y);
+    if(off)c.drawImage(off,x-cx,y-cy);
+    else for(let j=0;j<128;j+=16)for(let i=0;i<128;i+=16)groundTile(c,x+i,y+j,x+i-cx,y+j-cy);
    }
+   drawHuntWaterRipples(c,cx,cy,SURVIVOR_WIDTH,SURVIVOR_HEIGHT,mode==='title'?attractTime:time);
    // Native-inspired flora, pine clusters and crystals. Decorations are quiet
    // background landmarks rather than collision traps; solid map edge only.
-   for(const v of terrain){if(v.x<cx-28||v.x>cx+SURVIVOR_WIDTH+28||v.y<cy-28||v.y>cy+SURVIVOR_HEIGHT+28)continue;
+   for(const v of terrainIndex.query(cx-32,cy-32,cx+SURVIVOR_WIDTH+32,cy+SURVIVOR_HEIGHT+32)){if(v.x<cx-28||v.x>cx+SURVIVOR_WIDTH+28||v.y<cy-28||v.y>cy+SURVIVOR_HEIGHT+28)continue;
     const x=px(v.x-cx),y=px(v.y-cy);
     if(huntWater(v.x,v.y)==='deep'||huntWater(v.x,v.y)==='shallow'||buildings.some(b=>v.x>b.x-12&&v.x<b.x+b.w+12&&v.y>b.y-16&&v.y<b.y+b.h+12))continue;
     if(huntClimate(v.x,v.y)==='desert'&&v.k!==8){if(v.k>=5){c.fillStyle='#536746';c.fillRect(x-2,y-7,4,8);c.fillRect(x-5,y-5,3,2);c.fillRect(x+2,y-3,3,2);c.fillStyle='#91a568';c.fillRect(x-1,y-6,1,6);}continue;}
@@ -698,13 +761,13 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
       c.fillStyle='#b1b3a0';c.fillRect(x-15,y-13,3,2);c.fillRect(x+12,y-13,3,2);
       for(const [dx,dy] of [[-12,-8],[4,-8],[11,2],[-16,2]])drawTile(c,'moss_stones',x+dx,y+dy);
     }else if(v.k<5){
+      if(v.k===2&&!huntGroundFlowerAllowed(v.x,v.y))continue;
       if(v.k<=2&&drawTile(c,v.k===2?'flowers':'sprigs',x-7,y-11))continue;
       c.fillStyle=v.k===0?'#305047':v.k===1?'#293f3a':v.k===2?'#526548':'#263936';c.fillRect(x,y,2,1);if(v.k<3){c.fillRect(x+1,y-2,1,2);c.fillRect(x-1,y-1,1,1);}
     }else {
       const region=regionAt(v.x,v.y);
-      const id=region.id==='frost'?(v.k===6?'snow_pine':v.k===7?'ice_crystal':'moss_stones'):
-        region.id==='marsh'?(v.k===6?'tree':v.k===7?'fern':'bush'):
-        v.k===5?'gravestone':v.k===6?(v.variant%2===0?'pine':'tree'):'crystal';
+      if(v.k===5&&region.id!=='marsh'&&region.id!=='frost'&&mode!=='title'&&p)continue;
+      const id=huntDecorTile(v.x,v.y,v.k,v.variant,region.id);
       if(id==='tree'||id==='pine'||id==='snow_pine'){
         if(mode!=='title'&&p)continue;
         const scale=v.variant===0?1.5:2; if(drawTile(c,id,x-8*scale,y-14.5*scale,scale)||drawTile(c,'tree',x-8*scale,y-14.5*scale,scale))continue;
@@ -746,8 +809,8 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
       c.fillStyle='#46777c';c.fillRect(x-4,b-2,9,5);c.fillRect(x-2,b-4,5,9);c.fillStyle='#b7efe4';c.fillRect(x-3,b-2,7,4);c.fillRect(x-1,b-4,3,8);c.fillStyle='#f7ffdc';c.fillRect(x-1,b-2,2,3);
     }else{c.fillStyle='#41514f';c.fillRect(x-3,y-6,7,3);}
    }
-   for(const o of objectives){if(o.done||!onscreen(o,45))continue;const x=px(o.x-cx),y=px(o.y-cy);
-    if(o.kind==='zone'){ring(c,x,y,31,'#badc99',2,1);ring(c,x,y,28,'#52766b',1,1);bar(c,x-19,y-35,38,3,o.progress/7,'#d0e99c','#304e46');}
+   for(const o of objectives){if(o.done||!onscreen(o,HUNT_ZONE_RADIUS+12))continue;const x=px(o.x-cx),y=px(o.y-cy);
+    if(o.kind==='zone'){drawHuntControlZone(c,x,y,o,huntZoneContains(o,p));bar(c,x-23,y-HUNT_ZONE_RADIUS-7,46,3,o.progress/HUNT_ZONE_DURATION,'#d0e99c','#304e46');}
     else{c.fillStyle='#34282e';c.fillRect(x-7,y-6,15,11);c.fillStyle='#b27b50';c.fillRect(x-6,y-5,13,8);c.fillStyle='#f1d283';c.fillRect(x-5,y-6,11,2);c.fillRect(x-1,y-4,3,5);c.fillStyle='#f8ecc2';c.fillRect(x,y-2,1,2);}
   }
   for(const t of trails){if(!onscreen(t,8))continue;const x=px(t.x-cx),y=px(t.y-cy),r=Math.ceil(t.t/.19);c.globalAlpha=Math.min(.65,t.t);c.fillStyle='#99bd60';c.fillRect(x-r,y-2,r*2+1,3);c.fillStyle='#bbd47e';c.fillRect(x-r+1,y-2,Math.max(1,r*2-1),1);c.globalAlpha=1;}
@@ -756,7 +819,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   for(const z of friendlyZones){if(onscreen(z,45)){drawHuntArea(c,z.x-cx,z.y-cy,z.r,z.color,1-Math.max(0,z.t)/(z.kind==='meteor'?.52:.3),'warning');if(z.kind==='meteor'){c.fillStyle=z.color;c.fillRect(px(z.x-cx)-1,px(z.y-cy-z.t*50),3,7);}}}
   for(const h of hazards){if(!onscreen(h,50))continue;drawHuntArea(c,h.x-cx,h.y-cy,h.r,h.active?'#f9cd8b':'#d57566',1-h.t/h.max,h.active?'impact':'warning');}
   for(const g of gems){if(!onscreen(g,8))continue;const x=px(g.x-cx),y=px(g.y-cy);if(g.kind==='xp'){
-     c.fillStyle=g.xp>=5?'#d4a5ed':'#6fcbbb';c.fillRect(x-1,y-3,3,6);c.fillRect(x-2,y-2,5,4);c.fillStyle='#effac7';c.fillRect(x-1,y-3,1,2);
+     const hue=g.xp>=5?'#d4a5ed':'#6fcbbb',by=y+Math.round(Math.sin(time*2.8+(g.x+g.y)*.13));c.fillStyle=hue;c.globalAlpha=.13;c.fillRect(x-2,by-4,5,8);c.fillRect(x-4,by-2,9,4);c.globalAlpha=.26;c.fillRect(x-2,by-2,5,4);c.globalAlpha=.82;c.fillRect(x-1,by-2,3,4);c.fillRect(x-2,by-1,5,2);c.globalAlpha=1;c.fillStyle='#effac7';c.fillRect(x-1,by-2,1,2);
    }else if(g.kind==='key'){drawKey(c,x,y);}else{c.fillStyle='#d48c71';c.fillRect(x-2,y-3,5,6);c.fillStyle='#f9dcaf';c.fillRect(x-1,y-1,3,1);c.fillRect(x,y-2,1,3);}
   }
   for(const w of p.weapons)if(WEAPONS[w.id].kind==='orbit'){
@@ -765,23 +828,30 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   }
   for(const d of deaths)if(onscreen(d)&&!drawHuntDeath(c,d,d.x-cx,d.y-cy))drawSprite(c,d.id,d.x-cx,d.y-cy,d.dir,'death',clamp(Math.floor((.42-d.t)/.105),0,3),d.id==='beholder'?2:1);
   const visibleBuildings=buildings.filter(b=>b.x+b.w>cx-16&&b.x<cx+SURVIVOR_WIDTH+16&&b.y+b.h>cy-16&&b.y<cy+SURVIVOR_HEIGHT+20);
-  const trees=terrain.filter(v=>v.k===6&&huntClimate(v.x,v.y)!=='desert'&&huntWater(v.x,v.y)==='land'&&onscreen(v,34));
+  const visibleDecor=terrainIndex.query(cx-34,cy-34,cx+SURVIVOR_WIDTH+34,cy+SURVIVOR_HEIGHT+34);
+  const trees=visibleDecor.filter(v=>v.k===6&&huntClimate(v.x,v.y)!=='desert'&&huntWater(v.x,v.y)==='land'&&onscreen(v,34));
   for(const v of trees){const x=px(v.x-cx),y=px(v.y-cy),r=v.variant===0?9:12;c.fillStyle='rgba(24,43,40,.38)';c.fillRect(x-r+2,y-5,r*2-4,7);c.fillRect(x-r,y-3,r*2,3);c.fillStyle='rgba(23,38,35,.20)';c.fillRect(x-r+4,y+2,r*2-5,2);}
-  const actors=[...enemies.filter(e=>!e.dead&&onscreen(e)),{...p,id:'hero',hero:true},...visibleBuildings.map(b=>({house:b,y:b.y+b.h})),...trees.map(v=>({tree:v,y:v.y})),...projectiles.filter(b=>onscreen(b,8)).map(b=>({bullet:b,y:b.y}))].sort((a,b)=>a.y-b.y);
+  const graves=visibleDecor.filter(v=>v.k===5&&huntClimate(v.x,v.y)!=='desert'&&huntWater(v.x,v.y)==='land'&&!['frost','marsh'].includes(regionAt(v.x,v.y).id)).map(v=>({x:v.x,y:v.y,scale:1}));
+  const site=LANDMARKS.find(v=>v.kind==='grave');
+  for(const [dx,dy] of [[-34,-15],[10,-17],[-35,17],[15,15]]){const v={x:site.x+dx+12,y:site.y+dy+19,scale:1.5};if(onscreen(v,28))graves.push(v);}
+  for(const v of graves){c.fillStyle='rgba(20,28,34,.30)';c.fillRect(px(v.x-cx-5*v.scale),px(v.y-cy-2),Math.round(10*v.scale),3);}
+  const actors=[...enemies.filter(e=>!e.dead&&onscreen(e)),{...p,id:'hero',hero:true},...visibleBuildings.map(b=>({house:b,y:b.y+b.h})),...trees.map(v=>({tree:v,y:v.y})),...graves.map(v=>({grave:v,y:v.y})),...projectiles.filter(b=>onscreen(b,8)).map(b=>({bullet:b,y:b.y}))].sort((a,b)=>a.y-b.y);
   for(const e of actors){
-    if(e.bullet){const b=e.bullet;const x=px(b.x-cx),y=px(b.y-cy);if(b.style==='enemy-arrow'){drawHuntArrow(c,x,y,b.vx,b.vy);continue;}if(b.style==='enemy-fire'){const v=Math.hypot(b.vx,b.vy)||1,dx=b.vx/v,dy=b.vy/v;for(let j=4;j>=1;j--){c.fillStyle=j>2?'#ae4b39':'#f18a43';const sz=j>2?1:2;c.fillRect(px(x-dx*j*2),px(y-dy*j*2),sz,sz);}c.fillStyle='#ef793c';c.fillRect(x-2,y-1,5,3);c.fillRect(x-1,y-2,3,5);c.fillStyle='#ffe4a1';c.fillRect(px(x+dx),px(y+dy),2,2);continue;}if(!b.hostile){c.globalAlpha=.32;c.fillStyle=b.color;c.fillRect(px(x-b.vx*.03),px(y-b.vy*.03),2,2);c.globalAlpha=1;}c.fillStyle=b.color;c.fillRect(x-2,y-1,5,3);c.fillRect(x-1,y-2,3,5);c.fillStyle='#fff3ca';c.fillRect(x,y,1,1);continue;}
+    if(e.bullet){const b=e.bullet;const x=px(b.x-cx),y=px(b.y-cy);if(b.style==='enemy-arrow'){drawHuntArrow(c,x,y,b.vx,b.vy);continue;}if(b.style==='enemy-fire'){const v=Math.hypot(b.vx,b.vy)||1,dx=b.vx/v,dy=b.vy/v;c.fillStyle='#f7a14d';c.globalAlpha=.15;c.fillRect(x-4,y-5,9,11);c.fillRect(x-5,y-4,11,9);c.globalAlpha=.28;c.fillRect(x-3,y-3,7,7);c.globalAlpha=1;for(let j=4;j>=1;j--){c.fillStyle=j>2?'#ae4b39':'#f18a43';const sz=j>2?1:2;c.fillRect(px(x-dx*j*2),px(y-dy*j*2),sz,sz);}c.fillStyle='#ef793c';c.fillRect(x-2,y-1,5,3);c.fillRect(x-1,y-2,3,5);c.fillStyle='#ffe4a1';c.fillRect(px(x+dx),px(y+dy),2,2);continue;}if(!b.hostile){c.globalAlpha=.32;c.fillStyle=b.color;c.fillRect(px(x-b.vx*.03),px(y-b.vy*.03),2,2);c.globalAlpha=1;}c.fillStyle=b.color;c.fillRect(x-2,y-1,5,3);c.fillRect(x-1,y-2,3,5);c.fillStyle='#fff3ca';c.fillRect(x,y,1,1);continue;}
     if(e.house){paintHuntHouseTop(c,e.house,cx,cy,huntInside(e.house,p.x,p.y));continue;}
+    if(e.grave){const v=e.grave,x=px(v.x-cx),y=px(v.y-cy);
+      if(!drawTile(c,'gravestone',x-8*v.scale,y-13*v.scale,v.scale)){c.fillStyle='#37464a';c.fillRect(x-4,y-10,8,10);c.fillStyle='#788582';c.fillRect(x-3,y-9,5,7);c.fillStyle='#53645f';c.fillRect(x-3,y-4,5,1);}continue;}
     if(e.tree){const v=e.tree,x=px(v.x-cx),y=px(v.y-cy),scale=v.variant===0?1.5:2,cl=huntClimate(v.x,v.y);
       const id=cl==='snow'?'snow_pine':regionAt(v.x,v.y).id==='marsh'?'tree':v.variant%2===0?'pine':'tree';
       // The entire sprite is anchored at its trunk. Actor feet north of
       // that contact are behind the crown; foreground players draw over it.
       // A close player remains visible through a restrained translucent canopy.
       if(p.y<v.y&&p.y>v.y-27&&Math.abs(p.x-v.x)<14)c.globalAlpha=.58;
-      if(!drawTile(c,id,x-8*scale,y-14.5*scale,scale)){c.fillStyle='#283e38';c.fillRect(x-6,y-14,13,11);c.fillStyle='#69543d';c.fillRect(x-1,y-3,3,3);}
+      treeWiggle.draw(c,v,x,y,14.5*scale,time,()=>{if(!drawTile(c,id,x-8*scale,y-14.5*scale,scale)){c.fillStyle='#283e38';c.fillRect(x-6,y-14,13,11);c.fillStyle='#69543d';c.fillRect(x-1,y-3,3,3);}});
       c.globalAlpha=1;continue;}
     const x=e.x-cx,y=e.y-cy; const boss=e.id==='beholder';
     if(e.mini){ring(c,x,y,16,'#e4c17b',1);pixText(c,huntEliteProfile(e.id)?.name||'ELITE',x,y-43,'#f6cf8d',1,'center');}
-    if(e.warning>0){ring(c,x,y,e.def?.r+8||18,'#e6a476',1);
+    if(e.warning>0&&e.id!=='spider'){ring(c,x,y,e.def?.r+8||18,'#e6a476',1);
       if((['dash','pounce','bowman'].includes(e.def?.behavior)||boss||['fan','lunge','embers'].includes(huntEliteProfile(e.mini?e.id:'')?.kind))&&Number.isFinite(e.angle)){
        c.fillStyle='#e7ad7e';const range=e.def.behavior==='dash'?32:25;
        for(let j=11;j<=range;j+=5)c.fillRect(px(x+Math.cos(e.angle)*j),px(y+Math.sin(e.angle)*j)-1,2,2);
@@ -804,7 +874,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
     else if(f.kind==='dash'){drawSprite(c,'hero',x,y,f.dir||0,'walk',0,1,false);}
     else if(f.kind==='ring'){/* already painted below actors */}
     else if(f.kind==='slash'){c.lineWidth=3;c.beginPath();c.arc(x,y,f.range*.86,f.angle-f.wide*.5,f.angle+f.wide*.5);c.stroke();c.lineWidth=1;}
-    else if(f.kind==='lightning'){c.lineWidth=2;c.beginPath();c.moveTo(px(x),px(y));c.lineTo(px((x+f.x2-cx)/2+6),px((y+f.y2-cy)/2-7));c.lineTo(px(f.x2-cx),px(f.y2-cy));c.stroke();}
+    else if(f.kind==='lightning'){drawHuntLightning(c,x,y,f.x2-cx,f.y2-cy,f.color,c.globalAlpha);}
     else{for(let i=0;i<4;i++){const a=i*TAU/4+progress*2;c.fillRect(px(x+Math.cos(a)*(2+progress*9)),px(y+Math.sin(a)*(2+progress*9)),2,2)}}
     c.globalAlpha=1;
   }
@@ -820,7 +890,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   pixText(c,'HP',7,5,'#f0b1aa');bar(c,21,5,63,7,p.hp/p.maxHp,'#dc827c','#50363b');pixText(c,Math.ceil(p.hp)+'/'+p.maxHp,91,5,'#f9e0cd');
   pixText(c,fmtTime(time),SURVIVOR_WIDTH/2,3,'#f0d59d',2,'center');
   pixText(c,'WAVE '+String(wave).padStart(2,'0')+'/13',SURVIVOR_WIDTH-7,5,'#dfcba0',1,'right');
-  pixText(c,'LV '+level,7,17,'#bddfb1');bar(c,43,17,113,6,xp/xpNeeded(),'#96d6ac','#2d4c45');pixText(c,'XP '+xp+'/'+xpNeeded(),162,17,'#b6ceac');
+  pixText(c,'LV '+level,7,17,'#bddfb1');bar(c,43,17,61,6,xp/xpNeeded(),'#96d6ac','#2d4c45');pixText(c,'XP '+xp+'/'+xpNeeded(),108,17,'#b6ceac');
   pixText(c,'SCORE '+score,SURVIVOR_WIDTH-7,17,'#f0d59d',1,'right');
   if(wave<13){const progress=(time%waveSeconds)/waveSeconds;
     bar(c,271,25,106,2,progress,'#c5a16e','#3a3b41');
@@ -837,7 +907,8 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    panel(c,5,33,Math.max(80,name.length*6+9),11,'#17272b','#405555');pixText(c,name,9,35,'#b2cdb3');
    drawKey(c,235,39);pixText(c,String(p.keys||0),247,35,'#f5d783');
    const remaining=shrines.filter(v=>!v.claimed),goal=objectives.filter(o=>!o.done).sort((a,b)=>dist(a,p)-dist(b,p))[0],next=goal||remaining.sort((a,b)=>dist(a,p)-dist(b,p))[0];
-   panel(c,283,33,96,12,'#17272b','#405555');pixText(c,goal?(goal.kind==='chest'?(p.keys?'TREASURE':'LOCKED'):'HOLD '+Math.ceil(7-goal.progress)+'S'):'SIGIL '+(4-remaining.length)+'/4',288,35,'#cddab2');
+   panel(c,283,33,96,12,'#17272b','#405555');pixText(c,goal?(goal.kind==='chest'?(p.keys?'TREASURE':'LOCKED'):'HOLD '+Math.ceil(HUNT_ZONE_DURATION-goal.progress)+'S'):'SIGIL '+(4-remaining.length)+'/4',288,35,'#cddab2');
+   drawHuntGoalMap(c,{worldWidth:WW,worldHeight:WH,seed:survivorLayout(runSeed).id,player:p,shrines,objectives,climate:huntClimate,water:huntWater});
    if(next){const ang=Math.atan2(next.y-p.y,next.x-p.x),cx=369,cy=39;
     c.fillStyle='#b7e3cd';for(let i=0;i<5;i++)c.fillRect(px(cx+Math.cos(ang)*i),px(cy+Math.sin(ang)*i),1,1);
     for(const a of [-.75,.75])for(let i=0;i<3;i++)c.fillRect(px(cx+Math.cos(ang)*4-Math.cos(ang+a)*i),px(cy+Math.sin(ang)*4-Math.sin(ang+a)*i),1,1);
@@ -868,7 +939,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
      if(mode==='upgrade'){
        // Actual selectable cards are also accessible from the cabinet DOM.
        panel(c,13,43,358,145,'#16242d','#88b6a3');
-       pixText(c,'LEVEL '+level+' - CHOOSE YOUR GIFT',192,50,'#f6e1b6',1,'center');
+       pixText(c,rewardSource==='chest'?'TREASURE - CHOOSE YOUR GIFT':'LEVEL '+level+' - CHOOSE YOUR GIFT',192,50,'#f6e1b6',1,'center');
        choices.forEach((choice,i)=>{panel(c,25,65+i*37,334,31,'#21363b','#4e776d');drawSurvivorIcon(c,choice.icon||'tonic',29,68+i*37,1);pixText(c,(choice.category||'GIFT')+' '+choice.title,46,70+i*37,'#f4d89e');
          const line=choice.description.toUpperCase();const split=line.length>50?line.lastIndexOf(' ',50):line.length;
          pixText(c,line.slice(0,split),32,81+i*37,'#c0dcbd');if(split<line.length)pixText(c,line.slice(split+1),32,89+i*37,'#c0dcbd');});
@@ -887,11 +958,12 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    if(!available()||!p||!['playing','paused','upgrade'].includes(mode))return null;
    const compactEnemies=enemies.map(({def,...e})=>e);
    const compactShots=projectiles.map(b=>({...b,hit:[...b.hit]}));
-   return JSON.parse(JSON.stringify({version:1,game:'midnight-hunt',waveSeconds,runSeed,prng:random.state(),mode,resumeMode,p,time,level,xp,wave,score,kills,spawnClock,burstClock,clock,uid,bossSpawned,bossDead,waveBanner,enemies:compactEnemies,gems,projectiles:compactShots,hazards,fx,deaths,choices,shrines,objectives,trails,friendlyZones,miniWaves,regenClock,flamePath:flamePath.exportSave()}));
+   return JSON.parse(JSON.stringify({version:1,mapVersion:HUNT_MAP_VERSION,game:'midnight-hunt',waveSeconds,runSeed,prng:random.state(),mode,resumeMode,p,time,level,xp,wave,score,kills,spawnClock,burstClock,clock,uid,bossSpawned,bossDead,waveBanner,enemies:compactEnemies,gems,projectiles:compactShots,hazards,fx,deaths,choices,shrines,objectives,trails,friendlyZones,miniWaves,regenClock,pendingChestRewards,rewardSource,flamePath:flamePath.exportSave()}));
  }
  function importSave(raw){
    if(!available()||!raw||raw.version!==1||raw.game!=='midnight-hunt'||raw.waveSeconds!==waveSeconds||!['playing','paused','upgrade'].includes(raw.mode))return false;
    let d;try{d=JSON.parse(JSON.stringify(raw));}catch{return false;}
+   if(!migrateHuntMap(d))return false;
    const finite=(o,keys)=>!!o&&keys.every(k=>Number.isFinite(o[k]));
    const within=(a,cap,check)=>Array.isArray(a)&&a.length<=cap&&a.every(check);
    const defMap=new Map(SURVIVOR_ENEMIES.map(def=>[def.id,def]));
@@ -912,14 +984,14 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
       !within(d.choices,3,c=>choiceId(c.id)&&typeof c.title==='string'&&typeof c.description==='string')||
       (d.mode==='upgrade'&&d.choices.length!==3))return false;
    for(const k of ['objectives','trails','friendlyZones','miniWaves'])d[k]??=[];
-   d.regenClock??=0;d.flamePath??={patches:[],clock:0};if(!validFlamePath(d.flamePath))return false;d.p.keys??=0;
+   d.regenClock??=0;d.pendingChestRewards??=0;d.rewardSource??='level';if(!Number.isSafeInteger(d.pendingChestRewards)||d.pendingChestRewards<0||d.pendingChestRewards>24||!['level','chest'].includes(d.rewardSource)||d.rewardSource==='chest'&&d.mode!=='upgrade')return false;d.flamePath??={patches:[],clock:0};if(!validFlamePath(d.flamePath))return false;d.p.keys??=0;
    if(!Number.isSafeInteger(d.p.keys)||d.p.keys<0||d.p.keys>10000)return false;
-   if(!within(d.objectives,24,o=>finite(o,['x','y','progress'])&&['zone','chest'].includes(o.kind)&&typeof o.id==='string'&&typeof o.done==='boolean')||
+   if(!within(d.objectives,24,o=>finite(o,['x','y','progress'])&&['zone','chest'].includes(o.kind)&&typeof o.id==='string'&&typeof o.done==='boolean'&&(o.guardianSpawned===undefined||typeof o.guardianSpawned==='boolean')&&(o.guardianUid===undefined||Number.isSafeInteger(o.guardianUid)&&o.guardianUid>0)&&(o.guardianRetryAt===undefined||Number.isFinite(o.guardianRetryAt)))||
      !within(d.trails,126,t=>finite(t,['x','y','t']))||
      !within(d.friendlyZones,20,z=>finite(z,['x','y','r','t','damage','slow'])&&['meteor','trap'].includes(z.kind)&&typeof z.color==='string')||
      !within(d.miniWaves,HUNT_ELITE_WAVES.length,n=>HUNT_ELITE_WAVES.includes(n))||!Number.isFinite(d.regenClock)||d.p.focus!==undefined&&(!Number.isFinite(d.p.focus)||d.p.focus<0)||d.p.harvestCarry!==undefined&&(!Number.isFinite(d.p.harvestCarry)||d.p.harvestCarry<0||d.p.harvestCarry>=1))return false;
-   recycle();({runSeed,mode,resumeMode,p,time,level,xp,wave,score,kills,spawnClock,burstClock,clock,uid,bossSpawned,bossDead,waveBanner,gems,hazards,deaths,choices,shrines,objectives,trails,friendlyZones,miniWaves,regenClock}=d);flamePath.importSave(d.flamePath);
-   random=rng(runSeed);random.restore(d.prng);terrain=makeTerrain(runSeed);buildings=huntBuildings(survivorLayout(runSeed));footprints=terrainFootprints(terrain);groundCache=null;
+   recycle();({runSeed,mode,resumeMode,p,time,level,xp,wave,score,kills,spawnClock,burstClock,clock,uid,bossSpawned,bossDead,waveBanner,gems,hazards,deaths,choices,shrines,objectives,trails,friendlyZones,miniWaves,regenClock,pendingChestRewards,rewardSource}=d);flamePath.importSave(d.flamePath);
+   random=rng(runSeed);random.restore(d.prng);terrain=makeTerrain(runSeed);buildings=huntBuildings(survivorLayout(runSeed));footprints=terrainFootprints(terrain);terrainIndex=huntTerrainIndex(terrain);footprintIndex=huntTerrainIndex(footprints);treeWiggle.reset();groundCache=null;
    p.lastSecondary=false;
    enemies=d.enemies.map(e=>({...e,def:defMap.get(e.id)}));projectiles=d.projectiles.map(b=>projPool.acquire({style:'bolt',returned:false,blast:0,...b,hit:new Set(b.hit)}));fx=d.fx.map(f=>fxPool.acquire(f));
    spatial.insertAll(enemies);stateSig='';notify(true);return true;
@@ -927,7 +999,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  function dispose(){if(disposed)return false;disposed=true;recycle();enemies=[];gems=[];projectiles=[];hazards=[];fx=[];deaths=[];choices=[];shrines=[];objectives=[];trails=[];friendlyZones=[];miniWaves=[];flamePath.reset();spatial.clear();projPool.clear();fxPool.clear();ctx=null;atlas=null;terrainAtlas=null;groundCache=null;return true;}
  // Copy-only diagnostic snapshot helps deterministic gameplay tests and does
  // not allow the cabinet or tests to mutate physics internals.
- function inspect(){return {state:getState(),player:p?{x:p.x,y:p.y,moving:p.moving,dir:p.dir,inv:p.inv,climate:huntClimate(p.x,p.y),water:huntWater(p.x,p.y),inside:buildings.find(b=>huntInside(b,p.x,p.y))?.id||null}:null,buildings:buildings.map(b=>({...b})),footprints:footprints.map(b=>({...b})),enemies:enemies.filter(e=>!e.dead).map(e=>({id:e.id,uid:e.uid,x:e.x,y:e.y,hp:e.hp,maxHp:e.maxHp,behavior:e.def.behavior,mini:!!e.mini,local:!!e.local,age:e.age,warning:e.warning,attack:e.attack,bossPhase:e.bossPhase,eliteCharge:e.eliteCharge||0})),objectives:objectives.map(o=>({...o})),trails:trails.map(t=>({...t})),friendlyZones:friendlyZones.map(z=>({...z})),flamePath:flamePath.exportSave(),gems:gems.map(g=>({...g})),projectiles:projectiles.map(b=>({x:b.x,y:b.y,vx:b.vx,vy:b.vy,hostile:b.hostile})),hazards:hazards.map(h=>({...h})),deaths:deaths.map(d=>({...d})),counts:{enemies:enemies.length,gems:gems.length,projectiles:projectiles.length,hazards:hazards.length,effects:fx.length,flamePatches:flamePath.patches.length},waveSeconds,disposed,assets:{sprites:!!atlas,terrain:!!terrainAtlas},upstream:UPSTREAM_STAT_NOTE};}
+ function inspect(){return {state:getState(),player:p?{x:p.x,y:p.y,moving:p.moving,dir:p.dir,inv:p.inv,climate:huntClimate(p.x,p.y),water:huntWater(p.x,p.y),inside:buildings.find(b=>huntInside(b,p.x,p.y))?.id||null}:null,buildings:buildings.map(b=>({...b})),footprints:footprints.map(b=>({...b})),treeReactions:treeWiggle.inspect(time),enemies:enemies.filter(e=>!e.dead).map(e=>({id:e.id,uid:e.uid,x:e.x,y:e.y,hp:e.hp,maxHp:e.maxHp,behavior:e.def.behavior,mini:!!e.mini,local:!!e.local,age:e.age,warning:e.warning,attack:e.attack,bossPhase:e.bossPhase,eliteCharge:e.eliteCharge||0})),objectives:objectives.map(o=>({...o})),trails:trails.map(t=>({...t})),friendlyZones:friendlyZones.map(z=>({...z})),flamePath:flamePath.exportSave(),gems:gems.map(g=>({...g})),projectiles:projectiles.map(b=>({x:b.x,y:b.y,vx:b.vx,vy:b.vy,hostile:b.hostile})),hazards:hazards.map(h=>({...h})),deaths:deaths.map(d=>({...d})),counts:{enemies:enemies.length,gems:gems.length,projectiles:projectiles.length,hazards:hazards.length,effects:fx.length,flamePatches:flamePath.patches.length},waveSeconds,disposed,assets:{sprites:!!atlas,terrain:!!terrainAtlas},upstream:UPSTREAM_STAT_NOTE};}
  notify(true);
  return Object.freeze({update,draw,start,restart,chooseUpgrade,setPaused,dispose,getState,inspect,assetsReady,exportSave,importSave});
 }

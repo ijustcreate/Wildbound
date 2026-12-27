@@ -1,3 +1,4 @@
+import {HUNT_WORLD_WIDTH,HUNT_WORLD_HEIGHT} from './felix-arcade-survivor-world.mjs';
 // Fixed-step flame trail: one damage tick per foe, even where patches overlap.
 export const FLAME_CAP=48;
 const STEP=.4,SPACING=11;
@@ -5,7 +6,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function flamePathStats(level,stats){return {damage:stats.damage,r:stats.range,duration:2.2+(level-1)*.72+(level===5?.5:0)};}
 export function validFlamePath(d){
  return !!d&&Number.isFinite(d.clock)&&d.clock>=0&&d.clock<STEP+1e-6&&Array.isArray(d.patches)&&d.patches.length<=FLAME_CAP&&d.patches.every(p=>
-  ['x','y','r','damage','t','max'].every(k=>Number.isFinite(p[k]))&&p.x>=0&&p.x<=1120&&p.y>=0&&p.y<=704&&p.r>0&&p.r<=64&&p.damage>0&&p.damage<=10000&&p.t>0&&p.max<=6&&p.t<=p.max);
+  ['x','y','r','damage','t','max'].every(k=>Number.isFinite(p[k]))&&p.x>=0&&p.x<=HUNT_WORLD_WIDTH&&p.y>=0&&p.y<=HUNT_WORLD_HEIGHT&&p.r>0&&p.r<=64&&p.damage>0&&p.damage<=10000&&p.t>0&&p.max<=6&&p.t<=p.max);
 }
 export function createFlamePath(){
  const patches=[],free=[],affected=new Map();let clock=0;

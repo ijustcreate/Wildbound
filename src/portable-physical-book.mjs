@@ -827,53 +827,95 @@ function drawClosedBinding(points,layers,side,amount){
   [{x:x(top.x,3),y:top.y+4},{x:x(top.x,-overlap),y:top.y+4},{x:x(bottom.x,-overlap),y:bottom.y+farDepth-4},{x:x(bottom.x,3),y:bottom.y+farDepth-4}]);
  ctx.restore();
 }
-function drawCoverScene() {
-  const edge=coverMotion?coverMotion.edge:closedFlipMotion?(closedFlipMotion.progress<.5?closedFlipMotion.from:closedFlipMotion.to):closedEdge;
-  const amount=coverMotion?coverMotion.amount:1;
-  const depthAlpha=smooth((amount-.72)/.28),closedLift=20*depthAlpha;
+// Both rigid boards and the single page block share a moving sewing hinge.
+// In the old cover scene the front board moved to the opposite seam while
+// the exposed book stayed on the original seam, and a second paper stack
+// was painted on the lifting board. The receiving leaf must instead ride
+// the moving hinge and the page-block edge remains on the stationary board.
+function coverPose(edge,amount) {
   const side=edge==='front'?-1:1,receiving=-side;
-  ctx.save();
-  if(closedFlipMotion){const squash=Math.max(.025,Math.abs(Math.cos(Math.PI*closedFlipMotion.progress)));ctx.translate(CX,0);ctx.scale(squash,1);ctx.translate(-CX,0);}
   const seam=side<0?BOARD_SEAM:SPINE_END,targetSeam=side<0?SPINE_END:BOARD_SEAM;
-  const targetOuter=side<0?1024:0;
-  const closedCenter=(coverPoint(targetSeam,565).x+coverPoint(targetOuter,565).x)/2;
-  ctx.save();ctx.translate((CX-closedCenter)*amount,-closedLift);
-  ctx.save();ctx.globalAlpha=1-smooth((amount-.95)/.05);
-  cover({x:receiving<0?0:512,y:0,w:512,h:565});drawInside(receiving);
-  cover({x:BOARD_SEAM,y:0,w:SPINE_END-BOARD_SEAM,h:565});paintBindingEndbands();
-  const coverPage=edge==='front'?-1:pageCount;
-  const chain=resting(receiving,1),number=edge==='front'?0:pageCount-1;
-  stacks(chain,receiving,1);mesh(chain,litViewport(number,chain,receiving),receiving);
-  ctx.restore();
+  const outer=side<0?1024:0,openOuter=side<0?0:1024;
+  const depthAlpha=smooth((amount-.72)/.28),closedLift=20*depthAlpha;
+  const closedCenter=(coverPoint(targetSeam,565).x+coverPoint(outer,565).x)/2;
+  const translateX=(CX-closedCenter)*amount,translateY=-closedLift;
   const angle=Math.PI*amount,lift=115*Math.sin(angle),hinge=mix(seam,targetSeam,amount);
   const hingeTop=coverPoint(hinge,0),hingeBottom=coverPoint(hinge,565);
-  const openOuter=side<0?0:1024;
-  const topWidth=Math.abs(coverPoint(openOuter,0).x-coverPoint(seam,0).x);
-  const bottomWidth=Math.abs(coverPoint(openOuter,565).x-coverPoint(seam,565).x);
+  const openTop=coverPoint(seam,0),openBottom=coverPoint(seam,565);
+  const outerTop=coverPoint(outer,0),outerBottom=coverPoint(outer,565);
+  const topWidth=Math.abs(coverPoint(openOuter,0).x-openTop.x),bottomWidth=Math.abs(coverPoint(openOuter,565).x-openBottom.x);
   const points=[hingeTop,{x:hingeTop.x+side*topWidth*Math.cos(angle),y:134-lift},
     {x:hingeBottom.x+side*bottomWidth*Math.cos(angle),y:624-lift},hingeBottom];
-  const layers=closedBookLayers(points,amount);
-  if(depthAlpha>0) {
-    ctx.save();ctx.globalAlpha=depthAlpha;
+  // Keep the actual paper fore-edge and opposite board fixed relative to
+  // one another, reducing the projected width as the binding flexes shut.
+  // The seam endpoints map exactly to the moving board's endpoints.
+  const sx=(outerBottom.x-hingeBottom.x)/(outerBottom.x-openBottom.x);
+  const sy=(hingeBottom.y-hingeTop.y)/(openBottom.y-openTop.y);
+  const skew=((hingeBottom.x-sx*openBottom.x)-(hingeTop.x-sx*openTop.x))/(openBottom.y-openTop.y);
+  const tx=hingeTop.x-sx*openTop.x-skew*openTop.y,ty=hingeTop.y-sy*openTop.y;
+  const warp=p=>({x:sx*p.x+skew*p.y+tx,y:sy*p.y+ty});
+  // The compact page-edge representation belongs to the receiving board;
+  // never tilt it with the front cover or draw it as a second book.
+  const stationary=[hingeTop,outerTop,outerBottom,hingeBottom];
+  const layers=closedBookLayers(stationary,amount);
+  return {side,receiving,edge,amount,depthAlpha,translateX,translateY,points,stationary,layers,sx,sy,skew,tx,ty,warp,outer};
+}
+function coverSceneBounds() {
+  const pose=coverPose(coverMotion?.edge||closedEdge||'front',coverMotion?.amount??1);
+  const {amount,side,receiving,points,layers,stationary,warp,translateX,translateY,outer}=pose;
+  const vertices=[...points,...stationary];
+  if(amount<.995){
+    const chain=resting(receiving,1);
+    for(const p of chain)for(const v of [0,1])vertices.push(warp(project(p,v)));
+    for(const y of [0,565])vertices.push(warp(coverPoint(outer,y)));
+  }
+  if(layers.visibility>0)vertices.push(...layers.farBoard,...layers.paper);
+  const spine=closedSpineWidth(12+22*pageThickness())*smooth((amount-.5)/.5);
+  vertices.push({x:stationary[0].x+side*spine,y:stationary[0].y},
+    {x:stationary[3].x+side*spine,y:stationary[3].y+layers.depth+5*layers.visibility});
+  const xs=vertices.map(p=>p.x+translateX),ys=vertices.map(p=>p.y+translateY);
+  const x=Math.min(...xs)-9,y=Math.min(...ys)-7,right=Math.max(...xs)+9,bottom=Math.max(...ys)+15;
+  return {x,y,width:right-x,height:bottom-y,cx:(x+right)/2,cy:(y+bottom)/2,side:0};
+}
+function drawCoverScene() {
+  const edge=coverMotion?coverMotion.edge:closedFlipMotion?(closedFlipMotion.progress<.5?closedFlipMotion.from:closedFlipMotion.to):closedEdge;
+  const amount=coverMotion?coverMotion.amount:1,pose=coverPose(edge,amount);
+  const {side,receiving,depthAlpha,translateX,translateY,points,stationary,layers,sx,sy,skew,tx,ty}=pose;
+  ctx.save();
+  if(closedFlipMotion){const squash=Math.max(.025,Math.abs(Math.cos(Math.PI*closedFlipMotion.progress)));ctx.translate(CX,0);ctx.scale(squash,1);ctx.translate(-CX,0);}
+  ctx.translate(translateX,translateY);
+  // The closed material skin replaces the actual open receiving board
+  // only during the last narrow angle of the cover's travel. Keep its
+  // lower board and paper edge on the same alpha, so neither is ever
+  // visible as a detached strip beneath the real page block.
+  const closedAlpha=smooth((amount-.95)/.05);
+  if(closedAlpha>0) {
+    ctx.save();ctx.globalAlpha=closedAlpha;
     const farImage=edge==='front'?assets.back:assets.front,bounds=opaqueBounds(farImage);
     quad(farImage,[{x:bounds.left,y:bounds.top},{x:bounds.right,y:bounds.top},
       {x:bounds.right,y:bounds.bottom},{x:bounds.left,y:bounds.bottom}],layers.farBoard);
     ctx.fillStyle='#d9a45d';path(layers.paper);ctx.fill();
     const paperBounds=opaqueBounds(assets.stack),paperInset=assets.stack.width*.018;
     quad(assets.stack,[{x:paperBounds.left+paperInset,y:paperBounds.top+3},{x:paperBounds.right-paperInset,y:paperBounds.top+3},
-      {x:paperBounds.right-paperInset,y:paperBounds.bottom-3},{x:paperBounds.left+paperInset,y:paperBounds.bottom-3}],
-      layers.paper);
+      {x:paperBounds.right-paperInset,y:paperBounds.bottom-3},{x:paperBounds.left+paperInset,y:paperBounds.bottom-3}],layers.paper);
     ctx.restore();
   }
+  ctx.save();
+  ctx.globalAlpha=1-smooth((amount-.95)/.05);
+  ctx.transform(sx,0,skew,sy,tx,ty);
+  cover({x:receiving<0?0:512,y:0,w:512,h:565});
+  cover({x:BOARD_SEAM,y:0,w:SPINE_END-BOARD_SEAM,h:565});paintBindingEndbands();
+  const chain=resting(receiving,1),number=edge==='front'?0:pageCount-1;
+  stacks(chain,receiving,1);mesh(chain,litViewport(number,chain,receiving),receiving);
+  ctx.restore();
+  // The binding is attached to the stationary hinge, not the free edge.
+  if(amount>.5)drawClosedBinding(stationary,{...layers,depth:layers.depth*closedAlpha,visibility:layers.visibility*closedAlpha},side,amount);
   const outside=amount>=.5,faceSide=outside?-side:side;
   const image=outside?(edge==='front'?assets.front:assets.back):(edge==='front'?assets.insideFront:assets.insideBack);
   const bounds=outside?opaqueBounds(image):{left:0,top:0,right:image.width,bottom:image.height};
-  const minU=bounds.left,maxU=bounds.right;
-  const u0=faceSide<0?maxU:minU,u1=faceSide<0?minU:maxU;
-  if(outside)drawClosedBinding(points,layers,side,amount);
+  const minU=bounds.left,maxU=bounds.right,u0=faceSide<0?maxU:minU,u1=faceSide<0?minU:maxU;
   quad(image,[{x:u0,y:bounds.top},{x:u1,y:bounds.top},{x:u1,y:bounds.bottom},{x:u0,y:bounds.bottom}],points);
   if(outside)paintCoverCustomization(edge,points);
-  ctx.restore();
   ctx.restore();
 }
 
@@ -1000,10 +1042,7 @@ function updateManualPageTurn(pointer){
    return {x:left,y:top,width:right-left,height:bottom-top,cx:(left+right)/2,cy:(top+bottom)/2,side};
  }
  function focusBounds(){
-   if(coverMotion||closedEdge){
-     const b=leafFrame(1),depth=12+22*pageThickness(),width=b.width+closedSpineWidth(depth)+12,height=b.height+depth+12;
-     return {x:CX-width/2,y:b.y-15,width,height,cx:CX,cy:b.y-15+height/2,side:0};
-   }
+   if(coverMotion||closedEdge)return coverSceneBounds();
    const side=focusSideFor(),a=leafFrame(side);
    if(!motion&&!focusShift)return a;
    const targetSide=motion?-motion.direction:focusSideFor(focusShift.to),b=leafFrame(targetSide),t=sine(motion?.progress??focusShift?.progress??0);
@@ -1011,12 +1050,12 @@ function updateManualPageTurn(pointer){
    return {x:cx-width/2,y:cy-height/2,width,height,cx,cy,side:t<.5?a.side:b.side};
  }
  function wholeBounds(){
+   if(coverMotion||closedEdge)return coverSceneBounds();
    const a=leafFrame(-1),b=leafFrame(1);
    let left=Math.min(a.x,b.x),right=Math.max(a.x+a.width,b.x+b.width);
    // The opaque cover/paper occupies a tighter, known region than the
    // transparent 1000x680 material canvas. Keep a small shadow margin.
    let top=Math.min(a.y,b.y)+5,bottom=Math.max(a.y+a.height,b.y+b.height)-9;
-   if(coverMotion||closedEdge){const depth=12+22*pageThickness(),width=(a.width+b.width)*.5+closedSpineWidth(depth)+16;left=CX-width*.59;right=CX+width*.59;top-=20;bottom+=depth+10;}
    if(motion){const chain=turnChain(motion.direction,motion.progress);
      for(let u=0;u<=16;u++)for(let v=0;v<=8;v++){
        const q=project(sampleChain(chain,u/16),v/8);
@@ -1047,7 +1086,7 @@ function updateManualPageTurn(pointer){
  function ribbonAt(event){if(!ribbonHit||motion||coverMotion||focusShift)return false;const p=grabPoint(event),b=ribbonHit;return p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h;}
  function activateBookmark(event){if(!ribbonAt(event))return false;if(Number.isInteger(edgeBookmark)&&edgeBookmark!==bookmarkPage)jump(edgeBookmark);return true;}
  function notifyView(){
-   onDraw?.({turning:!!motion||!!focusShift||!!coverMotion,progress:motion?.progress??focusShift?.progress??0,spread,
+   onDraw?.({turning:!!motion||!!focusShift||!!coverMotion,coverTurning:!!coverMotion,coverAmount:coverMotion?.amount??(closedEdge?1:0),progress:motion?.progress??focusShift?.progress??0,spread,
      focusBounds:focusBounds(),wholeBounds:wholeBounds(),backend:lastRender.backend,triangles:lastRender.triangles});
  }
  function draw(){
@@ -1097,7 +1136,7 @@ function updateManualPageTurn(pointer){
    }
    ctx.restore();notifyView();
  }
- function state(){return {page:bookmarkPage,visibleStart:Math.min(Math.max(0,readingPageCount()-1),Math.max(0,spread*2-1)),visibleEnd:Math.min(readingPageCount()-1,spread*2),atStart:spread===0,atEnd:spread>=spreadCount()-1,closed:closedEdge,trimWidth:Math.min(.98,(coverPoint(1024,565).x-coverPoint(0,565).x)/1000+.04),turning:!!motion||!!coverMotion||!!focusShift,spread,focusBounds:focusBounds(),wholeBounds:wholeBounds(),focusMode,progress:motion?.progress??focusShift?.progress??0,stats:{...lastRender}};}
+ function state(){return {page:bookmarkPage,visibleStart:Math.min(Math.max(0,readingPageCount()-1),Math.max(0,spread*2-1)),visibleEnd:Math.min(readingPageCount()-1,spread*2),atStart:spread===0,atEnd:spread>=spreadCount()-1,closed:closedEdge,trimWidth:Math.min(.98,(coverPoint(1024,565).x-coverPoint(0,565).x)/1000+.04),turning:!!motion||!!coverMotion||!!focusShift,coverTurning:!!coverMotion,coverAmount:coverMotion?.amount??(closedEdge?1:0),spread,focusBounds:focusBounds(),wholeBounds:wholeBounds(),focusMode,progress:motion?.progress??focusShift?.progress??0,stats:{...lastRender}};}
  function publish(){onState?.(state());}
  function finish(commit){
    if(!motion)return;

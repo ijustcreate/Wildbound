@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#151f26}canvas{width:768px;height:432px;image-rendering:pixelated}</style><canvas id="frog" width="384" height="216"></canvas><script type="module">
+import {createFrogCrossingGame} from '../src/felix-arcade-frog-crossing.mjs';
+import {frogRoute,frogMove,reachCompanion} from './frog-companion-route.mjs';
+const canvas=document.querySelector('canvas'),checks=[],shots={};
+const check=(v,label)=>{if(!v)throw Error(label);checks.push(label)};
+const shot=(g,label)=>{g.draw();shots[label]=canvas.toDataURL('image/png')};
+let g=createFrogCrossingGame({canvas,seed:99});g.start();shot(g,'native-road');
+check(reachCompanion(g),'natural log passenger intercepted via actual hop inputs');
+shot(g,'companion-back');const s=g.exportSave();
+let resumed=createFrogCrossingGame({canvas,seed:99});check(resumed.importSave(s),'native riding save restored');let p=frogRoute(resumed,6);check(!!p,'safe route to lily pad with passenger');for(const m of p)frogMove(resumed,m);
+check(resumed.getState().bonusCompanions===1&&resumed.getState().lives===3&&resumed.inspect().companionHeart.t>0,'one real delivered bonus and heart');shot(resumed,'companion-heart');
+g=createFrogCrossingGame({canvas,seed:99});g.start();let total=0;
+for(let stage=1;stage<=5;stage++){
+ shot(g,'stage-'+stage);
+ for(const home of [6,3,9,1,11]){
+  p=frogRoute(g,home);check(!!p,'Stage '+stage+' nest '+home+' reachable');for(const m of p)frogMove(g,m);total++;
+  if(g.getState().mode==='won')break;
+  if(home===11&&stage<5){check(g.inspect().stageTransition?.t>0,'actual stage '+stage+' scroll begins');if(stage===1){shot(g,'scroll-start');for(let n=0;n<13;n++)g.update(.025,{});shot(g,'scroll-middle');}}
+  for(let i=0;i<30;i++)g.update(.025,{});
+  check(g.getState().lives===3,'Stage '+stage+' nest '+home+' survived');
+  if(home===11&&stage===1)shot(g,'scroll-end');
+ }
+}
+check(total===25&&g.getState().mode==='won','all 25 homes won across five stages');shot(g,'campaign-won');
+window.frogDetail={checks,shots,score:g.getState().score,lives:g.getState().lives};
+</script>

@@ -10,7 +10,8 @@ export const CLAW_SUPPLIES=Object.freeze(['potion','stamina_potion','honeycomb',
 export const CLAW_WEAPONS=Object.freeze(['sword','starter_sword','stick','torch','bow','boomerang','shield','critter_net','cinder_wand']);
 export const CLAW_JARS=Object.freeze(['caught_frog','caught_dragonfly','caught_marsh_firefly','caught_grave_moth','caught_crypt_beetle','caught_fairy']);
 const ESSENCES=Object.freeze(['magic_essence','dark_essence','legendary_essence']);
-const ALLOWED=new Set([...CLAW_SUPPLIES,...CLAW_WEAPONS,...CLAW_JARS,...ESSENCES].filter(type=>ITEMS[type]));
+const CLAW_CHOCOLATE='chocolate_frog';
+const ALLOWED=new Set([...CLAW_SUPPLIES,CLAW_CHOCOLATE,...CLAW_WEAPONS,...CLAW_JARS,...ESSENCES].filter(type=>ITEMS[type]));
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 /** The front-left opening is a real excluded part of the prize bed. */
 export const CLAW_CHUTE=Object.freeze({left:2,right:20,back:44,front:60,x:11,z:52});
@@ -32,6 +33,7 @@ export function clawSlipOutcome(seed,attempt){const roll=clawRandom((seed^Math.i
 export function clawRandom(seed){let s=(Number(seed)||0x7af3391)>>>0;return()=>{s=(s+0x6d2b79f5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
 const choose=(r,list)=>list.filter(t=>ALLOWED.has(t))[Math.floor(r()*list.filter(t=>ALLOWED.has(t)).length)]||'potion';
 export function clawPrizeDef(type){
+ if(type===CLAW_CHOCOLATE)return {kind:'supply',radius:5.1,grip:3.8,mass:.73,size:24,rare:false};
  if(ESSENCES.includes(type))return {kind:'essence',radius:3.8,grip:1.8,mass:.62,size:20,rare:type==='legendary_essence'};
  if(CLAW_WEAPONS.includes(type))return {kind:'weapon',radius:5.8,grip:2.6,mass:1.18,size:29,rare:false};
  if(CLAW_JARS.includes(type))return {kind:'jar',radius:5.1,grip:3.2,mass:.92,size:25,rare:type==='caught_fairy'};
@@ -47,6 +49,8 @@ export function createClawStock(seed,runId){
  const key=(Number(seed)||1)>>>0,r=clawRandom(key),id=validRun(runId)?runId:'claw-'+key.toString(16);
  const types=['potion','potion','potion','stamina_potion','magic_essence','dark_essence',choose(r,CLAW_WEAPONS),choose(r,CLAW_WEAPONS),choose(r,CLAW_WEAPONS),choose(r,CLAW_WEAPONS),choose(r,CLAW_JARS),choose(r,CLAW_JARS),choose(r,CLAW_JARS),choose(r,CLAW_SUPPLIES),choose(r,CLAW_SUPPLIES),choose(r,CLAW_SUPPLIES),choose(r,CLAW_SUPPLIES),r()<.32?'legendary_essence':choose(r,CLAW_SUPPLIES)].map(t=>ALLOWED.has(t)?t:'potion');
  while(types.length<CLAW_FRESH_STOCK_COUNT)types.push(choose(r,CLAW_SUPPLIES));
+ // Two explicit sweets replace ordinary filler, never increase stock or backfill a saved record.
+ types[types.length-1]=CLAW_CHOCOLATE;types[types.length-2]=CLAW_CHOCOLATE;
  shuffle(types,r);
  // Scatter a loose, varied pile rather than rows of identical spacing. Reserve
  // the physical chute and retain enough clearance for a deliberate lucky grab.

@@ -2,6 +2,7 @@ import {CASTLE_PLAN_SIZE, CASTLE_SCALE, CASTLE_COAST, CASTLE_CLIFFS, CASTLE_ROOF
 import {forestHash as hash} from './forest-landscape.mjs';
 import {castleFurniture,drawCastleMaterial,drawCastleRunner} from './wild-castle-interior-art.mjs';
 import {paintHogwartsStair} from './hogwarts-stair-art.mjs';
+import {paintHogwartsWayfinding} from './hogwarts-wayfinding.mjs';
 import {drawHogwartsWallShade,paintHogwartsThresholds} from './hogwarts-castle-architecture.mjs';
 import {drawGreyhavenFixture} from './wild-castle-furniture-stacks.mjs';
 import {drawCastleStack} from './wild-castle-stack.mjs';
@@ -710,6 +711,7 @@ function paintFloor(c,id,plan,decoration,architecture) {
     if(object.kind==='hearth')mistLight(c,object.hearth.x,object.hearth.y,50,'#f7a25160');
   }
   for(const port of plan.ports) stairs(c,port,plan.ports);
+  paintHogwartsWayfinding(c,id);
 }
 
 export function drawHogwartsFloor(c,id,plan,decoration,bounds,architecture) {

@@ -5,7 +5,7 @@ import {hogwartsBlocked,hogwartsLocalPoint,hogwartsMap,hogwartsWorldPoint} from 
 import {DIVINATION_CLASSROOM,HOGWARTS_DIVINATION_ROOM} from './hogwarts-divination-room.mjs';
 import {BELLKEEPERS_LOFT,MOVING_GALLERY,movingStairsLandingAt} from './hogwarts-moving-stairs.mjs';
 
-const during=new WeakMap(),roomBanners=new WeakMap();
+const during=new WeakMap(),roomBanners=new WeakMap(),pulseGeometry=new WeakMap();
 const STEP=12,FOOT=6,OFF_ROUTE=29,EXPIRE=10,FADE=1;
 const LANE_CLEARANCE=17,LANE_MARGIN=11;
 const directions=[[0,-1],[-1,0],[0,1],[1,0],[-1,-1],[-1,1],[1,1],[1,-1]];
@@ -287,7 +287,7 @@ export function startHogwartsDirections(g,p,id){
  if(!destination||!hogwartsMap(floor))return null;
  const segments=routeSolver(g,floor,hogwartsLocalPoint(p),destination);
  if(!segments)return null;
- during.set(p,{destination,segments,index:0,lastOn:g.time});
+ during.set(p,{destination,segments,index:0,lastOn:g.time,startedAt:g.time});
  return destination;
 }
 
@@ -308,19 +308,42 @@ export function tickHogwartsDirections(g,p,floor){
  }
 }
 
+// The existing dots are already ordered from the portrait to the destination.
+// Cache cumulative arc length and tangent once per segment: a pulse advances at
+// constant world speed through rounded corners and never re-solves the route.
+const PULSE_SPEED=72,PULSE_SPACING=96,PULSE_TAIL=32;
+function trailPulseGeometry(segment){
+ let data=pulseGeometry.get(segment);if(data)return data;
+ const points=segment.points,arc=new Float32Array(points.length),tx=new Int8Array(points.length),ty=new Int8Array(points.length);
+ for(let i=0;i<points.length;i++){
+  if(i)arc[i]=arc[i-1]+distance(points[i-1],points[i]);
+  const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],d=distance(a,b)||1;
+  tx[i]=Math.round(2*(b.x-a.x)/d);ty[i]=Math.round(2*(b.y-a.y)/d);
+ }
+ data={arc,tx,ty};pulseGeometry.set(segment,data);return data;
+}
+// Behind the leading front, the light decays rather than flashing the whole
+// route at once. Multiple waves repeat so even a cropped/split viewport shows
+// direction; no random calls, canvas gradients, or per-frame geometry rebuild.
+export function hogwartsTrailPulseStrength(arc,elapsed){
+ const phase=((elapsed*PULSE_SPEED-arc)%PULSE_SPACING+PULSE_SPACING)%PULSE_SPACING;
+ return phase>=PULSE_TAIL?0:phase<8?3:phase<18?2:1;
+}
 export function drawHogwartsDirectionTrails(ctx,g,party,room,view,cameraOwnerIds){
  for(const p of party){
   const route=during.get(p),segment=route?.segments[route.index];
   if(segment?.floor!==room||cameraOwnerIds?.length&&!cameraOwnerIds.includes(p.id))continue;
   const alpha=Math.max(0,Math.min(1,1-(g.time-route.lastOn-EXPIRE)/FADE));
-  const [color,glow]=p===party[0]?['#e7ba68','#ffe9a4']:['#90c9c5','#ddfff8'];
+  const primary=p===party[0],color=primary?'#d2a55f':'#81b8b6',glow=primary?'#edcb86':'#b4dfdc',tail=primary?'#f7d483':'#afe5df',beam=primary?'#ffe9a4':'#ddfff8',head=primary?'#fff7d0':'#f4fffa';
+  const {arc,tx,ty}=trailPulseGeometry(segment),elapsed=Math.max(0,g.time-(route.startedAt??g.time));
   ctx.save();ctx.globalAlpha*=alpha;
-  for(const at of segment.points){
-   if(at.x<view.left||at.x>view.right||at.y<view.top||at.y>view.bottom)continue;
-   const x=Math.round(at.x),y=Math.round(at.y);
+  for(let i=0;i<segment.points.length;i++){
+   const at=segment.points[i];if(at.x<view.left||at.x>view.right||at.y<view.top||at.y>view.bottom)continue;
+   const x=Math.round(at.x),y=Math.round(at.y),strength=hogwartsTrailPulseStrength(arc[i],elapsed);
    ctx.fillStyle='#392817b2';ctx.fillRect(x-3,y-1,7,3);
-   ctx.fillStyle=color;ctx.fillRect(x-2,y,5,2);ctx.fillRect(x-1,y-1,3,4);
-   ctx.fillStyle=glow;ctx.fillRect(x-1,y,3,1);
+   ctx.fillStyle=strength>=2?beam:strength===1?tail:color;ctx.fillRect(x-2,y,5,2);ctx.fillRect(x-1,y-1,3,4);
+   ctx.fillStyle=strength===3?head:glow;ctx.fillRect(x-1,y,3,1);
+   if(strength===3){ctx.fillRect(x+tx[i]-1,y+ty[i]-1,3,2);ctx.fillRect(x+tx[i]+Math.sign(tx[i]),y+ty[i]+Math.sign(ty[i]),1,1);}
   }
   ctx.restore();
  }

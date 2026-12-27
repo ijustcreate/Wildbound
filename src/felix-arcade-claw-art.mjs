@@ -18,13 +18,24 @@ function edge(face,shade){
  for(let i=0;i<data.length;i+=4)if(data[i+3]){const q=clawExtrusionPixel(data[i],data[i+1],data[i+2],shade);data[i]=q[0];data[i+1]=q[1];data[i+2]=q[2];}
  p.putImageData(pixels,0,0);return c;
 }
+// Closed confectionery box; its lid stays on throughout the claw sequence.
+function chocolateBoxFace(){
+ const c=layer(24),p=c.getContext('2d');const rect=(x,y,w,h,color)=>{p.fillStyle=color;p.fillRect(x,y,w,h)};
+ // Five-sided paperboard package: squared pixel stair edges rather than a round exposed frog.
+ const rows=[[10,4],[8,8],[6,12],[4,16],[3,18],[2,20],[2,20],[3,18],[3,18],[4,16],[4,16],[5,14],[5,14],[6,12],[6,12],[7,10],[7,10]];
+ rows.forEach(([x,w],i)=>rect(x,i+3,w,1,'#39283e'));
+ rows.forEach(([x,w],i)=>{if(i>1&&i<15)rect(x+1,i+3,w-2,1,'#bb9454');if(i>2&&i<14&&w>5)rect(x+2,i+3,w-4,1,'#644078')});
+ rect(7,10,10,6,'#4a305c');rect(8,9,8,1,'#e2c286');rect(8,16,8,1,'#e2c286');rect(9,11,6,3,'#d9b578');
+ rect(10,10,1,2,'#d9b578');rect(13,10,1,2,'#d9b578');rect(8,13,2,2,'#d9b578');rect(14,13,2,2,'#d9b578');
+ rect(9,17,6,1,'#c2a068');rect(11,5,2,1,'#edcd92');return c;
+}
 function solidPrize(prize,size){
  if(typeof document==='undefined')return null;
  const spec=clawPrizeArtSpec(prize),key=[prize.type,outlineWidth(),size,spec.tilt,spec.flatten,spec.depth].join(':');
  if(cache.has(key))return cache.get(key);
  const margin=12,span=size+margin,face=layer(span),pen=face.getContext('2d');
  pen.imageSmoothingEnabled=false;pen.translate(span/2,span/2-spec.depth/2);pen.scale(1,spec.flatten);pen.rotate(spec.tilt);
- pen.drawImage(detailedItemCanvas(prize.type),-size/2,-size/2,size,size);
+ pen.drawImage(prize.type==='chocolate_frog'?chocolateBoxFace():detailedItemCanvas(prize.type),-size/2,-size/2,size,size);
  const dark=edge(face,.56);
  const mid=edge(face,.77);
  const c=layer(span),p=c.getContext('2d');p.imageSmoothingEnabled=false;

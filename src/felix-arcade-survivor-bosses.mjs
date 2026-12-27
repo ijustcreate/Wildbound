@@ -1,3 +1,4 @@
+import {huntPressure} from './felix-arcade-survivor-pressure.mjs';
 export const HUNT_ELITE_WAVES=Object.freeze([3,5,6,7,9,11,12]);
 export const HUNT_ELITES=Object.freeze({
  slime:{name:'KING OOZE',windup:.86,rest:3.5,kind:'slam',radius:34,damage:13,hp:160},
@@ -9,7 +10,7 @@ export const HUNT_ELITES=Object.freeze({
  golem:{name:'GRANITE COLOSSUS',windup:1.1,rest:4.1,kind:'stomp',radius:47,damage:19,hp:720}
 });
 export function huntEliteProfile(id){return HUNT_ELITES[id]||null;}
-export function huntEliteHp(def,wave,mini){if(!mini)return Math.round(def.hp*(def.id==='beholder'?1:(1+(wave-1)*.06+Math.max(0,wave-7)*.035)*(['zombie','bat'].includes(def.id)?1:1.05))); const elite=huntEliteProfile(def.id);return elite?Math.max(elite.hp,Math.round(def.hp*(1+(wave-1)*.06)*5)):Math.round(def.hp*5*(1+(wave-1)*.06));}
+export function huntEliteHp(def,wave,mini){const pressure=huntPressure(wave);if(!mini)return Math.round(def.hp*(def.id==='beholder'?1.42:(1+(wave-1)*.06+Math.max(0,wave-7)*.035)*(['zombie','bat'].includes(def.id)?1:1.05)*pressure.hp));const elite=huntEliteProfile(def.id),base=elite?Math.max(elite.hp,Math.round(def.hp*(1+(wave-1)*.06)*5)):Math.round(def.hp*5*(1+(wave-1)*.06));return Math.round(base*(1+(pressure.hp-1)*.62));}
 export function huntDeathDuration(id){return id==='ghost'?.94:['skeleton','skeleton_wizard','skeleton_archer'].includes(id)?.86:.42;}
 const TAU=Math.PI*2,px=Math.round;
 const rect=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(px(x),px(y),w,h);};

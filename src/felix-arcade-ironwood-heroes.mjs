@@ -99,9 +99,16 @@ function bodyArt(c,actor,pose,p){
  if(cast&&h.id==='barbarian'){nearHand=(heavy?[[-3,-22],[-3,-32],[6,-34],[13,-22],[11,-13],[6,-18]]:[[3,-21],[1,-27],[7,-28],[12,-19],[10,-14],[6,-18]])[phase];nearHand=[nearHand[0]+baseX,nearHand[1]+baseY];elbow=[baseX+([-3,-4,3,7,6,3][phase]),baseY+([-23,-26,-29,-22,-17,-21][phase])];farHand=heavy?[nearHand[0]-1,nearHand[1]+3]:[baseX-5,-19+baseY];farElbow=[baseX-5,-21+baseY];}
  if(cast&&archer){nearHand=[baseX+13,-23+baseY];farHand=[nearHand[0]-6-pull,nearHand[1]];elbow=[baseX+7,-24+baseY];farElbow=[baseX-5,-23+baseY+(pull>2?0:4)];}
  if(cast&&wizard){nearHand=[baseX+(heavy?[5,1,2,8,10,4]:[6,3,5,11,9,5])[phase],-20+baseY+(heavy?[0,-8,-14,-12,-4,0]:[0,-6,-7,-3,-1,0])[phase]];farHand=[baseX-6,-17+baseY];elbow=[baseX+3+Math.round((nearHand[0]-baseX)*.35),-24+baseY+Math.round((nearHand[1]+20-baseY)*.4)];farElbow=[baseX-5,-22+baseY];}
- // Far arm is never painted twice. Draw the complete non-reaching far arm behind the torso.
- const farReach=cast&&(archer||heavy&&h.id==='barbarian');
- if(!farReach){arm(c,farShoulder,farElbow,farHand,p,archer||wizard,true);hand(c,...farHand,p,true);}
+ // Barbarian/archer hold the weapon in their back arm. The same existing
+ // weapon-hand keyframes are retained, but the far shoulder, sleeve, grip
+ // and weapon now paint BEFORE the torso and head, never across the chest.
+ const weaponBehind=!wizard;
+ const swordOffsets=cast?(heavy?[[-17,-8],[-11,-20],[14,-19],[26,2],[22,13],[9,15]]:[[-13,-12],[-7,-20],[13,-15],[21,1],[13,14],[6,14]])[phase]:roll?[-12,4]:[7,13];
+ if(weaponBehind){
+  arm(c,farShoulder,elbow,nearHand,p,archer,true);
+  if(archer)bow(c,nearHand,pull,p,heavy);else sword(c,nearHand,[nearHand[0]+swordOffsets[0],nearHand[1]+swordOffsets[1]],p);
+  hand(c,...nearHand,p,true);
+ }else{arm(c,farShoulder,farElbow,farHand,p,true,true);hand(c,...farHand,p,true);}
  // Torso tailored to class: broad leather cuirass vs fitted tunic vs full robe.
  const broad=h.id==='barbarian'?8:6;
  shape(c,[[baseX-broad,-26+baseY],[baseX+5,-27+baseY],[baseX+broad,-22+baseY],[baseX+5,-13+baseY],[baseX-5,-13+baseY],[baseX-broad+1,-22+baseY]],ink);
@@ -134,16 +141,19 @@ function bodyArt(c,actor,pose,p){
   shape(c,[[hx-7,hy-4],[hx-3,hy-5],[hx-1,hy-12],[hx+1,hy-9],[hx+3,hy-4],[hx+7,hy-3],[hx+6,hy-2],[hx-6,hy-2]],p.cloth);
   line(c,hx-3,hy-5,hx+3,hy-4,p.accent,1);box(c,hx-1,hy-9,1,4,p.lightCloth);box(c,hx+1,hy-5,2,2,p.accent);
  }
- // Weapons are anchored to hands on EVERY frame and mirrored with the body.
- // Reaching far arm crosses the body once, beneath the weapon and near arm.
- if(farReach)arm(c,farShoulder,farElbow,farHand,p,archer,true);
- arm(c,nearShoulder,elbow,nearHand,p,archer||wizard);
- if(h.id==='barbarian'){
-  const offsets=cast?(heavy?[[-17,-8],[-11,-20],[14,-19],[26,2],[22,13],[9,15]]:[[-13,-12],[-7,-20],[13,-15],[21,1],[13,14],[6,14]])[phase]:roll?[-12,4]:[7,13],tip=[nearHand[0]+offsets[0],nearHand[1]+offsets[1]];
-  sword(c,nearHand,tip,p);if(heavy&&cast)hand(c,...farHand,p,true);hand(c,...nearHand,p);
- }else if(archer){
-  bow(c,nearHand,pull,p,heavy);if(cast&&pull>0)hand(c,...farHand,p,true);hand(c,...nearHand,p);
- }else{const tip=cast?(heavy?[[-1,-18],[-10,-15],[0,-22],[10,-20],[18,-8],[1,-18]]:[[2,-18],[0,-21],[4,-20],[20,-9],[14,-12],[4,-18]])[phase]:roll?[13,-9]:[0,-19];staff(c,nearHand,[nearHand[0]+tip[0],nearHand[1]+tip[1]],p,cast);hand(c,...nearHand,p);}
+ // The visible foreground hand is a separate anatomical limb from the
+ // rear weapon arm. For an archer it draws the string; a heavy barbarian
+ // attack supports the grip. Otherwise it swings freely in front of the body.
+ if(weaponBehind){
+  let frontHand=farHand,frontElbow=farElbow;
+  if(action==='idle'){frontHand=[baseX+1,-17+baseY];frontElbow=[baseX-1,-21+baseY];}
+  else if(action==='walk'){const s=Math.round(Math.sin(pose.step*Math.PI/4)*4);frontHand=[baseX+1-s,-17+baseY];frontElbow=[baseX-1-Math.round(s*.55),-21+baseY];}
+  else if(cast&&archer){frontElbow=[baseX-3-Math.round(pull*.18),-21+baseY+(pull>2?0:2)];}
+  else if(cast&&h.id==='barbarian'&&!heavy){frontHand=[baseX+[-3,-4,-3,0,1,0][phase],baseY+[-17,-18,-19,-17,-16,-17][phase]];frontElbow=[baseX-1,-22+baseY];}
+  else if(cast&&heavy){frontElbow=[baseX+[-3,-3,2,6,5,1][phase],baseY+[-23,-25,-26,-22,-18,-21][phase]];}
+  else if(roll||action==='jump'){frontHand=[baseX-3,-18+baseY];frontElbow=[baseX-1,-22+baseY];}
+  const shoulder=[baseX+1,-25+baseY];arm(c,shoulder,frontElbow,frontHand,p,archer,false);hand(c,...frontHand,p,false);
+ }else{arm(c,nearShoulder,elbow,nearHand,p,true);const tip=cast?(heavy?[[-1,-18],[-10,-15],[0,-22],[10,-20],[18,-8],[1,-18]]:[[2,-18],[0,-21],[4,-20],[20,-9],[14,-12],[4,-18]])[phase]:roll?[13,-9]:[0,-19];staff(c,nearHand,[nearHand[0]+tip[0],nearHand[1]+tip[1]],p,cast);hand(c,...nearHand,p);}
 }
 export function drawIronwoodHero(c,actor={},x=actor.x,y=actor.y,scale=1,flash=false){
  if(!c||!Number.isFinite(x)||!Number.isFinite(y))return false;

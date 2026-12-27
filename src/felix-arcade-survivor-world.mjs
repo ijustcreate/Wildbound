@@ -1,22 +1,34 @@
 // Native Alpine Spark spatial vocabulary. Coordinates are world feet anchors.
 // Terrain samples on a four-pixel grid, collision and wading use same sample.
-export const HUNT_WORLD_WIDTH=1120,HUNT_WORLD_HEIGHT=704;
+export const HUNT_WORLD_WIDTH=2240,HUNT_WORLD_HEIGHT=1408;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=(x,y,s=0)=>((Math.imul(x+357,0x45d9f3b)^Math.imul(y+83,0x119de1f3)^Math.imul(s+31,0x27d4eb2d))>>>0);
 export function huntClimate(x,y){
- const edge=790+42*Math.sin(y*.019)+29*Math.sin(y*.043);
- if(x<edge)return 'forest';
- const line=349+34*Math.sin(x*.016)+19*Math.cos(x*.038);
- return y<line?'snow':'desert';
+ const edge=1120+52*Math.sin(y*.009)+31*Math.sin(y*.021);
+ const line=704+40*Math.sin(x*.008)+24*Math.cos(x*.019);
+ return x<edge?(y<line?'forest':'marsh'):(y<line?'snow':'desert');
+}
+const neighboringClimate=(a,b)=>huntClimate(a+22*Math.sin(b*.048)+13*Math.cos(a*.081),b+23*Math.cos(a*.037)+13*Math.sin(b*.069));
+export function huntGroundFlowerAllowed(x,y){
+ // Use the same 4px ground color sample and snowy seam rule as the terrain.
+ const a=Math.floor(x/4)*4+2,b=Math.floor(y/4)*4+2;
+ return huntWater(a,b)==='land'&&huntClimate(a,b)!=='snow'&&neighboringClimate(a,b)!=='snow';
+}
+export function huntDecorTile(x,y,k,variant,regionId){
+ const climate=huntClimate(x,y);
+ if(k===7&&climate==='snow')return 'ice_crystal';
+ if(regionId==='frost')return k===6?'snow_pine':k===7?'fern':'moss_stones';
+ if(regionId==='marsh')return k===6?'tree':k===7?'fern':'bush';
+ return k===5?'gravestone':k===6?(variant%2===0?'pine':'tree'):(variant%2===0?'fern':'bush');
 }
 export function huntWater(x,y){
  x=Math.floor(x/4)*4+2;y=Math.floor(y/4)*4+2;
  // Irregular continuous crescent lake. Grass fingers and a sand/pebble bank
  // precede translucent shallows; deepest region is narrow enough to cross.
- const q=Math.hypot((x-280)/104,(y-463)/67)+.07*Math.sin(x*.13)+.065*Math.cos(y*.11);
+ const q=Math.hypot((x-560)/208,(y-926)/134)+.07*Math.sin(x*.13)+.065*Math.cos(y*.11);
  return q<.60?'deep':q<1?'shallow':q<1.14?'shore':'land';
 }
-export function huntBuildings(layout){
+export function huntLegacyBuildings(layout){
  const shift=(layout.id%7-3)*3;
  return [
   {id:'woods-lodge',x:420+shift,y:180,w:48,h:35,style:'forest'},
@@ -26,50 +38,37 @@ export function huntBuildings(layout){
   {id:'sand-outpost',x:995+shift,y:455,w:52,h:36,style:'desert'},
  ];
 }
+export function huntBuildings(layout){return huntLegacyBuildings(layout).map(b=>({...b,x:2*b.x+b.w/2,y:2*b.y+b.h/2,style:b.id==='woods-mill'?'marsh':b.id==='woods-cabin'?'desert':b.style}));}
 export const huntInside=(b,x,y)=>x>b.x+3&&x<b.x+b.w-3&&y>b.y+3&&y<b.y+b.h-2;
-export function huntSolid(buildings,x,y,r=2){
- for(const b of buildings){
-  if(x<b.x-r||x>b.x+b.w+r||y<b.y-r||y>b.y+b.h+r)continue;
-  const center=b.x+b.w/2,door=Math.abs(x-center)<=7-r;
-  if(y<=b.y+3+r||x<=b.x+3+r||x>=b.x+b.w-3-r||y>=b.y+b.h-3-r&&!door)return true;
- }
- return false;
-}
-export function huntDoorRoute(buildings,e,p){
- // When an actor/player is inside, pursue through its actual threshold.
- for(const b of buildings){
-  const a=huntInside(b,e.x,e.y),t=huntInside(b,p.x,p.y);
-  if(a===t)continue;
-  const doorX=b.x+b.w/2,doorY=b.y+b.h;
-  if(a){return {x:doorX,y:Math.abs(e.x-doorX)>3?doorY-9:doorY+8};}
-  if(t){
-   if(e.y>=doorY+3)return {x:doorX,y:Math.abs(e.x-doorX)>3?doorY+8:doorY-8};
-   const side=e.x<doorX?b.x-8:b.x+b.w+8;
-   return {x:side,y:doorY+9};
-  }
- }
- return null;
-}
-export const HUNT_LOCAL_POOLS=Object.freeze({forest:[0,2,5,6,7,10],snow:[0,3,4,6,7,11],desert:[0,1,3,8,9,11],shallow:[0,2,4],deep:[0,2,4]});
+export {huntWallSolid as huntSolid,huntBuildingRoute as huntDoorRoute} from './felix-arcade-survivor-building-collision.mjs';
+export const HUNT_LOCAL_POOLS=Object.freeze({forest:[0,2,5,6,7,10],marsh:[0,1,2,4,5,10],snow:[0,3,4,6,7,11],desert:[0,1,3,8,9,11],shallow:[0,2,4],deep:[0,2,4]});
 export function huntLocalTypes(x,y,wave,max=11){
  const water=huntWater(x,y),pool=HUNT_LOCAL_POOLS[water]||HUNT_LOCAL_POOLS[huntClimate(x,y)];
  return pool.filter(i=>i<=Math.min(max,wave-1));
 }
 const ramp={
  forest:['#344d38','#3a563d','#405c40','#2b4534'],
+ marsh:['#37564e','#3e6052','#4c6a55','#2c4844'],
  desert:['#8d784f','#988458','#a59265','#7e6b4c'],
  snow:['#8299a4','#94aab0','#a0b4b8','#718b99'],
 };
-const road={forest:'#766e50',desert:'#a0936b',snow:'#9a9ca0'};
+const road={forest:'#817352',marsh:'#80745a',desert:'#b4a079',snow:'#a9afb0'};
+const mixColor=(a,b,t)=>{const p=parseInt(a.slice(1),16),q=parseInt(b.slice(1),16),mix=k=>Math.round(((p>>k)&255)*(1-t)+((q>>k)&255)*t);return '#'+((1<<24)+(mix(16)<<16)+(mix(8)<<8)+mix(0)).toString(16).slice(1);};
+const roadShade={forest:'#73694d',marsh:'#6e6953',desert:'#a99771',snow:'#969fa3'};
 export function paintHuntGround(c,x,y,xx,yy,pathAt,seed){
  for(let j=0;j<16;j+=4)for(let i=0;i<16;i+=4){
   const a=x+i+2,b=y+j+2,h=hash(a>>2,b>>2,seed),cl=huntClimate(a,b),w=huntWater(a,b),path=pathAt(a,b);
   // Broad patches come from a smooth field; no random plaid/checkerboard.
   const field=Math.sin(a*.032)+Math.cos(b*.043)+.65*Math.sin((a+b)*.024);
-  let color=ramp[cl][field<-.75?3:field<.0?0:field<1.1?1:2];
+  const tone=field<-.75?3:field<0?0:field<1.1?1:2;
+  let color=ramp[cl][tone];
+  // Irregular mixed soil/snow/grass clusters at biome margins, rather than
+  // exposing a perfectly sharp climate-classification seam in the artwork.
+  const neighbor=neighboringClimate(a,b);
+  if(neighbor!==cl)color=mixColor(color,ramp[neighbor][tone],.35+(h%4)*.1);
   const ground=color;
-  if(path)color=road[cl];
-  if(w==='shore')color=h%2?'#878063':'#a08d68';
+  if(path)color=field<-.55?roadShade[cl]:road[cl];
+  if(w==='shore'){const bank=Math.sin(a*.07+b*.039)+.65*Math.cos(b*.093-a*.029)+.35*Math.sin(a*.17+b*.11);color=bank<-.55?'#837c61':bank<.45?'#928669':'#a19372';}
   if(w==='shallow')color=field<0?'#467c7b':'#518984';
   if(w==='deep')color=field<0?'#31566a':'#355e70';
   c.fillStyle=color;c.fillRect(xx+i,yy+j,4,4);
@@ -78,22 +77,25 @@ export function paintHuntGround(c,x,y,xx,yy,pathAt,seed){
     const u=x+i+px,v=y+j+py,inside=pathAt(u,v);
     const edge=inside&&(!pathAt(u-2,v)||!pathAt(u+2,v)||!pathAt(u,v-2)||!pathAt(u,v+2));
     const organic=edge&&hash(u,v,seed)%5===0;
-    c.fillStyle=inside&&!organic?road[cl]:ground;c.fillRect(xx+i+px,yy+j+py,1,1);
+    c.fillStyle=inside&&!organic?(field<-.55?roadShade[cl]:road[cl]):ground;c.fillRect(xx+i+px,yy+j+py,1,1);
    }
   }
   if(w==='deep'||w==='shallow'){
    if(h%21===0){c.fillStyle=w==='deep'?'#4d8290':'#96b9a1';c.fillRect(xx+i,yy+j+2,4,1);}
+  }else if(w==='shore'){
+   if(h%19===0){c.fillStyle=field<0?'#b1a07e':'#716e55';c.fillRect(xx+i+1,yy+j+2,2,1);}
   }else if(path){
    if(h%12===0){c.fillStyle=cl==='snow'?'#c0b6a3':'#a29770';c.fillRect(xx+i+1,yy+j+1,2,1);}
   }else if(h%7===0){
-   c.fillStyle=cl==='forest'?'#526c45':cl==='snow'?'#b9c8c7':'#c1a778';
-   c.fillRect(xx+i+1,yy+j,2,1);if(cl==='forest')c.fillRect(xx+i+2,yy+j+1,1,2);
+   c.fillStyle=cl==='forest'?'#526c45':cl==='marsh'?'#668269':cl==='snow'?'#b9c8c7':'#c1a778';
+   c.fillRect(xx+i+1,yy+j,2,1);if(cl==='forest'||cl==='marsh')c.fillRect(xx+i+2,yy+j+1,1,2);
   }
  }
 }
 function fill(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);}
 const materials={
  forest:{wall:'#786145',shade:'#51473a',trim:'#b39365',roof:'#304c46',roofLight:'#506a59',roofDark:'#253a36',floor:'#8c7953'},
+ marsh:{wall:'#7a7160',shade:'#514f43',trim:'#b6a47b',roof:'#3b5b54',roofLight:'#597468',roofDark:'#253e3c',floor:'#887e5c'},
  snow:{wall:'#756950',shade:'#514d46',trim:'#ad9976',roof:'#778c99',roofLight:'#bac9cc',roofDark:'#516875',floor:'#8d795d'},
  desert:{wall:'#a18a5d',shade:'#7a6247',trim:'#cbb17a',roof:'#875848',roofLight:'#b37b57',roofDark:'#5e473c',floor:'#b49a70'},
 };

@@ -12,13 +12,13 @@ const capture=async label=>{const data=await run("reader.element.querySelector('
 const checks=[];
 try{
 await w.loadFile(fixture);
-await run(`(async()=>{const {createPortableLibraryReader}=await import(${JSON.stringify(mod)});window.reader=createPortableLibraryReader({container:document.querySelector('#host')});if(!await reader.open('dracula',{page:23}))throw Error('initial open failed');})()`);
+await run(`(async()=>{const {createPortableLibraryReader,loadPortableLibraryBook}=await import(${JSON.stringify(mod)});window.loadEdition=loadPortableLibraryBook;window.reader=createPortableLibraryReader({container:document.querySelector('#host')});if(!await reader.open('dracula',{page:23}))throw Error('initial open failed');})()`);
 for(const [book,page,label] of [['dracula',0,'front'],['dracula',23,'early'],['dracula',254,'middle'],['dracula',508,'end'],['frankenstein',132,'green-middle'],['secret-garden',23,'garden-early']]){
- await run(`(async()=>{if(!await reader.open('${book}',{page:${page}}))throw Error('open failed');if(reader.page!==${page})throw Error('page changed');})()`);
+ await run(`(async()=>{if(!await reader.open('${book}',{page:${page}}))throw Error('open failed');window.edition=await loadEdition('${book}');const expected=edition.firstSourcePage?.[${page}]??${page};if(reader.page!==expected||reader.physicalState.page!==expected)throw Error('source/leaf page changed');})()`);
  // Check actual rendered pixels at the lower leather joint. The leather
  // cap may deform with the spread but must not expose a transparent gap.
  await wait(120);
- const solid=await run(`(()=>{const c=reader.element.querySelector('canvas'),ctx=c.getContext('2d'),state=reader.physicalState,frac=state.spread/(Math.ceil(reader.book.pageCount/2)),rise=Math.sin(Math.PI*frac)*17,y=Math.round((134+520/565*490-rise+2)*c.height/680);let opaque=0,total=0;for(let dx=-15;dx<=15;dx+=3){const x=Math.round((500+dx)*c.width/1000),a=ctx.getImageData(x,y,1,1).data[3];if(a>220)opaque++;total++;}return{opaque,total};})()`);
+ const solid=await run(`(()=>{const c=reader.element.querySelector('canvas'),ctx=c.getContext('2d'),state=reader.physicalState,frac=state.spread/(Math.ceil(edition.pages.length/2)),rise=Math.sin(Math.PI*frac)*17,y=Math.round((134+520/565*490-rise+2)*c.height/680);let opaque=0,total=0;for(let dx=-15;dx<=15;dx+=3){const x=Math.round((500+dx)*c.width/1000),a=ctx.getImageData(x,y,1,1).data[3];if(a>220)opaque++;total++;}return{opaque,total};})()`);
  if(solid.opaque!==solid.total)throw Error('Discontinuous binding '+label+' '+JSON.stringify(solid));
  await capture(label);
  checks.push({book,page,label,state:await run('reader.physicalState')});

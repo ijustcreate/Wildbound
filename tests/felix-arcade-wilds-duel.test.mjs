@@ -28,11 +28,11 @@ test('controller two can take actual rounds and win with player one idle',()=>{
  assert.equal(g.getState().winner,1);assert.equal(g.getState().mode,'lost');assert.deepEqual(g.getState().wins,[0,2]);assert.equal(rounds.size,2);assert.ok(hit);
 });
 test('single-player CPU match is winnable with normal guard and directional attacks',()=>{
- let result=[];const g=createWildsDuelGame({onHighScore:s=>result.push(s)});g.start();let last={},guard=false,projectile=false;
+ let result=[];const g=createWildsDuelGame({onHighScore:s=>result.push(s)});g.start();let last={},guard=false,cpuGuard=false,cpuSpecial=false,retreat=false;
  for(let i=0;i<60*200&&g.getState().mode==='playing';i++){
-  const s=g.inspect();guard ||= s.fighters[0].guard;projectile ||= !!s.shots.length;g.update(1/60,pilot(s,0,last));
+  const s=g.inspect();guard ||= s.fighters[0].guard;cpuGuard ||= s.fighters[1].guard;cpuSpecial ||= s.fighters[1].attack?.kind==='special';retreat ||= ['retreat','reset-spacing'].includes(s.aiPlan);g.update(1/60,pilot(s,0,last));
  }
- assert.equal(g.getState().mode,'won');assert.equal(g.getState().wins[0],2);assert.ok(g.getState().wins[1]<2);assert.ok(guard&&projectile);assert.ok(g.getState().score>=4000);assert.equal(result.length,1);
+ assert.equal(g.getState().mode,'won');assert.equal(g.getState().wins[0],2);assert.ok(g.getState().wins[1]<2);assert.ok(guard&&cpuGuard&&cpuSpecial&&retreat);assert.ok(g.getState().score>=4000);assert.equal(result.length,1);
  let score=g.getState().highScore;g.restart();assert.equal(g.getState().highScore,score);assert.deepEqual(g.getState().wins,[0,0]);
 });
 test('pause/rematch/dispose and seeded replay',()=>{

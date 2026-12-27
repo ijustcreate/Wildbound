@@ -45,8 +45,8 @@ function drawFar(c,st){
  for(let i=0;i<12;i++){const x=hash(i,1,st)*S,y=18+hash(i,9,st)*42;rect(c,x,y,24+hash(i,3,st)*60,2,sky[(i%2)+1]);}
  ridge(c,111,p.far,st+40,42,48);ridge(c,116,p.mid,st+84,26,64);
 }
-function pine(c,x,y,h,base,face,lite){
- const s=h/80,bend=(hash(x,y,7)-.5)*7*s;
+function pine(c,x,y,h,base,face,lite,seedX=x){
+ const s=h/80,bend=(hash(seedX,y,7)-.5)*7*s;
  const P=(xx,yy)=>[x+xx*s+bend*(1-yy/80),y-h+yy*s];
  // One continuous silhouette, irregular branch tips, a visible trunk.
  // No separately overlaid complete triangles.
@@ -58,15 +58,15 @@ function pine(c,x,y,h,base,face,lite){
  const shade=[[0,5],[-3,16],[-7,24],[-5,25],[-11,34],[-9,35],[-16,43],[-13,45],[-21,53],[-16,54],[-23,64],[-14,61],[-9,64],[-3,58],[-1,45],[1,33],[1,21]];
  poly(c,shade.map(([a,b])=>P(a,b)),face);
  for(const [cy,rx] of [[20,6],[30,10],[41,14],[52,19],[63,22]]){
-  const off=(hash(x,cy,5)-.5)*3;
+  const off=(hash(seedX,cy,5)-.5)*3;
   const cluster=[[-rx+2,cy+2],[-rx*.5,cy-3],[-rx*.30,cy-1],[-rx*.11,cy-4],[1,cy],[-rx*.08,cy+2],[-rx*.48,cy+2]];
   poly(c,cluster.map(([a,b])=>P(a,b+off)),face);
   const a=P(-rx*.65,cy-1+off);rect(c,a[0],a[1],Math.max(2,3*s),Math.max(1,s),lite);
   const q=P(rx*.36,cy+2);rect(c,q[0],q[1],Math.max(2,rx*.27*s),Math.max(1,s),face);
  }
 }
-function broadleaf(c,x,y,h,base,face,lite){
- const s=h/80,P=(xx,yy)=>[x+xx*s,y+yy*s],j=(hash(x,y,17)-.5)*5;
+function broadleaf(c,x,y,h,base,face,lite,seedX=x){
+ const s=h/80,P=(xx,yy)=>[x+xx*s,y+yy*s],j=(hash(seedX,y,17)-.5)*5;
  // Root flare and a forked trunk. The canopy is one irregular crown instead
  // of seven repeated circular silhouettes stretching across a straight bar.
  poly(c,[[-13,0],[-8,-10],[-8,-42],[-18,-58],[-15,-65],[-4,-52],[5,-66],[12,-63],[7,-42],[9,-13],[15,0]].map(([a,b])=>P(a,b)),base);
@@ -77,7 +77,7 @@ function broadleaf(c,x,y,h,base,face,lite){
  const plane=[[-30,-62],[-26,-70],[-19,-76],[-13,-74],[-6,-82],[4,-84],[12,-80],[18,-81],[28,-73],[33,-72],[37,-66],[33,-61],[24,-58],[19,-61],[10,-56],[4,-60],[-4,-56],[-11,-61],[-17,-57],[-25,-58]];
  poly(c,plane.map(([a,b])=>P(a,b+j)),face);
  for(const [dx,dy,rx] of [[-21,-72,8],[-7,-79,8],[8,-78,9],[22,-70,9],[-18,-61,7],[2,-67,9],[19,-57,6]]){
-  const q=hash(x+dx,dy,15)>.5?1:-1;
+  const q=hash(seedX+dx,dy,15)>.5?1:-1;
   poly(c,[[dx-rx,dy+3],[dx-rx+2,dy-2],[dx-2,dy-5],[dx+rx*.45,dy-4],[dx+rx,dy],[dx+rx*.5,dy+4],[dx-2,dy+5]].map(([a,b])=>P(a,b+j)),face);
   const a=P(dx-rx*.6,dy-2+j);rect(c,a[0],a[1],Math.max(2,rx*.7*s),Math.max(1,2*s),lite);const b=P(dx+q*2,dy+1+j);rect(c,b[0],b[1],Math.max(1,3*s),Math.max(1,s),lite);
  }
@@ -192,22 +192,22 @@ export function ironwoodGateCue({stage=0,arena=448,stageCount=4,gateOpen=false,p
  const behind=live.filter(e=>e.x<=playerX+1).length;
  return {kind:'blocked',direction:behind>0?-1:1,count:live.length};
 }
-function pneVariant(ctx,x,p,v){pine(ctx,x-24,116,80+v*4,p.dark,p.leaf,p.lite);pine(ctx,x+20,116,98,p.dark,p.mid,p.lite);}
+function pneVariant(ctx,x,p,v,seedX){pine(ctx,x-24,116,80+v*4,p.dark,p.leaf,p.lite,seedX-24);pine(ctx,x+20,116,98,p.dark,p.mid,p.lite,seedX+20);}
 export function drawIronwoodStageBackdrop(ctx,cam,stage,{arena=A,stageCount=4,biome=stage,variant=0,gateOpen=false,tiles=null,drawTile=null,text=null}={}){
- const n=mod(Number.isFinite(biome)?Math.floor(biome):0,4),camera=Number(cam)||0,p=pal[n],local=camera-stage*arena;ctx.save();ctx.imageSmoothingEnabled=false;
+ const n=mod(Number.isFinite(biome)?Math.floor(biome):0,4),camera=r(Number(cam)||0),p=pal[n],local=camera-stage*arena;ctx.save();ctx.imageSmoothingEnabled=false;
  const cv=layers(ctx,n);
  if(cv){tileStrip(ctx,cv[0],local*.12+variant*81);tileStrip(ctx,cv[1],local*.32+variant*109);tileStrip(ctx,cv[2],local*.62+variant*159);tileStrip(ctx,cv[3],camera+variant*67);}
  // Each path retains its biome but features a different near-world landmark
  // and light shift, outside the combat belt.
- if(variant){const anchor=stage*arena+265-camera;if(anchor>-90&&anchor<W+90){
-   if(n===0){if(variant%2)pneVariant(ctx,anchor,p,variant);else broadleaf(ctx,anchor,116,104,p.dark,p.leaf,p.lite);}
+ if(!cv){ // Headless fallback, not a second static layer over the cached parallax.
+  drawFar(ctx,n);drawMid(ctx,n);drawNear(ctx,n);drawGround(ctx,n);
+ }
+ if(variant){const seedX=stage*arena+265,anchor=seedX-camera;if(anchor>-90&&anchor<W+90){
+   if(n===0){if(variant%2)pneVariant(ctx,anchor,p,variant,seedX);else broadleaf(ctx,anchor,116,104,p.dark,p.leaf,p.lite,seedX);}
    else if(n===1)oldArch(ctx,anchor-50,114,100,74+variant%3*7,p,{cracked:true});
    else if(n===2)rootTree(ctx,anchor,116,107+variant%2*8,p);
    else battlement(ctx,anchor-25,116,50,78+variant%3*8,p,true);
   }ctx.globalAlpha=.12;rect(ctx,0,0,W,118,variant%2?'#dbb574':'#435573');ctx.globalAlpha=1;}
- else { // Headless/testing contexts can draw a bounded, non-cached native scene.
-  drawFar(ctx,n);drawMid(ctx,n);drawNear(ctx,n);drawGround(ctx,n);
- }
  // The encounter boundary keeps precisely the prior collision coordinate.
  const gateX=(stage+1)*arena-17-camera;
  if(stage<stageCount-1&&gateX>-25&&gateX<W+30){
@@ -217,11 +217,12 @@ export function drawIronwoodStageBackdrop(ctx,cam,stage,{arena=A,stageCount=4,bi
    // A real timber wayfinding sign at the collision opening, visible before
    // the player crosses the threshold. No change to world or gate position.
    rect(ctx,gateX-9,111,17,5,'#6ebd99');
-   const sx=gateX-81,sy=94;rect(ctx,sx+10,sy+18,5,23,'#493c36');rect(ctx,sx+11,sy+18,2,22,'#b08a5d');
-   rect(ctx,sx,sy,77,21,'#2d3030');rect(ctx,sx+1,sy+1,75,19,'#9a754b');rect(ctx,sx+3,sy+3,71,15,'#4a3c36');
-   rect(ctx,sx+3,sy+3,71,1,'#d8b983');rect(ctx,sx+5,sy+5,1,1,'#cfb47e');rect(ctx,sx+70,sy+15,1,1,'#cfb47e');
-   text?.(ctx,'NEXT LEVEL',sx+37,sy+6,'#f7e1a6',1,'center');
-   rect(ctx,gateX-12,sy+21,11,3,'#d2e6b0');rect(ctx,gateX-4,sy+19,3,7,'#d2e6b0');rect(ctx,gateX-1,sy+21,2,3,'#d2e6b0');
+   const sx=gateX-100,sy=94;
+   for(const xx of [sx+7,sx+82]){rect(ctx,xx,sy+18,5,23,'#493c36');rect(ctx,xx+1,sy+18,2,22,'#b08a5d');rect(ctx,xx-2,sy+40,9,2,'#59483e');}
+   rect(ctx,sx,sy,94,21,'#2d3030');rect(ctx,sx+1,sy+1,92,19,'#9a754b');rect(ctx,sx+3,sy+3,88,15,'#4a3c36');
+   rect(ctx,sx+3,sy+3,88,1,'#d8b983');for(const xx of [sx+5,sx+87])for(const yy of [sy+5,sy+15])rect(ctx,xx,yy,1,1,'#cfb47e');
+   text?.(ctx,'NEXT LEVEL',sx+36,sy+6,'#f7e1a6',1,'center');
+   const ax=sx+76,ay=sy+10;rect(ctx,ax-6,ay-1,10,3,'#d2e6b0');rect(ctx,ax+1,ay-4,3,9,'#d2e6b0');rect(ctx,ax+4,ay-2,2,5,'#d2e6b0');
   }
  }
  for(const offset of [76,330]){const lamp=stage*arena+offset-camera;if(lamp>=-45&&lamp<W+45)drawIronwoodLamp(ctx,lamp,127);}
@@ -257,10 +258,8 @@ export function drawIronwoodTitle(ctx,cover,{time=0,highScore=0,text=null}={}){
  // visible behind the letterforms and the bottom call-to-action.
  logo(ctx,'IRONWOOD',9,4);logo(ctx,'SIEGE',42,3);
  rect(ctx,100,67,184,10,'#24212c');rect(ctx,145,65,94,1,'#d8ae73');text?.(ctx,'THE KING HAS SEALED THE WILDS',192,69,'#f1d9a3',1,'center');
- rect(ctx,108,184,168,30,'#161b23');rect(ctx,110,185,164,27,'#ab774b');rect(ctx,112,187,160,23,'#252737');
- const pulse=Math.sin(time*3.5)>.12?'#fff1bc':'#edca83';
- text?.(ctx,'PRESS START',192,188,pulse,2,'center');
- text?.(ctx,'A / ENTER',192,203,'#dbcfb5',1,'center');
+ // The host overlays the actual engraved New Game / Continue / Code choices.
+ // Do not paint a second inaccessible PRESS START behind them.
  if(highScore>0){rect(ctx,4,202,82,11,'#211e29');text?.(ctx,'BEST '+String(Math.floor(highScore)).padStart(6,'0'),7,204,'#edd09e',1,'left');}
  ctx.restore();return true;
 }

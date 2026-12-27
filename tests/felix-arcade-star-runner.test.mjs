@@ -18,14 +18,14 @@ function makePilot(){ let prev=new Map(); return function input(s){
  // Evaluate nearby future landing lanes of hostile projectiles; choose
  // nearest safe lane to the firing aim. Keep a predictable movement policy.
  const unsafe=[];for(const b of s.hostiles){if(b.vy<=0)continue;const t=(py-b.y)/b.vy;if(t>=-.04&&t<.53){unsafe.push({x:b.x+b.vx*t,t});}}
- for(const e of s.enemies){if(e.phase==='dive'&&e.y>py-36)unsafe.push({x:e.x,t:.15})}
+ for(const e of s.enemies){if(e.phase==='dive'&&e.y>py-36)unsafe.push({x:e.x,t:.15});if(e.phase==='beam'||e.phase==='beam-approach')for(let dx=-36;dx<=36;dx+=8)unsafe.push({x:e.x+dx,t:.03})}
  const danger=(v)=>unsafe.reduce((p,b)=>p+(Math.max(0,15-Math.abs(b.x-v))**2)*(1-b.t),0);
  if(unsafe.length){
    let opt=aim,cost=Infinity;for(let u=13;u<=371;u+=5){let d=Math.abs(u-x),val=2.8*d+.6*Math.abs(u-aim)+6*danger(u);if(val<cost){cost=val;opt=u}}
    if(danger(x)>1||unsafe.some(b=>Math.abs(b.x-aim)<15&&b.t<.45))aim=opt;
  }
  const diff=aim-x;
- return {x:Math.abs(diff)<1.2?0:Math.max(-1,Math.min(1,diff/5)),fire:true}
+ return {x:Math.abs(diff)<1.2?0:Math.max(-1,Math.min(1,diff/5)),fire:true,secondary:s.state.pulseReady&&unsafe.some(b=>b.t<.18&&Math.abs(b.x-x)<15)}
 }
 
 };
@@ -55,19 +55,19 @@ test('idle player loses all lives naturally, no score hallucination',()=>{
  assert.equal(g.getState().mode,'lost');assert.equal(g.getState().lives,0);
  assert.equal(g.getState().shots,0);assert.equal(g.getState().accuracy,0);assert.equal(g.getState().score,0);
 });
-test('observation-only pilot traverses six sectors, bonus and boss, then wins normally',()=>{
+test('observation-only pilot traverses all sixty stages across ten sectors, bonus and boss, then wins normally',()=>{
  let achievements=[];const g=createStarRunnerGame({onHighScore:s=>achievements.push(s)});
  g.start();const pilot=makePilot(),stages=new Set(),phases=new Set();
  let bonus=false,boss=false,hostile=false;
- for(let i=0;i<30*300&&g.getState().mode==='playing';i++){
+ for(let i=0;i<30*3000&&g.getState().mode==='playing';i++){
   const s=g.inspect();stages.add(s.state.stage);s.enemies.forEach(e=>phases.add(e.phase));
   bonus ||= s.state.bonus;boss ||= (s.state.bossHp>0);hostile ||= s.counts.hostiles>0;
   assert.ok(s.counts.bolts<=5&&s.counts.hostiles<=46&&s.counts.effects<=96);
   g.update(1/30,pilot(s));
  }
  const result=g.getState();
- assert.equal(result.mode,'won');assert.equal(result.stage,STAR_RUNNER_STAGES);
- assert.deepEqual([...stages],[1,2,3,4,5,6]);assert.ok(bonus&&boss&&hostile);
+ assert.equal(result.mode,'won',JSON.stringify(result));assert.equal(result.stage,STAR_RUNNER_STAGES);
+ assert.deepEqual([...stages],Array.from({length:60},(_,i)=>i+1));assert.ok(bonus&&boss&&hostile);
  for(const p of ['entry','formation','warning','dive','return','bonus'])assert.ok(phases.has(p),p);
  assert.ok(result.kills>=150&&result.score>50000&&result.hits>0&&result.shots>result.hits);
  assert.equal(result.highScore,result.score);assert.equal(result.remaining,0);assert.ok(result.lives>0);
@@ -134,3 +134,18 @@ test('challenging stage emits five groups of eight nonattacking distinct routes'
  assert.equal(g.getState().lives,lives);assert.equal(g.getState().stage,5);
 });
 
+
+
+test('arrivals brake to a stable stationary slot with no formation sway',()=>{
+ const g=createStarRunnerGame();g.start();const d=g.exportSave();d.p.inv=999;d.diveClock=d.shotClock=999;assert(g.importSave(d));
+ let before=null,first=null,settled=null,maxJump=0,landing=[];
+ for(let i=0;i<520;i++){g.update(1/60,{});const e=g.inspect().enemies[0];if(before&&e.x>=0&&e.x<=384&&before.x>=0&&before.x<=384&&e.y>=21&&before.y>=21){const speed=Math.hypot(e.x-before.x,e.y-before.y);maxJump=Math.max(maxJump,speed);if(e.phase==='entry')landing.push(speed);}
+  if(e.phase==='formation'){if(!first){first={x:e.x,y:e.y};settled=i;}assert.equal(e.x,first.x);assert.equal(e.y,first.y);}before=e;}
+ assert(settled>120&&settled<220);assert(maxJump<9);assert(landing.at(-1)<landing[Math.floor(landing.length/2)]);
+});
+test('normal and boss ships emit bounded persistent explosion glyphs, survive save and fade',()=>{
+ for(const id of ['moth','crown']){const g=createStarRunnerGame();g.start();const d=g.exportSave();const e=d.enemies.find(e=>e.id==='moth');Object.assign(e,{id,phase:'formation',row:id==='crown'?-1:1,col:id==='crown'?4:3,hp:1,maxHp:1,x:id==='crown'?192:179,y:id==='crown'?42:83,age:0,cast:999});d.enemies=[e];d.phase='fleet';d.p.inv=999;d.diveClock=d.shotClock=999;d.bolts=[{x:e.x,y:e.y+3,vx:0,vy:-252}];assert(g.importSave(d));update(g,1);const saved=g.exportSave(),boom=saved.fx.find(f=>f.explosion);assert(boom);assert.equal(boom.boss,id==='crown');assert.equal(g.getState().remaining,0);assert(saved.fx.length<=96);const next=createStarRunnerGame();assert(next.importSave(saved));update(next,50);assert(!next.exportSave().fx.some(f=>f.explosion));}
+});
+test('late-sector checkpoints advance continuously, exactly six stages per sector, legacy checkpoints still load',()=>{
+ const g=createStarRunnerGame();g.start();const d=g.exportSave();d.stage=48;d.phase='clear';d.phaseTimer=.001;assert(g.importSave(d));update(g,1);const s=g.getState();assert.equal(s.stage,49);assert.equal(s.sector,9);assert.equal(s.sectorStage,1);assert.equal(s.sectorName,'PALE HORIZON');const restored=createStarRunnerGame();assert(restored.importSave(g.exportSave()));assert.deepEqual(restored.inspect().enemies,g.inspect().enemies);
+});

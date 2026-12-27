@@ -28,7 +28,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 export const STAR_RUNNER_WIDTH=384, STAR_RUNNER_HEIGHT=216;
-export const STAR_RUNNER_STAGES=6;
+export const STAR_RUNNER_SECTORS=10, STAR_RUNNER_STAGES_PER_SECTOR=6, STAR_RUNNER_STAGES=STAR_RUNNER_SECTORS*STAR_RUNNER_STAGES_PER_SECTOR;
+const waveOf=n=>(n-1)%6+1,sectorOf=n=>Math.floor((n-1)/6)+1;
 const W=STAR_RUNNER_WIDTH,H=STAR_RUNNER_HEIGHT,TOP=21,SHIP_Y=188,LEFT=13,RIGHT=W-13,DT=1/60;
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,px=Math.round;
 const smooth=t=>t*t*(3-2*t);
@@ -110,7 +111,7 @@ function quantizeHeading(radians) {
 
 
 function rng(seed){let n=(Number(seed)||0x7a11b3a9)>>>0;const next=()=>{n=(n+0x6d2b79f5)>>>0;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};next.state=()=>n;next.restore=v=>{n=v>>>0;};return next}
-const STAGES=Object.freeze([
+const BASE_STAGES=Object.freeze([
  {name:'MOTH WING',rows:3,cols:8,speed:1,dive:3.25,shot:2.25,bonus:false},
  {name:'HORNET GUARD',rows:3,cols:10,speed:1.16,dive:2.7,shot:1.88,bonus:false},
  {name:'CRYSTAL SWARM',rows:4,cols:9,speed:1.3,dive:2.35,shot:1.62,bonus:false},
@@ -118,7 +119,7 @@ const STAGES=Object.freeze([
  {name:'STAR SENTINELS',rows:4,cols:10,speed:1.53,dive:1.65,shot:1.25,bonus:false},
  {name:'CROWN FLEET',rows:3,cols:8,speed:1.62,dive:1.4,shot:1.1,bonus:false},
 ].map(Object.freeze));
-const SECTORS=Object.freeze([
+const FIRST_SECTOR_STAGES=Object.freeze([
  {title:'VERDANT FRONTIER',hint:'WING FORMATION',base:'#0b1526',cloud:['#14273a','#1a3847','#2c4957'],planet:['#172c3e','#254859','#46706d'],x:319,y:120,r:31,ring:false},
  {title:'AMBER DUST',hint:'STAGGERED DIVE SQUADS',base:'#1e152b',cloud:['#2c2135','#413047','#58404c'],planet:['#40263f','#694152','#925c5c'],x:69,y:128,r:39,ring:true},
  {title:'LAPIS NEBULA',hint:'ARMORED SHIPS',base:'#11152e',cloud:['#1d2947','#303962','#485481'],planet:['#29264a','#494568','#70618c'],x:328,y:118,r:40,ring:false},
@@ -126,6 +127,32 @@ const SECTORS=Object.freeze([
  {title:'CRIMSON RIFT',hint:'TWIN-ATTACK FORMATIONS',base:'#241426',cloud:['#362337','#51333f','#663f4a'],planet:['#392631','#6d3b46','#905453'],x:324,y:133,r:45,ring:false},
  {title:'CROWN SYSTEM',hint:'COMMANDER INBOUND',base:'#171429',cloud:['#25293e','#423c52','#645065'],planet:['#2c2c42','#554a5a','#8e6a70'],x:64,y:124,r:41,ring:true},
 ]);
+// Ten original destinations. Six authored mission types per destination:
+// wing, guard, swarm, bonus flyby, sentinel pressure, commander battle.
+// Preserve the original first six maps and legacy checkpoint stage numbering.
+const GALAXY=Object.freeze([
+ {title:'VERDANT FRONTIER'},
+ {title:'CINDER VEIL',cloud:['#342432','#52383b','#775047'],planet:['#3b282c','#6a3e42','#a3694f']},
+ {title:'FROST MIRROR',cloud:['#172b42','#29445b','#496b85'],planet:['#193649','#325973','#76a2b2']},
+ {title:'ORCHID DEEP',cloud:['#261b3b','#443059','#6a4678'],planet:['#2b2546','#4d3e67','#87658d']},
+ {title:'JADE REACH',cloud:['#152e30','#284847','#3d685c'],planet:['#1b3a3a','#346054','#74a184']},
+ {title:'COPPER TIDE',cloud:['#342b24','#564033','#89604a'],planet:['#473326','#825738','#b88b54']},
+ {title:'MIDNIGHT GLASS',cloud:['#242440','#3b3f62','#59668d'],planet:['#292c49','#444d77','#8793ba']},
+ {title:'ROSE TEMPEST',cloud:['#3a2439','#694055','#8c6071'],planet:['#442a41','#805068','#ad7893']},
+ {title:'PALE HORIZON',cloud:['#2a333c','#43545f','#72817f'],planet:['#34414a','#617176','#adbbac']},
+ {title:'CROWN ABYSS',cloud:['#261a35','#4b2d4a','#754856'],planet:['#392439','#6e4156','#b16c6e']},
+]);
+// Restrained escalation, never stage-number-proportional speed or damage.
+// Deliberate formation widths and rows remain within the original screen.
+const STAGES=Object.freeze(Array.from({length:STAR_RUNNER_STAGES},(_,i)=>{
+ const w=waveOf(i+1),sec=sectorOf(i+1),base=BASE_STAGES[w-1],depth=(sec-1)/9;
+ const cols=sec===1||base.bonus?base.cols:w===1?(sec%3===0?9:8):w===2?(sec%2===0?9:10):w===3?(sec%2===0?8:9):w===5?(sec%3===0?9:10):8;
+ return Object.freeze({...base,cols,dive:base.bonus?0:base.dive*(1-depth*.18),shot:base.bonus?0:base.shot*(1-depth*.16),tier:w+depth*.75,commanderHp:Math.round(37+depth*12)});
+}));
+const SECTORS=Object.freeze(Array.from({length:STAR_RUNNER_STAGES},(_,i)=>{
+ if(i<6)return FIRST_SECTOR_STAGES[i];const sec=sectorOf(i+1),w=waveOf(i+1),g=GALAXY[sec-1],b=FIRST_SECTOR_STAGES[w-1];
+ return Object.freeze({...b,title:g.title,cloud:g.cloud,planet:g.planet,x:(w+sec)%2?66:318,y:112+(w*7+sec*3)%27,r:25+(w*5+sec*7)%21,ring:(w+sec)%3===0});
+}));
 const TYPES=Object.freeze({
  moth:{hp:1,score:80,r:7,color:'#81e4c8'},
  hornet:{hp:1,score:120,r:8,color:'#fbc675'},
@@ -195,6 +222,7 @@ function segmentDistance(x1,y1,x2,y2,x,y){
 }
 function curve(a,b,c,d,t){const u=1-t;return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d;}
 function formationType(stage,row,col){
+ stage=waveOf(stage);
  if(stage===1)return row===0?'hornet':'moth';
  if(stage===2)return row===0?'crystal':row===1?'hornet':'moth';
  if(stage===3)return row===0?'crystal':row===1?'sentinel':row===2?'hornet':'moth';
@@ -215,13 +243,13 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
  function getState(){
    const boss=enemies.find(e=>e.id==='crown'&&!e.dead);
    return {title:'STAR RUNNER',mode,score,highScore:hi,lives,stage,wave:stage,level:stage,time,kills,shots:shotStats.shotsFired,hits:shotStats.hits,accuracy:Math.round(hitMissRatio(shotStats)),remaining:enemies.filter(e=>!e.dead).length,
-    stageName:STAGES[stage-1]?.name,stagePhase:phase,bonus:!!STAGES[stage-1]?.bonus,phaseTimer, hp:lives,maxHp:5,
-    dualFighter:!!p?.dual,captured:enemies.some(e=>e.captured),bossHp:boss?Math.ceil(boss.hp):0,bossMaxHp:boss?.maxHp||0,pulseReady:!p||p.pulseCd<=0,pulseCooldown:p?.pulseCd||0,sectorName:SECTORS[stage-1]?.title,choices:[]};
+    stageName:STAGES[stage-1]?.name,sector:sectorOf(stage),sectorStage:waveOf(stage),stagePhase:phase,bonus:!!STAGES[stage-1]?.bonus,phaseTimer, hp:lives,maxHp:5,
+    dualFighter:!!p?.dual,captured:enemies.some(e=>e.captured),bossHp:boss?Math.ceil(boss.hp):0,bossMaxHp:boss?.maxHp||0,pulseReady:!p||p.pulseCd<=0,pulseCooldown:p?.pulseCd||0,sectorName:GALAXY[sectorOf(stage)-1]?.title,choices:[]};
  }
  function notify(force=false){if(!available()||!onStateChange)return;const s=getState();const key=[s.mode,s.score,s.highScore,s.lives,s.stage,s.stagePhase,s.remaining,Math.floor(s.time),s.bossHp].join('|');if(force||key!==stateKey){stateKey=key;onStateChange(s)}}
  function finish(won){if(mode==='lost'||mode==='won')return;mode=won?'won':'lost';if(won)score+=lives*1000+Math.round(hitMissRatio(shotStats)*10);
   const prior=hi;hi=Math.max(hi,score);if(onHighScore&&(hi>prior||won))onHighScore({score,highScore:hi,time,won,lives,stage});notify(true);}
- function addScore(n){score+=n;while(score>=nextLife){if(lives<5){lives++;burst(p?.x||W/2,SHIP_Y,'#b0e4d0',12,'+1 SHIP')};nextLife+=nextLife===20000?30000:50000}}
+ function addScore(n){score+=n;while(score>=nextLife){if(lives<5){lives++;burst(p?.x||W/2,SHIP_Y,'#b0e4d0',12,'+1 SHIP')};nextLife+=20000}}
  function burst(x,y,color,n=10,label=null){if(fx.length>=FX_CAP)return;let count=Math.min(n,FX_CAP-fx.length);
    for(let i=0;i<count;i++){const a=random()*TAU,s=22+random()*58,t=.22+random()*.28;fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t,max:t,color,size:i%3===0?2:1})}
    if(label&&fx.length<FX_CAP)fx.push({x,y:y-8,vx:0,vy:-12,t:.8,max:.8,color,label});
@@ -234,18 +262,27 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
   return {x:f(0),y:f(1)};
  };
  function slot(e){
-  const cfg=STAGES[stage-1],spacingX=cfg.cols>=10?23:26,offsetX=Math.sin(stageAge*.85*cfg.speed)*34,offsetY=Math.sin(stageAge*1.65)*1.8;
+  // Arrived ships hold their actual formation slots; only attack flight moves them.
+  const cfg=STAGES[stage-1],spacingX=cfg.cols>=10?23:26,offsetX=0,offsetY=0;
   if(command(e))return {x:W/2+(e.id==='crown'?0:(e.col<cfg.cols/2?-44:44))+offsetX,y:42+offsetY};
-  return slotWorldPosition({gridX:e.col-(cfg.cols-1)/2,gridY:e.row},{centreX:clampFormationCentre(W/2,W,{columns:cfg.cols,spacingX,margin:12,motionSlack:39}),topY:66,spacingX,spacingY:17,offsetX,offsetY:offsetY+Math.sin(stageAge*2+e.col*.5)*1.1});
+  return slotWorldPosition({gridX:e.col-(cfg.cols-1)/2,gridY:e.row},{centreX:clampFormationCentre(W/2,W,{columns:cfg.cols,spacingX,margin:12,motionSlack:39}),topY:66,spacingX,spacingY:17,offsetX,offsetY});
+ }
+ // A weighted polyline avoids Catmull-Rom overshoot/unequal segment velocities.
+ // Brake over the final quarter; preserve the exact stationary destination.
+ function entryFlight(points,t){
+  const spans=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
+  const total=spans.reduce((a,b)=>a+b,0);let q=clamp(t,0,1),remaining=total*(q<.75?q/.875:(.75+(q-.75)-2*(q-.75)**2)/.875);
+  for(let i=0;i<spans.length;i++){if(remaining<=spans[i]||i===spans.length-1){let u=clamp(remaining/(spans[i]||1),0,1);return{x:lerp(points[i][0],points[i+1][0],u),y:lerp(points[i][1],points[i+1][1],u)};}remaining-=spans[i];}
+  return{x:points.at(-1)[0],y:points.at(-1)[1]};
  }
  function beginStage(n){
   stage=n;stageAge=0;phase='entry';phaseTimer=1.15;diveClock=2.5;shotClock=2.8;bonusEscaped=stageKills=stageShots=stageHits=stageClearBonus=chain=0;chainTimer=0;hostiles=[];bolts=[];enemies=[];const cfg=STAGES[n-1];
   const add=(id,row,col,index,bonus=false)=>{
-   const edge=(bonus?row%2===0:Math.floor(index/4)%2===0)?-26:W+26,hp=bonus?1:TYPES[id].hp;
-   enemies.push({uid:++uid,id,row,col,hp,maxHp:hp,x:edge,y:-28,phase:bonus?'bonus':'entry',age:0,delay:bonus?.9+row*3.7+index%8*.19:.8+index*.19,entryTime:1.7+(id==='hornet'?.18:0),edge,hit:0,dead:false,cast:2.6,warning:0,captured:false});
+   const edge=(bonus?row%2===0:Math.floor(index/4)%2===0)?-26:W+26,hp=bonus?1:id==='crown'?cfg.commanderHp:TYPES[id].hp;
+   enemies.push({uid:++uid,id,row,col,hp,maxHp:hp,x:edge,y:-28,phase:bonus?'bonus':'entry',age:0,delay:bonus?.9+row*3.7+index%8*.19:.8+index*.19,entryTime:2.15+(id==='hornet'?.18:0),edge,hit:0,dead:false,cast:2.6,warning:0,captured:false});
   };
   let index=0;
-  if(!cfg.bonus){if(n===6)add('crown',-1,Math.floor(cfg.cols/2),index++);else {add('captor',-1,1,index++);add('captor',-1,cfg.cols-2,index++);}}
+  if(!cfg.bonus){if(waveOf(n)===6)add('crown',-1,Math.floor(cfg.cols/2),index++);else {add('captor',-1,1,index++);add('captor',-1,cfg.cols-2,index++);}}
   for(let r=0;r<cfg.rows;r++)for(let c=0;c<cfg.cols;c++){const col=c%2===0?Math.floor(c/2):cfg.cols-1-Math.floor(c/2);add(formationType(n,r,col),r,col,index++,cfg.bonus);}
   if(p){p.inv=Math.max(p.inv,1);p.reload=0;p.capture=null;p.rescue=null;p.bonusGroupKills=Array(5).fill(0);p.bonusTarget=cfg.bonus?cfg.rows*cfg.cols:0;}
  }
@@ -282,16 +319,21 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    chain=chainTimer>0?Math.min(8,chain+1):1;chainTimer=1.5;
    const moving=['dive','return','bonus','warning'].includes(e.phase);
    let n=TYPES[e.id].score*(moving?2:1)+Math.max(0,chain-1)*20;
-   if(STAGES[stage-1].bonus)n+=70;addScore(n);burst(e.x,e.y,TYPES[e.id].color,e.id==='crown'?32:10,moving?'+'+n:null);
+   if(STAGES[stage-1].bonus)n+=70;addScore(n);
+   // One persistent native explosion glyph plus bounded drifting debris.
+   // Keep logical enemy death immediate; no invisible hazard during the effect.
+   const boss=e.id==='crown',duration=boss?.68:.38;
+   if(fx.length<FX_CAP)fx.push({x:e.x,y:e.y,vx:0,vy:0,t:duration,max:duration,color:TYPES[e.id].color,explosion:true,boss});
+   burst(e.x,e.y,TYPES[e.id].color,boss?32:10,moving?'+'+n:null);
  }
  function strikeEnemy(e){if(e.dead)return;shotStats=recordHit(shotStats);stageHits++;e.hp--;e.hit=.12;if(e.hp<=0)killEnemy(e);else burst(e.x,e.y,TYPES[e.id].color,4);}
  function chooseDiver(){
    const avail=enemies.filter(e=>!e.dead&&e.phase==='formation'&&!command(e));
    if(!avail.length)return;const cfg=STAGES[stage-1],active=enemies.filter(e=>e.phase==='dive'||e.phase==='warning'||e.phase==='return').length;
-   const pair=stage===2?.34:stage>=5?.56:0;const count=pair>0&&random()<pair?2:1;if(active>=Math.min(5,2+Math.floor(stage/2)))return;
-   for(let i=0;i<Math.min(count,Math.min(5,2+Math.floor(stage/2))-active)&&avail.length;i++){
+   const wave=waveOf(stage),pair=wave===2?.34:wave>=5?.56:0,limit=Math.min(5,2+Math.floor(wave/2));const count=pair>0&&random()<pair?2:1;if(active>=limit)return;
+   for(let i=0;i<Math.min(count,limit-active)&&avail.length;i++){
      // Bias outer edges and lower rows; pairs can challenge opposite lanes.
-     const index=Math.floor(random()*avail.length),e=avail.splice(index,1)[0];e.phase='warning';e.age=0;e.warning=stage===1?.71:stage===3?.67:.62-(stage>=5?.12:0);e.fired=false;
+     const index=Math.floor(random()*avail.length),e=avail.splice(index,1)[0];e.phase='warning';e.age=0;e.warning=wave===1?.71:wave===3?.67:.62-(wave>=5?.12:0);e.fired=false;
    }
  }
  function beginReturn(e){e.phase='return';e.age=0;e.delay=.28;e.edge=e.x<W/2?-26:W+26;e.returnX=clamp(e.x,24,W-24);}
@@ -304,7 +346,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
     e.id==='moth'?[[sx,44],[W*.5-f*86,85],[W*.5+f*30,151],[v.x-f*34,v.y+29],[v.x,v.y]]:
     e.id==='hornet'?[[sx,-26],[W*.5+f*65,51],[W*.5+f*95,113],[v.x+f*18,v.y+31],[v.x,v.y]]:
     [[W*.5-f*50,-28],[W*.5-f*96,81],[W*.5+f*54,126],[v.x,v.y+24],[v.x,v.y]];
-   Object.assign(e,flight(pts,q));if(q>=1){e.phase='formation';e.age=0;e.cast=2.5+Math.abs(e.col)*.45;}
+   Object.assign(e,entryFlight(pts,q));if(q>=1){e.x=v.x;e.y=v.y;e.heading=0;e.phase='formation';e.age=0;e.cast=2.5+Math.abs(e.col)*.45;}
   }else if(e.phase==='formation'||e.phase==='boss'){
    e.phase='formation';e.x=v.x;e.y=v.y;
    if(command(e)&&phase==='fleet'){
@@ -329,12 +371,12 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    p.capture.age+=dt;if(p.capture.age>=.92){e.captured=true;p.capture=null;lives--;if(lives<=0){finish(false);return;}p.respawn=.85;p.inv=2.4;p.reload=0;e.phase='dive';e.age=0;e.sx=e.x;e.sy=e.y;e.aim=e.x;e.side=side;e.dur=1.05;e.fired=true;}
   }else if(e.phase==='warning'){
    e.x=v.x;e.y=v.y+Math.sin(e.age*23)*2;
-   if(e.age>=e.warning){e.phase='dive';e.age=0;e.sx=e.x;e.sy=e.y;e.aim=clamp(p.x+(random()-.5)*33,20,W-20);e.side=e.x<e.aim?1:-1;e.dur=(stage>=5?1.75:2.05)+random()*.34;e.fired=false;}
+   if(e.age>=e.warning){e.phase='dive';e.age=0;e.sx=e.x;e.sy=e.y;e.aim=clamp(p.x+(random()-.5)*33,20,W-20);e.side=e.x<e.aim?1:-1;e.dur=(waveOf(stage)>=5?1.75:2.05)+random()*.34;e.fired=false;}
   }else if(e.phase==='dive'){
    const q=clamp(e.age/e.dur,0,1),fade=Math.sin(Math.PI*q);
    const weave=e.id==='hornet'?Math.sin(q*TAU*1.35)*43:e.id==='crystal'?Math.sin(q*TAU)*22:e.id==='sentinel'?Math.sin(q*TAU*2)*21:Math.sin(q*Math.PI)*32;
    e.x=curve(e.sx,e.sx+e.side*54,e.aim,e.aim,q)+weave*fade*e.side*Math.min(1,(1-q)*4);e.y=curve(e.sy,e.sy+25,SHIP_Y-42,H+34,q);
-   if(q>.31&&!e.fired&&e.y<SHIP_Y-28){e.fired=true;aimShoot(e,0,83+stage*7);if(e.id==='crown')for(const i of [-2,-1,1,2])aimShoot(e,i*.22,78+(e.hp<e.maxHp*.5?20:0));if(e.id==='sentinel'&&stage>=5)aimShoot(e,e.side*.25,76+stage*6);}
+   if(q>.31&&!e.fired&&e.y<SHIP_Y-28){e.fired=true;aimShoot(e,0,83+STAGES[stage-1].tier*7);if(e.id==='crown')for(const i of [-2,-1,1,2])aimShoot(e,i*.22,78+(e.hp<e.maxHp*.5?20:0));if(e.id==='sentinel'&&waveOf(stage)>=5)aimShoot(e,e.side*.25,76+STAGES[stage-1].tier*6);}
    if(q>=1)beginReturn(e);
   }else if(e.phase==='return'){
    if(e.age<e.delay){e.x=e.returnX??e.edge;e.y=H+34;return;}
@@ -352,8 +394,10 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
  function clearStage(){
    if(phase==='clear'||mode!=='playing')return;
    const cfg=STAGES[stage-1];hostiles=[];bolts=[];phase='clear';phaseTimer=1.8;
-   stageClearBonus=stage*350+Math.round(stageHits/Math.max(1,stageShots)*350)+(cfg.bonus?stageKills*75+(bonusEscaped===0?1800:0):0);
+   stageClearBonus=Math.round((waveOf(stage)+(sectorOf(stage)-1)*.4)*350)+Math.round(stageHits/Math.max(1,stageShots)*350)+(cfg.bonus?stageKills*75+(bonusEscaped===0?1800:0):0);
    addScore(stageClearBonus);burst(p.x,SHIP_Y-14,'#e9e8b9',12);
+   // Long campaign milestone: one reserve and a three-ship safety floor, capped.
+   if(waveOf(stage)===6&&stage<STAR_RUNNER_STAGES&&lives<5){const before=lives;lives=Math.max(3,lives+1);burst(p.x,SHIP_Y-24,'#b0e4d0',8,'+'+(lives-before)+(lives-before>1?' SHIPS':' SHIP'));}
  }
  function step(dt,input){
    if(mode!=='playing')return;time+=dt;stageAge+=dt;
@@ -381,7 +425,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
          // Lowest living member of each column can fire. Prevent shots
          // spawning from behind other ships, matching the visible lanes.
          const front=formed.filter(e=>!formed.some(f=>f.col===e.col&&f.y>e.y+4));
-         const e=front[Math.floor(random()*front.length)];if(e){aimShoot(e,0,67+stage*7);if(stage>=5&&e.id==='sentinel'&&random()<.4)aimShoot(e,.22,72+stage*7);}
+         const e=front[Math.floor(random()*front.length)];if(e){aimShoot(e,0,67+cfg.tier*7);if(waveOf(stage)>=5&&e.id==='sentinel'&&random()<.4)aimShoot(e,.22,72+cfg.tier*7);}
        }
        shotClock=cfg.shot*(.75+random()*.45);
      }
@@ -438,30 +482,44 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    // Far sector chart, subtle distant stars, then a shaped planet with a
    // terminator, banded strata, two moons and a low-contrast orbital rim.
    const {x,y,r,planet}=d;c.globalAlpha=.45;
-   if(d.ring){for(let i=-r-17;i<=r+17;i++){const q=i/(r+17);const ry=px(Math.sqrt(Math.max(0,1-q*q))*8);c.fillStyle=d.cloud[2];c.fillRect(x+i,y+ry+px(i*.17),1,1);c.fillRect(x+i,y-ry+px(i*.17),1,1);}}
+   if(d.ring){for(let i=-r-17;i<=r+17;i++){const q=i/(r+17),ry=px(Math.sqrt(Math.max(0,1-q*q))*8);c.fillStyle=d.cloud[2];for(const dy of [ry+px(i*.17),-ry+px(i*.17)])if(i*i+dy*dy>r*r)c.fillRect(x+i,y+dy,1,1);}}
+   c.globalAlpha=1;
+   // Opaque dark limb, then a restrained native shade pass. Never show rear
+   // orbit or nebula through the planet itself.
    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
     if(dx*dx+dy*dy>r*r)continue;
     const nz=Math.sqrt(Math.max(0,1-(dx*dx+dy*dy)/(r*r)));
     const light=-dx/r*.6-dy/r*.31+nz*.68;
     const stripe=Math.sin(dy*.19+dx*.08+n)+Math.sin(dx*.12-dy*.18)*.32;
     const band=light<.06?0:light>.58&&stripe>-.12?2:1;
-    c.fillStyle=planet[band];c.fillRect(x+dx,y+dy,1,1);
+    c.fillStyle=planet[0];c.fillRect(x+dx,y+dy,1,1);c.globalAlpha=.48;c.fillStyle=planet[band];c.fillRect(x+dx,y+dy,1,1);c.globalAlpha=1;
    }
-   if(d.ring){for(let i=-r-17;i<=r+17;i++){const q=i/(r+17);const ry=px(Math.sqrt(Math.max(0,1-q*q))*8);c.fillStyle=planet[2];c.fillRect(x+i,y+ry+px(i*.17),1,1);}}c.globalAlpha=1;
+   c.globalAlpha=1;
  }
  function background(c,t,n){
    const d=SECTORS[(n-1)%SECTORS.length],{x,y,r}=d;
    // The pixel clusters and planets never change during a sector. Build a
    // native canvas once, so the scene costs one blit instead of thousands of
    // fill calls per frame on low-end touch devices.
-   if(!spaceCache.has(n)){
+   function getCache(n){if(!spaceCache.has(n)){
      let off=null;try{if(typeof OffscreenCanvas!=='undefined')off=new OffscreenCanvas(W,H);else if(canvas?.ownerDocument?.createElement){off=canvas.ownerDocument.createElement('canvas');off.width=W;off.height=H}}catch{}
      if(off){const sc=off.getContext('2d');if(sc){sc.imageSmoothingEnabled=false;drawSpace(sc,n)}else off=null;}
-     spaceCache.set(n,off);
+     spaceCache.set(n,off);while(spaceCache.size>3){const key=spaceCache.keys().next().value;spaceCache.delete(key);spaceMaps.delete(key);}
    }
-   const cached=spaceCache.get(n);if(cached&&typeof c.drawImage==='function')c.drawImage(cached,0,0);else drawSpace(c,n);
+   return spaceCache.get(n);}
+   const cached=getCache(n);
+   // During the clear celebration the cockpit travels forward. Old space
+   // scrolls below the screen while the next sector enters from the top;
+   // at the stage boundary the new map already occupies the whole viewport.
+   const travel=phase==='clear'&&n<STAR_RUNNER_STAGES?clamp((1.28-phaseTimer)/1.28,0,1):0;
+   const shift=px(H*smooth(travel));
+   if(cached&&typeof c.drawImage==='function'){
+    if(shift>0){const next=getCache(n+1);c.fillStyle='#070a15';c.fillRect(0,0,W,H);if(next)c.drawImage(next,0,shift-H);c.drawImage(cached,0,shift);}
+    else c.drawImage(cached,0,0);
+   }else drawSpace(c,n);
    // Star drift and far constellation glints animate independently.
-   for(const s of stars){let sy=TOP+((s.y+t*s.speed)%(H-TOP));if(Math.hypot(s.x-x,sy-y)<r+1)continue;
+   for(const s of stars){let sy=TOP+((s.y+t*s.speed)%(H-TOP));const inside=(sector,yy)=>Math.hypot(s.x-sector.x,yy-sector.y)<sector.r+1;
+    if(shift>0?(sy>=shift?inside(d,sy-shift):inside(SECTORS[n],sy+H-shift)):inside(d,sy))continue;
     c.fillStyle=s.layer===2?(Math.sin(t*2+s.phase)>.75?'#b5cbe4':'#6883a1'):s.layer===1?'#506788':'#2b3c63';c.fillRect(s.x,px(sy),s.layer===2?2:1,1);
     if(s.layer===2&&Math.sin(t*1.6+s.phase)>.91){c.fillRect(s.x,px(sy)-1,1,3);}
    }
@@ -474,8 +532,8 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
  function hud(c){
    c.fillStyle='#0b1427';c.fillRect(0,0,W,TOP);c.fillRect(0,H-13,W,13);
    pixText(c,'SCORE',6,3,'#b6c8e0');pixText(c,fmt(score),6,12,'#f4e6b1');
-   pixText(c,'STAGE '+stage+'/'+STAR_RUNNER_STAGES,W/2,3,'#edce9d',1,'center');
-   pixText(c,SECTORS[stage-1].title,W/2,12,'#a9c8d7',1,'center');
+   pixText(c,'SECTOR '+sectorOf(stage)+'/10  STAGE '+waveOf(stage)+'/6',W/2,3,'#edce9d',1,'center');
+   pixText(c,GALAXY[sectorOf(stage)-1].title,W/2,12,'#a9c8d7',1,'center');
    pixText(c,'BEST '+fmt(Math.max(hi,score)),W-6,3,'#b7d2dd',1,'right');
    pixText(c,'LEFT '+enemies.filter(e=>!e.dead).length,W-6,12,'#a1cfc5',1,'right');
    for(let i=0;i<lives;i++)drawSprite(c,SHIP,11+i*14,H-7,.65);
@@ -486,6 +544,16 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    const boss=enemies.find(e=>e.id==='crown'&&!e.dead);
    if(boss){c.fillStyle='#4c3155';c.fillRect(102,TOP,180,3);c.fillStyle='#f0ac8a';c.fillRect(102,TOP,Math.ceil(180*boss.hp/boss.maxHp),3);}
  }
+ function drawExplosion(c,f){
+   const q=clamp(1-f.t/f.max,0,1),x=px(f.x),y=px(f.y),r=px((f.boss?27:12)*(.30+.70*q));
+   // Hot core collapses as discrete expanding, irregular pixel clusters.
+   if(q<.34){const core=Math.max(1,px((f.boss?11:5)*(1-q*.9)));c.fillStyle='#fdf0c2';c.fillRect(x-core,y-1,core*2+1,3);c.fillRect(x-1,y-core,3,core*2+1);}
+   const count=f.boss?16:9;
+   for(let i=0;i<count;i++){const a=i*TAU/count,rr=r+(i%3-1)*2,dx=px(Math.cos(a)*rr),dy=px(Math.sin(a)*rr),size=q>.67?1:i%3===0?3:2;
+    c.fillStyle=q<.35?(i%2?'#fff4c5':'#f4ad78'):q<.7?(i%2?f.color:'#d37567'):f.color;
+    c.globalAlpha=q>.7?Math.max(0,(1-q)/.3):1;c.fillRect(x+dx,y+dy,size,size);}
+   c.globalAlpha=1;
+ }
  function renderGame(c){
    background(c,time,stage);
    for(const e of enemies){
@@ -493,11 +561,10 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
      const boss=e.id==='crown',s=ALIENS[e.id];
      if(['beam','capture-lift'].includes(e.phase)){const openness=e.phase==='capture-lift'?1:clamp(e.age/.38,0,1);for(let yy=e.y+7;yy<SHIP_Y+9;yy+=5){const half=(5+27*(yy-e.y)/(SHIP_Y+9-e.y))*openness,wave=(yy+Math.floor(time*100))%15;c.globalAlpha=wave<5?.66:.28;c.fillStyle=wave<5?'#a3eae9':'#567fb7';c.fillRect(px(e.x-half),px(yy),Math.max(1,px(half*2)),2);}c.globalAlpha=1;}
      const warning=e.phase==='warning'||(boss&&e.warning>0);
-     if(warning&&!boss){
+     if(warning){
        // Only a tiny downward red chevron: readable even over a full convoy.
-       const wx=px(e.x),wy=px(e.y)+10;c.fillStyle='#ffbd8d';c.fillRect(wx-3,wy,2,1);c.fillRect(wx+2,wy,2,1);c.fillRect(wx-1,wy+1,3,1);
+       const wx=px(e.x),wy=px(e.y)+(boss?19:10);c.fillStyle='#ffbd8d';c.fillRect(wx-3,wy,2,1);c.fillRect(wx+2,wy,2,1);c.fillRect(wx-1,wy+1,3,1);
      }
-     if(warning){outline(c,px(e.x)-(boss?21:9),px(e.y)-(boss?15:7),boss?42:19,boss?30:15,Math.floor(time*14)%2?'#ffad8f':'#9e5d70');}
      // Alternate wing glyphs and thruster flicker are drawn on integer pixels.
      drawSprite(c,s,e.x,e.y,boss?2:1,e.hit>0,['entry','dive','return','bonus','beam-approach'].includes(e.phase)?e.heading||0:0,boss?0:flapFrameAt(time*1000));
      if(e.phase==='dive'||e.phase==='return'){c.fillStyle='#c6a5ea';c.fillRect(px(e.x)-1,px(e.y)-8,3,2)}
@@ -526,14 +593,16 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
      if(p.flash>0){c.fillStyle='#f2fff4';c.fillRect(px(p.x)-1,p.y-10,3,3);}
      c.globalAlpha=1;
    }
-   for(const f of fx){c.globalAlpha=Math.min(1,f.t/f.max*2);if(f.label)pixText(c,f.label,f.x,f.y,f.color,1,'center');else{c.fillStyle=f.color;c.fillRect(px(f.x),px(f.y),f.size,f.size)}c.globalAlpha=1;}
+   for(const f of fx){if(f.explosion){drawExplosion(c,f);continue;}c.globalAlpha=Math.min(1,f.t/f.max*2);if(f.label)pixText(c,f.label,f.x,f.y,f.color,1,'center');else{c.fillStyle=f.color;c.fillRect(px(f.x),px(f.y),f.size,f.size)}c.globalAlpha=1;}
    hud(c);
    if(phase==='entry'&&phaseTimer>0){
      panel(c,90,102,204,32);pixText(c,'STAGE '+stage+' - '+STAGES[stage-1].name,W/2,109,'#f5e0ac',1,'center');
      pixText(c,SECTORS[stage-1].hint,W/2,120,'#b2dece',1,'center');
-   }else if(phase==='clear'){
-     panel(c,87,96,210,36);pixText(c,STAGES[stage-1].bonus?'BONUS RUN COMPLETE':'SECTOR CLEAR',W/2,103,'#f5e0ac',1,'center');
+   }else if(phase==='clear'&&phaseTimer>1.05){
+     panel(c,87,96,210,36);pixText(c,STAGES[stage-1].bonus?'BONUS RUN COMPLETE':(waveOf(stage)===6?'SECTOR CLEAR':'STAGE CLEAR'),W/2,103,'#f5e0ac',1,'center');
      pixText(c,STAGES[stage-1].bonus?'HITS '+stageKills+' / '+(p.bonusTarget||40)+'  BONUS '+stageClearBonus:'CLEAR BONUS '+stageClearBonus,W/2,117,'#b2dece',1,'center');
+   }else if(phase==='clear'&&stage<STAR_RUNNER_STAGES){
+     pixText(c,'NEXT: '+SECTORS[stage].title,W/2,154,'#b2dece',1,'center');
    }
  }
  function drawAttract(c){
@@ -542,7 +611,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    pixText(c,'STAR',W/2,40,'#fce2a3',4,'center');pixText(c,'RUNNER',W/2,70,'#b3e9de',3,'center');
    drawSprite(c,ALIENS.moth,70,116+Math.sin(attract*3)*3,2);drawSprite(c,ALIENS.hornet,117,116+Math.sin(attract*3+1)*3,2);drawSprite(c,SHIP,W/2,118,2);
    drawSprite(c,ALIENS.crystal,267,116+Math.sin(attract*3+2)*3,2);drawSprite(c,ALIENS.sentinel,313,116+Math.sin(attract*3+3)*3,2);
-   pixText(c,'6 SECTORS - THE CROWN FLEET AWAITS',W/2,139,'#c5c6ed',1,'center');
+   pixText(c,'10 SECTORS / 60 STAGES',W/2,139,'#c5c6ed',1,'center');
    pixText(c,'HOLD A - FIRE / X - PULSE',W/2,151,'#abdbcf',1,'center');
    pixText(c,'PRESS START',W/2,166,Math.floor(attract*2)%2?'#c4a26d':'#fbe1a3',2,'center');
    pixText(c,'HIGH SCORE '+fmt(hi),W/2,191,'#a9ccdd',1,'center');
@@ -582,7 +651,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
      return e.phase==='formation';
    };
    if(!finite(d,['runSeed','prng','score','lives','nextLife','stage','stageAge','time','kills','uid','phaseTimer','diveClock','shotClock','bonusEscaped','stageShots','stageHits','stageKills','stageClearBonus','chain','chainTimer'])||
-      !Number.isInteger(d.stage)||d.stage<1||d.stage>6||d.lives<1||d.lives>5||d.score<0||d.time<0||
+      !Number.isInteger(d.stage)||d.stage<1||d.stage>STAR_RUNNER_STAGES||d.lives<1||d.lives>5||d.score<0||d.time<0||
       !['entry','fleet','clear'].includes(d.phase)||
       !finite(d.p,['x','y','vx','reload','inv','respawn','flash','pulseCd','pulse'])||d.p.x<LEFT||d.p.x>RIGHT||d.p.y!==SHIP_Y||
       !finite(d.shotStats,['shotsFired','hits'])||

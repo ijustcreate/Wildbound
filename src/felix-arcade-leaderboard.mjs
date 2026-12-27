@@ -1,5 +1,6 @@
 import {readArcadeLeaderboard,readArcadeRankings} from './felix-arcade-persistence.mjs';
-import {FELIX_ARCADE_ROOM,nearArcadeLeaderboard} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_ROOM,nearArcadeLeaderboard,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE} from './felix-arcade-layout.mjs';
+import {drawArcadeCabinet,drawArcadeFurniture} from './felix-arcade-room-art.mjs';
 import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
 import {FELIX_ARCADE_DIALOG,cabinetOwnerPane,cabinetPadVector} from './felix-arcade-cabinet-input.mjs';
 import {stationaryChess} from './chess-suspension.mjs';
@@ -16,6 +17,21 @@ function button(name,label,fn){
  const el=element('button',name,label);el.type='button';el.addEventListener('click',fn);return el;
 }
 const scoreText=score=>score==null?'—':new Intl.NumberFormat().format(Math.floor(score));
+function machineThumb(id){
+ const cv=element('canvas','slate-machine');cv.width=64;cv.height=74;cv.setAttribute('aria-hidden','true');
+ const c=cv.getContext('2d');if(!c)return cv;c.imageSmoothingEnabled=false;
+ const model=FELIX_ARCADE_CABINETS.find(v=>v.id===id)||FELIX_ARCADE_FURNITURE.find(v=>v.id===id);
+ if(model?.kind==='cabinet')drawArcadeCabinet(c,{...model,x:32,y:64,dir:0},0);
+ else if(model)drawArcadeFurniture(c,{...model,x:32,y:49});
+ return cv;
+}
+function recordBadge(){
+ const cv=element('canvas','slate-machine');cv.width=36;cv.height=36;cv.setAttribute('aria-hidden','true');const c=cv.getContext('2d');if(!c)return cv;
+ const px=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+ px(4,6,28,18,'#26282d');px(6,7,24,12,'#ad7541');px(7,8,22,9,'#deb879');px(9,10,18,10,'#62442e');
+ px(9,5,18,6,'#f5d5a1');px(11,11,14,10,'#bc8347');px(14,21,8,3,'#a96e39');px(16,24,4,6,'#c49959');
+ px(10,30,16,3,'#674e3d');px(11,29,14,2,'#d7b374');px(14,9,2,7,'#f8dc9f');px(22,13,2,5,'#76b8b2');return cv;
+}
 export function isFelixArcadeLeaderboardOpen(playerId){
  return isOpen(active)&&(playerId==null||active.hero.id===playerId);
 }
@@ -55,16 +71,19 @@ function focus(el){
 function showOverview(state,returnFocus){
  state.mode='overview';
  state.detailGame=null;
- state.heading.textContent='High Scores';
- state.subheading.textContent='Best score on this device for each machine';
+ state.heading.textContent='Local Records';
+ state.emblem.replaceChildren(recordBadge());
+ state.subheading.textContent='High scores - This device only';
  state.body.classList.remove('slate-detail');
  const grid=element('div','slate-grid');
  const rows=readArcadeLeaderboard();
+ state.subheading.textContent=rows.filter(record=>record.score!=null).length+' of '+rows.length+' machines have a local record';
  for(const [index,record] of rows.entries()){
   const item=button('slate-game','',()=>showRankings(state,record.gameId));
   item.dataset.gameId=record.gameId;
   item.setAttribute('aria-label',record.title+': '+(record.score==null?'No scores recorded.':record.playerName+', '+scoreText(record.score))+' View local rankings');
-  item.append(element('span','slate-num',String(index+1).padStart(2,'0')),element('strong','slate-title',record.title));
+  const pict=element('span','slate-pict');pict.append(machineThumb(record.gameId));
+  item.append(pict,element('span','slate-num',String(index+1).padStart(2,'0')),element('strong','slate-title',record.title));
   const line=element('span','slate-record');
   line.append(element('span','slate-name',record.score==null?'No records':record.playerName),element('strong','slate-score',scoreText(record.score)));
   item.append(line);
@@ -73,7 +92,7 @@ function showOverview(state,returnFocus){
  state.body.replaceChildren(grid);
  state.back.hidden=true;
  state.close.textContent='Close';
- state.hint.textContent='Select a game for all local ranks · B / Esc or Close';
+ state.hint.textContent='Choose a machine | A / Enter: records | B / Esc: close';
  state.dialog.dataset.phase='overview';
  // A newly earned score is immediately visible on reopening. When returning
  // from a detail panel, restore focus to the exact card instead of the first.
@@ -82,7 +101,7 @@ function showOverview(state,returnFocus){
 function showRankings(state,gameId){
  const game=readArcadeLeaderboard().find(r=>r.gameId===gameId);if(!game)return;
  state.mode='rankings';state.detailGame=gameId;
- state.heading.textContent=game.title;state.subheading.textContent='Local player records';
+ state.heading.textContent=game.title;state.emblem.replaceChildren(machineThumb(gameId));state.subheading.textContent='Local player rankings - This device';
  state.body.classList.add('slate-detail');
  const ranks=readArcadeRankings(gameId);
  if(!ranks.length){
@@ -99,11 +118,12 @@ function showRankings(state,gameId){
    entry.append(rank,name,element('strong','slate-rank-score',scoreText(record.score)));
    list.append(entry);
   }
-  state.body.replaceChildren(list);
+  const labels=element('div','slate-rank-labels');labels.append(element('span','','Rank'),element('span','','Player'),element('span','','Score'));
+  state.body.replaceChildren(labels,list);
   state.body.scrollTop=0;
  }
  state.back.hidden=false;state.close.textContent='Close';
- state.hint.textContent='Stick / D-pad to scroll · B / Esc to return';
+ state.hint.textContent='Stick / D-pad: scroll | B / Esc: all games';
  state.dialog.dataset.phase='rankings';
  focus(state.back);
 }
@@ -161,13 +181,14 @@ export function openFelixArcadeLeaderboard({game,playerId,controllerIndex,onClos
  const back=button('slate-back','‹ All games',()=>goBack(state));back.hidden=true;
  const closeGroup=element('div','slate-nav');closeGroup.append(back,close);
  const titleGroup=element('div','slate-title-group');titleGroup.append(element('small','slate-kicker','FELIX’S ARCADE'),heading,subheading);
- head.append(titleGroup,closeGroup);
+ const emblem=element('div','slate-emblem');emblem.setAttribute('aria-hidden','true');emblem.append(recordBadge());
+ head.append(emblem,titleGroup,closeGroup);
  const body=element('div','slate-body');body.setAttribute('aria-label','Local arcade records');
  const footer=element('footer','slate-footer');const hint=element('span','slate-hint');
  footer.append(element('span','slate-chalk-sticks'),hint,element('span','slate-eraser'));
  slate.append(head,body,footer);frame.append(slate);dialog.append(frame);
  const previousFocus=document.activeElement;
- const state={world:game,hero,ownerDevice,room:expeditionRoom(game,hero),reality:expeditionReality(game,hero),dialog,heading,subheading,body,back,close,hint,previousFocus,onClose,closed:false,mode:'overview',detailGame:null,padDir:'',padRepeat:0,padNeedsRelease:ownerDevice.startsWith('pad:'),abort:new AbortController()};
+ const state={world:game,hero,ownerDevice,room:expeditionRoom(game,hero),reality:expeditionReality(game,hero),dialog,heading,subheading,emblem,body,back,close,hint,previousFocus,onClose,closed:false,mode:'overview',detailGame:null,padDir:'',padRepeat:0,padNeedsRelease:ownerDevice.startsWith('pad:'),abort:new AbortController()};
  active=state;const signal=state.abort.signal;
  state.finish=(reason)=>{
   if(state.closed)return;state.closed=true;if(active===state)active=undefined;

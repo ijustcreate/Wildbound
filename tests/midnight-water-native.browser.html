@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#152426}canvas{width:768px;height:432px;image-rendering:pixelated}</style><canvas id="game"></canvas><script type="module">
+import {createSurvivorGame,SURVIVOR_WIDTH,SURVIVOR_HEIGHT} from '../src/felix-arcade-survivor.mjs';
+import {huntWater} from '../src/felix-arcade-survivor-world.mjs';
+import {drawHuntWaterRipples} from '../src/felix-arcade-survivor-water-ripples.mjs';
+const canvas=document.querySelector('canvas'),g=createSurvivorGame({seed:17,canvas});await g.assetsReady;g.start();
+const c=canvas.getContext('2d'),width=SURVIVOR_WIDTH,height=SURVIVOR_HEIGHT;
+const pose=(x,y)=>{let d=g.exportSave();Object.assign(d.p,{x,y});d.enemies=[];d.gems=[];d.waveBanner=0;d.spawnClock=99;d.burstClock=99;d.time=0;g.importSave(d);g.draw();};
+const shift=n=>{for(let i=0;i<n;i++)g.update(.1,{});g.draw();};
+const first=()=>c.getImageData(0,0,width,height).data;
+pose(730,960);
+const a=first();window.firstPNG=canvas.toDataURL('image/png');
+shift(8);const b=first();window.secondPNG=canvas.toDataURL('image/png');
+let wet=0,dry=0,dryTotal=0;
+for(let y=44;y<height;y++)for(let x=0;x<width;x++){
+ if(Math.abs(x-width/2)<35&&Math.abs(y-height/2)<35)continue;
+ const i=(y*width+x)*4,change=[0,1,2].some(k=>a[i+k]!==b[i+k]);
+ const d=huntWater(730-width/2+x,960-height/2+y);
+ if(d==='land'||d==='shore'){dryTotal++;if(change)dry++;}else if(change)wet++;
+}
+// Same actual viewport pixels excluding the HUD and animated actor.
+if(wet<50||dry!==0)throw Error(JSON.stringify({wet,dry,dryTotal}));
+// Render actual scene's earlier comparison poses.
+window.showMarsh=()=>{pose(600,1110);return canvas.toDataURL('image/png')};
+window.showSnow=()=>{pose(1888,550);return canvas.toDataURL('image/png')};
+window.showForest=()=>{pose(860,570);return canvas.toDataURL('image/png')};
+window.qa={wet,dry,dryTotal};</script>

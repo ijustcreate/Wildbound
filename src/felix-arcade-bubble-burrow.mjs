@@ -28,6 +28,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 */
 import {drawArcadeSprite,drawArcadeTile,loadArcadeSpriteAtlas,loadArcadeTerrainAtlas} from './felix-arcade-sprite-art.mjs';
+import {burrowTimeLimit,burrowRelics,burrowRelicCount,drawBurrowRelic,burrowVisualPlatform} from './felix-arcade-bubble-burrow-relics.mjs';
 import {drawBurrowCaveEdges} from './felix-arcade-bubble-burrow-walls.mjs';
 
 export const BUBBLE_BURROW_WIDTH=384,BUBBLE_BURROW_HEIGHT=216;
@@ -150,13 +151,13 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  if(canvas&&!atlas)pending.push(loadArcadeSpriteAtlas().then(a=>{if(!disposed)atlas=a}).catch(()=>{}));
  if(canvas&&!terrain)pending.push(loadArcadeTerrainAtlas().then(a=>{if(!disposed)terrain=a}).catch(()=>{}));
  const assetsReady=Promise.allSettled(pending);
- let high=Math.max(0,Math.floor(finite(highScore))),random=rng(initialSeed),mode='title',stage=1,score=0,lives=4,clock=0,elapsed=0,stageTime=0,combo=0,bestCombo=0,comboTime=0,cleared=0,bounces=0,extraAt=5000;
+ let high=Math.max(0,Math.floor(finite(highScore))),random=rng(initialSeed),mode='title',stage=1,score=0,lives=4,clock=0,elapsed=0,stageTime=0,combo=0,bestCombo=0,comboTime=0,cleared=0,bounces=0,extraAt=5000,timeLeft=burrowTimeLimit(1),relicMask=0,foesCleared=false;
  let player=null,enemies=[],bubbles=[],fruits=[],fx=[],uid=0,roundClear=0,shotCooldown=0,prevJump=false,sig='',banner='',bannerTime=0;
  let platformList=levels[0].platforms;
  const alive=()=>enemies.filter(e=>e.status!=='dead');
  function getState(){return {title:'BUBBLE BURROW',mode,score,highScore:high,lives,stage,level:stage,totalStages:limit,stageName:levels[stage-1]?.name||levels[0].name,
-  time:elapsed,stageTime,enemies:alive().length,remaining:alive().length,trapped:enemies.filter(e=>e.status==='trapped').length,cleared,combo,bestCombo,bounces,hp:lives,maxHp:5,roundClearing:roundClear>0,hurried:stageTime>42};}
- function notify(force=false){if(disposed||!onStateChange)return;const s=getState(),key=JSON.stringify([s.mode,s.score,s.highScore,s.lives,s.stage,s.remaining,s.trapped,s.combo,s.bestCombo,s.roundClearing,s.hurried,Math.floor(s.time)]);if(force||key!==sig){sig=key;onStateChange(s);}}
+  time:elapsed,stageTime,timeLeft,timeLimit:burrowTimeLimit(stage),relics:burrowRelicCount(relicMask),totalRelics:3,foesCleared,exitReady:foesCleared&&relicMask===7,enemies:alive().length,remaining:alive().length,trapped:enemies.filter(e=>e.status==='trapped').length,cleared,combo,bestCombo,bounces,hp:lives,maxHp:5,roundClearing:roundClear>0,hurried:timeLeft<=20};}
+ function notify(force=false){if(disposed||!onStateChange)return;const s=getState(),key=JSON.stringify([s.mode,s.score,s.highScore,s.lives,s.stage,s.remaining,s.trapped,s.combo,s.bestCombo,s.roundClearing,s.hurried,s.relics,s.foesCleared,Math.ceil(s.timeLeft),Math.floor(s.time)]);if(force||key!==sig){sig=key;onStateChange(s);}}
  function addScore(n){score+=n;high=Math.max(high,score);while(score>=extraAt){if(lives<5){lives++;banner='EXTRA LIFE';bannerTime=1.4;}extraAt+=5000;}}
  function initPlayer(inv=1.7,center=false){
   let x=42,y=199;
@@ -177,10 +178,10 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  }
  function spawnEnemy(desc){const def=specs[desc.id],ground=desc.y===199&&!def.fly?platformList.filter(p=>p.y===199).map(p=>clamp(desc.x,p.x+def.hw,p.x+p.w-def.hw)).sort((a,b)=>Math.abs(a-desc.x)-Math.abs(b-desc.x))[0]:desc.x;return {...desc,x:ground??desc.x,uid:++uid,status:'active',h:def.h,hw:def.hw,vy:0,vx:0,grounded:!def.fly,move:0,angry:false,armor:def.armor||1,flash:0,stun:0,jumpWait:1+random()*.9,phase:random()*TAU};}
  function startStage(n){
-  stage=n;stageTime=roundClear=combo=comboTime=0;bubbles=[];fruits=[];fx=[];platformList=levels[n-1].platforms;
+  stage=n;timeLeft=burrowTimeLimit(n);relicMask=0;foesCleared=false;stageTime=roundClear=combo=comboTime=0;bubbles=[];fruits=[];fx=[];platformList=levels[n-1].platforms;
   enemies=levels[n-1].enemies.map(spawnEnemy);initPlayer(1.9);banner=levels[n-1].name;bannerTime=1.35;prevJump=false;notify(true);
  }
- function start(newSeed=initialSeed){if(disposed)return false;random=rng(finite(newSeed)>>>0);mode='playing';elapsed=score=cleared=bestCombo=bounces=0;lives=4;uid=0;extraAt=5000;sig='';startStage(1);return true;}
+ function start(newSeed=initialSeed){if(disposed)return false;random=rng(finite(newSeed)>>>0);mode='playing';elapsed=score=cleared=bestCombo=bounces=0;lives=4;uid=0;extraAt=5000,timeLeft=burrowTimeLimit(1),relicMask=0,foesCleared=false;sig='';startStage(1);return true;}
  function restart(){return start();}
  function setPaused(value=true){if(disposed)return false;if(value&&mode==='playing'){mode='paused';notify(true);return true;}if(!value&&mode==='paused'){mode='playing';notify(true);return true;}return false;}
  function spark(x,y,color,count=8){
@@ -192,6 +193,20 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   lives--;combo=comboTime=0;spark(player.x,player.y-9,'#ee9aab',14);
   if(lives<=0){mode='lost';show('OUT OF LIVES',2);notify(true);return;}
   initPlayer(2.2,true);show('TRY AGAIN',.8);notify(true);
+ }
+ function stageTimeout(){
+  if(roundClear>0||mode!=='playing')return;
+  lives--;combo=comboTime=0;spark(player.x,player.y-9,'#efb68d',14);
+  if(lives<=0){mode='lost';show('TIME UP!',2);notify(true);return;}
+  timeLeft=burrowTimeLimit(stage);initPlayer(2.2,true);show('TIME UP -1 LIFE',1.35);notify(true);
+ }
+ function collectRelics(){
+  for(const r of burrowRelics(stage))if(!(relicMask&(1<<r.id))&&overlaps(player,r,2)){
+   relicMask|=1<<r.id;addScore(r.value);timeLeft=Math.min(burrowTimeLimit(stage),timeLeft+r.seconds);spark(r.x,r.y-6,r.colors[2],10);
+   show('RELIC +'+r.value+' / +'+r.seconds+'S',.95);
+   if(relicMask===7){addScore(500);timeLeft=Math.min(burrowTimeLimit(stage),timeLeft+6);show('ALL RELICS +500',1.5);}
+   notify(true);
+  }
  }
  function shot(input={}){
   if(bubbles.length>=MAX_BUBBLES||roundClear>0)return;
@@ -330,7 +345,8 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   }
  }
  function step(dt,input,jumpEdge,jumpHeld){
-  elapsed+=dt;stageTime+=dt;comboTime=Math.max(0,comboTime-dt);if(!comboTime)combo=0;bannerTime=Math.max(0,bannerTime-dt);
+  const livesBefore=lives;
+  elapsed+=dt;stageTime+=dt;if(!roundClear)timeLeft=Math.max(0,timeLeft-dt);comboTime=Math.max(0,comboTime-dt);if(!comboTime)combo=0;bannerTime=Math.max(0,bannerTime-dt);
   for(const p of fx){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=70*dt;}fx=fx.filter(p=>p.t>0);
   movePlayer(dt,input,jumpEdge,jumpHeld);
   if(!roundClear)for(const e of enemies)moveEnemy(e,dt);
@@ -341,8 +357,11 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   for(const b of bubbles)if(!b.dead&&b.phase==='float'&&!jumpHeld&&b.grace<=0&&nearBubble(player,b))pop(b);
   bubbles=bubbles.filter(b=>!b.dead);
   for(const f of fruits){f.t-=dt;footMove(f,dt,platformList);if(overlaps(player,f,2)){addScore(f.value);spark(f.x,f.y-3,'#ffe1a4',7);f.t=0;}}
-  fruits=fruits.filter(f=>f.t>0);
-  if(!roundClear&&alive().length===0){roundClear=2.0;cleared++;addScore(400*stage);show('BURROW CLEARED!',2);notify(true);}
+  fruits=fruits.filter(f=>f.t>0);collectRelics();
+  if(!foesCleared&&alive().length===0){foesCleared=true;
+   if(relicMask!==7){timeLeft=Math.max(timeLeft,30);show('FIND ALL RELICS!',1.6);notify(true);}
+  }
+  if(!roundClear&&foesCleared&&relicMask===7){roundClear=2.0;cleared++;addScore(400*stage);show('BURROW CLEARED!',2);notify(true);}
   else if(roundClear>0){
    roundClear-=dt;if(roundClear<=0){
     roundClear=0;
@@ -350,6 +369,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
     else startStage(stage+1);
    }
   }
+  if(!roundClear&&timeLeft<=0&&mode==='playing'){if(lives<livesBefore)timeLeft=burrowTimeLimit(stage);else stageTimeout();}
  }
  function update(delta=0,input={}){
   if(disposed)return false;const dt=clamp(finite(delta),0,.25);clock+=dt;
@@ -398,7 +418,8 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
    rect(ctx,x,y,3,1,t.wall);rect(ctx,x+2,y+2,2,1,t.deep);
   }
   drawBurrowCaveEdges(ctx,t,{width:W,top:TOP,bottom:BOTTOM,platforms:platformList});
-  for(const p of platformList)platformArt(ctx,terrain,t,p);
+  for(const p of platformList)platformArt(ctx,terrain,t,burrowVisualPlatform(p,W,LEFT,RIGHT));
+  for(const r of burrowRelics(stage))if(!(relicMask&(1<<r.id)))drawBurrowRelic(ctx,r,clock);
   // Downward current and side warp indicators. Gaps are deliberate passageways.
   for(let x=LEFT+5;x<RIGHT-6;x+=13)if(!platformList.some(p=>p.y===199&&x>=p.x&&x<p.x+p.w)){rect(ctx,x,205,3,1,t.accent);rect(ctx,x+1,206,1,2,t.accent);}
   for(const f of fruits){const blink=f.t<1.25&&Math.floor(clock*12)%2;if(blink)continue;const x=Math.round(f.x),y=Math.round(f.y);rect(ctx,x-3,y-6,6,5,'#55445b');rect(ctx,x-2,y-7,4,5,f.color);rect(ctx,x-1,y-7,2,1,'#fff4ce');rect(ctx,x,y-9,1,2,'#85c19b');}
@@ -424,25 +445,44 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   for(const e of fx){ctx.globalAlpha=clamp(e.t*4,0,1);rect(ctx,e.x,e.y,e.t>.25?2:1,1,e.color);}ctx.globalAlpha=1;
   rect(ctx,0,0,W,24,'#101c2d');rect(ctx,0,23,W,1,t.edging);
   text(ctx,'SCORE '+fmt(score),10,5,'#d7f5d8',1);text(ctx,'BEST '+fmt(high),10,15,'#8ba8b0',1);
-  text(ctx,'BURROW '+stage+'/'+limit,192,5,t.accent,1,'center');text(ctx,bannerTime>0?banner:stageTime>42?'HURRY!':stageTime<4?STAGE_HINT[stage-1]:levels[stage-1].name,192,15,stageTime>42?'#f4a39a':'#b1cad2',1,'center');
+  text(ctx,'BURROW '+stage+'/'+limit,192,5,t.accent,1,'center');text(ctx,bannerTime>0?banner:timeLeft<=20?'HURRY!':foesCleared&&relicMask!==7?'FIND ALL RELICS!':stageTime<4?STAGE_HINT[stage-1]:levels[stage-1].name,176,15,timeLeft<=20?'#f4a39a':'#b1cad2',1,'center');
+  text(ctx,'TIME '+Math.ceil(timeLeft),294,5,timeLeft<=20?'#f5a69a':'#f0dfac',1,'right');
+  text(ctx,'RELICS '+burrowRelicCount(relicMask)+'/3',296,15,relicMask===7?'#b3ebb0':'#dfc7ed',1,'right');
   for(let i=0;i<5;i++)drawHeart(ctx,303+i*13,4,i<lives);
-  text(ctx,'FOES '+alive().length,374,15,'#d7f5d8',1,'right');
+  text(ctx,'FOES '+alive().length,374,15,foesCleared?'#b3ebb0':'#d7f5d8',1,'right');
   rect(ctx,0,210,W,6,'#102238');text(ctx,'DIR+A BUBBLE / X JUMP / DOWN+X DROP',192,209,'#d1e6cf',1,'center');
  }
+ // Original bubbly lettering uses stepped rounded pixels and translucent
+ // jewel-like shading; retains the compact native game typography elsewhere.
+ function bubbleWord(word,y,scale,colors){
+  let w=[...word].reduce((n,k)=>n+(glyph[k][0].length+1)*scale,0)-scale,x=Math.round((W-w)/2),pixels=[];
+  for(const k of word){const g=glyph[k];for(let i=0;i<7;i++)for(let j=0;j<g[i].length;j++)if(g[i][j]==='1')pixels.push({x:x+j*scale,y:y+i*scale,row:i});x+=(g[0].length+1)*scale;}
+  for(const a of pixels)rect(ctx,a.x-2,a.y,scale+4,scale+5,colors[0]);
+  for(const a of pixels){rect(ctx,a.x-1,a.y-1,scale+2,scale+2,a.row<2?colors[3]:a.row<5?colors[2]:colors[1]);if(a.row<2)rect(ctx,a.x,a.y-1,scale,1,colors[4]);}
+ }
  function drawTitle(){
-  const t=pal[0];rect(ctx,0,0,W,H,t.sky);
-  for(let y=7;y<H;y+=18)for(let x=4;x<W;x+=22){rect(ctx,x+(y%4),y,3,1,t.wall);rect(ctx,x+5,y+7,1,2,t.deep);}
-  rect(ctx,17,23,350,173,'#203a4b');rect(ctx,19,25,346,169,'#11273b');rect(ctx,21,27,342,165,'#152c3e');
-  for(const p of [P(20,112,173),P(266,365,173),P(20,80,105),P(298,360,105)])platformArt(ctx,terrain,t,p);
-  const hero={x:62,y:173,h:17,hw:6,dir:1};
-  if(!drawArcadeSprite(ctx,atlas,{id:'hero',x:62,y:173,direction:6,action:'attack',frame:1,scale:1.4}))fallback(ctx,hero,true);
-  for(let i=0;i<4;i++){let x=i%2?329:49,y=51+i*24+Math.sin(clock*2+i)*4;const e=i===3?null:{id:i===1?'slime':'bat',dir:i%2?1:-1,h:12};bubbleSprite(ctx,{x,y,r:i===3?10:13,enemy:e,life:9},clock,atlas);}
-  text(ctx,"FELIX'S ARCADE",192,34,'#9fbab7',1,'center');
-  text(ctx,'BUBBLE',193,54,'#1a4252',4,'center');text(ctx,'BUBBLE',192,52,'#b1f0df',4,'center');
-  text(ctx,'BURROW',193,84,'#203f57',4,'center');text(ctx,'BURROW',192,82,'#c5d8ff',4,'center');
-  text(ctx,'TRAP. POP. EXPLORE.',192,120,'#c4dfd9',1,'center');
-  rect(ctx,117,139,150,24,'#679caa');rect(ctx,119,141,146,20,'#233c56');text(ctx,'PRESS START',192,145,'#fff1c7',2,'center');
-  text(ctx,'BEST '+fmt(high),192,177,'#a5bac5',1,'center');text(ctx,limit+' BURROWS - DIR+A BUBBLE - X JUMP',192,200,'#b9d5d0',1,'center');
+  const t=pal[0];rect(ctx,0,0,W,H,'#101a30');
+  // Vaulted cave: broad dark central pocket, stepped side rock, depth ledges.
+  poly(ctx,[[6,216],[6,42],[42,10],[96,1],[288,1],[342,10],[378,42],[378,216]],'#1c3749');
+  poly(ctx,[[15,216],[15,48],[50,17],[108,8],[276,8],[334,17],[369,48],[369,216]],'#28505a');
+  poly(ctx,[[27,216],[27,53],[59,25],[117,14],[267,14],[325,25],[357,53],[357,216]],'#122a3c');
+  for(const s of [-1,1]){const x=s===1?W-1:0;poly(ctx,[[x,0],[x-s*70,0],[x-s*50,16],[x-s*27,55],[x-s*17,140],[x-s*49,H],[x,H]],'#203b4b');for(let j=0;j<11;j++)rect(ctx,x-s*(8+(j*7)%40),14+j*17,4+j%4,1,'#385d64');}
+  for(let j=0;j<12;j++){const x=27+j*30,y=7+(j%3)*3,h=13+(j*13)%22;poly(ctx,[[x-7,y],[x+7,y],[x+3,y+h],[x-2,y+h*.62]],'#1a3443');}
+  for(const p of [P(15,114,181),P(268,369,181),P(15,88,103),P(296,369,103)])platformArt(ctx,terrain,t,p);
+  for(let i=0;i<14;i++){const x=i<7?14+(i*17)%78:W-14-(i*19)%78,y=185+(i*9)%23;rect(ctx,x,y,3+i%2,1,i%3?'#315562':'#6b9d8b');}
+  const titleHero={x:63,y:181,h:17,hw:6,dir:1};
+  if(!drawArcadeSprite(ctx,atlas,{id:'hero',x:63,y:181,direction:6,action:'attack',frame:1,scale:1.7}))fallback(ctx,titleHero,true);
+  if(!drawArcadeSprite(ctx,atlas,{id:'skeleton',x:327,y:181,direction:2,action:'idle',frame:0,scale:1.45}))fallback(ctx,{x:327,y:181,h:17});
+  const groups=[[47,52,17,'bat'],[331,58,16,'slime'],[81,90,11,null],[309,102,14,'spider'],[93,143,12,null],[286,139,8,null]];
+  groups.forEach(([x,y,r,id],i)=>{const bob=Math.round(Math.sin(clock*1.75+i)*4),enemy=id?{id,dir:i%2?1:-1,h:12}:null;bubbleSprite(ctx,{x,y:y+bob,r,enemy,life:9},clock,atlas);});
+  // Hand-shaped logo in a quiet central cavern; bubbles and hero stay in
+  // the clear side pockets, not underneath the actionable controls.
+  text(ctx,"FELIX'S ARCADE",192,26,'#9dbebd',1,'center');
+  bubbleWord('BUBBLE',43,5,['#153c54','#68b3c8','#98e6d5','#c7f3dd','#f8ffcf']);
+  bubbleWord('BURROW',85,5,['#243c6a','#8294cd','#b2b8f4','#d7d8fd','#f8f4ff']);
+  text(ctx,'TRAP. POP. EXPLORE.',192,127,'#b9e4d6',1,'center');
+  text(ctx,'BEST '+fmt(high),192,139,'#a8becd',1,'center');
+  rect(ctx,0,207,W,9,'#132437');text(ctx,limit+' BURROWS - DIR+A BUBBLE - X JUMP',192,208,'#a9cfc8',1,'center');
  }
  function draw(){
   if(disposed||!ctx)return false;
@@ -450,7 +490,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
    drawArena();
    if(mode==='paused'||mode==='won'||mode==='lost'){
     ctx.globalAlpha=.68;rect(ctx,0,24,W,186,'#080d18');ctx.globalAlpha=1;
-    rect(ctx,83,75,218,72,'#85b9b5');rect(ctx,85,77,214,68,'#1e384e');rect(ctx,89,81,206,60,'#142c43');
+    const cardH=mode==='paused'?105:72;rect(ctx,83,75,218,cardH,'#85b9b5');rect(ctx,85,77,214,cardH-4,'#1e384e');rect(ctx,89,81,206,cardH-12,'#142c43');
     text(ctx,mode==='won'?'PEARL RECOVERED':mode==='lost'?'OUT OF LIVES':'PAUSED',192,90,'#d3f5d3',2,'center');
     text(ctx,mode==='won'||mode==='lost'?'SCORE '+fmt(score):'REST IN THE BURROW',192,113,'#aac6d2',1,'center');
     text(ctx,mode==='paused'?'START TO RESUME':'START TO PLAY AGAIN',192,127,'#f6e2a8',1,'center');
@@ -459,19 +499,30 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   return true;
  }
  function exportSave(){
-  return JSON.parse(JSON.stringify({version:1,game:'bubble-burrow',mode,stage,score,lives,high,clock,elapsed,stageTime,combo,bestCombo,comboTime,cleared,bounces,extraAt,uid,roundClear,shotCooldown,banner,bannerTime,rng:random.state(),player,enemies,bubbles:bubbles.map(({enemy,...b})=>({...b,enemyUid:enemy?.uid??null})),fruits}));
+  return JSON.parse(JSON.stringify({version:1,game:'bubble-burrow',mode,stage,score,lives,high,clock,elapsed,stageTime,timeLeft,relicMask,foesCleared,relicObjectiveVersion:2,combo,bestCombo,comboTime,cleared,bounces,extraAt,uid,roundClear,shotCooldown,banner,bannerTime,rng:random.state(),player,enemies,bubbles:bubbles.map(({enemy,...b})=>({...b,enemyUid:enemy?.uid??null})),fruits}));
  }
- function importSave(v){
+ function validateSave(v){
   const nums=['stage','score','lives','high','clock','elapsed','stageTime','combo','bestCombo','comboTime','cleared','bounces','extraAt','uid','roundClear','shotCooldown','bannerTime','rng'];
   const vec=(o,keys)=>o&&keys.every(k=>Number.isFinite(o[k]));
   if(disposed||!v||v.version!==1||v.game!=='bubble-burrow'||!['playing','paused','won','lost'].includes(v.mode)||nums.some(k=>!Number.isFinite(v[k]))||!Number.isInteger(v.stage)||v.stage<1||v.stage>limit||v.lives<0||v.lives>5||v.extraAt<5000||!vec(v.player,['x','y','hw','h','vx','vy','dir','inv','coyote','jumpBuffer','attack','walk'])||!Array.isArray(v.enemies)||v.enemies.length>8||!v.enemies.every(e=>vec(e,['x','y','uid','hw','h','vx','vy','dir','armor','flash','stun','jumpWait','phase','move'])&&Object.hasOwn(specs,e.id)&&['active','trapped','dead'].includes(e.status))||new Set(v.enemies.map(e=>e.uid)).size!==v.enemies.length||!Array.isArray(v.bubbles)||v.bubbles.length>MAX_BUBBLES||!v.bubbles.every(b=>vec(b,['uid','x','y','vx','vy','r','life','grace','side'])&&['shot','float'].includes(b.phase)&&(b.enemyUid===null||v.enemies.some(e=>e.uid===b.enemyUid)))||!Array.isArray(v.fruits)||v.fruits.length>20||!v.fruits.every(f=>vec(f,['x','y','vy','hw','h','t','value'])))return false;
+  if(v.timeLeft!==undefined&&(!Number.isFinite(v.timeLeft)||v.timeLeft<0||v.timeLeft>burrowTimeLimit(v.stage)))return false;
+  if(v.relicObjectiveVersion!==undefined&&![2].includes(v.relicObjectiveVersion))return false;
+  if(v.foesCleared!==undefined&&typeof v.foesCleared!=='boolean')return false;
+  if(v.relicMask!==undefined&&(!Number.isInteger(v.relicMask)||v.relicMask<0||v.relicMask>7))return false;
+  return true;
+ }
+ function importSave(v){
+  if(!validateSave(v))return false;
   const copy=JSON.parse(JSON.stringify(v));({mode,stage,score,lives,clock,elapsed,stageTime,combo,bestCombo,comboTime,cleared,bounces,extraAt,uid,roundClear,shotCooldown,bannerTime,player,enemies,fruits}=copy);
+  timeLeft=v.timeLeft??Math.max(15,burrowTimeLimit(stage)-Math.max(0,stageTime));foesCleared=enemies.every(e=>e.status==='dead')&&(v.relicObjectiveVersion!==2||v.foesCleared!==false);relicMask=v.relicMask??0;
+  // Old enemy-only clears or in-flight clear interludes are already earned.
+  if(v.relicObjectiveVersion!==2&&(foesCleared||roundClear>0||mode==='won'))relicMask=7;
   high=Math.max(high,score,v.high);random=rng(v.rng);platformList=levels[stage-1].platforms;banner=typeof v.banner==='string'?v.banner.slice(0,40):'';
   bubbles=copy.bubbles.map(({enemyUid,...b})=>({...b,life:b.phase==='float'?Math.min(b.life,enemyUid===null?EMPTY_BUBBLE_TIMER:BUBBLE_TIMER):b.life,enemy:enemyUid===null?null:enemies.find(e=>e.uid===enemyUid)}));for(const e of enemies)if(e.escapeFall&&(!e.escapeLanding||!Number.isFinite(e.escapeLanding.x)||!Number.isFinite(e.escapeLanding.y)))e.escapeLanding=planEscapeLanding(e);fx=[];prevJump=false;notify(true);return true;
  }
- function inspect(){return {state:getState(),player:player?{...player}:null,platforms:platformList.map(p=>({...p})),enemies:enemies.map(e=>({...e})),bubbles:bubbles.map(b=>({...b,enemy:b.enemy?{...b.enemy}:null})),fruits:fruits.map(f=>({...f})),disposed,assets:{sprites:!!atlas,terrain:!!terrain}};}
+ function inspect(){return {state:getState(),player:player?{...player}:null,platforms:platformList.map(p=>({...p})),enemies:enemies.map(e=>({...e})),bubbles:bubbles.map(b=>({...b,enemy:b.enemy?{...b.enemy}:null})),fruits:fruits.map(f=>({...f})),relics:burrowRelics(stage).filter(r=>!(relicMask&(1<<r.id))),disposed,assets:{sprites:!!atlas,terrain:!!terrain}};}
  function dispose(){if(disposed)return false;disposed=true;ctx=atlas=terrain=null;player=null;enemies=bubbles=fruits=fx=[];return true;}
- notify(true);return Object.freeze({getState,start,restart,setPaused,update,draw,dispose,inspect,assetsReady,exportSave,importSave});
+ notify(true);return Object.freeze({getState,start,restart,setPaused,update,draw,dispose,inspect,assetsReady,exportSave,importSave,validateSave});
 }
 
 

@@ -6,7 +6,7 @@ import {npcDialogueView} from '../src/npc-quests.mjs';
 import {trainInteraction} from '../src/train-test.mjs';
 import {hogwartsBlocked,hogwartsMap,hogwartsWorldPoint} from '../src/hogwarts-layout.mjs';
 import {hogwartsPortraitFrames,hogwartsPortraitStand} from '../src/hogwarts-portraits.mjs';
-import {hogwartsDirectionDestinations,hogwartsDirectionTrail,tickHogwartsDirections} from '../src/hogwarts-portrait-directions.mjs';
+import {hogwartsDirectionDestinations,hogwartsDirectionTrail,tickHogwartsDirections,drawHogwartsDirectionTrails,hogwartsTrailPulseStrength} from '../src/hogwarts-portrait-directions.mjs';
 
 const MAIN='hogwarts-floor-1',BASEMENT='hogwarts-b1',LOWER='hogwarts-b2';
 
@@ -116,4 +116,17 @@ test('a portrait shows every destination alphabetically without floor or paging 
  assert.equal(player.ui.index,0);
  select(game,player,'greeting');
  assert.equal(player.ui.node,'greeting');
+});
+
+test('directional pulse travels in increasing arc length at constant speed, with a shorter bright front and fading tail',()=>{
+ const d=[0,12,24,36,48,60,72,84,96];
+ for(let i=0;i<5;i++){const elapsed=(i*12+3)/72;assert.equal(hogwartsTrailPulseStrength(d[i],elapsed),3);assert.equal(hogwartsTrailPulseStrength(d[i+1],elapsed),0);if(i>0)assert.equal(hogwartsTrailPulseStrength(d[i-1],elapsed),2);if(i>1)assert.equal(hogwartsTrailPulseStrength(d[i-2],elapsed),1);}
+ assert.equal(hogwartsTrailPulseStrength(96,3/72),3);
+});
+test('real portrait path pulse uses bounded pixel paints, preserves points, viewport and owner filtering',()=>{
+ const {game,player}=setup(),frame=hogwartsPortraitFrames(MAIN).find(p=>p.id==='hook-quarterdeck'),route=ask(game,player,frame,LOWER,'Potions Classroom'),segment=route.segments[0],original=JSON.stringify(segment.points);
+ const ctx={globalAlpha:1,fillStyle:'',calls:[],save(){},restore(){},fillRect(x,y,w,h){this.calls.push({x,y,w,h,color:this.fillStyle})}},view={left:-Infinity,right:Infinity,top:-Infinity,bottom:Infinity};
+ drawHogwartsDirectionTrails(ctx,game,[player],MAIN,view,[player.id]);const first=ctx.calls.filter(v=>v.color==='#fff7d0'&&v.w===3);assert(first.length);assert(ctx.calls.length<=segment.points.length*6);
+ game.time+=12/72;ctx.calls=[];drawHogwartsDirectionTrails(ctx,game,[player],MAIN,view,[player.id]);assert.notDeepEqual(ctx.calls.filter(v=>v.color==='#fff7d0'&&v.w===3),first);assert(ctx.calls.length<=segment.points.length*6);assert.equal(JSON.stringify(segment.points),original);
+ ctx.calls=[];drawHogwartsDirectionTrails(ctx,game,[player],MAIN,view,[player.id+99]);assert.equal(ctx.calls.length,0);drawHogwartsDirectionTrails(ctx,game,[player],LOWER,view,[player.id]);assert.equal(ctx.calls.length,0);
 });

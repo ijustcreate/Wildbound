@@ -1,10 +1,13 @@
 // Deterministic, input-only player used for native engine regressions/captures.
 // Uses the read-only inspection snapshot for steering, never mutates game state.
+import {makeBurrowRelicPilot} from './bubble-burrow-relic-pilot.mjs';
 export function makeBurrowBot(){
+ const relicPilot=makeBurrowRelicPilot();
  let prevJump=false,retreat=0,retreatDir=1;
  return s=>{
   const p=s.player;
   if(!p)return {};
+  if(s.state.foesCleared&&s.relics?.length)return relicPilot(s);
   const bs=s.bubbles.filter(b=>b.enemy&&b.phase==='float').map(b=>({x:b.x,y:b.y+8,bubble:true,d:Math.abs(b.x-p.x)+Math.abs(b.y+8-p.y)*1.2}));
   const es=s.enemies.filter(e=>e.status==='active').map(e=>({...e,d:Math.abs(e.x-p.x)+Math.abs(e.y-p.y)*1.2+8}));
   const near=es.filter(e=>Math.abs(e.y-p.y)<17).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];

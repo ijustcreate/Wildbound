@@ -31,9 +31,9 @@ test('stock has ordinary health supplies, varied weapons, actual jars, few essen
   const stock=createClawStock(seed,'claw-test-'+seed);assert.equal(stock.entries.length,CLAW_FRESH_STOCK_COUNT);
   assert.ok(stock.entries.filter(p=>p.type==='potion').length>=3);
   assert.equal(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='weapon').length,4);
-  assert.equal(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='jar').length,3);
+  assert.equal(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='jar').length,3);assert.equal(stock.entries.filter(p=>p.type==='chocolate_frog').length,2);
   assert.ok(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='essence').length>=2&&stock.entries.filter(p=>clawPrizeDef(p.type).kind==='essence').length<=3);
-  assert.ok(stock.entries.every(p=>ITEMS[p.type]&&!ITEMS[p.type].devOnly&&!ITEMS[p.type].questReward));assert.ok(stock.entries.every(p=>!clawChuteContains(p.x,p.z,clawPrizeDef(p.type).radius)));
+  assert.ok(stock.entries.every(p=>ITEMS[p.type]&&!ITEMS[p.type].devOnly&&(!ITEMS[p.type].questReward||p.type==='chocolate_frog')));assert.ok(stock.entries.every(p=>!clawChuteContains(p.x,p.z,clawPrizeDef(p.type).radius)));
  }
 });
 test('complete crane animation delivers to owner tray, explicit claim adds native prize exactly once',()=>{
@@ -152,7 +152,7 @@ test('still hook is straight; x/z steering stops after quarter second and hook p
  const second=slipFixture(null),m=second.machine;
  m.update(1/60,{action:true,x:.7,y:.7});let peakX=0,peakZ=0;
  for(let i=0;i<17;i++){st=m.update(1/60,{x:.7,y:.7});peakX=Math.max(peakX,Math.abs(st.claw.swayX));peakZ=Math.max(peakZ,Math.abs(st.claw.swayZ));}
- assert(st.claw.x>initial.x+2&&st.claw.z>initial.z+2);assert(peakX>.2&&peakZ>.2);
+ assert(st.claw.x>initial.x+2&&st.claw.z>initial.z+2);assert(peakX>.1&&peakZ>.1);assert(peakX<=1.8&&peakZ<=1.5);
  const stopped={x:st.claw.x,z:st.claw.z};
  for(let i=0;i<30;i++)st=m.update(1/60,{x:-1,y:-1});
  assert.equal(st.claw.x,stopped.x);assert.equal(st.claw.z,stopped.z);assert.equal(second.p.coins,100-1);assert.equal(p.coins,gold-1);
@@ -171,4 +171,12 @@ test('recent cart motion persists into paid drop, whereas settled hook stays ver
  for(let i=0;i<90;i++)a.machine.update(1/60,{});
  for(let i=0;i<45;i++)b.machine.update(1/30,{});
  const sa=a.machine.getState(),sb=b.machine.getState();assert.equal(sa.phase,sb.phase);assert.equal(sa.result?.reason,sb.result?.reason);assert.deepEqual(sa.claw,sb.claw);
+});
+
+test('boxed chocolate frog is a real stock prize, delivered and claimed just once for one gold',()=>{
+ const {g,p}=newNative(),stock=createClawStock(17,'claw-boxed-frog-17');g.trainTest.felixArcadeClaw=stock;
+ const item=stock.entries.find(e=>e.type==='chocolate_frog');const m=createClawGame({game:g,hero:p});m.start();
+ const before=count(p,item.type),gold=p.coins;aim(m,item.id);assert.equal(m.getState().selected.type,item.type);const result=drop(m);
+ assert.equal(result.reserved,1);assert.equal(result.result.type,item.type);assert.equal(p.coins,gold-1);claim(m,true);assert.equal(count(p,item.type),before+1);claim(m,true);assert.equal(count(p,item.type),before+1);
+ const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(restored.trainTest.felixArcadeClaw.entries.find(e=>e.id===item.id).status,'claimed');assert.equal(count(restored.players[0],item.type),before+1);m.dispose();
 });

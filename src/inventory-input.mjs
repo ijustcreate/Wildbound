@@ -16,6 +16,24 @@ export function npcPanelPadInput(pad){
  };
 }
 
+// A dialogue borrows menu buttons and the stick directions while open. On
+// close movement is returned immediately, even if the stick stays deflected.
+// Suppress only physical buttons that were actually held in the menu until
+// their individual release, so selecting Farewell cannot jump/attack/reopen.
+export function npcPanelReleasePad(heldByPad,pad,panelOpen){
+ const index=pad.index;
+ if(panelOpen){
+  heldByPad.set(index,new Set(Array.from(pad.buttons,(b,i)=>b.pressed?i:-1).filter(i=>i>=0)));
+  return pad;
+ }
+ const held=heldByPad.get(index);
+ if(!held)return pad;
+ for(const i of held)if(!pad.buttons[i]?.pressed)held.delete(i);
+ if(!held.size){heldByPad.delete(index);return pad;}
+ return {...pad,index:pad.index,id:pad.id,mapping:pad.mapping,connected:pad.connected,axes:pad.axes,
+  buttons:Array.from(pad.buttons,(b,i)=>held.has(i)?{pressed:false,value:0}:b)};
+}
+
 // Panel ownership is captured when opened, not inherited from global DOM focus.
 export function playerInput(players,p,inputs){
  if(players.find(q=>q.device===p.device)!==p)return {};

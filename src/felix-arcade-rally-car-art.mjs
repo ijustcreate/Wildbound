@@ -15,7 +15,7 @@ export const RALLY_CARS=Object.freeze([
  p('pickup','BLACK PICKUP','Heavy off-road torque',{id:'court-pickup',kind:'pickup',courtCar:true,w:80,h:160}, {speed:178,accel:96,grip:7.3,turn:2.48,brake:161,offroad:1.18,mass:1.2},'#888d85'),
  p('pickup-red','RED PICKUP','Trail tuned pickup',{id:'court-pickup-red',kind:'pickup-red',courtCar:true,w:80,h:160}, {speed:181,accel:99,grip:7.5,turn:2.52,brake:164,offroad:1.22,mass:1.2},'#c46e59'),
  p('time-machine','TIME MACHINE','High speed coupe',{id:'court-time-machine',kind:'time-machine',courtCar:true,w:80,h:144}, {speed:216,accel:128,grip:8.5,turn:2.66,brake:194},'#ced2d5'),
- p('rv','MOTORHOME RV','Heavy touring coach',{id:'court-rv',kind:'rv',courtCar:true,w:96,h:208}, {speed:157,accel:78,grip:6.7,turn:2.26,brake:145,mass:1.6},'#e1c9a6'),
+ p('rv','MOTORHOME RV','Heavy touring coach',{id:'court-rv',kind:'rv',courtCar:true,w:96,h:208}, {speed:184,accel:53,grip:6.15,turn:2.18,brake:140,mass:1.9},'#e1c9a6'),
  p('maple-sundae','SUNDAE TRUCK','Ice cream delivery',{id:'maple-sundae',iceCream:true,courtCar:true,w:96,h:208}, {speed:164,accel:85,grip:7.0,turn:2.36,brake:150,mass:1.55},'#6cb6be'),
  p('mystery-machine','MYSTERY MACHINE','Portable adventure van',{id:'mystery-machine-arcade',carryItem:'mystery_machine_key',w:65,h:102}, {speed:177,accel:97,grip:7.7,turn:2.63,brake:161,offroad:1.13,mass:1.12},'#80bfa0'),
  p('hover-car','MUSEUM HOVER CAR','Fast futuristic hovercar',{id:'hover-arcade',hover:true,carryItem:'futuristic_briefcase',w:60,h:84,engineOn:false}, {speed:210,accel:136,grip:6.8,turn:3.00,brake:195,offroad:1.25},'#d6c8a7'),

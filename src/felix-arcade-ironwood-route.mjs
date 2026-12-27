@@ -1,4 +1,5 @@
 /** Hand-authored Ironwood campaign route and native paper-map renderer. */
+import {drawIronwoodMapTerrain,ironwoodMapPathColor} from "./felix-arcade-ironwood-map-art.mjs";
 const F=['#223c38','#335546','#53745a','#2b4539','#7d7850','#a18a5a'];
 const R=['#293640','#47565b','#70756c','#354447','#89806b','#b19a73'];
 const N=['#252c3e','#414158','#5f5366','#383940','#76665e','#99846c'];
@@ -60,10 +61,8 @@ export function drawIronwoodMap(c,stages,{completed,ratings={},selected,unlocked
  const chapters=Math.ceil(stages.length/5);
  for(let i=0;i<chapters;i++){const x=37+i*64,done=unlocked>=i*5+4&&completed.has(ironwoodStageId(stages[i*5+4],i*5+4));rect(c,x,33,54,12,i===chapter?'#8f714d':i*5<=unlocked?'#b19d6b':'#c1b084');text(c,(done?'CLEAR ': 'CH ')+(i+1),x+27,36,i===chapter?'#fff0ba':'#69573f',1,'center');}
  text(c,region+' / MOVE TO SELECT',192,51,'#65523d',1,'center');
- for(let i=0;i<nodes.length;i++){const n=nodes[i],x=n.x,y=n.y;
-  for(let k=0;k<3;k++){const qx=x-20+k*17,qy=y-18+k%2*4;if(n.biome===0)pine(c,qx,qy);else if(n.biome===1)ruin(c,qx,qy);else if(n.biome===2)thorn(c,qx,qy);else keep(c,qx,qy);}
- }
- for(let i=0;i<nodes.length-1;i++)path(c,nodes[i],nodes[i+1],nodes[i].index<unlocked?'#526f50':'#948265',nodes[i].index>=unlocked);
+ drawIronwoodMapTerrain(c,nodes,stages);
+ for(let i=0;i<nodes.length-1;i++)path(c,nodes[i],nodes[i+1],ironwoodMapPathColor(nodes[i].biome,nodes[i].index<unlocked),nodes[i].index>=unlocked);
  for(const n of nodes){
   const done=completed.has(n.id),locked=n.index>unlocked,sel=n.index===selected;
   const color=locked?'#9a886b':done?'#618260':'#c18b4e';

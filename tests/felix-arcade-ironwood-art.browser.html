@@ -17,7 +17,7 @@ window.stageQA=async()=>{
  const c=document.createElement('canvas');const engine=createIronwoodSiegeGame({canvas:c,seed:42});await engine.assetsReady;const cover=await loadIronwoodCover();if(!cover||cover.naturalWidth!==384||cover.naturalHeight!==216)throw Error('Native cover missing or incorrect dimensions');
  engine.start();const seed=engine.exportSave(),images={},stageHashes=[],motionHashes=[];
  for(const [biome,st] of [0,6,10,24].entries()){
-  const save=structuredClone(seed);save.stage=st;save.stageId=IRONWOOD_STAGES[st].id;save.completed=IRONWOOD_STAGES.slice(0,st).map(s=>s.id);save.mapSelected=st;save.wave=0;save.camera=448*st+28;save.player.x=save.camera+145;save.player.y=167;save.banner=0;save.enemies=save.enemies.map((e,i)=>({...e,type:IRONWOOD_STAGES[st].waves[0][i]||IRONWOOD_STAGES[st].waves[0][0],x:save.camera+235+i*34,y:155+i*12}));
+  const save=structuredClone(seed);save.stage=st;save.stageId=IRONWOOD_STAGES[st].id;save.completed=IRONWOOD_STAGES.slice(0,st).map(s=>s.id);save.mapSelected=st;save.wave=0;save.camera=544*st+28;save.player.x=save.camera+145;save.player.y=167;save.banner=0;save.enemies=save.enemies.map((e,i)=>({...e,type:IRONWOOD_STAGES[st].waves[0][i]||IRONWOOD_STAGES[st].waves[0][0],x:save.camera+235+i*34,y:155+i*12}));
   if(!engine.importSave(save))throw Error('fixture save refused');engine.draw();images['stage-'+(biome+1)]=cap(c);stageHashes.push(hash(c));
   save.camera+=72;save.player.x+=72;engine.importSave(save);engine.draw();images['stage-'+(biome+1)+'-scroll']=cap(c);motionHashes.push(hash(c));
  }

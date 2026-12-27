@@ -8,7 +8,7 @@ import {spawnParticleEffect} from './src/particles.mjs';
 import {rememberSafePositions,recoverToSafety,recoveryReason} from './src/safe-recovery.mjs';
 import {updateTrainAudio} from './src/train-audio.mjs';
 import {routeLootController} from './src/loot-controller.mjs';
-import {npcPanelPadInput} from './src/inventory-input.mjs';
+import {npcPanelPadInput,npcPanelReleasePad} from './src/inventory-input.mjs';
 import {seatOpeningParty} from './src/opening-board.mjs';
 import {mountCampSettings,shapeCampStick} from './src/settings-camp.mjs';
 import {mountFeedback} from './src/desktop-feedback.mjs';
@@ -2174,7 +2174,7 @@ window.addEventListener("keydown", (e) => {
     !document.querySelector("dialog[open]")
   ) {
     e.preventDefault();
-    pause();
+    if(!e.repeat)pause();
     return;
   }
   if (
@@ -2492,7 +2492,7 @@ function dialogController(pad, previous) {
     else dialog.requestClose?.();
   }
 }
-const npcPanelPads=new Set();
+const npcPanelPads=new Map();
 function inputFrame() {
   if(!pauseCheatActive())pauseCheat.reset();
   if(!window.desktop&&document.visibilityState==='hidden'&&lobbyLanding?.active)return {};
@@ -2526,6 +2526,11 @@ function inputFrame() {
       if(!held.size)chessExitHeld.delete(pad.index);
       else pad={...pad,index:pad.index,id:pad.id,mapping:pad.mapping,connected:pad.connected,axes:pad.axes,
         buttons:Array.from(pad.buttons,(button,index)=>held.has(index)?{pressed:false,value:0}:button)};
+    }
+    if(!modal){
+      const panelOwner=game.players.find(p=>p.device==='pad:'+pad.index);
+      const panelOpen=panelOwner?.ui?.shop==='library-read'||screen==='play'&&!!panelOwner?.ui?.shop;
+      pad=npcPanelReleasePad(npcPanelPads,pad,panelOpen);
     }
     const rising = pad.buttons.some((b, i) => b.pressed && !previous[i]);
     let joinedNow = false;
@@ -2653,23 +2658,14 @@ function inputFrame() {
       continue;
     }
     if(playerForPad?.ui?.shop==='library-read'){
-      npcPanelPads.add(pad.index);heroUI.panels.get(playerForPad.id)?.portableReader?.controller(pad,previous);
+      heroUI.panels.get(playerForPad.id)?.portableReader?.controller(pad,previous);
       inputs[device]={};previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));continue;
     }
     if(screen==='play'&&playerForPad?.ui?.shop){
       // Reserve controller directions before gameplay bindings and shortcuts.
-      npcPanelPads.add(pad.index);
       inputs[device]=npcPanelPadInput(pad);
       previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));
       continue;
-    }
-    if(npcPanelPads.has(pad.index)){
-      if(pad.buttons.some(button=>button.pressed)||pad.axes.some(axis=>Math.abs(axis)>=.18)){
-        inputs[device]={};
-        previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));
-        continue;
-      }
-      npcPanelPads.delete(pad.index);
     }
     if (
       !modal &&

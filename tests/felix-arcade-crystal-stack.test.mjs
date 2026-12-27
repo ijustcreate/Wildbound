@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCrystalStackGame,crystalStackCells,crystalStackBag,CRYSTAL_STACK_COLS as C,CRYSTAL_STACK_ROWS as R} from '../src/felix-arcade-crystal-stack.mjs';
+import {createCrystalStackGame,crystalStackCells,crystalStackPreview,crystalStackBag,CRYSTAL_STACK_COLS as C,CRYSTAL_STACK_ROWS as R} from '../src/felix-arcade-crystal-stack.mjs';
 const release=g=>g.update(0,{});
 function press(g,input,dt=0){release(g);g.update(dt,input);release(g);}
 function tick(g,seconds,input={}){for(let i=0;i<Math.ceil(seconds*120);i++)g.update(1/120,input);}
@@ -204,4 +204,9 @@ test('contact ripple propagates only through occupied support, hard > soft > nat
  tick(hard,.36);assert.equal(hard.inspect().effects.ripple,null);assert.deepEqual(hard.inspect().board,board);
  const soft=fixture();tick(soft,.10,{y:1});assert.equal(soft.inspect().effects.ripple.strength,.72);assert.equal(soft.getState().pieces,0);
  const normal=fixture();tick(normal,.86);assert.equal(normal.inspect().effects.ripple.strength,.48);
+});
+
+test('all seven native preview shapes fit and center; J/L rotate only for display',()=>{
+ for(const type of ['I','O','T','S','Z','J','L']){const p=crystalStackPreview(type,77,16,7);assert.equal(p.cells.length,4);assert(p.x>=1&&p.y>=1&&p.x+p.width<=76&&p.y+p.height<=15);assert(Math.abs(p.x-(77-p.x-p.width))<=1);assert(Math.abs(p.y-(16-p.y-p.height))<=1);assert.equal(p.rotation,['J','L'].includes(type)?1:0);if(['J','L'].includes(type))assert(p.width>p.height);const held=crystalStackPreview(type,108,29,8);assert(held.y>=1&&held.y+held.height<=28);}
+ const g=createCrystalStackGame({seed:12});g.start();let s=g.exportSave();s.queue=['L','J','O','T','S','Z','I'];assert(g.importSave(s));g.setPaused(false);g.update(0,{drop:true});g.update(.15,{});assert.equal(g.inspect().active.type,'L');assert.equal(g.inspect().active.rotation,0);
 });

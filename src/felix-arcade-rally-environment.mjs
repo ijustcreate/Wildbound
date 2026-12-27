@@ -115,7 +115,21 @@ function paintStanding(c,terrain,variant){
  // Palms, saguaro and floating crystal pillars have distinct silhouettes,
  // but use the same rooted contact and falling-body geometry.
  if(terrain==='beach'){line(c,24,50,21,15,p.wood,5);line(c,23,47,20,16,p.bark,2);for(let j=0;j<6;j++){const a=j*Math.PI/3,ex=21+Math.cos(a)*17,ey=15+Math.sin(a)*8;line(c,21,15,ex,ey,p.leaves,6);line(c,21,14,ex,ey-2,p.mid,2);rect(c,ex-2,ey,4,2,p.hi);}return;}
- if(terrain==='desert'){line(c,24,50,24,13,p.dark,9);line(c,24,48,24,13,p.mid,6);line(c,22,47,22,14,p.hi,2);for(const sign of [-1,1]){const x=24+sign*10;line(c,24,33,x,33,p.dark,7);line(c,x,33,x,23+variant,p.dark,7);line(c,x,32,x,24+variant,p.mid,4);line(c,x-sign,31,x-sign,24+variant,p.hi,1);}return;}
+ if(terrain==='desert'){
+  // Upright column with rounded crown, tapered curved arm branches, vertical
+  // rib highlights and warm occlusion. Keep the exact rooted contact (24,50).
+  const dark='#354f3f',shade='#4a6e4e',mid='#708a54',light='#a6ad68',tip='#c1bd7c';
+  const top=8+variant*3;
+  const branch=(sign,y,reach,height)=>{const x=24+sign*reach,near=24+sign*4,head=y-height;
+   for(let row=head;row<=y+4;row++){const half=row===head?1:row===head+1?2:3;const bend=Math.min(4,Math.max(0,row-y+2));const at=x-sign*bend;rect(c,at-half,row,half*2+1,1,dark);if(row>head&&row<y+4){rect(c,at-half+1,row,half*2-1,1,shade);rect(c,at-half+1,row,Math.max(1,half-1),1,mid);}}
+   for(let col=Math.min(x,near);col<=Math.max(x,near);col++){const f=Math.abs(col-x)/Math.max(1,Math.abs(near-x));const yy=Math.round(y+f*2);rect(c,col,yy-1,1,5,dark);rect(c,col,yy,1,2,mid);}
+   rect(c,x-sign*1,head+2,1,Math.max(2,height-2),light);
+  };
+  if(variant!==1)branch(-1,29+variant*2,11,11+variant);
+  branch(1,36-variant*2,10+variant,14-variant*2);
+  for(let yy=top;yy<=50;yy++){const half=yy===top?1:yy===top+1?2:yy===top+2?3:yy>46?3:4;rect(c,24-half,yy,half*2+1,1,dark);if(yy>top){rect(c,24-half+1,yy,half*2-1,1,shade);rect(c,24-half+1,yy,Math.max(2,half),1,mid);if(yy<47)rect(c,22,yy,1,1,light);if(yy<45&&yy%5!==0)rect(c,25,yy,1,1,'#5b7950');}}
+  rect(c,23,top+1,2,1,tip);rect(c,22,49,4,1,'#817846');return;
+ }
  if(terrain==='sky'){line(c,24,50,24,24,p.dark,9);flat(c,24,24,9,12,p.mid);rect(c,20,17,4,25,p.hi);rect(c,26,24,5,15,p.leaves);rect(c,22,10,5,8,p.hi);return;}
  // Anchor (24,50); tallest pines fit a 48×54 native cell.
  line(c,24,50,24,25,p.dark,7);line(c,24,49,24,26,p.wood,5);line(c,23,49,23,28,p.bark,2);

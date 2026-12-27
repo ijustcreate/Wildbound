@@ -1,4 +1,4 @@
-import {FELIX_ARCADE_BOUNDS as B,FELIX_ARCADE_FLOOR as F,FELIX_ARCADE_CABINETS as CABINETS,FELIX_ARCADE_FURNITURE as FURNITURE,FELIX_ARCADE_HEARTH as HEARTH,FELIX_ARCADE_GAME_TITLES as TITLES,FELIX_ARCADE_LEADERBOARD as BOARD,arcadeCabinetFootprint,arcadeCabinetAccess} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_BOUNDS as B,FELIX_ARCADE_FLOOR as F,FELIX_ARCADE_CABINETS as CABINETS,FELIX_ARCADE_FURNITURE as FURNITURE,FELIX_ARCADE_DECOR as RUGS,FELIX_ARCADE_HEARTH as HEARTH,FELIX_ARCADE_GAME_TITLES as TITLES,FELIX_ARCADE_LEADERBOARD as BOARD,arcadeCabinetFootprint,arcadeCabinetAccess} from './felix-arcade-layout.mjs';
 import {CABINET_SPRITE_SIZE as SPRITE,CABINET_SPRITE_ROWS as ROWS} from './felix-arcade-cabinet-pixels.mjs';
 
 const px=(c,col,x,y,w=1,h=1)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
@@ -67,8 +67,10 @@ function carpet(c,x,y,w,h,base='#392d4c',hi='#715478'){
  px(c,'#292439',x+2,y+2,w-4,h-4);px(c,base,x+4,y+4,w-8,h-8);
  for(const side of [y+5,y+h-6])px(c,'#54405f',x+5,side,w-10,1);
  c.save();c.beginPath();c.rect(x+6,y+6,w-12,h-12);c.clip();
- for(let yy=y+9;yy<y+h-5;yy+=13)for(let xx=x+9;xx<x+w-5;xx+=19){
-  const n=hash(xx,yy),sx=xx+(n%5),sy=yy+(n%3),cols=['#bd6590','#5496a6','#8877aa','#bd9066'],col=cols[n%4];
+ // Center the full repeated pattern within each identically sized rug.
+ const startX=x+w/2-Math.floor((w-24)/38)*19,startY=y+h/2-Math.floor((h-20)/26)*13;
+ for(let yy=startY;yy<y+h-7;yy+=13)for(let xx=startX;xx<x+w-12;xx+=19){
+  const n=hash(xx-x,yy-y),sx=xx+(n%5)-3,sy=yy+(n%3)-1,cols=['#bd6590','#5496a6','#8877aa','#bd9066'],col=cols[n%4];
   if(n%4===0){px(c,col,sx,sy,3,1);px(c,col,sx+2,sy+1,3,1);px(c,col,sx+4,sy+2,3,1);px(c,col,sx+6,sy+3,2,1)}
   else if(n%4===1){px(c,col,sx+2,sy-2,1,5);px(c,col,sx,sy,5,1);px(c,'#e2bbbf',sx+2,sy,1,1)}
   else if(n%4===2){px(c,col,sx+2,sy-2,2,1);px(c,col,sx,sy-1,6,1);px(c,col,sx-1,sy,1,2);px(c,col,sx+6,sy,1,1);}
@@ -105,7 +107,7 @@ function wallPoster(c,x,y,col,kind){
  px(c,'#dcd5b6',x-7,y+18,14,1);
 }
 function floorHub(c){
- const x=260,y=164;
+ const middle=RUGS[1],x=middle.x+middle.w/2,y=middle.y+middle.h/2;
  // Eight-point compass / starburst inlaid in the center aisle. Its strong
  // silhouette and restrained trims establish a distinct visual landmark.
  for(let row=-17;row<=17;row++){
@@ -165,17 +167,12 @@ function paintFloor(c){
  // Tiered wall fixtures, each attached to the brick or rail, not hovering
  // above the play space. Original geometric poster designs evoke the era.
  wallPoster(c,21,4,'#dc9369',0);wallPoster(c,112,3,'#66c4cb',1);
- wallPoster(c,336,3,'#b57fae',2);wallPoster(c,496,4,'#e8bd73',0);
+ wallPoster(c,336,3,'#b57fae',2);
  sign(c);
- // Purposeful zones: a common cabinet gallery, two social seating islands,
- // and a connected rear-cabinet aisle. Clear walkable paths remain exposed.
- carpet(c,92,94,354,52,'#3e2b4c','#71527b');
- carpet(c,104,147,72,64,'#293d48','#557481');
- carpet(c,334,151,84,59,'#353043','#70536e');
- carpet(c,83,226,355,32,'#3c2b46','#75506c');
- // A narrower central aisle with a starburst landmark and ticket-shaped
- // trim. Neither the carpet nor these mats change collision.
- carpet(c,223,144,74,92,'#332a42','#695577');floorHub(c);
+ // Three equally sized horizontal rugs, with matching margins. Their actual
+ // layout is authored once; the centered middle starburst marks the social aisle.
+ for(const [i,r] of RUGS.entries())carpet(c,r.x,r.y,r.w,r.h,i===1?'#332a42':'#3e2b4c',i===1?'#695577':'#71527b');
+ floorHub(c);
  // Open center and clear access lanes: no redundant PLAY floor labels.
 }
 let cachedGround;
@@ -248,31 +245,31 @@ function fitScore(score){
 }
 const slateCache=new Map();
 export function drawArcadeLeaderboard(c,board=BOARD,rows=boardRowsFallback){
- // Wall-mounted walnut slate. Top-right blackboard sits against the rear
- // wall, behind characters; no support legs or floor-depth obstruction.
+ // A brass-backed 136 x 32 pixel matrix display bolted flush to the rear
+ // brick wall; the walk-up anchor remains at the wall's physical floor edge.
  const entries=boardRowsFallback.map(g=>({...g,...rows?.find?.(r=>r?.gameId===g.gameId),title:g.title}));
- const key=entries.map(r=>[r.gameId,r.playerName,r.score]).join('|');
- const left=Math.round(board.x-64),top=3;
- const short={'midnight-hunt':'HUNT','star-runner':'STAR','crystal-stack':'STACK','ironwood-siege':'SIEGE','underhold':'HOLD','burrow-blitz':'BLITZ','bubble-burrow':'BUBBLE','frog-crossing':'FROG','wilds-duel':'DUEL','wildbound-rally':'RALLY','prize-claw':'CLAW','air-hockey':'HOCKEY','ghost-maze':'GHOST'};
+ const key=entries.map(r=>[r.gameId,r.score]).join('|');
+ const width=136,height=32,left=Math.round(board.x-width/2),top=1;
+ const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','prize-claw':'CLW','air-hockey':'HCK','ghost-maze':'GST'};
+ const scoreFit=n=>n==null||!Number.isFinite(n)?'---':n<10000?String(Math.floor(n)):n<1000000?Math.floor(n/1000)+'K':fitScore(n);
  function paint(p){
-  px(p,'#151622',0,0,128,65);px(p,'#493642',1,1,126,63);px(p,'#a47553',3,2,122,3);
-  px(p,'#d0a67e',4,3,120,1);px(p,'#775741',2,5,3,56);px(p,'#765044',123,5,3,56);
-  px(p,'#223334',6,6,116,53);px(p,'#2c4140',7,7,114,50);
-  for(let k=0;k<16;k++)px(p,'#334744',10+hash(k,5)%107,9+hash(k,19)%45,2+hash(k,7)%3,1);
-  chalkText(p,'LOCAL RECORDS',64,8,'#e9d8ac',true);
-  px(p,'#879286',15,14,98,1);px(p,'#464d46',63,16,1,40);
+  px(p,'#191824',0,0,width,height);px(p,'#604452',1,1,width-2,height-2);
+  px(p,'#d5aa78',2,1,width-4,1);px(p,'#ab825f',1,2,1,height-4);px(p,'#3b303e',width-2,2,1,height-4);px(p,'#302734',2,height-2,width-4,1);
+  px(p,'#25323c',3,2,width-6,height-4);px(p,'#373947',4,2,width-8,6);px(p,'#695c63',4,7,width-8,1);
+  chalkText(p,'LOCAL RECORDS',width/2,2,'#f1d19c',true);
+  for(const x of [4,width-5]){px(p,'#e1b981',x,3,1,1);px(p,'#ad8058',x,height-5,1,1);}
+  for(let col=1;col<4;col++)px(p,'#4d5962',3+col*33,8,1,23);
   for(let i=0;i<entries.length;i++){
-   const row=entries[i],x=7+(i>=7?57:0),y=16+(i%7)*6;
-   chalkText(p,short[row.gameId]||row.title.slice(0,6),x,y,'#d7dfce');
-   const score=fitScore(row.score);
-   chalkText(p,score,x+53-chalkWidth(score),y,'#ecd5a3');
+   const row=entries[i],x=4+(i%4)*33,y=Math.round(9+Math.floor(i/4)*5.5);
+   chalkText(p,short[row.gameId]||row.title.slice(0,3),x,y,'#99c9bf');
+   const score=scoreFit(row.score),sw=chalkWidth(score);
+   chalkText(p,sw>18?score.slice(0,4):score,x+31-Math.min(sw,15),y,row.score==null?'#7e9295':'#f4d190');
   }
-  px(p,'#4f3738',0,59,128,5);px(p,'#b48864',1,59,126,2);px(p,'#d9c499',2,59,124,1);
-  px(p,'#eee9d4',16,58,7,1);px(p,'#91c7bd',25,58,4,1);
-  px(p,'#b89b76',106,57,12,2);px(p,'#393732',106,59,12,1);
+  // Three tiny grounded status lights in the otherwise vacant last row.
+  for(let i=0;i<3;i++)px(p,i===0?'#f0d59c':i===1?'#94d7b0':'#677d85',width-21+i*5,28,2,2);
  }
  let cached=slateCache.get(key);
- if(!cached){const img=newCanvas(128,65);if(img){const p=img.getContext('2d');p.imageSmoothingEnabled=false;paint(p);cached=img;if(slateCache.size>=2)slateCache.delete(slateCache.keys().next().value);slateCache.set(key,img);}}
+ if(!cached){const img=newCanvas(width,height);if(img){const p=img.getContext('2d');p.imageSmoothingEnabled=false;paint(p);cached=img;if(slateCache.size>=2)slateCache.delete(slateCache.keys().next().value);slateCache.set(key,img);}}
  if(cached)c.drawImage(cached,left,top);
  else paint({set fillStyle(v){c.fillStyle=v;},fillRect(x,y,w,h){c.fillRect(x+left,y+top,w,h);}});
 }
@@ -348,12 +345,12 @@ export function drawArcadeCabinetMarquee(c,cabinet){
  // Rear-facing machines sit alongside the new display bay. Compact lettering
  // and offset tabs stay connected to their silhouette without covering the
  // blackboard or the neighboring cabinet's full name.
- const bottom=cabinet.y>250,title=cabinet.title.toUpperCase(),half=Math.ceil(((bottom?chalkWidth(title):textWidth(title))+6)/2);
- const x=Math.max(half+4,Math.min(B.w-half-4,cabinet.x+(cabinet.id==='wildbound-rally'?-21:cabinet.id==='wilds-duel'?-6:cabinet.id==='prize-claw'?9:cabinet.id==='crystal-stack'?-6:cabinet.id==='ironwood-siege'?6:0)));
- const y=Math.max(2,cabinet.y-(cabinet.kind==='cocktail'||cabinet.kind==='air-hockey'?39:61));
+ const bottom=cabinet.y>250,compact=bottom||cabinet.id==='prize-claw',title=cabinet.title.toUpperCase(),half=Math.ceil(((compact?chalkWidth(title):textWidth(title))+6)/2);
+ const x=Math.max(half+4,Math.min(B.w-half-4,cabinet.x+(cabinet.id==='wildbound-rally'?-21:cabinet.id==='wilds-duel'?-6:cabinet.id==='prize-claw'?4:cabinet.id==='midnight-hunt'?-20:cabinet.id==='crystal-stack'?-6:cabinet.id==='underhold'?-24:cabinet.id==='ironwood-siege'?6:0)));
+ const y=Math.max(2,cabinet.y-(cabinet.id==='underhold'?82:cabinet.kind==='cocktail'||cabinet.kind==='air-hockey'?39:61));
  px(c,'#1b1928',x-half,y-1,half*2,11);px(c,arcadeColor(cabinet),x-half+1,y,half*2-2,9);
  px(c,'#332236',x-half+2,y+1,half*2-4,7);
- if(bottom)chalkText(c,title,x,y+2,arcadeColor(cabinet),true);else pixelText(c,title,x,y+2,1,arcadeColor(cabinet),true);
+ if(compact)chalkText(c,title,x,y+2,arcadeColor(cabinet),true);else pixelText(c,title,x,y+2,1,arcadeColor(cabinet),true);
  if(x!==cabinet.x){
   const a=Math.min(x,cabinet.x),b=Math.max(x,cabinet.x);
   px(c,'#49384a',a,y+10,b-a+1,1);px(c,arcadeColor(cabinet),cabinet.x,y+10,1,3);

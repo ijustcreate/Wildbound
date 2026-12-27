@@ -3,6 +3,7 @@
 // No save edits, clock acceleration, hidden damage, invulnerability or cheats.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function huntUpgrade(s){
+ if(s.state.weapons.length===1){const skill=s.state.choices.findIndex(c=>c.category==='SKILL');if(skill>=0)return skill;}
  const w=s.state.weapons,hp=s.state.hp/s.state.maxHp;
  const ranks={flamepath:100,charms:90,cross:86,fire:80,spark:78,moon:74,comet:72,arrows:68,boomerang:65,pulse:61,frost:55,roots:45,wand:52,sword:58};
  function rank(c){
@@ -15,7 +16,7 @@ export function huntUpgrade(s){
    const low=[...w].sort((a,b)=>a.level-b.level)[0];
    return n-(ranks[low.id]||50)-low.level*12+15;
   }
-  const key=c.id.slice(2),score={guard:105,heart:100,regen:103,might:97,haste:99,swift:97,range:80,magnet:57,harvest:50,fortune:32,cache:15};
+  const key=c.id.slice(2),score={guard:105,heart:100,regen:103,might:97,haste:99,swift:97,range:80,magnet:57,itemmagnet:68,harvest:50,fortune:32,cache:15};
   return (score[key]||30)+(hp<.55&&['heart','guard','regen'].includes(key)?18:0);
  }
  return s.state.choices.reduce((a,c,i)=>rank(c)>rank(s.state.choices[a])?i:a,0);
@@ -24,7 +25,7 @@ export function huntPilot(s,t){
  const {x,y}=s.player;
  // Stay in large clearings near spawn center; pursue health, keys and gems.
  // Orbital goal never teleports us and leaves ample room to kite.
- let gx=560+170*Math.cos(t*.14),gy=352+118*Math.sin(t*.14),ax=0,ay=0;
+ let gx=1120+170*Math.cos(t*.14),gy=704+118*Math.sin(t*.14),ax=0,ay=0;
  const hp=s.state.hp/s.state.maxHp;
  const gems=s.gems.filter(g=>Math.hypot(g.x-x,g.y-y)<110).sort((a,b)=>{
   const score=g=>Math.hypot(g.x-x,g.y-y)-(g.kind==='health'&&hp<.8?80:g.kind==='key'?25:0);return score(a)-score(b);
@@ -40,7 +41,19 @@ export function huntPilot(s,t){
  const bullets=s.projectiles.filter(b=>b.hostile&&Math.hypot(b.x-x,b.y-y)<80);
  const hazards=s.hazards.filter(h=>Math.hypot(h.x-x,h.y-y)<130);
  const props=s.footprints.filter(o=>Math.hypot(o.x-x,o.y-y)<66),houses=s.buildings.filter(b=>Math.hypot(b.x+b.w/2-x,b.y+b.h/2-y)<100);
- const solid=(u,v)=>u<16||u>1100||v<16||v>684||props.some(o=>Math.abs(u-o.x)<o.rx+3&&Math.abs(v-o.y)<o.ry+3)||houses.some(b=>u>b.x-4&&u<b.x+b.w+4&&v>b.y-4&&v<b.y+b.h+4);
+ const solid=(u,v)=>u<16||u>2224||v<16||v>1392||props.some(o=>Math.abs(u-o.x)<o.rx+3&&Math.abs(v-o.y)<o.ry+3)||houses.some(b=>u>b.x-4&&u<b.x+b.w+4&&v>b.y-4&&v<b.y+b.h+4);
+ // The new sword-only opening must face and approach a target. Hunt isolated
+ // skeletons, then break away if their contact distance becomes dangerous.
+ if(s.state.weapons.length===1&&s.state.weapons[0].id==='sword'){
+  const foes=s.enemies.filter(e=>Math.hypot(e.x-x,e.y-y)<250),nearest=foes.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
+  const clear=(vx,vy,n)=>[.25,.5,.75,1].every(k=>!solid(x+vx*n*k,y+vy*n*k));
+  const candidate=nearest.filter(e=>{const d=Math.hypot(e.x-x,e.y-y)||1;return clear((e.x-x)/d,(e.y-y)/d,Math.min(d,26));}).sort((a,b)=>{
+   const value=e=>Math.hypot(e.x-x,e.y-y)+foes.filter(f=>f!==e&&Math.hypot(f.x-e.x,f.y-e.y)<31).length*9;return value(a)-value(b);
+  })[0];
+  if(candidate){const dx=candidate.x-x,dy=candidate.y-y,d=Math.hypot(dx,dy)||1,vx=dx/d,vy=dy/d;
+   if(d>15&&clear(vx,vy,Math.min(24,d)))return{x:vx*(d<27?.35:1),y:vy*(d<27?.35:1),secondary:false};
+  }
+ }
  let best=null;
  const direction=Math.atan2(ay,ax);
  for(let i=0;i<24;i++){
@@ -48,7 +61,7 @@ export function huntPilot(s,t){
   let cost=-(vx*ax+vy*ay)*1.0;
   for(const len of [6,14,24,34]){
    const nx=x+vx*len,ny=y+vy*len;if(solid(nx,ny)){cost+=40-len*.6;break;}
-   if(nx<110||nx>1010||ny<95||ny>609)cost+=.12;
+   if(nx<110||nx>2130||ny<95||ny>1313)cost+=.12;
    for(const e of near){
     const er=Math.hypot(nx-e.x,ny-e.y),radius=e.id==='beholder'?27:e.mini?23:17;
     if(er<radius+12)cost+=Math.pow((radius+12-er)/12,2);
@@ -71,6 +84,7 @@ export function huntPilot(s,t){
 // A defensive/utility build exercises admission caps and crowd visibility at
 // real difficulty. It picks normal offered cards; no altered spawn clocks.
 export function huntPressureUpgrade(s){
+ if(s.state.weapons.length===1){const skill=s.state.choices.findIndex(c=>c.category==='SKILL');if(skill>=0)return skill;}
  const hp=s.state.hp/s.state.maxHp,w=s.state.weapons;
  function rank(c){
   if(c.id==='heal')return hp<.8?180:35;
@@ -85,6 +99,7 @@ export function huntPressureUpgrade(s){
 
 // Voluntary affinity for the new weapon, when it is offered legitimately.
 export function huntFlameUpgrade(s){
+ if(s.state.hp/s.state.maxHp<.65){const heal=s.state.choices.findIndex(c=>c.id==='heal');if(heal>=0)return heal;}
  const slot=s.state.choices.findIndex(c=>c.id==='w:flamepath');
  return slot>=0?slot:huntUpgrade(s);
 }

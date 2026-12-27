@@ -165,11 +165,19 @@ function ghostTile(ctx,x,y,v){
  rect(ctx,x+1,y+1,7,1,p.light);rect(ctx,x+1,y+7,7,1,p.light);rect(ctx,x+1,y+2,1,5,p.light);rect(ctx,x+7,y+2,1,5,p.light);
  ctx.globalAlpha=1;
 }
+// Preview-only quarter-turn for tall J/L pieces; the active piece keeps its
+// original spawn orientation and all gameplay still uses crystalStackCells.
+export function crystalStackPreview(type,w,h,maxSize=8){
+ if(!IDS.includes(type))return null;
+ const rotation=type==='J'||type==='L'?1:0,raw=crystalStackCells(type,rotation),xs=raw.map(v=>v[0]),ys=raw.map(v=>v[1]);
+ const left=Math.min(...xs),top=Math.min(...ys),cw=Math.max(...xs)-left+1,ch=Math.max(...ys)-top+1;
+ const size=Math.max(1,Math.min(maxSize,Math.floor((w-2)/cw),Math.floor((h-2)/ch)));
+ return {rotation,size,x:Math.round((w-cw*size)/2),y:Math.round((h-ch*size)/2),cells:raw.map(([a,b])=>[a-left,b-top]),width:cw*size,height:ch*size};
+}
 function displayPiece(c,type,x,y,w,h,size=8,held=false){
  if(!type){text(c,'-',x+w/2,y+h/2-3,'#799295',1,'center');return}
- const cells=crystalStackCells(type,0),xs=cells.map(v=>v[0]),ys=cells.map(v=>v[1]),left=Math.min(...xs),top=Math.min(...ys),cw=Math.max(...xs)-left+1,ch=Math.max(...ys)-top+1;
- const xo=Math.round(x+(w-cw*size)/2),yo=Math.round(y+(h-ch*size)/2);
- for(const [cx,cy] of cells)tile(c,xo+(cx-left)*size,yo+(cy-top)*size,value(type),size,held?1:0);
+ const preview=crystalStackPreview(type,w,h,size);if(!preview)return;
+ for(const [cx,cy] of preview.cells)tile(c,x+preview.x+cx*preview.size,y+preview.y+cy*preview.size,value(type),preview.size,held?1:0);
 }
 function crystalLandmark(c,x,y,s,v,lean=0){
  const p=palette[v];const w=s*.6;
@@ -220,6 +228,72 @@ function bevelWell(c,a){
  rect(c,139,21,106,189,'#091421');rect(c,141,22,102,187,a.edge);
  rect(c,144,24,96,182,a.shadow);rect(c,BX,BY,COLS*CELL,ROWS*CELL,'#071321');
  for(const x of [141,241])for(let y=26;y<205;y+=31){rect(c,x,y,2,3,'#a3d0b6');rect(c,x,y+3,2,1,a.face);}
+}
+
+// Eighties engraved mineral marquee: deliberately authored wide, thick glyphs,
+// stepped pixel bevels and clustered crystals in three separate depth planes.
+const titleGlyphs={C:['0111110','1111111','1100000','1100000','1100000','1100000','1100000','1111111','0111110'],R:['1111100','1111110','1100011','1100011','1111110','1111100','1101100','1100110','1100011'],Y:['1100011','1100011','0110110','0110110','0011100','0011100','0011100','0011100','0011100'],S:['0111110','1111111','1100000','1100000','0111110','0000011','0000011','1111111','0111110'],T:['1111111','1111111','0011100','0011100','0011100','0011100','0011100','0011100','0011100'],A:['0011100','0111110','1100011','1100011','1111111','1111111','1100011','1100011','1100011'],L:['1100000','1100000','1100000','1100000','1100000','1100000','1100000','1111111','1111111'],K:['1100011','1100110','1101100','1111000','1110000','1111000','1101100','1100110','1100011']};
+function titleWord(c,word,y,scale,ramp){
+ const cols=word.length*8-1,ox=Math.round((W-cols*scale)/2),pixels=[];
+ for(let i=0;i<word.length;i++)for(let row=0;row<9;row++)for(let col=0;col<7;col++)if(titleGlyphs[word[i]][row][col]==='1')pixels.push([i*8+col,row]);
+ const set=new Set(pixels.map(([a,b])=>a+':'+b));
+ for(const [a,b] of pixels)rect(c,ox+a*scale+2,y+b*scale+4,scale,scale,ramp[0]);
+ for(const [a,b] of pixels){const x=ox+a*scale,yy=y+b*scale;
+   const v=b<3?ramp[3]:b<6?ramp[2]:ramp[1];rect(c,x,yy,scale,scale,v);
+   if(!set.has(a+':'+(b-1)))rect(c,x,yy,scale,1,ramp[4]);
+   if(!set.has((a-1)+':'+b))rect(c,x,yy,1,scale,ramp[3]);
+   if(!set.has(a+':'+(b+1)))rect(c,x,yy+scale-1,scale,1,ramp[0]);
+ }
+}
+function titlePrism(c,x,y,h,v,lean,width){
+ const p=palette[v],w=width||Math.round(h*.25),tip=x+lean,shoulder=y-Math.round(h*.68),join=y-Math.round(h*.22);
+ // One connected pointed prism, lateral facets share exact vertex joins.
+ poly(c,[[x-w,y],[x-w,shoulder],[tip,y-h],[x+w-1,shoulder+7],[x+w,y],[x+2,y+3]],'#101927');
+ poly(c,[[x-w+2,y-2],[x-w+2,shoulder],[tip,y-h+2],[tip,join],[x+1,y+1]],p.mid);
+ poly(c,[[tip,y-h+2],[x+w-3,shoulder+7],[x+w-2,y-2],[x+1,y+1],[tip,join]],p.shadow);
+ poly(c,[[x-w+2,shoulder],[tip,y-h+2],[tip,join],[x-w+2,y-5]],p.light);
+ poly(c,[[tip,y-h+2],[tip+Math.sign(lean||1)*2,y-h+8],[x+w-3,shoulder+7],[tip,join]],p.mid);
+ rect(c,tip-1,y-h+5,2,4,p.spark);rect(c,x-w+3,shoulder+5,1,Math.max(2,Math.round(h*.2)),p.spark);
+}
+function drawCrystalAttract(c,clock,high,targetLines){
+ rect(c,0,0,W,H,'#10202b');
+ // Broad stone arch with stepped ribs. The center retains a darker quiet field.
+ for(const [k,s] of [[0,1],[W-1,-1]]){
+   poly(c,[[k,0],[k+134*s,0],[k+103*s,25],[k+83*s,60],[k+77*s,116],[k+85*s,170],[k+125*s,215],[k,215]],'#182e3a');
+   poly(c,[[k,0],[k+65*s,0],[k+47*s,35],[k+31*s,70],[k+35*s,153],[k+68*s,216],[k,216]],'#24424b');
+   poly(c,[[k,0],[k+23*s,0],[k+12*s,45],[k+19*s,83],[k,106]],'#294e56');
+   for(let j=0;j<5;j++){const xx=k+s*(9+j*15),yy=2+j%2*4,h=12+(j*13)%28;poly(c,[[xx-5,yy],[xx+7,yy],[xx+s*2,yy+h]],'#1b3441');}
+   for(let j=0;j<19;j++){const x=k+s*(8+(j*13)%56),y=46+(j*17)%133;rect(c,x,y,3+(j%3),1,j%4?'#31565b':'#476873');}
+ }
+ // A shallow rear cluster and stone ledge, then taller middle prisms, then
+ // small foreground crystals/gravel. Nothing draws over the central logo.
+ for(const [k,s] of [[0,1],[W-1,-1]]){
+   poly(c,[[k,163],[k+33*s,152],[k+65*s,172],[k+83*s,216],[k,216]],'#1a3037');
+   poly(c,[[k,193],[k+47*s,183],[k+75*s,197],[k+84*s,216],[k,216]],'#0b1922');
+   const group=s===1?[[22,180,77,3,5,15],[48,189,56,7,-7,13],[11,196,46,1,-2,10],[38,203,39,4,7,12],[59,210,29,1,-5,9],[18,212,21,5,2,7]]:[[22,180,80,1,-4,15],[48,191,58,4,7,14],[9,195,43,7,-2,10],[33,203,45,6,6,12],[55,210,29,5,4,10],[16,212,22,3,-4,7]];
+   for(const [dx,y,h,v,l,w] of group)titlePrism(c,k+s*dx,y,h,v,l*s,w);
+   for(let j=0;j<17;j++){const x=k+s*(4+(j*23)%70),y=204+(j*7)%10;rect(c,x,y,2+j%3,1,j%3?'#385051':'#57797a');}
+   // Floating stack-shaped minerals above clusters use actual tile art, with
+   // no rectangular frame or text obscuring them.
+   for(const [id,dx,yy,v] of (s===1?[['T',24,48,3],['S',47,86,4]]:[['L',25,46,7],['O',50,90,2]])){
+     const bob=Math.round(Math.sin(clock*1.35+dx*.1)*2);for(const [a,b] of crystalStackCells(id,id==='L'?1:0))tile(c,k+s*dx+s*a*7,yy+b*7+bob,v,7,0);
+   }
+ }
+ // Carved central gemstone shield; dimensional rim is drawn behind lettering.
+ const slab=[[91,35],[113,19],[166,19],[192,12],[218,19],[271,19],[293,35],[303,55],[303,130],[288,149],[96,149],[81,130],[81,55]];
+ poly(c,slab.map(([x,y])=>[x+2,y+5]),'#07131e');poly(c,slab,'#244854');
+ poly(c,[[94,36],[115,22],[167,22],[192,16],[217,22],[269,22],[290,37],[300,55],[300,128],[286,145],[98,145],[84,128],[84,55]],'#56828a');
+ poly(c,[[97,39],[116,26],[168,26],[192,21],[216,26],[268,26],[287,39],[296,57],[296,127],[284,141],[100,141],[88,127],[88,57]],'#142938');
+ rect(c,106,138,14,1,'#385b68');rect(c,264,138,14,1,'#385b68');
+ for(const x of [93,289])for(const y of [53,124]){rect(c,x-2,y,5,1,'#8eafb0');rect(c,x,y-2,1,5,'#8eafb0');}
+ // Small center gem crest and pendant gold underlining.
+ titlePrism(c,192,39,19,4,0,7);
+ text(c,"FELIX'S ARCADE",192,42,'#9bc1bc',1,'center');
+ titleWord(c,'CRYSTAL',51,4,['#264f62','#669aab','#8fcabb','#c6ead4','#f3f3bc']);
+ titleWord(c,'STACK',92,4,['#6a492d','#cf9949','#e0ba73','#f1daa0','#fff1cb']);
+ text(c,'BUILD. CLEAR. DESCEND.',192,135,'#a8c7c6',1,'center');
+ text(c,'BEST '+fmt(high)+' / '+targetLines+' LINES',192,153,'#acccc9',1,'center');
+ rect(c,0,0,W,2,'#547982');rect(c,0,H-2,W,2,'#26444c');
 }
 
 function fmt(n){return String(Math.floor(n)).padStart(6,'0');}
@@ -466,18 +540,7 @@ export function createCrystalStackGame({canvas=null,seed=0x4c6a3351,highScore=0,
   for(let j=0;j<ROWS;j+=5){rect(c,141,BY+j*CELL,2,1,'#d0e8bc');rect(c,241,BY+j*CELL,2,1,'#d0e8bc');}
  }
  function drawTitle(){
-  background(c);
-  crystalLandmark(c,34,194,66,3,-5);crystalLandmark(c,60,201,38,4,3);crystalLandmark(c,10,207,32,1,0);
-  crystalLandmark(c,349,193,62,1,5);crystalLandmark(c,326,205,36,6,-5);crystalLandmark(c,373,208,44,5,-1);
-  // Floating original attract-mode crystal clusters, independent of game RNG.
-  const decos=[['T',65,33,3],['L',292,36,7],['S',43,113,4],['O',307,115,2]];
-  decos.forEach(([id,x,y,v],j)=>{const bob=Math.round(Math.sin(clock*1.3+j*1.2)*3);const cells=crystalStackCells(id,0);for(const [dx,dy] of cells)tile(c,x+dx*12,y+dy*12+bob,v,12,1);});
-  rect(c,76,47,232,96,'#284853');rect(c,78,49,228,92,'#122631');rect(c,82,53,220,84,'#101e2c');
-  text(c,"FELIX'S ARCADE",192,58,'#86a9b2',1,'center');
-  text(c,'CRYSTAL',193,73,'#132c32',3,'center');text(c,'CRYSTAL',192,71,'#bfe7d8',3,'center');
-  text(c,'STACK',193,95,'#1a3843',4,'center');text(c,'STACK',192,93,'#f0d9a0',4,'center');
-  text(c,'BUILD. CLEAR. DESCEND.',192,126,'#a8c7c6',1,'center');
-  text(c,'BEST '+fmt(high)+' / '+targetLines+' LINES',192,146,'#aec6c7',1,'center');
+   drawCrystalAttract(c,clock,high,targetLines);
  }
  function draw(){
   if(disposed||!c)return false;

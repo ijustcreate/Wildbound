@@ -10,12 +10,13 @@ function choose(choices){
 // Observation-only deterministic joystick pilot. It never mutates state,
 // invokes private methods, cheats damage, teleports, or accelerates timers.
 function pilot(s,t){
+ if(s.state.weapons.length===1&&s.state.weapons[0].id==='sword')return huntPilot(s,t);
  let x=s.player.x,y=s.player.y,ax=0,ay=0;
  for(const e of s.enemies){let dx=x-e.x,dy=y-e.y,d=Math.hypot(dx,dy);if(d<75&&d>.01){let v=(75-d)/75;ax+=dx/d*v*v;ay+=dy/d*v*v;}}
  for(const b of s.projectiles)if(b.hostile){let dx=x-b.x,dy=y-b.y,d=Math.hypot(dx,dy);if(d<31&&d>.01){ax+=dx/d*(31-d)/22;ay+=dy/d*(31-d)/22;}}
- const xx=560+240*Math.cos(t*.12),yy=352+180*Math.sin(t*.12),dd=Math.hypot(xx-x,yy-y)||1;ax+=(xx-x)/dd*.6;ay+=(yy-y)/dd*.6;
+ const xx=1120+240*Math.cos(t*.12),yy=704+180*Math.sin(t*.12),dd=Math.hypot(xx-x,yy-y)||1;ax+=(xx-x)/dd*.6;ay+=(yy-y)/dd*.6;
  let gem=null,gd=85;for(const g of s.gems){let d=Math.hypot(g.x-x,g.y-y);if(d<gd){gem=g;gd=d;}}if(gem){ax+=(gem.x-x)/(gd||1)*.45;ay+=(gem.y-y)/(gd||1)*.45;}
- if(x<100)ax+=(100-x)/40;if(x>1020)ax-=(x-1020)/40;if(y<100)ay+=(100-y)/40;if(y>604)ay-=(y-604)/40;
+ if(x<100)ax+=(100-x)/40;if(x>2140)ax-=(x-2140)/40;if(y<100)ay+=(100-y)/40;if(y>1308)ay-=(y-1308)/40;
  const n=Math.hypot(ax,ay)||1,heading=Math.atan2(ay,ax);
  const blocked=(u,v)=>s.footprints.some(o=>Math.abs(u-o.x)<o.rx+3&&Math.abs(v-o.y)<o.ry+3)||s.buildings.some(b=>u>b.x-3&&u<b.x+b.w+3&&v>b.y-3&&v<b.y+b.h+3);
  if(!blocked(x+ax/n*12,y+ay/n*12))return {x:ax/n,y:ay/n};
@@ -70,7 +71,7 @@ test('normal 40-second waves: skilled observation-only pilot encounters all 14 e
    const s=g.inspect();waves.add(s.state.wave);for(const e of s.enemies){seen.add(e.id);if(e.id==='beholder'&&e.hp>0)boss=true;}
    hasHostile ||= s.projectiles.some(b=>b.hostile);
    for(const k of Object.keys(maximum))maximum[k]=Math.max(maximum[k],s.counts[k]);
-   if(Math.floor(s.state.time)!==lastSecond){lastSecond=Math.floor(s.state.time);const cx=Math.max(0,Math.min(1120-384,s.player.x-192)),cy=Math.max(0,Math.min(704-216,s.player.y-108));
+   if(Math.floor(s.state.time)!==lastSecond){lastSecond=Math.floor(s.state.time);const cx=Math.max(0,Math.min(2240-384,s.player.x-192)),cy=Math.max(0,Math.min(1408-216,s.player.y-108));
      const visible=s.enemies.filter(e=>e.x>=cx&&e.x<=cx+384&&e.y>=cy&&e.y<=cy+216).length;
      if(s.state.wave>=10)visibleLate.push(visible);
      else if(s.state.wave>=3)midPeak=Math.max(midPeak,visible);
@@ -100,7 +101,7 @@ test('normal 40-second waves: utility-build pressure preserves original visible 
    assert(s.counts.enemies<=176&&s.counts.gems<=180&&s.counts.projectiles<=150&&s.counts.hazards<=25);
    if(Math.floor(s.state.time)!==last){
      last=Math.floor(s.state.time);
-     const cx=Math.max(0,Math.min(736,s.player.x-192)),cy=Math.max(0,Math.min(488,s.player.y-108));
+     const cx=Math.max(0,Math.min(1856,s.player.x-192)),cy=Math.max(0,Math.min(1192,s.player.y-108));
      const n=s.enemies.filter(e=>e.x>=cx&&e.x<=cx+384&&e.y>=cy&&e.y<=cy+216).length;
      if(s.state.wave>=10)late.push(n);else if(s.state.wave>=3)midPeak=Math.max(midPeak,n);
    }
@@ -130,7 +131,7 @@ test('idle player can lose a real run, receives final score and starts fresh aft
 // Canvas drawing and lifecycle exercise with no DOM/global event loop; real
 // atlas rendering was separately smoke-tested with a native Canvas backend.
 test('optional canvas dimensions and title/game/pause/upgrade draw do not require global listeners',()=>{
- let draws=0;const funcs=new Set(['fillRect','strokeRect','beginPath','ellipse','stroke','arc','moveTo','lineTo','drawImage','save','restore']);
+ let draws=0;const funcs=new Set(['fillRect','strokeRect','beginPath','ellipse','stroke','fill','arc','moveTo','lineTo','drawImage','save','restore']);
  const ctx=new Proxy({}, {get(o,k){if(funcs.has(k))return (...args)=>{draws++;};return o[k]},set(o,k,v){o[k]=v;return true}});
  const canvas={width:0,height:0,getContext(){return ctx}};
  const g=createSurvivorGame({canvas});assert.equal(canvas.width,SURVIVOR_WIDTH);assert.equal(canvas.height,SURVIVOR_HEIGHT);
@@ -148,8 +149,8 @@ test('dash sprints in the chosen direction and cannot repeat by holding X',()=>{
  g.update(1/60,{});g.update(1/60,{y:-1,secondary:true});assert(g.getState().dashCooldown>3.1);
 });
 test('moon sigils are optional single claims, preserved in a checkpoint, reset on a new game',()=>{
- const g=createSurvivorGame({seed:17});g.start();const target={x:927,y:538};
- for(let i=0;i<600&&g.getState().moonSigils===0;i++){
+ const g=createSurvivorGame({seed:17});g.start();const target={x:1854,y:1076};
+ for(let i=0;i<1200&&g.getState().moonSigils===0;i++){
   const state=g.getState();if(state.mode==='upgrade'){g.chooseUpgrade(0);continue;}
   const p=g.inspect().player,dx=target.x-p.x,dy=target.y-p.y,mag=Math.hypot(dx,dy)||1;g.update(1/30,{x:dx/mag,y:dy/mag,secondary:i%110===0});
  }
@@ -177,16 +178,21 @@ test('checkpoint stores projectile hit history, upgrade choice and RNG; invalid 
 test('expanded native power catalog has icon for every active and passive ability; all cards have exact categories',async()=>{
  const {WEAPONS,PASSIVES}=await import('../src/felix-arcade-survivor.mjs');
  const {SURVIVOR_ICON_IDS,drawSurvivorIcon}=await import('../src/felix-arcade-survivor-icons.mjs');
- assert.equal(Object.keys(WEAPONS).length,14);assert.equal(Object.keys(PASSIVES).length,10);
+ assert.equal(Object.keys(WEAPONS).length,14);assert.equal(Object.keys(PASSIVES).length,11);
  for(const id of [...Object.keys(WEAPONS),...Object.keys(PASSIVES),'tonic','cache']){assert(SURVIVOR_ICON_IDS.includes(id));let pixels=0;drawSurvivorIcon({fillRect(){pixels++}},id,0,0);assert(pixels>10);}
  for(const seed of [9,102,722]){const g=createSurvivorGame({seed});g.start();for(let i=0;i<5000;i++){const s=g.inspect();if(s.state.mode==='upgrade'){assert.deepEqual(s.state.choices.map(c=>c.category),['SKILL','UPGRADE','ITEM']);assert(s.state.choices.every(c=>SURVIVOR_ICON_IDS.includes(c.icon)));assert(g.chooseUpgrade(1));break}g.update(1/30,pilot(s,s.state.time))}}
 });
-test('ten path layouts have reciprocal boundaries and full connectivity, vary by seed',async()=>{
- const {SURVIVOR_LAYOUTS,survivorLayout,survivorPathAt}=await import('../src/felix-arcade-survivor-layout.mjs');assert.equal(SURVIVOR_LAYOUTS.length,10);
- assert.equal(new Set(SURVIVOR_LAYOUTS.map(l=>l.masks.join(','))).size,10);
- for(let k=0;k<10;k++){const l=survivorLayout(k),seen=new Set([0]),q=[0];while(q.length){const a=q.pop(),x=a%10,y=Math.floor(a/10);
- for(let d=0;d<4;d++){if(!(l.masks[a]&(1<<d)))continue;const xx=x+[0,1,0,-1][d],yy=y+[-1,0,1,0][d];assert(xx>=0&&xx<10&&yy>=0&&yy<6);const b=yy*10+xx;assert(l.masks[b]&(1<<((d+2)%4)));if(!seen.has(b)){seen.add(b);q.push(b);}}
- assert(survivorPathAt(l,x*112+56,y*112+56));}assert.equal(seen.size,60);assert(l.ruins.length>5);}
+test('ten authored trail layouts connect destinations without isolated grid centers',async()=>{
+ const {SURVIVOR_LAYOUTS,survivorLayout,survivorPathAt}=await import('../src/felix-arcade-survivor-layout.mjs');
+ const {huntBuildings,huntWater,HUNT_WORLD_WIDTH,HUNT_WORLD_HEIGHT}=await import('../src/felix-arcade-survivor-world.mjs');
+ assert.equal(SURVIVOR_LAYOUTS.length,10);assert.equal(new Set(SURVIVOR_LAYOUTS.map(l=>JSON.stringify(l.routes))).size,10);
+ for(let k=0;k<10;k++){
+  const l=survivorLayout(k),step=4,cols=HUNT_WORLD_WIDTH/step,rows=HUNT_WORLD_HEIGHT/step;
+  const seen=new Uint8Array(cols*rows),q=[Math.floor(704/step)*cols+Math.floor(1120/step)];seen[q[0]]=1;
+  for(let n=0;n<q.length;n++){const p=q[n],x=p%cols,y=Math.floor(p/cols);for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const a=x+dx,b=y+dy,i=b*cols+a;if(a<0||b<0||a>=cols||b>=rows||seen[i]||!survivorPathAt(l,a*step,b*step)||['deep','shallow'].includes(huntWater(a*step,b*step)))continue;seen[i]=1;q.push(i);}}
+  for(const b of huntBuildings(l)){const x=b.x+b.w/2,y=b.y+b.h+8;assert(seen[Math.round(y/step)*cols+Math.round(x/step)],b.id+' route connected');}
+  assert(q.length>1500&&q.length<cols*rows*.12,'sparse purposeful network');assert(l.ruins.length>5);
+ }
 });
 test('new enemies start beyond camera, separated, and walk inward; objectives and trails restore safely',()=>{
  const g=createSurvivorGame({seed:17,rules:{waveSeconds:4}});g.start();let a=g.inspect();const cx=a.player.x-192,cy=a.player.y-108;
@@ -227,7 +233,9 @@ test('named elite schedule, distinct locked windups, larger King Ooze, preserved
   const observed=g.inspect();assert(observed.enemies[0].warning>0,id+' readable windup');assert.equal(observed.state.bossName,profile.name);
   const checkpoint=g.exportSave(),restored=createSurvivorGame();assert(restored.importSave(checkpoint));assert.deepEqual(restored.getState(),g.getState());
   for(let i=0;i<90;i++){g.update(1/60,{x:0,y:1});restored.update(1/60,{x:0,y:1});}
-  assert.equal(g.inspect().enemies[0].bossPhase,1,id+' committed attack');assert.deepEqual(g.inspect(),restored.inspect());
+  assert.equal(g.inspect().enemies[0].bossPhase,1,id+' committed attack');
+  // Transient canopy flex is purely cosmetic and intentionally resets on Continue.
+  const {treeReactions:visualA,...simA}=g.inspect(),{treeReactions:visualB,...simB}=restored.inspect();assert.deepEqual(simA,simB);
  }
 });
 test('uncommon key drops, guaranteed boss key, locked chest, exact consumption, saved keys and old saves',()=>{
@@ -237,12 +245,14 @@ test('uncommon key drops, guaranteed boss key, locked chest, exact consumption, 
  s=g.exportSave();s.gems=[{x:s.p.x,y:s.p.y,kind:'key',xp:1,age:1}];assert(g.importSave(s));g.update(.1,{});
  assert(g.getState().objectives[0].done);assert.equal(g.getState().keys,0);const score=g.getState().score;g.update(.1,{});assert.equal(g.getState().score,score);
  s=g.exportSave();s.p.keys=3;assert(g.importSave(s));const b=createSurvivorGame();assert(b.importSave(g.exportSave()));assert.equal(b.getState().keys,3);delete s.p.keys;assert(b.importSave(s));assert.equal(b.getState().keys,0);
- let ordinary=0;
- for(let uid=1;uid<=96;uid++){
+ // Pick one exact deterministic hit/miss instead of assuming the first 96
+ // IDs contain a drop. Distribution is independently tested over 100k IDs.
+ const ids=Array.from({length:400},(_,i)=>i+1),ordinaryHit=ids.find(uid=>((Math.imul(uid,0x45d9f3b)^70)>>>0)%96===0),ordinaryMiss=ids.find(uid=>((Math.imul(uid,0x45d9f3b)^70)>>>0)%96!==0);
+ assert(ordinaryHit&&ordinaryMiss);
+ for(const uid of [ordinaryHit,ordinaryMiss]){
    const t=createSurvivorGame({seed:70});t.start();const f=t.exportSave();f.spawnClock=99;f.burstClock=99;
-   f.enemies=[{...f.enemies[0],uid,x:f.p.x+20,y:f.p.y,hp:1,age:1,mini:false}];f.p.weapons=[{id:'sword',level:5,cd:0}];assert(t.importSave(f));t.update(.1,{});ordinary+=t.inspect().gems.filter(e=>e.kind==='key').length;
+   f.enemies=[{...f.enemies[0],uid,x:f.p.x+20,y:f.p.y,hp:1,age:1,mini:false}];f.p.weapons=[{id:'sword',level:5,cd:0}];assert(t.importSave(f));t.update(.1,{});assert.equal(t.getState().kills,1);assert.equal(t.inspect().gems.filter(e=>e.kind==='key').length,Number(uid===ordinaryHit));
  }
- assert(ordinary>=1&&ordinary<=6,'uncommon deterministic key supply: '+ordinary);
  const t=createSurvivorGame({seed:70});t.start();const f=t.exportSave();f.spawnClock=99;f.burstClock=99;f.enemies=[{...f.enemies[0],id:'slime',mini:true,hp:1,x:f.p.x+20,y:f.p.y,age:1}];f.p.weapons=[{id:'sword',level:5,cd:0}];assert(t.importSave(f));t.update(.1,{});assert(t.inspect().gems.some(e=>e.kind==='key'));
 });
 test('skeleton bone and spectral ghost animations are original bounded effects while zombie and bat retain prior frames',async()=>{

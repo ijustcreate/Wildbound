@@ -82,7 +82,22 @@ export class ArcadeMusic {
 }
 // Original nonmusical, short synthesized arcade sound effects. Bounded and
 // rate-limited by event category, through existing SFX/UI bus and master.
+// Original short fighting-game foley recipes. Envelopes differentiate air,
+// flesh/cloth, metal guard, magic and ground impacts; no speech or music.
+const DUEL_CUES=Object.freeze({
+ 'duel-punch':[.105,185,82,.66,.14,'impact'], 'duel-heavy-punch':[.165,140,49,.58,.18,'impact'],
+ 'duel-kick':[.132,260,106,.75,.145,'impact'], 'duel-heavy-kick':[.194,185,63,.70,.175,'impact'],
+ 'duel-whiff':[.095,0,0,1,.09,'air'], 'duel-kick-whiff':[.148,0,0,1,.11,'air'],
+ 'duel-block':[.078,950,750,.44,.115,'metal'], 'duel-parry':[.175,1540,1190,.28,.13,'metal'],
+ 'duel-throw':[.218,100,42,.78,.15,'impact'], 'duel-projectile':[.182,600,1360,.58,.12,'magic'],
+ 'duel-special-hit':[.205,275,64,.60,.17,'magic'], 'duel-clash':[.142,1250,420,.67,.13,'metal'],
+ 'duel-knockdown':[.235,110,41,.79,.16,'impact'], 'duel-ko-impact':[.305,88,37,.74,.19,'impact'],
+ 'duel-round-start':[.247,660,610,.16,.11,'metal'], 'duel-round-win':[.367,530,475,.22,.13,'metal'],
+ 'duel-match-win':[.427,760,530,.26,.14,'metal'],
+});
+export const DUEL_SOUND_IDS=Object.freeze(Object.keys(DUEL_CUES));
 const CUES=Object.freeze({
+ ...DUEL_CUES,
  'wand':[.13,620,180,.14,.11], 'sword':[.13,180,70,.72,.15], 'magic':[.21,390,105,.25,.12],
  'enemy-shot':[.11,290,100,.35,.08], 'enemy-hit':[.07,135,76,.66,.075], 'enemy-death':[.18,150,56,.55,.14],
  'boss-arrive':[.38,100,52,.38,.16], 'boss-hit':[.10,85,50,.65,.11], 'boss-death':[.65,145,35,.52,.19],
@@ -91,12 +106,57 @@ const CUES=Object.freeze({
  'dash':[.20,320,65,.55,.10], 'sigil':[.42,570,1300,.08,.15], 'treasure':[.35,350,1100,.10,.15],
  'wave':[.27,125,285,.16,.12], 'win':[.52,260,700,.10,.16], 'lose':[.52,220,40,.25,.16],
  'start':[.17,230,740,.10,.14], 'menu':[.07,370,410,.10,.09], 'water':[.15,185,70,.8,.09],
- 'car-near':[.20,110,65,.22,.085], 'splash':[.22,220,70,.82,.15], 'home-arrive':[.25,420,980,.09,.14], 'frog-win':[.52,300,1260,.08,.17], 'frog-loss':[.27,230,62,.32,.13],
+ 'car-near':[.20,110,65,.22,.085], 'splash':[.34,0,0,1,.15], 'home-arrive':[.25,420,980,.09,.14], 'frog-win':[.52,300,1260,.08,.17], 'frog-loss':[.27,230,62,.32,.13],
  'interact':[.12,330,180,.28,.10], 'key-pickup':[.18,650,1010,.09,.13], 'chest-open':[.24,430,750,.26,.15], 'chest-locked':[.10,110,74,.52,.09],
 });
 export const FROG_SOUND_IDS=Object.freeze(['car-near','splash','home-arrive','frog-win','frog-loss']);
-export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)));
+export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)));
+// Original nonmusical water foley: noisy initial water sheet, then irregular
+// small splatter impacts and a gently thinning runoff tail. No oscillators or
+// pitched drum envelope, no external recordings, no runtime audio graph cost.
+export function frogSplashBuffer(ctx){
+ const duration=.34,rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ const coef=hz=>1-Math.exp(-2*Math.PI*hz/rate),fast=coef(6800),mid=coef(1900),slow=coef(330);
+ const drops=[[.047,.015,.65],[.079,.013,.54],[.109,.019,.40],[.148,.014,.36],[.181,.020,.28],[.219,.015,.22],[.262,.019,.14]];
+ let seed=0x753ac941,f=0,m=0,l=0,peak=0;
+ const env=(t,attack,decay)=>t<=0?0:clamp(t/attack)*Math.exp(-t/decay);
+ for(let i=0;i<a.length;i++){
+  const t=i/rate;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;
+  f+=fast*(n-f);m+=mid*(n-m);l+=slow*(n-l);
+  // The wet body is broad, not a descending sinusoid. Brighter droplets
+  // bloom asynchronously after the impact and are never equally spaced.
+  const slap=env(t,.007,.057),wash=env(t-.012,.026,.105);
+  let scatter=0;for(const [at,decay,volume] of drops)scatter+=volume*env(t-at,.0025,decay);
+  const body=m-l,air=f-m,crisp=n-f;
+  const fade=clamp((duration-t)/.028);
+  a[i]=fade*(slap*(body*1.00+air*.66+crisp*.13)+wash*(body*.22+air*.17)+scatter*(body*.43+air*.86+crisp*.22));peak=Math.max(peak,Math.abs(a[i]));
+ }
+ // Match the previous cue's peak while leaving the existing SFX gain intact.
+ const normal=.64/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=normal;
+ return b;
+}
+export function duelSoundBuffer(ctx,id){
+ const [duration,start,end,noise,,,]=DUEL_CUES[id]||DUEL_CUES['duel-punch'],kind=DUEL_CUES[id]?.[5]||'impact',rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ let seed=0x6eacd213,phase=0,slow=0,fast=0,peak=0;const filter=f=>1-Math.exp(-2*Math.PI*f/rate),s=filter(kind==='impact'?250:1100),f=filter(kind==='air'?4200:6800);
+ for(let i=0;i<a.length;i++){
+  const t=i/rate,q=t/duration;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;slow+=s*(n-slow);fast+=f*(n-fast);
+  const hiss=fast-slow,snap=n-fast,fade=clamp((duration-t)/.022),on=clamp(t/.0035);
+  let v;
+  if(kind==='air')v=(hiss*.90+snap*.14)*Math.sin(Math.PI*q)**1.45;
+  else{
+   const hz=start*Math.pow(end/start,q);phase+=2*Math.PI*hz/rate;
+   const tone=kind==='metal'?(Math.sin(phase)+.26*Math.sin(phase*1.69)+.14*Math.sin(phase*2.41))*.70:Math.sin(phase)*.78+.14*Math.sin(3*phase);
+   const attack=kind==='impact'?Math.exp(-q*4.8):Math.exp(-q*2.7),grain=kind==='impact'?(slow*.86+hiss*.67+snap*.14):hiss*.78+snap*.32;
+   const tail=kind==='impact'&&duration>.19?.13*Math.exp(-Math.max(0,t-.06)/.065)*clamp((t-.06)/.012):0;
+   v=on*(attack*((1-noise)*tone+noise*grain)+tail*hiss);
+  }
+  a[i]=fade*v;peak=Math.max(peak,Math.abs(a[i]));
+ }
+ const gain=.72/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=gain;return b;
+}
 export function midnightSoundBuffer(ctx,id){
+ if(DUEL_CUES[id])return duelSoundBuffer(ctx,id);
+ if(id==='splash')return frogSplashBuffer(ctx);
  const [duration,start,end,noise]=CUES[id],rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
  let phase=0,seed=0x42e7b8fd,sm=0;
  for(let j=0;j<a.length;j++){
@@ -116,7 +176,7 @@ export class MidnightSfx{
   if(c!==this.context){this.stop();this.cache.clear();this.last.clear();this.context=c;}
   const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:.09;
   if(now-prior<throttle)return false;
-  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
+  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
   let source,gain,v;
   try{if(!this.cache.has(id))this.cache.set(id,midnightSoundBuffer(c,id));
    source=c.createBufferSource();gain=c.createGain();source.buffer=this.cache.get(id);gain.gain.value=CUES[id][4];
@@ -162,11 +222,14 @@ export class FrogAmbience{
  }
  inspect(){return {active:!!this.graph,level:this.level,voiceCount:this.graph?1:0};}
 }
-let mixer=null,midnight=null,frogSfx=null,frogAmbience=null;
-export function bindArcadeEffectsMixer(audio){midnight?.stop();frogSfx?.stop();frogAmbience?.release();mixer=audio;midnight=new MidnightSfx(mixer);frogSfx=new MidnightSfx(mixer);frogAmbience=new FrogAmbience(mixer);}
+let mixer=null,midnight=null,frogSfx=null,frogAmbience=null,duelSfx=null;
+export function bindArcadeEffectsMixer(audio){midnight?.stop();frogSfx?.stop();frogAmbience?.release();duelSfx?.stop();mixer=audio;midnight=new MidnightSfx(mixer);frogSfx=new MidnightSfx(mixer);frogAmbience=new FrogAmbience(mixer);duelSfx=new MidnightSfx(mixer);}
 export function playMidnightEffect(id){return midnight?.play(id)||false;}
 export function stopMidnightEffects(){midnight?.stop();}
 
 export function playFrogEffect(id){return FROG_SOUND_IDS.includes(id)&&frogSfx?.play(id)||false;}
 export function updateFrogAmbience(level){frogAmbience?.update(level);}
 export function stopFrogEffects(){frogSfx?.stop();frogAmbience?.release();}
+
+export function playDuelEffect(id){return DUEL_SOUND_IDS.includes(id)&&duelSfx?.play(id)||false;}
+export function stopDuelEffects(){duelSfx?.stop();}

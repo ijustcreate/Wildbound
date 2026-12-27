@@ -1,6 +1,6 @@
 import {arcadeProfileKey} from './felix-arcade-persistence.mjs';
 // Reentry grace is deliberately session-local: a reload, another profile or
-// an old saved game must show New Game/Continue instead of a stale pause screen.
+// an old saved game must show New Game alone instead of a stale pause screen.
 export const FROG_REENTRY_GRACE_MS=2500;
 const exits=new Map();
 const now=()=>globalThis.performance?.now?.()??Date.now();

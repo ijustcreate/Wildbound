@@ -2,6 +2,7 @@
  * wind-up, damaging contact and cooldown continue to be owned by Ironwood.
  * Native pixel wolf keys use the Alpine Spark coat ramp and original anchor. */
 import {drawArcadeSprite} from './felix-arcade-sprite-art.mjs';
+import {drawIronwoodWerewolf} from './felix-arcade-ironwood-werewolf.mjs';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const WOLF_COLORS=Object.freeze({O:'#342a3d',s:'#515f72',b:'#82909c',h:'#c2c8bd',e:'#f8c267',f:'#fff0c4'});
 // Each row: [native y, first x, indexed pixels]. Silhouettes are separately
@@ -61,7 +62,7 @@ export function ironwoodEnemyPose(actor,def){
   else if(strike){sx=1-.12*ease;sy=1+.25*ease;dy=-3*ease;}else{sx=1+.21*ease;sy=1-.22*ease;}
  }else if(type==='bat'){
   action=wind?'walk':action;frame=wind?(t<.66?0:2):frame;
-  if(wind){dx=-3*ease*lean;dy=-5*ease;sy=1+.12*ease;}else if(strike){dx=3*lean*ease;dy=-5*ease;sx=1+.2*ease;sy=1-.2*ease;}
+  if(wind){dx=-3*ease*lean;sy=1+.12*ease;}else if(strike){dx=3*lean*ease;sx=1+.2*ease;sy=1-.2*ease;}
  }else if(type==='spider'){
   if(wind){sx=1-.14*ease;sy=1+.23*ease;dx=-3*ease*lean;}else if(strike){sx=1+.16*ease;sy=1-.16*ease;dy=-4*Math.sin(t*Math.PI);}
  }else if(type==='werewolf'){
@@ -113,11 +114,12 @@ function paintEntRoots(ctx,dir,scale,pose,flash){
  paint(2,-4,1,2,light);paint(5+lunge,0-step,2,1,light);
 }
 export function drawIronwoodEnemyAction(ctx,atlas,{actor,def,x,y,direction,scale,flash=false}){
- const pose=ironwoodEnemyPose(actor,def)||(actor?.type==='tree_ent'?{phase:'idle',action:actor.moving?'walk':'idle',frame:Math.floor((actor.anim||0)*(actor.moving?10:3)),sx:1,sy:1,dx:0,dy:0,charge:0}:null);if(!pose)return false;
+ const pose=ironwoodEnemyPose(actor,def)||(['tree_ent','werewolf'].includes(actor?.type)?{phase:'idle',action:actor.moving?'walk':'idle',frame:Math.floor((actor.anim||0)*(actor.moving?10:3)),sx:1,sy:1,dx:0,dy:0,charge:0}:null);if(!pose)return false;
  const dir=actor.dir||1;
  ctx.save();
  try{
   ctx.imageSmoothingEnabled=false;
+  if(actor.type==='werewolf')return drawIronwoodWerewolf(ctx,x,y,dir,scale,pose,flash);
   if(actor.type==='wolf'&&pose.key){
    const lift=pose.key==='leap'?Math.round(3*Math.sin(pose.t*Math.PI)):0;
    return paintWolf(ctx,pose.key,x,y-lift,dir,scale,flash);

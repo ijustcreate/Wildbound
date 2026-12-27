@@ -42,8 +42,8 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
  const ext=hit?1:rec*.85,lean=hurt?-5:guard?-2:a?mix(-wind*3,4,ext):walk?step:0;
  let center=[lean,-h+bob],hip=[lean,-19*ratio+bob],shoulder=[lean,-36*ratio+bob],neck=[lean,-40*ratio+bob];
  let farK=[-6,-10*ratio],nearK=[6,-10*ratio],farFoot=[-7,0],nearFoot=[8,0];
- let farElbow=[-7,-27*ratio+bob],nearElbow=[8,-27*ratio+bob],farHand=[-2,-33*ratio+bob],nearHand=[13,-34*ratio+bob];
- if(walk){farFoot=[-7-step*8,step>0?-3:0];nearFoot=[6+step*8,step<0?-3:0];farK=[farFoot[0]*.65,-10*ratio];nearK=[nearFoot[0]*.65,-10*ratio];farHand=[-3-step*3,-30*ratio+bob];nearHand=[12+step*3,-32*ratio+bob];}
+ let farElbow=[-p.w-1,-27*ratio+bob],nearElbow=[8,-27*ratio+bob],farHand=[-p.w+1,-33*ratio+bob],nearHand=[13,-34*ratio+bob];
+ if(walk){farFoot=[-7-step*8,step>0?-3:0];nearFoot=[6+step*8,step<0?-3:0];farK=[farFoot[0]*.65,-10*ratio];nearK=[nearFoot[0]*.65,-10*ratio];farHand=[-p.w+1-step*3,-30*ratio+bob];farElbow=[-p.w-1-step*2,-26*ratio+bob];nearHand=[12+step*3,-32*ratio+bob];}
  if(low){farK=[-12,-6];nearK=[11,-6];farFoot=[-11,0];nearFoot=[15,0];nearHand=[14,-20*ratio];farHand=[3,-24*ratio];}
  if(air){farK=[-6,-16*ratio];nearK=[11,-17*ratio];farFoot=[-10,-8];nearFoot=[6,-9];farHand=[-5,-30*ratio];nearHand=[14,-34*ratio];}
  if(guard){farHand=[10,-42*ratio+bob];nearHand=[12,-34*ratio+bob];farElbow=[-1,-28*ratio+bob];nearElbow=[5,-25*ratio+bob];}
@@ -126,16 +126,19 @@ export function drawWildsDuelFighter(ctx,f,options={}){
  if(id==='werewolf'){poly([[hx-7,hy-3],[hx-14,hy-9],[hx-19,hy-7],[hx-22,hy-2],[hx-18,hy+4],[hx-13,hy+2],[hx-8,hy+1]],INK);poly([[hx-8,hy-2],[hx-14,hy-7],[hx-18,hy-6],[hx-20,hy-2],[hx-17,hy+2],[hx-13,hy]],p.hair);line(hx-18,hy-3,hx-13,hy-4,p.hairHi,2);}
  if(id==='imp'){line(hx-4,hy,hx-14,hy-1,INK,3);line(hx-5,hy-1,hx-14,hy-2,p.skin,1);line(hx-14,hy-1,hx-17,hy-8,p.skinLo,3);line(hx-14,hy-2,hx-17,hy-8,p.skin,1);poly([[hx-20,hy-9],[hx-14,hy-11],[hx-17,hy-5]],p.skinHi);}
  if(id==='skeleton_wizard'){poly([[sx-7,sy-5],[sx-13,sy-2],[hx-13,hy+10],[hx-3,hy+13],[hx-6,hy-1]],INK);poly([[sx-6,sy-4],[sx-11,sy-2],[hx-11,hy+9],[hx-5,hy+11],[hx-7,hy-1]],p.bodyLo);}
+ // Both legs are attached beneath the hips. The near leg occludes the
+ // far leg but never masks the belt/robe; the torso covers upper joints.
  leg(d,[hx-3,hy],q.farK,q.farFoot,p,true,id);
- const farReach=q.kind&&q.farHand[0]>sx+8;
- if(!farReach)arm(d,[sx-4,sy],q.farElbow,q.farHand,p,true,id);
- torso(d,q);leg(d,[hx+3,hy],q.nearK,q.nearFoot,p,false,id);
+ leg(d,[hx+3,hy],q.nearK,q.nearFoot,p,false,id);
+ // A rear-arm strike remains behind the torso; only its projected forearm
+ // and hand beyond the silhouette appear ahead, no duplicate chest arm.
+ arm(d,[sx-4,sy],q.farElbow,q.farHand,p,true,id);
+ torso(d,q);
  // Neck connects the silhouette through uppercuts and class-specific head sizes.
  const neckWidth=id==='golem'?9:id==='werewolf'?8:id==='skeleton'?3:5;
  line(q.neck[0],q.neck[1]+1,q.center[0],q.center[1]+8,INK,neckWidth+2);line(q.neck[0],q.neck[1]+1,q.center[0],q.center[1]+8,id==='skeleton_wizard'?p.bodyLo:p.skinLo,neckWidth);
  head(d,q);
- if(farReach)arm(d,[sx-4,sy],q.farElbow,q.farHand,p,true,id);
- arm(d,[sx+3,sy+1],q.nearElbow,q.nearHand,p,false,id);
+ arm(d,[sx+Math.max(3,Math.round(p.w*.45)),sy+1],q.nearElbow,q.nearHand,p,false,id);
  // Class-specific magic follows the actual special timing and hands only.
  if(q.kind==='special'&&q.active&&(id==='hero'||id==='skeleton_wizard'||id==='imp'||id==='skeleton')){const [a,b]=q.nearHand;box(a+2,b-3,6,6,INK);box(a+3,b-2,4,4,p.accent);box(a+4,b-1,2,2,'#fff0c4');}
  }finally{ctx.restore();}return true;
