@@ -16,7 +16,7 @@ try{x('git',['-c','core.autocrlf=false','archive','--format=tar',ref,'--',...roo
 x('tar',['-xf',tar,'-C',out],{stdio:'inherit'});fs.unlinkSync(tar);
 const dirs=new Map();
 for(const r of rows){
- const m=/^((?:original|releases\/[^/]+)\/assets\/(music|sfx|humanoid-hd|ui|ui-parchment|particles|villagers|reaper|murk-wolf|tv-arena|astronomy|controller-ui|forest-understory|pixel-recipes))\/(.+)$/.exec(r.file);
+ const m=/^((?:original|releases\/[^/]+)\/assets\/(music|sfx|humanoid-hd|ui|ui-parchment|particles|villagers|reaper|murk-wolf|tv-arena|astronomy|controller-ui|forest-understory|pixel-recipes|greyhaven))\/(.+)$/.exec(r.file);
  if(!m||r.file.startsWith(active+'/'))continue;
  let d=dirs.get(m[1]);if(!d){d={dir:m[1],kind:m[2],files:new Map()};dirs.set(m[1],d);}d.files.set(m[3],r.hash);
 }

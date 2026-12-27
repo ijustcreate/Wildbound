@@ -1,0 +1,290 @@
+// Process only the existing, locally supplied Wildbound soundtrack. No MIDI,
+// third-party samples, network sources, or new melody is used by this module.
+import {musicTrack} from './music.mjs';
+import {GHOST_CUES,GHOST_SOUND_IDS,ghostSoundBuffer} from './felix-arcade-ghost-audio.mjs';
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,Number(x)||0));
+const safe=f=>{try{return f()}catch{return null}};
+const disconnect=n=>safe(()=>n?.disconnect?.());
+const profiles={
+ 'midnight-hunt':['the-altar-of-bone',120,2700,48,1.10],
+ 'star-runner':['worlds-edge',170,4100,72,1.20],
+ 'crystal-stack':['curious-groove',220,4800,96,1.10],
+ 'ironwood-siege':['under-the-conductors-blade',135,3100,58,1.15],
+ 'underhold':['ancient-gate',95,2100,48,1.14],
+ 'burrow-blitz':['tiptoe-through-the-canopy',180,3200,48,1.15],
+ 'bubble-burrow':['lanterns-in-the-glade',240,4900,80,1.08],
+ 'frog-crossing':['swinging-vines',185,3700,58,1.12],
+ 'wilds-duel':['village-gate',160,3400,64,1.22],
+ 'wildbound-rally':['the-forgotten-map',145,4200,72,1.25],
+ 'ghost-maze':['beneath-the-timber-rafters',210,2700,36,1.12],
+ 'prize-claw':['curious-groove',300,2400,32,1.04,.93],
+ 'air-hockey':['worlds-edge',240,5200,112,1.04,1.08],
+};
+export const ARCADE_MUSIC_PROFILES=Object.freeze(Object.fromEntries(Object.entries(profiles).map(([id,[track,high,low,steps,drive,rate=1]])=>[id,Object.freeze({track,high,low,steps,drive,rate})])));
+export function retroTransfer({steps,drive}){
+ const curve=new Float32Array(4097);
+ for(let i=0;i<curve.length;i++){
+  const x=i/(curve.length-1)*2-1;
+  const v=Math.tanh(x*drive)/Math.tanh(drive);
+  // Mild quantization/distortion, not catastrophic low-bit clipping.
+  curve[i]=Math.round(v*steps)/steps*.84;
+ }
+ return curve;
+}
+function ramp(p,x,c,rate=.035){if(!p)return;safe(()=>p.setTargetAtTime(x,c.currentTime,rate));}
+// Internal arcade music trim: approximately -5.8 dB relative to prior mix.
+// User music/master/SFX preferences and world crossfade are not changed.
+export const ARCADE_MUSIC_MIX=.38;
+export class ArcadeMusic {
+ constructor({audio,createMedia=file=>new Audio(file)}={}){this.audio=audio;this.createMedia=createMedia;this.voice=null;this.blend=0;this.serial=0;this.blocked=null;}
+ release(){const v=this.voice;if(!v)return;this.voice=null;this.serial++;v.media.pause();v.media.removeAttribute?.('src');v.media.load?.();for(const n of v.nodes)disconnect(n);}
+ suspend(){this.release();this.blocked=null;this.blend=0;}
+ build(id){
+  const c=this.audio?.ctx,profile=ARCADE_MUSIC_PROFILES[id],dest=this.audio?.master;
+  if(!c||!dest||!profile||c.state==='closed'||(this.blocked?.id===id&&this.blocked.context===c))return;
+  let v,media;const nodes=[];try{
+   media=this.createMedia(musicTrack(profile.track).file);media.loop=true;media.preload='auto';media.volume=1;media.playbackRate=profile.rate;if('preservesPitch' in media)media.preservesPitch=false;
+   const src=c.createMediaElementSource(media);nodes.push(src);const hp=c.createBiquadFilter();nodes.push(hp);const lp=c.createBiquadFilter();nodes.push(lp);const shape=c.createWaveShaper();nodes.push(shape);const gain=c.createGain();nodes.push(gain);
+   hp.type='highpass';hp.frequency.value=profile.high;hp.Q.value=.6;lp.type='lowpass';lp.frequency.value=profile.low;lp.Q.value=.65;
+   shape.curve=retroTransfer(profile);shape.oversample='none';gain.gain.value=0;
+   src.connect(hp);hp.connect(shape);shape.connect(lp);lp.connect(gain);gain.connect(dest);
+   v={id,media,gain,nodes,ready:false,pending:false,failed:false,context:c};this.voice=v;this.blocked=null;
+  }catch{this.blocked={id,context:c};if(v)this.release();else{safe(()=>media?.pause());safe(()=>media?.removeAttribute?.('src'));safe(()=>media?.load?.());for(const n of nodes)disconnect(n);}return;}
+ }
+ play(v){
+  if(v.pending||v.ready||v.failed)return;
+  const serial=++this.serial;v.pending=true;
+  let p;try{p=v.media.play();}catch{v.failed=true;v.pending=false;return;}
+  Promise.resolve(p).then(()=>{if(v!==this.voice||serial!==this.serial){v.media.pause();return;}v.pending=false;v.ready=true;},()=>{if(v===this.voice&&serial===this.serial){v.pending=false;v.failed=true;}});
+ }
+ retry(){this.blocked=null;if(this.voice?.failed){this.voice.failed=false;this.play(this.voice);}}
+ // Return the attenuation factor for the existing adaptive world bus. It
+ // continues advancing silently, in place, and returns at its old position.
+ update({id=null,mode='playing',enabled=true,volume=0,active=true,preview=false,duck=1}={},dt=.016){
+  dt=clamp(dt,0,.25);
+  if(!active||!enabled||volume<=0||!this.audio?.enabled||!this.audio?.settings?.master){this.suspend();return 1;}
+  const wanted=ARCADE_MUSIC_PROFILES[id]?id:null;
+  if(this.voice&&this.voice.context!==this.audio.ctx){this.release();this.blend=0;}
+  if(this.voice&&this.voice.id!==wanted){
+   this.blend+=(0-this.blend)*(1-Math.exp(-dt/.18));
+   ramp(this.voice.gain.gain,preview?0:clamp(volume)*this.blend*ARCADE_MUSIC_MIX*clamp(duck),this.voice.context);
+   if(this.blend<.012){this.blend=0;this.release();}
+   return 1-this.blend;
+  }
+  if(wanted&&!this.voice)this.build(wanted);
+  const v=this.voice;
+  if(!v){this.blend=0;return 1;}
+  this.play(v);
+  const ready=v.ready&&!v.failed;
+  this.blend+=((ready?1:0)-this.blend)*(1-Math.exp(-dt/.23));
+  if(this.blend>.997)this.blend=1;
+  const modeGain=mode==='paused'||mode==='obscured'?.20:mode==='upgrade'?.50:mode==='title'||mode==='lobby'?.70:mode==='won'||mode==='lost'?.55:1;
+  ramp(v.gain.gain,preview?0:clamp(volume)*this.blend*ARCADE_MUSIC_MIX*modeGain*clamp(duck),v.context);
+  return 1-this.blend;
+ }
+ inspect(){return {id:this.voice?.id||null,ready:!!this.voice?.ready,blend:this.blend,voiceCount:this.voice?1:0,failed:!!this.voice?.failed};}
+}
+// Original nonmusical, short synthesized arcade sound effects. Bounded and
+// rate-limited by event category, through existing SFX/UI bus and master.
+// Original short fighting-game foley recipes. Envelopes differentiate air,
+// flesh/cloth, metal guard, magic and ground impacts; no speech or music.
+const DUEL_CUES=Object.freeze({
+ 'duel-punch':[.105,185,82,.66,.14,'impact'], 'duel-heavy-punch':[.165,140,49,.58,.18,'impact'],
+ 'duel-kick':[.132,260,106,.75,.145,'impact'], 'duel-heavy-kick':[.194,185,63,.70,.175,'impact'],
+ 'duel-whiff':[.095,0,0,1,.09,'air'], 'duel-kick-whiff':[.148,0,0,1,.11,'air'],
+ 'duel-block':[.078,950,750,.44,.115,'metal'], 'duel-parry':[.175,1540,1190,.28,.13,'metal'],
+ 'duel-throw':[.218,100,42,.78,.15,'impact'], 'duel-projectile':[.182,600,1360,.58,.12,'magic'],
+ 'duel-special-hit':[.205,275,64,.60,.17,'magic'], 'duel-clash':[.142,1250,420,.67,.13,'metal'],
+ 'duel-knockdown':[.235,110,41,.79,.16,'impact'], 'duel-ko-impact':[.305,88,37,.74,.19,'impact'],
+ 'duel-round-start':[.247,660,610,.16,.11,'metal'], 'duel-round-win':[.367,530,475,.22,.13,'metal'],
+ 'duel-match-win':[.427,760,530,.26,.14,'metal'],
+});
+export const DUEL_SOUND_IDS=Object.freeze(Object.keys(DUEL_CUES));
+// Original short machinery/beam foley, not melodies or franchise samples.
+// Different envelopes correspond to the actual capture/reserve/link stages.
+const STAR_CUES=Object.freeze({
+ 'star-beam':[.32,170,510,.26,.115,12],
+ 'star-capture':[.43,840,190,.38,.145,24],
+ 'star-capture-lock':[.15,220,70,.64,.13,3],
+ 'star-reserve':[.34,105,390,.71,.12,5],
+ 'star-rescue':[.30,660,1250,.42,.135,18],
+ 'star-link':[.16,450,710,.25,.13,7],
+});
+export const STAR_SOUND_IDS=Object.freeze(Object.keys(STAR_CUES));
+export const BURROW_SOUND_IDS=Object.freeze(['burrow-oof']);
+const CUES=Object.freeze({
+ ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,'burrow-oof':[.23,155,56,.80,.16],
+ 'wand':[.13,620,180,.14,.11], 'sword':[.13,180,70,.72,.15], 'magic':[.21,390,105,.25,.12],
+ 'enemy-shot':[.11,290,100,.35,.08], 'enemy-hit':[.07,135,76,.66,.075], 'enemy-death':[.18,150,56,.55,.14],
+ 'boss-arrive':[.38,100,52,.38,.16], 'boss-hit':[.10,85,50,.65,.11], 'boss-death':[.65,145,35,.52,.19],
+ 'hurt':[.20,220,48,.48,.19], 'pickup':[.085,790,1300,.08,.13], 'heal':[.22,400,960,.12,.13],
+ 'level-up':[.38,330,1200,.05,.15], 'upgrade':[.24,470,870,.07,.15],
+ 'dash':[.20,320,65,.55,.10], 'sigil':[.42,570,1300,.08,.15], 'treasure':[.35,350,1100,.10,.15],
+ 'wave':[.27,125,285,.16,.12], 'win':[.52,260,700,.10,.16], 'lose':[.52,220,40,.25,.16],
+ 'start':[.17,230,740,.10,.14], 'menu':[.07,370,410,.10,.09], 'water':[.15,185,70,.8,.09],
+ 'car-near':[.20,110,65,.22,.085], 'splash':[.34,0,0,1,.15], 'home-arrive':[.25,420,980,.09,.14], 'frog-win':[.52,300,1260,.08,.17], 'frog-loss':[.27,230,62,.32,.13],
+ 'interact':[.12,330,180,.28,.10], 'key-pickup':[.18,650,1010,.09,.13], 'chest-open':[.24,430,750,.26,.15], 'chest-locked':[.10,110,74,.52,.09],
+});
+export const FROG_SOUND_IDS=Object.freeze(['car-near','splash','home-arrive','frog-win','frog-loss']);
+export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)));
+// Original nonmusical water foley: noisy initial water sheet, then irregular
+// small splatter impacts and a gently thinning runoff tail. No oscillators or
+// pitched drum envelope, no external recordings, no runtime audio graph cost.
+export function frogSplashBuffer(ctx){
+ const duration=.34,rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ const coef=hz=>1-Math.exp(-2*Math.PI*hz/rate),fast=coef(6800),mid=coef(1900),slow=coef(330);
+ const drops=[[.047,.015,.65],[.079,.013,.54],[.109,.019,.40],[.148,.014,.36],[.181,.020,.28],[.219,.015,.22],[.262,.019,.14]];
+ let seed=0x753ac941,f=0,m=0,l=0,peak=0;
+ const env=(t,attack,decay)=>t<=0?0:clamp(t/attack)*Math.exp(-t/decay);
+ for(let i=0;i<a.length;i++){
+  const t=i/rate;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;
+  f+=fast*(n-f);m+=mid*(n-m);l+=slow*(n-l);
+  // The wet body is broad, not a descending sinusoid. Brighter droplets
+  // bloom asynchronously after the impact and are never equally spaced.
+  const slap=env(t,.007,.057),wash=env(t-.012,.026,.105);
+  let scatter=0;for(const [at,decay,volume] of drops)scatter+=volume*env(t-at,.0025,decay);
+  const body=m-l,air=f-m,crisp=n-f;
+  const fade=clamp((duration-t)/.028);
+  a[i]=fade*(slap*(body*1.00+air*.66+crisp*.13)+wash*(body*.22+air*.17)+scatter*(body*.43+air*.86+crisp*.22));peak=Math.max(peak,Math.abs(a[i]));
+ }
+ // Match the previous cue's peak while leaving the existing SFX gain intact.
+ const normal=.64/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=normal;
+ return b;
+}
+export function duelSoundBuffer(ctx,id){
+ const [duration,start,end,noise,,,]=DUEL_CUES[id]||DUEL_CUES['duel-punch'],kind=DUEL_CUES[id]?.[5]||'impact',rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ let seed=0x6eacd213,phase=0,slow=0,fast=0,peak=0;const filter=f=>1-Math.exp(-2*Math.PI*f/rate),s=filter(kind==='impact'?250:1100),f=filter(kind==='air'?4200:6800);
+ for(let i=0;i<a.length;i++){
+  const t=i/rate,q=t/duration;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;slow+=s*(n-slow);fast+=f*(n-fast);
+  const hiss=fast-slow,snap=n-fast,fade=clamp((duration-t)/.022),on=clamp(t/.0035);
+  let v;
+  if(kind==='air')v=(hiss*.90+snap*.14)*Math.sin(Math.PI*q)**1.45;
+  else{
+   const hz=start*Math.pow(end/start,q);phase+=2*Math.PI*hz/rate;
+   const tone=kind==='metal'?(Math.sin(phase)+.26*Math.sin(phase*1.69)+.14*Math.sin(phase*2.41))*.70:Math.sin(phase)*.78+.14*Math.sin(3*phase);
+   const attack=kind==='impact'?Math.exp(-q*4.8):Math.exp(-q*2.7),grain=kind==='impact'?(slow*.86+hiss*.67+snap*.14):hiss*.78+snap*.32;
+   const tail=kind==='impact'&&duration>.19?.13*Math.exp(-Math.max(0,t-.06)/.065)*clamp((t-.06)/.012):0;
+   v=on*(attack*((1-noise)*tone+noise*grain)+tail*hiss);
+  }
+  a[i]=fade*v;peak=Math.max(peak,Math.abs(a[i]));
+ }
+ const gain=.72/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=gain;return b;
+}
+export function starSoundBuffer(ctx,id){
+ const recipe=STAR_CUES[id];if(!recipe)return null;
+ const [duration,start,end,noise,,rattle]=recipe,rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ let seed=0x278b619a,phase=0,slow=0,fast=0,peak=0;const filter=hz=>1-Math.exp(-2*Math.PI*hz/rate),low=filter(250),high=filter(5200);
+ for(let i=0;i<a.length;i++){
+  const t=i/rate,q=t/duration;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;slow+=low*(n-slow);fast+=high*(n-fast);
+  const hz=start*Math.pow(end/start,q);phase+=2*Math.PI*hz/rate;
+  const grit=(fast-slow)*.82+(n-fast)*.16+slow*.38;
+  const tremble=.70+.30*Math.sin(t*Math.PI*2*rattle),tone=.67*Math.sin(phase)+.14*Math.sin(phase*2.03)+.10*Math.sin(phase*3.21);
+  const shape=id==='star-reserve'?Math.sin(Math.PI*q)**.62:id==='star-capture-lock'?Math.exp(-q*4.5):Math.sin(Math.PI*q)**.45;
+  const env=clamp(t/.006)*clamp((duration-t)/.024)*shape;
+  let sample=env*(tone*(1-noise)*tremble+noise*grit);if(id==='star-link')sample+=env*grit*.15;
+  a[i]=sample;peak=Math.max(peak,Math.abs(sample));
+ }
+ const gain=.68/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=gain;return b;
+}
+// Original short nonmusical compressed-air/cloth impact. A muted chesty
+// thump and quick breath-like noise make the 'oof' readable without speech.
+export function burrowOofBuffer(ctx){
+ const duration=.23,rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ let seed=0x53b78f01,phase=0,lo=0,mid=0,peak=0;
+ const low=1-Math.exp(-2*Math.PI*170/rate),m=1-Math.exp(-2*Math.PI*1500/rate);
+ for(let i=0;i<a.length;i++){
+  const t=i/rate,q=t/duration;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;lo+=low*(n-lo);mid+=m*(n-mid);phase+=2*Math.PI*(125*Math.pow(.43,q))/rate;
+  const onset=clamp(t/.004),fade=clamp((duration-t)/.022),thump=Math.exp(-t/.044),breath=clamp(t/.014)*Math.exp(-t/.079);
+  a[i]=onset*fade*(thump*(.27*Math.sin(phase)+.38*lo)+breath*(.62*(mid-lo)+.14*(n-mid)));peak=Math.max(peak,Math.abs(a[i]));
+ }
+ const g=.68/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=g;return b;
+}
+export function midnightSoundBuffer(ctx,id){
+ if(GHOST_CUES[id])return ghostSoundBuffer(ctx,id);
+ if(id==='burrow-oof')return burrowOofBuffer(ctx);
+ if(STAR_CUES[id])return starSoundBuffer(ctx,id);
+ if(DUEL_CUES[id])return duelSoundBuffer(ctx,id);
+ if(id==='splash')return frogSplashBuffer(ctx);
+ const [duration,start,end,noise]=CUES[id],rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ let phase=0,seed=0x42e7b8fd,sm=0;
+ for(let j=0;j<a.length;j++){
+  const t=j/rate,q=t/duration;
+  seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;sm=sm*.66+n*.34;
+  const hz=start*Math.pow(end/start,q);phase+=hz*2*Math.PI/rate;
+  const synth=.76*Math.sin(phase)+.24*Math.sin(phase*3)*.75;
+  const env=clamp(t/.004)*clamp((duration-t)/.026)*Math.exp(-q*2.6);
+  a[j]=env*((1-noise)*synth+noise*(sm*.72+n*.28));
+ }
+ return b;
+}
+export class MidnightSfx{
+ constructor(audio){this.audio=audio;this.voices=new Set();this.cache=new Map();this.last=new Map();this.context=null;}
+ play(id){
+  const a=this.audio,c=a?.ctx;if(!CUES[id]||!a?.enabled||a.pageActive===false||!a.settings?.master||!a.settings?.sfx||!c||c.state!=='running'||!a.buses?.sfx)return false;
+  if(c!==this.context){this.stop();this.cache.clear();this.last.clear();this.context=c;}
+  const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:id.startsWith('maze-dot')?.10:.09;
+  if(now-prior<throttle)return false;
+  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
+  let source,gain,v;
+  try{if(!this.cache.has(id))this.cache.set(id,midnightSoundBuffer(c,id));
+   source=c.createBufferSource();gain=c.createGain();source.buffer=this.cache.get(id);gain.gain.value=CUES[id][4];
+   source.connect(gain);gain.connect(a.buses.sfx);v={source,gain};this.voices.add(v);
+   source.onended=()=>this.release(v,false);source.start();this.last.set(id,now);return true;
+  }catch{if(v)this.release(v);else{disconnect(source);disconnect(gain);}return false;}
+ }
+ release(v,stop=true){if(!v||!this.voices.delete(v))return;v.source.onended=null;if(stop)safe(()=>v.source.stop());disconnect(v.source);disconnect(v.gain);}
+ stop(){for(const v of [...this.voices])this.release(v);}
+}
+// Seeded noise only. Crossfade the tail into the first 140 ms of the
+// loop and start at that overlap boundary to avoid a discontinuity.
+export function frogRiverBuffer(ctx){
+ const rate=ctx.sampleRate||44100,n=Math.round(2.8*rate),fade=Math.round(.14*rate);
+ const b=ctx.createBuffer(1,n,rate),a=b.getChannelData(0);let seed=0x54a428de,l=0,m=0;
+ for(let i=0;i<n;i++){
+  seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const q=(seed>>>0)/2147483648-1;
+  l=l*.982+q*.018;m=m*.80+q*.20;
+  const phase=i/n*Math.PI*2,swell=.82+.09*Math.sin(phase*2)+.06*Math.sin(phase*5+.9);
+  a[i]=swell*(l*1.5+m*.56+(q-m)*.065);
+ }
+ for(let i=0;i<fade;i++){const x=i/(fade-1),w=.5-.5*Math.cos(x*Math.PI);a[n-fade+i]=a[n-fade+i]*(1-w)+a[i]*w;}
+ return b;
+}
+export class FrogAmbience{
+ constructor(audio){this.audio=audio;this.graph=null;this.context=null;this.buffer=null;this.level=0;this.quietAt=null;this.failed=null;}
+ release(){const g=this.graph;this.graph=null;this.level=0;this.quietAt=null;if(g){g.source.onended=null;safe(()=>g.source.stop());disconnect(g.source);disconnect(g.filter);disconnect(g.gain);}}
+ update(level){
+  const a=this.audio,c=a?.ctx;level=clamp(level);
+  if(!a?.enabled||a.pageActive===false||!a.settings?.master||!a.settings?.ambience||!c||c.state!=='running'||!a.buses?.ambience){this.release();return;}
+  if(c!==this.context){this.release();this.context=c;this.buffer=null;this.failed=null;}
+  if(level<=.012)this.failed=null;
+  else if(this.quietAt!==null)this.release();
+  if(!this.graph&&level>.012&&this.failed!==c){
+   const nodes=[];try{const source=c.createBufferSource();nodes.push(source);const filter=c.createBiquadFilter();nodes.push(filter);const gain=c.createGain();nodes.push(gain);
+    this.buffer??=frogRiverBuffer(c);source.buffer=this.buffer;source.loop=true;source.loopStart=.14;filter.type='lowpass';filter.frequency.value=1050;filter.Q.value=.52;gain.gain.value=0;
+    source.connect(filter);filter.connect(gain);gain.connect(a.buses.ambience);source.start(0,.14);this.graph={source,filter,gain};
+   }catch{this.failed=c;for(const node of nodes)disconnect(node);return;}
+  }
+  if(!this.graph)return;
+  this.level=level;const g=this.graph;ramp(g.gain.gain,level*.18,c,.09);ramp(g.filter.frequency,620+level*800,c,.12);
+  if(level<=.012){if(this.quietAt===null){this.quietAt=c.currentTime;g.source.onended=()=>{if(this.graph===g)this.release()};safe(()=>g.source.stop(c.currentTime+.42));}else if(c.currentTime-this.quietAt>.43)this.release();}else this.quietAt=null;
+ }
+ inspect(){return {active:!!this.graph,level:this.level,voiceCount:this.graph?1:0};}
+}
+let mixer=null,midnight=null,frogSfx=null,frogAmbience=null,duelSfx=null,starSfx=null,burrowSfx=null;
+export function bindArcadeEffectsMixer(audio){midnight?.stop();frogSfx?.stop();frogAmbience?.release();duelSfx?.stop();starSfx?.stop();burrowSfx?.stop();mixer=audio;midnight=new MidnightSfx(mixer);frogSfx=new MidnightSfx(mixer);frogAmbience=new FrogAmbience(mixer);duelSfx=new MidnightSfx(mixer);starSfx=new MidnightSfx(mixer);burrowSfx=new MidnightSfx(mixer);}
+export function playMidnightEffect(id){return midnight?.play(id)||false;}
+export function stopMidnightEffects(){midnight?.stop();}
+
+export function playFrogEffect(id){return FROG_SOUND_IDS.includes(id)&&frogSfx?.play(id)||false;}
+export function updateFrogAmbience(level){frogAmbience?.update(level);}
+export function stopFrogEffects(){frogSfx?.stop();frogAmbience?.release();}
+
+export function playDuelEffect(id){return DUEL_SOUND_IDS.includes(id)&&duelSfx?.play(id)||false;}
+export function stopDuelEffects(){duelSfx?.stop();}
+
+export function playStarEffect(id){return STAR_SOUND_IDS.includes(id)&&starSfx?.play(id)||false;}
+export function stopStarEffects(){starSfx?.stop();}
+
+export function createGhostEffects(){const effects=new MidnightSfx(mixer);return id=>id==='maze-stop'?(effects.stop(),true):GHOST_SOUND_IDS.includes(id)&&effects.play(id);}
+export function playBurrowEffect(id){return BURROW_SOUND_IDS.includes(id)&&burrowSfx?.play(id)||false;}
+export function stopBurrowEffects(){burrowSfx?.stop();}
