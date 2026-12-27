@@ -7,7 +7,7 @@ import { belowWalkablePane, tickBelowNothing } from '../src/wildbound-nothing-be
 import { NOTHING_PORTAL, NOTHING_SHORE, NOTHING_EMPRESS_ARRIVAL, nothingHoleAt } from '../src/wildbound-nothing-layout.mjs';
 import { EMPRESS_PEARL } from '../src/wildbound-desktop-items.mjs';
 
-test('a browser jump can miss the islet, move below, and return with Interact or the Pearl', () => {
+test('a browser jump can miss the islet, move below, and open real inventory with Interact and explicitly recall using pearl or safe no-pearl option', () => {
   const game = new Game(() => .42, {deferWorld:true});
   const player = game.addPlayer('keyboard', 'Explorer');
   assert.ok(enterWildLands(game, {persistent:true}).ok);
@@ -32,14 +32,16 @@ test('a browser jump can miss the islet, move below, and return with Interact or
   const reopened = restoreSession(JSON.parse(JSON.stringify(saveSession(game)))).players[0];
   assert.equal(reopened.nothingDesktop, undefined);
   assert.ok(!nothingHoleAt(reopened.x, reopened.y));
-  step({interact:true});
+  step({interact:true});assert.ok(player.ui&&player.nothingDesktop);
+  player.ui.panel='pack';player.ui.index=0;game.inventoryAction(player,'nothing-shore');
   assert.equal(player.nothingDesktop, undefined);
   assert.deepEqual({x:player.x, y:player.y}, lower.home);
-  jumpFromBank();
-  player.inventory.unshift({type:EMPRESS_PEARL,qty:1});
-  step({interact:true});
-  assert.equal(player.nothingDesktop, undefined);
-  assert.deepEqual({x:player.x, y:player.y}, NOTHING_EMPRESS_ARRIVAL);
+  jumpFromBank();player.inventory.unshift({type:EMPRESS_PEARL,qty:1});
+  step({interact:true});assert.ok(player.ui&&player.nothingDesktop);game.inventoryAction(player,'close');assert.equal(player.ui,null);step({interact:true});assert.ok(player.nothingDesktop&&!player.ui,'held Y cannot reopen or return');step({});step({interact:true});assert.ok(player.ui&&player.nothingDesktop);
+  player.ui.panel='pack';player.ui.index=0;game.inventoryAction(player,'empress-pearl');assert.ok(player.nothingDesktop.pearlReturn&&!player.ui);
+  for(let i=0;i<20;i++)step({interact:true});assert.ok(player.nothingDesktop,'portal charges before recall');
+  for(let i=0;i<25;i++)step({});assert.equal(player.nothingDesktop, undefined);
+  assert.deepEqual({x:player.x, y:player.y}, NOTHING_EMPRESS_ARRIVAL);assert.equal(player.inventory.filter(v=>v?.type===EMPRESS_PEARL).length,1);assert.ok(game.effects.some(e=>e.text==='Welcome back.'));assert.equal(game.portalTransition.effect,'portkey');
 });
 
 test('the lower explorer slides along a diagonal pane edge and stays visible after a resize', () => {

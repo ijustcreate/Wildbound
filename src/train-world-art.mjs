@@ -1,3 +1,5 @@
+import {drawBullywugCampEmote} from './bullywug-camp-social.mjs';
+import {drawEnemyAwareness} from './enemy-awareness.mjs';
 import {trainBellAngle} from './train-journey.mjs';
 import {railwayRaster,railwayRasterReady,driverControlLines} from './railway-raster-health.mjs';
 import {eventTestBoardInScene} from './event-test-scene.mjs';
@@ -135,7 +137,7 @@ import {drawCastleGround,castleExteriorSubjects,drawCastleLights} from './wild-c
 import {castleApproachReveal,castleLandscapeSubjects,drawCastleLandscapeGround} from './wild-castle-landscape.mjs';
 import {castleBridgeProgress,castleBridgeSupport,castleStory} from './wild-castle.mjs';
 import {greyhavenCastSubjects} from './greyhaven-cast.mjs';
-import {drawBrinebellGround,brinebellSubjects} from './brinebell-art.mjs';
+import {drawBrinebellGround,drawBrinebellStoneBridge,brinebellSubjects} from './brinebell-art.mjs';
 import {drawReedwatchGround,drawReedwatchLights,drawReedwatchActor,drawVentressTells,reedwatchSubjects} from './reedwatch-art.mjs';
 import {greyhavenDuelDeckAt,greyhavenOutlawActor} from './greyhaven-outlaws.mjs';
 import {drawGreyhavenRider} from './greyhaven-stables.mjs';
@@ -195,7 +197,7 @@ import {HOLIDAY_HUB,holidayRoom} from './holiday-layout.mjs';
 import {drawPocketConsole,pocketConsoleSubject} from './holiday-console-prop.mjs';
 import {railAquariumViewer} from './northern-rail.mjs';
 import {railServiceForPlayer,railServiceForRoute,railServiceOfRide,railStateFor,railwayServiceCars,withRailService} from './railway-dual-service.mjs';
-import {clipPearlwaterTrain,drawAquariumRailway,drawNorthernBridgeCables,drawNorthernVeilFlash,northernBridgeSubjects,northernRailLandmarks} from './northern-rail-art.mjs';
+import {clipPearlwaterTrain,drawAquariumRailway,drawNorthernBridgeFoundations,drawNorthernBridgeCables,drawNorthernVeilFlash,northernBridgeSubjects,northernRailLandmarks} from './northern-rail-art.mjs';
 import {drawMossbellGround} from './wild-slime-hollow-art.mjs';
 import {drawMermaidLagoonGround,drawMermaidLagoonMoonlight,drawMermaidLagoonSubject,mermaidLagoonSubjects} from './wild-mermaid-lagoon.mjs';
 import {SKULL_ROCK,drawSkullRockGround,drawSkullRockLandmark,skullRockIntersects} from './wild-skull-rock.mjs';
@@ -272,7 +274,7 @@ import {drawDesktopWorldRips} from './wildbound-desktop-rifts.mjs';
 import {drawMoonwalkShards} from './wildbound-desktop-moonwalk.mjs';
 import {TWILIGHT_EDGE,TWILIGHT_MAP_BOUNDS,drawTwilightBoundary,drawTwilightForeground,drawTwilightMapBorder,traceTwilightMapBorder,twilightSwimPresentation} from './wildbound-twilight-edge.mjs';
 import {pointInsideNothingShape} from './wildbound-desktop-traversal.mjs';
-import {northernBeaconSubject,drawBeaconSubject,drawTwilightIslandPeople,drawTwilightLighthouseGround,drawTwilightLighthouseInterior} from './wildbound-twilight-lighthouse-art.mjs';
+import {northernBeaconSubject,drawBeaconSubject,drawTwilightIslandPeople,drawTwilightLighthouseGround,drawTwilightLighthouseInterior,lighthouseGallerySubjects,lighthouseBeamLights} from './wildbound-twilight-lighthouse-art.mjs';
 import {drawNorthDesertPyramid,NORTH_PYRAMID} from './wildbound-north-desert.mjs';
 import {drawNorthDesertWind} from './wildbound-north-desert-art.mjs';
 import {drawVoidPyramid,drawVoidPyramidQuicksand} from './void-pyramid-art.mjs';
@@ -1139,7 +1141,9 @@ function drawTrainScene(renderer,g,dt){
   for(const web of nests)drawGroundWeb(ctx,web,t.time,g);
   nestsPainted=true;
   if(!d.activeRoom&&!t.wildLandsOverview){drawFirePatches(ctx,g);firePatchesPainted=true;}
-  if(!starting&&detailZoom>=.3&&(!d.activeRoom||caverns&&forest.some(isTallCrop))){
+  // Cold shader compilation can stall the entire cavern entry. The existing native
+  // crop sprite fallback remains fully rendered until a surface view has warmed GL.
+  if(!starting&&detailZoom>=.3&&(!d.activeRoom||caverns&&renderer.railwayGrass?.gl&&forest.some(isTallCrop))){
    g.forestLandscape=t.forestPlan??={seed:42,routes:[],landmarks:[],cover:[],routeField:new Float32Array(10000).fill(200),paving:{cells:Array(576).fill(0)}};
    renderer.railwayGrass??=new GrassFieldRenderer();
    timing?.switchTo('grassMs');
@@ -1255,7 +1259,7 @@ function drawTrainScene(renderer,g,dt){
  const merlockCamps=!starting&&detailZoom>=.34?visibleMerlockCamps(g,visible):[];
  for(const camp of merlockCamps)drawMerlockCampGround(ctx,camp);
  if(!nestsPainted)for(const web of nests)drawGroundWeb(ctx,web,t.time,g);
- const shoreSubjects=[...riverPlants.filter(p=>p.kind==='cattail').map(p=>({...p,riverCattail:p,depth:p.y})),...merlockCampSubjects(merlockCamps)];
+ const shoreSubjects=[...riverPlants.filter(p=>p.kind==='cattail').map(p=>({...p,riverCattail:p,depth:p.y})),...merlockCampSubjects(merlockCamps,g)];
  const shoreWind=shoreSubjects.length?vegetationWindStrength(g):1;
  if(!t.wildLandsOverview)drawStoragePortals(ctx,g,visible);
  const visibleGrounding=d.wildLands&&!t.wildLandsOverview&&!starting&&detailZoom>=.3;
@@ -1284,6 +1288,7 @@ function drawTrainScene(renderer,g,dt){
   ?prepareCemeteryNight(renderer,bounds,t.time,dark,forest,treeSubjects,(x,y)=>wildLandsGround(d,x,y)==='graveyard',t.keeperPair&&!t.keeperHome?[...worldParty,t.keeperPair.man,t.keeperPair.dog]:worldParty,t.cemeteryMarkers,showRailway?exteriorCars:[]):null;
  const cemeteryView=visibleGrounding&&!d.activeRoom&&detailZoom>=.42&&lightProps.some(p=>p.graveyard);
  const extraLights=cottage?cottageLightSources(g):cemeteryView?cemeteryLights(lightProps,cemeteryMist,dark,t.time):[];
+ extraLights.push(...lighthouseBeamLights(g));
  if(den)extraLights.push({x:8030,y:3660,height:270,radius:500,intensity:1.05,color:'#ccdcff',owner:'silkfall-ceiling'});
  const residents=cottage?cottageCompany(t):d.wildLands&&!d.activeRoom&&!starting&&!t.wildLandsOverview&&detailZoom>=.3&&
   bounds.right>1900&&bounds.left<4500&&bounds.bottom>5000&&bounds.top<7000
@@ -1358,6 +1363,7 @@ function drawTrainScene(renderer,g,dt){
    pen.restore();
   });
  }
+ if(showCoastalSites)drawBrinebellStoneBridge(ctx,g,bounds);
  const belowBridgeDogs=pets.filter(p=>p.kind==='scooby_doo'&&p.swimming&&p.underBridge&&!p.controlledBy);
  for(const dog of belowBridgeDogs)if(visible(dog,90))drawMountainForegroundActor(ctx,mountainForeground,dog,0,
   pen=>drawHunterPet(pen,dog,g.players.find(p=>p.id===dog.owner)||{},g.time));
@@ -1382,6 +1388,7 @@ function drawTrainScene(renderer,g,dt){
   if(shipLoot.length)renderer.drawAttachedLoot(g,w,h,shipLoot);
  }
  // Each service runs on its own permanent loop in the same landscape.
+ if(showRailway&&detailZoom>=.18)drawNorthernBridgeFoundations(ctx,g,bounds);
  if(showRailway)drawRailwayTracks(ctx,t,bounds,detailZoom<.18,party);
  if(showRailway&&d.wildLands&&!neighborhood&&!d.activeRoom&&!t.wildLandsOverview&&!t.activeTwilightReality){
   // Recessed planks fill the ballast at each trail, leaving both flangeways clear.
@@ -1544,7 +1551,7 @@ function drawTrainScene(renderer,g,dt){
   ...owls,...flooExits,
   ...(hollow?[]:escapedChocolateFrogs(g)).filter(a=>!a.room&&visible({x:a.x,y:a.y-(a.trainRide?20+(cs[a.trainRide.car]?.z||0):0)},150)).map(frog=>({frog,depth:trainActorDepth(frog,exteriorCars)})),
   ...(hollow||detailZoom<.3?[]:wildBuildingSubjects(d,bounds,g.boundlessSceneryRevision)).filter(q=>visible(q,200)),
- ...treeSubjects,
+ ...treeSubjects,...lighthouseGallerySubjects(g),
   ...stationFigures
    .filter(q=>{
     if(!(detailZoom>=.3||q.stationCat&&detailZoom>=.18)||!visible(q,500))return false;
@@ -1837,7 +1844,8 @@ if(d.activeRoom==='shadow'){
    else paintWaterActor(pen,enemy,size,options);
    if(detailZoom>=.3)drawSquirrelCanopyOverlap(pen,g,enemy,size,t.time);
    drawActorGameplayFx(pen,g,enemy,size,'front');
-   drawEnemyHealth(pen,enemy,size);
+   drawEnemyHealth(pen,enemy,size);drawBullywugCampEmote(pen,enemy,size,t.time);
+   drawEnemyAwareness(pen,g,enemy,size);
   },expeditionCreatureRenderSize(enemy))));
   continue;
  }
@@ -1857,7 +1865,7 @@ if(d.activeRoom==='shadow'){
  if(o.insect){drawGraveyardCritter(ctx,o.insect,t.time);continue;}
  if(o.subject){if(o.subject.stationCat&&editView?.shadows!==false)drawRailPlayerContact(ctx,d,o.subject,34);drawStationSubject(ctx,d,o.subject,t.time,renderer,party,g);continue;}if(o.tree){ctx.save();if(canopyFocus&&inRedwood(REDWOOD_SITE,o.tree.x,o.tree.y,65))ctx.filter="blur("+(1+canopyFocus*.55)+"px)";if(worldParty.some(p=>isOccluded(o.tree,g.spriteLibrary?.[o.tree.kind],p)))ctx.globalAlpha=.4;const biome=o.tree._biome||(d.wildLands?wildLandsGround(d,o.tree.x,o.tree.y):'forest');paintCemeteryProp(ctx,o.tree,playerLighting,graveSky,cemeteryMist,pen=>{
   if(o.tree.kind===COTTAGE)return drawLodge(pen,t.time,dark);
-  if(o.tree.kind!=='grave_briar'&&(detailZoom<.3||detailZoom<.6&&!['tree','snow_tree','palm','leafless_tree','grave_forest_tree','rock','ice_rock','forest_ruin'].includes(o.tree.kind)))drawDistantProp(pen,t,o.tree,g,biome);else drawNativePropCached(pen,t,o.tree,g,biome,false,propWorld);
+  if(o.tree.kind!=='grave_briar'&&!(o.tree.kind==='pumpkin_crop'&&t.time-o.tree.pickWiggleAt>=0&&t.time-o.tree.pickWiggleAt<.52)&&(detailZoom<.3||detailZoom<.6&&!['tree','snow_tree','palm','leafless_tree','grave_forest_tree','rock','ice_rock','forest_ruin'].includes(o.tree.kind)))drawDistantProp(pen,t,o.tree,g,biome);else drawNativePropCached(pen,t,o.tree,g,biome,false,propWorld);
  },canopyFocus?null:bounds,()=>drawNativePropCached(null,t,o.tree,g,biome),
     !editView&&detailZoom>.85&&!g.spriteLibrary?.[o.tree.kind]&&underLoad(g)?t.time:undefined);
  if(o.tree.votive&&graveSky)drawVotive(ctx,o.tree,t.time,dark);

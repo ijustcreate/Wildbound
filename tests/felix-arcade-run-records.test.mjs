@@ -4,7 +4,7 @@ import {beginArcadeRecordRun,restoreArcadeRecordRun,arcadeRecordRun,recordArcade
 let data=new Map(),quota=false;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>data.get(k)??null,setItem:(k,v)=>{if(quota)throw Error('quota');data.set(k,String(v))},removeItem:k=>data.delete(k)}});
 const a={profileId:'a',name:'Adventurer'},b={profileId:'b',name:'Scout'};
-test('previous personal best and legacy best survive alongside complete real attempts sorted by score',()=>{
+test('one best per character and legacy shared record, completed metadata preserved',()=>{
  recordArcadeScore('midnight-hunt',a,900);
  localStorage.setItem('wildbound-felix-arcade-midnight-hunt-high-score-v1','800');
  const state={};assert(beginArcadeRecordRun(state,()=>true));
@@ -15,8 +15,8 @@ test('previous personal best and legacy best survive alongside complete real att
  recordArcadeScore('midnight-hunt',b,500);
  assert(beginArcadeRecordRun(state,()=>true));
  assert(recordArcadeCompletedRun('midnight-hunt',b,500,state.recordRunId,'RUN'));
- const rows=readArcadeRankings('midnight-hunt');assert.deepEqual(rows.map(r=>r.score),[900,800,500,120,120]);
- assert.equal(rows.filter(r=>r.completed).length,3);assert.equal(rows.at(-1).initials,'FOG');assert.ok(rows.at(-1).achievedAt>0);
+ const rows=readArcadeRankings('midnight-hunt');assert.deepEqual(rows.map(r=>r.score),[900,800,500]);
+ assert.equal(rows.filter(r=>r.completed).length,1);assert.equal(rows.at(-1).initials,'RUN');assert.ok(rows.at(-1).achievedAt>0);
  assert.equal(readArcadeLeaderboard().find(r=>r.gameId==='midnight-hunt').score,900);
  assert.deepEqual(readArcadeRankings('ghost-maze'),[]);
 });
@@ -30,7 +30,7 @@ test('resume token stays exact across save reads, denied starts, and resumed ter
  assert(writeArcadeSave('midnight-hunt',a,{mode:'lost',score:55},'FOG',id));
  const last={};restoreArcadeRecordRun(last,readArcadeSave('midnight-hunt',a,'FOG'),()=>true);assert.equal(last.recordRunId,id);
  assert(recordArcadeCompletedRun('midnight-hunt',a,55,last.recordRunId,'FOG'));
- assert.equal(readArcadeRankings('midnight-hunt').filter(r=>r.score===55).length,1);
+ assert.equal(readArcadeRankings('midnight-hunt').filter(r=>r.score===55).length,0);
  assert.equal(arcadeRecordRun({},'lost'),null);
  assert.ok(arcadeRecordRun({},'paused'));
  assert.equal(readArcadeBest('midnight-hunt',a),900);
@@ -38,7 +38,23 @@ test('resume token stays exact across save reads, denied starts, and resumed ter
 test('per-game cap retains most recent attempts and independent personal best, storage failure leaves data intact',()=>{
  for(let i=0;i<155;i++)assert(recordArcadeCompletedRun('star-runner',a,i+1,'attempt-'+i));
  recordArcadeScore('star-runner',a,999);
- assert.equal(readArcadeRankings('star-runner').length,151);assert.equal(readArcadeRankings('star-runner').at(-1).score,6);
+ assert.equal(readArcadeRankings('star-runner').length,1);assert.equal(readArcadeRankings('star-runner')[0].score,999);assert.equal(JSON.parse(localStorage.getItem('wildbound-felix-arcade-v2:completed-runs')).runs.filter(r=>r.gameId==='star-runner').length,150);
  const old=readArcadeRankings('star-runner');quota=true;assert.equal(recordArcadeCompletedRun('star-runner',a,120,'failed-run'),false);quota=false;
- assert.deepEqual(readArcadeRankings('star-runner'),old);assert.equal(readArcadeRankings('midnight-hunt').length,6);
+ assert.deepEqual(readArcadeRankings('star-runner'),old);assert.equal(readArcadeRankings('midnight-hunt').length,3);
+});
+
+test('stored duplicate personal bests, ownerless legacy names, equal-name profiles and separate games remain safe',()=>{
+ const g='ghost-maze',key='wildbound-felix-arcade-v2:scores',raw=JSON.parse(localStorage.getItem(key));
+ const row=(profile,name,score,achievedAt=100)=>({gameId:g,...(profile?{profile}:{}),playerName:name,score,achievedAt});
+ raw.records.push(row('profile:a','Twins',600),row('profile:a','Twins',400),row('profile:b','Twins',700),row(null,'TWINS',500),row(null,'twins',450),row(null,'Old Fox',1200),row('profile:fox','Old Fox',800),row('profile:fox','Old Fox',700),row('profile:fox','Old Fox',1200,150));
+ localStorage.setItem(key,JSON.stringify(raw));
+ const before=readArcadeRankings(g);assert.deepEqual(before.map(r=>r.score),[1200,700,600,500]);
+ assert.equal(before.filter(r=>r.playerName.toLowerCase()==='twins').length,3,'distinct IDs never merged; ambiguous ownerless name remains separate');
+ recordArcadeScore(g,{profileId:'a',name:'Twins'},350);
+ const stored=JSON.parse(localStorage.getItem(key)).records;
+ assert.equal(stored.filter(r=>r.gameId===g&&r.profile==='profile:a').length,1);
+ assert.equal(readArcadeBest(g,{profileId:'a',name:'Twins'}),600);
+ recordArcadeCompletedRun(g,{profileId:'b',name:'Twins'},1800,'higher-twin');
+ assert.deepEqual(readArcadeRankings(g).map(r=>r.score),[1800,1200,600,500]);
+ assert.equal(readArcadeRankings('midnight-hunt')[0].score,900);
 });

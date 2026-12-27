@@ -2,7 +2,7 @@
 // by seeded human reaction time; no access to live player controls or new inputs.
 import {DUEL_BODIES} from './felix-arcade-wilds-duel-combat.mjs';
 export const DUEL_AI_LEVELS=Object.freeze({
- easy:Object.freeze({delay:.26,jitter:.18,guard:.33,punish:.36,attack:.56,retreat:.34,special:.24}),
+ easy:Object.freeze({delay:.31,jitter:.21,guard:.14,punish:.36,attack:.56,retreat:.16,special:.24}),
  normal:Object.freeze({delay:.19,jitter:.14,guard:.53,punish:.53,attack:.65,retreat:.53,special:.34}),
  hard:Object.freeze({delay:.14,jitter:.10,guard:.71,punish:.76,attack:.78,retreat:.69,special:.45}),
 });
@@ -66,6 +66,6 @@ export function decideDuelCPU(f,other,shots,random,level='normal',previous={}){
  }
  if(!edge&&roll<p.retreat)return intent('reset-spacing',away,roll<.15?1:0);
  if(edge&&dist>near&&roll<.55)return intent('edge-advance',toward);
- if(close&&roll<.55)return intent('guard',away,roll<.28?1:0);
+ if(close&&roll<(level==='easy'?.12:.55))return intent('guard',away,roll<.28?1:0);
  return intent('measure',0,roll<.22?1:0);
 }

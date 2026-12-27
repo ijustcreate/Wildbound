@@ -1,6 +1,10 @@
 // Stateless cloth approximation: pinned shoulders, delayed travelling folds,
 // and a trailing/lifting hem. Deterministic when scrubbing or rendering replays.
 export function capeRows(top,bottom,actor,time,style='',shoulders,options={}){
+ const broomRide=!!actor.broomMount&&!actor.swimming;
+ // The riding cape clasp sits slightly higher on the nape. Its hem catches
+ // just a little more air; standing and all other cloth poses stay unchanged.
+ if(broomRide){const lift=p=>[p[0],p[1]+.65,p[2]+1.1];top=lift(top);if(shoulders)shoulders={left:lift(shoulders.left),right:lift(shoulders.right)};}
  const moving=actor.moving||['run','walk','dash'].includes(actor.animationAction);
  const speed=actor.capeMotion?Math.hypot(actor.capeMotion.vx,actor.capeMotion.vy):null;
  const drive=speed!==null?Math.min(1.35,speed/160):actor.dashTime>0||actor.animationAction==='dash'?1.35:moving?(actor.walking||actor.animationAction==='walk'?.4:.85):0;
@@ -24,7 +28,7 @@ export function capeRows(top,bottom,actor,time,style='',shoulders,options={}){
   const fallLag=free*free*descent;
   const trail=free*free*(drive*6*motion+airborne*3+wave*(.4+drive*.6)*motion)*length+fallLag*1.5*length;
   const z=top[2]+(Math.max(3,bottom[2]-11)-top[2])*t*length+free*(drive*6*motion+airborne*5+Math.sin(phase+.8)*(1+drive*2)*motion)*length+fallLag*6*length-free*free*ascent*7*length;
-  const x=top[0]+(bottom[0]-top[0])*t+sway+drag[0]*trail*.6,y=top[1]-3+(bottom[1]-top[1]-1)*t+drag[1]*trail;
+  const x=top[0]+(bottom[0]-top[0])*t+sway+drag[0]*trail*.6,y=top[1]-3+(bottom[1]-top[1]-1)*t+drag[1]*trail-(broomRide?free*free*2.2:0);
   const width=style==='nightcourt'?5+5.5*free:style==='pointed'?Math.max(.15,4*(1-t)):style==='safari'?5+5*t:4+3.5*free;
   const left=[x-width,y,z+free*Math.sin(phase+.5)*(.4+drive)],right=[x+width,y,z-free*Math.sin(phase+.5)*(.4+drive)];
   if(shoulders)for(const [edge,pin,sign] of [[left,shoulders.left,-1],[right,shoulders.right,1]]){

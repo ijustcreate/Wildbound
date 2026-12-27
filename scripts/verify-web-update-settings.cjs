@@ -47,11 +47,11 @@ app.whenReady().then(async()=>{
   try{
     await w.loadURL(url);await until("!!window.wildboundBoot",30000);await run('wildboundBoot.ready');await until("document.getElementById('loading').classList.contains('done')",70000);
     check(await run("!window.desktop&&!wildboundBoot.error"),'Real browser source boots');
-    await run("document.getElementById('settings-button').click();document.getElementById('camp-tab-gameplay').click()");
+    await run("document.getElementById('settings-button').click();document.getElementById('camp-tab-interface').click()");
     await until(`${visible(btn)}&&!${offline}.disabled`,60000);
-    check(await run(`document.querySelectorAll('#web-update').length===1&&${btn}.closest('[data-settings-panel]').dataset.settingsPanel==='gameplay'&&${offline}.closest('[data-settings-panel]').dataset.settingsPanel==='gameplay'`),'One update control and offline download in Gameplay');
+    check(await run(`document.querySelectorAll('#web-update').length===1&&${btn}.closest('[data-settings-panel]').dataset.settingsPanel==='interface'&&${offline}.closest('[data-settings-panel]').dataset.settingsPanel==='interface'`),'One update control and offline download in Interface');
     check(await run(`${btn}.getBoundingClientRect().height>=44&&${offline}.getBoundingClientRect().height>=44`),'Both buttons have touch-sized targets');
-    await shot('01-gameplay');
+    await shot('01-interface');
     await run("document.getElementById('camp-tab-controls').click()");
     check(await run(`!${visible(btn)}&&!${visible(offline)}`),'Neither update nor offline controls leak into Controls');
     await run("document.getElementById('camp-tab-graphics').click()");
@@ -60,9 +60,9 @@ app.whenReady().then(async()=>{
     // The public browser input loop reads a simulated standard Xbox pad.
     await run(`(()=>{window.qaPad={id:'Xbox Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[qaPad]});})()`);
     await button(0);await wait(400);await button(9);await until("document.getElementById('settings-dialog').open&&document.getElementById('settings-dialog').dataset.ownerDevice==='pad:0'");
-    await button(5);await until("!document.getElementById('settings-gameplay').hidden");
-    check(await run(active("document.getElementById('multiplayer-view-mode')")),'Controller opens Gameplay with first control focused');
-    await button(13);await until(active(btn));
+    await until("!document.getElementById('settings-interface').hidden");
+    check(await run(active("document.getElementById('ui-scale')")),'Controller opens Interface with first control focused');
+    for(let i=0;i<28&&!await run(active(btn));i++)await button(13);await until(active(btn));
     check(true,'D-pad reaches Check for updates');
     await button(0);await until(`${status}.textContent.includes('latest Alpha build')`);
     check(true,'Controller invokes actual update check');
@@ -73,7 +73,7 @@ app.whenReady().then(async()=>{
     await button(9);await until("!document.getElementById('settings-dialog').open");
     // A portrait touch-size window still scrolls the panel and shows proper state.
     w.setContentSize(390,844);await wait(250);
-    await run("document.getElementById('settings-button').click();document.getElementById('camp-tab-gameplay').click()");
+    await run("document.getElementById('settings-button').click();document.getElementById('camp-tab-interface').click()");
     await until(visible(btn));await run(`${btn}.scrollIntoView({block:'nearest'})`);
     latest=next;
     const touchPoint=await run(`(()=>{const r=${btn}.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);

@@ -1,6 +1,7 @@
 import {cypressFans,cypressLimbs,cypressVariation} from './coastal-cypress-form.mjs';
 import {drawPalmTree,drawStump,treeFallPose,TREE_CUT_Y} from './forest.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
+import {coastalRockCutHeight} from './beach-rock-perch.mjs';
 import {applyTreeFall,treeFractureProfile,clipTreeFracture,paintTreeFracture} from './tree-fall.mjs';
 const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));};
@@ -99,12 +100,7 @@ function fracture(c,h,pal,seed,damage){
  const cuts=[];
  c.save();c.beginPath();
  for(let x=-32;x<32;x++){
-  const u=x*side,slab=Math.min(4,Math.floor((u+32)/13));
-  const rate=.76+.36*rand(10+slab)+u*.007;
-  const loss=Math.min(1,damage*rate+damage**3*(.20+Math.abs(x)*.012),.56+.44*damage);
-  const remnant=2+Math.round((3+5*rand(41+slab))*Math.max(0,1-Math.abs(u+26-slab*13)/8));
-  const ridge=1.7*Math.sin(u*.42+seed*9)+rand(x+80);
-  const height=Math.max(remnant,Math.round(h*(1-loss)+(1-damage)*(2*rand(slab+20)+(u%12)*.22)+ridge));
+  const {height,slab}=coastalRockCutHeight(h,seed,damage,x);
   c.rect(x,-height,1,height+5);
   // Approximate upper contour of the unbroken stone, inset at the shoulders.
   const rim=h*Math.min(1+x*.0035,.975-x*.009,1.83+x*.046,1.40-x*.036,6.9+x*.215,3.81-x*.119);

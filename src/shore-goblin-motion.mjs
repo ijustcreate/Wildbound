@@ -46,14 +46,42 @@ function shoreSleepPose(m,a,t){
  }
  return p;
 }
+// Bullywugs retain every authored donor clip. Morph only the presented
+// upper arm, carrying elbow, hand, grip and weapon tip together so the
+// forearm, gripping pose and local weapon alignment stay exactly connected.
+export function bullywugArtPose(source){
+ const pose={...source};for(const side of ['L','R']){
+  const shoulder=source['shoulder'+side],elbow=source['elbow'+side];
+  if(!shoulder||!elbow)continue;
+  const delta=shoulder.map((v,i)=>(v-elbow[i])*.36);
+  for(const name of ['elbow','hand','grip','weaponTip'].map(n=>n+side)){
+   if(source[name])pose[name]=source[name].map((v,i)=>v+delta[i]);
+  }
+ }
+ return pose;
+}
+// Supine frogfolk sleeping on their mats; reclining the native body joints
+// rather than rotating the finished sprite. Feet and hands remain attached.
+function bullywugSleepPose(m,a,t){
+ const src=poseAt(m,'idle',0),origin=src.pelvis,p={},breath=Math.sin(t*1.65+(a.merlockPost??0))*.3;
+ for(const [name,v]of Object.entries(src)){
+  const dx=v[0]-origin[0],dy=v[1]-origin[1],dz=v[2]-origin[2];
+  p[name]=[dx*.85,dy*.30-dz*.80,dy*.38+dz*.16+breath];
+ }
+ const skin=Object.keys(p).filter(name=>!/^weaponTip/.test(name)),lo=Math.min(...skin.map(n=>p[n][1])),hi=Math.max(...skin.map(n=>p[n][1])),minZ=Math.min(...skin.map(n=>p[n][2])),center=(lo+hi)/2;
+ for(const v of Object.values(p)){v[1]=(v[1]-center)*.88;v[2]=Math.max(.4,v[2]-minZ+1.1);}
+ return p;
+}
+
 // One anatomical construction is projected into all eight facings. Native
 // joints, named layers and painted overrides remain the editing contract.
 export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  const d=facingIndex(a.faceX,a.faceY),action=shoreGoblinAction(a),clip=m.clips[action]||m.clips.idle;
  const frame=Number.isFinite(a.playerFrame)?a.playerFrame:a.hp<=0?Math.min(clip.length-1,(a.deathTimer??a.deathTime??0)*clip.fps):Number.isFinite(a.poseTime)?a.poseTime*(clip.length-1):t*clip.fps;
  const paddle=a.swimming&&a.hp>0&&['idle','run','walk','guard','spell_prepare'].includes(action);
- const pose=suppliedPose||(a.merlockSleeping?shoreSleepPose(m,a,t):paddle?shoreSwimPose(m,a,t):poseAt(m,action,frame)),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
  const frog=!!m.frogBody;
+ const rawPose=suppliedPose||(a.merlockSleeping?(frog?bullywugSleepPose(m,a,t):shoreSleepPose(m,a,t)):paddle?shoreSwimPose(m,a,t):poseAt(m,action,frame));
+ const pose=frog?bullywugArtPose(rawPose):rawPose,p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
  const pal={...m.palette,...(frog||a.shoreColor===undefined?{}:SHORE_COLORS[((a.shoreColor%3)+3)%3])},q=[],role=a.shoreRole||'spear';
  const add=(bone,id,bones,fn,depth=p[bone].depth,attachmentOrder)=>{if(m.visibility?.[bone]?.[d]!==false)q.push({bone,id,bones,depth,fn,attachmentOrder});};
  const normalize=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],subtract=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -106,12 +134,24 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  },Math.min(p.head.depth,p.chest.depth)-4);
  add('chest','Shore body',['pelvis','chest'],()=>{
   const w=m.shape.bodyWidth;
-  volume(body,0,1,bodyLength*.35,w*.95,6.3,bodyLength*.5+5.5,pal.shade);
-  volume(body,0,1,bodyLength*.35,w*.95-1,5.5,bodyLength*.5+4.8,pal.body);
-  volume(body,-2,-1,bodyLength*.6,w*.52,4.2,bodyLength*.5+2.5,pal.light);
+  if(frog){
+   // The low rounded belly projects forward and wider than the fishfolk
+   // ribcage in front, profile, back, hunch and swimming poses.
+   volume(body,0,2.7,bodyLength*.15,w*1.21,9.5,bodyLength*.5+6.6,pal.shade);
+   volume(body,0,2.7,bodyLength*.15,w*1.21-1,8.7,bodyLength*.5+5.8,pal.body);
+   volume(body,-1.6,-.2,bodyLength*.50,w*.69,6.1,bodyLength*.5+3.2,pal.light);
+   if(!rear){
+    volume(body,0,7.9,-1.8,w*.86,4.0,6.2,'#9f9f69');
+    volume(body,0,8.8,-1.5,w*.79,3.3,5.4,pal.cream);
+   }
+  }else{
+   volume(body,0,1,bodyLength*.35,w*.95,6.3,bodyLength*.5+5.5,pal.shade);
+   volume(body,0,1,bodyLength*.35,w*.95-1,5.5,bodyLength*.5+4.8,pal.body);
+   volume(body,-2,-1,bodyLength*.6,w*.52,4.2,bodyLength*.5+2.5,pal.light);
+  }
   for(const s of ['L','R'])capsule(p.pelvis,p['hip'+s],3.3,2.8,pal.body);
   // Cream throat is an anatomical volume, not a diagonal paper wedge.
-  if(!rear){volume(body,0,5,-1,w*.63,2.6,5,pal.cream);}
+  if(!rear&&!frog){volume(body,0,5,-1,w*.63,2.6,5,pal.cream);}
  },(p.pelvis.depth+p.chest.depth)/2);
  add('pelvis','Shore kelp belt',['pelvis'],()=>{
   volume(body,0,0,0,6.5,4.7,1,pal.wood);
@@ -232,7 +272,11 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  },p.gripR.depth+3,{anchors:['Shore weapon'],behind:false});
  paintLayers(q,m,d,c,p);
  if(a.merlockSleeping&&a.hp>0){
-  const x=Math.round(p.head.x+6),y=Math.round(p.head.y-12-Math.sin(t*2)*2);
-  c.fillStyle='#cadce8';c.fillRect(x,y,4,1);c.fillRect(x+2,y+1,1,1);c.fillRect(x+1,y+2,1,1);c.fillRect(x,y+3,4,1);
+  const z=(x,y,w)=>{c.fillRect(x,y,w,1);for(let i=1;i<w-1;i++)c.fillRect(x+w-1-i,y+i,1,1);c.fillRect(x,y+w-1,w,1);};
+  if(frog){
+   for(let i=0;i<3;i++){const age=(t*.42+i/3)%1,w=age>.55?5:3,x=Math.round(p.head.x+5+age*9),y=Math.round(p.head.y-6-age*24);c.save();c.globalAlpha*=Math.min(1,(1-age)*2.7);c.fillStyle='#cadce8';z(x,y,w);c.restore();}
+  }else{
+   const x=Math.round(p.head.x+6),y=Math.round(p.head.y-12-Math.sin(t*2)*2);c.fillStyle='#cadce8';z(x,y,4);
+  }
  }
 }

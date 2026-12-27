@@ -41,7 +41,7 @@ function generateOfflineRelease(build, version) {
 }
 function addOfflineSettings(html) {
   const marker=/<\/section>\s*<section id="settings-graphics"/;
-  if(!marker.test(html))throw Error('Missing Gameplay tab for Offline settings');
+  if(!marker.test(html))throw Error('Missing Interface panel for Offline settings');
   return html.replace(marker,`<div id="web-offline" aria-labelledby="offline-label">
             <div id="offline-label" class="field-label">OFFLINE PLAY</div>
             <p class="subtle" data-offline-summary>Checking offline availability…</p>

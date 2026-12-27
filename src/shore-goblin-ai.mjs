@@ -1,3 +1,4 @@
+import {bullywugCombatRibbit,cancelBullywugCampSocial} from './bullywug-camp-social.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 import {rules} from './definitions.mjs';
@@ -19,7 +20,7 @@ export function tickShoreGoblin(g,e,targets,dt,stats={}){
  if(e.shoreRecovery>0){e.shoreRecovery=Math.max(0,e.shoreRecovery-dt);e.animationAction=e.shoreRecovery>.4?'hurt':'guard';e.poseTime=null;if(!e.shoreRecovery)e.state='hunt';return;}
  const squad=allies(g,e),visible=targets.filter(p=>p.hp>0&&!p.room),healer=squad.find(q=>q.shoreRole==='healer'),anchor=healer||e;
  const target=visible.reduce((a,b)=>!a||dist(anchor,b)<dist(anchor,a)?b:a,null);
- if(e.kind==='bullywug'){if(target&&!e.bullywugAlert){e.bullywugAlert=true;g.onSound?.('bullywugCroak',e);}if(!target)delete e.bullywugAlert;}
+ if(e.kind==='bullywug'){if(target&&!e.bullywugAlert){e.bullywugAlert=true;cancelBullywugCampSocial(g,e);bullywugCombatRibbit(g,e);}if(!target)delete e.bullywugAlert;}
  if(e.shoreAction){const action=e.shoreAction,clip=shoreGoblinMotion.clips[action],duration=(clip.length-1)/clip.fps;const from=e.shoreAge;e.shoreAge+=dt;e.poseTime=Math.min(1,e.shoreAge/duration);e.animationAction=action;
   const impact=action==='cast'?duration*.75:duration*.6;
   if(!e.shoreResolved&&from<impact&&e.shoreAge>=impact){e.shoreResolved=true;if(action==='cast'){const q=squad.find(q=>q.id===e.shoreHealTarget);if(q&&q.hp>0&&dist(e,q)<=190&&clearShot(g,e,q)&&q.hp<q.maxHp){const amount=Math.min(22,q.maxHp-q.hp);q.hp+=amount;q.healEffect=.7;e.healEffect=.7;g.onSound?.('heal',e);}e.shoreHealCooldown=4.5;}else{const reach=action==='spear'?86:52;for(const p of visible){const d=dist(e,p)||1,dot=((p.x-e.x)*e.faceX+(p.y-e.y)*e.faceY)/d,lateral=Math.abs((p.x-e.x)*e.faceY-(p.y-e.y)*e.faceX);if(d<=reach&&dot>(action==='spear'?.78:.35)&&(action!=='spear'||lateral<19)&&(p.jumpHeight||0)<22&&clearShot(g,e,p))g.hurt(p,e.damage*(action==='spear'?1.1:1),e);}g.onSound?.('swing',e);}}

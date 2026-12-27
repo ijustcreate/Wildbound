@@ -14,15 +14,15 @@ export const FELIX_ARCADE_FLOOR=Object.freeze(Object.fromEntries(Object.entries(
 export const FELIX_ARCADE_HEARTH=Object.freeze({id:FELIX_ARCADE_ROOM,room:FELIX_ARCADE_ROOM,name:FELIX_ARCADE_NAME,
  x:68,y:57,lit:true,footprint:Object.freeze({halfWidth:24,back:36,front:5}),approach:Object.freeze({x:68,y:70}),landing:Object.freeze({x:68,y:88})});
 
-export const FELIX_ARCADE_GAME_TITLES=Object.freeze({'midnight-hunt':'Midnight Hunt','star-runner':'Star Runner','crystal-stack':'Crystal Stack','ironwood-siege':'Ironwood Siege','underhold':'Underhold','burrow-blitz':'Burrow Blitz','bubble-burrow':'Bubble Burrow','frog-crossing':'Frog Crossing','wilds-duel':'Wilds Duel','wildbound-rally':'Wildbound Rally','prize-claw':'Prize Claw','air-hockey':'Air Hockey','ghost-maze':'Ghost Maze'});
+export const FELIX_ARCADE_GAME_TITLES=Object.freeze({'midnight-hunt':'Midnight Hunt','star-runner':'Star Runner','crystal-stack':'Crystal Stack','ironwood-siege':'Ironwood Siege','underhold':'Underhold','burrow-blitz':'Burrow Blitz','bubble-burrow':'Bubble Burrow','frog-crossing':'Frog Crossing','wilds-duel':'Wilds Duel','wildbound-rally':'Wildbound Rally','prize-claw':'Prize Claw','air-hockey':'Air Hockey','ghost-maze':'Ghost Maze','sky-squadron':'Sky Squadron'});
 const cab=(id,theme,x,y,dir=0,playable=false)=>Object.freeze({kind:'cabinet',id,theme,x,y,dir,playable,title:FELIX_ARCADE_GAME_TITLES[id]});
 export const FELIX_ARCADE_CABINETS=Object.freeze([
  cab('star-runner','star',124,72,0,true),
  cab('midnight-hunt','night',176,72,0,true),
- cab('crystal-stack','circuit',379,294,4,true),cab('ironwood-siege','moss',294,294,4,true),
+ cab('crystal-stack','circuit',400,294,4,true),cab('ironwood-siege','moss',330,294,4,true),
  cab('burrow-blitz','burrow',27,150,7,true),cab('bubble-burrow','bubble',27,212,7,true),
  cab('underhold','treasure',493,146,1,true),cab('frog-crossing','frog',493,213,1,true),
- cab('wilds-duel','duel',136,294,4,true),cab('wildbound-rally','race',208,294,4,true),cab('prize-claw','claw',340,72,0,true),
+ cab('wilds-duel','duel',120,294,4,true),cab('wildbound-rally','race',190,294,4,true),cab('sky-squadron','ice',260,294,4,true),cab('prize-claw','claw',340,72,0,true),
 ]);
 export const FELIX_ARCADE_PRIMARY=FELIX_ARCADE_CABINETS.find(c=>c.id==='midnight-hunt');
 export const FELIX_ARCADE_FURNITURE=Object.freeze([
@@ -31,7 +31,6 @@ export const FELIX_ARCADE_FURNITURE=Object.freeze([
  {id:'air-hockey',kind:'air-hockey',x:140,y:180,hx:29,hy:14},
  {id:'ghost-maze',kind:'cocktail',theme:'star',title:'Ghost Maze',playable:true,x:370,y:186,hx:20,hy:12},
  {id:'right-chair',kind:'stool',x:401,y:186,hx:7,hy:5},
- {id:'vending',kind:'vending',x:497,y:115,hx:11,hy:8},
  {id:'bench',kind:'bench',x:38,y:301,hx:25,hy:9},
  {id:'leaderboard',kind:'leaderboard',x:436,y:36,hx:62,hy:3},
 ].map(Object.freeze));

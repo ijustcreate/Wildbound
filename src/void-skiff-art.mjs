@@ -85,7 +85,7 @@ export function drawVoidSkiff(c,g,v){
   line(c,at(-w,y,8),at(w,y,8),'#4a3c51');
  }
  const floor=(x,y,z)=>at(x,y,8+z);
- const crew=g.players.filter(q=>q.vehicleId===v.id),captain=!v.captainDefeated&&g.enemies?.find(e=>e.skiffCaptain&&e.hp>0);
+ const crew=g.players.filter(q=>q.vehicleId===v.id),captain=v.ferryService?{flash:0}:!v.captainDefeated&&g.enemies?.find(e=>e.skiffCaptain&&e.hp>0);
  const queue=[];
  const add=(x,y,draw)=>queue.push({depth:x*Math.sin(v.heading)+y*Math.cos(v.heading),draw});
  for(const i of skirts){

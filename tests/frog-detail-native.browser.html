@@ -14,7 +14,7 @@ check(resumed.getState().bonusCompanions===1&&resumed.getState().lives===3&&resu
 g=createFrogCrossingGame({canvas,seed:99});g.start();let total=0;
 for(let stage=1;stage<=5;stage++){
  shot(g,'stage-'+stage);
- for(const home of [6,3,9,1,11]){
+ for(const home of [6,3,9,0,12]){
   p=frogRoute(g,home);check(!!p,'Stage '+stage+' nest '+home+' reachable');for(const m of p)frogMove(g,m);total++;
   if(g.getState().mode==='won')break;
   if(home===11&&stage<5){check(g.inspect().stageTransition?.t>0,'actual stage '+stage+' scroll begins');if(stage===1){shot(g,'scroll-start');for(let n=0;n<13;n++)g.update(.025,{});shot(g,'scroll-middle');}}

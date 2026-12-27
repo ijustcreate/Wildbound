@@ -6,12 +6,13 @@ import {magicBoltColor} from './magic-bolt-render.mjs';
 import {consumeQuiver} from './quiver.mjs';
 import {jumpMotion,releaseJump,startJump,tickJump} from './jumping.mjs';
 import {desktopContainsPoint,moveOnNothingDesktop,nearestDesktopPoint} from './wildbound-desktop-traversal.mjs';
-import {DESKTOP_WINDOW_STEP,desktopFrameBoundary,desktopPlatformAt,desktopPlatformNearEdge,
+import {DESKTOP_WINDOW_STEP,desktopFrameBoundary,desktopPlatformAt,desktopPlatformNearEdge,desktopRectContains,
  desktopWindowBlocks,desktopWindowPlatforms,followDesktopPlatform,standOnDesktopPlatform,
  stepOffDesktopPlatform} from './wildbound-desktop-platforms.mjs';
 import {desktopGhostAt,hitDesktopGhost,tickDesktopGhosts} from './wildbound-desktop-ghosts.mjs';
 
 const iconHeight=14;
+const sameJumpSupport=(a,b)=>!!b&&(a.id&&b.id?a.id===b.id:a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height);
 const occupied=(icons,x,y,radius=0)=>icons.find(b=>x>=b.x-radius&&x<b.x+b.width+radius&&y>=b.y-radius&&y<b.y+b.height+radius);
 const shotColors={arrow:'#ead4a0',throw:'#cfa66a',shot:'#f9dc94',melee:'#f5d781'};
 
@@ -121,7 +122,7 @@ export function tickDesktopExcursion(game,p,state,input,previous,dt,geometry,gat
  const icons=geometry.icons||[],lift=state.jumpHeight||state.groundHeight||0,icon=occupied(icons,state.x,state.y);
  if(state.groundHeight&&!state.platformId&&!icon)stepOffDesktopPlatform(state);
  if(input.jump&&!previous.jump&&startJump(state)){
-  state.launchPlatformId=state.platformId;
+  state.desktopJumpIntent=true;state.desktopJumpSupport=icon&&lift>=iconHeight?{...icon}:null;state.launchPlatformId=state.platformId;
   state.platformId=null;
   game.onSound?.('jump',p);
  }
@@ -141,16 +142,23 @@ export function tickDesktopExcursion(game,p,state,input,previous,dt,geometry,gat
  const startIcon=occupied(icons,state.x,state.y,5);
  const platform=platforms.find(window=>window.id===(state.platformId||state.launchPlatformId));
  const height=state.jumpHeight||state.groundHeight||0;
- let crossing=null;
+ let crossing=null,jumpCutAttempted=false;
  const moved=moveOnNothingDesktop(geometry.displays,state,stride?.dx??mx*162*dt,stride?.dy??my*162*dt,(px,py)=>{
-  if(platform&&height>=DESKTOP_WINDOW_STEP-3){
+  if(height>=DESKTOP_WINDOW_STEP-3){
    const edge=desktopFrameBoundary(geometry.frame,state,{x:px,y:py});
    if(edge){
-    if(desktopPlatformNearEdge(platform,geometry.frame,edge)){
-     const sideWall=edge.side==='left'||edge.side==='right';
-     crossing=gate.openAt?.(sideWall?{...edge,y:edge.y-8-height}:edge);
+    const deliberate=state.desktopJumpIntent&&state.jumpHeight>0;
+    // A deliberate jump may come from or land beside either a window or
+    // icon; ordinary empty desktop jumps never create a cut in the world.
+    const support=platform||(deliberate?[...platforms,...icons].find(rect=>
+      desktopPlatformNearEdge(rect,geometry.frame,edge)&&(desktopRectContains(rect,state.x,state.y)||desktopRectContains(rect,px,py)||sameJumpSupport(rect,state.desktopJumpSupport))):null);
+    if(support&&desktopPlatformNearEdge(support,geometry.frame,edge)){
+     const sideWall=edge.side==='left'||edge.side==='right',contact=sideWall?{...edge,y:edge.y-8-height}:edge;
+     crossing??=gate.openAt?.(contact);
+     if(!crossing&&deliberate&&!jumpCutAttempted){jumpCutAttempted=true;crossing=gate.jumpAt?.(contact)||null;}
+     return true;
     }
-    return true;
+    if(platform)return true;
    }
   }
   if(desktopWindowBlocks(platforms,state,px,py,height,3))return true;
@@ -161,6 +169,7 @@ export function tickDesktopExcursion(game,p,state,input,previous,dt,geometry,gat
  if(crossing&&gate.enter?.(crossing))return;
  const step=Math.hypot(state.x-moved.x,state.y-moved.y);
  Object.assign(state,moved,{step:(state.step||0)+step*.13,moving:step>.035});
+ if(state.desktopJumpIntent&&height>=iconHeight){const touched=desktopPlatformAt(platforms,state.x,state.y,height)||occupied(icons,state.x,state.y);if(touched)state.desktopJumpSupport={...touched};}
  if(state.platformId){
   const support=desktopPlatformAt(platforms,state.x,state.y,state.groundHeight);
   if(support?.heightZ===state.groundHeight)standOnDesktopPlatform(state,support);
@@ -168,10 +177,10 @@ export function tickDesktopExcursion(game,p,state,input,previous,dt,geometry,gat
  }else if(state.jumpVelocity<=0){
   const support=desktopPlatformAt(platforms,state.x,state.y,Math.max(lift,height));
   if(support&&height<=support.heightZ){standOnDesktopPlatform(state,support);state.launchPlatformId=null;}
-  else if(icon&&lift>=iconHeight&&state.jumpHeight<iconHeight){
+  else if(occupied(icons,state.x,state.y)&&lift>=iconHeight&&state.jumpHeight<iconHeight){
    Object.assign(state,{jumpHeight:0,jumpVelocity:0,groundHeight:iconHeight});
   }
-  if(!state.jumpHeight)state.launchPlatformId=null;
+  if(!state.jumpHeight){state.launchPlatformId=null;state.desktopJumpIntent=false;state.desktopJumpSupport=null;}
  }
  const stickAim=Math.hypot(input.aimX||0,input.aimY||0)>.1;
  const ax=stickAim?(input.aimX||0):x,ay=stickAim?(input.aimY||0):y,aim=Math.hypot(ax,ay);

@@ -5,6 +5,7 @@ import {enterWildLands} from '../src/wild-lands.mjs';
 import {trainInteraction,trainPrompt} from '../src/train-test.mjs';
 import {alleyGate,inDiagon,alleyBlocked} from '../src/diagon-alley.mjs';
 import {cemeteryResidents} from '../src/cemetery-residents.mjs';
+import {npcDialogueView,npcDialogueAction} from '../src/npc-quests.mjs';
 import {nativeWildProps} from '../src/wild-native-biomes.mjs';
 import {cemeteryDoors} from '../src/cemetery-vaults.mjs';
 import {drawAlleyFountain} from '../src/diagon-alley-street-art.mjs';
@@ -25,9 +26,10 @@ test('Bram offers the ring return through the normal interaction; no further rew
  assert.match(trainPrompt(g,p),/RETURN LOST WEDDING RING TO BRAM/);
  assert.ok(trainInteraction(g,p));
  assert.equal(count(p,ring),0);assert.equal(p.coins,36);
- assert.match(t.notice,/Bram: The ring I chose for Nell/);
+ assert.equal(npcDialogueView(g,p).npc.name,'Bram');assert.match(npcDialogueView(g,p).text,/The ring I chose for Nell/);
+ npcDialogueAction(g,p,'close');
  assert.ok(trainInteraction(g,p));assert.equal(p.coins,36);
- assert.match(t.notice,/Bram:/);
+ assert.equal(npcDialogueView(g,p).npc.name,'Bram');npcDialogueAction(g,p,'close');
 });
 test('wishing at the Diagon fountain consumes one penny and starts only a bounded sparkle',()=>{
  const {g,p}=setup(),t=g.trainTest;

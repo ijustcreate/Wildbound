@@ -1,3 +1,4 @@
+import {bullywugCampFireLit,bullywugBedPoint} from './bullywug-camp-social.mjs';
 import {block as b,shape as p,line as l} from './diagon-shop-brush.mjs';
 import {drawCampfire} from './campfire-art.mjs';
 import {merlockCampGround} from './wild-merlock-camps.mjs';
@@ -9,6 +10,7 @@ const palettes=[
  ['#293f45','#496567','#6b8580','#9aaca0']
 ];
 const checked=new WeakMap();
+const frogCamp=camp=>camp.key?.includes('bullywug-')||camp.members?.some(m=>m.kind==='bullywug');
 
 export function visibleMerlockCamps(g,visible){
  const t=g.trainTest,d=t?.design;
@@ -36,21 +38,26 @@ export function drawMerlockCampGround(c,camp){
   b(c,px,py,i%3===0?4:2,1,i%4===0?'#d6bf88':'#826f4c88');
  }
  mat(c,x-33,y+22,tone);mat(c,x+36,y+19,palettes[(variant+1)%3]);
+ if(frogCamp(camp)){const count=Math.max(2,(camp.members?.length||3)-1);for(let i=1;i<=Math.min(4,count);i++){const bed=bullywugBedPoint(camp,i);if(i>2)mat(c,bed.x,bed.y,tone);
+   const side=Math.sign(bed.x-x);b(c,bed.x+side*8-4,bed.y-6,7,5,'#6f634d');b(c,bed.x+side*8-3,bed.y-7,5,4,'#c5b68c');b(c,bed.x+side*8-2,bed.y-7,3,1,'#e5d5a5');
+ }}
 }
 
-export function merlockCampSubjects(camps){
+export function merlockCampSubjects(camps,g){
  return camps.flatMap(camp=>[
   {merlockCamp:camp,fixture:'lean-to',depth:camp.y-35},
-  {merlockCamp:camp,fixture:'hearth',depth:camp.y+4},
-  {merlockCamp:camp,fixture:'fish-line',depth:camp.y+49}
+  {merlockCamp:camp,fixture:'hearth',depth:camp.y+4,fireLit:!frogCamp(camp)||!g||bullywugCampFireLit(g,camp)},
+  {merlockCamp:camp,fixture:'fish-line',depth:camp.y+49},
+  ...(frogCamp(camp)?Array.from({length:Math.min(4,Math.max(2,(camp.members?.length||3)-1))},(_,i)=>{const bed=bullywugBedPoint(camp,i+1);return {merlockCamp:camp,fixture:'bed-front',bed,depth:bed.y+6};}):[])
  ]);
 }
 
-export function drawMerlockCampFixture(c,{merlockCamp:camp,fixture},time){
+export function drawMerlockCampFixture(c,{merlockCamp:camp,fixture,fireLit=true,bed},time){
  const {x,y,seed,variant}=camp,tone=palettes[variant];
  if(fixture==='hearth'){
-  c.save();c.translate(x,y);c.scale(.49,.49);drawCampfire(c,0,0,time,seed);c.restore();return;
+  c.save();c.translate(x,y);c.scale(.49,.49);drawCampfire(c,0,0,time,seed,fireLit?1:0);c.restore();return;
  }
+ if(fixture==='bed-front'&&bed){const {x:bx,y:by}=bed;b(c,bx-13,by+4,26,3,'#655540');b(c,bx-12,by+4,24,1,'#a09370');for(let i=0;i<4;i++)b(c,bx-10+i*6,by+7,2,1,'#b9a985');return;}
  if(fixture==='fish-line'){
   const left=x+(variant===1?-38:32),ground=y+49;
   p(c,'#51493966',[[left-19,ground],[left+19,ground-1],[left+23,ground+4],[left-14,ground+5]]);

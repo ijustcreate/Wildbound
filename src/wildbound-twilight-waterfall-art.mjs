@@ -8,7 +8,9 @@ const foam=['#d3e1db','#add2d0','#a3cbd2','#83aabf','#c6ddd5'];
 
 export function twilightWaterfallDrop(inwardY){
   const facing=clamp((-inwardY-.12)/.76,0,1);
-  return 82*facing*facing*(3-2*facing);
+  // Keep the original 82px front face and a physical 46px drop even on
+  // side/back faces; the projected translucent sheet now makes it visible.
+  return Math.max(46,82*facing*facing*(3-2*facing));
 }
 
 function hash(value){
@@ -35,7 +37,7 @@ function shape(c,points,color){pixelPolygon(c,points.map(([x,y])=>({x,y})),color
 
 function nearColumns(segments,bounds,draw){
   for(const segment of segments){
-    if(segment.dx>=-2||Math.max(segment.startDrop,segment.endDrop)<2)continue;
+    if(segment.inwardY>=-.26||segment.dx>=-2||Math.max(segment.startDrop,segment.endDrop)<2)continue;
     if(segment.x<bounds.left-26||segment.endX>bounds.right+26||
        Math.max(segment.y,segment.endY)+184<bounds.top||Math.min(segment.y,segment.endY)-38>bounds.bottom)continue;
     const first=Math.max(segment.endX,bounds.left-16),last=Math.min(segment.x,bounds.right+16);
@@ -51,7 +53,7 @@ function nearColumns(segments,bounds,draw){
 }
 
 function lowerPool(c,bounds,time,segments){
-  const shader=paintTwilightPoolShader(c,bounds,time,segments);
+  const shader=paintTwilightPoolShader(c,bounds,time,segments.filter(s=>s.inwardY<-.26));
   nearColumns(segments,bounds,(place,x,w)=>{
     const {fall,bottom}=place,distance=Math.min(1,fall/50);
     if(!shader){
@@ -142,13 +144,54 @@ function upperLip(c,bounds,time,segments){
   });
 }
 
+// A bounded projected strip for the exposed vertical and distant rim. The
+// top surface is partly transparent instead of hiding the lower swimmer.
+function projectedRim(c,bounds,time,segments,front=false){
+ const pad=130;
+ for(const line of segments){
+  if(line.inwardY<-.26)continue;
+  let lo=0,hi=1;
+  for(const [a,d,min,max] of [[line.x,line.dx,bounds.left-pad,bounds.right+pad],[line.y,line.dy,bounds.top-pad,bounds.bottom+pad]]){
+   if(Math.abs(d)<.001){if(a<min||a>max){lo=1;hi=0;break;}}else{lo=Math.max(lo,Math.min((min-a)/d,(max-a)/d));hi=Math.min(hi,Math.max((min-a)/d,(max-a)/d));}
+  }
+  if(hi<lo)continue;
+  const dx=-line.inwardX*34,step=8;
+  // Sheet descends in screen Y, and the side faces expose their outward width.
+  const place=t=>{const p=point(line,t);return {...p,bx:p.x+dx,by:p.bottom};};
+  for(let n=Math.max(0,Math.floor(lo*line.length/step)*step);n<Math.min(line.length,hi*line.length);n+=step){
+   const a=place(n/line.length),b=place(Math.min(1,(n+step)/line.length)),seed=Math.round(a.x*17+a.y*29),r=hash(seed),wave=Math.sin(time*2+r*19);
+   if(!front){
+    // Continuous receiving pool, darker at contact, with a pale soft ripple fan.
+    shape(c,[[a.bx,a.by-2],[b.bx,b.by-2],[b.bx+dx*.9,b.by+22],[a.bx+dx*.9,a.by+22]],'#314d6887');
+    shape(c,[[a.bx+dx*.9,a.by+22],[b.bx+dx*.9,b.by+22],[b.bx+dx*1.8,b.by+48],[a.bx+dx*1.8,a.by+48]],'#31344c63');
+    shape(c,[[a.x,a.y],[b.x,b.y],[b.bx,b.by],[a.bx,a.by]],r>.5?'#628ca885':'#557d9c78');
+    const f=(time*(.66+r*.55)+r*17)%1,x=a.x+dx*f,y=a.y+(a.by-a.y)*f;
+    pixelLine(c,{x,y},{x:x+dx*.10,y:y+Math.min(10,(1-f)*a.fall)},'#a1cbd177',1);
+    if(Math.floor(n/step)%4===0){const u=(time*.58+r*7)%1;c.save();c.globalAlpha*=.48*(1-u);c.strokeStyle='#c7dbe8';c.lineWidth=1;c.beginPath();c.ellipse(a.bx,a.by+3,4+u*20,2+u*5,0,0,Math.PI*2);c.stroke();c.restore();}
+    if(r>.64){block(c,a.bx+dx*.4,a.by+15+r*24,1,1,'#ccbdeeb4');block(c,a.bx+7,a.by+4,2,1,'#b0d0e375');}
+   }else{
+    // Front wash is thin enough to see the body behind it; lip crosses above
+    // the falling player using the existing post-actor foreground pass.
+    const x=a.x+dx*.08,y=a.y+a.fall*.08,bx= b.x+dx*.08,by=b.y+b.fall*.08;
+    shape(c,[[x,y],[bx,by],[b.bx,b.by],[a.bx,a.by]],'#93bfce25');
+    pixelLine(c,{x:a.x,y:a.y+1},{x:b.x,y:b.y+1},'#c6e1e383',2);
+    if(r>.42&&Math.floor(n/step)%2===0)pixelLine(c,{x:a.bx-3,y:a.by+wave*2},{x:a.bx+8+r*8,y:a.by+wave*2+1},'#b7d6e15d',1);
+    // Vapor pools along the contact strip rather than painting an opaque wall.
+    if(Math.floor(n/step)%3===0){const phase=(time*.44+r*9)%1,w=13+phase*18,yy=a.by-4-phase*14,xx=a.bx+wave*3;c.save();c.globalAlpha*=.48*(1-phase);shape(c,[[xx-w*.55,yy],[xx-w*.15,yy-5],[xx+w*.6,yy-3],[xx+w,yy+2],[xx+w*.2,yy+6]],'#b3cedd9b');c.restore();}
+   }
+  }
+ }
+}
+
 export function drawTwilightWaterfall(c,bounds,time,segments){
+  projectedRim(c,bounds,time,segments);
   lowerPool(c,bounds,time,segments);
   curtain(c,bounds,time,segments);
   upperLip(c,bounds,time,segments);
 }
 
 export function drawTwilightWaterfallMist(c,bounds,time,segments){
+  projectedRim(c,bounds,time,segments,true);
   nearColumns(segments,bounds,({y,bottom,fall},x,w)=>{
     const reach=bottom-y,seed=Math.round(x)*311;
     const tide=(Math.sin(x*.07+time*1.1)+1)/2;

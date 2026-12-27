@@ -10,9 +10,10 @@ const links=[
  [[7200,5600],[7200,5312]],
  [[8800,5600],[8800,5312]],
 ];
+const linkGeometry=links.map(([[ax,ay],[bx,by]])=>({ax,ay,bx,by,dx:bx-ax,dy:by-ay,length:Math.hypot(bx-ax,by-ay)}));
 export function hollowdeepLegacyGalleryAt(x,y){
- for(const [[ax,ay],[bx,by]] of links){
-  const dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy);
+ for(const {ax,ay,bx,by,dx,dy,length} of linkGeometry){
+  if(x<Math.min(ax,bx)-105||x>Math.max(ax,bx)+105||y<Math.min(ay,by)-105||y>Math.max(ay,by)+105)continue;
   const u=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(length*length)));
   const bend=Math.sin(u*Math.PI)*22*Math.sin(u*9);
   const cx=ax+u*dx-dy/length*bend,cy=ay+u*dy+dx/length*bend;
@@ -43,17 +44,17 @@ const paths=[
  [[7600,5580],[7530,5480],[7510,5312]],
  [[8460,5570],[8510,5450],[8440,5312]],
 ];
-const segments=paths.flatMap(line=>line.slice(1).map((b,i)=>[line[i],b]));
+const segments=paths.flatMap(line=>line.slice(1).map((b,i)=>[line[i],b])).map(([a,b])=>({a,b,left:Math.min(a[0],b[0]),right:Math.max(a[0],b[0]),top:Math.min(a[1],b[1]),bottom:Math.max(a[1],b[1])}));
 const segmentDistance=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],p=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(x-a[0]-p*dx,y-a[1]-p*dy)};
 const roomDistance=(p,x,y)=>{const dx=(x-p.x)/p.rx,dy=(y-p.y)/p.ry,a=Math.atan2(dy,dx),lip=1+.072*Math.sin(a*3+.6)+.035*Math.cos(a*5-.7)+.028*Math.sin(a*9+1.2);return (Math.hypot(dx,dy)-lip)*Math.min(p.rx,p.ry)};
 export const HOLLOWDEEP_BOUNDS=Object.freeze({left:6530,top:3930,right:9470,bottom:5870});
 export const hollowdeepInBounds=(x,y)=>x>=HOLLOWDEEP_BOUNDS.left&&x<=HOLLOWDEEP_BOUNDS.right&&y>=HOLLOWDEEP_BOUNDS.top&&y<=HOLLOWDEEP_BOUNDS.bottom;
 const insideBounds=(x,y)=>x>6550&&x<9450&&y>3940&&y<5856;
-export function hollowdeepChamberAt(x,y){return HOLLOWDEEP_CHAMBERS.find(p=>roomDistance(p,x,y)<0)||null;}
-const pathDistance=(x,y)=>Math.min(...segments.map(([a,b])=>segmentDistance(x,y,a,b)));
+export function hollowdeepChamberAt(x,y){return HOLLOWDEEP_CHAMBERS.find(p=>Math.abs(x-p.x)<p.rx*1.14&&Math.abs(y-p.y)<p.ry*1.14&&roomDistance(p,x,y)<0)||null;}
+const withinPath=(x,y,r)=>{for(const {a,b,left,right,top,bottom} of segments)if(x>=left-r&&x<=right+r&&y>=top-r&&y<=bottom+r&&segmentDistance(x,y,a,b)<r)return true;return false;};
 export function hollowdeepNewFloorAt(x,y){
  if(!insideBounds(x,y))return false;
- return !!hollowdeepChamberAt(x,y)||pathDistance(x,y)<66+6*Math.sin(x*.027+y*.019)+4*Math.cos(y*.041-x*.013);
+ return !!hollowdeepChamberAt(x,y)||withinPath(x,y,66+6*Math.sin(x*.027+y*.019)+4*Math.cos(y*.041-x*.013));
 }
 export function hollowdeepGalleryAt(x,y){return hollowdeepLegacyGalleryAt(x,y)||hollowdeepNewFloorAt(x,y);}
 // New rooms are dry by design, but do not flatten old ponds or authored routes
@@ -61,7 +62,7 @@ export function hollowdeepGalleryAt(x,y){return hollowdeepLegacyGalleryAt(x,y)||
 export function hollowdeepDryCoreAt(x,y){
  if(!insideBounds(x,y))return false;
  if(Math.hypot(x-8000,y-4800)<239)return true;
- return pathDistance(x,y)<34||HOLLOWDEEP_CHAMBERS.some(p=>p.id!=='slime-basin'&&Math.hypot((x-p.x)/p.rx,(y-p.y)/p.ry)<.77);
+ return withinPath(x,y,34)||HOLLOWDEEP_CHAMBERS.some(p=>p.id!=='slime-basin'&&Math.hypot((x-p.x)/p.rx,(y-p.y)/p.ry)<.77);
 }
 export function hollowdeepClearedLaneAt(x,y){return hollowdeepLegacyGalleryAt(x,y)||hollowdeepDryCoreAt(x,y)||Math.hypot(x-8000,y-4800)<270;}
 // Small, specific native crystal/shelf groupings add focal points to the

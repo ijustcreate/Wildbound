@@ -25,6 +25,12 @@ app.whenReady().then(async()=>{
   for(let i=0;i<50&&!await run('!!window.scopeQA');i++)await wait(100);
   dbg.detach();assert(await run('!!window.scopeQA'),'Actual telescope frame captured for deterministic sky fixtures');
   assert(await run("getComputedStyle(scopeQA.state.motionButton.parentElement).display==='none'"),'Desktop mouse-and-keyboard telescope has no motion-control clutter');
+  await run("const s=scopeQA.state;s.previewInstant=Date.parse('2026-12-27T03:07:52Z');s.az=304;s.alt=89;s.fov=76;s.lastPaint=-Infinity;s.keys.add('ArrowUp')");
+  await wait(650);
+  assert(await run("scopeQA.state.dialog.open&&scopeQA.state.alt>89.9"),'Actual desktop pitch input survives Stockton exact zenith');
+  await run("scopeQA.state.keys.delete('ArrowUp');scopeQA.state.keys.add('ArrowDown')");await wait(650);
+  await run("scopeQA.state.keys.delete('ArrowDown')");
+  assert(await run("scopeQA.state.alt<89&&scopeQA.state.dialog.open"),'Desktop can pitch down again from zenith');
   for(const v of views){
    await run('('+async function(v){
      const {state,applySite,presets}=scopeQA;
@@ -66,6 +72,13 @@ app.whenReady().then(async()=>{
   assert(motion.requests===1&&Math.abs(motion.az-90)<1&&Math.abs(motion.alt-45)<1&&motion.pressed==='true','Granted sensor orientation sets actual east heading and 45° elevation');
   assert(motion.button.height>=43&&motion.button.bottom<=motion.view[1]&&motion.button.right<=motion.view[0]&&motion.dialog.right<=motion.view[0]+1,'Motion control fits the phone-sized viewport');
   await canvasShot('phone-motion-east');await screenshot('phone-motion-east-ui');
+  await run("window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:270,beta:180,gamma:0,absolute:true}))");
+  await wait(900);
+  assert(await run("scopeQA.state.alt>89.9&&scopeQA.state.dialog.open&&!!scopeQA.state.motion"),'Portrait synthetic phone orientation reaches zenith without freezing');
+  await canvasShot('phone-motion-zenith');await screenshot('phone-motion-zenith-ui');
+  await run("window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:270,beta:135,gamma:0,absolute:true}))");await wait(700);
+  assert(await run("Math.abs(scopeQA.state.alt-45)<1&&scopeQA.state.dialog.open"),'Phone can tilt back down after zenith');
+
   await run("scopeQA.state.motionButton.click()");
   assert(await run("!scopeQA.state.motion&&scopeQA.state.roll===0&&scopeQA.state.motionButton.getAttribute('aria-pressed')==='false'"),'Stopping motion restores upright manual controls');
   const relative=await run('('+async function(){

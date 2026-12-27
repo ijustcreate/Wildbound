@@ -1,3 +1,5 @@
+import {cemeteryDialogueView,cemeteryDialogueAction,validCemeteryDialogue} from './cemetery-dialogue.mjs';
+import {charonFerryView,charonFerryAction} from './charon-ferry.mjs';
 import {whaleDialogueView,whaleDialogueAction} from './whale.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
@@ -150,6 +152,9 @@ import {wardrobeTumnusDialogueView,wardrobeTumnusDialogueAction} from './wardrob
 import {partyTravelView,partyTravelAction} from "./party-travel.mjs";
 import {libraryDialogueView,libraryDialogueAction} from './library-dialogue.mjs';
 export function npcDialogueView(g,p){
+  if(p.ui?.arcadePrizeBooth)return {title:'Prize Booth',text:'Coming Soon',choices:[{label:'Close',action:'close'}]};
+  if(p.ui?.cemeteryResident)return cemeteryDialogueView(g,p);
+  if(p.ui?.charonFerry)return charonFerryView(g,p);
   if(p.ui?.librarySite)return libraryDialogueView(g,p);
   if(p.ui?.partyTravel)return partyTravelView(g,p);
   if(p.ui?.whale)return whaleDialogueView(g,p);
@@ -246,6 +251,9 @@ function ordinaryDialogueView(g,p){
 function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!npc.imperio&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
 import {dialogueChoice} from './dialogue-mouth.mjs';
 export function npcDialogueAction(g,p,action){
+  if(p.ui?.arcadePrizeBooth){if(['close','use','choice:0'].includes(action)){p.ui=null;p.consumeInput=true;}return true;}
+  if(p.ui?.cemeteryResident)return cemeteryDialogueAction(g,p,action);
+  if(p.ui?.charonFerry)return charonFerryAction(g,p,action);
   if(p.ui?.librarySite)return libraryDialogueAction(g,p,action);
   if(p.ui?.partyTravel)return partyTravelAction(g,p,action);
   if(p.ui?.whale)return whaleDialogueAction(g,p,action);
@@ -392,7 +400,7 @@ export function tickNpcQuests(g,dt){
   }
   g.questNpcs=(g.questNpcs||[]).filter(n=>!n.fled);
   for(const p of g.players){if(p.ui?.shop==='npc-dialogue'&&!p.ui.villagerId&&!p.ui.partyTravel){
-    const u=p.ui,valid=(u.shrineVisitor||['bartok','rasputin'].includes(u.npcId))?validShrineVisitorDialogue:u.shadowTracker?validShadowTrackerDialogue:u.borginHeart?validBorginDialogue:u.lupin?lupinDialogueNpc:u.nocturneDarkWizard?validNocturneDarkWizardTalk:u.nocturneSpiderMerchant?validNocturneSpiderTalk:validTalk;
+    const u=p.ui,valid=u.cemeteryResident?validCemeteryDialogue:(u.shrineVisitor||['bartok','rasputin'].includes(u.npcId))?validShrineVisitorDialogue:u.shadowTracker?validShadowTrackerDialogue:u.borginHeart?validBorginDialogue:u.lupin?lupinDialogueNpc:u.nocturneDarkWizard?validNocturneDarkWizardTalk:u.nocturneSpiderMerchant?validNocturneSpiderTalk:validTalk;
     if(!valid(g,p))p.ui=null;
   }
     for(const state of Object.values(p.npcQuests||{})){

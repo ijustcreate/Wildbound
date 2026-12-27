@@ -1,4 +1,5 @@
-import {desktopExplorerScale} from './wildbound-desktop-platforms.mjs';
+import {desktopExplorerScale,desktopStampVisualY} from './wildbound-desktop-platforms.mjs';
+import {PEARL_RECALL_SECONDS,paintPearlRecall} from './nothing-pearl-recall.mjs';
 import {togetherParty} from './party-travel.mjs';
 import {prepareNothingBackdrop} from './wildbound-nothing-backdrop.mjs';
 import { enableExpeditionLayers, expeditionLayersActive, expeditionPlayers, expeditionReality, expeditionRoom, withExpeditionPlayer } from './expedition-player-layers.mjs';
@@ -12,7 +13,7 @@ import { addDesktopWorldRift, desktopBreachAt, desktopBreachFrame, desktopBreach
 import { PLAYER_RENDER_SIZE } from './render-settings.mjs';
 import { moonwalkUnavailable, startMoonwalk } from './wildbound-desktop-moonwalk.mjs';
 import { collectPlayHudBounds, playHudCovers } from './play-hud-bounds.mjs';
-import { NOTHING_PORTAL, NOTHING_CUTOUT_WORLD,NOTHING_EMPRESS_ARRIVAL,NOTHING_SHORE,nothingHoleAt } from './wildbound-nothing-layout.mjs';
+import { NOTHING_PORTAL, NOTHING_CUTOUT_WORLD,NOTHING_EMPRESS_ARRIVAL,NOTHING_EMPRESS,NOTHING_SHORE,nothingHoleAt } from './wildbound-nothing-layout.mjs';
 
 import { belowEntry, belowWalkablePane, tickBelowNothing } from './wildbound-nothing-below.mjs';
 export * from './wildbound-nothing-layout.mjs';
@@ -64,10 +65,10 @@ export function returnFromNothing(game, player, usePearl = true) {
   if (game.trainTest.design.activeRoom && !expeditionLayersActive(game)) enableExpeditionLayers(game);
   if (expeditionLayersActive(game)) player.wildLandsRoom = null;
   const shore = player.nothingDesktop?.home || NOTHING_SHORE;
-  return returnToWorld(game,player,usePearl ? NOTHING_EMPRESS_ARRIVAL : shore);
+  return returnToWorld(game,player,usePearl ? NOTHING_EMPRESS_ARRIVAL : shore,{pearl:usePearl,welcomed:usePearl&&!!player.nothingDesktop});
 }
 
-function returnToWorld(game,player,landing){
+function returnToWorld(game,player,landing,{pearl=false,welcomed=false}={}){
   Object.assign(player,landing);
   delete player.nothingDesktop;
   delete player.vehicleId;
@@ -76,7 +77,8 @@ function returnToWorld(game,player,landing){
   delete player.broomMount;
   resetMovement(player);
   returnGrace.set(player,game.time+1.5);
-  spellTransition(game, player);
+  spellTransition(game, player,pearl?{effect:'portkey'}:{});
+  if(welcomed){game.effects?.push({x:NOTHING_EMPRESS.x,y:NOTHING_EMPRESS.y-30,text:'Welcome back.',color:'#fff1c4',life:2.8,duration:2.8});game.effects?.push({particle:'portal-runes',x:player.x,y:player.y-12,life:.7,duration:.7,seed:player.id||0});}
   game.persist?.();
   return true;
 }
@@ -189,7 +191,9 @@ export function nothingUseItem(game, player, action, type, equipped) {
     startMoonwalk(game, player);
     return true;
   }
+  if(action==='nothing-shore'&&player.nothingDesktop&&!player.inventory?.some(item=>item?.type===EMPRESS_PEARL)){return returnFromNothing(game,player,false);}
   if (type === EMPRESS_PEARL && ['use', 'equip', 'empress-pearl'].includes(action)) {
+    if(player.nothingDesktop&&player.inventory?.some(item=>item?.type===EMPRESS_PEARL)){const state=player.nothingDesktop;if(!state.pearlReturn){state.pearlReturn={age:0};state.moving=false;state.charge=0;state.attack=0;player.ui=null;player.consumeInput=true;game.onSound?.('magic',player);}return true;}
     if (!returnFromNothing(game, player) && player.ui) player.ui.notice = expeditionReality(game,player)
       ? 'The pearl is silent in Twilight.' : 'The pearl can call you from anywhere in the Wild Lands.';
     return true;
@@ -217,7 +221,7 @@ export function beginNothingDrop(game, player, previous) {
     if (view) {
       const [x, y] = view.project(player.x, player.y);
       const point = nearestDesktopPoint(geometry.displays, x + geometry.content.x, y + geometry.content.y);
-      enterNothing(game, player, { ...point, home: NOTHING_SHORE });
+      enterNothing(game, player, { ...point, home: belowEntry(game,player).home });
       return true;
     }
   }
@@ -232,9 +236,15 @@ export function tickNothingDesktopPlayer(game, player, input, previous, dt) {
     returnFromNothing(game, player, false);
     return true;
   }
+  if(state.pearlReturn){
+    state.pearlReturn.age+=dt;state.moving=false;state.charge=0;
+    if(state.pearlReturn.age>=PEARL_RECALL_SECONDS){delete state.pearlReturn;if(!returnFromNothing(game,player)){game.openInventory?.(player);if(player.ui)player.ui.notice='The pearl is no longer in your backpack.';}}
+    return true;
+  }
   if (state.drag) return true;
   if (input.interact && !previous.interact && !player.ui) {
-    returnFromNothing(game, player, player.inventory.some(item => item?.type === EMPRESS_PEARL));
+    game.openInventory?.(player);player.consumeInput=true;state.charge=0;state.moving=false;
+    if(player.ui&&!player.inventory?.some(item=>item?.type===EMPRESS_PEARL))player.ui.notice='No pearl in your bag. Use Return to shore to recover safely.';
     return true;
   }
   if (player.ui){state.charge=0;return true;}
@@ -251,6 +261,13 @@ export function tickNothingDesktopPlayer(game, player, input, previous, dt) {
     openAt:point=>{
       const breach=desktopBreachAt(frame.breaches,nativeFrame,point);
       return breach?.open?breach:null;
+    },
+    jumpAt:point=>{
+      const open=value=>riftFromBorder(game,player,value),now=NOW();
+      let breach=strikeDesktopBreach(frame.breaches,nativeFrame,point,player.id,now,open);
+      if(breach&&!breach.open)breach=strikeDesktopBreach(frame.breaches,nativeFrame,point,player.id,now,open);
+      if(breach?.open){game.onSound?.('magic',player);return breach;}
+      return null;
     },
     enter:breach=>{
       const rift=game.trainTest.desktopRips?.find(value=>value.id===breach.riftId);
@@ -339,7 +356,7 @@ function actorFrame(player, time, content, views, game, animator) {
   const stampSize=Math.max(120,Math.ceil(scale*1.55));
   const anchorX=stampSize/2,anchorY=Math.round(stampSize*2/3);
   const visual = {
-    id: 'nothing-' + player.id, x: anchorX, y: anchorY, sprite: player.sprite || 'player', skin: player.skin,
+    id: 'nothing-' + player.id, x: anchorX, y: desktopStampVisualY(anchorY,dragging?0:state.jumpHeight), sprite: player.sprite || 'player', skin: player.skin,
     appearance: player.appearance, equipment: player.equipment, field:player.field, color: player.color, hp: player.hp,
     faceX: state.faceX ?? player.faceX, faceY: state.faceY ?? player.faceY, moving: !dragging && !!state.moving,
     step: state.step, moveSpeed: !dragging && state.moving ? 162 : 0, movementGait: !dragging && state.moving ? 'run' : 'idle',
@@ -349,9 +366,9 @@ function actorFrame(player, time, content, views, game, animator) {
     animationAction:dragging?'idle':state.attack>0?null:state.jumpHeight>0?'jump':state.moving?'run':'idle',
   };
   const key = [dragging,visual.wingHover,visual.faceX,visual.faceY,Math.floor(visual.step*4),visual.moving,visual.attackClip,
-    Math.floor(visual.attack*28),Math.floor(visual.jumpAge*24),Math.floor(time*7),Math.round(scale),visual.field?.shrinkingCandyRemaining>0].join('/');
+    Math.floor(visual.attack*28),Math.floor(visual.jumpAge*24),Math.floor(time*7),Math.round(scale),visual.field?.shrinkingCandyRemaining>0,state.pearlReturn?Math.floor(state.pearlReturn.age*32):-1].join('/');
   const cached = stampCache.get(player);
-  const stamp = cached?.key === key ? cached.stamp : paintStamp(ctx => animator.draw(ctx,visual,time,scale),stampSize);
+  const stamp = cached?.key === key ? cached.stamp : paintStamp(ctx => {if(state.pearlReturn)paintPearlRecall(ctx,visual.x,anchorY,scale,state.pearlReturn.age);animator.draw(ctx,visual,time,scale);},stampSize);
   stampCache.set(player, { key, stamp });
   return {playerId:player.id,controller:controllerPlayer(player),dragging,sizeFactor,gripSize:scale*sizeFactor,
     x:state.drag?.x??state.x,y:state.drag?.y??state.y,lift:dragging?0:state.jumpHeight||state.groundHeight||0,

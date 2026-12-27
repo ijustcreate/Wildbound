@@ -1,6 +1,6 @@
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {NORTHERN_RAIL_SUSPENSION,NORTH_RAIL_GATE,NORTH_RAIL_ROUTE,PEARLWATER_PORTAL,WEST_RAIL_PORTAL} from './northern-rail-layout.mjs';
-import {nearestTrainTrack,sampleTrainRoute,trainWorld} from './train-track.mjs';
+import {nearestTrainTrack,sampleTrainRoute,trainWorld,railwayWater} from './train-track.mjs';
 import {trainActorDepth} from './train-visibility.mjs';
 import {drawTrainCar} from './train-art.mjs';
 import {drawBreath} from './swim-render.mjs';
@@ -8,6 +8,7 @@ import {expeditionPartyRenderSize} from './expedition-render-size.mjs';
 import {controllerButtonNames} from './controls.mjs';
 import {onCurrentRailService} from './railway-dual-service.mjs';
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
+import {CAMPUS_BRICK,drawCampusBrickCourses} from './hogwarts-campus-masonry.mjs';
 import {drawNorthernReefFloor,drawNorthernReefSubject,northernReefSubjects} from './northern-reef-art.mjs';
 import {northernReefBounds} from './northern-reef-assets.mjs';
 import {drawNorthernSquid,northernSquidPose} from './northern-squid-art.mjs';
@@ -41,76 +42,125 @@ function geometry(t){
  const result={towers,tube,gate,route,shore,west};compiled.set(route,result);return result;
 }
 
-function bridgeTower(c,x,y,sideCount,foreground){
- const height=sideCount===0||sideCount===4?104:182;
- const deck=Math.round(y),top=deck-height;
- const width=sideCount===0||sideCount===4?15:20;
- rect(c,x-width,deck-4,2*width,9,'#614142');
- poly(c,[[x-width+3,deck],[x-width+6,top+12],[x-width+10,top],[x+width-9,top],[x+width-4,top+13],[x+width-2,deck]],'#633641');
- poly(c,[[x-width+5,deck-5],[x-width+8,top+13],[x-width+10,top+2],[x+2,top+2],[x+2,deck-4]],foreground?'#b26358':'#9f5652');
- rect(c,x-width+8,top+17,3,height-24,'#d68e68');
- for(const up of [33,70,height-32])rect(c,x-width+3,deck-up,width*2-5,5,up===height-32?'#615664':'#8f4d4c');
- rect(c,x-4,top+4,9,8,'#567b73');rect(c,x-2,top+5,5,4,'#d6bd8e');
- for(const cut of [20,39,58])rect(c,x+3,top+cut,4,3,'#713f47');
- rect(c,x-width+4,deck-1,width*2-6,6,'#384a50');
+// Both cable saddles and masonry use the same tower-height profile.
+export const suspensionTowerHeight=(index,count)=>index===0||index===count-1?110:182;
+const STONE={dark:'#51443a',shade:'#746b58',face:'#a09578',light:'#c7b697',edge:'#d6c5a3'};
+const cableColor=front=>front?'#b68a64':'#93765d';
+const frontSide=(q,side)=>Math.cos(q.a)*side>0;
+const towerBakes=new Map();
+function masonryTower(c,x,deck,height,foreground){
+ const top=deck-height,width=height<150?17:22,outline=CAMPUS_BRICK.shade;
+ const silhouette=[[x-width,deck+3],[x-width+1,deck-36],[x-width+6,top+16],[x-width+10,top],[x+width-9,top],[x+width-4,top+15],[x+width-1,deck-36],[x+width,deck+3]];
+ poly(c,silhouette,outline);
+ c.save();c.beginPath();silhouette.forEach(([px,py],i)=>i?c.lineTo(px,py):c.moveTo(px,py));c.closePath();c.clip();
+ drawCampusBrickCourses(c,x-width+2,top+2,x+width-2,deck+3,height+Number(foreground)*17);
+ const shadeRight=[[x+5,top],[x+width,top],[x+width,deck+5],[x+8,deck+5]];poly(c,shadeRight,'rgba(51,36,34,.34)');
+ poly(c,[[x-width+4,deck],[x-width+8,top+15],[x-width+11,top+2],[x-width+14,top+2],[x-width+11,deck]],'rgba(238,173,122,.18)');
+ if(!foreground){rect(c,x-width,top,2*width,height+4,'rgba(39,55,49,.13)');}c.restore();
+ // Limestone string courses project from brick facade, with a shaded side.
+ for(const up of [8,38,Math.round(height*.56),height-18]){const w=up>height-25?width*2-8:width*2+2;const left=x-w/2,y=deck-up;
+  rect(c,left-1,y-2,w+2,8,STONE.dark);rect(c,left,y-2,w,5,STONE.face);rect(c,left,y-2,w,2,STONE.light);rect(c,x+5,y,w/2-5,4,STONE.shade);rect(c,left+1,y+4,w-2,2,STONE.shade);
+ }
+ // Large base boot: bricks terminate into the stone water pier, not a floating post.
+ rect(c,x-width-2,deck-3,2*width+4,9,STONE.dark);rect(c,x-width-1,deck-4,2*width+2,5,STONE.face);rect(c,x-width-1,deck-5,2*width+2,2,STONE.light);
+ rect(c,x+6,deck-2,width-5,5,STONE.shade);
+ // Saddle cap on the precise cable attachment coordinate.
+ rect(c,x-13,top-7,26,9,STONE.dark);rect(c,x-12,top-7,24,5,STONE.face);rect(c,x-12,top-8,24,2,STONE.edge);rect(c,x+5,top-5,7,3,STONE.shade);
 }
-
-export function northernBridgeSubjects(g,bounds,cars=[]){
- const t=g.trainTest;
- if(!t?.design.wildLands||t.design.activeRoom||t.wildLandsOverview||!within(bounds,NORTHERN_RAIL_SUSPENSION.bounds))return [];
- const mesh=geometry(t);if(!mesh)return [];
- const offset=towerOffset(t.design);
- return mesh.towers.flatMap((q,i)=>[-1,1].flatMap(side=>{
-  const [x,y]=point(q,side*offset);
-  if(!visible(bounds,x,y,240))return [];
-  return [{depth:trainActorDepth({x,y:y+q.z},cars),northernRailPaint:c=>bridgeTower(c,x,y,i,Math.cos(q.a)*side>0)}];
+function towerUpper(c,x,y,height,front){
+ const key=height+':'+front;
+ let bake=towerBakes.get(key);if(!bake){
+  const canvas=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(72,height+28):typeof document!=='undefined'?document.createElement('canvas'):null;
+  if(canvas){canvas.width=72;canvas.height=height+28;const pen=canvas.getContext('2d');if(pen){masonryTower(pen,36,height+12,height,front);bake=canvas;towerBakes.set(key,bake);}}
+ }
+ if(bake)c.drawImage(bake,x-36,y-height-12);else masonryTower(c,x,y,height,front);
+}
+function pierFoundation(c,tower,offset,side,height,front,time,wet){
+ const [x,deck]=point(tower,side*offset),foot=point(tower,side*offset,-tower.z-8),waterY=Math.max(deck+8,foot[1]),w=height<150?16:22;
+ const stone=front?STONE.face:'#8d8773',shadow='#5e5c50';
+ // Short underwater masonry and a soft, stepped broken waterline reflection, no floating base.
+ if(wet){c.save();c.globalAlpha=.28;rect(c,x-w-2,waterY,w*2+4,11,'#374f4b');rect(c,x-w+1,waterY+11,w*2-2,8,'#476b63');rect(c,x-w+5,waterY+19,w*2-10,6,'#567e73');c.restore();}else{rect(c,x-w-5,waterY-1,w*2+10,4,'#4c543e66');}
+ const footWidth=w+5;
+ poly(c,[[x-w,deck],[x+w,deck],[x+w+2,waterY-10],[x+footWidth,waterY-4],[x+footWidth,waterY+1],[x-footWidth,waterY+1],[x-footWidth,waterY-4],[x-w-2,waterY-10]],STONE.dark);
+ rect(c,x-w+2,deck,w*2-4,Math.max(2,waterY-deck-9),stone);
+ rect(c,x+6,deck,w-8,Math.max(2,waterY-deck-9),shadow);
+ rect(c,x-w+2,deck,w>18?4:3,Math.max(2,waterY-deck-9),STONE.light);
+ for(let y=deck+13,row=0;y<waterY-10;y+=9,row++){rect(c,x-w+3,y,w*2-6,1,STONE.shade);const joint=x+(row%2?5:-6);rect(c,joint,y-7,1,7,STONE.shade);}
+ rect(c,x-footWidth+1,waterY-7,footWidth*2-2,5,STONE.face);rect(c,x-footWidth+1,waterY-7,footWidth*2-2,2,STONE.light);
+ rect(c,x-footWidth+1,waterY-1,footWidth*2-2,3,wet?'#526d63':STONE.shade);
+ if(wet)for(let i=0;i<3;i++){const phase=Math.round((time*.7+i*2)%5),dx=footWidth+phase+i*3;rect(c,x-dx,waterY+i*3,4+i,1,i===0?'#a1c5ac':'#80a798');rect(c,x+dx-3,waterY+i*3,4+i,1,'#719c8e');}
+}
+function cableLine(c,a,b,front,width=5){
+ pixelLine(c,{x:a[0],y:a[1]},{x:b[0],y:b[1]},'#4b3934',width);
+ pixelLine(c,{x:a[0],y:a[1]},{x:b[0],y:b[1]},cableColor(front),Math.max(1,width-3));
+}
+function saddle(c,p,front){
+ const [x,y]=p;rect(c,x-12,y-6,24,12,'#493b33');rect(c,x-11,y-5,22,8,front?'#ad8056':'#927454');rect(c,x-11,y-5,22,2,'#c7a579');
+ for(const dx of [-8,5])rect(c,x+dx,y-1,3,3,'#e3c490');
+}
+function bearing(c,q,side,offset,edge){
+ const seat=point(q,side*offset,-4),foot=point(q,side*edge,-4);
+ cableLine(c,foot,seat,frontSide(q,side),14);cableLine(c,point(q,side*edge,-8),point(q,side*offset,-8),frontSide(q,side),5);
+ for(const [x,y] of [seat,foot]){rect(c,x-5,y-4,10,8,STONE.dark);rect(c,x-4,y-4,8,3,STONE.light);}
+}
+function suspensionSpans(mesh,design){
+ const cached=mesh.suspension;if(cached?.gauge===design.gauge)return cached;
+ const offset=towerOffset(design),edge=design.gauge/2+16,count=mesh.towers.length,towers=mesh.towers.flatMap((q,i)=>[-1,1].map(side=>{
+  const height=suspensionTowerHeight(i,count),deck=point(q,side*offset),top=point(q,side*offset,height);const foot=point(q,side*offset,-q.z-8);return {q,i,side,front:frontSide(q,side),height,deck,top,foot,wet:railwayWater(design,foot[0],foot[1])};
  }));
+ const segments=[];
+ for(let i=0;i<count-1;i++)for(const side of [-1,1]){
+  const l=mesh.towers[i],r=mesh.towers[i+1],h1=suspensionTowerHeight(i,count),h2=suspensionTowerHeight(i+1,count),length=r.s-l.s,n=Math.max(24,Math.ceil(length/16));let prev;
+  for(let j=0;j<=n;j++){
+   const u=j/n,q=j===0?l:j===n?r:sampleTrainRoute(mesh.route,l.s+length*u);
+   const sag=Math.min(h1,h2)*.58,up=h1+(h2-h1)*u-Math.sin(u*Math.PI)*sag,wire=point(q,side*offset,up),deck=point(q,side*edge,2);
+   const now={q,wire,deck,side,front:frontSide(q,side)};
+   if(prev)segments.push({...now,prev,hang:j<n&&j%2===0,depthY:Math.max(prev.q.y+Math.cos(prev.q.a)*edge*side,q.y+Math.cos(q.a)*edge*side)});
+   prev=now;
+  }
+ }
+ return mesh.suspension={gauge:design.gauge,offset,edge,towers,segments};
 }
-
+function bridgeScene(g,bounds){const t=g.trainTest;
+ if(!t?.design.wildLands||t.design.activeRoom||t.wildLandsOverview||!within(bounds,NORTHERN_RAIL_SUSPENSION.bounds))return null;
+ const mesh=geometry(t);return mesh?suspensionSpans(mesh,t.design):null;
+}
+function segmentVisible(bounds,s){const a=s.prev.wire,b=s.wire,d=s.deck;return Math.max(a[0],b[0],d[0])+6>bounds.left&&Math.min(a[0],b[0],d[0])-6<bounds.right&&Math.max(a[1],b[1],d[1])+12>bounds.top&&Math.min(a[1],b[1],d[1])-8<bounds.bottom;}
+function paintSegment(c,s){
+ if(s.hang){cableLine(c,s.wire,s.deck,s.front,3);rect(c,s.deck[0]-3,s.deck[1]-2,6,4,'#705643');rect(c,s.deck[0]-2,s.deck[1]-2,4,1,'#c3a27a');}
+ cableLine(c,s.prev.wire,s.wire,s.front,5);
+}
+// Rear pillars and rear cables are painted on the ground pass. Foreground
+// tower and each cable/hanger section are real depth subjects at their deck
+// footprint, so players and train cars on the deck are correctly occluded.
+export function northernBridgeSubjects(g,bounds,cars=[]){
+ const scene=bridgeScene(g,bounds);if(!scene)return [];const out=[];
+ for(const t of scene.towers)if(t.front&&visible(bounds,...t.deck,240)){
+  const depth=trainActorDepth({x:t.foot[0],y:t.foot[1]},cars);
+  out.push({depth,bridgePart:'front-tower',tower:t.i,northernRailPaint:c=>{pierFoundation(c,t.q,scene.offset,t.side,t.height,true,g.trainTest.time,t.wet);towerUpper(c,...t.deck,t.height,true);saddle(c,t.top,true);}});
+ }
+ for(const s of scene.segments)if(s.front&&segmentVisible(bounds,s)){
+  const depth=trainActorDepth({x:s.deck[0],y:s.depthY},cars)+.05;
+  out.push({depth,bridgePart:'front-cable',northernRailPaint:c=>paintSegment(c,s)});
+ }
+ return out;
+}
+export function drawNorthernBridgeFoundations(c,g,bounds){
+ const scene=bridgeScene(g,bounds);if(!scene)return;
+ for(const t of scene.towers)if(visible(bounds,...t.deck,240)){bearing(c,t.q,t.side,scene.offset,scene.edge);if(!t.front)pierFoundation(c,t.q,scene.offset,t.side,t.height,false,g.trainTest.time,t.wet);}
+}
 export function drawNorthernBridgeCables(c,g,bounds){
- const t=g.trainTest;
- if(!t?.design.wildLands||t.design.activeRoom||t.wildLandsOverview||!within(bounds,NORTHERN_RAIL_SUSPENSION.bounds))return;
- const mesh=geometry(t);if(!mesh)return;
- const offset=towerOffset(t.design),edge=t.design.gauge/2+16;
- for(const tower of mesh.towers){
-  if(!visible(bounds,tower.x,tower.y-tower.z,125))continue;
-  for(const side of [-1,1]){
-   // Seat each tower on a cantilever with a full-width bearing at the deck.
-   const seat=point(tower,side*offset,-3),foot=point(tower,side*(edge-6),-3);
-   for(const [width,color] of [[34,'#392e39'],[28,'#87524a'],[17,'#aa6954'],[9,'#714248']])
-    path(c,[foot,seat],color,width);
-   for(const [x,y] of [seat,foot])rect(c,x-3,y-3,6,6,'#ce9969');
-  }
+ const scene=bridgeScene(g,bounds);if(!scene)return;
+ for(const t of scene.towers)if(visible(bounds,...t.deck,240)){
+  if(!t.front)towerUpper(c,...t.deck,t.height,false);
  }
- for(let i=0;i<mesh.towers.length-1;i++){
-  const left=mesh.towers[i],right=mesh.towers[i+1];
-  if(Math.min(left.x,right.x)-90>bounds.right||Math.max(left.x,right.x)+90<bounds.left)continue;
-  if(Math.min(left.y,right.y)-220>bounds.bottom||Math.max(left.y,right.y)+220<bounds.top)continue;
-  for(const side of [-1,1]){
-   const wire=[];
-   for(let index=0;index<=24;index++){
-    const t=index/24,center=sampleTrainRoute(mesh.route,left.s+(right.s-left.s)*t),
-     endLeft=i===0?103:181,endRight=i===mesh.towers.length-2?103:181;
-    const sag=Math.sin(t*Math.PI),elevation=endLeft+(endRight-endLeft)*t-sag*108;
-    const anchor=point(center,side*offset,elevation);
-    wire.push(anchor);
-    if(index%2===0&&index>0&&index<24)path(c,[anchor,point(center,side*edge,14)],side>0?'#b97c63':'#926050',1.5);
-   }
-   for(const [color,width] of [['#5a3942',5],[side>0?'#db9369':'#bb745d',2]]){
-    for(let j=1;j<wire.length;j++){
-     const [x,y]=wire[j-1],[u,v]=wire[j];
-     pixelLine(c,{x,y},{x:u,y:v},color,width);
-    }
-   }
-   for(const [x,y] of [wire[0],wire.at(-1)]){
-    rect(c,x-8,y-6,16,13,'#49333a');rect(c,x-7,y-5,14,9,'#96554a');
-    rect(c,x-7,y-5,14,2,'#edac77');
-    for(const dx of [-5,3])rect(c,x+dx,y-1,3,3,'#ffd390');
-   }
-  }
- }
+ for(const s of scene.segments)if(!s.front&&segmentVisible(bounds,s))paintSegment(c,s);
+ for(const t of scene.towers)if(!t.front&&visible(bounds,...t.deck,240))saddle(c,t.top,false);
 }
-
+export function inspectNorthernSuspension(g,bounds){
+ const scene=bridgeScene(g,bounds);if(!scene)return null;
+ return {towers:scene.towers.map(t=>({index:t.i,front:t.front,height:t.height,deck:t.deck,top:t.top,foot:t.foot,q:t.q})),segments:scene.segments.map(s=>({side:s.side,front:s.front,wire:s.wire,prev:s.prev.wire,deck:s.deck,depthY:s.depthY}))};
+}
 function veil(c,q,time){
  const left=point(q,-70),right=point(q,70),depth=136;
  const [a,b]=[left,right];
@@ -173,6 +223,29 @@ export function northernRailLandmarks(g,bounds){
  return out;
 }
 
+// An irregular low foundation fringe lets the manufactured glass meet the
+// seabed, rather than ending as a hard rectangular ribbon. Pure art: the
+// path, train rails and collision still use the original surveyed tube.
+function tubeFoundation(c,tube,bounds,time){
+ for(const [end,sign] of [[0,1],[tube.length-1,-1]]){
+  const q=tube[end];if(!q||!visible(bounds,q.x,q.y,260))continue;
+  const inward=(along,side,up=0)=>{
+   const at=trainWorld(q,along*sign,side);return [Math.round(at.x),Math.round(at.y-q.z-up)];
+  };
+  const shape=[[-63,-24],[-42,-62],[-17,-108],[19,-115],[44,-107],[75,-91],[75,91],[44,108],[11,118],[-27,93],[-54,46]];
+  smooth(c,shape.map(([d,n])=>inward(d,n,-23)),'#29484c');
+  for(const side of [-1,1])for(let j=0;j<8;j++){
+   const along=-27+j*14, spread=96+(j*13%19),[x,y]=inward(along,side*spread,-23);
+   const r=5+(j*7%9),h=3+(j*3%5);
+   poly(c,[[x-r,y],[x-r+2,y-h],[x+2,y-h-2],[x+r,y-1],[x+r-4,y+3]],j%2?'#4d6c68':'#365c5b');
+   path(c,[[x-r+2,y-h],[x+2,y-h-2],[x+r,y-1]],'#78918383',1);
+   if(j%3===0){const fronds=side*(j%2?1:-1);for(let k=0;k<3;k++){
+    const sx=x+k*3-3,tip=(k-1)*3+fronds;
+    path(c,[[sx,y],[sx+tip,y-5-k*2],[sx+tip+fronds,y-11-k*2]],k%2?'#72947a':'#48786e',2);
+   }}
+  }
+ }
+}
 function tubeFloor(c,tube,bounds){
  for(let i=1;i<tube.length;i++){
   const a=tube[i-1],b=tube[i];if(!visible(bounds,a.x,a.y,205))continue;
@@ -192,14 +265,18 @@ function tubeFloor(c,tube,bounds){
  }
 }
 
-function tubeMouth(c,q,exit,time){
+function tubeMouth(c,q,exit,time,foreground=false){
  const rim=[[-76,7],[-70,52],[-45,94],[-16,116],[19,116],[50,92],[72,51],[76,7]].map(([side,height])=>point(q,side,height));
- path(c,[...rim,rim[0]],'#132e3c',15);path(c,[...rim,rim[0]],'#789d98',7);path(c,[...rim,rim[0]],'#c1dfc3',2);
+ const near=Math.cos(q.a)>=0?1:-1;
+ const section=foreground?(near>0?rim.slice(5):rim.slice(0,3)):(near>0?rim.slice(0,6):rim.slice(2));
+ path(c,section,'#132e3c',15);path(c,section,'#789d98',7);path(c,section,'#c1dfc3',2);
  const pulse=.62+.28*Math.sin(time*3.2+(exit?1.2:0));
  for(const side of [-1,1]){
+  if((side===near)!==foreground)continue;
   const [x,y]=point(q,side*79,40);rect(c,x-5,y-9,10,19,'#1f3f4a');rect(c,x-3,y-7,6,11,`rgba(116,244,126,${pulse})`);
   rect(c,x-2,y-4,4,4,'#d7ffac');
  }
+ if(foreground)return;
  const [sx,sy]=point(q,0,127);rect(c,sx-40,sy-4,80,12,'#24414a');rect(c,sx-34,sy-2,68,3,exit?'#91d5c8':'#a0f17b');
  rect(c,sx-29,sy+2,58,2,'#577b78');
 }
@@ -207,7 +284,7 @@ function tubeMouth(c,q,exit,time){
 const tubeShape=[[-73,6],[-67,49],[-43,92],[-15,109],[20,112],[49,88],[70,45],[73,6]];
 const tubeTints=['#2768791d','#72bac514','#96cfc61c','#83ccc721','#a3d4c41b','#69acb615','#235f6d15'];
 
-function tubeFrames(c,tube,bounds,time){
+function tubeFrames(c,tube,bounds,time,foreground=false,travellers=[]){
  const ribs=tube.map(q=>tubeShape.map(([side,height])=>point(q,side,height)));
  const first=tube.findIndex(q=>visible(bounds,q.x,q.y,205));
  if(first<0)return;
@@ -216,11 +293,22 @@ function tubeFrames(c,tube,bounds,time){
  for(let i=Math.max(0,first-1);i<=Math.min(tube.length-1,last+1);i++){
   if(i%4!==0)continue;
   const back=ribs[i],q=tube[i];
-  path(c,back,'#1c3846e6',7);path(c,back.slice(1,-1),'#79aeb5',2.4);
-  path(c,[back[2],back[3],back[4]],'#c3dad0a3',1.5);
-  for(const p of [back[0],back[7]]){
+  const near=Math.cos(q.a)>=0?1:-1;
+  const section=foreground?(near>0?back.slice(5):back.slice(0,3)):(near>0?back.slice(0,6):back.slice(2));
+  c.save();
+  if(foreground&&travellers.some(actor=>section.some((v,j)=>{
+   if(!j)return false;const u=section[j-1],x=actor.x,y=actor.y-(actor.northernTunnelZ||0)-17;
+   const dx=v[0]-u[0],dy=v[1]-u[1],d=dx*dx+dy*dy;
+   const t=Math.max(0,Math.min(1,((x-u[0])*dx+(y-u[1])*dy)/(d||1)));
+   return Math.hypot(x-u[0]-dx*t,y-u[1]-dy*t)<13;
+  })))c.globalAlpha*=.36;
+  path(c,section,'#1c3846e6',7);path(c,section,'#79aeb5',2.4);
+  if(!foreground)path(c,[back[2],back[3],back[4]],'#c3dad0a3',1.5);
+  for(const p of [back[(near>0)===foreground?7:0]]){
    rect(c,p[0]-5,p[1]-2,10,5,'#263d4d');rect(c,p[0]-3,p[1]-3,6,2,'#719890');
   }
+  c.restore();
+  if(foreground)continue;
   const [x,y]=back[4];
   rect(c,x-5,y-3,10,5,'#8a775b');rect(c,x-4,y-2,8,2,'#e0c48a');
   const glint=(Math.sin(time*.8+i*.71)+1)*.5;
@@ -274,6 +362,14 @@ function nearTube(tube,object,reef=false){
  const axisY=a.y+(b.y-a.y)*t;
  const height=a.z+(b.z-a.z)*t;
  const nearEdge=axisY+(reef?-height+NORTHERN_TUBE_HALF_WIDTH*.63:0);
+ if(reef&&['shelf','boulder','kelp','seagrass','fan','anemone'].includes(object.kind)&&object.x>=tube[0].x-100&&object.x<=tube.at(-1).x+100){
+  // The rock root may be close to the near glass, yet its bulky silhouette
+  // is below the raised near wall. Don't paste that silhouette over the
+  // central walking lane. Rocks sufficiently forward retain foreground depth.
+  const silhouette=northernReefBounds(object);
+  const nearLip=nearEdge+NORTHERN_TUBE_HALF_WIDTH*.28;
+  if(silhouette&&silhouette.top<nearLip-18&&object.y<nearLip+52)return false;
+ }
  return object.y>=nearEdge;
 }
 
@@ -306,6 +402,7 @@ export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
  const t=g.trainTest,c=renderer.ctx,time=t.time,tube=geometry(t)?.tube??[];
  const participants=party.filter(actor=>actor.northernAquarium||actor.northernTunnel||actor.trainRide&&onCurrentRailService(t,actor.trainRide)&&cars[actor.trainRide.car]?.z<-18);
  const swimmers=participants.filter(actor=>actor.northernAquarium&&actor.swimming&&!actor.trainRide);
+ const reefViewers=[...swimmers,...participants.filter(actor=>actor.northernTunnel).map(actor=>({...actor,y:actor.y-(actor.northernTunnelZ||0)}))];
  const squidActor=g.enemies.find(actor=>actor.northernSquid);
  const gripTarget=squidActor&&swimmers.find(actor=>actor.id===(squidActor.lift?.id??squidActor.victim));
  const gripPose=gripTarget&&{x:gripTarget.x,y:gripTarget.y-(gripTarget.northernSquidLift?.height??0)};
@@ -314,7 +411,7 @@ export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
  const add=(layer,depth,draw)=>layers[layer].push({depth,draw});
  for(const asset of northernReefSubjects(bounds)){
   const near=nearTube(tube,asset,true);
-  add(near?2:0,asset.y,()=>paintReefLayer(c,asset,swimmers,time,near));
+  add(near?2:0,asset.y,()=>paintReefLayer(c,asset,reefViewers,time,near));
  }
  for(const actor of swimmers){
   add(nearTube(tube,actor)?2:0,actor.y,()=>paintAquariumSwimmer(c,renderer,g,actor,time));
@@ -346,15 +443,18 @@ export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
  }
  const paintLayer=layer=>{layer.sort((a,b)=>a.depth-b.depth);for(const entry of layer)entry.draw();};
  drawNorthernReefFloor(c,bounds,time);
+ tubeFoundation(c,tube,bounds,time);
  if(tube.length>1){if(visible(bounds,tube[0].x,tube[0].y,150))tubeMouth(c,tube[0],false,time);const end=tube[tube.length-1];if(visible(bounds,end.x,end.y,150))tubeMouth(c,end,true,time);}
  drawReefLife(c,bounds,time,t);
  paintLayer(layers[0]);
  tubeFloor(c,tube,bounds);
- // The rigid tunnel ribs are structural scenery behind the carriage. Keep
- // only the translucent pane tint and glints in the foreground glass pass.
+ // Distant columns and roof are behind travellers; only the nearer lower
+ // jamb and rib descend in front. Floor and back walls never cover a walker.
  tubeFrames(c,tube,bounds,time);
  paintLayer(layers[1]);
  tubeGlass(c,tube,bounds,time);
+ tubeFrames(c,tube,bounds,time,true,participants.filter(p=>p.northernTunnel));
+ if(tube.length>1){if(visible(bounds,tube[0].x,tube[0].y,150))tubeMouth(c,tube[0],false,time,true);const end=tube.at(-1);if(visible(bounds,end.x,end.y,150))tubeMouth(c,end,true,time,true);}
  paintLayer(layers[2]);
  drawReefWaterMotes(c,bounds,time);
  renderer.drawCombatProjectiles(g,w,h);

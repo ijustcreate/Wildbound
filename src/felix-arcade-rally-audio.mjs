@@ -28,21 +28,22 @@ export function rallyEngineTuning(state={}){
  const [idle,sweep,filterBase,detail,bodyType]=CARS[id]||CARS['court-car-0'],hover=bodyType==='sine';
  const load=clamp(.72*speed+.30*throttle+.09*throttle*(1-speed)+(boost?.17:0));
  const surface=state.offroad?'offroad':state.surface||'road';
- const rough={road:[1,900],offroad:[2.2,1000],gravel:[1.9,1700],mud:[1.5,430],ice:[.75,2150],leaves:[1.3,1300]}[surface]||[1,900];
+ const rough={road:[1,900],offroad:[2.2,1000],gravel:[1.9,1700],mud:[1.5,430],water:[1.65,1850],ice:[.75,2150],leaves:[1.3,1300]}[surface]||[1,900];
  const riding=speed>.018?Math.min(1,speed*1.4):0;
  const skid=clamp(Math.max(drift*.82,brake*.74*speed,Math.abs(Number(state.steering)||0)*speed*(surface==='ice'?.55:.18)));
  return {base:idle+sweep*load*(reverse?.77:1),filter:filterBase+load*(hover?520:850)+(state.offroad?70:0),
    hum:(.027+load*.036+throttle*.012)*(state.countdown>.15?.65:1),detail:detail*(.86+throttle*.24),hover,bodyType,
    road:riding*(hover?.010:.020)*rough[0],roadFilter:rough[1]+400*speed,
-   skid:riding*skid*(hover?.02:.062),skidFilter:surface==='ice'?2800:surface==='mud'?600:1700+speed*850,surface,load};
+   skid:riding*skid*(hover?.02:.062),skidFilter:surface==='ice'?2800:surface==='mud'?600:surface==='water'?2050:1700+speed*850,surface,load};
 }
-export const RALLY_CUE_IDS=Object.freeze(['low','go','bump','barrier','tree','boost','slip','gate','lap','miss','won','lost']);
+export const RALLY_CUE_IDS=Object.freeze(['low','go','bump','barrier','tree','boost','slip','gate','lap','miss','won','lost','water-spray','mud-spray']);
 const CUES=Object.freeze({
  low:[.12,370,370,.16,0,3],go:[.20,780,780,.19,0,3],
  bump:[.15,119,46,.14,.60,2],barrier:[.24,160,54,.17,.76,2],tree:[.27,98,35,.18,.87,2],
  boost:[.31,170,980,.19,.67,3],slip:[.23,280,810,.16,.55,3],
  gate:[.105,940,760,.13,.14,1],lap:[.23,660,1040,.20,.16,3],miss:[.15,210,95,.14,.35,1],
- won:[.45,530,970,.21,.28,4],lost:[.36,280,77,.18,.38,4]
+ won:[.45,530,970,.21,.28,4],lost:[.36,280,77,.18,.38,4],
+ 'water-spray':[.24,0,0,.16,1,1],'mud-spray':[.33,0,0,.17,1,1]
 });
 const cacheFor=ctx=>{let cache=buffers.get(ctx);if(!cache){cache=new Map();buffers.set(ctx,cache);}return cache;};
 export function rallyCueBuffer(ctx,kind){
@@ -57,7 +58,15 @@ export function rallyCueBuffer(ctx,kind){
   const decay=kind==='boost'||kind==='slip'?(Math.sin(Math.PI*q)*.75+.22):Math.exp(-q*(kind==='won'||kind==='lost'?2.1:2.7));
   if(kind==='tree'||kind==='barrier')texture*=.7+.3*Math.sin(q*37)**2;
   if(kind==='boost'||kind==='slip')texture=.70*(mid-low)+.30*noise;
-  data[i]=clamp(fade*decay*((1-rough)*shape+rough*texture*1.35),-1,1);
+  if(kind==='water-spray'){
+   // Wet pavement hiss with several bright, airy droplet transients. No notes.
+   const droplets=Math.exp(-90*(q-.10)**2)+.53*Math.exp(-130*(q-.36)**2)+.32*Math.exp(-170*(q-.68)**2);
+   data[i]=clamp(fade*(.61*(noise-mid)+.26*(mid-low)+.10*low)*droplets*1.5,-1,1);
+  }else if(kind==='mud-spray'){
+   // Dull sticky clumps in three rounded low-frequency noise impacts.
+   const clumps=Math.exp(-120*(q-.15)**2)+.62*Math.exp(-130*(q-.42)**2)+.34*Math.exp(-100*(q-.72)**2);
+   data[i]=clamp(fade*(low*.91+(mid-low)*.15+noise*.04)*clumps*1.7,-1,1);
+  }else data[i]=clamp(fade*decay*((1-rough)*shape+rough*texture*1.35),-1,1);
  }
  cache.set(kind,buffer);return buffer;
 }
@@ -76,7 +85,7 @@ function fallbackContext(make){
 }
 function releaseFallback(hub){if(!hub)return;hub.refs=Math.max(0,hub.refs-1);if(!hub.refs){disconnect(hub.gain);safe(()=>hub.ctx.close?.()?.catch?.(()=>{}));if(fallback===hub)fallback=null;}}
 const counters=model=>({collisions:Math.max(0,Number(model?.collisions)||0),pads:Math.max(0,Number(model?.padBoosts)||0),
- gates:Math.max(0,Number(model?.gatePasses)||0),misses:Math.max(0,Number(model?.gateMisses)||0),lap:Math.max(0,Number(model?.lap)||0),boost:Number(model?.boost)>0});
+ gates:Math.max(0,Number(model?.gatePasses)||0),misses:Math.max(0,Number(model?.gateMisses)||0),lap:Math.max(0,Number(model?.lap)||0),boost:Number(model?.boost)>0,wet:!model?.offroad&&Math.abs(Number(model?.speed)||0)>23&&['water','mud'].includes(model?.surface)?model.surface:null});
 const countdownMark=model=>Math.max(0,Math.ceil((Number(model?.countdown)||0)-.15-1e-6));
 export function createRallyAudio({canvas=null,getMixer=()=>mixer,preferences=rallyAudioPreferences,contextFactory=null,enabled=!!canvas}={}){
  const doc=canvas?.ownerDocument,win=doc?.defaultView;
@@ -155,6 +164,7 @@ export function createRallyAudio({canvas=null,getMixer=()=>mixer,preferences=ral
   if(prior==='playing'){
    if(next.collisions>last.collisions){const notice=String(model.notice||'');play(g,notice.includes('TREE')?'tree':/FENCE|BARRIER|BRIDGE/.test(notice)?'barrier':'bump');}
    if(next.pads>last.pads)play(g,'boost');else if(next.boost&&!last.boost)play(g,'slip');
+   if(next.wet&&next.wet!==last.wet)play(g,next.wet==='water'?'water-spray':'mud-spray');
    if(next.lap>last.lap)play(g,'lap');else if(next.gates>last.gates)play(g,'gate');else if(next.misses>last.misses)play(g,'miss');
   }
   last=next;

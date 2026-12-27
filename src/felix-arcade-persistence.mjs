@@ -5,7 +5,7 @@ export const ARCADE_GAMES=Object.freeze([
  ['midnight-hunt','Midnight Hunt'],['star-runner','Star Runner'],['crystal-stack','Crystal Stack'],
  ['air-hockey','Air Hockey'],['ironwood-siege','Ironwood Siege'],['underhold','Underhold'],
  ['burrow-blitz','Burrow Blitz'],['bubble-burrow','Bubble Burrow'],['frog-crossing','Frog Crossing'],
- ['wilds-duel','Wilds Duel'],['wildbound-rally','Wildbound Rally'],['prize-claw','Prize Claw'],['ghost-maze','Ghost Maze'],
+ ['wilds-duel','Wilds Duel'],['wildbound-rally','Wildbound Rally'],['prize-claw','Prize Claw'],['ghost-maze','Ghost Maze'],['sky-squadron','Sky Squadron'],
 ].map(([gameId,title])=>Object.freeze({gameId,title})));
 const known=new Set(ARCADE_GAMES.map(g=>g.gameId));
 const PREFIX='wildbound-felix-arcade-v2:';
@@ -88,23 +88,47 @@ export function writeArcadeSave(gameId,hero,snapshot,slot='legacy',runId=null){
   return safeSet(key,raw);
  }catch{return false;}
 }
+// Historical entries without an owner ID can only be reconciled by name when
+// precisely one known profile carried that name in this game. Never fold two
+// distinct profile IDs into one row just because their display names match.
+const knownProfile=r=>typeof r?.profile==='string'&&r.profile.trim()?r.profile:null;
+const nameKey=r=>cleanName(r.playerName).toLocaleLowerCase('en-US');
+const sortRank=(a,b)=>b.score-a.score||(a.achievedAt||0)-(b.achievedAt||0)||a.playerName.localeCompare(b.playerName);
+function mergeBestRows(rows,{resolveNames=false}={}){
+ const byName=new Map(),best=new Map();
+ for(const r of rows){const profile=knownProfile(r);if(!profile)continue;
+  const k=r.gameId+':'+nameKey(r),ids=byName.get(k)||new Set();ids.add(profile);byName.set(k,ids);
+ }
+ for(const r of rows){
+  const legacyIds=byName.get(r.gameId+':'+nameKey(r));
+  const profile=knownProfile(r)||(resolveNames&&legacyIds?.size===1?[...legacyIds][0]:null);
+  const k=JSON.stringify([r.gameId,profile?'id':'name',profile||nameKey(r)]),old=best.get(k);
+  if(!old||r.score>old.score||(r.score===old.score&&(!!r.completed!==!!old.completed?!!r.completed:sortRank(r,old)<0)))best.set(k,r);
+ }
+ return [...best.values()];
+}
 let cacheRaw,cacheRecords=[];
 function readRecords(){
  const raw=safeGet(SCORES);if(raw===cacheRaw)return cacheRecords;
  const data=safeParse(raw);cacheRaw=raw;
- cacheRecords=Array.isArray(data?.records)?data.records.filter(r=>known.has(r.gameId)&&typeof r.profile==='string'&&typeof r.playerName==='string'&&Number.isFinite(r.score)&&r.score>=0).slice(0,600):[];
+ cacheRecords=Array.isArray(data?.records)?mergeBestRows(data.records.filter(r=>r&&known.has(r.gameId)&&typeof r.playerName==='string'&&Number.isFinite(r.score)&&r.score>=0)).sort((a,b)=>(b.achievedAt||0)-(a.achievedAt||0)).slice(0,600):[];
  return cacheRecords;
 }
 export function readArcadeBest(gameId,hero){
  const profile=arcadeProfileKey(hero);if(!profile)return 0;
- return Math.max(0,...readRecords().filter(r=>r.gameId===gameId&&r.profile===profile).map(r=>r.score));
+ const rows=[...readRecords(),...readRuns()].filter(r=>r.gameId===gameId);
+ const ids=new Set([profile,...rows.filter(r=>nameKey(r)===nameKey({playerName:hero.name})).map(knownProfile).filter(Boolean)]);
+ return Math.max(0,...rows.filter(r=>r.profile===profile||(!knownProfile(r)&&ids.size===1&&nameKey(r)===nameKey({playerName:hero.name}))).map(r=>r.score));
 }
 export function recordArcadeScore(gameId,hero,value){
  const profile=arcadeProfileKey(hero),score=scoreNumber(value);if(!known.has(gameId)||!profile)return 0;
  const records=readRecords(),old=records.find(r=>r.gameId===gameId&&r.profile===profile);
+ // Rewrite older duplicate personal-best rows even on a lower repeat score.
+ const original=safeParse(safeGet(SCORES))?.records;
+ const needsRepair=Array.isArray(original)&&original.length!==records.length;
  if(!score&&!old)return 0;
  const best=Math.max(old?.score||0,score),name=cleanName(hero.name);
- if(old&&best===old.score&&name===old.playerName)return best;
+ if(old&&best===old.score&&name===old.playerName&&!needsRepair)return best;
  const next=records.filter(r=>!(r.gameId===gameId&&r.profile===profile));
  next.push({gameId,profile,playerName:name,score:best,achievedAt:best>(old?.score||0)?Date.now():old?.achievedAt||Date.now()});
  next.sort((a,b)=>b.achievedAt-a.achievedAt);
@@ -120,7 +144,7 @@ export function beginArcadeRecordRun(state,begin){const old=state.recordRunId;st
 export function restoreArcadeRecordRun(state,snapshot,restore){const old=state.recordRunId;state.recordRunId=saveRuns.get(snapshot)||null;try{const result=restore();if(result===false)state.recordRunId=old;return result;}catch(error){state.recordRunId=old;throw error;}}
 export function arcadeRecordRun(state,mode){if(!state.recordRunId&&['playing','paused','upgrade','map'].includes(mode))state.recordRunId=newRunId();return state.recordRunId||null;}
 let runCacheRaw,runCache=[];
-function readRuns(){const raw=safeGet(RUNS);if(raw===runCacheRaw)return runCache;runCacheRaw=raw;const value=safeParse(raw);return runCache=Array.isArray(value?.runs)?value.runs.filter(r=>known.has(r.gameId)&&typeof r.profile==='string'&&typeof r.playerName==='string'&&validRunId(r.runId)&&Number.isFinite(r.score)&&r.score>0&&Number.isFinite(r.achievedAt)&&r.achievedAt>0):[];}
+function readRuns(){const raw=safeGet(RUNS);if(raw===runCacheRaw)return runCache;runCacheRaw=raw;const value=safeParse(raw);return runCache=Array.isArray(value?.runs)?value.runs.filter(r=>r&&known.has(r.gameId)&&typeof r.playerName==='string'&&validRunId(r.runId)&&Number.isFinite(r.score)&&r.score>0&&Number.isFinite(r.achievedAt)&&r.achievedAt>0):[];}
 export function recordArcadeCompletedRun(gameId,hero,value,runId,slot='legacy'){
  const profile=arcadeProfileKey(hero),score=scoreNumber(value);
  if(!known.has(gameId)||!profile||!validRunId(runId)||score<=0)return false;
@@ -129,19 +153,19 @@ export function recordArcadeCompletedRun(gameId,hero,value,runId,slot='legacy'){
  // Keep most recent completed attempts for each game; historical personal
  // bests remain independently in SCORES, even if a run ages out here.
  const counts=new Map(),retained=next.filter(r=>{const n=(counts.get(r.gameId)||0)+1;counts.set(r.gameId,n);return n<=MAX_RUNS_PER_GAME;});
- return safeSet(RUNS,JSON.stringify({v:1,runs:retained}));
+ const saved=safeSet(RUNS,JSON.stringify({v:1,runs:retained}));
+ // Preserve the completed character's best independently of the bounded run
+ // receipt history, even for older callers that only record completion.
+ if(saved)recordArcadeScore(gameId,hero,score);
+ return saved;
 }
-const sortRank=(a,b)=>b.score-a.score||(a.achievedAt||0)-(b.achievedAt||0)||a.playerName.localeCompare(b.playerName);
 export function readArcadeRankings(gameId){
  if(!known.has(gameId))return [];
- const runs=readRuns().filter(r=>r.gameId===gameId);
- const ranks=runs.map(({playerName,score,achievedAt,initials})=>({playerName,score,achievedAt,...(initials?{initials}:{}),completed:true}));
- for(const r of readRecords().filter(r=>r.gameId===gameId)){
-   // A best already represented by a genuine completed run is not a
-   // second attempt. Earlier personal bests without run IDs are retained.
-   if(runs.some(v=>v.profile===r.profile&&v.score===r.score))continue;
-   ranks.push({playerName:r.playerName,score:r.score,achievedAt:r.achievedAt});
- }
+ const rows=[
+  ...readRuns().filter(r=>r.gameId===gameId).map(r=>({...r,completed:true})),
+  ...readRecords().filter(r=>r.gameId===gameId),
+ ];
+ const ranks=mergeBestRows(rows,{resolveNames:true}).map(({playerName,score,achievedAt,initials,completed})=>({playerName,score,achievedAt,...(initials?{initials}:{}),...(completed?{completed:true}:{})}));
  // Legacy shared-device score did not have an owner. Keep it visible without
  // pretending it belonged to the currently selected character.
  const legacy=scoreNumber(safeGet('wildbound-felix-arcade-'+gameId+'-high-score-v1'));

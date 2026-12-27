@@ -25,7 +25,7 @@ test('A held repeats light combo, action is alias; X neutral sweep and moving do
 function play(g,maxFrames=60*1500,stopAtMap=false){
  let frame=0,bossSeen=false,bossNames=new Set(),damaged=false,stageSeen=new Set(),gates=0,previousGate=false,prevHP=100,rageSeen=false,finalPhaseSeen=false,hitstopSeen=false;
  for(;frame<maxFrames&&['playing','map'].includes(g.getState().mode);frame++){
-  if(g.getState().mode==='map'){if(stopAtMap)break;assert(g.confirmMap());continue;}const {state,player:p,enemies,drops,hitStop}=g.snapshot();stageSeen.add(state.stage);bossSeen ||= state.bossMaxHp>0;if(state.bossMaxHp>0)bossNames.add(state.bossName);rageSeen ||= state.bossMaxHp>0&&state.bossHp>0&&state.bossHp<state.bossMaxHp*.46;finalPhaseSeen ||= state.bossPhase===3;damaged ||= p.hp<prevHP;prevHP=p.hp;hitstopSeen ||= hitStop>0;if(state.gateOpen&&!previousGate)gates++;previousGate=state.gateOpen;
+  if(g.getState().mode==='map'){if(stopAtMap)break;if(g.getState().mapTraveling)g.update(1/60,{});else assert(g.confirmMap());continue;}const {state,player:p,enemies,drops,hitStop}=g.snapshot();stageSeen.add(state.stage);bossSeen ||= state.bossMaxHp>0;if(state.bossMaxHp>0)bossNames.add(state.bossName);rageSeen ||= state.bossMaxHp>0&&state.bossHp>0&&state.bossHp<state.bossMaxHp*.46;finalPhaseSeen ||= state.bossPhase===3;damaged ||= p.hp<prevHP;prevHP=p.hp;hitstopSeen ||= hitStop>0;if(state.gateOpen&&!previousGate)gates++;previousGate=state.gateOpen;
   let x=0,y=0,fire=false,secondary=false;
   const cand=enemies.sort((a,b)=>Math.hypot(a.x-p.x,(a.y-p.y)*1.5)-Math.hypot(b.x-p.x,(b.y-p.y)*1.5))[0],heal=drops.find(d=>d.kind==='heal');
   if(state.gateOpen){x=1;if(heal&&p.hp<90&&Math.abs(p.x-heal.x)<70)y=Math.sign(heal.y-p.y);}
@@ -52,8 +52,8 @@ test('idle player eventually loses, high score retained across restart',()=>{
 test('locked gates cannot be skipped; draw safe with no canvas',()=>{
  const g=createIronwoodSiegeGame();g.start();tick(g,180,{x:1});assert.equal(g.getState().stage,1);assert.equal(g.getState().gateOpen,false);assert.equal(g.draw(),false);
 });
-test('seeded inputs are deterministic; all 13 native enemy ids are represented',()=>{
- const ids=new Set(IRONWOOD_STAGES.flatMap(s=>s.waves.flat()));assert.equal(ids.size,13);
+test('seeded inputs are deterministic; all 14 native enemy ids are represented',()=>{
+ const ids=new Set(IRONWOOD_STAGES.flatMap(s=>s.waves.flat()));assert.equal(ids.size,14);
  const a=createIronwoodSiegeGame({seed:7}),b=createIronwoodSiegeGame({seed:7});a.start();b.start();for(let i=0;i<700;i++){const v={x:i%90<45?1:-1,y:i%120<60?-.4:.4,fire:i%3!==0,secondary:i%31===0};a.update(1/60,v);b.update(1/60,v);}assert.deepEqual(a.snapshot(),b.snapshot());
 });
 test('breakable stage cache rewards stamina; serialized in-flight combat resumes exactly',()=>{
@@ -71,13 +71,13 @@ test('25 bespoke stages, 5 chapters and boss nodes, meaningful star goals and un
  assert.equal(IRONWOOD_STAGES.length,25);assert.equal(new Set(IRONWOOD_STAGES.map(s=>s.id)).size,25);
  for(let i=0;i<25;i++){const d=IRONWOOD_STAGES[i];assert.equal(!!d.boss,(i+1)%5===0);assert(d.story&&d.timeGoal>0&&d.damageGoal>0);assert.equal(d.chapter,Math.floor(i/5));}
  assert(IRONWOOD_STAGES.slice(0,5).every(s=>s.biome===0));
- const g=createIronwoodSiegeGame({seed:42});g.start();assert(!g.returnToMap());play(g,60*120,true);assert.equal(g.getState().mode,'map');let st=g.getState();assert.deepEqual(st.completedStages,['bramble-road']);assert.equal(st.mapUnlocked,1);assert.equal(st.mapSelected,1);assert(st.stars['bramble-road']>=1);assert(!g.chooseMap(2));assert(!g.mapAt(191,99));
+ const g=createIronwoodSiegeGame({seed:42});g.start();assert(!g.returnToMap());play(g,60*120,true);assert.equal(g.getState().mode,'map');let st=g.getState();assert.deepEqual(st.completedStages,['bramble-road']);assert.equal(st.mapUnlocked,1);assert.equal(st.mapSelected,1);assert(st.stars['bramble-road']>=1);assert(!g.chooseMap(2));assert(!g.mapAt(191,99));assert(st.mapTraveling);assert(!g.confirmMap());while(g.getState().mapTraveling)g.update(1/60,{});
  g.update(1/60,{x:-1});assert.equal(g.getState().mapSelected,0);g.update(1/60,{});g.update(1/60,{x:1});assert.equal(g.getState().mapSelected,1);
  const save=g.exportSave(),h=createIronwoodSiegeGame();assert(h.importSave(save));assert.deepEqual(h.getState(),g.getState());assert(h.chooseMap(0));
 });
 test('replay may improve best stars but cannot farm campaign score, kills, health, mana, time or high score',()=>{
  const g=createIronwoodSiegeGame({seed:42});g.start();play(g,60*120,true);const low=g.exportSave();low.ratings['bramble-road']=1;
- assert(g.importSave(low));const before=g.getState(),p=g.snapshot().player;assert(g.chooseMap(0));assert(g.confirmMap());assert(g.getState().replaying);
+ assert(g.importSave(low));while(g.getState().mapTraveling)g.update(1/60,{});const before=g.getState(),p=g.snapshot().player;assert(g.chooseMap(0));assert(g.confirmMap());assert(g.getState().replaying);
  const inFlight=g.exportSave(),resumed=createIronwoodSiegeGame();assert(resumed.importSave(inFlight));assert(resumed.getState().replaying);play(resumed,60*120,true);
  const after=resumed.getState(),q=resumed.snapshot().player;assert.equal(after.mode,'map');assert.equal(after.score,before.score);assert.equal(after.kills,before.kills);assert.equal(after.highScore,before.highScore);assert.equal(after.time,before.time);assert.equal(q.hp,p.hp);assert.equal(q.mana,p.mana);assert.equal(q.stamina,p.stamina);assert.deepEqual(after.completedStages,before.completedStages);assert.equal(after.mapUnlocked,1);assert(after.stars['bramble-road']>1,'replay improves poor initial rating');
  assert(resumed.chooseMap(1));assert(resumed.confirmMap());assert.equal(resumed.getState().stage,2);assert(!resumed.getState().replaying);

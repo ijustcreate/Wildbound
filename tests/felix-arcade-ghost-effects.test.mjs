@@ -22,8 +22,8 @@ test('real ward then catch, fruit, last pellet and delayed death all emit single
  const last=fixture().s,spot=idx(1,1);last.p=actor(spot,0);last.queued=0;last.ghosts[0]={...last.ghosts[0],...actor(spot,0),mode:'chase'};last.lives=1;
  assert(g.importSave(last));step(g,1,0);assert.equal(g.getState().mode,'playing');assert.equal(g.inspect().transition,'death');assert.equal(g.getState().lives,0);assert.equal(g.exportSave(),null);step(g,20,0);assert.equal(g.getState().mode,'playing');step(g,40,0);assert.equal(g.getState().mode,'lost');assert.equal(sounds.filter(i=>i==='maze-caught').length,1);
 });
-test('original buffers finite, distinct, under .4s; per-owner pause, dedupe and mute preserve existing bus',()=>{
+test('original buffers finite, distinct, at most .4s; per-owner pause, dedupe and mute preserve existing bus',()=>{
  let active=0;const ctx={sampleRate:8000,currentTime:0,state:'running',createBuffer(_,n){const a=new Float32Array(n);return {getChannelData:()=>a}},createBufferSource(){return {connect(){},disconnect(){},start(){active++},stop(){active--}}},createGain(){return {gain:{value:0},connect(){},disconnect(){}}}};
- const arrays=GHOST_SOUND_IDS.map(id=>ghostSoundBuffer(ctx,id).getChannelData());assert(arrays.every(a=>a.length<3200&&a.every(Number.isFinite)&&a.some(v=>v!==0)));assert.equal(new Set(arrays.map(a=>a.slice(0,64).join())).size,9);
+ const arrays=GHOST_SOUND_IDS.map(id=>ghostSoundBuffer(ctx,id).getChannelData());assert(arrays.every(a=>a.length<=3200&&a.every(Number.isFinite)&&a.some(v=>v!==0)));assert.equal(new Set(arrays.map(a=>a.slice(0,64).join())).size,GHOST_SOUND_IDS.length);
  const audio={ctx,enabled:true,pageActive:true,settings:{master:1,sfx:1},buses:{sfx:{}}};bindArcadeEffectsMixer(audio);const a=createGhostEffects(),b=createGhostEffects();assert(a('maze-dot-a'));assert(!a('maze-dot-a'));assert(b('maze-dot-a'));assert.equal(active,2);a('maze-stop');assert.equal(active,1);audio.settings.sfx=0;assert(!b('maze-ward'));b('maze-stop');assert.equal(active,0);
 });

@@ -100,3 +100,9 @@ export function mapCabinetPlayInput(config,input){
  const jump=!!(input.action||input.fire),bubble=!!input.secondary;
  return {...input,action:bubble,fire:bubble,secondary:jump};
 }
+
+export function paintCabinetStick(el,vector){
+  const x=Math.max(0,Math.min(4,Math.round((vector?.x||0)*2)+2)),y=Math.max(0,Math.min(4,Math.round((vector?.y||0)*2)+2));
+  const pose=x+','+y;if(el.dataset.stickPose===pose)return;el.dataset.stickPose=pose;
+  el.style.setProperty('--stick-px',x);el.style.setProperty('--stick-py',y);
+}

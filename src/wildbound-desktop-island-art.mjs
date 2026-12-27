@@ -111,17 +111,17 @@ function drawNothingMeadow(ctx,time){
  }
 }
 
-function paintFractures(ctx,shape,center,outward,seed){
+function paintFractures(ctx,shape,center,outward,seed,{scale=1,minimumY=-Infinity}={}){
  for(const [i,[x,y]] of shape.entries()){
   const [nextX,nextY]=shape[(i+1)%shape.length],dx=nextX-x,dy=nextY-y,length=Math.hypot(dx,dy);
-  const units=Math.ceil(length/10);
+  const units=Math.ceil(length/(10*scale));
   for(let n=0;n<units;n++){
    const fraction=(n+.28+variation(n,i+seed)*.52)/units;
-   const px=x+dx*fraction,py=y+dy*fraction;
+   const px=x+dx*fraction,py=y+dy*fraction; if(py<minimumY)continue;
    const offsetX=px-center.x,offsetY=py-center.y,normal=Math.hypot(offsetX,offsetY)||1;
    const side=outward?1:-1;
-   const cast=3+variation(n+6,i+seed)*3,wardX=offsetX/normal*side,wardY=offsetY/normal*side;
-   const w=6+Math.round(variation(n+8,i)*7),h=3+Math.round(variation(i,n+83)*3);
+   const cast=(3+variation(n+6,i+seed)*3)*scale,wardX=offsetX/normal*side,wardY=offsetY/normal*side;
+   const w=(6+Math.round(variation(n+8,i)*7))*scale,h=(3+Math.round(variation(i,n+83)*3))*scale;
    const sx=Math.round(px+wardX*cast),sy=Math.round(py+wardY*cast);
    const light=wardX*-.5+wardY*-.65>.07;
    pixels(ctx,[[sx-w*.57,sy+2],[sx-w*.44,sy-h],[sx-w*.06,sy-h-1],[sx+w*.28,sy-h],
@@ -170,6 +170,24 @@ function paintIsletRim(ctx){
   ctx.clip();
   ctx.translate(NOTHING_EMPRESS.x,NOTHING_EMPRESS.y);
   paintPearlLanding(ctx);
+  ctx.restore();
+  // The same small rock facets as the outer Nothing bank, scaled to the
+  // castaway island. Keep every new chip within its exact native cutout:
+  // this is surface material, not extra walkable ground.
+  ctx.save();
+  path(ctx,NOTHING_HOLE_ISLET_WORLD);
+  ctx.clip();
+  for(const [i,[x,y]] of NOTHING_HOLE_ISLET_WORLD.entries()){
+    const [nx,ny]=NOTHING_HOLE_ISLET_WORLD[(i+1)%NOTHING_HOLE_ISLET_WORLD.length];
+    const count=Math.ceil(Math.hypot(nx-x,ny-y)/4);
+    for(let n=0;n<count;n++){
+      const t=(n+.5)/count,px=x+(nx-x)*t,py=y+(ny-y)*t;
+      if(py<NOTHING_EMPRESS.y+1)continue;
+      const ux=NOTHING_EMPRESS.x-px,uy=NOTHING_EMPRESS.y-py,len=Math.hypot(ux,uy)||1;
+      fill(ctx,px+ux/len-2,py+uy/len-1,3+n%3,2+(n+i)%2,outline[(i+n)%2]);
+    }
+  }
+  paintFractures(ctx,NOTHING_HOLE_ISLET_WORLD,NOTHING_EMPRESS,false,607,{scale:.78,minimumY:NOTHING_EMPRESS.y-4});
   ctx.restore();
 }
 
@@ -329,6 +347,7 @@ export function drawNothingIsland(ctx, bounds, time, renderer) {
   ctx.restore();
 }
 
+import {paintPearlRecall} from './nothing-pearl-recall.mjs';
 let belowSprite;
 export function drawBelowNothingPlayers(ctx, game, renderer) {
   for (const player of game.players) {
@@ -344,6 +363,7 @@ export function drawBelowNothingPlayers(ctx, game, renderer) {
     const pose = { ...player, id: 'below-' + player.id, x: 40, y: 59, faceX: state.faceX, faceY: state.faceY,
       moving: state.moving, step: state.step, moveSpeed: state.moving ? 84 : 0, movementGait: state.moving ? 'walk' : 'idle',
       animationAction: fall < 1 ? 'jump_fall' : state.moving ? 'walk' : 'idle' };
+    if(state.pearlReturn)paintPearlRecall(pen,pose.x,pose.y,PLAYER_RENDER_SIZE,state.pearlReturn.age);
     renderer.animator.draw(pen, pose, game.time, PLAYER_RENDER_SIZE);
     const left = Math.round(state.x) - 40, top = Math.round(state.y) - 59;
     ctx.save();

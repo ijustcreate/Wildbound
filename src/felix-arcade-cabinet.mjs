@@ -4,9 +4,10 @@ import {initialArcadeProfile,showArcadeProfileEditor} from './felix-arcade-profi
 import {readArcadeSave,writeArcadeSave,readArcadeBest,recordArcadeScore,displayArcadeSlot,beginArcadeRecordRun,restoreArcadeRecordRun,arcadeRecordRun,recordArcadeCompletedRun} from './felix-arcade-persistence.mjs';
 import {closeFelixArcadeLeaderboard,isFelixArcadeLeaderboardOpen,felixLeaderboardOwnsPad,felixLeaderboardPartnerCanMove,felixLeaderboardWorldCanSleep,tickFelixArcadeLeaderboard} from './felix-arcade-leaderboard.mjs';
 import {createSurvivorGame} from './felix-arcade-survivor.mjs';
-import {playMidnightEffect,stopMidnightEffects,playFrogEffect,updateFrogAmbience,stopFrogEffects,playDuelEffect,stopDuelEffects,playStarEffect,stopStarEffects,createGhostEffects,playBurrowEffect,stopBurrowEffects} from './felix-arcade-audio.mjs';
+import {playMidnightEffect,stopMidnightEffects,playFrogEffect,updateFrogAmbience,stopFrogEffects,playDuelEffect,stopDuelEffects,playStarEffect,stopStarEffects,createGhostEffects,playBurrowEffect,stopBurrowEffects,createSkyEffects} from './felix-arcade-audio.mjs';
 import {makeHuntUpgradeHitTarget,setHuntUpgradeSelection} from './felix-arcade-survivor-upgrade-ui.mjs';
 import {createStarRunnerGame} from './felix-arcade-star-runner.mjs';
+import {createSkySquadronGame} from './felix-arcade-sky-squadron.mjs';
 import {createCrystalStackGame} from './felix-arcade-crystal-stack.mjs';
 import {createIronwoodSiegeGame} from './felix-arcade-ironwood-siege.mjs';
 import {createUnderholdGame} from './felix-arcade-underhold.mjs';
@@ -25,7 +26,7 @@ import {stationaryChess} from './chess-suspension.mjs';
 import {
   FELIX_ARCADE_DIALOG,FELIX_ARCADE_MOVE_KEYS,
   cabinetKeyVector,cabinetPadVector,cabinetMenuDirection,cabinetStrongestVector,
-  cabinetJoystickVector,cabinetOwnerPane,cabinetLayout,
+  cabinetJoystickVector,cabinetOwnerPane,cabinetLayout,paintCabinetStick,
 } from './felix-arcade-cabinet-input.mjs';
 
 const GAMES=Object.freeze({
@@ -39,7 +40,8 @@ const GAMES=Object.freeze({
   'frog-crossing':{title:'Frog Crossing',serial:'020',factory:createFrogCrossingGame,move:'4-WAY HOP',action:'TONGUE',titleResume:true},
   'wilds-duel':{title:'Wilds Duel',serial:'021',factory:createWildsDuelGame,move:'MOVE / GUARD',action:'LIGHT KICK',secondary:'LIGHT PUNCH',versus:true,duel:true},
   'wildbound-rally':{title:'Wildbound Rally',serial:'022',factory:createWildboundRallyGame,move:'STEER',action:'GAS',fire:true,secondary:'BRAKE/REV',secondaryHelp:'Hold X to brake, then reverse',secondaryHeld:true,titleSelect:true},
-  'ghost-maze':{title:'Ghost Maze',serial:'024',factory:createGhostMazeGame,move:'4-WAY MOVE'},
+  'ghost-maze':{title:'Ghost Maze',serial:'024',factory:createGhostMazeGame,move:'4-WAY MOVE',secondary:'HEDGES',secondaryHelp:'X toggles low or taller hedges'},
+  'sky-squadron':{title:'Sky Squadron',serial:'025',factory:createSkySquadronGame,move:'8-WAY FLIGHT',action:'FIRE',fire:true,secondary:'ROLL',secondaryHelp:'X barrel roll',titleResume:true},
   'prize-claw':{title:'Prize Claw',serial:'023',factory:createClawGame,move:'AIM CLAW',action:'DROP',secondary:'CLAIM / AIM',secondaryHelp:'X precision aim / claim reserved prize',canvasPointer:true,single:true},
 });
 
@@ -144,7 +146,7 @@ function place(state,renderer){
   d.style.setProperty('--cab-height',layout.height+'px');
   d.style.left=Math.round(layout.left)+'px';d.style.top=Math.round(layout.top)+'px';
 }
-function updateJoystick(state,vector){
+function updateJoystick(state,vector){paintCabinetStick(state.joystick,vector);
   const x=Math.round(vector.x*100),y=Math.round(vector.y*100);
   if(state.visualX===x&&state.visualY===y)return;
   state.visualX=x;state.visualY=y;
@@ -198,7 +200,7 @@ function confirm(state){
       }else if(state.config.titleResume){
         if(state.profileEditing){state.profileEditor?.activate();return;}
         if(state.choiceButtons[state.selection]?.disabled)return;
-        const newFirst=state.config.classProfile||['bubble-burrow','midnight-hunt'].includes(state.gameId),replacing=state.profileNewConfirm,continueIndex=newFirst?1:0,newIndex=newFirst?0:1;
+        const newFirst=state.config.classProfile||['bubble-burrow','midnight-hunt','underhold','sky-squadron'].includes(state.gameId),replacing=state.profileNewConfirm,continueIndex=newFirst?1:0,newIndex=newFirst?0:1;
         if(state.profileNewConfirm){if(state.selection===0){state.profileNewConfirm=false;state.lastMenuKey='';state.sync(true);return;}state.profileNewConfirm=false;}
         else if(state.selection===state.profileChangeIndex){state.profileEditing=true;state.lastMenuKey='';state.sync(true);return;}
         else if(state.config.localProfiles&&state.profileSlot!=='legacy'&&state.pendingSoloSave&&state.selection===newIndex){state.profileNewConfirm=true;state.lastMenuKey='';state.sync(true);return;}
@@ -327,7 +329,7 @@ function makeMenu(state,model){
       }
       if(state.config.localProfiles&&((!state.config.classProfile&&state.gameId!=='midnight-hunt')||state.profileNewConfirm)){const profile=element('div','cab-profile-tag',state.profileNewConfirm?'Replace saved '+displayArcadeSlot(state.profileSlot)+' adventure?':'SAVE: '+displayArcadeSlot(state.profileSlot));menu.append(profile);}
       const choices=element('div','cab-start-choices');
-      const labels=state.profileNewConfirm?['Cancel','Replace']:state.config.classProfile||state.gameId==='midnight-hunt'?['New Game','Continue']:state.pendingSoloSave?state.gameId==='bubble-burrow'?['New Game','Continue']:['Continue','New Game']:['New Game'];
+      const labels=state.profileNewConfirm?['Cancel','Replace']:state.config.classProfile||state.gameId==='midnight-hunt'?['New Game','Continue']:state.pendingSoloSave?['bubble-burrow','underhold','sky-squadron'].includes(state.gameId)?['New Game','Continue']:['Continue','New Game']:['New Game'];
       // Crystal Stack opens on New Game even when a free Continue exists.
       if(state.gameId==='crystal-stack'&&!state.profileNewConfirm)state.selection=labels.indexOf('New Game');
       for(const [i,label] of labels.entries()){
@@ -582,9 +584,9 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
     duelContinue=button('cab-duel-option','CONTINUE','Continue saved solo match without spending gold',()=>continueDuel(state));duelContinue.hidden=true;
     const titleTools=element('div','cab-duel-title-tools');titleTools.append(duelTouchToggle,duelPickToggle,stageToggle,duelContinue);center.append(titleTools);
     duelTouchDeck=element('div','cab-duel-touch2');const p2Stick=element('div','cab-duel-stick','P2 ↔');p2Stick.setAttribute('role','group');p2Stick.setAttribute('aria-label','Player two movement');let id=null;
-    const move=e=>{if(id!==e.pointerId)return;e.preventDefault();state.duelTouch.vector=cabinetJoystickVector(e.clientX,e.clientY,p2Stick.getBoundingClientRect());};
+    const move=e=>{if(id!==e.pointerId)return;e.preventDefault();state.duelTouch.vector=cabinetJoystickVector(e.clientX,e.clientY,p2Stick.getBoundingClientRect());paintCabinetStick(p2Stick,state.duelTouch.vector);};
     p2Stick.addEventListener('pointerdown',e=>{if(id!=null)return;id=e.pointerId;try{p2Stick.setPointerCapture(id);}catch{}move(e);});p2Stick.addEventListener('pointermove',move);
-    for(const type of ['pointerup','pointercancel','lostpointercapture'])p2Stick.addEventListener(type,e=>{if(e.pointerId===id){id=null;state.duelTouch.vector={x:0,y:0};}});
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])p2Stick.addEventListener(type,e=>{if(e.pointerId===id){id=null;state.duelTouch.vector={x:0,y:0};paintCabinetStick(p2Stick,state.duelTouch.vector);}});
     duelTouchDeck.append(p2Stick,makeAttacks(1));deck.append(duelTouchDeck);
   }
 
@@ -625,6 +627,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   state.sync=(force=false)=>{
     if(state.closed||!state.engine)return;
     const model=state.engine.getState();if(!model)return;
+    if(gameId==='ghost-maze'&&state.lastAccessibleLives!==model.lives){state.lastAccessibleLives=model.lives;canvas.setAttribute('aria-label',config.title+' screen. '+model.lives+' lives remaining. Arrows or joystick move; X toggles hedge height.');}
     dialog.dataset.phase=model.mode;if(model.heroClass){dialog.dataset.heroClass=model.heroClass;dialog.dataset.heroChoosing=String(!!model.heroChoosing);}
     if(gameId==='wildbound-rally'){dialog.dataset.rallyStage=model.titleStage||'';dialog.dataset.countdown=String(Math.ceil((model.countdown||0)*10)/10);dialog.dataset.speed=String(Math.floor(model.speed||0));
         const pad=ownerDevice.startsWith('pad:');hint.textContent=model.mode==='title'&&model.titleStage==='intro'?'A / Z / TAP START NEW RACE':model.mode==='title'&&model.titleStage==='format'?'LEFT / RIGHT FORMAT / A CONTINUE':model.mode==='title'?(pad?'STICK/D-PAD CAR · X COURSE · A RACE':'ARROWS CAR · X COURSE · Z RACE'):['won','lost'].includes(model.mode)?('A '+(model.resultAction||'RACE AGAIN')+' · X GARAGE'):(pad?'STICK STEER · A GAS · X BRAKE/REVERSE':'ARROWS STEER · Z GAS · X BRAKE/REVERSE');
@@ -658,7 +661,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   dialog.addEventListener('close',()=>{state.finish('native-close');dialog.remove();},{once:true});
   try{
     const gameSeed=seed??Math.floor(Math.random()*0x7fffffff);
-    state.engine=config.factory({canvas,seed:gameSeed,highScore:state.best,...(config.single?{game,hero}:{}),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect,onAmbience:updateFrogAmbience}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:{}),onStateChange:()=>state.sync()});
+    state.engine=config.factory({canvas,seed:gameSeed,highScore:state.best,...(config.single?{game,hero}:{}),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect,onAmbience:updateFrogAmbience}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='sky-squadron'?{onSound:createSkyEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:{}),onStateChange:()=>state.sync()});
     const saved=readArcadeSave(gameId,hero,state.profileSlot??'legacy');
     if(gameId==='frog-crossing'){
       const quick=consumeFrogReentry(hero,saved);

@@ -27,7 +27,7 @@ async function held(p,loc,ms=450){const r=await loc.boundingBox();assert.ok(r);a
  // Named real local scores from the existing profile, not a production save.
  await p.evaluate(async()=>{const {recordArcadeScore}=await import('/src/felix-arcade-persistence.mjs');recordArcadeScore('star-runner',wildboundPolishTest.game.players[0],1290)});
  const boardPlace=await p.evaluate(async()=>{const {FELIX_ARCADE_LEADERBOARD:b}=await import('/src/felix-arcade-layout.mjs');return [b.x,b.y+19]});await place(...boardPlace);const board=await open('leaderboard');
- check('all 13 score cards',await board.locator('.slate-game').count()===13);
+ check('all 14 score cards',await board.locator('.slate-game').count()===14);
  const star=board.locator('[data-game-id="star-runner"]');check('record visible on real chalkboard',(await star.textContent()).includes('1,290'));
  await p.screenshot({path:dir+'/'+viewport.width+'-chalkboard.png'});await star.click();check('rank detail shows same hero',(await board.textContent()).includes('Arcade Polish QA'));await board.locator('.slate-close').click();await board.waitFor({state:'detached'});
  await place(260,150);const before=await p.evaluate(()=>wildboundPolishTest.game.players[0].y);await p.keyboard.down('ArrowDown');await p.waitForTimeout(300);await p.keyboard.up('ArrowDown');const after=await p.evaluate(()=>wildboundPolishTest.game.players[0].y);

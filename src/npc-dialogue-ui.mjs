@@ -1,3 +1,4 @@
+import {drawCemeteryResident} from './cemetery-resident-art.mjs';
 import {mountUniversalDialogue} from './universal-dialogue.mjs';
 import {npcDialogueView, npcDialogueAction} from './npc-quests.mjs';
 import {dialogueTurn} from './dialogue-mouth.mjs';
@@ -77,8 +78,8 @@ export function npcDialoguePanel(panel, g, p, button) {
   }
   const body = el('div', '', 'npc-dialogue-body');
   const heading = el('div', '', 'npc-dialogue-heading');
-  heading.append(el('h2',inviteTitle||npc?.name||'A friendly face'));
-  const subtitle=party?'For '+p.name:invite?`For ${p.name}`:view?.title||npc?.title;
+  heading.append(el('h2',u.arcadePrizeBooth?'Prize Booth':inviteTitle||npc?.name||'A friendly face'));
+  const subtitle=party?'For '+p.name:invite?`For ${p.name}`:u.arcadePrizeBooth?'':view?.title||npc?.title;
   if(subtitle)heading.append(el('small',subtitle,'npc-dialogue-subtitle'));
   const description=el('p',view?.text||(invite?'This Floo invitation has expired.':
     'Our friend has stepped away. You can close this conversation.'),'npc-dialogue-text');
@@ -155,7 +156,7 @@ export function npcDialoguePanel(panel, g, p, button) {
   body.append(notice);
   const help=(invite||party)?`${controls.select} to choose · ${controls.accept} to confirm · ${controls.close} to decline`:
     `${controls.select}: Choose · ${controls.accept}: ${u.flooHearth?'Travel':u.hogwartsCrystal?'Confirm':'Reply'} · ${controls.close}: Close`;
-  mountUniversalDialogue(panel,{box,portrait:party?null:cast,heading,line:description,body,choices,notice,footer:el('small',help,'npc-dialogue-help'),close,
+  mountUniversalDialogue(panel,{box,portrait:party||u.arcadePrizeBooth?null:cast,heading,line:description,body,choices,notice,footer:el('small',help,'npc-dialogue-help'),close,
     theme:invite||party?'travel':view?.twilightMumble?'twilight':'',rich:!!(view?.quest||view?.essenceAdvice||view?.roomDirectory||view?.crystals||u.flooHearth||(view?.choices?.length||0)>5)});
 
 }
@@ -186,6 +187,13 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
     if(!player&&p.ui.wardrobeLucy&&drawWardrobeLucyPortrait(c,canvas.width,canvas.height))continue;
     if(!player&&p.ui.wardrobeTumnus&&drawWardrobeTumnusPortrait(c,canvas.width,canvas.height))continue;
     if (!source) continue;
+    if(!player&&p.ui.cemeteryResident){
+      const actor={...source,x:0,y:0,moving:false,duet:false,face:1,faceX:1,faceY:0};
+      c.save();c.imageSmoothingEnabled=false;c.translate(canvas.width/2,canvas.height-20);
+      const scale=actor.id==='dog'?5.1:3.35;c.scale(scale,scale);
+      drawCemeteryResident(c,actor,cameraSettings().reducedMotion?0:time,0);
+      c.restore();continue;
+    }
     if(!player&&p.ui.reedwatch){
       c.save();
       c.translate(canvas.width/2,canvas.height-18);

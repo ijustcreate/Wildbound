@@ -1,3 +1,4 @@
+import {tickBullywugCampSocial,cancelBullywugCampSocial,bullywugBedPoint} from './bullywug-camp-social.mjs';
 import {wildNight} from './night-wildlife.mjs';
 import {interruptShoreGoblin} from './shore-goblin-state.mjs';
 import {avoidRivals} from './monster-factions.mjs';
@@ -109,13 +110,20 @@ function wakeMerlock(e){
 }
 export function tickMerlockNightRest(g,e,dt,targets){
  const camp=merlockCampOf(e);
- if(!camp||!wildNight(g)||targets.length){wakeMerlock(e);return false;}
+ if(!camp||targets.length){cancelBullywugCampSocial(g,e);wakeMerlock(e);return false;}
+ const night=wildNight(g);
+ if(e.kind==='bullywug'){
+  if(e.shoreRecovery>0&&!e.shoreAction)e.shoreRecovery=Math.max(0,e.shoreRecovery-dt);
+  if(!night)wakeMerlock(e);
+  if(tickBullywugCampSocial(g,e,camp,dt,{night,dryAt:(x,y)=>wildLandsSurfaceAt(g.trainTest.design,x,y)==='grass'})){delete e.merlockSleeping;delete e.merlockLookout;return true;}
+ }
+ if(!night){wakeMerlock(e);return false;}
  const state=nightWatches(g).get(e.merlockCamp);
  if(!state||state.alert){wakeMerlock(e);return false;}
  if(e.shoreAction)interruptShoreGoblin(e);
  const lookout=state.watcher===e,dx=e.homeX-camp.x,dy=e.homeY-camp.y,d=Math.hypot(dx,dy)||1;
  const radius=lookout?Math.min(75,d+7):30;
- const destX=camp.x+dx/d*radius,destY=camp.y+dy/d*radius;
+ const bed=!lookout&&e.kind==='bullywug'?bullywugBedPoint(camp,e.merlockPost):null;const destX=bed?.x??camp.x+dx/d*radius,destY=bed?.y??camp.y+dy/d*radius;
  const vx=destX-e.x,vy=destY-e.y,dist=Math.hypot(vx,vy);
  e.merlockLookout=lookout;e.merlockSleeping=false;e.moving=false;e.state='idle';
  delete e.returningToWildSpawn;delete e.poseTime;
@@ -128,7 +136,7 @@ export function tickMerlockNightRest(g,e,dt,targets){
   const angle=Math.atan2(dx,dy)+Math.sin((g.time+(e.merlockPost||0))*1.2)*.48;
   e.faceX=Math.sin(angle);e.faceY=Math.cos(angle);e.animationAction='guard';
  }else{
-  e.faceX=-dx/d;e.faceY=-dy/d;e.merlockSleeping=true;e.animationAction='cower';e.poseTime=.6;
+  e.faceX=e.kind==='bullywug'?Math.sign(destX-camp.x)||1:-dx/d;e.faceY=e.kind==='bullywug'?0:-dy/d;e.merlockSleeping=true;e.animationAction='cower';e.poseTime=.6;
  }
  return true;
 }

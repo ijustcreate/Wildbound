@@ -150,6 +150,34 @@ export function drawRallyTree(c,tree,fallen,{terrain,x,y,zoom=1,ys=.76,time=0}={
  }
  const progress=clamp((time-fallen.at)/.50,0,1),t=Math.sin(progress*Math.PI/2),lift=(1-t)*31*k;
  const endX=x+fallen.dx*35*k*t,endY=y+fallen.dy*35*k*t*ys-lift;
+ if(terrain==='desert'){
+  // The collision record stores the original stable landscape ID. Desert
+  // objects are always cacti, so old saved falls also receive this art.
+  const dark='#354f3f',shade='#4a6e4e',mid='#708a54',light='#a6ad68',tip='#c1bd7c';
+  const dx=fallen.dx,dy=fallen.dy;
+  const bx=x+dx*5*k*t,by=y+dy*5*k*t*ys-4*k;
+  const tx=dx*(35*k*t),ty=dy*(35*k*t)*ys-lift;
+  const sideX=-dy,sideY=dx*ys;
+  const row=(along,side)=>({x:bx+tx*along+sideX*side*k*t,y:by+ty*along+sideY*side*k*t});
+  const stem=(a,b,w)=>{line(c,a.x,a.y,b.x,b.y,dark,w*k);line(c,a.x,a.y,b.x,b.y,shade,(w-2)*k);line(c,a.x-1,a.y-1,b.x-1,b.y-1,mid,(w-4)*k);};
+  flat(c,x,y+1,8*k,3*k,p.shadow);
+  rect(c,x-4*k,y-7*k,8*k,6*k,dark);rect(c,x-3*k,y-7*k,6*k,3*k,light);
+  rect(c,x-1*k,y-7*k,2*k,2*k,tip);
+  flat(c,endX,endY+3*k,9*k,3*k,p.shadow);
+  stem(row(0,0),row(1,0),9);
+  for(const [along,side,reach] of [[.40,-1,10],[.68,1,8]]){
+   const a=row(along,0),b=row(along,side*reach),e=row(along+.32,side*reach);
+   // Early fall lifts arm branches with the body; later it lies flat.
+   b.x+=side*9*k*(1-t);e.x+=side*9*k*(1-t);e.y-=8*k*(1-t);
+   stem(a,b,7);stem(b,e,7);rect(c,e.x-2*k,e.y-2*k,3*k,2*k,light);
+  }
+  const nose=row(1,0);rect(c,nose.x-2*k,nose.y-2*k,4*k,2*k,light);
+  line(c,bx-1,by-1,nose.x-1,nose.y-1,light,1);
+  for(const [u,v] of [[.13,4],[.3,-5],[.7,5]]){
+   const a=row(u,v);rect(c,a.x,a.y,Math.max(1,2*k),Math.max(1,k),tip);
+  }
+  return;
+ }
  flat(c,x,y+1,7*k,2*k,p.shadow);
  // Broken stump with pale exposed wood and the connected falling trunk.
  line(c,x,y,x,endY>y-5?y-5:y-6*k,p.dark,8*k);rect(c,x-4*k,y-7*k,8*k,6*k,p.wood);rect(c,x-3*k,y-7*k,6*k,2*k,p.light);

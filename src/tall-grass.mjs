@@ -5,20 +5,9 @@ import {nearbyScenery} from './performance.mjs';
 import {spawnParticleEffect} from './particles.mjs';
 import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
 import {paintWheatPatch,isTallCrop} from './wheat-grass.mjs';
-export function grassRootBurned(p,x,y){return (p.grassBurnMarks||[]).some(m=>Math.hypot(x-m.x,y-m.y)<m.radius);}
-export function drawGrassBurnMarks(c,p){
- for(const m of p.grassBurnMarks||[]){
-  const count=Math.max(12,Math.round(m.radius*m.radius*.09));
-  // Broken soot clusters and occasional burnt stubble; no artificial circular border.
-  for(let i=0;i<count;i++){
-   const angle=forestHash(i,m.x+m.y)*Math.PI*2,r=Math.sqrt(forestHash(m.y,i))*m.radius;
-   const x=Math.round(m.x+Math.cos(angle)*r),y=Math.round(m.y+Math.sin(angle)*r);
-   c.fillStyle=i%5===0?'#82704cbb':i%3?'#393527dc':'#242a21e8';
-   c.fillRect(x,y,2+i%3,1+i%2);
-   if(i%6===0){c.fillStyle='#25271fe8';c.fillRect(x,y-2,1,3);}
-  }
- }
-}
+import {scorchRootContains,drawScorchMark} from './grass-scorch-shape.mjs';
+export function grassRootBurned(p,x,y){return (p.grassBurnMarks||[]).some(m=>scorchRootContains(m,x,y));}
+export function drawGrassBurnMarks(c,p){for(const m of p.grassBurnMarks||[])drawScorchMark(c,m);}
 
 const grassKinds=new Set(['tall_grass','short_grass']);
 const palettes={

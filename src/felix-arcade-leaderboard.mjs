@@ -104,7 +104,7 @@ function showRankings(state,gameId){
  state.heading.textContent=game.title;state.emblem.replaceChildren(machineThumb(gameId));state.subheading.textContent='Local standings - This device only';
  state.body.classList.add('slate-detail');
  const ranks=readArcadeRankings(gameId);
- state.subheading.textContent=ranks.length?(ranks.length+' retained '+(ranks.length===1?'record':'records')+' | This device only'):'No local records yet';
+ state.subheading.textContent=ranks.length?(ranks.length+' '+(ranks.length===1?'best score':'best scores')+' | This device only'):'No local records yet';
  if(!ranks.length){
   const empty=element('div','slate-empty');
   empty.append(element('strong','','The slate is clear.'),element('span','','Play this machine to put your name on the board.'));

@@ -57,5 +57,6 @@ export function inventoryToolbar(game,p,pad){
     options[0]=option('use',nothingUse.label,keyboard?'Enter':pad[0],nothingUse.action,nothingUse.reason);
     if(gear)options[1]=option('unequip','Unequip',keyboard?'2':pad[3],'unequip');
   }
+  if(pack&&!u.shop&&p.nothingDesktop&&!p.inventory?.some(item=>item?.type===EMPRESS_PEARL))options.push(option('nothing-shore','Return to shore','','nothing-shore'));
   return {item,def,gear,options};
 }

@@ -53,17 +53,22 @@ function hand(c,x,y,p,far=false){
  box(c,x-1,y-1,2,1,far?p.mid:p.light);
 }
 // Eight keyed contacts keep the native feet and gait timing.
+export const IRONWOOD_GAIT_STRIDE=5;
+// Each planted foot travels backwards by the same distance that the hero
+// advances per keyframe. The opposite foot lifts and swings forward.
 const gait=[
- [[-5,-1],[5,-5],0], [[-3,-1],[7,-3],1], [[1,-1],[-2,-1],0], [[5,-1],[-6,-4],1],
- [[4,-5],[-5,-1],0], [[7,-3],[-3,-1],1], [[-2,-1],[1,-1],0], [[-6,-4],[5,-1],1]
+ [[7,-1],[-8,-3],0], [[2,-1],[-5,-5],1], [[-3,-1],[1,-6],0], [[-8,-1],[6,-3],1],
+ [[-8,-3],[7,-1],0], [[-5,-5],[2,-1],1], [[1,-6],[-3,-1],0], [[6,-3],[-8,-1],1]
 ];
+function gaitFeet(phase){const whole=Math.floor(phase),i=((whole%8)+8)%8,q=phase-whole,a=gait[i],b=gait[(i+1)%8],point=j=>a[j].map((v,k)=>Math.round(v+(b[j][k]-v)*q));return [point(0),point(1),a[2]];}
+export function ironwoodReadySwordOffset(step=0){const sway=Math.round(Math.sin(step*Math.PI/4)*2);return [11+sway,-15+Math.abs(sway)%2];}
 export function ironwoodHeroPose(actor={}){
  const hero=ironwoodHero(actor.heroClass),a=actor.attack;
  const hurt=actor.hurt>0,rolling=a?.kind==='dodge',jumping=actor.airborne===true||Number(actor.jumpHeight)>0,walking=actor.moving&&!a&&!hurt&&!jumping;
  const progress=a?clamp(a.elapsed/a.time,0,1):0;
  const phase=a?Math.min(5,Math.floor(progress*6)):0;
- const step=walking?Math.floor((actor.walkPhase??(actor.anim||0)*10))%8:0;
- const feet=walking?gait[(step+8)%8]:[[-4,-1],[4,-1],0];
+ const walkPhase=walking?(actor.walkPhase??(actor.anim||0)*10):0,step=((Math.floor(walkPhase)%8)+8)%8;
+ const feet=walking?gaitFeet(walkPhase):[[-4,-1],[4,-1],0];
  const body=rolling?[[-2,1,4,5,2,0][phase],[7,4,1,2,6,3][phase]]:jumping?[1,-Math.min(12,Math.max(3,Number(actor.jumpHeight)||6))]:hurt?[-5,5]:a&&hero.id==='barbarian'?[[-2,-1,-1,3,3,0][phase],[0,1,-1,2,1,0][phase]]:[0,walking?feet[2]:Math.floor((actor.anim||0)*1.8)%3===1?1:0];
  return {hero,action:hurt?'hurt':rolling?'dodge':jumping?'jump':a?.kind|| (walking?'walk':'idle'),phase,progress,step,feet,body};
 }
@@ -109,7 +114,7 @@ function bodyArt(c,actor,pose,p){
    nearHand=[baseX+(archer?10:wizard?8:9)+Math.round(swing*.35),-17+baseY];
    farHand=[baseX-3-swing,-18+baseY];elbow=[baseX+2+Math.round(swing*.45),-21+baseY];farElbow=[baseX-4-Math.round(swing*.42),-21+baseY];}
  if(!cast&&archer){nearHand[0]+=3;elbow=[baseX+5,-21+baseY];}
- if(action==='idle'&&h.id==='barbarian'){nearHand=[baseX+10,-17+baseY];elbow=[baseX+4,-20+baseY];}
+ if((action==='idle'||action==='walk')&&h.id==='barbarian'){const sway=action==='walk'?Math.round(Math.sin(pose.step*Math.PI/4)*2):0;nearHand=[baseX+10+sway,-20+baseY];elbow=[baseX+4+Math.round(sway*.5),-19+baseY];}
  if(!cast&&wizard){nearHand[0]+=2;elbow=[baseX+4,-21+baseY];}
  if(roll||action==='jump'){nearHand=[baseX+(roll?[7,10,11,4,8,6][phase]:9),-19+baseY+(roll?[2,-1,-3,-3,1,1][phase]:0)];farHand=[baseX-4,-18+baseY];elbow=[baseX+4,-23+baseY];farElbow=[baseX-6,-22+baseY];}
  if(hurt){nearHand=[baseX-2,-24+baseY];farHand=[baseX-7,-20+baseY];elbow=[baseX+3,-23+baseY];}
@@ -120,7 +125,7 @@ function bodyArt(c,actor,pose,p){
  // weapon-hand keyframes are retained, but the far shoulder, sleeve, grip
  // and weapon now paint BEFORE the torso and head, never across the chest.
  const weaponBehind=!wizard;
- const swordOffsets=cast?(heavy?[[-17,-8],[-11,-20],[14,-19],[26,2],[22,13],[9,15]]:[[-13,-12],[-7,-20],[13,-15],[21,1],[13,14],[6,14]])[phase]:roll?[-12,4]:[9,16];
+ const swordOffsets=cast?(heavy?[[-17,-8],[-11,-20],[14,-19],[26,2],[22,13],[9,15]]:[[-13,-12],[-7,-20],[13,-15],[21,1],[13,14],[6,14]])[phase]:roll?[-12,4]:h.id==='barbarian'&&(action==='idle'||action==='walk')?ironwoodReadySwordOffset(action==='walk'?pose.step:0):[9,16];
  if(weaponBehind){
   arm(c,farShoulder,elbow,nearHand,p,archer,true);
   if(archer)bow(c,nearHand,pull,p,heavy);else sword(c,nearHand,[nearHand[0]+swordOffsets[0],nearHand[1]+swordOffsets[1]],p);

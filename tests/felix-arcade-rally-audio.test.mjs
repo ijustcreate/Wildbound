@@ -64,3 +64,12 @@ test('all race cues and road/tire tuning are original bounded finite signals wit
  const mud=rallyEngineTuning(model(0,100,0,'playing',{surface:'mud',drift:20}));assert(mud.skidFilter<gravel.skidFilter);
  const rv=rallyEngineTuning(model(0,110,0,'playing',{selectedCar:'rv',throttle:1})),coupe=rallyEngineTuning(model(0,110,0,'playing',{selectedCar:'time-machine',throttle:1}));assert(rv.base<coupe.base&&rv.filter<coupe.filter);
 });
+
+test('wet and muddy tire contact cues are different original noise, emitted only entering a moving hazard',()=>{
+ const {a,c}=harness();a.beginRace();a.update(model(0,70,0,'playing',{surface:'road'}));
+ a.update(model(0,70,0,'playing',{surface:'water'}));a.update(model(0,70,0,'playing',{surface:'water'}));assert.equal(a.inspect().events['water-spray'],1);
+ a.update(model(0,70,0,'playing',{surface:'road'}));a.update(model(0,70,0,'playing',{surface:'mud'}));a.update(model(0,70,0,'playing',{surface:'mud'}));assert.equal(a.inspect().events['mud-spray'],1);
+ a.update(model(0,0,0,'playing',{surface:'road'}));a.update(model(0,0,0,'playing',{surface:'water'}));assert.equal(a.inspect().events['water-spray'],1);
+ const wet=rallyCueBuffer(c,'water-spray').data,mud=rallyCueBuffer(c,'mud-spray').data,rough=d=>d.reduce((sum,x,i)=>sum+(i?Math.abs(x-d[i-1]):0),0)/d.length;
+ assert(rough(wet)>rough(mud)*1.4);assert.notEqual(wet.length,mud.length);assert(a.inspect().voices<=6);a.dispose();
+});

@@ -14,6 +14,30 @@ const cycle=angle=>((angle%360)+360)%360;
 const cos=angle=>Math.cos(angle*RAD);
 const sin=angle=>Math.sin(angle*RAD);
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+// The empirical Saemundsson fit is slightly negative immediately at the
+// zenith. Physical refraction is zero there. Astronomy Engine's inverse uses
+// an unbounded fixed-point loop; bent=90 oscillates forever between 90 and
+// 90.000032132 degrees because the latter is outside its valid domain.
+export function apparentSkyAltitude(geometric){
+  const h=clamp(geometric,-90,90);
+  if(!Number.isFinite(h))return NaN;
+  if(h===90||h===-90)return h;
+  return clamp(h+Math.max(0,Refraction('normal',h)),-90,90);
+}
+export function geometricSkyAltitude(apparent){
+  if(!Number.isFinite(apparent))return NaN;
+  const target=clamp(apparent,-90,90);
+  if(target===90||target===-90)return target;
+  // Invert the same monotone physical curve in a fixed 48-step bracket.
+  // Maximum remaining interval ~6.4e-13 degrees, safely below the catalog
+  // and practical optical precision without a convergence/hang condition.
+  let lo=-90,hi=target;
+  for(let i=0;i<48;i++){
+    const mid=(lo+hi)/2;
+    if(apparentSkyAltitude(mid)<target)lo=mid;else hi=mid;
+  }
+  return (lo+hi)/2;
+}
 const zodiac=new Set(['Ari','Tau','Gem','Cnc','Leo','Vir','Lib','Sco','Sgr','Cap','Aqr','Psc']);
 
 const fieldNotes={
@@ -105,7 +129,7 @@ function observedStar({id,name,mag,color,position,motion,epoch},year,rotation,ap
   const x=position[0]+elapsed*motion[0],y=position[1]+elapsed*motion[1],z=position[2]+elapsed*motion[2];
   const horizontal=rotatedHorizontal([x,y,z],rotation);
   if(apparent){
-    horizontal.alt+=Refraction('normal',horizontal.alt);
+    horizontal.alt=apparentSkyAltitude(horizontal.alt);
     const radius=cos(horizontal.alt);
     horizontal.direction={x:sin(horizontal.az)*radius,y:cos(horizontal.az)*radius,z:sin(horizontal.alt)};
   }
@@ -130,7 +154,8 @@ function constellationCenter(stars){
 
 function locateBody([body,color,radius,description],time,observer,toJ2000,apparent){
   const position=Equator(body,time,observer,true,true);
-  const {azimuth:az,altitude:alt}=Horizon(time,observer,position.ra,position.dec,apparent?'normal':null);
+  const {azimuth:az,altitude:geometricAlt}=Horizon(time,observer,position.ra,position.dec,null);
+  const alt=apparent?apparentSkyAltitude(geometricAlt):geometricAlt;
   const {ra,dec}=EquatorFromVector(RotateVector(toJ2000,position.vec));
   const {name:constellation,symbol:constellationId}=Constellation(ra,dec);
   const brightness=Illumination(body,time);
@@ -163,13 +188,16 @@ export function observeSky({date=new Date(),latitude=OBSERVATORY_REFERENCE_SITE.
   const [sun,moon]=bodies;
   const toEquatorial=Rotation_HOR_EQJ(time,observer);
   const regionAt=(az,alt)=>{
-    const line=VectorFromHorizon(new Spherical(alt,az,1),time,apparent?'normal':null);
+    if(!Number.isFinite(az)||!Number.isFinite(alt))return null;
+    const trueAlt=apparent?geometricSkyAltitude(alt):clamp(alt,-90,90);
+    // Explicitly geometric input avoids the vendor's unbounded inverse.
+    const line=VectorFromHorizon(new Spherical(trueAlt,cycle(az),1),time,null);
     const eq=EquatorFromVector(RotateVector(toEquatorial,line));
     return Constellation(eq.ra,eq.dec);
   };
   const horizontalFromICRS=v=>{
     const point=rotatedHorizontal(v,rot);if(!apparent)return point.direction;
-    const alt=point.alt+Refraction('normal',point.alt),radius=cos(alt);
+    const alt=apparentSkyAltitude(point.alt),radius=cos(alt);
     return {x:sin(point.az)*radius,y:cos(point.az)*radius,z:sin(alt)};
   };
   return {regionAt,horizontalFromICRS,date:instant,latitude,longitude,height,stars,starById,constellations,bodies,sun,moon,

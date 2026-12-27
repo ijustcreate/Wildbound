@@ -1,3 +1,4 @@
+import {drawBurrowTitleScene} from './felix-arcade-title-art.mjs';
 /*! @license Portions adapted from IanSmith89/digdug Grid.js, 749f993bc6a882acf317c499e7007ec6c4a296c4.
 MIT License
 Copyright (c) 2026 Ian Smith
@@ -533,19 +534,10 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
  function card(title,subtitle,foot){rect(ctx,30,48,324,120,'#102630ee');rect(ctx,30,48,324,2,'#bb805f');rect(ctx,30,166,324,2,'#5b4857');pxText(ctx,'FELIX’S ARCADE  /  TABLE 04',192,56,'#b7e0cd',10,'center');pxText(ctx,title,192,76,'#ffeeab',21,'center');pxText(ctx,subtitle,192,106,'#eed1a1',11,'center');pxText(ctx,foot,192,140,Math.floor(attract*2)%2?'#b6dfcf':'#f3e2b4',10,'center');}
  function draw(){if(disposed||!ctx)return;ctx.imageSmoothingEnabled=false;
   if(s.mode==='title'){
-   rect(ctx,0,0,W,H,'#17282e');
-   for(let y=0;y<11;y++)for(let x=0;x<24;x++){const c=COLORS[Math.min(3,Math.floor(y/3))];rect(ctx,x*T,FY+y*T,T,T,c[0]);rect(ctx,x*T+(x+y)%8,FY+y*T+(x*3+y*2)%12,2,1,c[1]);}
-   // A compact custom attract screen: carved cross-sections frame the
-   // marquee, with original enlarged Alpine sprites in side bays.
-   for(const [x,y,w,h] of [[8,32,368,28],[8,80,54,96],[322,80,54,96],[8,176,368,21]]){rect(ctx,x,y,w,h,'#242e39');rect(ctx,x,y,w,2,'#a67955');rect(ctx,x,y+h-2,w,2,'#141e28');}
-   rect(ctx,61,45,262,118,'#122c37');rect(ctx,61,45,262,2,'#d29b65');rect(ctx,61,161,262,2,'#654b53');
-   pxText(ctx,'FELIX’S ARCADE / TABLE 04',192,55,'#a7d5c3',10,'center');
-   pxText(ctx,'BURROW',192,69,'#ffdf94',27,'center');pxText(ctx,'BLITZ',192,97,'#f1b579',25,'center');
-   pxText(ctx,'DIG · PUMP · CRUSH',192,130,'#e4cda7',10,'center');
-   pxText(ctx,'PRESS START',192,149,Math.floor(attract*2)%2?'#c3f0d2':'#ffe5a3',10,'center');
+   drawBurrowTitleScene(ctx);
    const h={x:34+Math.sin(attract*2)*2,y:116,dir:3,moving:true};drawActor(h,'hero',1.65);drawActor({x:350,y:116,dir:1,moving:true},'slime',1.5);
    rockDraw(ctx,35,87);rockDraw(ctx,349,87);rect(ctx,43,133,15,2,'#b7dfc3');rect(ctx,56,131,4,6,'#f7d78c');
-   pxText(ctx,'5 STRATA  /  3 LIVES  /  25 FOES',192,182,'#e2c69a',10,'center');return;
+   return;
   }
   scene();hud();
   if(s.mode==='paused')card('PAUSED','Catch your breath, miner.','PRESS START TO RESUME');

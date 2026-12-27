@@ -1,10 +1,12 @@
 import {give} from './items.mjs';
+import {expeditionReality} from './expedition-player-layers.mjs';
+import {STRANGE_MUSHROOM} from './strange-mushroom.mjs';
 export const PLANT_SLASH_HP=Object.freeze({cactus:52,bush:34});
 export function slashableWildPlant(p){return !!p&&!p.realm&&!p.rose&&!p.votive&&p.destructible!==false&&(p.kind==='cactus'||p.kind==='bush'||String(p.kind).startsWith('forest_round_shrub_'));}
 const mushroomAsset=p=>String(p?.forestAsset||p?.kind||'');
-export function mushroomYield(p){
- const k=mushroomAsset(p);if(/^forest_(porcini|fly_agaric)_/.test(k)){const type=k.includes('fly_agaric')?'red_mushroom':'foraged_mushroom',qty=/trio|patch/.test(k)?3:/pair/.test(k)?2:1;return {type,qty};}
- if(k==='cave_mushroom'||k==='echo_fungus')return {type:'cave_fungus',qty:1};
+export function mushroomYield(p,twilight=false){
+ const k=mushroomAsset(p);if(/^forest_(porcini|fly_agaric)_/.test(k)){const type=twilight?STRANGE_MUSHROOM:k.includes('fly_agaric')?'red_mushroom':'foraged_mushroom',qty=/trio|patch/.test(k)?3:/pair/.test(k)?2:1;return {type,qty};}
+ if(k==='cave_mushroom'||k==='echo_fungus')return {type:twilight?STRANGE_MUSHROOM:'cave_fungus',qty:1};
  return null;
 }
 const wild=g=>!!g?.trainTest?.design?.wildLands;
@@ -46,10 +48,10 @@ export function nearestWildMushroom(g,p){
  return best;
 }
 export function pickWildMushroom(g,p){
- if(g?.phase!=='play'||g.paused)return false;const o=nearestWildMushroom(g,p);if(!o)return false;const reward=mushroomYield(o),inv=structuredClone(p.inventory||[]);
+ if(g?.phase!=='play'||g.paused)return false;const o=nearestWildMushroom(g,p);if(!o)return false;const reward=mushroomYield(o,expeditionReality(g,p)),inv=structuredClone(p.inventory||[]);
  if(!give(inv,reward.type,reward.qty)){g.message?.('Backpack full. The mushrooms stay here.');return true;}
  p.inventory.splice(0,p.inventory.length,...inv);o.picked=true;o.depleted=true;if(wild(g))(g.trainTest.pickedWildMushrooms??={})[o.id]=true;
- g.uiRevision=(g.uiRevision||0)+1;g.onSound?.('harvest',p);g.message?.('Mushrooms collected.');g.persist?.();return true;
+ g.uiRevision=(g.uiRevision||0)+1;g.onSound?.('harvest',p);g.message?.(reward.type===STRANGE_MUSHROOM?'Strange mushrooms collected.':'Mushrooms collected.');g.persist?.();return true;
 }
 export function drawWildPlantScars(c,p){
  if(!slashableWildPlant(p)||!p.plantCutDamage)return;
@@ -58,5 +60,5 @@ export function drawWildPlantScars(c,p){
 }
 export function drawMushroomPickPrompt(c,g,p){
  if(!mushroomYield(p)||p.depleted||!(g?.players||[]).some(a=>nearestWildMushroom(g,a)?.id===p.id))return;
- c.save();c.fillStyle='#f3dda5';c.font='bold 8px sans-serif';c.textAlign='center';c.fillText('Pick Mushrooms',Math.round(p.x),Math.round(root(p)-28));c.restore();
+ c.save();c.fillStyle='#f3dda5';c.font='bold 8px sans-serif';c.textAlign='center';c.fillText((g.players||[]).some(a=>expeditionReality(g,a)&&nearestWildMushroom(g,a)?.id===p.id)?'Pick Strange Mushrooms':'Pick Mushrooms',Math.round(p.x),Math.round(root(p)-28));c.restore();
 }

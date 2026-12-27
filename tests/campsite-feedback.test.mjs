@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {campsiteSubjects,interactCampsite,campsiteFlare,campLogPrompt,interactCampLog,activeCampLog,tickCampLog,campLogActor,campLogDepth} from '../src/wild-campsite.mjs';
+import {campsiteSubjects,campsitePrompt,interactCampsite,campsiteFlare,campLogPrompt,interactCampLog,activeCampLog,tickCampLog,campLogActor,campLogDepth} from '../src/wild-campsite.mjs';
 import {playerAction} from '../src/player-motion.mjs';
 const fixture=()=>{
  const site={kind:'wild_campsite',x:100,y:100,seed:31,fireUntil:0};
@@ -40,4 +40,19 @@ test('seating clears when the player leaves the surface or dies',()=>{
  const {p,g}=fixture();Object.assign(p,{x:71,y:130});interactCampLog(g,p);
  p.room='inside';assert.equal(activeCampLog(g,p),null);p.room=null;
  interactCampLog(g,p);p.hp=0;assert.equal(activeCampLog(g,p),null);
+});
+
+test('seated fire separately advertises real attack Poke; stand stays and held input does not spam',()=>{
+ const {p,g,site}=fixture();p.device='keyboard';Object.assign(p,{x:71,y:130,equipment:{}});
+ site.fireUntil=30;assert.ok(interactCampLog(g,p));const seat=activeCampLog(g,p);
+ assert.equal(campLogPrompt(g,p),'STAND');assert.match(campsitePrompt(g,p,site,g.time),/POKE/);assert.ok(campsitePrompt(g,p,site,g.time).startsWith('F / click'));
+ assert.equal(tickCampLog(g,p,{attack:true},false,false),true);assert.equal(activeCampLog(g,p),seat);assert.equal(site.fireUntil,130);
+ assert.ok(campsiteFlare(site,10.3).strength>0);g.time=11;tickCampLog(g,p,{attack:true},false,false);assert.equal(site.fireUntil,130);
+ tickCampLog(g,p,{},false,false);g.time=12;tickCampLog(g,p,{attack:true},false,false);assert.equal(site.fireUntil,132);
+ assert.ok(tickCampLog(g,p,{},true,false));assert.equal(activeCampLog(g,p),null);
+});
+test('from seat, unlit fire advertises Light Fire and can ignite without standing or swinging a weapon',()=>{
+ const {p,g,site}=fixture();p.device='keyboard';Object.assign(p,{x:71,y:130,equipment:{}});
+ assert.ok(interactCampLog(g,p));assert.match(campsitePrompt(g,p,site,g.time),/LIGHT FIRE/);
+ tickCampLog(g,p,{attack:true},false,false);assert.equal(site.fireUntil,130);assert.ok(activeCampLog(g,p));
 });

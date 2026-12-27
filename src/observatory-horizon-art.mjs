@@ -1,4 +1,5 @@
 import {pixelPolygon} from './pixel-shapes.mjs';
+import {clipLensRasterPolygon} from './observatory-raster-clip.mjs';
 
 const conifer=[
   [0,1],[-.14,.91],[-.37,.8],[-.18,.82],[-.59,.65],[-.33,.68],[-.81,.46],[-.47,.5],
@@ -102,7 +103,7 @@ export function paintObservatoryHorizon(c,camera,m,r,day,sky){
       };
       const polygon=(points,tone)=>{
         const screen=points.map(project);
-        if(screen.every(Boolean))pixelPolygon(c,screen,tone);
+        if(screen.every(Boolean)){const visible=clipLensRasterPolygon(screen,m*2);if(visible.length>=3)pixelPolygon(c,visible,tone);}
       };
       polygon(pine?conifer:broadleaf,fill);
       if(r*(center.y-top.y)<6)continue;

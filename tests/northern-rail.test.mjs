@@ -130,6 +130,7 @@ aquariumTest('Pearlwater squid patrols clear of glass and crosses beneath it to 
  p.trainRide={service:'B',car:2,x:0,y:32};Object.assign(p,trainWorld(cars[2],0,32));
  assert.equal(trainInteraction(g,p,cars),true);
  assert.equal(canSquidReach(t,squid,p),false);
+ assert.equal(trainInteraction(g,p,cars),true,'explicitly call squid from far hatch');
  let underTicks=0;
  for(let frame=0;frame<120&&!canSquidReach(t,squid,p);frame++){
   advance();
@@ -191,8 +192,9 @@ aquariumTest('a checkpoint resumes an active squid crossing and an earlier check
  const cars=toNorthernAquarium(t);
  p.trainRide={service:'B',car:2,x:0,y:32};Object.assign(p,trainWorld(cars[2],0,32));
  assert.equal(trainInteraction(g,p,cars),true);
+ tickNorthernRail(g,cars,.05);assert.equal(trainInteraction(g,p,cars),true,'call squid from hatch');
  let squid;
- for(let frame=0;frame<50&&!squid?.underTube;frame++){
+ for(let frame=0;frame<120&&!squid?.underTube;frame++){
   t.time+=.05;tickNorthernRail(g,cars,.05);
   squid=g.enemies.find(actor=>actor.northernSquid);
  }

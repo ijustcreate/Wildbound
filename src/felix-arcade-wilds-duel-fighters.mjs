@@ -25,7 +25,9 @@ function surface(ctx,{x,y,face,scale,down,flash}){
 }
 function painter(ctx,options){if(!options.down)return surface(ctx,options);
  // Apply integer-transposed coordinates to all primitives via a tiny shim.
- const u=options.scale/2.52,face=options.face<0?-1:1;const shim={fillStyle:INK,fillRect(l,t,w,h){ctx.fillStyle=this.fillStyle;const dx=options.x+face*(t+24*u),dy=options.y-11*u+l;ctx.fillRect(Math.round(face<0?dx-h:dx),Math.round(dy),h,w);}};
+ const u=options.scale/2.52,face=options.face<0?-1:1;const shim={fillStyle:INK,fillRect(l,t,w,h){ctx.fillStyle=this.fillStyle;
+  if(options.airborne){const ca=.70710678;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=l+i,b=t+j+24*u,dx=options.x+face*(a+b)*ca,dy=options.y-24*u+(-a+b)*ca;ctx.fillRect(Math.round(dx),Math.round(dy),1,1);}return;}
+  const dx=options.x+face*(t+24*u),dy=options.y-11*u+l;ctx.fillRect(Math.round(face<0?dx-h:dx),Math.round(dy),h,w);}};
  return surface(shim,{x:0,y:0,face:1,scale:options.scale,down:false,flash:options.flash});
 }
 export function wildsDuelPose(f={},cfg=f.cfg||{}){
@@ -36,18 +38,30 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
  const down=f.hp===0||Number(f.knockdown)>0||Number(f.down)>0||f.state==='knockdown';
  const hurt=Number(f.stun)>0&&!f.guard&&!a,guard=f.guard&&!a&&!down;
  const walk=!a&&!guard&&!hurt&&!low&&!air&&(f.anim?.state_name==='walk'||Math.abs(f.vx||0)>12);
- const frame=Number(f.anim?.frame_index??f.frame??0),step=[-1,-.55,.3,1,.55,-.3][Math.floor(frame)%6]||0;
- const lift=walk?Math.abs(step)*1.5:0,bob=down?0:low?12*ratio:air?-3:walk?lift:frame%3===1?1:0;
+ const frame=Number(f.anim?.frame_index??f.frame??0),stride=[-1,0,1,0][Math.floor(frame)%4]||0,step=stride*(f.vx&&Math.sign(f.vx)!==(f.face||1)?-1:1);
+ const lift=walk?(Math.abs(step)===1?1:0):0,bob=down?0:low?12*ratio:air?-3:walk?lift:frame%4===1?1:frame%4===3?2:0;
  const wind=a&&t<start?clamp(t/Math.max(.02,start)):0,hit=a&&t>=start&&t<start+active?1:0,rec=a&&t>=start+active?1-clamp((t-start-active)/Math.max(.02,total-start-active)):0;
- const ext=hit?1:rec*.85,lean=hurt?-5:guard?-2:a?mix(-wind*3,4,ext):walk?step:0;
+ const ext=hit?1:rec,lean=hurt?-5:guard?-2:a?mix(-wind*3,4,ext):walk?step:0;
  let center=[lean,-h+bob],hip=[lean,-19*ratio+bob],shoulder=[lean,-36*ratio+bob],neck=[lean,-40*ratio+bob];
  let farK=[-6,-10*ratio],nearK=[6,-10*ratio],farFoot=[-7,0],nearFoot=[8,0];
  let farElbow=[-p.w-1,-27*ratio+bob],nearElbow=[8,-27*ratio+bob],farHand=[-p.w+1,-33*ratio+bob],nearHand=[13,-34*ratio+bob];
- if(walk){farFoot=[-7-step*8,step>0?-3:0];nearFoot=[6+step*8,step<0?-3:0];farK=[farFoot[0]*.65,-10*ratio];nearK=[nearFoot[0]*.65,-10*ratio];farHand=[-p.w+1-step*3,-30*ratio+bob];farElbow=[-p.w-1-step*2,-26*ratio+bob];nearHand=[12+step*3,-32*ratio+bob];}
+ if(walk){
+  const length=id==='imp'?9:id==='golem'?6:id==='skeleton'?8:7;
+  const crossing=frame%4===1||frame%4===3,liftSide=frame%4===1?1:frame%4===3?-1:0;
+  farFoot=[-5-step*length,liftSide<0?-5:0];nearFoot=[6+step*length,liftSide>0?-5:0];
+  farK=[farFoot[0]*.68+(liftSide<0?3:0),-10*ratio-(liftSide<0?3:0)];nearK=[nearFoot[0]*.67+(liftSide>0?4:0),-10*ratio-(liftSide>0?3:0)];
+  farHand=[-p.w+1-step*4,-30*ratio+bob];farElbow=[-p.w-1-step*2,-26*ratio+bob];nearHand=[11+step*4,-32*ratio+bob];nearElbow=[6+step*2,-27*ratio+bob];
+ }
  if(low){farK=[-12,-6];nearK=[11,-6];farFoot=[-11,0];nearFoot=[15,0];nearHand=[14,-20*ratio];farHand=[3,-24*ratio];}
  if(air){farK=[-6,-16*ratio];nearK=[11,-17*ratio];farFoot=[-10,-8];nearFoot=[6,-9];farHand=[-5,-30*ratio];nearHand=[14,-34*ratio];}
  if(guard){farHand=[10,-42*ratio+bob];nearHand=[12,-34*ratio+bob];farElbow=[-1,-28*ratio+bob];nearElbow=[5,-25*ratio+bob];}
  if(hurt){farHand=[-11,-21*ratio+bob];nearHand=[1,-30*ratio+bob];farElbow=[-8,-25*ratio+bob];nearElbow=[-2,-21*ratio+bob];center[0]-=1;}
+ // Class-specific stance, head carriage and near/far guard geometry.
+ if(id==='werewolf'&&!down){center[0]+=3;center[1]+=3;neck[0]+=2;shoulder[0]+=1;shoulder[1]+=2;hip[1]+=1;if(!a&&!guard&&!low&&!air){nearHand=[15,-30*ratio+bob];farHand=[-5,-29*ratio+bob];farFoot[0]-=2;nearFoot[0]+=2;}}
+ if(id==='golem'&&!down){shoulder[1]+=1;neck[1]+=1;if(!a&&!guard&&!low&&!air){farK[0]-=2;nearK[0]+=2;farFoot[0]-=3;nearFoot[0]+=3;farHand=[-9,-30*ratio+bob];nearHand=[15,-31*ratio+bob];}}
+ if(id==='skeleton'&&!a&&!guard&&!low&&!air){nearHand=[11,-35*ratio+bob];farHand=[-2,-37*ratio+bob];nearFoot[0]+=2;}
+ if(id==='skeleton_wizard'&&!a&&!guard&&!low&&!air){nearHand=[11,-28*ratio+bob];farHand=[-4,-36*ratio+bob];}
+ if(id==='imp'&&!down){center[0]+=2;shoulder[0]+=2;if(!a&&!guard&&!low&&!air){nearHand=[13,-37*ratio+bob];farHand=[0,-34*ratio+bob];farFoot[0]-=1;nearFoot[0]+=1;}}
  if(a){
   const kind=String(k),kick=/kick|sweep|roundhouse/i.test(kind)||kind==='low',special=kind==='special'||kind.startsWith('special'),upper=/uppercut|rising/i.test(kind),strength=/heavy|roundhouse/i.test(kind)?3:/medium|cross/i.test(kind)?2:1;
   if(kick){const reach=18+strength*4,level=kind==='sweep'||kind==='lowRoundhouse'?-4:kind==='low'?-8:air?-18:strength===3?-33:strength===2?-21:-15;
@@ -72,28 +86,59 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
    else{farHand=[mix(-4-wind*4,reach,ext),mix(-33*ratio+bob,level,ext)];farElbow=[mix(-8,reach*.45,ext),mix(-25*ratio+bob,level+4,ext)];nearHand=[7,-29*ratio+bob];}
    if(upper){nearHand=[mix(2,11,ext),mix(-22*ratio,-53*ratio,ext)];nearElbow=[mix(8,7,ext),mix(-18*ratio,-36*ratio,ext)];}
   }
+  // Actual active contact aligns to the move's real ground-plane hit box.
+  // Drawing unit matches painter; outer knuckles/toes remain within the reach.
+  if(a.def?.box&&ext>0){
+   const unit=(cfg.scale||4)/2.52,[l,r,t,b]=a.def.box,reachMod=(Number(cfg.reach||33)-33)*.45+(kick&&cfg.tag==='KICKS'?3:0);
+   const x=(r+reachMod)/unit-(kick?4:3),y=(t+b)*.5/unit;
+   if(kick){nearFoot=[mix(nearFoot[0],x,ext),mix(nearFoot[1],y+2,ext)];nearK=[mix(nearK[0],x*.53,ext),mix(nearK[1],y+4,ext)];}
+   else if(!special&&kind!=='throw'){const lead=strength===2&&!upper?'far':'near';
+    if(lead==='far'){farHand=[mix(farHand[0],x,ext),mix(farHand[1],y,ext)];farElbow=[mix(farElbow[0],x*.53,ext),mix(farElbow[1],y+5,ext)];}
+    else{nearHand=[mix(nearHand[0],x,ext),mix(nearHand[1],upper?t/unit+4:y,ext)];nearElbow=[mix(nearElbow[0],x*.55,ext),mix(nearElbow[1],y+5,ext)];}
+   }
+  }
  }
  return {id,p,down,low,air,walk,guard,hurt,kind:k,active:hit>0,ext,center,hip,shoulder,neck,farK,nearK,farFoot,nearFoot,farElbow,nearElbow,farHand,nearHand};
 }
+// Articulated tapered pixel forms: draw the connected outer contour first,
+// then overlapping material planes. No repeated square-ended line capsules.
+function contour(d,a,b,wa,wb,color){
+ const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+ d.poly([[a[0]+nx*wa*.5,a[1]+ny*wa*.5],[b[0]+nx*wb*.5,b[1]+ny*wb*.5],[b[0]-nx*wb*.5,b[1]-ny*wb*.5],[a[0]-nx*wa*.5,a[1]-ny*wa*.5]],color);
+}
+function joint(d,a,w,c){const r=w*.5;d.poly([[a[0]-r,a[1]-r*.5],[a[0]-r*.5,a[1]-r],[a[0]+r*.5,a[1]-r],[a[0]+r,a[1]-r*.5],[a[0]+r,a[1]+r*.5],[a[0]+r*.5,a[1]+r],[a[0]-r*.5,a[1]+r],[a[0]-r,a[1]+r*.5]],c);}
+function limb(d,a,b,c,wide,mid,end,col,lower,hi){
+ contour(d,a,b,wide+2,mid+2,INK);joint(d,b,mid+2,INK);contour(d,b,c,mid+2,end+2,INK);
+ contour(d,a,b,wide,mid,col);joint(d,b,mid,col);contour(d,b,c,mid,end,lower);
+ const off=[-1.1,-.6],point=(p)=>[p[0]+off[0],p[1]+off[1]];
+ contour(d,point(a),point(b),wide*.38,Math.max(1,mid*.3),hi);
+ contour(d,point(b),point(c),Math.max(1,mid*.38),Math.max(1,end*.28),hi);
+}
 function leg(d,hip,knee,foot,p,far,id){
- const {box,line,poly}=d,W=id==='golem'?8:id==='werewolf'?6:id==='skeleton'?3:5,base=far?p.bodyLo:p.leg,hi=far?p.leg:p.legHi;
- line(...hip,...knee,INK,W+2);line(...knee,foot[0],foot[1]-3,INK,W+2);line(...hip,...knee,base,W);line(...knee,foot[0],foot[1]-3,base,W-1);
- line(hip[0],hip[1]-1,knee[0],knee[1]-1,hi,1);
- if(id==='skeleton'){box(knee[0]-2,knee[1]-2,4,3,p.skinLo);box(knee[0]-1,knee[1]-1,2,1,p.skinHi);}
- if(id==='golem'){box(knee[0]-4,knee[1]-3,8,6,INK);box(knee[0]-3,knee[1]-2,6,4,p.skinLo);box(knee[0]-2,knee[1]-2,4,1,p.skinHi);box(knee[0]+1,knee[1]+1,2,1,p.accent);}
- if(id==='werewolf'||id==='imp'){poly([[foot[0]-3,foot[1]-6],[foot[0]+2,foot[1]-6],[foot[0]+6,foot[1]-2],[foot[0]+6,foot[1]],[foot[0]-4,foot[1]]],INK);box(foot[0]-2,foot[1]-4,6,3,p.skinLo);box(foot[0]+3,foot[1]-2,3,1,p.skinHi);}
- else{box(foot[0]-4,foot[1]-5,W+4,5,INK);box(foot[0]-3,foot[1]-4,W+2,3,p.boot);box(foot[0]-2,foot[1]-4,W,1,hi);box(foot[0]+W-1,foot[1]-1,2,1,p.trim);}
+ const {box,line,poly}=d,W=id==='golem'?10:id==='werewolf'?7:id==='skeleton'?3:id==='imp'?4:6,base=far?p.bodyLo:p.leg,hi=far?p.leg:p.legHi;
+ const ankle=[foot[0],foot[1]-3];limb(d,hip,knee,ankle,W,W*.73,W*.57,base,far?p.bodyLo:p.leg,hi);
+ if(id==='skeleton'){joint(d,knee,4,p.skinLo);box(knee[0]-1,knee[1]-1,2,2,p.skinHi);}
+ if(id==='golem'){contour(d,knee,[ankle[0],ankle[1]+1],7,6,p.skinLo);contour(d,[knee[0]-1,knee[1]+1],[ankle[0]-1,ankle[1]],3,3,p.skinHi);poly([[knee[0]-5,knee[1]-3],[knee[0]-2,knee[1]-5],[knee[0]+4,knee[1]-4],[knee[0]+5,knee[1]+2],[knee[0]+2,knee[1]+4],[knee[0]-4,knee[1]+2]],INK);joint(d,knee,7,p.skinLo);box(knee[0]-2,knee[1]-2,4,2,p.skinHi);box(knee[0]+1,knee[1]+1,2,1,p.accent);}
+ if(id==='werewolf'||id==='imp'){poly([[foot[0]-3,foot[1]-7],[foot[0]+2,foot[1]-6],[foot[0]+6,foot[1]-2],[foot[0]+6,foot[1]],[foot[0]-4,foot[1]]],INK);poly([[foot[0]-2,foot[1]-5],[foot[0]+2,foot[1]-4],[foot[0]+5,foot[1]-2],[foot[0]+5,foot[1]-1],[foot[0]-3,foot[1]-1]],p.skinLo);box(foot[0]+3,foot[1]-2,3,1,p.skinHi);}
+ else{poly([[foot[0]-4,foot[1]-6],[foot[0]+2,foot[1]-6],[foot[0]+W-1,foot[1]-3],[foot[0]+W,foot[1]],[foot[0]-4,foot[1]]],INK);poly([[foot[0]-3,foot[1]-5],[foot[0]+2,foot[1]-5],[foot[0]+W-2,foot[1]-3],[foot[0]+W-1,foot[1]-1],[foot[0]-3,foot[1]-1]],p.boot);box(foot[0]-2,foot[1]-5,Math.max(2,W-1),1,hi);box(foot[0]+W-2,foot[1]-2,2,1,p.trim);}
 }
 function arm(d,a,e,h,p,far,id){
- const {box,line,poly}=d,W=id==='golem'?8:id==='werewolf'?6:id==='skeleton'?3:5,col=far?p.skinLo:p.skin,hi=far?p.skin:p.skinHi;
- line(...a,...e,INK,W+2);line(...e,...h,INK,W+2);line(...a,...e,far?p.bodyLo:p.body,W);line(...e,...h,col,W-1);line(a[0],a[1]-1,e[0],e[1]-1,far?p.body:p.bodyHi,1);line(e[0],e[1]-1,h[0],h[1]-1,hi,1);
- const handSize=id==='golem'?7:id==='werewolf'?6:5;
- box(h[0]-Math.floor(handSize/2),h[1]-Math.floor(handSize/2),handSize+1,handSize,INK);box(h[0]-Math.floor(handSize/2)+1,h[1]-Math.floor(handSize/2)+1,handSize-1,handSize-2,col);box(h[0]-1,h[1]-Math.floor(handSize/2)+1,Math.max(2,handSize-3),1,hi);
- if(id==='hero'||id==='skeleton'){box(e[0]-2,e[1]-1,4,2,p.trim);}
- if(id==='werewolf'||id==='imp')box(h[0]+2,h[1]-1,2,1,p.skinHi);
+ const {box,line,poly}=d,W=id==='golem'?10:id==='werewolf'?7:id==='skeleton'?3:id==='imp'?4:6,base=far?p.bodyLo:p.body,col=far?p.skinLo:p.skin,hi=far?p.skin:p.skinHi;
+ limb(d,a,e,h,W,W*.65,W*.45,base,col,far?p.body:p.bodyHi);
+ const hand=id==='golem'?8:id==='werewolf'?7:id==='skeleton'?4:5;
+ joint(d,h,hand+2,INK);joint(d,h,hand,col);box(h[0]-2,h[1]-2,Math.max(2,hand-3),2,hi);
+ if(id==='hero'){poly([[a[0]-4,a[1]-2],[a[0]-1,a[1]-4],[a[0]+3,a[1]-3],[a[0]+4,a[1]+1],[a[0]-3,a[1]+2]],INK);poly([[a[0]-3,a[1]-2],[a[0]-1,a[1]-3],[a[0]+2,a[1]-2],[a[0]+3,a[1]],[a[0]-2,a[1]+1]],p.bodyHi);box(e[0]-2,e[1]-1,3,2,p.trim);}
+ if(id==='skeleton'){joint(d,e,4,p.skinLo);box(e[0]-1,e[1]-1,2,2,p.skinHi);}
+ if(id==='werewolf'||id==='imp'){box(h[0]+1,h[1]-1,3,1,p.skinHi);box(h[0]+2,h[1]+1,2,1,p.skinHi);}
+ if(id==='golem'){
+  const plate=(c,w,h,col)=>poly([[c[0]-w,c[1]-h+2],[c[0]-w+3,c[1]-h],[c[0]+w-2,c[1]-h],[c[0]+w,c[1]-h+3],[c[0]+w-1,c[1]+h],[c[0]-w+2,c[1]+h]],col);
+  plate(a,6,5,INK);plate(a,5,4,p.skinHi);box(a[0]-4,a[1]-3,5,1,p.accent);
+  joint(d,e,7,p.skinLo);box(e[0]-2,e[1]-2,4,2,p.skinHi);
+  plate(h,5,4,INK);plate(h,4,3,p.skin);box(h[0]-3,h[1]-3,5,2,p.skinHi);box(h[0]-2,h[1]+1,3,1,p.accent);
+ }
 }
 function torso(d,q){const {box,line,poly}=d,{id,p,hip,shoulder,neck}=q,[x,y]=shoulder,[hx,hy]=hip,w=p.w;
- if(id==='skeleton_wizard'){poly([[x-6,y-3],[x+7,y-2],[hx+9,hy+11],[hx+3,hy+14],[hx-11,hy+11]],INK);poly([[x-5,y-2],[x+6,y-1],[hx+7,hy+10],[hx+2,hy+12],[hx-9,hy+10]],p.body);line(x-2,y,hx-5,hy+10,p.bodyHi,2);line(x+4,y,hx+6,hy+9,p.trim,1);}
+ if(id==='skeleton_wizard'){poly([[x-6,y-3],[x+7,y-2],[hx+9,hy+11],[hx+3,hy+14],[hx-11,hy+11]],INK);poly([[x-5,y-2],[x+6,y-1],[hx+7,hy+10],[hx+2,hy+12],[hx-9,hy+10]],p.body);poly([[x-2,y],[x+2,y+2],[hx+1,hy+10],[hx-5,hy+10]],p.bodyHi);line(x+4,y,hx+6,hy+9,p.trim,1);poly([[hx-9,hy+6],[hx-2,hy+8],[hx+6,hy+5],[hx+7,hy+10],[hx+2,hy+12],[hx-9,hy+10]],p.bodyLo);line(hx-8,hy+9,hx-2,hy+10,p.trim);}
  else{
   poly([[x-w,y-3],[x+w-2,y-4],[x+w+2,y+4],[hx+w-2,hy+1],[hx-w+1,hy+1]],INK);
   poly([[x-w+1,y-2],[x+w-3,y-3],[x+w,y+4],[hx+w-3,hy],[hx-w+2,hy]],p.body);
@@ -107,25 +152,30 @@ function torso(d,q){const {box,line,poly}=d,{id,p,hip,shoulder,neck}=q,[x,y]=sho
  if(id==='golem'){poly([[x-12,y-2],[x-8,y-6],[x-2,y-5],[x+1,y+1],[x-2,y+5],[x-10,y+4]],INK);poly([[x-10,y-2],[x-8,y-4],[x-3,y-4],[x-1,y+1],[x-3,y+3],[x-9,y+2]],p.skinHi);box(x-8,y+1,3,2,p.accent);poly([[x+1,y-2],[x+9,y-5],[x+13,y-1],[x+11,y+4],[x+3,y+5]],INK);poly([[x+3,y-2],[x+9,y-3],[x+11,y],[x+10,y+3],[x+4,y+3]],p.skinHi);line(x-4,y+7,hx-1,hy-1,p.bodyLo,2);line(x-1,y+3,x+1,y+7,p.skinLo,1);box(x+4,y+7,3,3,p.accent);box(hx-8,hy-2,16,3,p.bodyLo);}
 }
 function head(d,q){const {box,line,poly}=d,{id,p,center,neck}=q,[x,y]=center;
- if(id==='hero'){poly([[x-6,y-3],[x+3,y-4],[x+7,y],[x+7,y+7],[x+4,y+10],[x-4,y+9],[x-7,y+4]],INK);box(x-5,y-1,10,10,p.skin);box(x+1,y,5,8,p.skinHi);poly([[x-7,y-2],[x+3,y-4],[x+7,y-1],[x+3,y+2],[x-2,y+1],[x-4,y+5],[x-7,y+3]],p.hair);box(x-4,y-2,6,1,p.hairHi);box(x+3,y+3,2,1,INK);box(x+5,y+5,2,2,p.skinLo);box(x+3,y+8,2,1,p.skinLo);return}
- if(id==='skeleton'){poly([[x-6,y-3],[x+4,y-3],[x+7,y],[x+7,y+6],[x+4,y+8],[x+4,y+11],[x-3,y+11],[x-5,y+8],[x-7,y+4]],INK);box(x-5,y-2,10,9,p.skin);box(x-4,y-2,7,2,p.skinHi);box(x+2,y+2,4,3,INK);box(x+5,y+6,2,2,p.skinLo);box(x-2,y+8,6,2,p.skinHi);for(let j=0;j<3;j++)box(x-1+j*2,y+9,1,1,p.skinLo);box(x-6,y+3,2,3,p.skinLo);return;}
- if(id==='werewolf'){poly([[x-7,y+1],[x-8,y-7],[x-2,y-4],[x+3,y-7],[x+5,y-1],[x+8,y+1],[x+12,y+5],[x+10,y+9],[x+5,y+10],[x+2,y+12],[x-5,y+9],[x-9,y+5]],INK);poly([[x-6,y],[x-6,y-5],[x-2,y-2],[x+3,y-5],[x+4,y],[x+7,y+2],[x+10,y+5],[x+8,y+8],[x+3,y+9],[x-4,y+7],[x-7,y+4]],p.hair);box(x-3,y-1,7,2,p.hairHi);box(x+4,y+3,5,4,p.skinHi);box(x+9,y+4,2,2,INK);box(x+3,y,p.head>7?3:2,1,INK);box(x+4,y+1,2,1,'#f6cc79');box(x-5,y+4,3,1,p.hairHi);box(x+5,y+7,4,1,INK);box(x+6,y+8,1,2,'#efe3c4');return;}
- if(id==='skeleton_wizard'){poly([[x-9,y+1],[x-6,y-5],[x+1,y-10],[x+6,y-4],[x+9,y+1],[x+8,y+9],[x+2,y+14],[x-7,y+10]],INK);poly([[x-7,y+1],[x-4,y-4],[x+1,y-8],[x+5,y-3],[x+7,y+2],[x+6,y+9],[x+1,y+12],[x-6,y+9]],p.body);box(x+1,y,5,8,INK);box(x+2,y+1,4,5,p.skin);box(x+4,y+2,2,2,INK);box(x+4,y+5,2,1,p.skinHi);line(x-4,y-3,x-5,y+8,p.bodyHi,2);box(x+3,y-2,4,1,p.trim);return;}
- if(id==='imp'){poly([[x-7,y-1],[x-9,y-7],[x-5,y-5],[x-2,y-2],[x+3,y-2],[x+7,y-7],[x+7,y-1],[x+9,y+1],[x+7,y+8],[x+2,y+10],[x-6,y+7]],INK);poly([[x-6,y],[x-7,y-5],[x-4,y-4],[x-1,y-1],[x+3,y-1],[x+6,y-5],[x+6,y],[x+8,y+2],[x+6,y+7],[x+2,y+9],[x-5,y+6]],p.skin);box(x-5,y-5,2,3,p.trim);box(x+5,y-5,1,3,p.trim);box(x+1,y+1,5,3,p.skinHi);box(x+4,y+2,2,1,INK);box(x+4,y+3,1,1,'#ffe79e');box(x+4,y+6,3,1,INK);box(x+5,y+7,1,1,'#fff0cf');return;}
+ if(id==='hero'){poly([[x-6,y-3],[x+3,y-4],[x+7,y],[x+7,y+7],[x+4,y+10],[x-4,y+9],[x-7,y+4]],INK);box(x-5,y-1,10,10,p.skin);box(x+1,y,5,8,p.skinHi);poly([[x-7,y-2],[x+3,y-4],[x+7,y-1],[x+3,y+2],[x-2,y+1],[x-4,y+5],[x-7,y+3]],p.hair);box(x-4,y-2,6,1,p.hairHi);box(x+2,y+3,3,1,INK);box(x+4,y+4,2,2,p.skinHi);box(x+5,y+6,2,1,p.skinLo);box(x+3,y+8,2,1,p.skinLo);box(x-4,y+3,2,3,p.skinLo);return}
+ if(id==='skeleton'){poly([[x-6,y-3],[x+4,y-3],[x+7,y],[x+7,y+6],[x+4,y+8],[x+4,y+11],[x-3,y+11],[x-5,y+8],[x-7,y+4]],INK);box(x-5,y-2,10,9,p.skin);box(x-4,y-2,7,2,p.skinHi);box(x+1,y+1,5,3,INK);box(x+3,y+2,2,1,'#342d35');box(x+5,y+6,2,2,p.skinLo);box(x-2,y+8,6,2,p.skinHi);for(let j=0;j<3;j++)box(x-1+j*2,y+9,1,1,p.skinLo);box(x-6,y+3,2,3,p.skinLo);return;}
+ if(id==='werewolf'){poly([[x-7,y+1],[x-8,y-7],[x-2,y-4],[x+3,y-7],[x+5,y-1],[x+8,y+1],[x+14,y+5],[x+11,y+9],[x+5,y+10],[x+2,y+12],[x-5,y+9],[x-9,y+5]],INK);poly([[x-6,y],[x-6,y-5],[x-2,y-2],[x+3,y-5],[x+4,y],[x+7,y+2],[x+12,y+5],[x+9,y+8],[x+3,y+9],[x-4,y+7],[x-7,y+4]],p.hair);box(x-3,y-1,7,2,p.hairHi);box(x+4,y+3,5,4,p.skinHi);box(x+2,y+2,2,3,p.skin);box(x+11,y+4,2,2,INK);box(x+3,y,p.head>7?3:2,1,INK);box(x+4,y+1,2,1,'#f6cc79');box(x-5,y+4,3,1,p.hairHi);box(x+5,y+7,6,1,INK);box(x+6,y+8,1,2,'#efe3c4');return;}
+ if(id==='skeleton_wizard'){poly([[x-9,y+1],[x-6,y-5],[x+1,y-10],[x+6,y-4],[x+9,y+1],[x+8,y+9],[x+2,y+14],[x-7,y+10]],INK);poly([[x-7,y+1],[x-4,y-4],[x+1,y-8],[x+5,y-3],[x+7,y+2],[x+6,y+9],[x+1,y+12],[x-6,y+9]],p.body);box(x+1,y,5,8,INK);box(x+2,y+1,4,5,p.skin);box(x+3,y+2,3,2,INK);box(x+4,y+2,1,1,p.accent);box(x+4,y+5,2,1,p.skinHi);line(x-4,y-3,x-5,y+8,p.bodyHi,2);box(x+3,y-2,4,1,p.trim);return;}
+ if(id==='imp'){poly([[x-7,y-1],[x-9,y-7],[x-5,y-5],[x-2,y-2],[x+3,y-2],[x+7,y-7],[x+7,y-1],[x+9,y+1],[x+7,y+8],[x+2,y+10],[x-6,y+7]],INK);poly([[x-6,y],[x-7,y-5],[x-4,y-4],[x-1,y-1],[x+3,y-1],[x+6,y-5],[x+6,y],[x+8,y+2],[x+6,y+7],[x+2,y+9],[x-5,y+6]],p.skin);box(x-5,y-5,2,3,p.trim);box(x+5,y-5,1,3,p.trim);box(x-6,y+2,3,2,p.skinLo);box(x-6,y+1,2,1,p.skinHi);box(x+1,y+1,5,3,p.skinHi);box(x+4,y+2,2,1,INK);box(x+4,y+3,1,1,'#ffe79e');box(x+4,y+6,3,1,INK);box(x+5,y+7,1,1,'#fff0cf');return;}
  // Stone Warden: faceted carved stone face and moss, not a humanoid recolor.
- poly([[x-7,y-5],[x+5,y-5],[x+9,y-1],[x+9,y+7],[x+5,y+11],[x-6,y+8],[x-9,y+3]],INK);
- poly([[x-6,y-4],[x+4,y-4],[x+7,y],[x+7,y+6],[x+4,y+9],[x-5,y+7],[x-7,y+2]],p.skin);box(x-5,y-3,9,2,p.skinHi);box(x+1,y+1,6,3,p.skinLo);box(x+3,y+2,3,1,p.accent);box(x+3,y+6,4,1,INK);box(x-6,y-4,4,2,p.accent);box(x-5,y-5,2,1,p.hairHi);
+ poly([[x-9,y-4],[x-6,y-7],[x+5,y-7],[x+10,y-3],[x+10,y+7],[x+6,y+11],[x-7,y+9],[x-10,y+4]],INK);
+ poly([[x-8,y-3],[x-5,y-6],[x+4,y-6],[x+8,y-2],[x+8,y+6],[x+5,y+9],[x-6,y+8],[x-8,y+3]],p.skin);box(x-5,y-3,9,2,p.skinHi);box(x+1,y+1,6,3,p.skinLo);box(x+3,y+2,3,1,p.accent);box(x+3,y+6,4,1,INK);box(x-6,y-4,4,2,p.accent);box(x-5,y-5,2,1,p.hairHi);
 }
 export function drawWildsDuelFighter(ctx,f,options={}){
  const cfg=f?.cfg||f,id=cfg?.id||f?.fighterId;if(!ctx||!PALETTES[id])return false;
  const q=wildsDuelPose(f,cfg),p=q.p,x=options.x??f.x,y=options.y??f.y,face=options.face??f.face??1,scale=options.scale??cfg.scale??4;
  if(!Number.isFinite(x)||!Number.isFinite(y))return false;
- ctx.save();try{ctx.imageSmoothingEnabled=false;const d=painter(ctx,{x,y,face,scale,down:q.down,flash:!!options.flash});const {box,line,poly}=d,[hx,hy]=q.hip,[sx,sy]=q.shoulder;
+ ctx.save();try{ctx.imageSmoothingEnabled=false;const d=painter(ctx,{x,y,face,scale,down:q.down,airborne:q.air,flash:!!options.flash});const {box,line,poly}=d,[hx,hy]=q.hip,[sx,sy]=q.shoulder;
  // Tail, hood trailing cloth, far limbs; body overlaps them. Near limb and
  // grip/hit contact are drawn only once, last.
- if(id==='werewolf'){poly([[hx-7,hy-3],[hx-14,hy-9],[hx-19,hy-7],[hx-22,hy-2],[hx-18,hy+4],[hx-13,hy+2],[hx-8,hy+1]],INK);poly([[hx-8,hy-2],[hx-14,hy-7],[hx-18,hy-6],[hx-20,hy-2],[hx-17,hy+2],[hx-13,hy]],p.hair);line(hx-18,hy-3,hx-13,hy-4,p.hairHi,2);}
+ if(id==='werewolf'){const swing=q.walk?Math.round(q.nearFoot[0]*.18):q.kind==='special'?-3:0;poly([[hx-7,hy-3],[hx-14,hy-9],[hx-19,hy-7],[hx-22,hy-2+swing],[hx-18,hy+4+swing],[hx-13,hy+2],[hx-8,hy+1]],INK);poly([[hx-8,hy-2],[hx-14,hy-7],[hx-18,hy-6],[hx-20,hy-2+swing],[hx-17,hy+2+swing],[hx-13,hy]],p.hair);line(hx-18,hy-3,hx-13,hy-4,p.hairHi,2);}
  if(id==='imp'){line(hx-4,hy,hx-14,hy-1,INK,3);line(hx-5,hy-1,hx-14,hy-2,p.skin,1);line(hx-14,hy-1,hx-17,hy-8,p.skinLo,3);line(hx-14,hy-2,hx-17,hy-8,p.skin,1);poly([[hx-20,hy-9],[hx-14,hy-11],[hx-17,hy-5]],p.skinHi);}
  if(id==='skeleton_wizard'){poly([[sx-7,sy-5],[sx-13,sy-2],[hx-13,hy+10],[hx-3,hy+13],[hx-6,hy-1]],INK);poly([[sx-6,sy-4],[sx-11,sy-2],[hx-11,hy+9],[hx-5,hy+11],[hx-7,hy-1]],p.bodyLo);}
+ if(id==='hero'&&!q.down){
+  const flutter=q.walk?Math.round(q.nearFoot[0]*.24):q.active?-3:0;
+  poly([[sx-4,sy-3],[sx-9,sy-4],[sx-14,sy-2+flutter],[sx-18,sy+2+flutter],[sx-12,sy+4+flutter],[sx-6,sy+1]],INK);
+  poly([[sx-5,sy-2],[sx-9,sy-3],[sx-14,sy-1+flutter],[sx-16,sy+2+flutter],[sx-12,sy+3+flutter],[sx-6,sy]],p.accent);
+ }
  // Both legs are attached beneath the hips. The near leg occludes the
  // far leg but never masks the belt/robe; the torso covers upper joints.
  leg(d,[hx-3,hy],q.farK,q.farFoot,p,true,id);

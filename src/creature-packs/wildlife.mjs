@@ -9,6 +9,7 @@ import {defaultCatSkunk,drawCatSkunk} from '../skunk-cat-rig.mjs';
 // motion; selected species use mapped donor M2 tracks on editable parts. The
 // turkey uses donor Stand and retains its native grounded strut/actions.
 import { poseAt, projectPoint, facingIndex } from '../player-motion.mjs';
+import {crabPalette,crabPincerRanges} from '../crab-variants.mjs';
 import {CRAB_PINCER_PHASES,stopCrabPincer} from '../crab-pincer.mjs';
 import {crabScuttleClip,upgradeCrabGait,crabBodyFacing} from '../crab-scuttle.mjs';
 import { pixelLine, pixelPolygon, pixelVolume } from '../pixel-shapes.mjs';
@@ -293,7 +294,7 @@ function paintWildlife(c,actor,time,model,suppliedPose){
   if(kind==='fox_kit')return drawNightRig(c,{...actor,kind:'fox',sprite:'fox'},time,{...model,type:'fox'},suppliedPose);
   const action=actor.animationAction||actor.state,clip=model.clips[action]||model.clips[actor.moving?'run':'idle']||model.clips.idle;
   const frame=Number.isFinite(actor.playerFrame)?actor.playerFrame:Number.isFinite(actor.poseTime)?actor.poseTime*(clip.length-1):actor.moving?(actor.step||0)/14*clip.length:time*clip.fps;
-  const pose=suppliedPose||poseAt(model,model.clips[action]?action:actor.moving?'run':'idle',frame),d=facingIndex(actor.faceX,actor.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=kind==='sheep'&&actor.blackWool?{...model.palette,body:'#55545a',shade:'#35373b',light:'#85818a',wool:'#65616a'}:model.palette,shape=model.shape,layers=[];
+  const pose=suppliedPose||poseAt(model,model.clips[action]?action:actor.moving?'run':'idle',frame),d=facingIndex(actor.faceX,actor.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=kind==='sheep'&&actor.blackWool?{...model.palette,body:'#55545a',shade:'#35373b',light:'#85818a',wool:'#65616a'}:kind==='crab'?crabPalette(actor,model.palette):model.palette,shape=model.shape,layers=[];
   const volume=(id,bone,rx,ry,rz,colors=pal,markings)=>layers.push({id,bone,bones:[bone],depth:p[bone]?.depth||0,fn:()=>pixelVolume(c,pose[bone],rx,ry,rz,d,colors,markings)});
   const line=(id,bones,points,color,width)=>layers.push({id,bone:bones[0],bones,depth:points[0].depth,fn:()=>pixelLine(c,points[0],points[1],color,width)});
   if(kind==='golden_retriever'){
@@ -807,6 +808,7 @@ function roam(game,actor,dt,rate=.18){
   else {actor.moving=false;actor.animationAction='idle';actor.state='idle';}
 }
 function tickPincher(game,actor,target,dt){
+  const ranges=crabPincerRanges(actor);
   const d=Math.hypot(target.x-actor.x,target.y-actor.y)||1,dx=target.x-actor.x,dy=target.y-actor.y;
   const begin=phase=>{
     const timing=CRAB_PINCER_PHASES[phase];
@@ -821,7 +823,7 @@ function tickPincher(game,actor,target,dt){
   }
   if(actor.wildlifeBehaviorPhase==='attack'){
     actor.wildlifeBehaviorTime-=dt;actor.moving=false;
-    if(actor.wildlifeBehaviorTime<=0){if(d<54)game.hurt?.(target,actor.damage||12,actor);begin('recover');actor.wildlifeCooldown=1.8;}
+    if(actor.wildlifeBehaviorTime<=0){if(d<ranges.hit)game.hurt?.(target,actor.damage||12,actor);begin('recover');actor.wildlifeCooldown=1.8;}
     return true;
   }
   if(actor.wildlifeBehaviorPhase==='recover'){
@@ -830,7 +832,7 @@ function tickPincher(game,actor,target,dt){
     return true;
   }
   actor.faceX=dx/d;actor.faceY=dy/d;
-  if(d>52){moveActor(game,actor,dx,dy,dt,1);actor.animationAction='scuttle';}
+  if(d>ranges.approach){moveActor(game,actor,dx,dy,dt,1);actor.animationAction='scuttle';}
   else if(actor.wildlifeCooldown<=0&&requestEnemyGroupTurn(game,actor,target))begin('windup');
   else {actor.moving=false;actor.animationAction='idle';}
   return true;

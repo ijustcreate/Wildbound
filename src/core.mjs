@@ -1,3 +1,4 @@
+import {hitLighthouseRailing} from './wildbound-twilight-lighthouse.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
 import {strikeHockeyPuck} from './hockey-rink.mjs';
 import {nightWildDamage} from './night-wildlife.mjs';
@@ -127,6 +128,7 @@ import {championPower} from './arena-drink-state.mjs';
 import {shrinkingScale} from './shrinking-candy.mjs';
 import {seedWildFauna,tickWildFauna} from './wild-fauna.mjs';
 import {tickSquirrelPopulation,tickSquirrelTree,clearSquirrelCanopy} from './squirrel-canopy.mjs';
+import {tickFoxSquirrelChase} from './fox-squirrel-chase.mjs';
 import {nativeWildBiome as squirrelNativeBiome} from './wild-native-biomes.mjs';
 import {throwHeldChicken,tickChickenCarry} from './chicken-carry.mjs';
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
@@ -155,6 +157,7 @@ import {hitClassicIce} from './ice-thermal.mjs';
 import {tickEnemyIceWater} from './enemy-ice-water.mjs';
 import {hasAimWeapon, updateAimFacing} from './ranged-aim.mjs';
 import {collisionOffset, actorRadius, clearShot, navigateEnemy,flies} from './navigation.mjs';
+import {observeEnemyAggro} from './enemy-awareness.mjs';
 import {steerAroundCreatureWeb} from './creature-web-avoidance.mjs';
 import {mountainMovementScale} from './wild-mountain-layout.mjs';
 import {tickMountainPursuit} from './wild-mountain-encounters.mjs';
@@ -1282,7 +1285,7 @@ export class Game {
     const structureWeapon=!isCharmed(p)&&(growthScale(p)>1.05||saberCut||handItems.some(id=>itemKind(id)==='sword'&&!ITEMS[id]?.energyBlade));
     const hedgeHit=!isCharmed(p)&&(blade||flame)&&damageOverlookMelee(this,p,environmentDamage,spin?spinRange:melee.range,spin,flame,saberCut);
     const structureHit=hedgeHit||!isCharmed(p)&&(damageSupplyChestMelee(this,p,environmentDamage,spin?spinRange:melee.range,spin)||structureWeapon&&damageStructureMelee(this,p,environmentDamage,spin?spinRange:melee.range,spin,saberCut));
-    const propHit=structureWeapon&&slashWildPlant(this,p,environmentDamage,spin?spinRange:melee.range)||structureWeapon&&harvestCemeteryIron(this,p,environmentDamage,spin?spinRange:melee.range)||(saberCut||!grassHit)&&!isCharmed(p)&&(hitHogsmeadeDoor(this,p,environmentDamage,melee.range)||harvestNocturneGravestone(this,p,environmentDamage,melee.range)||harvestNativeGravestone(this,p,environmentDamage,melee.range)||harvestGravestone(this,p,environmentDamage,melee.range)||harvest(this, p, environmentDamage, melee.range, s=>{applyTorchHit(this,p,s);onFlamingHarvest(this,p,s);energyContact?.(s);},{animate:!saberCut,clear:saberCut}));
+    const propHit=structureWeapon&&hitLighthouseRailing(this,p,environmentDamage,spin?spinRange:melee.range,spin)||structureWeapon&&slashWildPlant(this,p,environmentDamage,spin?spinRange:melee.range)||structureWeapon&&harvestCemeteryIron(this,p,environmentDamage,spin?spinRange:melee.range)||(saberCut||!grassHit)&&!isCharmed(p)&&(hitHogsmeadeDoor(this,p,environmentDamage,melee.range)||harvestNocturneGravestone(this,p,environmentDamage,melee.range)||harvestNativeGravestone(this,p,environmentDamage,melee.range)||harvestGravestone(this,p,environmentDamage,melee.range)||harvest(this, p, environmentDamage, melee.range, s=>{applyTorchHit(this,p,s);onFlamingHarvest(this,p,s);energyContact?.(s);},{animate:!saberCut,clear:saberCut}));
     stickHit=stickHit||propHit||grassHit;
     if(!isCharmed(p)&&ringBell(this,p,(spin?spinRange:melee.range)+12,true,spin))stickHit=true;
     if(structureHit||toyHit||playHit){stickHit=true;this.persist();}
@@ -1946,6 +1949,7 @@ export class Game {
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
       let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p)&&(e.kind==='succubus'||!isCharmed(p))));
+      observeEnemyAggro(this,e,alive,creatures[e.kind]?.stats?.detection);
       if(e.trialRole==='shadow'||e.trialRole==='spirit'||e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}
       if(e.wildSlimeRole){
         alive=wildSlimeTargets(this,alive,e);
@@ -1954,6 +1958,7 @@ export class Game {
       }
       if(reedShark(e.kind)&&e.faction!=='ally'){tickReedShark(this,e,alive,dt);continue;}
       if(e.wildSpawnKey&&tickWildSkirmish(this,e,dt,alive,damageEnemy))continue;
+      if(tickFoxSquirrelChase(this,e,dt,alive,{surface:waterAt,radius:actorRadius,offset:collisionOffset}))continue;
       if(tickWildBiomeLeash(this,e,dt,alive))continue;
       if(tickMountainPursuit(this,e,dt,alive))continue;
       if(!e.nocturneBossRole&&(tickTacticalEnemy(this,e,dt,alive)||tickSpeciesCombat(this,e,dt,alive)))continue;

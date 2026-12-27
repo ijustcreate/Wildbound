@@ -1,4 +1,6 @@
 import {inTwilightReality, twilightRealityTransition} from './twilight-reality.mjs';
+import {hasHeldTorch} from './torch-flame.mjs';
+import {railwayRasterReady,railwayRaster} from './railway-raster-health.mjs';
 
 const rippleSeconds = 1.28;
 const shades = ['#ad86ff', '#78d5fa', '#7b6eee'];
@@ -28,7 +30,7 @@ export function twilightActorView(renderer, game) {
   if (!party.some(player => inTwilightReality(game, player))) return null;
   const monsters = new Set((game.enemies || []).filter(actor =>
     !actor.unattackable && actor.faction !== 'ally' && actor.faction !== 'neutral').map(actor => actor.id));
-  return {canvas: renderer.ctx.canvas, monsters, players: new Set(party.map(player => player.id))};
+  return {canvas: renderer.ctx.canvas, monsters, players: new Set(party.map(player => player.id)),footLights:new Map()};
 }
 
 export function twilightActorRole(view, context, actor) {
@@ -59,8 +61,31 @@ function actorMotes(c, actor, time, size, monster) {
   c.restore();
 }
 
+// One small cached native-foot-light texture, grounded and painted behind the living rig.
+// It is never a caster, collider, or second full-screen lighting pass.
+let twilightFootGlow;
+function paintTwilightFootGlow(animator,c,actor,time,size,monster){
+  if(actor.hp<=0||!Number.isFinite(actor.x+actor.y)||actor.patronus)return;
+  if(!railwayRasterReady(twilightFootGlow)){
+    twilightFootGlow=railwayRaster(64,32,'twilight-foot-glow').canvas;
+    const p=twilightFootGlow.getContext('2d');p.save();p.scale(1,.5);
+    const glow=p.createRadialGradient(32,32,1,32,32,32);
+    glow.addColorStop(0,'#db8be7b0');glow.addColorStop(.24,'#ae60d190');glow.addColorStop(.62,'#7c399b38');glow.addColorStop(1,'#6c2b9700');
+    p.fillStyle=glow;p.fillRect(0,0,64,64);p.restore();
+  }
+  const lift=actor.jumpHeight||0,w=Math.max(18,Math.min(70,size*.94)),h=w*.40;
+  const pulse=.91+Math.sin(time*2.1+actor.x*.011+actor.y*.007)*.09;
+  const strength=pulse*(monster?.74:.57)*Math.max(.3,1-lift/80),baseAlpha=c.globalAlpha;
+  const x=actor.x-w/2,y=actor.y+lift-h*.4;
+  c.save();c.globalCompositeOperation='screen';c.globalAlpha*=strength;
+  c.drawImage(twilightFootGlow,Math.round(x),Math.round(y),Math.round(w),Math.round(h));c.restore();
+  const lights=animator.twilightReality?.footLights;
+  if(lights&&lights.size<128)lights.set(actor.id,{x,y,w,h,strength:baseAlpha*strength});
+}
+
 export function paintTwilightActor(animator, context, actor, time, size, role, paint) {
   const monster = role === 'monster';
+  if(role&&role!=='explorer')paintTwilightFootGlow(animator,context,actor,time,size,monster);
   if (role === 'resident' || !Number.isFinite(actor.x + actor.y)) {
     const result = paint(context);
     if (role && Number.isFinite(actor.x + actor.y)) actorMotes(context, actor, time, size, false);
@@ -69,9 +94,9 @@ export function paintTwilightActor(animator, context, actor, time, size, role, p
 
   // Mask the original pose once to color the actual silhouette. Joints,
   // attack animation, and the actor's existing rendering path stay native.
-  const buffer = animator.twilightActorBuffer ??= document.createElement('canvas');
   const span = Math.ceil(Math.max(104, size * 3.7) / 32) * 32;
-  if (buffer.width < span || buffer.height < span) buffer.width = buffer.height = span;
+  let buffer=animator.twilightActorBuffer;
+  if(!railwayRasterReady(buffer)||buffer.width<span||buffer.height<span)buffer=animator.twilightActorBuffer=railwayRaster(span,span,'twilight-actor',undefined,{cpu:false}).canvas;
   const c = buffer.getContext('2d');
   const x = Math.floor(actor.x - span / 2), y = Math.floor(actor.y - span * .68);
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -94,8 +119,8 @@ export function paintTwilightActor(animator, context, actor, time, size, role, p
   c.restore();
 
   // A one-pixel directional rim follows the live rig, including held items.
-  const rim = animator.twilightActorRim ??= document.createElement('canvas');
-  if (rim.width < span || rim.height < span) rim.width = rim.height = span;
+  let rim=animator.twilightActorRim;
+  if(!railwayRasterReady(rim)||rim.width<span||rim.height<span)rim=animator.twilightActorRim=railwayRaster(span,span,'twilight-actor-rim',undefined,{cpu:false}).canvas;
   const mask = rim.getContext('2d');
   mask.globalCompositeOperation = 'copy';
   mask.drawImage(buffer, 0, 0, span, span, 0, 0, span, span);
@@ -139,6 +164,19 @@ export function paintTwilightConsumption(c, actor, time, size, front) {
     if (i % 4 === 0) glint(c,x + width * .5,y - 1,'#d4a2eb');
   }
   c.restore();
+}
+
+// The main scene receives the true purple source through night-cycle lighting.
+// Preserve a restrained luminous core through the very strong final Void grade.
+function paintVoidTorchCore(c,camera,w,h,grade,time,party,game){
+  c.save();c.globalCompositeOperation='screen';
+  for(const p of party){
+    if(p.hp<=0||!inTwilightReality(game,p)||!hasHeldTorch(p))continue;
+    const z=camera.zoom,x=w/2+(p.x-camera.x)*z,y=h/2+(p.y-19-(p.jumpHeight||0)-(p.groundHeight||0)-camera.y)*z;
+    const r=106*z*(1+.025*Math.sin(time*8+p.x));if(x+r<0||y+r<0||x-r>w||y-r>h)continue;
+    const glow=c.createRadialGradient(x,y,0,x,y,r);glow.addColorStop(0,'#e6a9ff90');glow.addColorStop(.22,'#c46bf469');glow.addColorStop(.58,'#9a38de2a');glow.addColorStop(1,'#872fcf00');
+    c.globalAlpha=grade*.85;c.fillStyle=glow;c.fillRect(x-r,y-r,r*2,r*2);
+  }c.restore();
 }
 
 function paintVoidGrade(c, camera, w, h, grade) {
@@ -351,6 +389,18 @@ export function drawTwilightWorld(renderer, game, w, h) {
       c.drawImage(highlights, 0, 0, w, h);
       c.restore();
     }
+    // Restore the small floor pools of only actually drawn, camera-visible actors.
+    // Their cached ellipse has no full-screen readback and leaves silhouettes above its centre.
+    if(twilightFootGlow){
+      const camera=renderer.camera,z=camera.zoom,lights=renderer.animator?.twilightReality?.footLights;
+      if(lights?.size){c.save();c.globalCompositeOperation='screen';
+        for(const light of lights.values()){
+          const x=w/2+(light.x-camera.x)*z,y=h/2+(light.y-camera.y)*z;
+          c.globalAlpha=grade*light.strength*.72;
+          c.drawImage(twilightFootGlow,Math.round(x),Math.round(y),Math.round(light.w*z),Math.round(light.h*z));
+        }c.restore();}
+    }
+    paintVoidTorchCore(c,renderer.camera,w,h,grade,time,party,game);
     paintFloorMist(c, renderer.camera, time, w, h, grade);
     paintMotes(c, renderer.camera, time, w, h, grade);
   }

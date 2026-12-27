@@ -61,7 +61,7 @@ test('Archer and Wizard can each beat all twenty-five authored stages with norma
  for(const type of ['archer','wizard']){
   const g=createIronwoodSiegeGame({seed:42});g.start(42,type);
   for(let frame=0;frame<60*1500&&['playing','map'].includes(g.getState().mode);frame++){
-   if(g.getState().mode==='map'){assert(g.confirmMap());continue;}const {state,player:p,enemies,drops}=g.snapshot();let x=0,y=0,fire=false,secondary=false;
+   if(g.getState().mode==='map'){if(g.getState().mapTraveling)g.update(1/60,{});else assert(g.confirmMap());continue;}const {state,player:p,enemies,drops}=g.snapshot();let x=0,y=0,fire=false,secondary=false;
    const cand=enemies.sort((a,b)=>Math.hypot(a.x-p.x,(a.y-p.y)*1.5)-Math.hypot(b.x-p.x,(b.y-p.y)*1.5))[0],heal=drops.find(d=>['heart','heal'].includes(d.kind));
    if(state.gateOpen){x=1;if(heal&&p.hp<90&&Math.abs(p.x-heal.x)<70)y=Math.sign(heal.y-p.y);}
    else if(heal&&p.hp<68&&Math.hypot(heal.x-p.x,heal.y-p.y)<100){x=Math.abs(heal.x-p.x)>8?Math.sign(heal.x-p.x):0;y=Math.abs(heal.y-p.y)>7?Math.sign(heal.y-p.y):0;}

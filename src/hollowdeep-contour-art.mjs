@@ -1,5 +1,6 @@
 import {hollowdeepContourDistance} from './hollowdeep-contour.mjs';
 import {hollowdeepChamberAt} from './hollowdeep-gallery.mjs';
+import {drawCaveFloorCell,drawCavePoolCell} from './cave-floor-art.mjs';
 const SIZE=32,STEP=2,cache=new Map(),LIMIT=384;
 const voidInk='#101923';
 const ramps={moonstone:['#78989516','#78add326'],amber:['#ad98621a','#b49b7928'],fungal:['#778c6c1a','#5e87742a'],slime:['#648d7916','#54786a24']};
@@ -49,8 +50,8 @@ function paint(c,tx,ty,grid,kind){
 }
 // The tile-centre topology stays immutable; this overlay is cached with the
 // exact surrounding native floor cells instead of a per-frame world scan.
-export function drawHollowdeepContour(c,x,y,tx,ty,kind,openAt){
- const grid=[];for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)grid.push(Number(openAt(tx+dx,ty+dy)));
+export function drawHollowdeepContour(c,x,y,tx,ty,kind,openAt,providedGrid=null){
+ const grid=providedGrid??[];if(!providedGrid)for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)grid.push(Number(openAt(tx+dx,ty+dy)));
  if(grid.every(v=>!v)){c.fillStyle=voidInk;c.fillRect(x,y,SIZE,SIZE);return;}
  if(grid.every(Boolean)&&!hollowdeepChamberAt(tx*32+16,ty*32+16))return;
  const id=`${tx}:${ty}:${kind}:${grid.join('')}`;let image=cache.get(id);
@@ -58,3 +59,12 @@ export function drawHollowdeepContour(c,x,y,tx,ty,kind,openAt){
  c.imageSmoothingEnabled=false;c.drawImage(image,x,y);
 }
 export const hollowdeepContourCacheStats=()=>({entries:cache.size,limit:LIMIT});
+
+// Shared exact cell painter for the native detail and lightweight cave worker.
+// Fully closed rock is opaque void; avoid generating limestone hidden below it.
+export function paintHollowdeepCell(c,x,y,tx,ty,kind,openAt,kindAt){
+ const grid=[];for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)grid.push(Number(openAt(tx+dx,ty+dy)));
+ if(grid.every(v=>!v)){c.fillStyle=voidInk;c.fillRect(x,y,SIZE,SIZE);return;}
+ if(kind==='water'||kind==='shallow')drawCavePoolCell(c,x,y,42,tx,ty,kindAt);else drawCaveFloorCell(c,x,y,SIZE,42,tx,ty,null);
+ drawHollowdeepContour(c,x,y,tx,ty,kind,openAt,grid);
+}

@@ -1,5 +1,5 @@
 const plans = new WeakMap();
-const motionStep = 18;
+const motionStep = 19;
 const margin = 65;
 
 function drawPlan(contour) {
@@ -62,7 +62,7 @@ export function drawTwilightVeil(ctx, bounds, time, contour) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   trace(ctx, spans);
-  for (const [width, color] of [[54, '#9c9ac128'], [27, '#b3abc63c'], [10, '#bfbacd44']]) {
+  for (const [width, color] of [[76, '#30245042'],[54,'#4f438d4b'],[31,'#7654b74c'],[13,'#9270d431']]) {
     ctx.lineWidth = width;
     ctx.strokeStyle = color;
     ctx.stroke();
@@ -77,24 +77,25 @@ export function drawTwilightVeil(ctx, bounds, time, contour) {
       const pulse = Math.sin(time * .81 + cell * .64), stream = Math.sin(time * .31 + cell * .25);
       const slip = Math.round(Math.sin(time * .48 + cell * .93) * 8);
       const out = 14 + stream * 16 + seed * 19;
-      ctx.fillStyle = seed > .46 ? '#b1a8d248' : '#7b86b843';
+      ctx.fillStyle = seed > .46 ? '#8c5dc971' : '#555ab264';
       fogShred(ctx, startX + outwardX * out + slip, startY + outwardY * out + pulse * 3,
         Math.round(29 + seed * 35), Math.round(9 + seed * 14), Math.round(seed * 4));
 
       const inner = -9 + pulse * 9;
-      ctx.fillStyle = pulse > .1 ? '#cdd1e763' : '#b6b3d450';
+      ctx.fillStyle = pulse > .1 ? '#b68ce27d' : '#7461b76a';
       fogShred(ctx, startX + outwardX * inner + slip, startY + outwardY * inner,
         Math.round(15 + seed * 22), Math.round(6 + seed * 8), 1);
 
       if (cell % 3 === 0) {
-        ctx.fillStyle = '#d4dcf3ae';
-        ctx.fillRect(Math.round(startX + slip), Math.round(startY), 2 + Math.round(seed * 3), 1);
+        const starX=Math.round(startX+outwardX*(out*.6)+slip),starY=Math.round(startY+outwardY*(out*.6));
+        ctx.globalAlpha=.62+.32*Math.max(0,pulse);ctx.fillStyle=seed>.5?'#e8c9ff':'#a9dfff';ctx.fillRect(starX-1,starY,3,1);ctx.fillRect(starX,starY-1,1,3);
+        if(seed>.65){ctx.fillStyle='#b49be866';ctx.fillRect(starX-2,starY-2,5,5);ctx.fillStyle='#f2e6ff';ctx.fillRect(starX,starY,1,1);}ctx.globalAlpha=1;
       }
     }
   }
   // This continuous contour marks the trigger. The softer wisps drift around it.
   ctx.lineWidth = 2;
-  ctx.strokeStyle = '#c9d1ed87';
+  ctx.strokeStyle = '#9372ce28';
   ctx.stroke();
   ctx.restore();
 }

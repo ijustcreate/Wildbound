@@ -30,6 +30,7 @@ import {shrinkingScale} from './shrinking-candy.mjs';
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
 import {companionVisualActor} from './companion-locomotion.mjs';
 import {creaturePackVisualActor} from './creature-pack-animation-routing.mjs';
+import {crabForm} from './crab-variants.mjs';
 export const usesLegacyWildFaunaArt = actor =>
   WILD_FAUNA_KINDS.includes(actor?.kind) && !['chicken','penguin','river_otter'].includes(actor.kind);
 import {beastMotions,beastMotionRevisions} from './beast-motion.mjs';
@@ -124,6 +125,9 @@ function drawTorchLayer(ctx,torches,actor,time,size,behind){
 // Poses are independent of frame rate. Rasterize articulated parts at 64px,
 // then scale with nearest-neighbour sampling to retain actual pixel edges.
 import {drawFateAura} from './hardcore-characters.mjs';
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
+const actorRaster=(w,h,kind,old)=>railwayRaster(w,h,kind,old,{cpu:kind==='actor-player-frame'||kind==='actor-seat'}).canvas;
+const healthyActorRaster=(old,w,h,kind)=>railwayRasterReady(old)&&old.width===w&&old.height===h?old:actorRaster(w,h,kind,old);
 // A 48-unit actor is authored at its native pose scale. Larger bosses use a
 // denser paint surface while keeping the very same world bounds and ground pivot.
 const rigDensity=size=>Math.min(4,Math.max(1,Math.ceil(size/48)));
@@ -223,15 +227,12 @@ export class Animator {
   }
   constructor(assets) {
     this.assets = assets;
-    this.surface = document.createElement("canvas");
-    this.surface.width = this.surface.height = 64;
+    this.surface = actorRaster(64,64,'actor-fallback');
     this.ctx = this.surface.getContext("2d");
     this.frameCache = new WeakMap();
     this.guardianFlights = new WeakMap();
-    this.rigSurface = document.createElement("canvas");
-    this.rigSurface.width = this.rigSurface.height = 256;
-    this.humanoidSurface=document.createElement('canvas');
-    this.humanoidSurface.width=this.humanoidSurface.height=512;
+    this.rigSurface = actorRaster(256,256,'actor-rig');
+    this.humanoidSurface=actorRaster(512,512,'actor-humanoid');
     this.stampedeFrames = new Map();
     this.playerFrames = new Map();
     this.residentFrames = new Map();
@@ -311,8 +312,11 @@ export class Animator {
       ctx.save();
       ctx.translate(actor.x,actor.y-(actor.jumpHeight||0)-13);
       ctx.rotate(Math.atan2(actor.dashY,actor.dashX));
+      // Vertical flight is foreshortened; keep the streak cluster anchored
+      // tightly around the rider/broom instead of a wide horizontal fan.
+      const spread=Math.abs(actor.dashX)<Math.abs(actor.dashY)*.22?.46:1;
       for(let i=0;i<11;i++){
-        const y=(i%2?1:-1)*(4+i*2),x=-Math.floor((time*290+i*17)%43),length=24+i*7%31;
+        const y=Math.round((i%2?1:-1)*(4+i*2)*spread),x=-Math.floor((time*290+i*17)%43),length=24+i*7%31;
         ctx.fillStyle='#86e7fa54';ctx.fillRect(x-length,y-1,length,3);
         ctx.fillStyle=i%3?'#fff6c7de':'#e9ffff';ctx.fillRect(x-length+7,y,length-7,1);
         ctx.fillRect(x-length-6,y,3,1);
@@ -405,8 +409,7 @@ export class Animator {
     return paint();
   }
   drawCutoutCharacter(ctx,actor,time,size,lighting){
-    this.cutoutSource??=document.createElement('canvas');const source=this.cutoutSource;
-    if(source.width!==320){source.width=source.height=320;}
+    const source=this.cutoutSource=healthyActorRaster(this.cutoutSource,320,320,'actor-cutout');
     const c=source.getContext('2d');c.resetTransform();c.clearRect(0,0,320,320);c.globalAlpha=1;c.filter='none';c.globalCompositeOperation='source-over';c.imageSmoothingEnabled=false;
     const scale=96/size;c.setTransform(scale,0,0,scale,160,160);
     const torches=[];
@@ -421,10 +424,7 @@ export class Animator {
     const amount=growthScale(actor)-1;
     if(amount>0){
       // Tint a copy so cached poses and the other player's lighting stay intact.
-      const glow=this.growthFrame??=document.createElement('canvas');
-      if(glow.width!==surface.width||glow.height!==surface.height){
-        glow.width=surface.width;glow.height=surface.height;
-      }
+      const glow=this.growthFrame=healthyActorRaster(this.growthFrame,surface.width,surface.height,'actor-growth');
       const c=glow.getContext('2d'),pulse=.5+.5*Math.cos(actor.field.mushroomRemaining*Math.PI*3);
       c.clearRect(0,0,glow.width,glow.height);
       c.save();
@@ -442,9 +442,7 @@ export class Animator {
       surface=glow;
     }
     if(!lighting?.lights.length)return surface;
-    this.litSurface??=document.createElement('canvas');
-    const target=this.litSurface;
-    if(target.width!==surface.width||target.height!==surface.height){target.width=surface.width;target.height=surface.height;}
+    const target=this.litSurface=healthyActorRaster(this.litSurface,surface.width,surface.height,'actor-lit');
     const c=target.getContext('2d');c.clearRect(0,0,target.width,target.height);c.imageSmoothingEnabled=false;c.drawImage(surface,0,0);
     shadeCharacterSurface(target,lighting,{pixelsPerWorld:surface.width/worldWidth});return target;
   }
@@ -546,9 +544,10 @@ export class Animator {
           actor.witchHatMotion&&witchHatFrame(actor.witchHatMotion),merlinBeardFrame(actor,time)]);
         const halfSpan=tallHat?72:64,drawSize=size*halfSpan/24;
         let seat=this.seatedFrames.get(key);
-        if(seat)this.seatedFrames.delete(key);
+        if(railwayRasterReady(seat))this.seatedFrames.delete(key);
         else{
-          seat=document.createElement('canvas');seat.width=seat.height=halfSpan*8;
+          if(seat)this.seatedFrames.delete(key);
+          seat=actorRaster(halfSpan*8,halfSpan*8,'actor-seat');
           const pen=seat.getContext('2d');pen.scale(4,4);pen.translate(halfSpan,halfSpan);
           rigSubject(nameKey).draw(pen,{...actor,playerFrame:frame},time);
           if(this.seatedFrames.size>=40)this.seatedFrames.delete(this.seatedFrames.keys().next().value);
@@ -687,6 +686,7 @@ export class Animator {
         if(resident)this.residentsVisible=true;
         const slot=resident&&this.residentFrames.get(resident);
         let surface = resident?(slot?.key===key?slot.surface:null):this.playerFrames.get(key);
+        if(surface&&!railwayRasterReady(surface)){if(!resident)this.playerFrames.delete(key);surface=null;}
         // Keep recurring poses hot when other actors stream through the view.
         if(surface&&!resident&&this.playerFrames.size>=64){
           this.playerFrames.delete(key);
@@ -701,12 +701,11 @@ export class Animator {
             const oldest=this.playerFrames.keys().next().value;
             surface=this.playerFrames.get(oldest);
             this.playerFrames.delete(oldest);
-          }else surface = slot?.surface||document.createElement("canvas");
+          }else surface = slot?.surface;
           if(slot)slot.key=null;
-          this.cutoutIdentities?.delete(surface);
-          if(surface.width!==halfSpan*8||surface.height!==halfSpan*8)
-            surface.width = surface.height = halfSpan*8;
-          const cc = surface.getContext("2d");
+          if(surface)this.cutoutIdentities?.delete(surface);
+          surface=healthyActorRaster(surface,halfSpan*8,halfSpan*8,'actor-player-frame');
+          const cc = surface.getContext('2d');
           if(slot||evict)cc.clearRect(0,0,surface.width,surface.height);
           cc.save();
           try{
@@ -826,14 +825,8 @@ export class Animator {
       const humanoid=!!(subject.data?.joints?.handL&&subject.data?.joints?.footL&&!subject.data.skeleton&&!subject.data.robot);
       // Native articulated pixel parts use a bounded surface at detail resolution.
       const detailed=humanoid||['murk_wolf','dreadmane_lion','slime','forest_fox','reed_shark_field'].includes(nameKey);
-      let surface=detailed?this.humanoidSurface:this.rigSurface;
-      if(detailed&&tallHat){
-        if(!this.tallHumanoidSurface){
-          this.tallHumanoidSurface=document.createElement('canvas');
-          this.tallHumanoidSurface.width=this.tallHumanoidSurface.height=576;
-        }
-        surface=this.tallHumanoidSurface;
-      }
+      let surface=detailed?(this.humanoidSurface=healthyActorRaster(this.humanoidSurface,512,512,'actor-humanoid')):(this.rigSurface=healthyActorRaster(this.rigSurface,256,256,'actor-rig'));
+      if(detailed&&tallHat)surface=this.tallHumanoidSurface=healthyActorRaster(this.tallHumanoidSurface,576,576,'actor-tall');
       const halfSpan=surface.width/(detailed?8:2),drawSize=size*halfSpan/24;
       if(!detailed&&density>1){
         this.largeRigSurfaces??=new Map();
@@ -919,7 +912,7 @@ export class Animator {
       }
       if(crowd){
         const key=JSON.stringify([nameKey,actor.state,actor.moving,actor.animationAction,actor.tactics?.phase,
-          actor.speciesCombat?.phase,actor.equipment,actor.zombieVariant,actor.skin,actor.slimeVariant,!!actor.nightWildEyes,
+          actor.speciesCombat?.phase,actor.equipment,actor.zombieVariant,actor.skin,actor.slimeVariant,!!actor.nightWildEyes,nameKey==='crab'?crabForm(actor).key:'',
           facingIndex(actor.faceX,actor.faceY),surface.width,outlineWidth()]);
         slot=this.crowdPoses.get(actor.id);
         if(slot?.key===key&&slot.model===subject.data&&time>=slot.time&&time-slot.time<1/12){
@@ -963,9 +956,7 @@ export class Animator {
           poses.delete(oldest);poseIndex=entry.index;
         }
         const i=poseIndex??poses.size;poseIndex=i;
-        const canvas=this.sceneSurfaces[i]??=document.createElement('canvas');
-        if(canvas.width!==surface.width||canvas.height!==surface.height)canvas.width=canvas.height=surface.width;
-        surface=canvas;
+        surface=this.sceneSurfaces[i]=healthyActorRaster(this.sceneSurfaces[i],surface.width,surface.height,'actor-scene');
       }
       if(reusable&&prev?.surface===surface&&prev.frame===this.sceneFrame&&prev.nameKey===nameKey&&prev.time===time&&prev.size===size&&sameLocalPose(prev.actor,actor)){
         if(poses){poses.delete(actor.id);poses.set(actor.id,prev);}
@@ -1025,6 +1016,7 @@ export class Animator {
       return;
     }
     if (rig?.mode === "rig") {
+      this.rigSurface=healthyActorRaster(this.rigSurface,256,256,'actor-rig');
       const c = this.rigSurface.getContext("2d");
       c.clearRect(0, 0, 256, 256);
       c.imageSmoothingEnabled = false;
@@ -1070,6 +1062,7 @@ export class Animator {
       );
       return;
     }
+    if(!railwayRasterReady(this.surface)){this.surface=actorRaster(64,64,'actor-fallback');this.ctx=this.surface.getContext('2d');}
     const c = this.ctx;
     c.clearRect(0, 0, 64, 64);
     c.imageSmoothingEnabled = false;

@@ -830,3 +830,56 @@ dialog#felix-arcade-cabinet {
 #felix-arcade-cabinet .cab-party-deck button.cab-party-leave{
  background:radial-gradient(ellipse at 43% 30%,#d591a2 0 24%,#a75b76 25% 56%,#793d59 57% 78%,#542d45 79%);
 }
+
+/* Ghost Maze native card action occupies x116..268, y128..145 of 384×216. */
+#felix-arcade-cabinet[data-game="ghost-maze"] .cab-screen-menu:is(.cab-mode-title,.cab-mode-paused,.cab-mode-lost) .cab-menu-confirm{
+ top:63.2%!important;left:50%;width:39.58%;height:7.87%;min-height:0;padding:0;
+ border:1px solid transparent;background:transparent;outline:none;box-shadow:none;
+}
+#felix-arcade-cabinet[data-game="ghost-maze"] .cab-screen-menu:is(.cab-mode-title,.cab-mode-paused,.cab-mode-lost) .cab-menu-confirm:focus-visible{
+ outline:1px solid #f5d596;outline-offset:0;background:#e9c77e18;
+}
+/* Arcade hardware uses actual native-resolution hand-authored pixel clusters.
+   The 5×5 stick sheet has a single fixed socket pivot in all analog poses. */
+#felix-arcade-cabinet .cab-joystick,
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick,
+#felix-arcade-cabinet .cab-party-deck .cab-party-stick{
+ --stick-px:2;--stick-py:2;
+ background-color:#23373e;background-image:url('../assets/felix-arcade/control-stick-red.png');
+ background-size:500% 500%;background-position:calc(var(--stick-px)*25%) calc(var(--stick-py)*25%);
+ background-repeat:no-repeat;image-rendering:pixelated;
+}
+#felix-arcade-cabinet .cab-stick-base,#felix-arcade-cabinet .cab-stick-stem,#felix-arcade-cabinet .cab-stick-knob{display:none}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick,
+#felix-arcade-cabinet .cab-party-deck .cab-party-stick{background-image:url('../assets/felix-arcade/control-stick-blue.png');color:transparent;text-shadow:none}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick::before,
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick::after,
+#felix-arcade-cabinet .cab-face::before,
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attack::before{content:none}
+#felix-arcade-cabinet .cab-face,
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attack:is(:nth-child(n),:last-child){
+ background:var(--pixel-cap) center/100% 100% no-repeat #172b32;
+ image-rendering:pixelated;color:transparent;text-shadow:none;box-shadow:none;border-color:#172b32;
+}
+#felix-arcade-cabinet .cab-start{--pixel-cap:url('../assets/felix-arcade/control-cap-a.png')}
+#felix-arcade-cabinet .cab-exit{--pixel-cap:url('../assets/felix-arcade/control-cap-b.png')}
+#felix-arcade-cabinet .cab-secondary{--pixel-cap:url('../assets/felix-arcade/control-cap-x.png')}
+#felix-arcade-cabinet .cab-hard-drop{--pixel-cap:url('../assets/felix-arcade/control-cap-y.png')}
+#felix-arcade-cabinet .cab-duel-attack[data-attack=light]{--pixel-cap:url('../assets/felix-arcade/control-cap-lp.png')}
+#felix-arcade-cabinet .cab-duel-attack[data-attack=medium]{--pixel-cap:url('../assets/felix-arcade/control-cap-mp.png')}
+#felix-arcade-cabinet .cab-duel-attack[data-attack=heavy]{--pixel-cap:url('../assets/felix-arcade/control-cap-hp.png')}
+#felix-arcade-cabinet .cab-duel-attack[data-attack=lightKick]{--pixel-cap:url('../assets/felix-arcade/control-cap-lk.png')}
+#felix-arcade-cabinet .cab-duel-attack[data-attack=mediumKick]{--pixel-cap:url('../assets/felix-arcade/control-cap-mk.png')}
+#felix-arcade-cabinet .cab-duel-attack[data-attack=heavyKick]{--pixel-cap:url('../assets/felix-arcade/control-cap-hk.png')}
+#felix-arcade-cabinet .cab-duel-attack[data-attack=special]{--pixel-cap:url('../assets/felix-arcade/control-cap-sp.png')}
+#felix-arcade-cabinet .cab-party-deck button:not(.cab-party-stick){background:#376b60 url('../assets/felix-arcade/control-cap-green.png') center/100% 100% no-repeat;image-rendering:pixelated;box-shadow:none}
+#felix-arcade-cabinet .cab-party-deck button.cab-party-leave{background:#624253 url('../assets/felix-arcade/control-cap-red.png') center/100% 100% no-repeat}
+#felix-arcade-cabinet .cab-face:active,#felix-arcade-cabinet .cab-face.cab-held,
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-attack:active{box-shadow:none;filter:brightness(.86);transform:translateY(2px)}
+
+/* Native Ghost Maze splash button: match the drawn 152x17 title action. */
+#felix-arcade-cabinet[data-game="ghost-maze"] .cab-screen-menu.cab-mode-title .cab-menu-confirm{top:94.2%!important;left:50%;width:39.58%;height:7.87%;}
+
+#felix-arcade-cabinet[data-game="sky-squadron"]{--cab-lit:#f4db9f;--cab-trim:#70b3b3;--cab-case:#34576a;--cab-shade:#182d3b}
+#felix-arcade-cabinet[data-game="sky-squadron"] .cab-marquee{background:linear-gradient(110deg,#254c5b,#527d7c 53%,#263d57)}
+#felix-arcade-cabinet[data-game="sky-squadron"] .cab-marquee-name{color:#ffedb0;text-shadow:2px 2px #567e7c,3px 4px #18282d}

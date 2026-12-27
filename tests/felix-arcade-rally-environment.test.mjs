@@ -79,3 +79,17 @@ test('native skids leave paired bounded marks for hard braking and CPU drift; th
  assert.ok(marks.length<=220&&marks.every(m=>m.life>0&&m.life<=1.25));
  const old=marks[0];tick(g,85,{});assert.ok(!g.getSkidMarks().some(m=>m.driver===old.driver&&m.a.x===old.a.x&&m.a.y===old.a.y),'original mark fades out in bounded lifetime');restore(g,fixture(start(),atTrack(tr,40,0,0)));tick(g,95,{});assert.equal(g.getSkidMarks().length,0,'marks reset on restore and stationary cars leave none');
 });
+
+test('ordinary off-road cap is lower than former 54 percent; pickup keeps a modest off-road advantage',()=>{
+ const tr=RALLY_TRACKS[0],measure=(profile,lane)=>{
+  const g=createWildboundRallyGame({seed:42});g.selectCar(profile);g.start();
+  restore(g,fixture(g,atTrack(tr,tr.totalLength*.135,lane,75)));tick(g,42,{fire:true});
+  const state=g.getState();assert.equal(state.collisions,0);assert.equal(state.boost,0);return state;
+ };
+ const sedan=measure('court-car-0',tr.width*.63),pickup=measure('pickup',tr.width*.63);
+ const sedanRoad=measure('court-car-0',0),pickupRoad=measure('pickup',0);
+ assert(sedan.offroad&&pickup.offroad&&!sedanRoad.offroad&&!pickupRoad.offroad);
+ assert(sedan.speed<99&&pickup.speed<108,'old measured caps 104.22/113.42');
+ assert(pickup.speed>sedan.speed*1.05&&pickup.speed<sedan.speed*1.18);
+ assert(sedanRoad.speed>140&&pickupRoad.speed>130&&sedanRoad.speed>pickupRoad.speed);
+});

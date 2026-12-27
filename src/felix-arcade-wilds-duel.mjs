@@ -1,3 +1,4 @@
+import {drawDuelRosterBackdrop} from './felix-arcade-title-art.mjs';
 // Wilds Duel — original Wildbound fighting cabinet. No upstream graphics/audio.
 // MIT adaptation of YokosukaJS animata.js (c) 2018 Allen Ussher;
 // https://github.com/allenu/YokosukaJS/tree/e5c2af9037d0ad3af88e1807aeb0b340c0809ddb
@@ -305,7 +306,7 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
  }
  function panel(c,x,y,w,h){rect(c,x,y,w,h,'#202435');border(c,x,y,w,h,'#a89c86');}
  function draw(){if(disposed||!ctx)return false;const c=ctx;c.imageSmoothingEnabled=false;background(c);
-  if(mode==='title'){panel(c,15,12,354,193);text(c,'WILDS DUEL',W/2,19,18,'#f4d698','center');text(c,count===2?'TWO PLAYER VERSUS':'SINGLE PLAYER VS CPU',W/2,39,8,'#aad3c7','center');
+  if(mode==='title'){drawDuelRosterBackdrop(c);text(c,count===2?'TWO PLAYER VERSUS':'SINGLE PLAYER VS CPU',W/2,39,8,'#aad3c7','center');
    for(let i=0;i<6;i++){const col=i%3,row=Math.floor(i/3),x=30+col*108,y=47+row*64,cfg=WILDS_DUEL_FIGHTERS[i],p1=selected[0]===i,p2=selected[1]===i;
     rect(c,x+2,y+2,104,60,'#2d3343');border(c,x+2,y+2,104,60,p1?'#f0b67e':p2?'#82d3d8':'#556579');
     drawWildsDuelFighter(c,{cfg,anim:{state_name:'idle',frame_index:Math.floor(attract*7)%4}},{x:x+22,y:y+50,face:1,scale:1.65});

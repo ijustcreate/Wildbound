@@ -289,7 +289,7 @@ export function catchCritter(g,p){
  const wild=g.trainTest?.design.wildLands, r=wild?null:ensure(g);
  const a=wild?catchableWildCoastalCritter(g,p):r.animals.filter(a=>Math.hypot(a.x-p.x,a.y-p.y)<46&&(a.x-p.x)*(p.faceX||0)+(a.y-p.y)*(p.faceY||0)>=-8).sort((a,b)=>distance(a,p)-distance(b,p))[0];
  if(!a){g.message('No critter within reach.');return true;}
- const preferred=critterContainer(a.kind),copy=structuredClone(p.inventory);migrateLegacySupplies(copy);
+ const preferred=a.lighthouseCrab?'empty_jar':critterContainer(a.kind),copy=structuredClone(p.inventory);migrateLegacySupplies(copy);
  const containers=[preferred,...CRITTER_CONTAINERS.filter(c=>c!==preferred)];
  const consume=list=>{for(const type of containers){if(take(list,type))return type;}for(const item of list||[])if(ITEMS[item?.type]?.bag&&item.contents){const found=consume(item.contents);if(found)return found;}return null;};
  const container=consume(copy);

@@ -281,7 +281,7 @@ body.touch-input-playing #game-canvas { touch-action: none; }
 
 /* Keep the download and updater together, instead of forcing the reader to
    scroll past padding inherited from the global full-width button styles. */
-#settings-gameplay:has(#web-update:not([hidden])) > .subtle { margin: 1cqw 0 2cqw; }
+#settings-interface:has(#web-update:not([hidden])) > #multiplayer-view-help { margin: 1cqw 0 2cqw; }
 #settings-dialog :is(#web-update, #web-offline):not([hidden]) {
   display: grid;
   align-items: start;

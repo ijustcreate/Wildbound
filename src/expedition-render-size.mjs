@@ -1,6 +1,7 @@
 // Surface enemies and their player-controlled presentations must use the same
 // authored scale. Keep the original expedition-specific art sizing rules.
 import {tarantulaScale} from './tarantula-variants.mjs';
+import {crabScale} from './crab-variants.mjs';
 import {shoreGoblinScale} from './shore-goblin-scale.mjs';
 import {creatureRenderSize,PLAYER_RENDER_SIZE,REINDEER_RENDER_SCALE} from './render-settings.mjs';
 import {BELLKEEPER_SIZE} from './zombie-roles.mjs';
@@ -15,7 +16,7 @@ export function expeditionCreatureRenderSize(actor){
  if(reedShark(actor.kind))return reedSharkScale(actor);
  if(actor.kind==='carnivorous_flower'&&(actor.plantScale||actor.boardPlantScale))return PLAYER_RENDER_SIZE*(actor.plantScale||actor.boardPlantScale);
  const base=['elephant','zebra','forest_fox'].includes(actor.kind)?creatureRenderSize(actor.kind):PLAYER_RENDER_SIZE;
- return base*(actor.vixenPresto?1.65:actor.voidFamiliar?.72:actor.wildSlimeRole==='boss'?(actor.group==='mossbell-hollow'?MIREHEART_SCALE:WILD_SLIME_BOSS_SCALE):actor.holidayReindeer?REINDEER_RENDER_SCALE:1)*tarantulaScale(actor)*shoreGoblinScale(actor);
+ return base*(actor.vixenPresto?1.65:actor.voidFamiliar?.72:actor.wildSlimeRole==='boss'?(actor.group==='mossbell-hollow'?MIREHEART_SCALE:WILD_SLIME_BOSS_SCALE):actor.holidayReindeer?REINDEER_RENDER_SCALE:1)*tarantulaScale(actor)*shoreGoblinScale(actor)*crabScale(actor);
 }
 
 export const expeditionPartyRenderSize=(actor,fallback=PLAYER_RENDER_SIZE)=>

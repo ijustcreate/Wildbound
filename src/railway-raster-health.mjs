@@ -7,13 +7,13 @@ export function railwayRasterReady(canvas){
  const state=health.get(canvas);
  return !state||(!state.invalid&&!state.context?.isContextLost?.());
 }
-export function railwayRaster(width,height,kind,previous){
+export function railwayRaster(width,height,kind,previous,{cpu=true}={}){
  const canvas=railwayRasterReady(previous)?previous:document.createElement('canvas');
  canvas.width=width;
  if(canvas.height!==height)canvas.height=height;
  let state=health.get(canvas);
  if(!state){
-  const context=canvas.getContext('2d',{willReadFrequently:true});
+  const context=canvas.getContext('2d',cpu?{willReadFrequently:true}:undefined);
   state={context,kind,invalid:!context};health.set(canvas,state);
   const invalidate=()=>{state.invalid=true;};
   canvas.addEventListener?.('contextlost',invalidate);

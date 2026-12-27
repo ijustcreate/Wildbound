@@ -118,9 +118,13 @@ export function wildCemeteryProps(){
  // Small natural vine beds along the clearing margins, kept away from the
  // main walks and existing stone footprints. Stable IDs preserve harvests.
  const crops=[[-314,131],[-281,143],[-295,162],[296,111],[323,136],[282,145],[-107,-291],[-143,-300],[-128,-269],[142,263],[179,279],[155,301],[-338,212],[-362,183],[322,-249],[345,-223]];
+ // Retain the existing identities for these smaller natural beds; retired
+ // excess crops never resurrect or move a formerly harvested identity.
+ const kept=new Set([0,2,3,5,6,7,8]);
  for(const [i,[dx,dy]] of crops.entries()){
+  if(!kept.has(i))continue;
   const x=cx+dx,y=cy+dy;
-  if(wildCemeteryPathDistance(x,y)<39||props.some(o=>o.graveyardFootprint&&x>o.graveyardFootprint.x-12&&x<o.graveyardFootprint.x+o.graveyardFootprint.w+12&&y>o.graveyardFootprint.y-12&&y<o.graveyardFootprint.y+o.graveyardFootprint.h+12))continue;
+  if(wildCemeteryPathDistance(x,y)<52||[...props,lodge].some(o=>o.graveyardFootprint&&x>o.graveyardFootprint.x-12&&x<o.graveyardFootprint.x+o.graveyardFootprint.w+12&&y>o.graveyardFootprint.y-12&&y<o.graveyardFootprint.y+o.graveyardFootprint.h+12))continue;
   props.push({id:graveSitePumpkinId(i),kind:'pumpkin_crop',x,y,rootY:y,size:30,graveyard:true,procedural:true,nativeSource:'graveyard',_biome:'graveyard',patch:Math.floor(i/3),variant:i%5,picked:false});
  }
  props.push({...lodge,graveyardFootprint:{...lodge.graveyardFootprint}});

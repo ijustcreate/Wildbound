@@ -1,3 +1,4 @@
+import {huntContactRadius,clipHuntBodyMotion} from './felix-arcade-survivor-body.mjs';
 import {huntZombieVariant,huntZombieDef,huntRunnerSteer,HUNT_BLOAT_FUSE,HUNT_BLOAT_RADIUS,HUNT_SLIME_TRAIL_TIME,huntPoisonApply,huntPoisonStep,huntPoisonHazard,validHuntZombieVariant,validHuntPoison,drawHuntZombieVariant,drawHuntPoisonActor,drawHuntPoisonPool} from './felix-arcade-survivor-zombies.mjs';
 import {huntUpgradeCardRect} from './felix-arcade-survivor-upgrade-ui.mjs';
 import {huntPressure} from './felix-arcade-survivor-pressure.mjs';
@@ -330,8 +331,15 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    if(solid(e.x,e.y)&&e===p&&!huntSolid(buildings,e.x,e.y,radius))return !huntSolid(buildings,x,y,radius);
    return !solid(x,y)&&huntWallClear(buildings,e.x,e.y,x,y,radius);
  };
- if(pass(nx,e.y))e.x=nx;
- if(pass(e.x,ny))e.y=ny;
+ const bodyClip=(x,y)=>{
+   if(e!==p)return clipHuntBodyMotion(e.x,e.y,x,y,p.x,p.y,huntContactRadius(e));
+   // Dash remains the deliberate escape through a crowd. Walking uses solid
+   // bodies so ordinary movement cannot embed the hero in an approaching foe.
+   if(p.dash>0)return {x,y};
+   let next={x,y};for(const foe of enemies){if(foe.dead||Math.abs(foe.x-e.x)>30+Math.abs(x-e.x)||Math.abs(foe.y-e.y)>30+Math.abs(y-e.y))continue;next=clipHuntBodyMotion(e.x,e.y,next.x,next.y,foe.x,foe.y,huntContactRadius(foe));}return next;
+ };
+ const first=bodyClip(nx,e.y);if(pass(first.x,first.y)){e.x=first.x;e.y=first.y;}
+ const second=bodyClip(e.x,ny);if(pass(second.x,second.y)){e.x=second.x;e.y=second.y;}
  }
  function shootAt(e,a,speed,damage,color){emitSound('enemy-shot');return addBolt({x:e.x,y:e.y-5,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:3.6,r:e.id==='imp'?2.5:3,hostile:true,damage,color,style:e.id==='imp'?'enemy-fire':e.id==='skeleton_archer'?'enemy-arrow':'bolt'});}
  function shootWeb(e,a,damage){
@@ -459,8 +467,22 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   if(hazards.length>=25)return;
   hazards.push({x:e.x,y:e.y,r,damage,t:delay,max:delay,active:false});e.attack=.45;
  }
+ function releaseBodyOverlap(e){
+  if(p.dash>0||e.dead)return;
+  const r=huntContactRadius(e),dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy);
+  if(d>=r-.025)return;
+  // Repair old saves and the end of an intentional player dash, only by
+  // moving away through a legal wall-swept path. Never teleport a trapped foe
+  // through a building or displace the player.
+  const a=d>.01?Math.atan2(dy,dx):(e.uid*1.618)%TAU,radius=Math.min(4,Math.max(2,(e.def?.r||5)*.42));
+  for(const offset of [0,.55,-.55,1.1,-1.1]){
+   const x=p.x+Math.cos(a+offset)*(r+.03),y=p.y+Math.sin(a+offset)*(r+.03);
+   if(x<9||x>WW-9||y<12||y>WH-8||huntSolid(buildings,x,y,radius)||!huntWallClear(buildings,e.x,e.y,x,y,radius))continue;
+   e.x=x;e.y=y;return;
+  }
+ }
  function updateEnemy(e,dt){
-  if(e.dead)return;e.age+=dt;const pressure=huntPressure(wave);e.cast-=dt/(e.warning>0?1:pressure.rest);e.hit=Math.max(0,e.hit-dt);e.attack=Math.max(0,e.attack-dt);e.slow=Math.max(0,e.slow-dt);e.wallStrikeCd=Math.max(0,(e.wallStrikeCd||0)-dt);
+  if(e.dead)return;releaseBodyOverlap(e);e.age+=dt;const pressure=huntPressure(wave);e.cast-=dt/(e.warning>0?1:pressure.rest);e.hit=Math.max(0,e.hit-dt);e.attack=Math.max(0,e.attack-dt);e.slow=Math.max(0,e.slow-dt);e.wallStrikeCd=Math.max(0,(e.wallStrikeCd||0)-dt);
   const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx),u=dx/d,v=dy/d;
   const tactic=huntEnemyTactics(e,runSeed);
   let speed=e.def.speed*pressure.speed*tactic.speed*(e.slow>0?.58:1),mx=u,my=v;let move=true;
@@ -891,6 +913,12 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    const rows=['..ooo........','.ohgdo.......','og...do......','oh...hogggooo','od...goggggdo','.ogggdo...dgo','..ooo....ogo.','.........ooo.'],pal={o:'#493d30',g:'#e4b655',h:'#fff1a2',d:'#a07136'};
    for(let dy=0;dy<rows.length;dy++)for(let dx=0;dx<rows[dy].length;dx++){const col=pal[rows[dy][dx]];if(col){c.fillStyle=col;c.fillRect(x+dx-5,y+dy-4,1,1);}}
  }
+ function drawHeart(c,x,y){
+  // Six-pixel-high original red heart, with low-cost stepped rose glow.
+  const old=c.globalAlpha;c.globalAlpha=old*.12;c.fillStyle='#fa8d92';c.fillRect(x-4,y-3,9,7);c.fillRect(x-3,y-4,7,9);
+  c.globalAlpha=old;const rows=['.oo.oo.','ohrorho','orRRRro','.orRro.','..oro..','...o...'],pal={o:'#653b47',r:'#d85b69',R:'#f38991',h:'#ffd9cd'};
+  for(let yy=0;yy<rows.length;yy++)for(let xx=0;xx<rows[yy].length;xx++){const color=pal[rows[yy][xx]];if(color){c.fillStyle=color;c.fillRect(x+xx-3,y+yy-3,1,1);}}
+ }
  function drawGame(c){
   if(!p)return;const cx=px(clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH)),cy=px(clamp(p.y-SURVIVOR_HEIGHT*.5,0,WH-SURVIVOR_HEIGHT));
   background(c,cx,cy);
@@ -914,7 +942,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   for(const h of hazards){if(!onscreen(h,50))continue;if(h.kind==='poison')drawHuntPoisonPool(c,h,h.x-cx,h.y-cy,time);else drawHuntArea(c,h.x-cx,h.y-cy,h.r,h.active?'#f9cd8b':'#d57566',1-h.t/h.max,h.active?'impact':'warning');}
   for(const g of gems){if(!onscreen(g,8))continue;const x=px(g.x-cx),y=px(g.y-cy);if(g.kind==='xp'){
      const hue=g.xp>=5?'#d4a5ed':'#6fcbbb',by=y+Math.round(Math.sin(time*2.8+(g.x+g.y)*.13));c.fillStyle=hue;c.globalAlpha=.13;c.fillRect(x-2,by-4,5,8);c.fillRect(x-4,by-2,9,4);c.globalAlpha=.26;c.fillRect(x-2,by-2,5,4);c.globalAlpha=.82;c.fillRect(x-1,by-2,3,4);c.fillRect(x-2,by-1,5,2);c.globalAlpha=1;c.fillStyle='#effac7';c.fillRect(x-1,by-2,1,2);
-   }else if(g.kind==='key'){const by=y-1+Math.round(Math.sin(time*2.8+(g.x+g.y)*.13));c.fillStyle='#19282c66';c.fillRect(x-3,y+4,9,2);drawKey(c,x,by);}else{c.fillStyle='#d48c71';c.fillRect(x-2,y-3,5,6);c.fillStyle='#f9dcaf';c.fillRect(x-1,y-1,3,1);c.fillRect(x,y-2,1,3);}
+   }else if(g.kind==='key'){const by=y-1+Math.round(Math.sin(time*2.8+(g.x+g.y)*.13));c.fillStyle='#19282c66';c.fillRect(x-3,y+4,9,2);drawKey(c,x,by);}else{const by=y+Math.round(Math.sin(time*2.8+(g.x+g.y)*.13));drawHeart(c,x,by);}
   }
   for(const w of p.weapons)if(WEAPONS[w.id].kind==='orbit'){
     const a=weaponStats(w,p),n=Math.min(10,WEAPONS[w.id].count+Math.floor((w.level-1)/2)+(a.evolved?2:0));
@@ -1005,13 +1033,13 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    drawKey(c,235,39);pixText(c,String(p.keys||0),247,35,'#f5d783');
    const remaining=shrines.filter(v=>!v.claimed),goal=objectives.filter(o=>!o.done).sort((a,b)=>dist(a,p)-dist(b,p))[0],next=goal||remaining.sort((a,b)=>dist(a,p)-dist(b,p))[0];
    panel(c,283,33,96,12,'#17272b','#405555');pixText(c,goal?(goal.kind==='chest'?(p.keys?'TREASURE':'LOCKED'):'HOLD '+Math.ceil(HUNT_ZONE_DURATION-goal.progress)+'S'):'SIGIL '+(4-remaining.length)+'/4',288,35,'#cddab2');
-   if(mode==='playing')drawHuntZoneEdge(c,{player:p,objectives,viewX:px(clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH)),viewY:px(clamp(p.y-SURVIVOR_HEIGHT*.5,0,WH-SURVIVOR_HEIGHT)),width:SURVIVOR_WIDTH,height:SURVIVOR_HEIGHT,top:waveBanner>0?80:46,bottom:12});
+   if(mode==='playing')drawHuntZoneEdge(c,{player:p,objectives,viewX:px(clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH)),viewY:px(clamp(p.y-SURVIVOR_HEIGHT*.5,0,WH-SURVIVOR_HEIGHT)),width:SURVIVOR_WIDTH,height:SURVIVOR_HEIGHT,top:46,bottom:waveBanner>0?46:12});
    if(next){const ang=Math.atan2(next.y-p.y,next.x-p.x),cx=369,cy=39;
     c.fillStyle='#b7e3cd';for(let i=0;i<5;i++)c.fillRect(px(cx+Math.cos(ang)*i),px(cy+Math.sin(ang)*i),1,1);
     for(const a of [-.75,.75])for(let i=0;i<3;i++)c.fillRect(px(cx+Math.cos(ang)*4-Math.cos(ang+a)*i),px(cy+Math.sin(ang)*4-Math.sin(ang+a)*i),1,1);
    }
   if(waveBanner>0&&mode==='playing'){
-   c.globalAlpha=Math.min(1,waveBanner/.45);panel(c,35,49,314,30,'#17232b','#b49c6a');pixText(c,(wave===13?'BOSS: ':'WAVE '+wave+': ')+SURVIVOR_ENEMIES[wave-1].title,192,54,'#f2d69c',1,'center');pixText(c,WAVE_STORIES[wave-1],192,66,'#b8d6ca',1,'center');c.globalAlpha=1;
+   const bannerY=SURVIVOR_HEIGHT-46; c.globalAlpha=Math.min(1,waveBanner/.45);panel(c,35,bannerY,314,30,'#17232b','#b49c6a');pixText(c,(wave===13?'BOSS: ':'WAVE '+wave+': ')+SURVIVOR_ENEMIES[wave-1].title,192,bannerY+5,'#f2d69c',1,'center');pixText(c,WAVE_STORIES[wave-1],192,bannerY+17,'#b8d6ca',1,'center');c.globalAlpha=1;
   }
  }
  function drawAttract(c){

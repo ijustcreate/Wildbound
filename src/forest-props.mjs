@@ -1,7 +1,7 @@
 import {sampleBreeze,beats} from './pixel-beats.mjs';
 import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
 import {drawMushroomGrass,forestPlantBrush,mushroomGrassBend} from './forest-grounding-art.mjs';
-import {paintWoodlandShrub} from './forest-shrub-art.mjs';
+import {paintWoodlandShrub,WOODLAND_SHRUB_VARIANTS,woodlandShrubRaster} from './forest-shrub-art.mjs';
 // Native pixel silhouettes inspired by the supplied woodland prop sheet.
 // IDs are stable editor/save identifiers; labels describe the actual prop.
 export const FOREST_PROP_ASSETS=Object.freeze({
@@ -138,7 +138,7 @@ export function paintForestAsset(c,id,variant=0,style={}){
 }
 export function drawForestAsset(c,p,time=0,g={},forceProcedural=false){
  const id=forestAssetFor(p,forceProcedural);if(!id)return false;
- const a=FOREST_PROP_ASSETS[id],variant=Math.floor(hash(p.x,p.y)*4);
+ const a=FOREST_PROP_ASSETS[id],variant=Math.floor(hash(p.x,p.y)*(a.family==='shrub'&&!p.realmPalette?WOODLAND_SHRUB_VARIANTS:4));
  const root=p.rootY??p.y+(p.size||48)*.19,scale=(p.size||64)/64;
  const shadow=p.realmPalette==='shadow',shrub=a.family==='shrub',mushroom=a.family==='porcini'||a.family==='agaric';
  const daisy=a.family==='flower'&&!shadow;
@@ -153,16 +153,19 @@ export function drawForestAsset(c,p,time=0,g={},forceProcedural=false){
  const rustle=shrub&&!Number.isFinite(g.time)?Math.sin(Math.floor(time*12)/12*24+p.x)*(p.rustle||0):0;
  // Leaf tips use three baked poses; the rooted shear shares the same breeze as the grass.
  const windPose=shrub&&!shadow?Math.max(-1,Math.min(1,Math.round(rustle-breeze))):0;
- const key=`${id}:${variant}:${p.realmPalette||'forest'}:${windPose}:${daisyLeft}:${daisyRight}`;
+ const coarse=shrub&&!shadow?woodlandShrubRaster(scale*a.scale):null;
+ const key=`${id}:${variant}:${p.realmPalette||'forest'}:${windPose}:${daisyLeft}:${daisyRight}:${coarse?.grid||64}`;
  let sprite=sprites.get(key);if(!sprite){
   if(typeof document==='undefined')return false;
   sprite=document.createElement('canvas');sprite.width=sprite.height=64;paintForestAsset(sprite.getContext('2d'),id,variant,{shadow,windPose,daisyLeft,daisyRight,mushroomGrass:false});
-  if(sprites.size>=160)sprites.delete(sprites.keys().next().value);sprites.set(key,sprite);
+  if(coarse){const native=document.createElement('canvas');native.width=native.height=coarse.grid;const ctx=native.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(sprite,0,0,coarse.grid,coarse.grid);sprite=native;}
+  if(sprites.size>=224)sprites.delete(sprites.keys().next().value);sprites.set(key,sprite);
  }
  c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(p.x),Math.round(root));
  const shear=(sways?breeze*.025-rustle*.04+(p.plantBend||0):0)-brush*(shrub?.095:.12);
  if(shear)c.transform(1,0,shear,1,0,0);
- c.scale(scale*a.scale,scale*a.scale);c.drawImage(sprite,-32,-55);c.restore();
+ if(coarse)c.drawImage(sprite,-Math.round(coarse.rootX),-Math.round(coarse.rootY),coarse.worldSize,coarse.worldSize);
+ else{c.scale(scale*a.scale,scale*a.scale);c.drawImage(sprite,-32,-55);}c.restore();
  if(mushroom&&!shadow){
   const frameScale=scale*a.scale,bend=mushroomGrassBend(p,g,root);
   for(const [x,y,s]of MUSHROOM_POINTS[a.count])drawMushroomGrass(c,p.x+x*frameScale,root+y*frameScale,frameScale*s,bend);

@@ -1,3 +1,4 @@
+import {drawArcadeTitleArt} from './felix-arcade-title-art.mjs';
 import {drawUnderholdGeology,drawUnderholdFloor,drawUnderholdFurniture,drawUnderholdSconce,chooseUnderholdDigJob,underholdObjective} from './felix-arcade-underhold-polish.mjs';
 // Underhold — original compact dungeon-management game for Felix's Arcade.
 // Four-neighbor BFS queue, opened/parent tracking and backtrace adapted from
@@ -469,16 +470,7 @@ const roomIndex=new RoomIndex();
   const focusTool=TOOL_DEFS[hoveredTool>=0?hoveredTool:selected];frame(3,205,374,11,focusTool.color,'#1d1926');text(focusTool.hint,192,206,'#f8e4be',9,'center');
   if(unitMenu){frame(75,17,234,24+unitMenu.options.length*19,'#d8aa70','#292230');text(unitMenu.kind,192,23,'#ffe0a1',10,'center');unitMenu.options.forEach((o,i)=>{const yy=35+i*19;frame(78,yy,228,17,i===unitMenu.selection?'#f6d68f':'#635047',i===unitMenu.selection?'#5a4247':'#342b37');const locked=o.label.includes('[LV');text(o.label,192,yy+4,locked?'#9b8b9a':i===unitMenu.selection?'#fff3cd':'#d7c3ab',9,'center');});}
  }
- function drawTitle(){
-  fill(0,0,384,216,'#17121f');
-  for(let y=8;y<206;y+=18)for(let x=4;x<384;x+=18){shaded(x,y,17,17,(x+y)%3===0?'#3a3542':'#2a2835','#514453','#1d1927');if((x*7+y*3)%59<5)gem(x+3,y+3,'#8f6a52')}
-  fill(12,14,360,188,'#201a29');frame(16,18,352,180,'#88694c','#211b2c');fill(21,23,342,170,'#2a2432');
-  text('FELIX’S ARCADE',192,31,'#d6b789',10,'center');
-  heartIcon(185,44);text('UNDERHOLD',192,65,'#ffe1a0',28,'center');
-  text('BUILD A LAIR. MINE THE DEEP.',192,103,'#f2d7af',10,'center');text('FEED + TRAIN GUARDS. HOLD FIVE RAIDS.',192,119,'#b8d8b7',9,'center');
-  for(let i=0;i<8;i++)roomIcon(TOOL_DEFS[i].id,93+i*25,137);
-  text('STICK CURSOR  •  A PLACE  •  X TOOL',192,163,'#dbbda4',9,'center');text('RESELECT ROOM TO UPGRADE',192,177,'#ddbc9f',9,'center');text('PAN 4 = MOVE CURSOR FOUR TILES',192,187,'#c5cfb6',8,'center');
- }
+ function drawTitle(){drawArcadeTitleArt(ctx,'underhold')}
  function drawOverlay(){
   ctx.save();ctx.globalAlpha=.82;fill(0,0,384,216,'#17121d');ctx.restore();frame(46,55,292,108,'#ac8458','#292232');
   text(mode==='paused'?'PAUSED':mode==='won'?(depth<DEPTHS.length?'DEPTH CLEARED':'UNDERHOLD SAVED'):'HEART SHATTERED',192,66,mode==='lost'?'#f3a4a4':'#f5d9a5',18,'center');

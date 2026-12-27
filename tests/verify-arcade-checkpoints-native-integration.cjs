@@ -1,6 +1,6 @@
 const {app,BrowserWindow}=require('electron'),fs=require('fs'),path=require('path'),os=require('os');
 const root=process.cwd(),out=path.join(root,'test-output','arcade-checkpoints-native-integration');fs.mkdirSync(out,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wb-checkpoint-integration-')));
-const games=['midnight-hunt','star-runner','crystal-stack','ironwood-siege','underhold','burrow-blitz','bubble-burrow','frog-crossing','wilds-duel','wildbound-rally','prize-claw','ghost-maze'];
+const games=['midnight-hunt','star-runner','crystal-stack','ironwood-siege','underhold','burrow-blitz','bubble-burrow','frog-crossing','wilds-duel','wildbound-rally','prize-claw','ghost-maze','sky-squadron'];
 const cases=[],errors=[];
 app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:1280,height:720,useContentSize:true,webPreferences:{backgroundThrottling:false}});w.webContents.setAudioMuted(true);w.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
  const js=x=>w.webContents.executeJavaScript(x),waitQa=async()=>{for(let i=0;i<400;i++){try{if(await js('typeof window.qa!=="undefined"'))return;}catch{}await new Promise(r=>setTimeout(r,50));}throw Error('fixture QA API did not load after 20s');},check=(name,ok,detail)=>{cases.push({name,ok:!!ok,detail});if(!ok)console.error('FAIL',name,detail);};

@@ -1,3 +1,4 @@
+import {enemyStruckAlert} from './enemy-awareness.mjs';
 import {anacondaContact} from './anaconda-body.mjs';
 import {damageDebug,traceContact} from './damage-range-debug.mjs';
 import {speciesOpeningDamage,reactSpeciesHit} from './enemy-combat-catalog.mjs';
@@ -70,6 +71,7 @@ export function damageEnemy(target,amount,type='physical',context){
       delete target.returningToWildSpawn;
       target.wildRetaliation={owner:source.id,until:game.time+8};
     }
+    if(direct)enemyStruckAlert(game,target,source);
     recordEnemyPressure(game,target,source,amount,{heavy:!!context?.heavy,type});
     const plant=['vine','carnivorous_flower'].includes(target.kind);
     const impact=plant?null:frost?.kind!=='thermal_shock'?showHit():null;

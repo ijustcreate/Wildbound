@@ -26,7 +26,7 @@ app.whenReady().then(async()=>{
    assert(counts.started>1,'Live autonomous combat emits additional original cues');
    if(qa.mode()==='upgrade')qa.click('.cab-choice');qa.click('.cab-coin');assert(qa.mode()==='paused','Real cabinet pauses');await fade(12);assert(m.voice.gain.gain.value<.12,'Pause ducks cabinet soundtrack');
    qa.close();assert(await fade()>.98,'Closing restores world music share');assert(created[0].paused&&m.inspect().voiceCount===0,'Exiting releases media and graph without closing shared audio context');
-   assert(qa.open('crystal-stack'),'Second cabinet opens');assert(await fade()<.02&&m.voice.media.src.includes('curious-groove.mp3'),'Distinct second cabinet recording plays');
+   assert(qa.open('crystal-stack'),'Second cabinet opens');assert(await fade()<.02&&m.voice.media.src.includes('arcade-crystal-stack.wav')&&m.voice.media.loop&&m.voice.media.duration>25,'Original Crystal Stack puzzle cue decodes, loops and plays');
    audio.enabled=false;audio.apply();assert(route()===1&&m.inspect().voiceCount===0,'Existing mixer mute cancels arcade media');qa.close();stopMidnightEffects();await c.close();return {checks,titleGain,playGain,priorPlayingGain:.45*.74};
   })()`,true);
   fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...checks,errors,muted:w.webContents.isAudioMuted()},null,2));console.log(JSON.stringify({checks,errors,muted:w.webContents.isAudioMuted()}));clearTimeout(timeout);app.exit(errors.length?1:0);

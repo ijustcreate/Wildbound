@@ -20,7 +20,7 @@ app.whenReady().then(async()=>{
  const report=[];
  const preview=await win.webContents.executeJavaScript(`(async()=>{
   const {drawBoardDirection}=await import('./src/homestead-board-art.mjs');
-  const toggle=document.querySelector('#settings-gameplay #board-marker-toggle');
+  const toggle=document.querySelector('#settings-interface #board-marker-toggle');
   if(!toggle.checked)throw Error('Marker must default on');
   const canvas=document.createElement('canvas'),sheet=document.createElement('canvas');
   canvas.width=canvas.height=160;sheet.width=8*50;sheet.height=50;

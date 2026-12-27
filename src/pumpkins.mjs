@@ -38,12 +38,21 @@ export function pickPumpkin(g,p){
   if((!wild&&g.generatedEnvironment!=='graveyard')||g.phase!=='play'||p.room||p.ui||p.hp<=0)return false;
   const crop=nearestPickablePumpkin(g,p);
   if(!crop)return false;
-  const inventory=structuredClone(p.inventory||[]);
-  if(!give(inventory,'pumpkin',1)){g.message?.('Backpack full. The pumpkin stays in its patch.');return true;}
-  if(wild)(g.trainTest.pickedPumpkins??={})[crop.id]=true;
-  if(awakenCemeteryPumpkin(g,crop,p)){
+  crop.pickWiggleAt=wild?g.trainTest.time:g.time;
+  // A hidden monster is an interaction outcome, not an item being added to
+  // the backpack. Resolve it once before trying to award an ordinary fruit.
+  const checked=crop.awakeningChecked||wild&&Object.hasOwn(g.trainTest.pickedPumpkins||{},crop.id);
+  if(!checked&&awakenCemeteryPumpkin(g,crop,p)){
+    if(wild)(g.trainTest.pickedPumpkins??={})[crop.id]=true;
     g.uiRevision=(g.uiRevision||0)+1;g.message?.('The pumpkin splits. A tangled squashling claws its way out!');g.persist?.();return true;
   }
+  // False is a checked, ordinary crop, never treated as harvested. Keep that
+  // result across streaming/reload so a full-pack player cannot spam rerolls.
+  const newlyChecked=!checked&&crop.awakeningChecked;
+  if(wild&&newlyChecked)(g.trainTest.pickedPumpkins??={})[crop.id]=false;
+  const inventory=structuredClone(p.inventory||[]);
+  if(!give(inventory,'pumpkin',1)){g.message?.('Backpack full. The pumpkin stays in its patch.');if(newlyChecked)g.persist?.();return true;}
+  if(wild)(g.trainTest.pickedPumpkins??={})[crop.id]=true;
   p.inventory.splice(0,p.inventory.length,...inventory);
   crop.picked=true;g.uiRevision=(g.uiRevision||0)+1;g.message?.('Pumpkin picked. Equip a knife to carve it from your backpack.');g.onSound?.('harvest',p);g.persist?.();return true;
 }

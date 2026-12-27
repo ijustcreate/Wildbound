@@ -1,5 +1,6 @@
 import {showerTreeTop} from './observatory-horizon-art.mjs';
 import {pixelLine} from './pixel-shapes.mjs';
+import {clipUnitLensSegment} from './observatory-raster-clip.mjs';
 
 // The expedition clock survives saves and stops when the game is not running.
 const duration=300, interval=1080;
@@ -37,9 +38,10 @@ export function drawMeteor(c,meteor,camera,m,r){
  if(!meteor)return false;
  const tip=camera.project(meteor),tail=camera.project({az:meteor.az-meteor.dx,alt:meteor.alt-meteor.dy});
  if(!tip||!tail||Math.hypot(tip.x,tip.y)>.985)return false;
- const a={x:m+r*tail.x,y:m+r*tail.y},b={x:m+r*tip.x,y:m+r*tip.y};
- pixelLine(c,a,b,meteor.final?'#b97d68':'#809ab6',meteor.final?3:1);
- pixelLine(c,{x:a.x*.36+b.x*.64,y:a.y*.36+b.y*.64},b,meteor.final?'#ffe7a1':'#e6f5ff',meteor.final?3:1);
+ const b={x:m+r*tip.x,y:m+r*tip.y},outer=clipUnitLensSegment(tail,tip),core=clipUnitLensSegment({x:tail.x*.36+tip.x*.64,y:tail.y*.36+tip.y*.64},tip);
+ const screen=p=>({x:m+r*p.x,y:m+r*p.y});
+ if(outer)pixelLine(c,...outer.map(screen),meteor.final?'#b97d68':'#809ab6',meteor.final?3:1);
+ if(core)pixelLine(c,...core.map(screen),meteor.final?'#ffe7a1':'#e6f5ff',meteor.final?3:1);
  c.fillStyle='#fff8da';c.fillRect(Math.round(b.x)-1,Math.round(b.y)-1,meteor.final?4:2,meteor.final?4:2);
  if(meteor.impact){
   const x=Math.round(b.x),y=Math.round(b.y);

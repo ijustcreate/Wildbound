@@ -377,10 +377,15 @@ test('Lighthouse generator repair, keeper and ladders retain their interaction p
  const {lighthousePrompt,interactLighthouse}=await import('../src/wildbound-twilight-lighthouse.mjs');
  const {TWILIGHT_LIGHTHOUSE:{x,y}}=await import('../src/wildbound-twilight-edge.mjs');
  const design={wildLands:true,activeRoom:'twilight-lighthouse-machine'};
- const game={trainTest:{design}},player={hp:100,x:x-30,y:y+10};
- assert.equal(lighthousePrompt(game,player),'REPAIR THE GENERATOR');
+ const game={trainTest:{design}},player={hp:100,x:x-30,y:y+10,inventory:[{type:'web_silk',qty:3},{type:'golem_core',qty:1}]};
+ assert.match(lighthousePrompt(game,player),/LIGHT BEACON FIRST/);
+ assert.ok(interactLighthouse(game,player));
+ assert.equal(game.trainTest.twilightLighthouse.powered,false);
+ game.trainTest.twilightLighthouse.lit=true;
+ assert.ok(lighthousePrompt(game,player).includes('3 WEB SILK + 1 GOLEM CORE'));
  assert.ok(interactLighthouse(game,player));
  assert.equal(game.trainTest.twilightLighthouse.powered,true);
+ assert.equal(player.inventory.length,0);
  assert.equal(lighthousePrompt(game,player),'INSPECT THE GENERATOR');
  assert.equal(lighthousePrompt(game,{hp:100,x,y:y+41}),'LEAVE THE LIGHTHOUSE');
  assert.match(lighthousePrompt(game,{hp:100,x:x+57,y:y-35}),/CLIMB TO THE KEEPER/);

@@ -1,6 +1,7 @@
 import {trainOcclusionGeometry,paintTrainOcclusionGeometry,selectTrainOcclusionGroups} from './train-occlusion-geometry.mjs';
 import {drawTrainPart,trainPartPhase,trainPartVisibilitySignature,trainViewIndex,trainVisualPartCar} from './train-art.mjs';
 import {TRAIN_PARTS} from './train-design.mjs';
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 
 const surfaces=new WeakMap();
 const masks=new WeakMap(),MASK_BUDGET=8*1024*1024;
@@ -66,9 +67,9 @@ export function drawExteriorPassenger(ctx,renderer,actor,size,time,roof,car,pain
  const facing=Math.round(Math.atan2(actor.faceY,actor.faceX)*4/Math.PI);
  const key=JSON.stringify([actor.id,actor.sprite,actor.trainPuppy,actor.trainStudent,frame,size,facing,actor.animationAction,actor.behavior,actor.appearance,actor.equipment,actor.speechMouth]);
  let pose=poses.get(key);
- if(!pose||time<pose.sampledAt||time-pose.sampledAt>2){
+ if(!pose||!railwayRasterReady(pose.canvas)||time<pose.sampledAt||time-pose.sampledAt>2){
   const span=actor.trainPuppy||actor.trainStudent?120:192,above=span===120?84:128;
-  const canvas=pose?.canvas??makeSurface(span),pen=canvas.getContext('2d',rigged?undefined:{willReadFrequently:true});
+  const canvas=railwayRasterReady(pose?.canvas)?pose.canvas:makeSurface(span,!rigged),pen=canvas.getContext('2d');
   pen.clearRect(0,0,span,span);pen.save();pen.translate(span/2-actor.x,above-actor.y);
   paint(pen);pen.restore();
   pose={canvas,above,sampledAt:time,bounds:rigged?null:actorPixelBounds(pen,span)};
@@ -91,9 +92,8 @@ export function drawExteriorPassenger(ctx,renderer,actor,size,time,roof,car,pain
  ctx.drawImage(canvas,bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top,
   x+bounds.left,y+bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);
 }
-function makeSurface(size){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
- return canvas;
+function makeSurface(size,cpu=false){
+ return railwayRaster(size,size,'train-rider',undefined,{cpu}).canvas;
 }
 // Keep compositing on the same accelerated path as the scene.
 function layerContext(canvas){return canvas.getContext('2d');}
@@ -104,7 +104,7 @@ function maskCache(renderer,design){
 }
 function riderMatte(cache,key,size,maker){
  const cached=cache.images.get(key);
- if(cached){cache.images.delete(key);cache.images.set(key,cached);return cached;}
+ if(cached){cache.images.delete(key);if(railwayRasterReady(cached.tint)&&railwayRasterReady(cached.mask)){cache.images.set(key,cached);return cached;}cache.bytes-=cached.bytes;cache.probes.set(key,true);}
  if(!cache.probes.delete(key)){
   if(cache.probes.size>=128)cache.probes.delete(cache.probes.keys().next().value);
   cache.probes.set(key,true);
@@ -185,7 +185,7 @@ export function drawTrainRiderLayer(ctx,renderer,actor,occluders,paint,timing){
  let layers=surfaces.get(renderer);
  if(!layers){layers=new Map();surfaces.set(renderer,layers);}
  let layer=layers.get(size);
- if(!layer){const canvas=makeSurface(size),mask=makeSurface(size);layer={canvas,ctx:layerContext(canvas),mask,maskCtx:layerContext(mask)};layers.set(size,layer);}
+ if(!layer||!railwayRasterReady(layer.canvas)||!railwayRasterReady(layer.mask)){const canvas=makeSurface(size),mask=makeSurface(size);layer={canvas,ctx:layerContext(canvas),mask,maskCtx:layerContext(mask)};layers.set(size,layer);}
  const c=layer.ctx,m=layer.maskCtx,elevation=actor.jumpHeight||actor.groundHeight||0,left=Math.floor(actor.x)-size/2,top=Math.floor(actor.y-elevation)-above;
  const own=actor.trainRide&&!actor.trainRide.gangway&&!elevation&&occluders.find(({car,options})=>
   car.index===actor.trainRide.car&&(!car.service||car.service===actor.trainRide.service)&&options.occlusionFrame?.closedRoof);

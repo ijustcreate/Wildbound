@@ -7,10 +7,12 @@ const patrol=[
  {x:7071,y:-4438},{x:6995,y:-4467},{x:6958,y:-4485},{x:6996,y:-4498},
 ];
 const assistDistance=72,strikeDistance=63;
+export const SQUID_VISITOR_RANGE=185,SQUID_RELEASE_RANGE=245,SQUID_HOME_LEASH=355,SQUID_CALL_RANGE=490;
 const motion=new WeakMap();
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp01=value=>Math.max(0,Math.min(1,value));
 
+export function canCallSquid(actor,target){return distance(target,SQUID_HOME)<=SQUID_CALL_RANGE&&distance(actor,target)<=SQUID_CALL_RANGE+80;}
 export function canSquidReach(t,squid,target,range=NORTHERN_SQUID_EXTENT.assist){
  return !squid.submergence&&distance(squid,target)<=range&&squidWaterClear(t,squid,target,1);
 }
@@ -124,12 +126,14 @@ export function tickPearlwaterSquid(g,actor,swimmers,dt){
  const angry=actor.anger&&swimmers.find(player=>player.id===actor.anger.id);
  const grabbed=actor.victim&&swimmers.find(player=>player.id===actor.victim);
  if(actor.lift&&!assisted)delete actor.lift;
- if(actor.anger&&(!angry||actor.anger.until<=t.time))delete actor.anger;
+ if(actor.anger&&(!angry||actor.anger.until<=t.time||distance(angry,SQUID_HOME)>SQUID_HOME_LEASH+100))delete actor.anger;
  if(actor.victim&&(!grabbed||t.time-actor.squeezeAt>=.86))delete actor.victim;
- const peaceful=swimmers.filter(player=>player.id!==actor.anger?.id);
+ const called=actor.call&&swimmers.find(p=>p.id===actor.call.id&&actor.call.until>t.time&&canCallSquid(actor,p));
+ if(actor.call&&!called)delete actor.call;
+ const peaceful=swimmers.filter(player=>player.id!==actor.anger?.id&&distance(player,SQUID_HOME)<=SQUID_HOME_LEASH&&distance(player,actor)<=(player.id===actor.targetId?SQUID_RELEASE_RANGE:SQUID_VISITOR_RANGE));
  const prior=peaceful.find(player=>player.id===actor.targetId);
  const nearest=peaceful.reduce((chosen,player)=>!chosen||distance(player,actor)<distance(chosen,actor)?player:chosen,null);
- const visitor=prior&&distance(actor,prior)<=distance(actor,nearest)+50?prior:nearest;
+ const visitor=called||(prior&&distance(actor,prior)<=distance(actor,nearest)+50?prior:nearest);
 
  let goal=actor,target=null,speed=0,grip=0;
  if(assisted){
@@ -156,7 +160,8 @@ export function tickPearlwaterSquid(g,actor,swimmers,dt){
  }else if(visitor){
   actor.mode='approach';target=visitor;
   goal=approachPoint(t,actor,target,assistDistance);
-  speed=distance(actor,target)>175?174:86;
+  if(distance(goal,SQUID_HOME)>(called?SQUID_CALL_RANGE:SQUID_HOME_LEASH))goal=SQUID_HOME;
+  speed=called?134:distance(actor,target)>125?98:62;
   grip=distance(actor,target)<104?.38:0;
  }else{
   actor.mode='patrol';

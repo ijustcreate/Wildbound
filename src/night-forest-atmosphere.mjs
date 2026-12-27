@@ -41,10 +41,36 @@ export function forestWispRoutes(t,cx,cy){
  const markers=chosen.map(p=>({id:'woodland:'+p.id,kind:'gravestone',x:p.x,y:Math.max(top,Math.min(top+SIZE-1,treeGround(p))),source:p}));
  return graveFlights(markers).map(route=>({...route,id:'woodland:'+route.id}));
 }
-function routeCurrent(route){return route.stops.every(({p})=>isTree(p.source)&&p.x===p.source.x&&p.y===treeGround(p.source))}
+function routeCurrent(route){return !route.idle&&route.stops.every(({p})=>isTree(p.source)&&p.x===p.source.x&&p.y===treeGround(p.source))}
+// Re-anchor the same wisp rather than regenerate a new phase/ID and teleport.
+// One bounded scan only when a host dies (or an idle wisp's retry is due).
+function retargetWisp(t,route,time){
+ const from=wispAt(route,time),trees=[],seen=new Set(),radius=330;
+ for(let by=Math.floor((from.ground-radius)/BUCKET);by<=Math.floor((from.ground+radius)/BUCKET);by++)for(let bx=Math.floor((from.x-radius)/BUCKET);bx<=Math.floor((from.x+radius)/BUCKET);bx++)for(const p of t.nativeCollision?.get(bx+':'+by)||[]){
+  const y=treeGround(p);if(seen.has(p.id)||!isTree(p)||Math.hypot(p.x-from.x,y-from.ground)>radius||!woodlandGround(t.design,p.x,y))continue;
+  if([.25,.5,.75].some(u=>!woodlandGround(t.design,from.x+(p.x-from.x)*u,from.ground+(y-from.ground)*u)))continue;
+  seen.add(p.id);trees.push(p);
+ }
+ trees.sort((a,b)=>Math.hypot(a.x-from.x,treeGround(a)-from.ground)-Math.hypot(b.x-from.x,treeGround(b)-from.ground)||String(a.id).localeCompare(String(b.id)));
+ const chosen=[];for(const p of trees){if(chosen.every(q=>Math.hypot(p.x-q.x,treeGround(p)-treeGround(q))>=55&&Math.hypot(p.x-q.x,treeGround(p)-treeGround(q))<=290&&[.25,.5,.75].every(u=>woodlandGround(t.design,p.x+(q.x-p.x)*u,treeGround(p)+(treeGround(q)-treeGround(p))*u))))chosen.push(p);if(chosen.length===3)break;}
+ if(!chosen.length){if(route.idle){route.retry=time+4;return route;}const idle={...route,idle:{...from,at:time},stops:[],retry:time+4};delete idle.transfer;return idle;}
+ const points=chosen.map(p=>({id:'woodland:'+p.id,kind:'gravestone',x:p.x,y:treeGround(p),source:p}));let period=0;
+ const stops=points.map((p,i)=>{const next=points[(i+1)%points.length],turns=1+(hash(p.x,p.y)>.5?1:0),orbit=3.6*turns,travel=points.length===1?0:Math.max(1.8,Math.hypot(p.x-next.x,p.y-next.y)/78);const start=period;period+=orbit+travel;return {p,next,turns,orbit,travel,start};});
+ const end=time+Math.max(.85,Math.min(4,Math.hypot(from.x-(points[0].x+30),from.ground-points[0].y)/65)),next={id:route.id,phase:route.phase,sign:route.sign,stops,period,offset:-end};
+ const to=wispAt(next,end),history=Array.from({length:33},(_,i)=>wispAt(route,time-1+i/32));next.transfer={start:time,end,from,to,history};return next;
+}
 function cacheFor(t){
  let cache=routesByTrain.get(t);
- if(!cache||cache.buckets!==t.nativeCollision){cache={buckets:t.nativeCollision,cells:new Map()};routesByTrain.set(t,cache)}
+ if(!cache){cache={buckets:t.nativeCollision,cells:new Map()};routesByTrain.set(t,cache)}
+ else if(cache.buckets!==t.nativeCollision){
+  // Streamed collision bucket replacement must not reset an existing wisp.
+  // Refresh only cached stops from the handful of neighboring loaded cells.
+  cache.buckets=t.nativeCollision;
+  for(const entry of cache.cells.values())for(const route of entry.routes)for(const {p} of route.stops){
+   let found=null;for(let y=Math.floor((p.y-110)/BUCKET);y<=Math.floor((p.y+110)/BUCKET)&&!found;y++)for(let x=Math.floor(p.x/BUCKET)-1;x<=Math.floor(p.x/BUCKET)+1&&!found;x++)found=t.nativeCollision.get(x+':'+y)?.find(a=>a.id===p.source?.id&&a.x===p.x&&treeGround(a)===p.y);
+   p.source=found||null;
+  }
+ }
  return cache.cells;
 }
 export function prepareForestNightWisps(t,bounds,time,dark,subjects,halos=null){
@@ -54,11 +80,13 @@ export function prepareForestNightWisps(t,bounds,time,dark,subjects,halos=null){
  for(let cy=Math.floor((bounds.top-120)/SIZE);cy<=Math.floor((bounds.bottom+140)/SIZE);cy++)
   for(let cx=Math.floor((bounds.left-120)/SIZE);cx<=Math.floor((bounds.right+120)/SIZE);cx++){
    const key=cx+':'+cy;let entry=cells.get(key);
-   if(!entry||entry.routes.some(r=>!routeCurrent(r))||!entry.routes.length&&(time<entry.at||time-entry.at>=2)){
+   if(!entry||!entry.routes.length&&(time<entry.at||time-entry.at>=2)){
     entry={at:time,routes:forestWispRoutes(t,cx,cy)};cells.set(key,entry);
     if(cells.size>128)cells.delete(cells.keys().next().value);
    }
+   entry.routes=entry.routes.map(route=>!routeCurrent(route)&&(!route.idle||time>=route.retry)?retargetWisp(t,route,time):route);
    for(const route of entry.routes){
+    if(route.transfer&&time>=route.transfer.end+1)delete route.transfer;
     const head=wispAt(route,time);
     if(head.x<bounds.left-100||head.x>bounds.right+100||head.y<bounds.top-100||head.y>bounds.bottom+100)continue;
     visible.push({head,route});

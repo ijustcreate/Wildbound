@@ -9,8 +9,8 @@ export function drawGhostGardenTerrain(c,maze,{W,H,T,OX,OY,tunnelY}){
  // narrow foot-of-hedge shadow. Gold dots contrast clearly on the quiet soil.
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const xx=OX+x*T,yy=OY+y*T,cell=at(x,y),hash=(x*19+y*13+maze.id)%9;
   if(cell==='#')continue;
-  if(cell==='P'){r(xx,yy,T,T,'#485557');if((x+y)%2===0)r(xx+1,yy+1,T-2,T-2,'#566266');continue;}
-  if(cell==='G'){r(xx,yy,T,T,'#555e54');r(xx,yy+4,T,2,'#8e8069');r(xx+2,yy+2,1,6,'#d9bc86');r(xx+6,yy+2,1,6,'#d9bc86');continue;}
+  if(cell==='P'){r(xx,yy,T,T,'#30253e');r(xx+1,yy+1,T-2,T-2,hash<3?'#49385a':'#3b2d4d');if(hash<4){r(xx+1,yy+2,6,1,'#59436e');r(xx+2,yy+3,4,1,'#47385d');}if(hash===4||hash===7){r(xx+5,yy+6,3,1,'#725d8b');r(xx+3,yy+7,3,1,'#4d4165');}if(wall(x,y-1))r(xx,yy,T,1,'#211b32');if(wall(x,y+1))r(xx,yy+T-1,T,1,'#725681');continue;}
+  if(cell==='G'){r(xx,yy,T,T,'#382943');r(xx,yy+3,T,4,'#725681');r(xx,yy+4,T,1,'#d2b2e6');r(xx+1,yy+2,1,6,'#b894c9');r(xx+T-2,yy+2,1,6,'#b894c9');r(xx+4,yy+1,2,1,'#bf9fd5');continue;}
   r(xx,yy,T,T,hash<2?'#625945':'#574e40');
   if(wall(x,y-1))r(xx,yy,T,1,'#3f4235');
   if(wall(x-1,y))r(xx,yy,1,T,'#454537');
@@ -41,4 +41,25 @@ export function drawGhostGardenTerrain(c,maze,{W,H,T,OX,OY,tunnelY}){
   r(x===0?OX-3:OX+W*T,yy,3,T,'#435c4d');r(mouth,yy,2,T,'#507e74');
   r(mouth,yy,2,2,'#a7d9c8');r(mouth,yy+T-2,2,2,'#a7d9c8');
  }
+}
+// Additional three-pixel canopy lip, painted after actors. Each cap is
+// bounded by its original wall column; no walkable cell or pellet changes.
+const hedgeCaps=new WeakMap();
+export function ghostHedgeCaps(maze,{W,H,T,OX,OY}){
+ if(hedgeCaps.has(maze))return hedgeCaps.get(maze);
+ const caps=[];for(let y=1;y<H;y++)for(let x=0;x<W;x++)if(maze.cells[y*W+x]==='#'&&maze.cells[(y-1)*W+x]==='.')caps.push({x,y,xx:OX+x*T,yy:OY+y*T,T,seed:(x*17+y*29+maze.id)%11});
+ hedgeCaps.set(maze,caps);return caps;
+}
+export function ghostHedgeRustle(cap,p,time,moving){
+ if(!moving||Math.abs(p.x-cap.x)>1.2||Math.abs(p.y-(cap.y-1))>.72)return 0;
+ const near=Math.max(0,1-Math.hypot(p.x-cap.x,p.y-(cap.y-1))/1.25);
+ return Math.round(Math.sin(time*18+cap.seed*.7)*near);
+}
+export function drawGhostHedgeCap(c,cap,rustle=0){
+ const {xx,yy,T,seed}=cap,r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)};
+ // Static dark rooted base, then restrained leaf clusters shifting by
+ // at most one pixel when an explorer brushes right against the canopy.
+ r(xx,yy-1,T,2,'#294735');r(xx+1,yy-2,T-2,2,'#436d43');r(xx+2,yy-3,T-4,1,'#527f48');
+ const shift=Math.max(-1,Math.min(1,rustle));r(xx+2,yy-3+shift,3,1,'#749553');r(xx+5,yy-2-shift,3,1,'#63864d');
+ if(seed%2)r(xx+3,yy-2+shift,2,1,'#91a76a');
 }

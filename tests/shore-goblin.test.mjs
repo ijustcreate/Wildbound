@@ -12,3 +12,15 @@ test('Spear hits only once across a long frame, respects walls, leap and invulne
 test('An in-progress healer is JSON save safe and resolves once',()=>{const {g,melee,healer,p}=setup();melee.hp=20;tickShoreGoblin(g,healer,[p],.01);g.enemies=JSON.parse(JSON.stringify(g.enemies));const h=g.enemies[2];tickShoreGoblin(g,h,[p],2);assert.equal(g.enemies[0].hp,42);tickShoreGoblin(g,h,[p],.01);assert.equal(g.enemies[0].hp,42);});
 
 test('Profile visibility exposes the near eye, keeping far eyes behind the skull',async()=>{const {projectPoint}=await import('../src/player-motion.mjs');const m=defaultShoreGoblinMotion();for(const d of [2,6])for(const action of ['idle','run','attack','spear','cast']){const pose=poseAt(m,action,m.clips[action].length*.35),near=projectPoint(pose.eyeL,d).depth>projectPoint(pose.eyeR,d).depth?'eyeL':'eyeR',far=near==='eyeL'?'eyeR':'eyeL';assert.equal(m.visibility[near][d],true,action+'/'+d);assert.equal(m.visibility[far][d],false,action+'/'+d);}});
+
+test('bullywug pose-only upper-arm shortening retains finite elbow/forearm/grip/weapon attachment on every original clip',async()=>{
+ const {bullywugArtPose}=await import('../src/shore-goblin-motion.mjs'),m=defaultShoreGoblinMotion(),distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ for(const [name,clip]of Object.entries(m.clips))for(let f=0;f<clip.length;f+=Math.max(1,Math.floor(clip.length/5))){
+  const p=poseAt(m,name,f),old=JSON.stringify(p),q=bullywugArtPose(p);assert.equal(JSON.stringify(p),old);
+  for(const side of ['L','R']){
+   const el='elbow'+side,sh='shoulder'+side,h='hand'+side,gr='grip'+side,w='weaponTip'+side;
+   assert(Math.abs(distance(q[el],q[sh])-distance(p[el],p[sh])*.64)<1e-7);
+   for(const [a,b]of [[el,h],[h,gr],[gr,w]])assert(Math.abs(distance(q[a],q[b])-distance(p[a],p[b]))<1e-7);
+  }
+ }
+});

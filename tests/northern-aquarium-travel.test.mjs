@@ -13,13 +13,13 @@ import {saveSession,restoreSession} from '../src/session.mjs';
 function setup(guest=false){const g=new Game(()=>.4,{deferWorld:true}),p=g.addPlayer('keyboard','Reef explorer');if(guest)g.addPlayer('gamepad0','Guest');g.start();g.persist=()=>{};enterWildLands(g,{persistent:true});const t=g.trainTest;t.preparing=false;t.streamDisabled=true;stopRailwayStream(t);return {g,p,t};}
 const tick=(g,n=1,input={})=>{for(let i=0;i<n;i++)g.update(.05,{keyboard:input});};
 function place(p,q){Object.assign(p,q,{room:null,ui:null,swimming:false,trainDeck:false,underBridge:false,trainGround:0,groundHeight:0,jumpHeight:0,jumpVelocity:0,diveDepth:0,breath:20,charge:0,consumeInput:false});delete p.trainRide;delete p.northernAquarium;delete p.northernTunnel;}
-test('surface stays ordinary until an actual held dive uses one quarter of breath; reef and surface use same coordinates',()=>{
+test('surface stays ordinary until a continuous three-second dive regardless of breath; reef and surface use same coordinates',()=>{
  const {g,p,t}=setup();const q=nearestReefSwimPoint(t,{x:7080,y:-4610});assert.ok(q);place(p,q);
  tick(g,10);assert.ok(p.swimming);assert.equal(p.northernAquarium,undefined);
  assert.equal(railAquariumViewer(g,[p],[p.id],[]),null);
  tick(g,60);assert.equal(p.breath,20);assert.equal(p.northernAquarium,undefined);
- for(let i=0;i<130&&!p.northernAquarium;i++)tick(g,1,{attack:true});
- assert.ok(p.northernAquarium);assert.ok(Math.abs(p.breath-15)<.06);
+ tick(g,35,{attack:true});assert.equal(p.northernAquarium,undefined);tick(g,5);tick(g,58,{attack:true});assert.equal(p.northernAquarium,undefined);
+ tick(g,3,{attack:true});assert.ok(p.northernAquarium);assert.ok(p.breath>15&&p.breath<18);
  assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<1);
  assert.equal(railAquariumViewer(g,[p],[p.id],[]),p);
  const before=p.breath;tick(g,20);assert.ok(p.northernAquarium);assert.ok(p.breath<before-.9);

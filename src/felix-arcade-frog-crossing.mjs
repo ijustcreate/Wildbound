@@ -1,3 +1,4 @@
+import {drawArcadeTitleArt} from './felix-arcade-title-art.mjs';
 // Frog Crossing: original Wildbound arcade adaptation. Grid-direction boundary
 // movement and repeating left/right log/car lane patterns adapted from Ania
 // Kubow's MIT Frogger (2020), pinned commit 3c72a07db9b785f99dd4f5cc77589c699a5a79c3.
@@ -5,9 +6,11 @@
 import {crossingBugs,crossingBugPosition,crossingTireTracks} from './felix-arcade-frog-detail.mjs';
 import {CROSSING_CARS,drawCrossingCar} from './felix-arcade-frog-car-art.mjs';
 import {drawCrossingSquash} from './felix-arcade-frog-squash.mjs';
+import {crossingFrogBreath,drawCrossingFrogBreath} from './felix-arcade-frog-breath.mjs';
 export const CROSSING_WIDTH=384,CROSSING_HEIGHT=216,CROSSING_STAGES=5;
 const COLS=13,ROWS=11,TW=26,TH=17,OX=23,OY=22,BW=COLS*TW,HOP_X=22,TONGUE_DURATION=.24,TONGUE_REACH=35;
-const NESTS=[1,3,6,9,11];
+export const CROSSING_NESTS=Object.freeze([0,3,6,9,12]);
+const NESTS=CROSSING_NESTS;
 const REGIONS=[
  {name:'MAPLE FORD',grass:'#426f44',grassLight:'#7a9c56',river:'#275e68',waterDeep:'#194452',ripple:'#4c8794',road:'#3d4349',stone:'#ae996c',accent:'#d8ed97'},
  {name:'EMBER FERRY',grass:'#7c633d',grassLight:'#bc9851',river:'#2e4b64',waterDeep:'#263a55',ripple:'#667b91',road:'#504450',stone:'#c09a71',accent:'#ffd095'},
@@ -111,18 +114,18 @@ export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onSta
  function update(dt,input={}){if(done)return;dt=clamp(+dt||0,0,.05);age+=dt;if(mode!=='playing'){if(mode==='lost'&&freezeReason==='car'&&freeze>0){time+=dt;freeze=Math.max(0,freeze-dt);fx=fx.filter(p=>{p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;return p.t>0});}return;}if(stageTransition){stageTransition.t=Math.max(0,stageTransition.t-dt);freeze=stageTransition.t;if(!stageTransition.t){stageTransition=null;resetFrog();}return;}time+=dt;updateAmbience(dt);noticeTime=Math.max(0,noticeTime-dt);fx=fx.filter(p=>{p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;return p.t>0});if(freeze){updateCompanion(dt);freeze=Math.max(0,freeze-dt);if(!freeze)resetFrog();return}clock-=dt;if(clock<=0){die('TIME UP');return}const previous=hop;hop=Math.max(0,hop-dt-1e-9);const justLanded=previous>0&&hop===0;if(justLanded){landing(dt);if(freeze||mode!=='playing')return;}let d='';let ix=+input.x||0,iy=+input.y||0;if(Math.max(Math.abs(ix),Math.abs(iy))>.45)d=Math.abs(ix)>Math.abs(iy)?(ix>0?'right':'left'):(iy>0?'down':'up');const act=!!input.action;if(act&&!lastAction&&tongue<=0){tongue=TONGUE_DURATION;tongueFacing=d||facing;tongueHit=false;}lastAction=act;if(d!==dirHeld){dirHeld=d;repeat=0;if(d)move(d);}else if(d){repeat-=dt;if(repeat<=0&&hop===0){move(d);repeat=.15;}}updateTongue(dt);updateCompanion(dt);if(hop>0||justLanded)return;landing(dt);}
  function text(s,x,y,col='#d7e4c9',size=9,align='left'){c.fillStyle=col;c.font=`bold ${size}px monospace`;c.textAlign=align;c.textBaseline='top';c.fillText(s,Math.round(x),Math.round(y));}
  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
- function drawFrog(px,py,scale=2,dir='up',jump=0){
+ function drawFrog(px,py,scale=2,dir='up',jump=0,breath=0){
   const pattern=dir==='up'?['..gggg..','.gGGGGg.','gWWGGWWg','gWkGGkWg','.gGllGg.','ggGGGGgg','g.gggg.g','...gg...']:dir==='down'?['...gg...','.gGGGGg.','ggGllGgg','gWGGGGWg','gWkGGkWg','.gGGGGg.','gggggggg','g.gggg.g']:['...ggg..','..gGGgg.','gGGGWWg.','ggGGWkg.','.gGllGgg','ggGGGGgg','g.ggg.g.','..gg.g..'];
   const shape=dir==='left'?pattern.map(l=>[...l].reverse().join('')):pattern;
-  pixels(c,shape,frogPal,px-4*scale,py-4*scale-jump,scale);
+  if(breath)drawCrossingFrogBreath(c,shape,frogPal,px-4*scale,py-4*scale-jump,scale,breath);else pixels(c,shape,frogPal,px-4*scale,py-4*scale-jump,scale);
  }
- function drawCompanion(px,py,dir='up',scale=2){
+ function drawCompanion(px,py,dir='up',scale=2,breath=0){
   const pal={g:'#24555c',G:'#65c3bb',W:'#edf5cf',k:'#243446',l:'#a1e1cd',r:'#a94f78',R:'#f5a9bc',b:'#ffdee1'};
   const pat=dir==='up'?['..grRg..','.gGbrRg.','gWWGGWWg','gWkGGkWg','.gGllGg.','ggGGGGgg','g.gggg.g','...gg...']:
    dir==='down'?['..grRg..','.gGbrRg.','ggGllGgg','gWGGGGWg','gWkGGkWg','.gGGGGg.','gggggggg','g.gggg.g']:
    ['..rRgg..','.rbrGgg.','gGGGWWg.','ggGGWkg.','.gGllGgg','ggGGGGgg','g.ggg.g.','..gg.g..'];
   const shape=dir==='left'?pat.map(l=>[...l].reverse().join('')):pat;
-  pixels(c,shape,pal,Math.round(px)-4*scale,Math.round(py)-4*scale,scale);
+  if(breath)drawCrossingFrogBreath(c,shape,pal,Math.round(px)-4*scale,Math.round(py)-4*scale,scale,breath);else pixels(c,shape,pal,Math.round(px)-4*scale,Math.round(py)-4*scale,scale);
  }
  function drawCompanionHeart(){
   if(!companionHeart)return;const {nest,t}=companionHeart,p=OX+NESTS[nest]*TW+TW/2+6,y=OY+8;
@@ -215,9 +218,10 @@ export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onSta
    const riderX=px+(facing==='left'?7:facing==='right'?-7:4),riderY=py-8-lift;
    // Facing down, the player sits nearer to the viewer; all other facings
    // paint the teal hitchhiker atop the rear haunches. Both hop as one.
-   if(ride&&facing==='down')drawCompanion(riderX,riderY,facing);
-   drawFrog(px,py,2,facing,lift);
-   if(ride&&facing!=='down')drawCompanion(riderX,riderY,facing);
+   const idleBreath=ride&&!hop&&!freeze?crossingFrogBreath(time):0,companionBreath=ride&&!hop&&!freeze?crossingFrogBreath(time,.23):0;
+   if(ride&&facing==='down')drawCompanion(riderX,riderY,facing,2,companionBreath);
+   drawFrog(px,py,2,facing,lift,idleBreath);
+   if(ride&&facing!=='down')drawCompanion(riderX,riderY,facing,2,companionBreath);
    if(tongue>0){const p=frogPosition(),v=tongueVector(),len=tongueLength(),a=OX+p.x,b=OY+p.y;
      for(let i=4;i<=len;i+=2)rect(a+v.x*i-1,b+v.y*i-1,2,2,'#dc879a');rect(a+v.x*len-2,b+v.y*len-1,4,3,'#f9b2be');rect(a+v.x*len-1,b+v.y*len-1,2,1,'#fff0d1');}
   }else if(freezeReason==='water'&&freeze>0){
@@ -266,7 +270,7 @@ export function createFrogCrossingGame({canvas=null,seed=12345,highScore=0,onSta
   c.save();c.translate(0,shift-ROWS*TH);c.beginPath();c.rect(OX,OY,BW,ROWS*TH);c.clip();drawBoard(true);drawFrog(OX+6.5*TW,OY+10*TH+TH/2,2,'up');c.restore();c.restore();
   drawHUD();
  }
- function draw(){if(!c)return;c.imageSmoothingEnabled=false;if(stageTransition){drawStageTransition();if(mode==='playing')return;}else drawBoard();if(mode!=='playing'&&!(mode==='lost'&&freezeReason==='car'&&freeze>0)){rect(54,59,276,99,'#102a2f');rect(57,62,270,93,'#2d5145');rect(60,65,264,87,'#172e30');const title=mode==='title'?'FROG CROSSING':mode==='paused'?'PAUSED':mode==='won'?'ALL NESTS SAFE!':'GAME OVER';text(title,192,74,'#cceaa1',20,'center');text(mode==='title'?'HOP WITH DIRECTIONS - A CATCHES BUGS':mode==='paused'?'CONTINUE YOUR CROSSING':'SCORE '+score,192,100,'#f1bf7d',8,'center');text(mode==='title'?'5 STAGES - 3 LIVES':mode==='lost'?'TRY THE CROSSING AGAIN':'BEST '+best,192,113,'#a4c4b0',9,'center');if(mode!=='title')text(mode==='paused'?'PRESS START TO RESUME':'PRESS START TO PLAY AGAIN',192,138,'#d5f0b3',10,'center');}}
+ function draw(){if(!c)return;c.imageSmoothingEnabled=false;if(mode==='title'){drawArcadeTitleArt(c,'frog-crossing');return true;}if(stageTransition){drawStageTransition();if(mode==='playing')return;}else drawBoard();if(mode!=='playing'&&!(mode==='lost'&&freezeReason==='car'&&freeze>0)){rect(54,59,276,99,'#102a2f');rect(57,62,270,93,'#2d5145');rect(60,65,264,87,'#172e30');const title=mode==='title'?'FROG CROSSING':mode==='paused'?'PAUSED':mode==='won'?'ALL NESTS SAFE!':'GAME OVER';text(title,192,74,'#cceaa1',20,'center');text(mode==='title'?'HOP WITH DIRECTIONS - A CATCHES BUGS':mode==='paused'?'CONTINUE YOUR CROSSING':'SCORE '+score,192,100,'#f1bf7d',8,'center');text(mode==='title'?'5 STAGES - 3 LIVES':mode==='lost'?'TRY THE CROSSING AGAIN':'BEST '+best,192,113,'#a4c4b0',9,'center');if(mode!=='title')text(mode==='paused'?'PRESS START TO RESUME':'PRESS START TO PLAY AGAIN',192,138,'#d5f0b3',10,'center');}}
  function dispose(){stopAmbience();done=true;c=null;fx=[];bugs=[];}
  return Object.freeze({getState:state,start,restart,setPaused,update,draw,dispose,exportSave,importSave,inspect:()=>({x,row,time,hop,freeze,filled:[...filled],notice,freezeReason,tongue,tongueFacing,companion:companion?{...companion}:null,companionHeart:companionHeart?{...companionHeart}:null,stageTransition:stageTransition?{stage:stageTransition.stage,t:stageTransition.t}:null,bugs:bugs.map(b=>({...b,...bugPosition(b)})),particles:fx.map(p=>({...p})),objects:crossingLaneObjects(CROSSING_LANES[row],row,time,stage)})});
 }

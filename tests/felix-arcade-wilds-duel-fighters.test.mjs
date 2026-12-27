@@ -25,3 +25,17 @@ test('drawing all fighters and mirrored state poses uses integer screen pixels a
   assert(drawWildsDuelFighter(ctx,f({cfg,face,...state}),{face,x:100,y:180,scale:cfg.scale}));assert.equal(saves,0);assert(rects.length>50);assert(rects.every(a=>a.every(Number.isInteger)));
  }
 });
+import {duelMoveFor} from '../src/felix-arcade-wilds-duel-combat.mjs';
+test('refined active hand and foot endpoints align with actual on-screen strike geometry, grounded walk leaves one foot supporting body',()=>{
+ for(const cfg of WILDS_DUEL_FIGHTERS){
+  const s=cfg.scale/2.52,walk=[0,1,2,3].map(frame=>wildsDuelPose(f({cfg,vx:60,anim:{state_name:'walk',frame_index:frame}})));
+  assert(walk.every(q=>q.nearFoot[1]===0||q.farFoot[1]===0));
+  assert.notDeepEqual(walk[1].nearFoot,walk[3].nearFoot);
+  for(const kind of ['light','medium','heavy','lightKick','mediumKick','heavyKick','uppercut','crouchJab','lowRoundhouse']){
+   const def=duelMoveFor(cfg,kind),q=wildsDuelPose(f({cfg,attack:{kind,t:def.start+.001,def}})),kick=/kick|roundhouse/i.test(kind),end=kick?q.nearFoot:kind==='medium'?q.farHand:q.nearHand;
+   const reach=def.box[1]+(cfg.reach-33)*.45+(kick&&cfg.tag==='KICKS'?3:0);
+   assert(end[0]*s<=reach+2 && end[0]*s>=def.box[0]-3,cfg.id+' '+kind);
+   assert(end[1]*s<=def.box[3]+6&&end[1]*s>=def.box[2]-4,cfg.id+' '+kind);
+  }
+ }
+});

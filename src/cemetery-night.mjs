@@ -57,6 +57,13 @@ function flights(view,markers){
  return routes;
 }
 export function wispAt(route,time){
+ const shift=route.transfer;
+ if(shift&&time<shift.end){
+  if(time<shift.start){const u=clamp(time-(shift.start-1))*32,i=Math.min(31,Math.floor(u)),a=shift.history[i],b=shift.history[i+1]||a;return {x:mix(a.x,b.x,u-i),y:mix(a.y,b.y,u-i),ground:mix(a.ground,b.ground,u-i)};}
+  const u=smooth((time-shift.start)/(shift.end-shift.start));return {x:mix(shift.from.x,shift.to.x,u),y:mix(shift.from.y,shift.to.y,u)-8*Math.sin(Math.PI*u)**2,ground:mix(shift.from.ground,shift.to.ground,u)};
+ }
+ if(route.idle){const t=time-route.idle.at;return {x:route.idle.x+5*Math.sin(t*.7),y:route.idle.y-3*Math.sin(t*1.4),ground:route.idle.ground};}
+
  const {period,offset,stops,sign,phase}=route;
  const clock=((time+offset)%period+period)%period;
  const stop=stops.find(s=>clock<s.start+s.orbit+s.travel)||stops.at(-1);

@@ -18,8 +18,8 @@ app.whenReady().then(async()=>{
    const d=document.querySelector('#settings-dialog'),id=()=>document.activeElement.id;
    const selected=()=>d.querySelector('[aria-selected=true]').dataset.settingsTab;
    const grid=d.querySelector('#camp-world-grid'),gridHeading=grid.querySelector('summary');
-   const actions=d.querySelector('#camp-session-actions');
-   assert([...d.querySelectorAll('[role=tab]')].map(tab=>tab.textContent).join(', ')==='Camp, Interface, Graphics, Audio, Controls','Five named Camp tabs');
+   const actions=d.querySelector('#camp-session-actions'),seek=(index,target)=>{for(let n=0;n<70&&!target();n++)press(index,13);return target()};
+   assert([...d.querySelectorAll('[role=tab]')].map(tab=>tab.textContent).join(', ')==='Camp, Interface, Graphics & Audio, Controls','Four named Camp tabs');
    assert(!d.querySelector('#reduced-world-resolution')&&!document.querySelector('#progress-save-now,#pause-worlds,#pause-continue-expedition,#pause-continue-wilds'),'Removed controls are absent');
    for(const screen of ['lobby','play'])for(const index of [0,1]){
     const confirm=0,back=1;
@@ -37,31 +37,29 @@ app.whenReady().then(async()=>{
     press(index,13);assert(id()==='board-marker-toggle','Board marker reachable '+screen+' '+index);
     press(index,14);assert(!document.activeElement.checked,'Disable board marker '+screen+' '+index);
     press(index,15);assert(document.activeElement.checked,'Enable board marker '+screen+' '+index);
-    press(index,13);assert(id()==='controller-prompts','Prompt style reachable');
+    assert(seek(index,()=>id()==='controller-prompts'),'Prompt style reachable');
     grid.open=false;
     press(index,13);assert(document.activeElement===gridHeading,'World Grid heading reachable '+screen+' '+index);
-    press(index,13);assert(id()==='close-settings','Collapsed World Grid settings skipped '+screen+' '+index);
+    press(index,13);assert(id()==='multiplayer-view-mode','Collapsed World Grid skips to merged Multiplayer Screen '+screen+' '+index);
     press(index,12);press(index,confirm);assert(grid.open,'Confirm expands World Grid '+screen+' '+index);
     press(index,13);assert(id()==='world-grid-toggle','Grid toggle reachable '+screen+' '+index);
     press(index,13);assert(id()==='world-grid-style','Grid style reachable '+screen+' '+index);
     const style=document.activeElement.value;press(index,15);assert(document.activeElement.value!==style,'Select changes '+screen+' '+index);
     press(index,13);assert(id()==='world-grid-opacity','Opacity reachable '+screen+' '+index);
     const opacity=Number(document.activeElement.value);press(index,14);assert(Number(document.activeElement.value)<opacity,'Range adjusts '+screen+' '+index);
-    press(index,13);assert(id()==='close-settings','Done reachable from World Grid '+screen+' '+index);
+    assert(seek(index,()=>id()==='multiplayer-view-mode'),'Merged Multiplayer reachable from World Grid '+screen+' '+index);assert(seek(index,()=>id()==='close-settings'),'Done reachable from Interface '+screen+' '+index);
     press(index,5);assert(selected()==='graphics'&&id()==='fullscreen-button','Graphics opens on its first control '+screen+' '+index);
     press(index,12);assert(document.activeElement.dataset.settingsTab==='graphics','Up reaches active tab '+screen+' '+index);
-    press(index,15);assert(document.activeElement.dataset.settingsTab==='audio'&&document.querySelector('#settings-audio').hidden===false,'D-pad right switches tab '+screen+' '+index);
-    press(index,13);assert(id()==='sound-toggle','Down enters selected tab '+screen+' '+index);
-    press(index,12);press(index,15);assert(document.activeElement.dataset.settingsTab==='controls','D-pad reaches Controls tab '+screen+' '+index);
+    press(index,15);assert(document.activeElement.dataset.settingsTab==='controls','D-pad reaches Controls tab '+screen+' '+index);
     press(index,15);assert(document.activeElement.dataset.settingsTab==='camp','D-pad wraps to Camp '+screen+' '+index);
     press(index,15);press(index,15);press(index,13);assert(id()==='fullscreen-button','Down enters Graphics options '+screen+' '+index);
-    press(index,13);assert(id()==='outline-width','Outline width reachable');press(index,13);assert(id()==='cel-shading-toggle','Smoothing reachable '+screen+' '+index);
+    assert(seek(index,()=>id()==='cel-shading-toggle'),'Smoothing reachable '+screen+' '+index);
     assert(document.activeElement.classList.contains('menu-focus'),'Visible controller focus '+screen+' '+index);
     press(index,14);assert(!document.activeElement.checked,'Left disables toggle '+screen+' '+index);
     press(index,15);assert(document.activeElement.checked,'Right enables toggle '+screen+' '+index);
-    press(index,13);assert(id()==='dynamic-shadows-toggle','Shadows reachable '+screen+' '+index);
-    press(index,5);assert(d.querySelector('[data-settings-tab=audio]').getAttribute('aria-selected')==='true','RB reaches Sound '+screen+' '+index);
-    assert(id()==='sound-toggle','Sound starts on real setting '+screen+' '+index);press(index,13);assert(id()==='music-volume','Music volume reachable '+screen+' '+index);
+    assert(seek(index,()=>id()==='dynamic-shadows-toggle'),'Shadows reachable '+screen+' '+index);
+    assert(seek(index,()=>id()==='sound-toggle'),'D-pad reaches Audio in same Graphics tab '+screen+' '+index);
+    assert(seek(index,()=>id()==='music-volume'),'Music volume reachable '+screen+' '+index);
     press(index,5);assert(d.querySelector('[data-settings-tab=controls]').getAttribute('aria-selected')==='true','RB reaches Controls '+screen+' '+index);
     d.querySelector('#camp-sensitivity').open=false;const seen=new Set();for(let n=0;n<70;n++){seen.add(id());if(document.activeElement.matches('#camp-sensitivity>summary'))press(index,confirm);if(id()==='close-settings')break;press(index,13);}
     assert(seen.has('controller-layout')&&seen.has('stick-response')&&seen.has('aim-deadzone')&&seen.has('controller-vibration')&&seen.has('close-settings'),'Controls tab navigates to all main inputs and Done '+screen+' '+index);
@@ -71,10 +69,10 @@ app.whenReady().then(async()=>{
     document.querySelector('#close-settings').click();release();press(index,9);release();press(index,5);press(index,5);
     assert(d.dataset.ownerDevice==='pad:'+index&&id()==='fullscreen-button','Pad reopens and navigates its own menu '+screen+' '+index);
     press(index===0?1:0,13);assert(d.dataset.ownerDevice==='pad:'+index&&id()==='fullscreen-button','Other pad cannot steal owner '+screen+' '+index);
-    press(index,13);assert(id()==='outline-width','Outline width reachable');press(index,13);assert(id()==='cel-shading-toggle','Navigate after mouse takeover '+screen+' '+index);
-    release();pads[index].axes[1]=1;step();assert(id()==='dynamic-shadows-toggle','Stick moves down '+screen+' '+index);
+    assert(seek(index,()=>id()==='cel-shading-toggle'),'Navigate after mouse takeover '+screen+' '+index);
+    release();pads[index].axes[1]=1;step();assert(id()==='crt-filter-toggle','Stick moves down '+screen+' '+index);
     const before=document.activeElement.checked;pads[index].buttons[confirm]={pressed:true,value:1};step();assert(document.activeElement.checked!==before,'Confirm works while stick remains held '+screen+' '+index);
-    pads[index].buttons[confirm]={pressed:false,value:0};step();await new Promise(r=>setTimeout(r,360));step();assert(id()==='close-settings','Held stick repeats without neutral '+screen+' '+index);
+    pads[index].buttons[confirm]={pressed:false,value:0};step();await new Promise(r=>setTimeout(r,360));step();assert(id()==='dynamic-shadows-toggle','Held stick repeats without neutral '+screen+' '+index);
     release();press(index,9);pads[index].buttons[9].pressed=false;pads[index].axes[2]=.5;step();press(index,9);release();assert(d.open,'Right-stick drift does not lock reopening '+screen+' '+index);press(index,back);release();assert(!d.open,'Back closes '+screen+' '+index);
    }
    window.campNavQA={ctx,g,pads,checks,assert,press,release};

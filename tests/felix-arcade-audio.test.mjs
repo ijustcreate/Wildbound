@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ArcadeMusic,ARCADE_MUSIC_MIX,ARCADE_MUSIC_PROFILES,retroTransfer,MidnightSfx,midnightSoundBuffer,MIDNIGHT_SOUND_IDS} from '../src/felix-arcade-audio.mjs';
+import {ArcadeMusic,ARCADE_MUSIC_MIX,ARCADE_MUSIC_PROFILES,arcadeTrackFile,retroTransfer,MidnightSfx,midnightSoundBuffer,MIDNIGHT_SOUND_IDS} from '../src/felix-arcade-audio.mjs';
+import {existsSync} from 'node:fs';
 import {MUSIC_TRACKS} from '../src/music.mjs';
 function fixture(){
  const param=()=>({value:0,setTargetAtTime(v){this.value=v}});
@@ -14,10 +15,10 @@ function fixture(){
 const settle=()=>new Promise(resolve=>queueMicrotask(resolve));
 async function frames(m,opts,n=80){let result;for(let i=0;i<n;i++){result=m.update({enabled:true,volume:.5,...opts},.025);await settle()}return result;}
 test('all cabinet IDs have unique profiles and only bundled tracks',()=>{
- assert.equal(Object.keys(ARCADE_MUSIC_PROFILES).length,13);
+ assert.equal(Object.keys(ARCADE_MUSIC_PROFILES).length,14);
  const ids=new Set(MUSIC_TRACKS.map(t=>t.id));
- assert.equal(new Set(Object.values(ARCADE_MUSIC_PROFILES).map(p=>JSON.stringify(p))).size,13);
- for(const p of Object.values(ARCADE_MUSIC_PROFILES)){assert(ids.has(p.track));assert(p.high<p.low);const curve=retroTransfer(p);assert(curve.every(x=>Number.isFinite(x)&&Math.abs(x)<=.85));assert.equal(curve[2048],0);}
+ assert.equal(new Set(Object.values(ARCADE_MUSIC_PROFILES).map(p=>JSON.stringify(p))).size,14);
+ for(const p of Object.values(ARCADE_MUSIC_PROFILES)){assert(ids.has(p.track)||p.track==='air-hockey-groove'||p.track==='crystal-stack-glassworks');assert(existsSync(new URL('../'+arcadeTrackFile(p),import.meta.url)));assert(p.high<p.low);const curve=retroTransfer(p);assert(curve.every(x=>Number.isFinite(x)&&Math.abs(x)<=.85));assert.equal(curve[2048],0);}
 });
 test('single cabinet track crossfades back to world, releases old source and respects pause and preview',async()=>{
  const f=fixture(),m=new ArcadeMusic(f);

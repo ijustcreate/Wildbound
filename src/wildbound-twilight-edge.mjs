@@ -56,10 +56,12 @@ const fogBands = [[48, '#374153'], [94, '#32374b'], [156, '#2b2f47'], [237, '#23
 export const TWILIGHT_LIGHTHOUSE = { x: 9530, y: -7740 };
 export const TWILIGHT_WING_BEACON_DISTANCE = 105;
 export const TWILIGHT_MOONWALKER_RETURN_DISTANCE = 130;
+export const TWILIGHT_MOONWALKER_SOFT_START=105,TWILIGHT_MOONWALKER_SOFT_LIMIT=155;
+const HAZE_RETURN_DEPTH=137,HAZE_RETURN_AT=.46,HAZE_FADE_IN=.52;
 const swimming = new WeakMap();
 const falling = new WeakMap();
 const ripples = new WeakMap();
-const swimSettle = .18, dropTime = .48, returnTime = .66, fadeInTime = .38;
+const swimSettle = .42, dropTime = .48, returnTime = .66, fadeInTime = .38;
 const segments = TWILIGHT_EDGE.map(([x, y], i) => {
   const [endX, endY] = TWILIGHT_EDGE[(i + 1) % TWILIGHT_EDGE.length];
   const dx = endX - x, dy = endY - y, length = Math.hypot(dx, dy);
@@ -125,12 +127,13 @@ export function drawTwilightForeground(ctx, bounds, time) {
 export const twilightRipples = game => (ripples.get(game) || []).filter(ripple => game.time - ripple.at < .95);
 export function twilightSwimRenderOffset(player) {
   const swim = swimming.get(player);
-  return swim ? swim.edge.drop * Math.min(1, (.035 + swim.age) / swimSettle) : 0;
+  return swim ? swim.edge.drop * Math.min(1, swim.age / swimSettle)**2 : 0;
 }
 
 export function twilightSwimPresentation(player) {
   const fall = falling.get(player);
-  if (!fall) return { offset: twilightSwimRenderOffset(player), alpha: 1, falling: false };
+  if (!fall) {const swim=swimming.get(player);return { offset: twilightSwimRenderOffset(player), alpha: 1-(swim?.haze||0)*.48, falling: !!swim&&swim.age<swimSettle };}
+  if(fall.kind==='haze'){const returned=fall.elapsed>=HAZE_RETURN_AT;return {offset:returned?0:fall.offset,alpha:returned?Math.min(1,(fall.elapsed-HAZE_RETURN_AT)/HAZE_FADE_IN):fall.alpha*Math.max(0,1-fall.elapsed/.33),falling:false};}
   if (fall.elapsed >= returnTime) return { offset: 0, alpha: Math.min(1, (fall.elapsed - returnTime) / fadeInTime), falling: false };
   const progress = Math.min(1, fall.elapsed / dropTime);
   return { offset: fall.drop * progress ** 2 - fall.height * (1 - progress),
@@ -193,6 +196,11 @@ export function tickTwilightFall(game, player, dt) {
   if (!fall) return false;
   if (!twilightOpenSea(game, player)) { falling.delete(player); return false; }
   fall.elapsed += dt;
+  if(fall.kind==='haze'){
+    if(fall.elapsed>=HAZE_RETURN_AT&&!fall.returned){swimming.delete(player);returnToBlue(game,player,fall.safe);fall.returned=true;}
+    if(fall.elapsed>=HAZE_RETURN_AT+HAZE_FADE_IN)falling.delete(player);
+    return true;
+  }
   if (fall.elapsed >= dropTime && !fall.splashed) {
     landing(game, player, fall.drop);
     fall.splashed = true;
@@ -209,7 +217,13 @@ export function tickTwilightCrossing(game, p, previous, dt) {
   if (!twilightOpenSea(game, p)) return false;
   if (falling.has(p)) return true;
   const edge = twilightEdgeSample(p.x, p.y);
-  if (edge.signed >= 0) { swimming.delete(p); return false; }
+  if (edge.signed >= 0) {
+    const swim=swimming.get(p);
+    // Once over the drop, the blue surface is vertically above the swimmer.
+    // Tangential movement is free, but cannot swim upstream through the lip.
+    if(swim&&p.equipment?.feet===MOONWALKER_SHOES&&!p.wingHover&&!p.broomMount){p.x=edge.x-edge.inwardX*7;p.y=edge.y-edge.inwardY*7;p.swimming=true;p.jumpHeight=p.jumpVelocity=0;swim.edge=edge;return true;}
+    swimming.delete(p);return false;
+  }
   const flying = p.wingHover || p.broomMount && (!isAstralSteed(p) || p.jumpHeight > 0);
   if (flying) {
     swimming.delete(p);
@@ -218,18 +232,25 @@ export function tickTwilightCrossing(game, p, previous, dt) {
     return true;
   }
   if (p.equipment?.feet === MOONWALKER_SHOES) {
-    if (edge.signed <= -TWILIGHT_MOONWALKER_RETURN_DISTANCE) {
-      swimming.delete(p);
-      returnToBlue(game, p, twilightSafeSwimSpot(p.x, p.y));
-      return true;
+    const depth=-edge.signed;
+    // The violet veil is a soft pressure field. The swimmer can enter it,
+    // but inward resistance overtakes full swim speed near its far edge.
+    // Only an impossible saved/teleported coordinate uses original rescue.
+    if(depth>220){swimming.delete(p);returnToBlue(game,p,twilightSafeSwimSpot(p.x,p.y));return true;}
+    if(depth>TWILIGHT_MOONWALKER_SOFT_START){
+      const u=Math.max(0,Math.min(1,(depth-TWILIGHT_MOONWALKER_SOFT_START)/(TWILIGHT_MOONWALKER_SOFT_LIMIT-TWILIGHT_MOONWALKER_SOFT_START)));
+      const speed=8*u+150*u*u,push=Math.max(Math.max(0,depth-TWILIGHT_MOONWALKER_SOFT_LIMIT),Math.min(depth-TWILIGHT_MOONWALKER_SOFT_START,speed*Math.min(.12,dt)));
+      p.x+=edge.inwardX*push;p.y+=edge.inwardY*push;
     }
     let swim = swimming.get(p);
     if (!swim) {
       swim = { age: 0, edge };
       swimming.set(p, swim);
-      landing(game, p, edge.drop);
     }
-    swim.age = Math.min(swimSettle, swim.age + dt);
+    swim.haze=Math.max(0,Math.min(1,(depth-TWILIGHT_MOONWALKER_SOFT_START)/(HAZE_RETURN_DEPTH-TWILIGHT_MOONWALKER_SOFT_START)));
+    if(depth>=HAZE_RETURN_DEPTH){falling.set(p,{kind:'haze',safe:twilightSafeSwimSpot(p.x,p.y),elapsed:0,alpha:1-swim.haze*.48,offset:twilightSwimRenderOffset(p)});stopAtWater(p);return true;}
+    const before=swim.age;swim.age = Math.min(swimSettle, swim.age + dt);
+    if(before<swimSettle&&swim.age>=swimSettle&&!swim.splashed){swim.splashed=true;landing(game,p,edge.drop);}
     swim.edge = edge;
     p.swimming = true;
     p.jumpHeight = p.jumpVelocity = 0;
@@ -327,19 +348,22 @@ export function drawTwilightBoundary(ctx, bounds, time, game, overview = false, 
     }
   } else {
     localVoidFog(ctx, bounds, nearest, time, game?.trainTest?.atlasCapture);
+    const vivid=viewer&&twilightVoidSwimmer(game,viewer)?Math.max(0,Math.min(1,1-(viewer.breath??20)/20))**1.35:0;
+    if(vivid>0){ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=vivid*.75;const color=ctx.createLinearGradient(nearest.x,nearest.y,nearest.x-nearest.inwardX*420,nearest.y-nearest.inwardY*420);color.addColorStop(0,'#225c9b');color.addColorStop(.42,'#61429a');color.addColorStop(1,'#321955');ctx.fillStyle=color;ctx.fillRect(bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);ctx.restore();}
   }
   {
-    const step = overview ? 520 : 80;
+    const step = overview ? 520 : 46;
     const starSize = overview ? 18 : 1;
     for (let y = Math.floor(bounds.top / step) * step; y < bounds.bottom; y += step) {
       for (let x = Math.floor(bounds.left / step) * step; x < bounds.right; x += step) {
         const value = Math.abs(Math.sin(x * .0153 + y * .0029) * 73417.398);
         const px = x + Math.floor(value % 1 * step * .8), py = y + Math.floor(value * 43 % 1 * step * .8);
         const band = Math.sin((x - y * 1.8) * .002 + Math.sin(y * .0029));
-        ctx.globalAlpha = .13 + .23 * Math.max(0, band) + .16 * Math.max(0, Math.sin(time * .55 + value));
-        ctx.fillStyle = value % 13 > 9 ? '#a1bace' : '#d0b6d5';
+        ctx.globalAlpha = .27 + .28 * Math.max(0, band) + .29 * Math.max(0, Math.sin(time * .72 + value));
+        ctx.fillStyle = value % 13 > 9 ? '#bde8ff' : '#e8ccff';
         ctx.fillRect(px, py, (value % 13 > 9 ? 1 : 2) * starSize, starSize);
         if (value % 13 < 2) ctx.fillRect(px + starSize, py - starSize, starSize, 3 * starSize);
+        if(!overview&&value%11<2.8){const phase=(time*.32+value%1)%1,r=4+phase*12;ctx.globalAlpha=.15*(1-phase);ctx.fillStyle='#b7c8eb';ctx.fillRect(Math.round(px-r),Math.round(py+3+phase*3),Math.max(1,Math.round(r*.65)),1);ctx.fillRect(Math.round(px+r*.38),Math.round(py+3+phase*3),Math.max(1,Math.round(r*.65)),1);}
       }
     }
   }
@@ -356,6 +380,7 @@ export function drawTwilightBoundary(ctx, bounds, time, game, overview = false, 
     ctx.globalAlpha = 1;
     drawTwilightWaterfall(ctx, bounds, time, segments);
     drawTwilightVeil(ctx, bounds, time, twilightVeilContour(viewer));
+    for(const p of game?.players||[]){const fall=falling.get(p);if(fall?.kind!=='haze'||!fall.returned)continue;const a=Math.max(0,1-(fall.elapsed-HAZE_RETURN_AT)/HAZE_FADE_IN),r=20+a*12;ctx.save();ctx.globalAlpha=a*.78;const glow=ctx.createRadialGradient(p.x,p.y-10,0,p.x,p.y-10,r);glow.addColorStop(0,'#baa0efb0');glow.addColorStop(.48,'#9568cd55');glow.addColorStop(1,'#744fa700');ctx.fillStyle=glow;ctx.fillRect(p.x-r,p.y-10-r,r*2,r*2);ctx.restore();}
     for (const point of twilightRipples(game)) {
       const age = game.time - point.at;
       const fade = 1 - age / .95, spread = point.impact ? 41 : 29;

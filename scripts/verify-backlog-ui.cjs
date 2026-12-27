@@ -94,7 +94,7 @@ app.whenReady().then(async()=>{
  ok(toast.bottom<=guide.top||toast.top>=guide.bottom,'toast overlap');
  q('.preview-turn-right').click();ok(p.ui.previewDirection===1,'preview right');
  `);
- await run("p.ui=null;ui.draw(g,assets);q('#pause-button').click();q('#camp-tab-audio').click();q('#audio-test').click()");
+ await run("p.ui=null;ui.draw(g,assets);q('#pause-button').click();q('#camp-tab-graphics').click();q('#audio-test').click()");
  await shot('audio-large');
  await run("q('#close-settings').click()");
  await resize(800,552);

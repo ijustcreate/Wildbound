@@ -22,7 +22,7 @@ test('repeated sword damage clears solid iron only at zero, persists Wilds ledge
  assert(harvestCemeteryIron(g,hero,18,54));assert(gate.depleted);assert(!cemeteryIronBlocked(gate,336,300,8));assert.equal(t.nativeCemeteryIronDamage[gate.id],CEMETERY_IRON_HP);assert(!harvestCemeteryIron(g,hero,18,54));
 });
 test('native Wilds nearest crop and picked ledger, existing awakening chance and 24 clustered classic crops',()=>{
- const world=graveyardWorld(1);assert.equal(world.scenery.filter(p=>p.kind==='pumpkin_crop').length,24);assert(wildCemeteryProps().filter(p=>p.kind==='pumpkin_crop').length>=8);
+ const world=graveyardWorld(1);assert.equal(world.scenery.filter(p=>p.kind==='pumpkin_crop').length,24);assert.equal(wildCemeteryProps().filter(p=>p.kind==='pumpkin_crop').length,7);
  const a={id:'pumpkin-a',kind:'pumpkin_crop',x:302,y:302,rootY:302},b={id:'pumpkin-b',kind:'pumpkin_crop',x:333,y:302,rootY:302};
  const p={id:1,hp:100,x:305,y:302,inventory:Array(32).fill(null)},t={design:{wildLands:true},visibleForest:[a,b],pickedPumpkins:{}},g={trainTest:t,phase:'play',scenery:[],random:()=>.5,nextId:10,enemies:[],persist(){}};
  assert.equal(nearestPickablePumpkin(g,p),a);assert(pickPumpkin(g,p));assert(a.picked&&t.pickedPumpkins[a.id]);assert.equal(nearestPickablePumpkin(g,p),b);g.random=()=>0;p.x=333;assert(pickPumpkin(g,p));assert(b.picked&&b.awakened&&t.pickedPumpkins[b.id]);assert.equal(g.enemies[0].kind,'squashling');

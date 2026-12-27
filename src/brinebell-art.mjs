@@ -72,9 +72,11 @@ export function drawBrinebellGround(c,g,bounds){
   if(inside&&h.floors.some(f=>overlaps(bounds,f))){
    drawHouseFloor(c,h);shadeHarborFloor(c,h);
   }
-  for(const f of h.furniture)if(f.ground&&(!f.brinebellHouse||inside)&&overlaps(bounds,f))drawBrinebellFixture(c,f);
+  for(const f of h.furniture)if(f.ground&&f.brinebellPart!=='stonebridge'&&(!f.brinebellHouse||inside)&&overlaps(bounds,f))drawBrinebellFixture(c,f);
  }
 }
+// The arch is composited after the lower water actors and before upper walkers.
+export function drawBrinebellStoneBridge(c,g,bounds){if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom||g.trainTest.activeTwilightReality)return;for(const h of brinebellBuildings(g.trainTest.design))for(const f of h.furniture)if(f.brinebellPart==='stonebridge'&&overlaps(bounds,f))drawBrinebellFixture(c,f);}
 const fences=f=>{
  const side=(x,y,w,h)=>({x,y,w,h,kind:'fence'});
  return [side(f.x,f.y,CROFT_GATE_X-f.x-32,6),side(CROFT_GATE_X+32,f.y,f.x+f.w-CROFT_GATE_X-32,6),side(f.x,f.y,6,f.h),side(f.x+f.w-6,f.y,6,f.h),

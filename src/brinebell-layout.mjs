@@ -103,8 +103,14 @@ export const eastShore=eastBank.slice(2);
 const waterEdges=[shoreline,beaconIslet,eastShore];
 export const COTTAGE_JETTY=[-26,608,14,41];
 const jetty=rect(COTTAGE_JETTY);
-// Keep the dry crossing under the arch so the brook meets its south face.
+// The stone arch retains its walkable deck independently of the tidal bed.
 const decks=[[187,481,42,82],[416,483,53,92],[740,417,72,27],[819,116,79,24]].map(rect);
+export const stoneBridgeDeck=decks[3];
+export const brinebellStoneDeckAt=(x,y)=>inRect(stoneBridgeDeck,x,y)?10:0;
+// The two surveyed banks formerly pinched into one another under the arch.
+// A narrow deeper channel and a stepped shallow margin keep the water continuous.
+const crossingChannel=[[75,887],[90,883],[112,874],[130,872],[145,868],[160,875],[175,878],[195,884],[220,896],[245,907]];
+function crossingDepth(u,v){if(v<75||v>245)return 0;let i=1;while(i<crossingChannel.length-1&&v>crossingChannel[i][0])i++;const [a,x]=crossingChannel[i-1],[b,z]=crossingChannel[i],center=x+(z-x)*(v-a)/(b-a),fade=Math.min(1,(v-75)/13,(245-v)/13),gap=Math.abs(u-center);return gap<7*fade?2:gap<11*fade?1:0;}
 const waterGrid=new Int8Array(480*320);
 const shelfDepth=new Uint8Array(waterGrid.length);
 export function harborDepth(x,y){
@@ -123,11 +129,12 @@ export function harborDepth(x,y){
 }
 for(let y=0;y<320;y++)for(let x=0;x<480;x++){
  const p=surveyPoint(2*x+1,2*y+1);
- const dry=inside(p.x,p.y,peninsula)||inside(p.x,p.y,eastBank)||inside(p.x,p.y,beaconIslet);
+ const creek=crossingDepth(2*x+1,2*y+1);
+ const dry=!creek&&(inside(p.x,p.y,peninsula)||inside(p.x,p.y,eastBank)||inside(p.x,p.y,beaconIslet));
  let distance=Infinity;
  if(!dry)for(const edge of waterEdges)for(let i=1;i<edge.length;i++)distance=Math.min(distance,distance2(p.x,p.y,edge[i-1],edge[i]));
- if(!dry)shelfDepth[y*480+x]=Math.max(1,Math.min(255,Math.round(Math.sqrt(distance))));
- waterGrid[y*480+x]=dry?2:distance<85*85?1:0;
+ if(!dry)shelfDepth[y*480+x]=creek?creek===2?90:18:Math.max(1,Math.min(255,Math.round(Math.sqrt(distance))));
+ waterGrid[y*480+x]=creek?creek===2?0:1:dry?2:distance<85*85?1:0;
 }
 export function outlyingPierAt(x,y,pad=0){
  const r=23+pad;
@@ -202,7 +209,7 @@ export function brinebellBuildings(design){
   const outline=props[d.number];if(!outline)continue;
   const points=polygon(outline),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
   const left=Math.min(...xs),top=Math.min(...ys);
-  const box=rect([left,top,Math.max(...xs)-left,Math.max(...ys)-top]),house=houses.find(h=>h.key===(d.owner||'hall'));
+  const box=rect([left+(d.kind==='boulders'?30:0),top,Math.max(...xs)-left,Math.max(...ys)-top]),house=houses.find(h=>h.key===(d.owner||'hall'));
   const ground=['steps','kelp','starfish','watersteps','shellmosaic','chapelflowers','footbridge','stonebridge','workapron','flowers','isletgarden','patiofence','sunflowers'].includes(d.kind);
   const height=ground?box.h:Math.min(box.h*.47,32),lift=box.h-height;
   house.furniture.push({id:d.id,kind:'brinebell_'+d.kind,brinebellPart:d.kind,referenceId:d.id,brinebellHouse:d.interior&&d.kind!=='workapron'?house.id:null,

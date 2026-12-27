@@ -1,4 +1,5 @@
 import {damageDebug,traceCone,traceCircle,traceRect} from './damage-range-debug.mjs';
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import {giantSceneryScale} from './strange-mushroom.mjs';
 import {parking,borrower} from './maple-yard-play.mjs';
 import {caches} from './regional-caches.mjs';
@@ -364,14 +365,13 @@ export function drawBreakable(c,g,b,painter,style='default',{debris=true}={}){
   let cache=rasters.get(b);
   const opened=b.kind==='wrapped_gift'||b.kind==='chest'?!!b.opened:'';
   const key=style+':'+b.w+':'+b.h+':'+(painter.artRevision||0)+':'+debris+':'+(b.kind==='window'&&!b.sectionDamage?!!b.broken:false)+':'+opened+':'+(b.artTurn??0)+':'+modelDamage.join(',');
-  if(!cache||cache.style!==key){
+  if(!cache||cache.style!==key||!railwayRasterReady(cache.source)||!railwayRasterReady(cache.canvas)){
     if(cache){rasterPixels-=cache.pixels;cache.source.width=cache.canvas.width=1;rasters.delete(b);}
     const pixels=(b.w+sidePad*2)*(b.h+topPad+16);
     while(rasterPixels+pixels>RASTER_PIXEL_LIMIT&&rasters.size){const oldest=rasters.keys().next().value,entry=rasters.get(oldest);rasterPixels-=entry.pixels;entry.source.width=entry.canvas.width=1;rasters.delete(oldest);}
-    const source=document.createElement('canvas');source.width=b.w+sidePad*2;source.height=b.h+topPad+16;
-    const sc=source.getContext('2d');sc.translate(sidePad-b.x,topPad-b.y);
+    const {canvas:source,context:sc}=railwayRaster(b.w+sidePad*2,b.h+topPad+16,'breakable-source',undefined,{cpu:style.startsWith('railway-native:')});sc.translate(sidePad-b.x,topPad-b.y);
     painter(sc,clipModel?furnitureShape():b.kind==='window'&&b.sectionDamage?{...b,broken:false}:b);
-    const canvas=document.createElement('canvas');canvas.width=source.width;canvas.height=source.height;canvas.getContext('2d').drawImage(source,0,0);
+    const {canvas,context:cc}=railwayRaster(source.width,source.height,'breakable-layer',undefined,{cpu:style.startsWith('railway-native:')});cc.drawImage(source,0,0);
     cache={source,canvas,style:key,revision:-1,seen:{},pixels,topPad,sidePad};rasters.set(b,cache);rasterPixels+=pixels;
   }
   else {rasters.delete(b);rasters.set(b,cache);}

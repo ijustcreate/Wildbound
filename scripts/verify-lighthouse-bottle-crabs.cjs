@@ -1,0 +1,52 @@
+const {app,BrowserWindow}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const base=path.resolve(__dirname,'..',process.env.WILDBOUND_VERIFY_APP||'.');
+const output=path.resolve(__dirname,'../test-output',process.env.WILDBOUND_AQUARIUM_OUTPUT||'lighthouse-bottle-crabs');
+fs.mkdirSync(output,{recursive:true});
+app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wildbound-aquarium-')));
+app.commandLine.appendSwitch('mute-audio');
+app.whenReady().then(async()=>{
+ const win=new BrowserWindow({show:false,width:1170,height:756,useContentSize:true,webPreferences:{offscreen:true,backgroundThrottling:false}});
+ win.webContents.setAudioMuted(true);const errors=[];win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
+ const timer=setTimeout(()=>app.exit(2),120000);
+ try{await win.loadFile(path.join(base,'index.html'),{query:{tools:'1'}});
+ const r=await win.webContents.executeJavaScript('('+playtest+')().catch(error=>({failure:error.stack}))');
+ if(r.failure)throw Error(r.failure);
+ for(const [name,data] of Object.entries(r.images))fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(data,'base64'));
+ delete r.images;r.errors=errors;fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(r,null,2));console.log(JSON.stringify(r));if(errors.length)throw Error(errors.join('\n'));app.exit(0);
+ }catch(error){console.error(error.stack,errors);app.exit(1);}finally{clearTimeout(timer);}
+});
+async function playtest(){
+ await wildboundBoot.ready;const frame=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>0;await new Promise(resolve=>frame(resolve));
+ const {Game}=await import('./src/core.mjs'),{Renderer}=await import('./src/render.mjs'),{enterWildLands}=await import('./src/wild-lands.mjs');
+ const {northernAquariumRoute,northernAquariumTube,squidWaterBlocked}=await import('./src/northern-squid-water.mjs');
+ const {nearestReefSwimPoint,tunnelProjection}=await import('./src/northern-aquarium-travel.mjs');
+ const {trainWorld}=await import('./src/train-track.mjs'),{trainPrompt}=await import('./src/train-test.mjs');
+ const {saveSession,restoreSession}=await import('./src/session.mjs');
+ const Tools=wildboundPolishTest,g=new Game(()=>.37,{deferWorld:true}),p=g.addPlayer('keyboard','Reef Explorer');
+ g.start();g.persist=()=>{};g.onSound=()=>{};
+ const checks=[],images={},sizes=[];const check=(ok,name)=>{if(!ok)throw Error(name);checks.push(name);};
+ check(enterWildLands(g,{persistent:true}).ok,'Normal Wilds entry');
+ const t=g.trainTest;t.terrainStream?.worker.terminate();delete t.terrainStream;t.streamDisabled=true;t.preparing=false;g.sky.elapsed=160;Tools.game=g;Tools.show('play');
+ const renderer=new Renderer(document.querySelector('#game-canvas'),Tools.assets);Tools.renderer=renderer;
+ const drawActor=renderer.animator.draw.bind(renderer.animator);let actorDraws=[];
+ renderer.animator.draw=(c,a,time,size)=>{if(a.id===p.id)actorDraws.push({size,x:a.x,y:a.y,swimming:a.swimming});return drawActor(c,a,time,size);};
+ const draw=(name,actor=p)=>{actorDraws=[];renderer.cameraOwnerIds=[actor.id];renderer.cameraOverride={x:actor.x,y:actor.y,zoom:1};renderer.camera={...renderer.cameraOverride};renderer.trainScene=null;renderer.draw(g,.032,{sealCapture:true});images[name]=renderer.canvas.toDataURL().split(',')[1];sizes.push({name,actorDraws});return actorDraws;};
+ const tick=(n=1,input={})=>{for(let i=0;i<n;i++)g.update(.05,{keyboard:input});};
+ const place=q=>{Object.assign(p,q,{room:null,ui:null,swimming:false,trainDeck:false,underBridge:false,trainGround:0,groundHeight:0,jumpHeight:0,jumpVelocity:0,diveDepth:0,breath:20,charge:0,consumeInput:false});delete p.trainRide;delete p.northernAquarium;delete p.northernTunnel;};
+ const {TWILIGHT_LIGHTHOUSE:L}=await import('./src/wildbound-twilight-edge.mjs');
+ const {wildCoastalAnimals,wildCoastalHabitat,tickWildCoastalCritters}=await import('./src/wild-coastal-critters.mjs');
+ const {give}=await import('./src/items.mjs'),{tickSalvage}=await import('./src/salvage.mjs');
+ place({x:L.x,y:L.y+135});tick(20);let crabs=wildCoastalAnimals(g).filter(a=>a.lighthouseCrab);
+ check(crabs.length===3,'Normal update spawned three actual shore crabs');draw('island-shore');
+ check(crabs.every(a=>wildCoastalHabitat(t.design,'crab',a.x,a.y)),'Crabs only in actual island shore habitat');
+ const a=crabs.reduce((best,q)=>Math.hypot(q.x-p.x,q.y-p.y)<Math.hypot(best.x-p.x,best.y-p.y)?q:best,crabs[0]);
+ place({x:a.x,y:a.y-24});p.faceX=0;p.faceY=1;p.equipment.hand1='critter_net';p.inventory=[];give(p.inventory,'empty_jar',1);give(p.inventory,'critter_cage',1);
+ draw('crab-net-approach');p.attack=0;g.attack(p);const index=p.inventory.findIndex(i=>i?.type==='caught_crab');
+ check(index>=0&&p.inventory[index].captureContainer==='empty_jar','Actual equipped net catches crab in bottle');check(!p.inventory.some(i=>i?.type==='empty_jar')&&p.inventory.some(i=>i?.type==='critter_cage'),'One bottle consumed while available cage retained');
+ check(!wildCoastalAnimals(g).some(q=>q.id===a.id)&&t.wildCoastalCaught[a.id]>t.time,'Captured native creature removed, respawn delay recorded');
+ p.ui={panel:'pack',index};for(let i=0;i<14;i++)tickSalvage(g,p,true,.1);check(!p.inventory.some(i=>i?.type==='caught_crab'),'Salvage consumes captured crab exactly once');
+ check(g.loot.some(i=>i.type==='dark_essence')&&g.loot.some(i=>i.type==='empty_jar'),'Native salvage drops dark essence and returns same bottle');p.ui=null;draw('salvage');
+ t.time+=361;tickWildCoastalCritters(g,.1);check(wildCoastalAnimals(g).some(q=>q.id===a.id),'Crab returns only after ordinary respawn timer');
+ return {checks,images,sizes,title:document.title};
+}

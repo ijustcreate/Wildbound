@@ -1,5 +1,5 @@
 import {workshop,noise,timber,leaf,copper,stone} from './brinebell-pixel-workshop.mjs';
-import {surveyPoint,brinebellRoadDistance,brinebellSite} from './brinebell-layout.mjs';
+import {surveyPoint,brinebellRoadDistance,brinebellSite,brinebellSurface} from './brinebell-layout.mjs';
 const flowers=['#d3a4af','#edc3ad','#d8c775','#d5d9ac','#af8cae'];
 function flowerbed(b,x,y,w,seed){
  b.oval(x,y,w/2,5,'#566344');
@@ -63,7 +63,8 @@ export function harborGardenSubjects(bounds,time){
   const p=surveyPoint(982+i*12,122+i*7);
   add(p,b=>{b.beam(p.x,p.y,p.x,p.y-25,3);b.beam(p.x+29,p.y+2,p.x+29,p.y-23,3);for(let j=0;j<5;j++){b.l(p.x+2+j*5,p.y-22,p.x+6+j*5,p.y-8,'#bdad81');b.l(p.x+6+j*5,p.y-21,p.x+2+j*5,p.y-8,'#baaf88');}});
  }
- const falls=surveyPoint(800,348);
- add(falls,b=>{for(let i=0;i<16;i++){const x=falls.x-24+i*3,y=falls.y-13+Math.sin(i)*4;b.l(x+4,y,x,y+12+Math.sin(time*4+i)*4,i%3?'#a9d4c2':'#e0e9cc',2);}b.ring(falls.x,falls.y+5,25,6,'#add7c3',2);});
+ const falls=surveyPoint(847,350);
+ const wet=(x,y)=>brinebellSurface(x,y,true)!=='grass';
+ add(falls,b=>{for(let i=0;i<16;i++){const x=falls.x-24+i*3,y=falls.y-13+Math.sin(i)*4,end=y+12+Math.sin(time*4+i)*4;if(wet(x+4,y)&&wet(x,end))b.l(x+4,y,x,end,i%3?'#a9d4c2':'#e0e9cc',2);}for(let i=0;i<32;i++){const a=i*Math.PI/16,x=falls.x+25*Math.cos(a),y=falls.y+5+6*Math.sin(a);if(wet(x,y))b.r(x,y,2,2,'#add7c3');}});
  return result;
 }

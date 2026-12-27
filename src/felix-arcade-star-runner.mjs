@@ -1,3 +1,4 @@
+import {drawStarTitleScene} from './felix-arcade-title-art.mjs';
 // STAR RUNNER — original fixed-screen formation shooter for Felix's Arcade.
 // Original artwork and gameplay with code-only MIT adaptation of Alien Escape
 // (pure shot stats, formation-slot placement/bounds, and animation timing).
@@ -687,10 +688,8 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    }
  }
  function drawAttract(c){
-   background(c,attract,1);panel(c,20,16,344,185);
-   pixText(c,"FELIX'S ARCADE / GALACTIC SECTOR",W/2,25,'#a7bedd',1,'center');
-   pixText(c,'STAR',W/2,40,'#fce2a3',4,'center');pixText(c,'RUNNER',W/2,70,'#b3e9de',3,'center');
-   drawSprite(c,ALIENS.moth,70,116+Math.sin(attract*3)*3,2);drawSprite(c,ALIENS.hornet,117,116+Math.sin(attract*3+1)*3,2);drawSprite(c,SHIP,W/2,118,2);
+   drawStarTitleScene(c);
+   drawSprite(c,ALIENS.moth,70,120+Math.sin(attract*3)*3,2);drawSprite(c,ALIENS.hornet,117,120+Math.sin(attract*3+1)*3,2);drawSprite(c,SHIP,W/2,123,2);
    drawSprite(c,ALIENS.crystal,267,116+Math.sin(attract*3+2)*3,2);drawSprite(c,ALIENS.sentinel,313,116+Math.sin(attract*3+3)*3,2);
    pixText(c,'10 SECTORS / 60 STAGES',W/2,139,'#c5c6ed',1,'center');
    pixText(c,'HOLD A - FIRE / X - PULSE',W/2,151,'#abdbcf',1,'center');

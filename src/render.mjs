@@ -1,3 +1,4 @@
+import {drawEnemyAwareness} from './enemy-awareness.mjs';
 import {beginBabblefishFrame,finishBabblefishFrame,cancelBabblefishFrame} from './babblefish-emotes.mjs';
 import {damageDebug,drawDamageDebug} from './damage-range-debug.mjs';
 import {shotLift} from './ranged-launch.mjs';
@@ -1220,6 +1221,7 @@ export class Renderer {
         ctx.fillStyle='#c1c6a8';ctx.fillRect(-3,-6,4,2);ctx.fillRect(2,-2,3,2);ctx.fillStyle='#455e55';ctx.fillRect(-5,3,4,2);ctx.restore();
       }
       drawActorGameplayFx(ctx,game,a,size,'front');
+      if(!player)drawEnemyAwareness(ctx,game,a,size);
       drawFrostPrison(ctx,a,game.time);
       if(player&&a.scaredTime>0)drawFearFace(ctx,a.x,a.y-(a.jumpHeight||a.groundHeight||0)-43);
       if(player&&a.pounceAim)drawPounceAim(ctx,a);

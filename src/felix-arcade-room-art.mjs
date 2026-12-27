@@ -250,7 +250,7 @@ export function drawArcadeLeaderboard(c,board=BOARD,rows=boardRowsFallback){
  const entries=boardRowsFallback.map(g=>({...g,...rows?.find?.(r=>r?.gameId===g.gameId),title:g.title}));
  const key=entries.map(r=>[r.gameId,r.score]).join('|');
  const width=136,height=32,left=Math.round(board.x-width/2),top=1;
- const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','prize-claw':'CLW','air-hockey':'HCK','ghost-maze':'GST'};
+ const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','prize-claw':'CLW','air-hockey':'HCK','ghost-maze':'GST','sky-squadron':'SKY'};
  const scoreFit=n=>n==null||!Number.isFinite(n)?'---':n<10000?String(Math.floor(n)):n<1000000?Math.floor(n/1000)+'K':fitScore(n);
  function paint(p){
   px(p,'#191824',0,0,width,height);px(p,'#604452',1,1,width-2,height-2);

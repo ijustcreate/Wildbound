@@ -41,7 +41,7 @@ function geometry(){
  return {width:r.width,height:r.height,left:r.left,top:r.top,right:r.right,bottom:r.bottom,bodyH:b.height,footerBottom:f.bottom,scrollH:el('.slate-body').scrollHeight,clientH:el('.slate-body').clientHeight,columns:getComputedStyle(el('.slate-grid')||el('.slate-body')).gridTemplateColumns};
 }
 function fullChecks(){
- check('native 13 games',D()?.querySelectorAll('.slate-game').length===13);
+ check('native 14 games',D()?.querySelectorAll('.slate-game').length===14);
  check('input owner and solo clock',isFelixArcadeOpen(1)&&felixArcadeWorldCanSleep(g,D())&&!isFelixArcadeOpen(2));
  check('persistent local best',el('[data-game-id=midnight-hunt]').textContent.includes('Ember QA')&&el('[data-game-id=midnight-hunt]').textContent.includes('2,520'));
  check('legacy score unassigned',el('[data-game-id=star-runner]').textContent.includes('Legacy'));

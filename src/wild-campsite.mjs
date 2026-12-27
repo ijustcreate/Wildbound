@@ -80,9 +80,13 @@ export function interactCampLog(g,p){
  return true;
 }
 export function tickCampLog(g,p,input,use,jump){
- if(!activeCampLog(g,p))return false;
+ const seat=activeCampLog(g,p);if(!seat)return false;
  if(use||jump){logSeats.delete(p);if(jump)p.jumpHeld=true;return true;}
- if(Math.hypot(input.x||0,input.y||0)>.2||input.attack||input.dodge){logSeats.delete(p);return false;}
+ if(Math.hypot(input.x||0,input.y||0)>.2||input.dodge){logSeats.delete(p);return false;}
+ // The blue interact prompt remains Stand. Attack is the separate advertised
+ // action on the fire, edge-triggered so a held button cannot spam sparks.
+ if(input.attack&&!seat.pokeHeld)stokeCampfire(g,p,seat.site,seat.site===g.trainTest?.fossilCamp?g.trainTest.time:g.time);
+ seat.pokeHeld=!!input.attack;
  return true;
 }
 export function campLogActor(g,p){
@@ -147,7 +151,9 @@ function canPoke(player){
 }
 export function campsitePrompt(game,player,site,time){
  if(!site||player.ui||nearTent(site,player)||player.hp<=0||player.room||player.trainRide)return '';
- if(activeCampLog(game,player)||nearbyLog(game,player,site))return actionInputLabel(game,player,'interact')+' · '+(activeCampLog(game,player)?'STAND':'SIT ON LOG');
+ const seat=activeCampLog(game,player);
+ if(seat)return seat.site===site?actionInputLabel(game,player,'attack')+' \u00b7 '+(site.fireUntil>time?'POKE':'LIGHT FIRE'):'';
+ if(nearbyLog(game,player,site))return actionInputLabel(game,player,'interact')+' \u00b7 SIT ON LOG';
  if(Math.hypot(site.x-player.x,site.y-player.y)>48)return '';
  const burning=site.fireUntil>time;
  if(burning&&!canPoke(player))return '';
@@ -172,6 +178,9 @@ export function interactCampsite(game,player,site=null,time=game.time){
  if(interactCampLog(game,player))return true;
  site??=nearbyCampsite(game,player);
  if(!campsitePrompt(game,player,site,time))return false;
+ return stokeCampfire(game,player,site,time);
+}
+function stokeCampfire(game,player,site,time){
  const lit=site.fireUntil>time;
  site.fireUntil=time+120;
  firePokes.set(site,time);

@@ -21,7 +21,7 @@ import {FROSTMERE_FROZEN_LAKE_BOUNDS,frostmereFrozenLakeDepthAt} from './frostme
 import {stationHardscapeHeightAt} from './railway-station.mjs';
 import {drawRealmGround} from './realm-art.mjs';
 import {hollowdeepGalleryAt,hollowdeepDryCoreAt,hollowdeepClearedLaneAt,HOLLOWDEEP_DRESSING,hollowdeepInBounds,HOLLOWDEEP_BOUNDS} from './hollowdeep-gallery.mjs';
-import {drawHollowdeepContour} from './hollowdeep-contour-art.mjs';
+import {paintHollowdeepCell} from './hollowdeep-contour-art.mjs';
 import {HOLLOWDEEP_PROP_SITES,HOLLOWDEEP_PROPS,hollowdeepAuthoredProps} from './hollowdeep-props.mjs';
 import {realmProp} from './realm-layout.mjs';
 import {caveFloorEdges,drawCaveFloorCell,drawCavePoolCell} from './cave-floor-art.mjs';
@@ -76,7 +76,9 @@ function fitNativeCemeteryProp(p){
 }
 
 function cemeterySiteProps(t){
- return t.cemeterySiteProps??=wildCemeteryProps().filter(p=>railSafeIron(t,p)).map(fitNativeCemeteryProp);
+ return t.cemeterySiteProps??=wildCemeteryProps().filter(p=>railSafeIron(t,p)&&
+  (p.kind!=='pumpkin_crop'||wildLandsSurfaceAt(t.design,p.x,p.rootY)==='grass'&&!wildLandsPathAt(p.x,p.rootY)&&
+   [t.route,...(t.otherRoutes||[])].every(r=>!r||nearestTrainTrack(r,p.x,p.rootY).distance>90))).map(fitNativeCemeteryProp);
 }
 // Terrain, lighting and reflections all ask for the same cell centres.
 // One byte per visited cell, allocated in 32x32 pages. No scene references
@@ -183,7 +185,9 @@ export function nativeWildWorld(t,x,y,biome=nativeWildBiome(t.design,x,y)){
   return kind;
  });
  const site=biome==='graveyard'&&t.design.wildLands&&!t.design.activeRoom;
- const scenery=site?world.scenery.filter(o=>!wildCemeteryClearingAt(o.x+cx*1600,(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600)):world.scenery;
+ // Classic cemetery generation supplies beds for its own standalone level. Do not clone those
+ // beds in every Wilds region; the clearing's curated world-space beds are the single source.
+ const scenery=site?world.scenery.filter(o=>o.kind!=='pumpkin_crop'&&!wildCemeteryClearingAt(o.x+cx*1600,(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600)):world.scenery;
  record={world,cx,cy,biome,props:scenery.map(o=>fitNativeCemeteryProp({...o,id:'wild-native:'+key+':'+o.id,x:o.x+cx*1600,y:o.y+cy*1600,rootY:(o.rootY??o.y+o.size*(o.kind==='snow_tree'||o.kind==='tree'?.35:.19))+cy*1600,_biome:biome,nativeSource:env,...(o.graveyardFootprint?{graveyardFootprint:{...o.graveyardFootprint,x:o.graveyardFootprint.x+cx*1600,y:o.graveyardFootprint.y+cy*1600}}:{})}))};
  // Keep the joined passages clear of generated resource collision.
  if(t.design.activeRoom==='caverns'){
@@ -486,9 +490,7 @@ export function drawNativeWildTile(c,t,x,y,originX,originY,scale){
  if(t.design.activeRoom==='caverns'){
   // Across native region seams, the contour samples the global cell field.
   const gx=Math.floor(x/32),gy=Math.floor(y/32),open=(a,b)=>nativeCaveFloorOpen(t,r,a-r.cx*50,b-r.cy*50);
-  if(kind==='water'||kind==='shallow')drawCavePoolCell(c,lx,ly,42,gx,gy,(a,b)=>nativeWildTile(t,a*32+16,b*32+16));
-  else drawCaveFloorCell(c,lx,ly,32,42,gx,gy,null);
-  drawHollowdeepContour(c,lx,ly,gx,gy,kind,open);
+  paintHollowdeepCell(c,lx,ly,gx,gy,kind,open,(a,b)=>nativeWildTile(t,a*32+16,b*32+16));
  }else if(biome==='caverns'&&kind==='cave_floor'){
   const edges=caveFloorEdges(tx,ty,(nx,ny)=>nativeCaveFloorOpen(t,r,nx,ny));
   // The stone field spans region boundaries, including the walkable portal approach.

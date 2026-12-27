@@ -450,7 +450,7 @@ export function drawGraveyardProp(c,p,time=0,g) {
   }
   else if(p.kind==='cemetery_fence'||p.kind==='grave_fence')fence(brush,p);
   else if(p.kind==='cemetery_gate'||p.kind==='grave_gate')gate(c,time,p);
-  else if(p.kind==='pumpkin_crop')drawPumpkinCrop(c,{...p,x:0,y:0});
+  else if(p.kind==='pumpkin_crop')drawPumpkinCrop(c,{...p,x:0,y:0},time);
   else if(p.kind==='mausoleum')mausoleum(brush,p,time);
   else if(p.kind==='leafless_tree')leaflessTree(c,p,false,time);
   else if(p.kind==='grave_forest_tree')leaflessTree(c,p,true,time);

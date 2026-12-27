@@ -1,3 +1,4 @@
+import {charonFerryVehicle,openCharonFerry} from './charon-ferry.mjs';
 import {boardSkiffPets,releaseSkiffPets,visibleSkiff,canPilotSkiff,flySkiff,tickSkiffEncounter} from './void-skiff.mjs';
 import {HOVER_BRIEFCASE,VOID_DEED,hasHoverFuel} from './museum-relic-items.mjs';
 import {take,clearSlot} from './items.mjs';
@@ -19,7 +20,7 @@ const inSeat=(g,vehicle,seat)=>g.players.find(player=>player.id===seatOwner(vehi
 const riders=(g,vehicle)=>VEHICLE_SEATS.map(seat=>({seat,player:inSeat(g,vehicle,seat)})).filter(({player})=>player);
 export function hovercarsFor(g){
   const cars=(g.relicHovercars||[]).filter(vehicle=>vehicle.scene===scene(g));
-  const skiff=visibleSkiff(g);return skiff?[...cars,skiff]:cars;
+  const skiff=visibleSkiff(g),ferry=charonFerryVehicle(g);return [...cars,...(ferry?[ferry]:[]),...(skiff?[skiff]:[])];
 }
 
 export function nearHovercar(g,p){
@@ -31,6 +32,7 @@ export function nearHovercar(g,p){
 export const portableVehicleName=vehicle=>vehicle?.voidSkiff?'Charon':isMysteryMachine(vehicle)?'Mystery Machine':'hover car';
 
 export function hovercarPrompt(vehicle,p){
+  if(vehicle.ferryService)return vehicle.twilight?'Charon - return to the lighthouse':'Charon - ferry to the Void';
   if(vehicle.voidSkiff&&!vehicle.claimed)return vehicle.captainDefeated?'Collect the captain’s deed':'Defeat the Ferryman';
   if(vehicle.voidSkiff&&freeSeat(vehicle)?.id==='driver'&&!canPilotSkiff(vehicle,p))return 'Charon · deed required';
   const seat=freeSeat(vehicle);
@@ -108,6 +110,7 @@ export function tickHovercars(g,dt){
         if(vehicle.occupiedBy===id)vehicle.occupiedBy=null;
       }else if(owner.hp<=0)dismount(g,owner,vehicle,exitPoint(g,vehicle,seat)??{x:vehicle.x,y:vehicle.y});
     }
+    if(vehicle.ferryService)continue;
     if(vehicle.voidSkiff){tickSkiffEncounter(g,vehicle);if(vehicle.occupiedBy==null)vehicle.speed=0;continue;}
     vehicle.powerPulse=Math.max(0,(vehicle.powerPulse||0)-dt);
     if(vehicle.effects){
@@ -140,6 +143,7 @@ export function tickHovercarPlayer(g,p,input,use,dt){
   if(!ridden){
     const vehicle=use&&nearHovercar(g,p);
     if(!vehicle)return false;
+    if(vehicle.ferryService)return openCharonFerry(g,p);
     const seat=freeSeat(vehicle);
     if(vehicle.voidSkiff&&(!vehicle.claimed||seat.id==='driver'&&!canPilotSkiff(vehicle,p))){
       const deed=vehicle.captainDefeated&&!vehicle.claimed&&g.loot.find(l=>l.type===VOID_DEED&&l.source==='Ferryman of the Veil');

@@ -2,6 +2,8 @@ import {drawAtlasLayer} from './observatory-atlas.mjs';
 import {drawMeteor} from './observatory-meteors.mjs';
 import {pixelLine} from './pixel-shapes.mjs';
 import {paintObservatoryHorizon} from './observatory-horizon-art.mjs';
+import {finiteLensPoint,clipUnitLensSegment} from './observatory-raster-clip.mjs';
+import {starGlowProfile,paintStarGlow} from './observatory-star-glow.mjs';
 
 const DEG = Math.PI / 180;
 const TAU = Math.PI * 2;
@@ -24,7 +26,8 @@ function direction(az, alt) {
 }
 
 export function makeEyepieceProjection(az, alt, fov) {
-  alt = clamp(alt, 0, 90);
+  az=Number.isFinite(az)?((az%360)+360)%360:0;
+  alt=clamp(Number.isFinite(alt)?alt:0,0,90);fov=Number.isFinite(fov)?fov:76;
   const bearing = az * DEG, height = alt * DEG;
   const forward = direction(az, alt);
   const right = {x: Math.cos(bearing), y: -Math.sin(bearing), z: 0};
@@ -32,9 +35,9 @@ export function makeEyepieceProjection(az, alt, fov) {
   const tangent = Math.tan(clamp(fov, 4, 125) * DEG / 2);
   function point(vector) {
     const depth = dot(vector, forward);
-    if (depth <= .0001) return null;
+    if (!Number.isFinite(depth)||depth <= .0001) return null;
     const scale = depth * tangent;
-    return {x: dot(vector, right) / scale, y: -dot(vector, up) / scale};
+    const p={x:dot(vector,right)/scale,y:-dot(vector,up)/scale};return finiteLensPoint(p)?p:null;
   }
   function unproject(x, y) {
     const lateral = x * tangent, vertical = y * tangent;
@@ -190,20 +193,10 @@ function clipSkyPlane(a, b, aDistance, bDistance) {
   return aDistance < 0 ? [edge, b] : [a, edge];
 }
 
-export function clipEyepieceSegment(a, b) {
-  const dx = b.x - a.x, dy = b.y - a.y;
-  const span = dx * dx + dy * dy;
-  if (span < 1e-12) return null;
-  const at = -(a.x * dx + a.y * dy) / span;
-  const radialGap = 1 - (a.x + at * dx) ** 2 - (a.y + at * dy) ** 2;
-  if (radialGap < 0) return null;
-  const reach = Math.sqrt(radialGap / span);
-  const lo = Math.max(0, at - reach), hi = Math.min(1, at + reach);
-  return lo < hi ? [{x: a.x + lo * dx, y: a.y + lo * dy}, {x: a.x + hi * dx, y: a.y + hi * dy}] : null;
-}
+export function clipEyepieceSegment(a,b){return clipUnitLensSegment(a,b);}
 
 function drawConstellations(c, scene, camera, m, rad, night, showLines) {
-  if (night <= .035) return null;
+  if (night <= .035) return {nearest:null,nodes:new Map()};
   let nearest = null, nearestDistance = .53;
   const nodes=new Map();
   for (const chart of scene.constellations) {
@@ -241,27 +234,14 @@ function drawConstellations(c, scene, camera, m, rad, night, showLines) {
     if(rendered>0&&gap<nearestDistance){nearest=constellation;nearestDistance=gap;}
   }
   c.globalAlpha=1;
-  // Draw the chart's star markers at the real catalog position even when
-  // a dim member falls below the optical magnitude cut. Hollow markers
-  // mean a chart anchor; the measured-star pass paints the actual light.
-  for(const {star,at,centered,zodiac} of nodes.values()){
-    const {x,y}=at,tint=zodiac?'#d8b77c':'#88b8cf';
-    c.globalAlpha=night*(.18+centered*.62);
-    if(centered>.25){
-      px(c,x-2,y,1,1,tint);px(c,x+2,y,1,1,tint);
-      px(c,x,y-2,1,1,tint);px(c,x,y+2,1,1,tint);
-    }
-    px(c,x,y,1,1,star.color||tint);
-  }
-  c.globalAlpha=1;
-  return nearest;
+  return {nearest,nodes};
 }
 
-function drawMeasuredStars(c, stars, camera, m, rad, night, fov, time, reducedMotion) {
+function drawMeasuredStars(c, stars, camera, m, rad, night, fov, time, reducedMotion,chartNodes=new Map()) {
   if(night<=.02)return null;
   const gain=clamp((84-fov)/70);
   const magnitudeLimit=lerp(5.85,8.2,gain)-(1-night)*4.5;
-  let target=null,nearest=3.1/rad;
+  let target=null,nearest=3.1/rad;const drawnChart=new Set();
   for(const star of stars){
     if(star.mag>magnitudeLimit)break; // catalog stars are magnitude-ordered
     if(star.alt<0)continue;
@@ -272,27 +252,17 @@ function drawMeasuredStars(c, stars, camera, m, rad, night, fov, time, reducedMo
     const magnitude=star.mag+Math.max(0,airMass-1)*.18;
     if(magnitude>magnitudeLimit)continue;
     if(radial<nearest*nearest){nearest=Math.sqrt(radial);target={...star,name:star.name||'HIP '+star.id,screen};}
-    const shade=star.color||'#e4efff';
-    // A compressed photometric curve preserves magnitude order while
-    // making faint catalogued stars visible at the game's pixel scale.
-    const flux=10**(-.4*magnitude);
+    const shade=star.color||'#e4efff',node=chartNodes.get(star.id);
     const flicker=reducedMotion?1:1+.035*(1-vector.z)*Math.sin(star.id*2.399+time*2.5);
-    const intensity=night*clamp((1.2+.48*gain)*flux**.32)*flicker;
-    if(magnitude<1.25){
-      const halo=magnitude<-.2?3:2;
-      c.globalAlpha=intensity*.18;
-      px(c,x-halo,y,halo*2+1,1,shade);px(c,x,y-halo,1,halo*2+1,shade);
-      c.globalAlpha=intensity*.35;
-      px(c,x-1,y-1,3,3,shade);
-    }
-    c.globalAlpha=clamp(intensity);
-    px(c,x,y,1,1,shade);
-    if(magnitude<1.8){
-      c.globalAlpha=intensity*.64;
-      px(c,x-1,y,1,1,shade);px(c,x+1,y,1,1,shade);
-      px(c,x,y-1,1,1,shade);px(c,x,y+1,1,1,shade);
-      c.globalAlpha=clamp(intensity);px(c,x,y,1,1,'#fff9e6');
-    }
+    paintStarGlow(c,x,y,shade,starGlowProfile(magnitude,{night,gain,flicker,chart:!!node,centered:node?.centered}));
+    if(node)drawnChart.add(star.id);
+  }
+  // Members below the limiting measured magnitude remain faint luminous chart
+  // anchors, in the exact same optical positions and spectral colours.
+  for(const {star,at,centered} of chartNodes.values())if(!drawnChart.has(star.id)){
+    const z=star.v.z,airMass=1/(z+.50572*(star.alt+6.07995)**-1.6364);
+    const magnitude=star.mag+Math.max(0,airMass-1)*.18;
+    paintStarGlow(c,at.x,at.y,star.color||'#e4efff',starGlowProfile(magnitude,{night,gain,chart:true,centered}));
   }
   c.globalAlpha=1;
   return target;
@@ -426,8 +396,8 @@ export function renderObservatoryEyepiece(canvas, sky, {
   const region=sky?.regionAt?.(az,alt);
   if (scene) {
     if(atlasOpacity>0)drawAtlasLayer(c,sky,scene,region?.symbol,camera,m,rad,atlasOpacity);
-    constellation = drawConstellations(c, scene, camera, m, rad, tone.night, showLines);
-    const starTarget = drawMeasuredStars(c, scene.stars, camera, m, rad, tone.night, fov, time, reducedMotion);
+    const chart=drawConstellations(c,scene,camera,m,rad,tone.night,showLines);constellation=chart.nearest;
+    const starTarget=drawMeasuredStars(c,scene.stars,camera,m,rad,tone.night,fov,time,reducedMotion,chart.nodes);
     target = drawBodies(c, scene.bodies, sky.sun, camera, m, rad, tone, fov, starTarget);
   }
   impact=drawMeteor(c,meteor,camera,m,rad);

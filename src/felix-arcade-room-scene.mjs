@@ -1,5 +1,6 @@
 import {FELIX_ARCADE_NAME,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY} from './felix-arcade-layout.mjs';
 import {drawArcadeAttract,drawArcadeAmbient,drawArcadeGround,drawArcadeContactShadows,drawArcadeCabinet,drawArcadeCabinetMarquee,drawArcadeFurniture,drawArcadeHearth} from './felix-arcade-room-art.mjs';
+import {activeArcadeSeat,arcadeSeatPose} from './felix-arcade-seating.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
 import {flooFireGreen} from './floo-travel.mjs';
@@ -42,14 +43,14 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
    }});
   }
  }
- for(const p of actors)entries.push({depth:p.y,paint:()=>{
-  c.save();c.fillStyle='rgba(15,16,27,.39)';c.beginPath();c.ellipse(p.x,p.y+2,9.5,3,0,0,Math.PI*2);c.fill();c.restore();
+ for(const p of actors){const seat=activeArcadeSeat(g,p),actor=seat?arcadeSeatPose(p,PLAYER_RENDER_SIZE):p;entries.push({depth:seat?seat.y+seat.hy+.1:p.y,paint:()=>{
+  if(!seat){c.save();c.fillStyle='rgba(15,16,27,.39)';c.beginPath();c.ellipse(p.x,p.y+2,9.5,3,0,0,Math.PI*2);c.fill();c.restore();}
   // Animator.draw applies native jump/ground lift itself. Pass the original
   // ground anchor and native pose to avoid a second vertical displacement.
-  drawActorGameplayFx(c,g,p,PLAYER_RENDER_SIZE,'back');
-  renderer.animator.draw(c,p,g.time,PLAYER_RENDER_SIZE);
-  drawActorGameplayFx(c,g,p,PLAYER_RENDER_SIZE,'front');
- }});
+  drawActorGameplayFx(c,g,actor,PLAYER_RENDER_SIZE,'back');
+  renderer.animator.draw(c,actor,g.time,PLAYER_RENDER_SIZE);
+  drawActorGameplayFx(c,g,actor,PLAYER_RENDER_SIZE,'front');
+ }});}
  entries.sort((a,b)=>a.depth-b.depth);for(const e of entries)e.paint();
  drawArcadeAmbient(c,time,actors);renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);
  c.restore();drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);

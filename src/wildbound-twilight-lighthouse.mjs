@@ -1,3 +1,5 @@
+import {galleryLanternBlocked,strikeGalleryRail} from './lighthouse-gallery.mjs';
+import {lighthouseProgress,lighthouseGeneratorPrompt,lighthouseBeaconPrompt,restoreLighthousePart} from './lighthouse-restoration.mjs';
 import {rejectGiantEntry} from './strange-mushroom.mjs';
 import { enableExpeditionLayers, expeditionReality, switchPartitionedExpeditionLayer, withExpeditionTravellers } from './expedition-player-layers.mjs';
 import { NOTHING_EMPRESS, NOTHING_PORTAL } from './wildbound-nothing-layout.mjs';
@@ -11,7 +13,7 @@ const { x, y } = TWILIGHT_LIGHTHOUSE;
 const DOOR = { x, y: y + 41 };
 const DOWN = { x: x - 58, y: y + 33 };
 const UP = { x: x + 57, y: y - 35 };
-const SWITCH = { x: x - 30, y: y - 9 };
+const SWITCH = { x: x - 30, y: y + 25 };
 const BEACON = { x, y: y - 22 };
 
 const citizen = (id, name, title, point, text, color, appearance, extra) => ({
@@ -20,7 +22,7 @@ const citizen = (id, name, title, point, text, color, appearance, extra) => ({
 });
 
 const keeper = citizen('twilight-keeper', 'Lighthouse Keeper', 'Caretaker of the northern light', { x: x - 17, y: y + 6 },
-  'I built the light to talk to the ghost ships. I swear I have seen them offshore. The beam used to reach the void, and the Ferryman of the Veil still ties his lantern skiff to my little dock on the twilight side. There is a loose drive belt downstairs, if you know your way around a generator.',
+  'I built the light to talk to the ghost ships. I swear I have seen them offshore. The beam used to reach the void, and the Ferryman of the Veil still ties his lantern skiff to my little dock on the twilight side. The lantern needs one Legendary Essence. Light it first; then bring three Web Silk and a Golem Core downstairs to repair the drive so the beam can sweep.',
   '#c0a37a', { shirt: '#526d68', pants: '#343344', hair: 'crop', hairColor: '#a0a2a0' });
 const elf = citizen('void-elf', 'Void Elf', 'Twilight shoe merchant', { x: x + 91, y: y + 43 },
   'These shoes let you swim below the outer waterfall. Dive there until your breath runs out to cross into Twilight. Do it again to come home, or take the shoes off in Twilight and let the void send you back where you stand. Use them on dry ground to moonwalk eight steps.',
@@ -79,9 +81,25 @@ export function blockedLighthouseExterior(wx,wy,radius,from){
   return !from||next<distance(from.x,from.y)||distance(from.x,from.y)>=1;
 }
 
-export function blockedLighthouseInterior(wx, wy, radius) {
-  return ((wx - x) / (107 - radius)) ** 2 + ((wy - y) / (76 - radius)) ** 2 > 1;
+// The heavy iron housing sits on its plinth with a shallow receding floor
+// footprint. Restored explorers standing inside it may only move outward.
+export function generatorClearance(dx,dy){
+ const ox=Math.max(-73-dx,dx-2),oy=Math.max(-18-dy,dy-14);
+ return ox>0||oy>0?Math.hypot(Math.max(0,ox),Math.max(0,oy)):Math.max(ox,oy);
 }
+export function blockedLighthouseInterior(wx, wy, radius,room=null,from=null) {
+  const dx=wx-x,dy=wy-y;
+  if((dx / (107 - radius)) ** 2 + (dy / (76 - radius)) ** 2 > 1||galleryLanternBlocked(room,dx,dy,radius))return true;
+  if(room===ROOM[0]){
+    const clearance=generatorClearance(dx,dy);
+    if(clearance<radius){
+      const previous=from?generatorClearance(from.x-x,from.y-y):Infinity;
+      return previous>=radius||clearance<=previous+.0001;
+    }
+  }
+  return false;
+}
+export function hitLighthouseRailing(g,p,damage,range,spin){return strikeGalleryRail(g,p,TWILIGHT_LIGHTHOUSE,damage,range,spin);}
 
 export function lighthousePeople(game) {
   if (!expedition(game)) return [];
@@ -105,9 +123,9 @@ function availableTarget(game, p) {
   if (level >= 0) {
     const targets = [
       [{ ...DOOR, to: -1, label: 'Leave the lighthouse' }, { ...UP, to: 1, label: 'Climb to the keeper’s room' },
-        { ...SWITCH, engine: true, label: game.trainTest.twilightLighthouse?.powered ? 'Inspect the generator' : 'Repair the generator' }],
+        { ...SWITCH, engine: true, label: lighthouseGeneratorPrompt(lighthouseProgress(game)) }],
       [{ ...DOWN, to: 0, label: 'Climb down to the machine room' }, { ...UP, to: 2, label: 'Climb to the lantern' }],
-      [{ ...DOWN, to: 1, label: 'Climb down to the keeper’s room' }, { ...BEACON, beacon: true, label: 'Inspect the beacon' }],
+      [{ ...DOWN, to: 1, label: 'Climb down to the keeper’s room' }, { ...BEACON, beacon: true, label: lighthouseBeaconPrompt(lighthouseProgress(game)) }],
     ][level];
     if (level === 1) targets.push({ ...keeper, person: true, label: 'Talk to the lighthouse keeper' });
     return targets.filter(target => nearby(p, target)).sort((a, b) => distance(p, a) - distance(p, b))[0] || null;
@@ -128,17 +146,10 @@ export function interactLighthouse(game, p, agreed=false) {
     p.ui = { shop: 'npc-dialogue', nothingIslandNpc: target.id, npcId: target.id, index: 0 };
     return true;
   }
-  const progress = game.trainTest.twilightLighthouse ??= { powered: false, lit: false };
-  if (target.engine) {
-    game.message?.(progress.powered ? 'The power runs steadily through the tower pipes.' : 'You reseat the belt and open the feed valve. The pipes hum.');
-    progress.powered = true;
-    game.onSound?.('door', p);
-  } else if (target.beacon) {
-    if (!progress.powered) game.message?.('The beacon is cold. The power comes from the machine room.');
-    else {
-      progress.lit = !progress.lit;
-      game.message?.(progress.lit ? 'The beacon sweeps the twilight water. The dock stays quiet.' : 'The beacon settles to darkness.');
-    }
+  if (target.engine || target.beacon) {
+    const outcome=restoreLighthousePart(game,p,target.engine?'generator':'beacon');
+    game.message?.(outcome.message);
+    if(outcome.changed)game.onSound?.('door',p);
   } else {
     const old = roomAt(game);
     if(old===-1&&rejectGiantEntry(game,p))return true;

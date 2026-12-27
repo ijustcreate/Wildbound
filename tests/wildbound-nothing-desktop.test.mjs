@@ -180,21 +180,25 @@ test('the Twilight Void fades ordinary falls, lets Moonwalkers swim freely, and 
     assert.equal(tickTwilightCrossing(game, boots, previous, 85), false);
     assert.ok(twilightVoidSwimmer(game, boots));
     Object.assign(boots, at(-131));
-    assert.ok(tickTwilightCrossing(game, boots, over, .1));
-    assert.ok(twilightEdgeSample(boots.x, boots.y).signed > 0);
-    assert.equal(twilightVoidSwimmer(game, boots), false);
+    assert.equal(tickTwilightCrossing(game, boots, over, .1),false);
+    assert.ok(twilightEdgeSample(boots.x, boots.y).signed > -131);
+    assert.ok(twilightVoidSwimmer(game, boots));
+    let pushed=false,faded=false,returned=false;
+    for(let t=0;t<180;t++){if(!tickTwilightFall(game,boots,.05)){boots.x-=edge.inwardX*4;boots.y-=edge.inwardY*4;tickTwilightCrossing(game,boots,over,.05);}assert.ok(twilightEdgeSample(boots.x,boots.y).signed>=-155.1);const a=twilightSwimPresentation(boots).alpha;if(a<.7&&a>0)pushed=true;if(a===0)faded=true;if(twilightEdgeSample(boots.x,boots.y).signed>0){returned=true;break;}}
+    assert.ok(pushed&&faded&&returned);for(let t=0;t<20;t++)tickTwilightFall(game,boots,.05);assert.equal(twilightSwimPresentation(boots).alpha,1);assert.ok(twilightEdgeSample(boots.x,boots.y).signed>0);assert.equal(twilightVoidSwimmer(game,boots),false);
     Object.assign(boots, over);
     assert.equal(tickTwilightCrossing(game, boots, previous, .1), false);
     assert.ok(twilightVoidSwimmer(game, boots));
     Object.assign(boots, previous);
-    assert.equal(tickTwilightCrossing(game, boots, over, .1), false);
-    assert.equal(twilightVoidSwimmer(game, boots), false);
+    assert.equal(tickTwilightCrossing(game, boots, over, .1),true,'one-way waterfall cannot swim back uphill');
+    assert.ok(twilightEdgeSample(boots.x,boots.y).signed<0);
+    assert.ok(twilightVoidSwimmer(game,boots));
     const wings = { ...over, hp: 32, equipment: {}, wingHover: true };
     assert.equal(tickTwilightCrossing(game, wings, previous, .1), false);
     Object.assign(wings, beyondWings);
     assert.ok(tickTwilightCrossing(game, wings, previous, .1));
     assert.equal(wings.wingHover, false);
-    assert.deepEqual(cues, ['splash','portal','splash','portal','splash','portal']);
+    assert.deepEqual(cues, ['splash','portal','splash','portal','portal']);
   }
 });
 

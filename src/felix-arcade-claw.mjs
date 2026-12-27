@@ -1,3 +1,4 @@
+import {drawArcadeTitleArt} from './felix-arcade-title-art.mjs';
 // Original pixel-art faux-3D Prize Claw cabinet. Host owns RAF/input/closure.
 // One Wildbound gold per valid drop; deterministic mechanical grip and seeded rare slips.
 // MIT upstream neciszhang/claw3d GrabController.tsx revision e03644505f26ac2fbf801085f0c4e016e764a069:
@@ -355,7 +356,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  }
  function render(){
   if(!ctx||disposed)return false;
-  ctx.imageSmoothingEnabled=false;fill(0,0,384,216,'#171522');
+  ctx.imageSmoothingEnabled=false;if(mode==='title'){drawArcadeTitleArt(ctx,'prize-claw');return true;}fill(0,0,384,216,'#171522');
   // Cabinet marquee, glass well, chrome/aluminium side rails and coin-free prize chute.
   fill(0,0,384,20,'#271f33');fill(0,19,384,1,'#d09967');
   fill(5,3,4,13,'#e7a360');fill(11,3,2,13,'#f7d5a2');

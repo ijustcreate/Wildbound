@@ -82,7 +82,10 @@ function figure(id){
  }
  // Split long angular edges before projecting the inside of the globe onto the lens.
  const midpoints=new Map(),fine=[];
- function split(a,b,c){
+ function split(a,b,c,depth=0){
+  if(fine.length>=8192)return;
+  if(![grid[a],grid[b],grid[c]].every(v=>v?.every(Number.isFinite)))return;
+  if(depth>=8){fine.push([a,b,c]);return;}
   if(dot(grid[a],grid[b])>Math.cos(8*rad)&&dot(grid[b],grid[c])>Math.cos(8*rad)&&dot(grid[c],grid[a])>Math.cos(8*rad)){fine.push([a,b,c]);return;}
   const mid=(i,j)=>{
    const key=Math.min(i,j)+','+Math.max(i,j);
@@ -92,7 +95,7 @@ function figure(id){
    uv.push(uv[i].map((v,n)=>(v+uv[j][n])/2));midpoints.set(key,k);return k;
   };
   const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
-  split(a,ab,ca);split(ab,b,bc);split(ca,bc,c);split(ab,bc,ca);
+  split(a,ab,ca,depth+1);split(ab,b,bc,depth+1);split(ca,bc,c,depth+1);split(ab,bc,ca,depth+1);
  }
  for(const tri of triangles)split(...tri);
  const result={grid,index,uv,triangles:fine,hipAt};figures.set(id,result);return result;

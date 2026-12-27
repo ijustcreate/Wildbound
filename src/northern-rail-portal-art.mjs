@@ -26,7 +26,14 @@ function buildPortal(q,sign,gauge){
  // reads from the fixed overhead camera at near-horizontal rail headings.
  // Its ground-level mouth and both rail crossings remain truly transverse.
  const batter=Math.abs(Math.sin(q.a))<.25?.52:0;
- const P=(along,cross,height=0)=>project(along-height*batter,cross,height);
+ const P=(along,cross,height=0)=>{
+  if(sign!==-1)return project(along-height*batter,cross,height);
+  const [x,y]=project(along-height*batter,0,height);
+  const [cx,cy]=project(0,cross,0),turn=Math.PI*.27;
+  // Clockwise fascia orientation; the barrel still advances along the real
+  // tunnel axis, so the sides and threshold remain rooted to the rail line.
+  return [x+cx*Math.cos(turn)-cy*Math.sin(turn),y+cx*Math.sin(turn)+cy*Math.cos(turn)];
+ };
  const poly=(points,color)=>pixelPolygon(c,points.map(p=>({x:p[0],y:p[1]})),color);
  const line=(a,b,color,width=1)=>pixelLine(c,{x:a[0],y:a[1]},{x:b[0],y:b[1]},color,width);
  const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
@@ -50,10 +57,10 @@ function buildPortal(q,sign,gauge){
    rect(x,y,7,4,j%2?'#495c40':'#506547');rect(x+2,y,3,2,'#81905b');
   }
  }
- poly([P(-123,-108),P(3,-103),P(7,105),P(-123,110)],'#24333c80');
+ poly([P(-142,-67),P(-119,-102),P(-77,-112),P(-27,-107),P(3,-94),P(9,87),P(-24,109),P(-81,105),P(-125,89),P(-144,52)],'#24333c55');
  for(const side of [-1,1])for(let i=0;i<12;i++){
-  const s=-114+(i%6)*20+(i>5?9:0),u=side*(92+(i>5?24:0)+hash(i+13)*7);
-  rock(s,u,13+hash(i+7)*13,i+19*(side+1));
+  const s=-114+(i%6)*20+(i>5?9:0),u=side*(98+(i>5?25:0)+hash(i+13)*7);
+  rock(s,u,10+hash(i+7)*10,i+19*(side+1));
  }
  // Outer barrel, physically following the direction of track.
  for(const u of [-OUTER_RADIUS,OUTER_RADIUS])poly([P(-DEPTH,u,0),P(0,u,0),P(0,u,SPRING),P(-DEPTH,u,SPRING)],'#465055');

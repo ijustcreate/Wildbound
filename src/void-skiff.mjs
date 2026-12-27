@@ -1,3 +1,4 @@
+import {tickCharonFerry} from './charon-ferry.mjs';
 import {expeditionPlayers,expeditionReality,enableExpeditionLayers} from './expedition-player-layers.mjs';
 import {TWILIGHT_LIGHTHOUSE,twilightEdgeSample,TWILIGHT_WING_BEACON_DISTANCE} from './wildbound-twilight-edge.mjs';
 import {playerHunterPets} from './hunter-pets.mjs';
@@ -25,6 +26,7 @@ export function boardSkiffPets(p){
 export function tickSkiffOwnership(g,dt){
  const t=g.trainTest;
  if(!t?.design.wildLands||t.preparing||!['play','won'].includes(g.phase))return;
+ tickCharonFerry(g,dt);
  const v=t.voidSkiff??=newSkiff();
  if(!v.claimed)return;
  const holder=expeditionPlayers(g).find(p=>identity(p)===v.owner);

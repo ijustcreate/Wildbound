@@ -1,4 +1,5 @@
 import {tarantulaScale} from './tarantula-variants.mjs';
+import {crabScale} from './crab-variants.mjs';
 import {shoreGoblinScale} from './shore-goblin-scale.mjs';
 export const PLAYER_RENDER_SIZE = 43;
 export const WALK_ZOOM = 1;
@@ -33,7 +34,7 @@ export const LOBBY_WORLD_SCALE = 2;
 export const LOBBY_PLAYER_SIZE = PLAYER_RENDER_SIZE * LOBBY_WORLD_SCALE;
 export const REINDEER_RENDER_SCALE = .5;
 export const actorRenderSize=actor=>actor?.isPlayer&&!(actor.controlledBy!=null&&actor.kind)?PLAYER_RENDER_SIZE:
-  creatureRenderSize(actor?.kind)*(actor?.holidayReindeer?REINDEER_RENDER_SCALE:1)*(actor?.plantScale||actor?.boardPlantScale||1)*tarantulaScale(actor)*shoreGoblinScale(actor);
+  creatureRenderSize(actor?.kind)*(actor?.holidayReindeer?REINDEER_RENDER_SCALE:1)*(actor?.plantScale||actor?.boardPlantScale||1)*tarantulaScale(actor)*shoreGoblinScale(actor)*crabScale(actor);
 
 // Both scenes use the same logical viewport and nearest-neighbour sprite sampling.
 export function resizeGameSurface(canvas,ctx,pixelScale=2,{densityLimit=2}={}){

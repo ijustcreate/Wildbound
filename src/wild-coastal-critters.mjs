@@ -1,3 +1,5 @@
+import {TWILIGHT_LIGHTHOUSE} from './wildbound-twilight-edge.mjs';
+import {lighthouseShoreRadius,twilightLighthouseSurface} from './wildbound-twilight-lighthouse.mjs';
 import {sandpiperHomes,tickSandpiper,drawSandpiper} from './sandpiper-coast.mjs';
 import {MAPLE_NORTH_RIVER} from './maple-north-river.mjs';
 import {onCourt,courtWater,X,Y} from './maple-court.mjs';
@@ -47,7 +49,28 @@ function indexShoreSites(){
  }
 }
 
+function lighthouseCrabHabitat(d,x,y){
+ const dx=x-TWILIGHT_LIGHTHOUSE.x,dy=y-TWILIGHT_LIGHTHOUSE.y;
+ if(Math.abs(dx)>255||Math.abs(dy)>230)return false;
+ const radius=lighthouseShoreRadius(dx,dy),surface=twilightLighthouseSurface(x,y);
+ return radius>=.80&&radius<1.15&&(surface==='grass'||surface==='shallow')&&wildLandsSurfaceAt(d,x,y)===surface;
+}
+function lighthouseCrabHomes(d){
+ const {x,y}=TWILIGHT_LIGHTHOUSE,homes=[];
+ // Three stable homes along different island beach arcs, away from the dock,
+ // tower plinth and entrance path. Restrained local wildlife, not new mobs.
+ for(const [i,[dx,dy]] of [[-176,74],[-38,165],[115,96]].entries()){
+  const angle=Math.atan2((dy-5)/178,(dx+27)/188);
+  for(const r of [.92,.98,1.04,.85]){
+   const px=x-27+188*r*Math.cos(angle),py=y+5+178*r*Math.sin(angle);
+   if(!lighthouseCrabHabitat(d,px,py))continue;
+   homes.push({...animal('crab','lighthouse-crab-'+i,px,py,wildHash(i+320,74)),lighthouseCrab:true});break;
+  }
+ }
+ return homes;
+}
 export function wildCoastalHabitat(d,kind,x,y){
+ if(d?.wildLands&&!d.activeRoom&&kind==='crab'&&lighthouseCrabHabitat(d,x,y))return true;
  if(!d?.wildLands||d.activeRoom||x<12||y<12||x>d.width-12||y>d.height-12)return false;
  const tideglass=tideglassIntersects(x-1,y-1,x+1,y+1);
  const ocean=wildLandsOpenOcean(x,y)&&(!tideglass||tideglassOcean(x,y)),surface=wildLandsSurface(d,x,y);
@@ -124,6 +147,10 @@ function refresh(t,field,players){
  const old=new Map(field.animals.map(a=>[a.id,a]));
  const near=a=>Math.min(...players.map(p=>Math.hypot(p.x-a.homeX,p.y-a.homeY)));
  const candidates=[];
+ if(players.some(p=>Math.hypot(p.x-TWILIGHT_LIGHTHOUSE.x,p.y-TWILIGHT_LIGHTHOUSE.y)<WAKE_RADIUS+250)){
+  if(!field.homeCache.has('lighthouse-crabs'))field.homeCache.set('lighthouse-crabs',lighthouseCrabHomes(t.design));
+  for(const home of field.homeCache.get('lighthouse-crabs'))if(!(caught[home.id]>t.time)&&near(home)<WAKE_RADIUS)candidates.push({home,distance:near(home)});
+ }
  for(const site of activeSites){
   if(!field.homeCache.has(site.id))field.homeCache.set(site.id,shoreHomes(t.design,site));
   for(const home of field.homeCache.get(site.id)){

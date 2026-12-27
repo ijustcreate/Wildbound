@@ -1,11 +1,13 @@
 import { nearestDesktopPoint } from './wildbound-desktop-traversal.mjs';
 
 export const DESKTOP_WINDOW_STEP = 14;
-// Keep the feet anchored while the explorer grows from desktop to window height.
-export function desktopExplorerScale(state) {
-  const lift = state.jumpHeight || state.groundHeight || 0;
-  return .5 + .5 * Math.min(1, Math.max(0, lift / DESKTOP_WINDOW_STEP));
-}
+// The previous desktop floor scale was .5. The requested doubled minimum
+// is the character's normal size; jump motion changes elevation, not size.
+export const DESKTOP_EXPLORER_MIN_SCALE=1;
+export function desktopExplorerScale(_state) { return DESKTOP_EXPLORER_MIN_SCALE; }
+// Animator draws its own lift; cancel that translation inside the reusable
+// local stamp, then the overlay applies exactly one desktop-coordinate lift.
+export const desktopStampVisualY=(anchorY,jumpHeight=0)=>anchorY+Math.max(0,jumpHeight||0);
 
 const layouts = new WeakMap();
 

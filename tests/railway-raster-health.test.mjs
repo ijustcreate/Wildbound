@@ -41,3 +41,13 @@ test('cab controls split actual middle-dot separators without undefined lines',(
  assert.deepEqual(driverControlLines('single notice'),['single notice']);
  assert.deepEqual(driverControlLines(''),[]);
 });
+
+test('repainted actor and train compositing can remain accelerated and still invalidate on restore',t=>{
+ const prev=globalThis.document;let options,created=0;
+ t.after(()=>prev===undefined?delete globalThis.document:globalThis.document=prev);
+ class Canvas extends EventTarget{width=1;height=1;getContext(_kind,opts){options=opts;return {isContextLost:()=>false};}}
+ globalThis.document={createElement(){created++;return new Canvas();}};
+ const first=railwayRaster(192,192,'rider',undefined,{cpu:false});assert.equal(options,undefined);
+ first.canvas.dispatchEvent(new Event('contextrestored'));assert.equal(railwayRasterReady(first.canvas),false);
+ const second=railwayRaster(192,192,'rider',first.canvas,{cpu:false});assert.notEqual(second.canvas,first.canvas);assert.equal(created,2);assert.equal(options,undefined);assert.equal(railwayRasterReady(second.canvas),true);
+});

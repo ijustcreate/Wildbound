@@ -20,7 +20,25 @@ const shrubStyles = [
     crowns: [[-18, -12, .77], [5, -20, .98], [18, -14, .77], [-9, -12, .85], [8, -8, .71]],
     berry: '#946a84',
   },
+  {colors:['#26392b','#3a5035','#4d6340','#627b4b','#78905a','#9da56a'],crowns:[[-16,-12,.82],[-6,-22,.92],[13,-19,.84],[20,-8,.72],[1,-8,.8]]},
+  {colors:['#203630','#315047','#406456','#54795e','#6a8e6d','#88a17a'],crowns:[[-20,-9,.74],[-10,-17,.88],[4,-24,.99],[19,-14,.75],[7,-8,.71]]},
+  {colors:['#34412a','#475733','#5a6c3c','#708249','#869655','#a0a762'],crowns:[[-18,-10,.8],[-8,-20,1],[13,-19,.83],[20,-8,.69],[0,-9,.81]]},
+  {colors:['#243b2d','#38543c','#4b7049','#608458','#779767','#9baa77'],crowns:[[-17,-13,.79],[5,-23,.94],[17,-17,.82],[-8,-9,.82],[12,-8,.68]]},
 ];
+
+export const WOODLAND_SHRUB_VARIANTS=24;
+export function woodlandShrubDetail(variant=0){
+ const v=Math.abs(Math.floor(variant))%WOODLAND_SHRUB_VARIANTS;
+ const mode=Math.floor(v/8),blooms=['#ead6a5','#d99ca8','#d3a2cf','#b6c8dd','#e2c66e','#e9e6cc'],berries=['#b45a42','#a37086','#cb9149'];
+ return {style:v%8,mode,flower:mode===1?blooms[(v*5)%blooms.length]:mode===2?berries[(v*7)%berries.length]:null,sprayStart:(v*7)%5};
+}
+
+// Each native foliage pixel is roughly two world units, like surrounding grass.
+export function woodlandShrubRaster(worldScale){
+ const worldSize=Math.max(18,Math.min(144,Math.round(worldScale*64*1.18)));
+ const grid=Math.max(12,Math.min(72,Math.round(worldSize/3.6)*2));
+ return {worldSize,grid,rootY:55/64*worldSize,rootX:worldSize/2};
+}
 
 const interior = [
   [-28, -8], [-26, -15], [-22, -17], [-20, -21], [-15, -20], [-11, -25],
@@ -43,13 +61,13 @@ const leafShapes = [
 ];
 
 const leafSpray = [
-  [-9, -2, 0, 3], [-6, -5, 1, 4], [-2, -7, 1, 5], [2, -5, 2, 4],
-  [7, -5, 2, 3], [10, -1, 2, 2], [-4, -1, 0, 4], [1, -1, 2, 3],
-  [-7, 2, 1, 2], [-2, 3, 1, 3], [4, 2, 0, 2], [7, 3, 2, 2], [1, 5, 1, 1],
+  [-8, -3, 0, 3], [-4, -6, 1, 5], [3, -5, 2, 4], [8, -2, 2, 3],
+  [-5, 1, 0, 3], [1, 1, 2, 3], [6, 3, 1, 2], [0, 5, 0, 1],
 ];
 
 export function paintWoodlandShrub(poly, rect, variant, windPose) {
-  const { colors, crowns, bloom, berry } = shrubStyles[variant % shrubStyles.length];
+  const detail=woodlandShrubDetail(variant);
+  const { colors, crowns } = shrubStyles[detail.style];
   poly(interior, colors[0]);
 
   for (let index = 0; index < crowns.length; index++) {
@@ -69,19 +87,20 @@ export function paintWoodlandShrub(poly, rect, variant, windPose) {
       const exposed = dx * flip < 4;
       const color = colors[Math.max(1, tone - Number(!lit) - Number(!exposed && upper))];
       const tip = offset + (upper ? windPose * (index % 2 ? .6 : .25) : 0);
-      poly(pointsAt(leafShapes[shape], dx * size * flip + tip, dy * size, .78), color);
+      poly(pointsAt(leafShapes[shape], dx * size * flip + tip, dy * size, .98), color);
     }
 
-    if (index === 2 || index === 4) {
-      const fruitX = x + 3 * flip + offset;
-      if (bloom) {
-        rect(fruitX - 1, y - 2, 3, 1, bloom);
-        rect(fruitX, y - 3, 1, 3, bloom);
-        rect(fruitX, y - 2, 1, 1, '#ac8253');
-      }
-      if (berry) {
-        rect(fruitX - 1, y - 4, 2, 2, berry);
-        rect(fruitX + 3, y, 2, 2, berry);
+    // Sparse blooms and berries vary independently from leaf palette and crown shape.
+    const bloomHere=detail.flower&&(index===detail.sprayStart||index===(detail.sprayStart+2)%5);
+    if(bloomHere){
+      const fruitX=x+(2+((variant+index)%3))*flip+offset,fruitY=y-3-(variant%2)*2;
+      if(detail.mode===1){
+        rect(fruitX-3,fruitY,7,3,detail.flower);
+        rect(fruitX-1,fruitY-2,3,7,detail.flower);
+        rect(fruitX-1,fruitY,3,3,'#b48b4f');
+      } else {
+        rect(fruitX-2,fruitY-3,4,4,detail.flower);
+        rect(fruitX+3,fruitY+1,3,3,detail.flower);
       }
     }
   }

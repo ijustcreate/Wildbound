@@ -5,6 +5,8 @@ import {SUNSTONE} from './fern-glade.mjs';
 import {advanceRoseGrowth} from './rose-growth.mjs';
 import {eventHasStartingAreas} from './starting-area.mjs';
 import { ITEMS } from './items.mjs';
+import {expeditionReality} from './expedition-player-layers.mjs';
+import {hasHeldTorch} from './torch-flame.mjs';
 import {submergedEquipment} from './swim-equipment.mjs';
 import {houseLightSources} from './house-lights.mjs';
 import {cemeteryEvent} from './graveyard-events.mjs';
@@ -59,13 +61,14 @@ export function sightRadius(g, p, base = 280) {
   return Math.max(ambient, carriedLight(p)?.radius || 0) * (g.weather?.type === 'monsoon' ? 0.8 : 1);
 }
 export function lightSources(g,room=null) {
-  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
+  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,expeditionReality(g,p),p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
   const fireKey=[...(g.spells||[]).filter(b=>b.fire&&b.life>0),...(g.fireballs||[]).filter(b=>!b.ice&&!b.water&&b.life>0),...(g.effects||[]).filter(f=>f.particle==='cinder-trail'&&f.life>0)].map(f=>[f.x,f.y,f.life].join(',')).join(';');
   const packedIntensity=g.trainTest?.design?.wildLands ? .32 : .92;
   const cacheKey=frameKey+':'+fireKey+':'+packedIntensity+':'+(g.uiRevision||0)+elementalLightFrameKey(g);
   const cached=sourceFrames.get(g);if(cached?.key===cacheKey)return cached.sources;
   const sources = (g.players || []).filter(p => p.hp > 0 && (p.room||null)===room).flatMap(p => {
     const light = carriedLight(p,packedIntensity);
+    if(light&&expeditionReality(g,p)&&hasHeldTorch(p))light.color='#d68cff';
     return light ? [{ x: room?p.roomX:p.x, y: room?p.roomY:p.y, ...light, owner:`actor:${p.id}`, room, height:30+(p.jumpHeight||0)+(p.groundHeight||0) }] : [];
   });
   sources.push(...encounterLightSources(g,room),...elementalLightSources(g,room));
@@ -73,7 +76,7 @@ export function lightSources(g,room=null) {
   // companion while this second source stays on the displaced hero.
   if(!room)for(const p of g.players||[])if(p.hp>0&&p.controlMainLoadout&&p.controlPetPosition){
     const hero={...p,...p.controlMainLoadout,...p.controlPetPosition,equipment:p.controlMainLoadout.equipment,inventory:p.controlMainLoadout.inventory};
-    const light=carriedLight(hero,packedIntensity);if(light)sources.push({x:p.controlPetPosition.x,y:p.controlPetPosition.y,...light,owner:`actor:${p.id}:hero`,room:null,height:30+(p.controlPetPosition.jumpHeight||0)});
+    const light=carriedLight(hero,packedIntensity);if(light&&expeditionReality(g,p)&&hasHeldTorch(hero))light.color='#d68cff';if(light)sources.push({x:p.controlPetPosition.x,y:p.controlPetPosition.y,...light,owner:`actor:${p.id}:hero`,room:null,height:30+(p.controlPetPosition.jumpHeight||0)});
   }
   if(room){
     const portal=g.portals?.find(d=>d.id===room);

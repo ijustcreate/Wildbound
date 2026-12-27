@@ -20,6 +20,6 @@ test('garden terrain native drawing bounded, only cached static geometry; origin
  const calls=[],c={fillRect(...a){calls.push([this.fillStyle,...a])}};const m=GHOST_MAZES[0],before=m.cells;
  drawGhostGardenTerrain(c,m,{W,H,T:10,OX:57,OY:3,tunnelY:9});
  assert(calls.length<5000&&calls.length>500);assert(calls.every(a=>a.slice(1).every(Number.isInteger)&&a[3]>0&&a[4]>0));assert.equal(m.cells,before);assert(calls.some(a=>a[0]==='#426f46')&&calls.some(a=>a[0]==='#574e40'));
- const roles=GHOST_PROFILES.map(g=>g.role);assert.deepEqual(roles,['DIRECT','AMBUSH','VECTOR','RETREAT']);assert.equal(GHOST_PROFILES[2].label,'INTERCEPT');assert(GHOST_PROFILES[2].description.includes('opposite side of Ember'));
+ const roles=GHOST_PROFILES.map(g=>g.role);assert.deepEqual(roles,['DIRECT','AMBUSH','VECTOR','RETREAT']);assert.equal(GHOST_PROFILES[2].label,'INTERCEPT');assert(GHOST_PROFILES[2].description.includes('opposite side of Cinder'));
  assert.deepEqual(GHOST_PROFILES.map(g=>g.color),['#ed767b','#f0a4ca','#75dce6','#efad67']);
 });

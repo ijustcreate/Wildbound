@@ -108,17 +108,17 @@ test('one jump onto stacked windows reaches a seam even when they extend behind 
   assert.equal(strikes[0]?.side,'left');
 });
 
-test('desktop scale follows actual lift through takeoff, landing and a fall',()=>{
+test('desktop scale stays normal through takeoff, landing and a fall',()=>{
   const {state,tick}=fixture();
-  assert.equal(desktopExplorerScale(state),.5);
+  assert.equal(desktopExplorerScale(state),1);
   tick(45,{x:1});
   tick(3,{jump:true,x:1});
-  assert.ok(desktopExplorerScale(state)>.5 && desktopExplorerScale(state)<1);
+  assert.equal(desktopExplorerScale(state),1);
   tick(25,{jump:true,x:1});
   tick(35);
   assert.equal(desktopExplorerScale(state),1);
   tick(40,{}, {...geometry,windows:[]});
-  assert.equal(desktopExplorerScale(state),.5);
+  assert.equal(desktopExplorerScale(state),1);
 });
 
 test('holding Jump with flight wings rises smoothly and releasing lands on a window',()=>{
@@ -127,7 +127,7 @@ test('holding Jump with flight wings rises smoothly and releasing lands on a win
   player.equipment.shoulders='succubus_wings';
   tick(4,{jump:true,x:1});
   const rising=desktopExplorerScale(state);
-  assert.ok(rising>.5 && rising<1);
+  assert.equal(rising,1);
   tick(34,{jump:true,x:1});
   assert.ok(state.wingHover && state.jumpHeight>14);
   assert.equal(desktopExplorerScale(state),1);
@@ -138,4 +138,17 @@ test('holding Jump with flight wings rises smoothly and releasing lands on a win
   assert.equal(state.wingHover,false);
   assert.equal(state.platformId,stage.id);
   assert.equal(desktopExplorerScale(state),1);
+});
+
+test('a deliberate jump opens a world-cut only with real synthetic window or icon support',()=>{
+ for(const support of ['window','icon','none']){
+  const field={...geometry,windows:support==='window'?[stage]:[],icons:support==='icon'?[{x:359,y:206,width:38,height:33}]:[]};
+  const {state,tick,game}=fixture({x:380,y:220,groundHeight:support==='none'?0:14,...(support==='window'?{platformId:stage.id}:{})});
+  const breaches=[];let entered=0,jumps=0;
+  const open=b=>addDesktopWorldRift(game.trainTest,{x:480,y:312},{x:514,y:312},b.side);
+  const gate={openAt:point=>{const b=desktopBreachAt(breaches,geometry.frame,point);return b?.open?b:null;},jumpAt:point=>{jumps++;let b=strikeDesktopBreach(breaches,geometry.frame,point,1,game.time,open);if(b&&!b.open)b=strikeDesktopBreach(breaches,geometry.frame,point,1,game.time,open);return b?.open?b:null;},enter:()=>{entered++;return true}};
+  tick(20,{x:1,jump:true},field,gate);
+  if(support==='none'){assert.equal(jumps,0);assert.equal(entered,0);}
+  else {assert.equal(jumps,1);assert.ok(entered>=1);assert.ok(breaches[0]?.open);assert.equal(game.trainTest.desktopRips.length,1);}
+ }
 });

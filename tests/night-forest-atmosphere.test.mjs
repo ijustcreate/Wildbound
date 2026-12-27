@@ -33,8 +33,12 @@ test('forest wisps follow real nearby tree routes; daylight and depleted trunks 
  assert.ok(prepareForestNightWisps(t,bounds,0,1,subjects)>0);
  const current=subjects[0].wisp.route;subjects.length=0;prepareForestNightWisps(t,bounds,1,1,subjects);
  assert.equal(subjects[0].wisp.route,current,'same loaded tree route across animation frames');
+ const before=wispAt(current,1.05),host=current.stops.find(st=>st.p.source).p.source;host.falling=1;
+ subjects.length=0;assert.ok(prepareForestNightWisps(t,bounds,1.05,1,subjects)>0);const shifted=subjects[0].wisp.route,after=wispAt(shifted,1.05);
+ assert.equal(shifted.id,current.id);assert.equal(shifted.phase,current.phase);assert.ok(Math.hypot(before.x-after.x,before.y-after.y)<.01);assert.ok(shifted.stops.every(st=>!st.p.source.falling));assert.ok(shifted.transfer);
+ let prev=after;for(let i=1;i<=120;i++){const time=1.05+i/30;subjects.length=0;prepareForestNightWisps(t,bounds,time,1,subjects);const head=wispAt(subjects[0].wisp.route,time);assert.ok(Math.hypot(head.x-prev.x,head.y-prev.y)<9);prev=head;}
  for(const members of t.nativeCollision.values())for(const tree of members)tree.depleted=true;
- subjects.length=0;assert.equal(prepareForestNightWisps(t,bounds,2,1,subjects),0);
+ subjects.length=0;assert.ok(prepareForestNightWisps(t,bounds,6,1,subjects)>0);const idle=subjects[0].wisp.route;assert.equal(idle.id,current.id);assert.ok(idle.idle&&idle.stops.length===0);subjects.length=0;prepareForestNightWisps(t,bounds,7,1,subjects);assert.equal(subjects[0].wisp.route,idle);
  assert.equal(graveFlights([{id:'g1',x:3,y:5,kind:'gravestone'},{id:'g2',x:80,y:80,kind:'gravestone'}]).length,1,'graveyard flight system unchanged');
 });
 test('howls are deliberately sparse and gated by location, night and mixer-active flag',()=>{

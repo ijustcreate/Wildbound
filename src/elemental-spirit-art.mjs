@@ -95,7 +95,7 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
  const phase=time*5+(Number(actor.id)||0)*.27;
  const enlargement=kind==='blaise'?1:1.3;c.save();c.scale(enlargement,enlargement);
  const alive=!(actor.hp<=0||actor.dead),charging=alive&&(actor.fireballsAttack>0||['cast','attack','special','windup'].includes(actor.animationAction)||actor.constructAI?.phase==='windup'||['windup','active'].includes(actor.speciesCombat?.phase));
- const add=(id,bone,bones,fn,depth=p[bone]?.depth||0)=>{if(model.visibility?.[bone]?.[d]!==false)q.push({id,bone,bones,depth,fn})};
+ const add=(id,bone,bones,fn,depth=p[bone]?.depth||0,attachmentOrder)=>{if(model.visibility?.[bone]?.[d]!==false)q.push({id,bone,bones,depth,fn,attachmentOrder})};
  const base=p.trailBase||p.pelvis,mid=p.trailMid||{x:base.x+Math.sin(phase)*2,y:base.y+9},tip=p.trailTip||{x:base.x+Math.sin(phase-.7)*4,y:base.y+16};
  add('Elemental spirit floating trail','trailBase',['pelvis','trailBase','trailMid','trailTip'],()=>{
   // One continuous tapered ribbon, rooted at the waist. Different materials
@@ -123,15 +123,15 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
  },p.pelvis.depth-.15);
  for(const side of ['L','R']){
   const a=p['shoulder'+side],b=p['elbow'+side],h=p['hand'+side];if(!a||!b||!h)continue;
-  const r=model.shape?.limbWidth||3.8;
+  const r=model.shape?.limbWidth||3.8,root=variant==='water_elemental'?mix(a,p.chest,.45):a;
   add('Elemental spirit articulated arm '+side,'hand'+side,['shoulder'+side,'elbow'+side,'hand'+side],()=>{
-   segment(c,a,b,r+.7,r*.57+.8,pal.outline);segment(c,b,h,r*.57+.8,r*.62+.8,pal.outline);
-   segment(c,a,b,r,r*.55,pal.shade);segment(c,b,h,r*.52,r*.59,pal.body);
-   segment(c,{x:a.x-.9,y:a.y-.6},{x:b.x-.7,y:b.y-.4},r*.55,r*.22,pal.body);
+   segment(c,root,b,r+.7,r*.57+.8,pal.outline);segment(c,b,h,r*.57+.8,r*.62+.8,pal.outline);
+   segment(c,root,b,r,r*.55,pal.shade);segment(c,b,h,r*.52,r*.59,pal.body);
+   segment(c,{x:root.x-.9,y:root.y-.6},{x:b.x-.7,y:b.y-.4},r*.55,r*.22,pal.body);
    segment(c,{x:b.x-.6,y:b.y-.5},{x:h.x-.6,y:h.y-.6},r*.25,r*.26,pal.light);
    if(variant==='water_elemental'){
     // Joined shoulder-to-wrist flowing ribbons; hair/crest art is deliberately untouched.
-    segment(c,a,b,r*.75,r*.46,pal.body);segment(c,b,h,r*.46,r*.37,pal.body);
+    segment(c,root,b,r*.75,r*.46,pal.body);segment(c,b,h,r*.46,r*.37,pal.body);
     const u=((phase*.28+(side==='L'?0:.4))%1+1)%1;
     const start=mix(a,b,Math.min(1,u)),end=mix(b,h,u);
     segment(c,start,b,1.5,1,pal.face);segment(c,b,end,1,1.2,pal.light);
@@ -143,6 +143,21 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
     box(c,pt.x+dx,pt.y+dy,i===0?2:1,variant==='water_elemental'?2:1,i===0?pal.face:pal.light);
    }
   },(a.depth+b.depth+h.depth)/3);
+  // Liquid shoulder merges into the torso rather than ending in a dark
+  // transverse sleeve seam. The short bridge follows the posed shoulder,
+  // above both art layers but underneath the face/crown.
+  if(variant==='water_elemental'&&(!(d===2||d===6)||a.depth>=p['shoulder'+(side==='L'?'R':'L')].depth)){
+   add('Water shoulder current '+side,'shoulder'+side,['chest','shoulder'+side,'elbow'+side],()=>{
+    const start=mix(a,p.chest,.65),end=mix(a,b,.38);
+    segment(c,start,a,r*.56,r*.72,pal.body);segment(c,a,end,r*.72,r*.46,pal.body);
+    jewel(c,a,r*.58,r*.55,pal.body);
+    c.save();c.globalAlpha*=.82;
+    const off={x:-.7,y:-.75};
+    segment(c,{x:start.x+off.x,y:start.y+off.y},{x:a.x+off.x,y:a.y+off.y},r*.24,r*.36,pal.light);
+    segment(c,{x:a.x+off.x,y:a.y+off.y},{x:end.x+off.x,y:end.y+off.y},r*.36,r*.13,pal.face);
+    c.restore();
+   },a.depth,{anchors:['Elemental spirit torso','Elemental spirit articulated arm '+side],behind:false});
+  }
  }
  add('Elemental spirit torso','chest',['chest','pelvis','shoulderL','shoulderR','core'],()=>torso(c,p,model,d,pal,variant),p.chest.depth);
  add('Elemental spirit face and crown','head',['head','eyeL','eyeR','flameCrown','crest'],()=>head(c,p,model,d,pal,variant,phase),p.head.depth+1);

@@ -21,6 +21,6 @@ test('insect placement varies across seeds, stays bounded, has distinct motion a
  for(const insect of a)for(let t=0;t<10;t+=.5){const p=crossingBugPosition(insect,t);assert(p.x>=8&&p.x<=330);assert(Math.abs(p.y-insect.row*17-5.5)<4);}
 });
 test('mid-stage scroll is saved, resumes progress, and clock is stationary while new street advances',()=>{
- const g=createFrogCrossingGame({seed:99});g.start();for(const n of [6,3,9,1,11]){const path=frogRoute(g,n);assert(path);for(const m of path)frogMove(g,m);if(n!==11)for(let i=0;i<30;i++)g.update(.025,{});}
+ const g=createFrogCrossingGame({seed:99});g.start();for(const n of [6,3,9,0,12]){const path=frogRoute(g,n);assert(path);for(const m of path)frogMove(g,m);if(n!==12)for(let i=0;i<30;i++)g.update(.025,{});}
  assert.equal(g.getState().stage,2);assert(g.inspect().stageTransition.t>0);const s=g.exportSave(),h=createFrogCrossingGame({seed:99});assert(h.importSave(s));assert.equal(h.inspect().stageTransition.t,g.inspect().stageTransition.t);let clock=h.getState().clock;h.update(.10,{});assert.equal(h.getState().clock,clock);for(let i=0;i<30;i++)h.update(.025,{});assert.equal(h.inspect().stageTransition,null);assert.equal(h.inspect().row,10);assert.equal(h.getState().lives,3);
 });

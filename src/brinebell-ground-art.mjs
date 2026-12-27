@@ -1,4 +1,4 @@
-import {eastShore,beaconIslet,COTTAGE_JETTY,BRINEBELL,BRINEBELL_ROADS,brinebellAt,brinebellRoadDistance,brinebellSurface,surveyPoint,townScale,brinebellPlacementClear} from './brinebell-layout.mjs';
+import {eastShore,beaconIslet,stoneBridgeDeck,COTTAGE_JETTY,BRINEBELL,BRINEBELL_ROADS,brinebellAt,brinebellRoadDistance,brinebellSurface,surveyPoint,townScale,brinebellPlacementClear} from './brinebell-layout.mjs';
 import {shore} from './brinebell-survey.mjs';
 import {northernCoastMargin} from './wild-north-geography.mjs';
 import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
@@ -105,7 +105,12 @@ function groundChunk(col,row){
     for(let x=Math.floor(landing.x)-76;x<landing.x+76;x++)
      if(brinebellSurface(wx(x),wy(y),true)!=='grass')c.clearRect(x,y,1,1);
   }
-  const q=local(surveyPoint(145,498));
+  // Clear painted lanes only on the raw wet bed around the stone arch.
+  const arch=local({x:stoneBridgeDeck.x+stoneBridgeDeck.w/2,y:stoneBridgeDeck.y+stoneBridgeDeck.h/2});
+  if(arch.x>-84&&arch.x<size+84&&arch.y>-68&&arch.y<size+68){
+   for(let y=Math.max(0,Math.floor(arch.y)-68);y<Math.min(size,arch.y+68);y++)for(let x=Math.max(0,Math.floor(arch.x)-84);x<Math.min(size,arch.x+84);x++)if(brinebellSurface(wx(x),wy(y),true)!=='grass')c.clearRect(x,y,1,1);
+  }
+ const q=local(surveyPoint(145,498));
   for(let j=0;j<3;j++)for(let i=0;i<92;i++){const x=q.x+i*8-(j%2)*4,y=q.y+j*4+Math.sin(i*.18)*1.4;if(x<-12||x>size+8||y<-8||y>size+4)continue;cobbles(c,b,x,y,9,4,stone[j===0?3:2]);}
   for(const [u,v,w,h] of [COTTAGE_JETTY,[191,482,38,80],[419,484,46,87]]){
    const p=local(surveyPoint(u,v)),W=w*townScale/pixel,H=h*townScale/pixel;

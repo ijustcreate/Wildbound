@@ -1,3 +1,4 @@
+import {openCemeteryDialogue} from './cemetery-dialogue.mjs';
 import {rejectGiantEntry} from './strange-mushroom.mjs';
 import {wildCemeteryGraves} from './wild-cemetery-site.mjs';
 import {COTTAGE,cottageTarget,lodge,threshold} from './keeper-cottage.mjs';
@@ -155,18 +156,24 @@ export function useCemetery(g,p,agreed=false){
  }
  if(target.returnRing&&hasWeddingRing(p)&&take(p.inventory,WEDDING_RING,1)){
   p.coins=(p.coins||0)+26;
-  t.notice='Bram: The ring I chose for Nell! I thought I had lost it forever. Thank you for bringing it home. +26 coins';
-  t.noticeUntil=t.time+9;g.uiRevision=(g.uiRevision||0)+1;
+  openCemeteryDialogue(g,p,target.person,'Bram: The ring I chose for Nell! I thought I had lost it forever. Thank you for bringing it home. +26 coins');
+  g.uiRevision=(g.uiRevision||0)+1;
   g.onSound?.('harvest',p);g.persist?.();return true;
  }
- if(target.locked||target.shell||target.person){
+ if(target.person){
+  const text=cemeteryConversation(t,target.person);
+  openCemeteryDialogue(g,p,target.person,text);
+  g.onSound?.('ui',p);
+  if(typeof target.person.id==='number')g.persist?.();
+  return true;
+ }
+ if(target.locked||target.shell){
   if(target.shell)t.cemeteryStory.shell=2;
   t.notice=target.locked?'Saltwind is sealed. Speak to Maris just east of the door.':
-   target.shell?'A shell hums in the folded hands of Maris. Bring it east to Kit at Nightjar.':
-   cemeteryConversation(t,target.person);
+   'A shell hums in the folded hands of Maris. Bring it east to Kit at Nightjar.';
   t.noticeUntil=t.time+9;
   g.onSound?.(target.shell?'harvest':'ui',p);
-  if(target.shell||typeof target.person?.id==='number')g.persist?.();
+  if(target.shell)g.persist?.();
   return true;
  }
  if(target.bush){

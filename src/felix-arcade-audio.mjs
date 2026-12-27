@@ -1,6 +1,7 @@
-// Process only the existing, locally supplied Wildbound soundtrack. No MIDI,
-// third-party samples, network sources, or new melody is used by this module.
+// Process the local Wildbound soundtrack and original Air Hockey groove.
+// No third-party samples or network sources are used by this module.
 import {musicTrack} from './music.mjs';
+import {HockeySlide} from './felix-arcade-hockey-audio.mjs';
 import {GHOST_CUES,GHOST_SOUND_IDS,ghostSoundBuffer} from './felix-arcade-ghost-audio.mjs';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,Number(x)||0));
 const safe=f=>{try{return f()}catch{return null}};
@@ -8,7 +9,8 @@ const disconnect=n=>safe(()=>n?.disconnect?.());
 const profiles={
  'midnight-hunt':['the-altar-of-bone',120,2700,48,1.10],
  'star-runner':['worlds-edge',170,4100,72,1.20],
- 'crystal-stack':['curious-groove',220,4800,96,1.10],
+ 'sky-squadron':['worlds-edge',110,2900,40,1.11,.88],
+ 'crystal-stack':['crystal-stack-glassworks',70,4900,192,1.01,1],
  'ironwood-siege':['under-the-conductors-blade',135,3100,58,1.15],
  'underhold':['ancient-gate',95,2100,48,1.14],
  'burrow-blitz':['tiptoe-through-the-canopy',180,3200,48,1.15],
@@ -18,9 +20,10 @@ const profiles={
  'wildbound-rally':['the-forgotten-map',145,4200,72,1.25],
  'ghost-maze':['beneath-the-timber-rafters',210,2700,36,1.12],
  'prize-claw':['curious-groove',300,2400,32,1.04,.93],
- 'air-hockey':['worlds-edge',240,5200,112,1.04,1.08],
+ 'air-hockey':['air-hockey-groove',48,6800,192,1.01,1],
 };
 export const ARCADE_MUSIC_PROFILES=Object.freeze(Object.fromEntries(Object.entries(profiles).map(([id,[track,high,low,steps,drive,rate=1]])=>[id,Object.freeze({track,high,low,steps,drive,rate})])));
+export function arcadeTrackFile(profile){return profile.track==='air-hockey-groove'?'assets/music/arcade-air-hockey.wav':profile.track==='crystal-stack-glassworks'?'assets/music/arcade-crystal-stack.wav':musicTrack(profile.track).file;}
 export function retroTransfer({steps,drive}){
  const curve=new Float32Array(4097);
  for(let i=0;i<curve.length;i++){
@@ -43,7 +46,7 @@ export class ArcadeMusic {
   const c=this.audio?.ctx,profile=ARCADE_MUSIC_PROFILES[id],dest=this.audio?.master;
   if(!c||!dest||!profile||c.state==='closed'||(this.blocked?.id===id&&this.blocked.context===c))return;
   let v,media;const nodes=[];try{
-   media=this.createMedia(musicTrack(profile.track).file);media.loop=true;media.preload='auto';media.volume=1;media.playbackRate=profile.rate;if('preservesPitch' in media)media.preservesPitch=false;
+   media=this.createMedia(arcadeTrackFile(profile));media.loop=true;media.preload='auto';media.volume=1;media.playbackRate=profile.rate;if('preservesPitch' in media)media.preservesPitch=false;
    const src=c.createMediaElementSource(media);nodes.push(src);const hp=c.createBiquadFilter();nodes.push(hp);const lp=c.createBiquadFilter();nodes.push(lp);const shape=c.createWaveShaper();nodes.push(shape);const gain=c.createGain();nodes.push(gain);
    hp.type='highpass';hp.frequency.value=profile.high;hp.Q.value=.6;lp.type='lowpass';lp.frequency.value=profile.low;lp.Q.value=.65;
    shape.curve=retroTransfer(profile);shape.oversample='none';gain.gain.value=0;
@@ -112,8 +115,14 @@ const STAR_CUES=Object.freeze({
 });
 export const STAR_SOUND_IDS=Object.freeze(Object.keys(STAR_CUES));
 export const BURROW_SOUND_IDS=Object.freeze(['burrow-oof']);
+// Original short aircraft foley; no song or external sample.
+const SKY_CUES=Object.freeze({'sky-fire':[.065,160,58,.88,.07],'sky-explosion':[.24,120,39,.86,.15],'sky-crash':[.45,165,35,.91,.16],'sky-hit':[.17,190,65,.7,.12],'sky-roll':[.24,255,110,.77,.09],'sky-power':[.17,440,730,.18,.10],'sky-launch':[.36,55,188,.6,.12],'sky-boss':[.4,80,55,.7,.14],'sky-boss-down':[.68,120,25,.86,.19],'sky-clear':[.28,290,490,.24,.12]});
+export const SKY_SOUND_IDS=Object.freeze(Object.keys(SKY_CUES));
 const CUES=Object.freeze({
- ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,'burrow-oof':[.23,155,56,.80,.16],
+ ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,...SKY_CUES,'burrow-oof':[.23,155,56,.80,.16],
+ 'hockey-dash':[.15,210,75,.64,.105],'hockey-dash-hit':[.12,790,230,.51,.14],
+ 'hockey-tap':[.065,1280,680,.67,.125], 'hockey-strike':[.12,830,320,.72,.175], 'hockey-wall':[.09,460,180,.78,.14],
+ 'hockey-target':[.16,560,190,.56,.14], 'hockey-goal':[.28,560,1050,.12,.16], 'hockey-win':[.44,410,1120,.09,.15], 'hockey-loss':[.42,370,98,.36,.14],
  'wand':[.13,620,180,.14,.11], 'sword':[.13,180,70,.72,.15], 'magic':[.21,390,105,.25,.12],
  'enemy-shot':[.11,290,100,.35,.08], 'enemy-hit':[.07,135,76,.66,.075], 'enemy-death':[.18,150,56,.55,.14],
  'boss-arrive':[.38,100,52,.38,.16], 'boss-hit':[.10,85,50,.65,.11], 'boss-death':[.65,145,35,.52,.19],
@@ -126,7 +135,7 @@ const CUES=Object.freeze({
  'interact':[.12,330,180,.28,.10], 'key-pickup':[.18,650,1010,.09,.13], 'chest-open':[.24,430,750,.26,.15], 'chest-locked':[.10,110,74,.52,.09],
 });
 export const FROG_SOUND_IDS=Object.freeze(['car-near','splash','home-arrive','frog-win','frog-loss']);
-export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)));
+export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)&&!SKY_SOUND_IDS.includes(id)));
 // Original nonmusical water foley: noisy initial water sheet, then irregular
 // small splatter impacts and a gently thinning runoff tail. No oscillators or
 // pitched drum envelope, no external recordings, no runtime audio graph cost.
@@ -270,8 +279,8 @@ export class FrogAmbience{
  }
  inspect(){return {active:!!this.graph,level:this.level,voiceCount:this.graph?1:0};}
 }
-let mixer=null,midnight=null,frogSfx=null,frogAmbience=null,duelSfx=null,starSfx=null,burrowSfx=null;
-export function bindArcadeEffectsMixer(audio){midnight?.stop();frogSfx?.stop();frogAmbience?.release();duelSfx?.stop();starSfx?.stop();burrowSfx?.stop();mixer=audio;midnight=new MidnightSfx(mixer);frogSfx=new MidnightSfx(mixer);frogAmbience=new FrogAmbience(mixer);duelSfx=new MidnightSfx(mixer);starSfx=new MidnightSfx(mixer);burrowSfx=new MidnightSfx(mixer);}
+let mixer=null,midnight=null,frogSfx=null,frogAmbience=null,duelSfx=null,starSfx=null,burrowSfx=null,hockeySlide=null,hockeySfx=null;
+export function bindArcadeEffectsMixer(audio){midnight?.stop();frogSfx?.stop();frogAmbience?.release();duelSfx?.stop();starSfx?.stop();burrowSfx?.stop();hockeySlide?.release();hockeySfx?.stop();mixer=audio;hockeySlide=new HockeySlide(mixer);hockeySfx=new MidnightSfx(mixer);midnight=new MidnightSfx(mixer);frogSfx=new MidnightSfx(mixer);frogAmbience=new FrogAmbience(mixer);duelSfx=new MidnightSfx(mixer);starSfx=new MidnightSfx(mixer);burrowSfx=new MidnightSfx(mixer);}
 export function playMidnightEffect(id){return midnight?.play(id)||false;}
 export function stopMidnightEffects(){midnight?.stop();}
 
@@ -285,6 +294,12 @@ export function stopDuelEffects(){duelSfx?.stop();}
 export function playStarEffect(id){return STAR_SOUND_IDS.includes(id)&&starSfx?.play(id)||false;}
 export function stopStarEffects(){starSfx?.stop();}
 
+export function createSkyEffects(){const effects=new MidnightSfx(mixer);return id=>id==='sky-stop'?(effects.stop(),true):SKY_SOUND_IDS.includes(id)&&effects.play(id);}
 export function createGhostEffects(){const effects=new MidnightSfx(mixer);return id=>id==='maze-stop'?(effects.stop(),true):GHOST_SOUND_IDS.includes(id)&&effects.play(id);}
 export function playBurrowEffect(id){return BURROW_SOUND_IDS.includes(id)&&burrowSfx?.play(id)||false;}
 export function stopBurrowEffects(){burrowSfx?.stop();}
+
+export function updateHockeySlide(state){hockeySlide?.update(state);}
+
+export function playHockeyEffect(id){return typeof id==='string'&&id.startsWith('hockey-')&&CUES[id]&&hockeySfx?.play(id)||false;}
+export function stopHockeyEffects(){hockeySfx?.stop();}

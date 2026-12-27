@@ -7,7 +7,9 @@ import {trainWorld,trainLocal} from './train-track.mjs';
 import {spellTransition} from './portal-transition.mjs';
 import {controlledFollower,syncControlledFollower} from './follower-control.mjs';
 
-const TUBE_INSET=24, MOUTH_RANGE=62, DIVE_THRESHOLD=BREATH_SECONDS*.75;
+const TUBE_INSET=24, MOUTH_RANGE=62;
+export const AQUARIUM_DIVE_SECONDS=3;
+const diveHolds=new WeakMap();
 const surface=t=>t?.design?.wildLands&&!t.design.activeRoom&&!t.activeTwilightReality;
 const canTransfer=p=>p.hp>0&&!p.stun&&!p.frozen&&!p.sleeping&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover&&!p.ui&&!p.nothingDesktop&&!p.controlledFollowerId;
 const length=(x,y)=>Math.hypot(x,y);
@@ -37,15 +39,19 @@ function clearSquidLift(g,p){
  if(squid?.lift?.id===p.id)delete squid.lift;
 }
 function transfer(g,p){p.consumeInput=true;spellTransition(g,[p],{effect:'aquarium'});}
-export function tryAquariumDive(g,p){
- if(togetherParty(g))return false;
+export function tryAquariumDive(g,p,input={},dt=0){
  const t=g.trainTest;
- if(!surface(t)||!canTransfer(p)||p.northernAquarium||p.northernTunnel||!p.swimming||p.diveDepth<=.12||p.breath>DIVE_THRESHOLD||
-  !aquariumPoint(p)||t.time<(p.reefDiveAfter||0)||controlledFollower(g,p))return false;
+ if(togetherParty(g)||!surface(t)||!canTransfer(p)||p.northernAquarium||p.northernTunnel||!p.swimming||!input.attack||p.consumeInput||
+  !aquariumPoint(p)||t.time<(p.reefDiveAfter||0)||controlledFollower(g,p)){diveHolds.delete(p);return false;}
+ const step=Math.max(0,Math.min(.1,dt)),prior=diveHolds.get(p);
+ const age=(prior?.t===t&&t.time>=prior.at&&t.time-prior.at<=step+.12?prior.age:0)+step;
+ diveHolds.set(p,{t,at:t.time,age});
+ if(age<AQUARIUM_DIVE_SECONDS-1e-6||p.diveDepth<=.12)return false;
+ diveHolds.delete(p);
  const point=nearestReefSwimPoint(t,p);
  if(!point)return false;
  resetFooting(p);
- Object.assign(p,point,{northernAquarium:true,swimming:true,diveDepth:1,breath:Math.min(p.breath,DIVE_THRESHOLD),breathVisible:1,drownClock:0});
+ Object.assign(p,point,{northernAquarium:true,swimming:true,diveDepth:1,breath:p.breath,breathVisible:1,drownClock:p.drownClock||0});
  transfer(g,p);g.persist?.();return true;
 }
 export function surfaceAquariumSwimmer(g,p){

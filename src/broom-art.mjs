@@ -1,6 +1,6 @@
 import {humanoidPolygon,pixelLine} from './pixel-shapes.mjs';
 
-export const BROOM_SEAT_DROP=2,BROOM_PITCH=.08,BROOM_GRIP_FORWARD=9;
+export const BROOM_SEAT_DROP=4,BROOM_PITCH=.08,BROOM_GRIP_FORWARD=9;
 export {drawWitchHat} from './witch-hat-art.mjs';
 const ink='#252e29',wood='#936335',light='#c29453',straw='#bd8a3f';
 const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));};

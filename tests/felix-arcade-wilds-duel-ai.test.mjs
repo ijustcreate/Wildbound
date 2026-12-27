@@ -28,3 +28,11 @@ test('visible whiff recovery creates real punish intent; committed active move m
  other.attack.t=.10;assert.equal(decideDuelCPU(f,other,[],()=>.1,'normal').plan,'guard');
  other.attack={...other.attack,def:{...def,level:'low'}};assert.equal(decideDuelCPU(f,other,[],()=>.1,'normal').y,1);
 });
+test('easy defense is deliberately less reliable while normal and hard retain their reaction and guard profile',()=>{
+ const g=createWildsDuelGame({players:2});g.start();for(let i=0;i<100;i++)g.update(1/60,{});const [other,f]=g.inspect().fighters;
+ f.x=180;other.x=138;f.face=-1;other.face=1;f.energy=0;
+ other.attack={kind:'heavy',t:.10,def:{start:.15,active:.08,total:.65,level:'mid',box:[7,40,-40,-20]}};
+ assert.notEqual(decideDuelCPU(f,other,[],()=>.20,'easy').plan,'guard');assert.equal(decideDuelCPU(f,other,[],()=>.20,'normal').plan,'guard');assert.equal(decideDuelCPU(f,other,[],()=>.20,'hard').plan,'guard');
+ assert.equal(decideDuelCPU(f,other,[],()=>.07,'easy').plan,'guard');
+ const easy=run({difficulty:'easy'}),normal=run({difficulty:'normal'});assert.equal(easy.state.mode,'won');assert(easy.counts.guard<normal.counts.guard);
+});

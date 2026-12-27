@@ -1,4 +1,4 @@
-// Web builds only. No downloads until a player requests one from Gameplay Settings.
+// Web builds only. No downloads until a player requests one from Interface Settings.
 (() => {
   const root=document.getElementById('web-offline');
   const config=document.querySelector('meta[name="wildbound-web-build"]');
@@ -98,10 +98,10 @@
     if(!busy)return;cancelRequested=true;cancel.disabled=true;line('Cancelling safely…');
     if(workerDownloadStarted)try{await request('cancel');}catch(error){line(error.message);}
   };
-  const dialog=document.getElementById('settings-dialog'), gameplay=document.getElementById('settings-gameplay');
-  const observe=new MutationObserver(()=>{if(dialog?.open&&!gameplay?.hidden)refresh();});
+  const dialog=document.getElementById('settings-dialog'), interfacePanel=document.getElementById('settings-interface');
+  const observe=new MutationObserver(()=>{if(dialog?.open&&!interfacePanel?.hidden)refresh();});
   if(dialog)observe.observe(dialog,{attributes:true,attributeFilter:['open']});
-  if(gameplay)observe.observe(gameplay,{attributes:true,attributeFilter:['hidden']});
+  if(interfacePanel)observe.observe(interfacePanel,{attributes:true,attributeFilter:['hidden']});
   addEventListener('wildbound-web-update-found',()=>refresh());
   addEventListener('online',()=>refresh());
   addEventListener('offline',()=>{if(!busy)refresh();});

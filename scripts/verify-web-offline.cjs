@@ -69,8 +69,8 @@ app.whenReady().then(async()=>{
    check(await run(`document.title.includes('${version}')&&!window.desktop&&!window.wildboundBoot.error`),'Actual game boots '+version);
  }
  async function settings() {
-   await run("document.getElementById('settings-button').click(); document.getElementById('camp-tab-gameplay').click()");
-   await until("document.querySelector('#settings-dialog').open&&!document.querySelector('#settings-gameplay').hidden");
+   await run("document.getElementById('settings-button').click(); document.getElementById('camp-tab-interface').click()");
+   await until("document.querySelector('#settings-dialog').open&&!document.querySelector('#settings-interface').hidden");
    await until("!!navigator.serviceWorker.controller",30000);
  }
  const summary="document.querySelector('[data-offline-summary]').textContent", status="document.querySelector('[data-offline-status]').textContent",btn="document.querySelector('[data-offline-download]')";
@@ -81,8 +81,8 @@ app.whenReady().then(async()=>{
  try {
    await boot(first);await settings();
    await until('!'+btn+'.disabled&&'+summary+'.includes("Full package")',60000);
-   check((await run(summary)).includes('Not downloaded.'),'Gameplay Settings shows opt-in full package size before download');
-   check(await run("document.querySelector('[data-offline-download]').closest('[data-settings-panel]').dataset.settingsPanel==='gameplay'"),'Offline option lives in Gameplay Settings navigation');
+   check((await run(summary)).includes('Not downloaded.'),'Interface Settings shows opt-in full package size before download');
+   check(await run("document.querySelector('[data-offline-download]').closest('[data-settings-panel]').dataset.settingsPanel==='interface'"),'Offline option lives in Interface Settings navigation');
    await snap('01-offline-settings');
    await run("localStorage.setItem('offline-qa-sentinel','character-progress')");counting=true;transfer={bytes:0,files:0};
    await run(btn+'.click()');

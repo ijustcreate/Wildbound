@@ -1,3 +1,4 @@
+import {sanitizeBullywugCampFires} from './bullywug-camp-social.mjs';
 import {sanitizeClawStock} from './felix-arcade-claw-stock.mjs';
 import {retireLanternBoardState} from './wild-board-cards.mjs';
 import {createTrainRuntime} from './train-test.mjs';
@@ -22,7 +23,7 @@ const TRAIN_PROGRESS=[
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',
  'conductorSpeech','studentConversations','studentSpeech','studentFrogs','alleyActors','alleyMerchants',
  'alleyOpened','alleyOpenedAt','alleyReturn','wildLandsReturn','hollowActors','hollowSurfaceActors','spiderDen','hollowEncounter','mountainEncounter','damagedBuildings','destructionRevision','overlookMaze','quidditch','quidditchReturn','alleyQuidditchResult','nocturneDarkWizards','nocturneDarkWizardDrops',
- 'wildBiomeSpawns','lavenderHiveState','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','nativeCemeteryIronDamage','nativePlantCuts','pickedWildMushrooms','pickedPumpkins','pickedRoses','tomorrowGraves','silkBundles','cemeteryStory','keeperHome','keeperAsleep','nocturneCemetery','hogsmeade','wrongTurnDoors',
+ 'wildBiomeSpawns','bullywugCampFires','lavenderHiveState','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','nativeCemeteryIronDamage','nativePlantCuts','pickedWildMushrooms','pickedPumpkins','pickedRoses','tomorrowGraves','silkBundles','cemeteryStory','keeperHome','keeperAsleep','nocturneCemetery','hogsmeade','wrongTurnDoors',
  'pirateCrew','pirateWreckCrew','homesteadStockings',
  'arena','arenaSerial','wildCoastalCaught','alleyGroundLoot','arenaGroundLoot','pitchGroundLoot','pitchEntranceLoot','nocturneBoss','homesteadBoard','homeChest','treasureHistory','tickTockDefeated','hollowStalactites',
  'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','vigilSlide','vigilStage','wildSlimeHollow','cavernSlimeBasin','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
@@ -123,6 +124,7 @@ export function restoreWildLands(record) {
  ensureNorthernRailStops(train);
  restoreWildHomestead(design,record.homestead);
  for(const key of TRAIN_PROGRESS)if(record.progress[key]!==undefined)train[key]=record.progress[key];
+ if(record.progress.bullywugCampFires!==undefined)train.bullywugCampFires=sanitizeBullywugCampFires(record.progress.bullywugCampFires);
  if(record.progress.felixArcadeClaw!==undefined)train.felixArcadeClaw=sanitizeClawStock(record.progress.felixArcadeClaw)??{version:1,runId:'claw-invalid',seed:1,entries:[]};
  retireLanternBoardState(train.homesteadBoard);
  if(record.progress.desktopRips)train.desktopRips=sanitizeDesktopRips(record.progress.desktopRips);

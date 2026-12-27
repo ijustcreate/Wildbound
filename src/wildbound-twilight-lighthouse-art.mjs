@@ -1,7 +1,11 @@
+import {lighthouseBeamTime} from './lighthouse-restoration.mjs';
+import {galleryActive,galleryRailPanels,galleryRailBroken,lighthouseBeamAngle,lighthouseGalleryLights} from './lighthouse-gallery.mjs';
+import {drawLighthouseGenerator} from './lighthouse-generator-art.mjs';
 import {paintRoomContact} from './ground-contact-art.mjs';
 import {drawNorthernBeacon} from './northern-beacon-art.mjs';
 import {drawRedwoodDepthObject} from "./redwood-depth-art.mjs";
 import {drawNativeBeachProp} from "./beach-props.mjs";
+import {paintLighthouseGround} from './lighthouse-island-ground.mjs';
 import { TWILIGHT_LIGHTHOUSE, drawTwilightBoundary } from './wildbound-twilight-edge.mjs';
 import { LIGHTHOUSE_APPROACH, LIGHTHOUSE_DOCK, LIGHTHOUSE_STEPS, lighthouseStepX, lighthouseShoreRadius, isLighthouseRoom, lighthousePeople } from './wildbound-twilight-lighthouse.mjs';
 
@@ -27,23 +31,7 @@ let shore;
 function islandRaster(){
   const tile=new OffscreenCanvas(544,440), c=tile.getContext('2d');
   c.translate(260,220);
-  for(let j=-210;j<212;j+=3)for(let i=-246;i<190;i+=3){
-    const d=lighthouseShoreRadius(i,j), n=noise(i,j);
-    if(d>1.09)continue;
-    const edge=d+.013*(n-.5);
-    const patch=Math.sin(i*.09+j*.04)+Math.sin(j*.14-i*.03)+n;
-    const path=j>23&&j<171&&Math.abs(i-lighthouseStepX(j))<12+n*6;
-    const color=edge>1.04?'#63b6b641':edge>1.01?'#7dc9bc91':edge>.99?'#d5edce':
-      edge>.96?'#b69872':edge>.9?'#e1c691':edge>.86?'#b8b572':path?'#bfaa73':
-      patch>1.4?'#85a44e':patch>0?'#759949':patch>-.8?'#678942':'#5d803e';
-    rect(c,color,i,j,3,3);
-    if(d<.87&&!path&&n>.79){
-      rect(c,'#456d3e',i-1,j+1,4,1);
-      rect(c,'#adc461',i,j-2,1,3);
-      rect(c,'#94b453',i+2,j-1,1,3);
-      if(n>.994)rect(c,'#ffe7a0',i,j-3,2,2);
-    }else if(d>.88&&d<.98&&n>.87)rect(c,n>.96?'#897c61':'#f7daa1',i,j,3,1);
-  }
+  paintLighthouseGround(c,lighthouseShoreRadius,lighthouseStepX);
   for(const [i,j] of [[-164,6],[-88,108],[-54,137],[54,117],[85,94],[22,-135],[-146,-77]]){
     drawNativeBeachProp(c,{coastal:true,kind:'beach_grass',x:i,rootY:j,size:33});
   }
@@ -123,7 +111,7 @@ export function northernBeaconSubject(bounds,viewers){
 
 export function drawBeaconSubject(ctx,game,subject){
   ctx.save();ctx.translate(x,y);ctx.globalAlpha*=subject.opacity;
-  drawNorthernBeacon(ctx,game.trainTest.twilightLighthouse?.lit,game.time);ctx.restore();
+  drawNorthernBeacon(ctx,game.trainTest.twilightLighthouse?.lit,lighthouseBeamTime(game.trainTest.twilightLighthouse,game.time));ctx.restore();
 }
 
 function exitSteps(ctx) {
@@ -167,6 +155,8 @@ function drawHatch(ctx, x, y, up) {
 // Keep the exterior below the gallery on its own depth plane. The same
 // shoreline, dock and Twilight boundary are visible from both elevations.
 const distantBox={left:-850,top:-680,right:850,bottom:680};
+const attachedIslandBox={left:-310,top:-130,right:340,bottom:370};
+const ISLAND_SCALE=.71, TOWER_BASE_Y=110, ISLAND_Y=TOWER_BASE_Y+36*ISLAND_SCALE;
 function drawViewBelow(ctx,game,bounds) {
   const cx=(bounds.left+bounds.right)/2-x, cy=(bounds.top+bounds.bottom)/2-y;
   ctx.save();
@@ -180,39 +170,63 @@ function drawViewBelow(ctx,game,bounds) {
       const u=noise(i,17)*1700-850,v=noise(i,18)*1360-680;
       rect(c,i%5?'#94d7c725':'#123c5f27',u,v,5+i%39,1+i%5);
     }
-    c.save();
-    c.translate(0,104);c.scale(.71,.71);
-    c.save();c.translate(-x,-y);
+    c.save();c.translate(0,104);c.scale(.71,.71);c.translate(-x,-y);
     drawTwilightBoundary(c,{left:x-1500,right:x+1500,top:y-1400,bottom:y+1000},0,game,true);
-    c.restore();
-    paintIsland(c,0);
-    drawNativeBeachProp(c,{coastal:true,kind:'rock',beachCliff:true,x:-136,rootY:122,size:180,artSourceX:9460,artSourceRootY:-7618});
     c.restore();
   });
   for(let i=0;i<90;i++){
-    const u=noise(i,9)*950-475, v=noise(i,12)*350+80;
+    const u=noise(i,9)*950-475,v=noise(i,12)*350+80;
     if(Math.abs(u)<156&&v<240)continue;
     rect(ctx,'#c9fff23b',Math.round(u+4*Math.sin(game.time+i)),Math.round(v),3+i%11,1);
   }
   rect(ctx,'#a1c4d51a',-1500,-900,3000,1800);
   ctx.restore();
+  // One immutable world anchor for tower, bottom stone skirt, and island
+  // footing. Only the distant ocean shifts with eye movement: the island
+  // and tower are parts of one structure and cannot slide apart.
+  ctx.save();ctx.translate(x,y);
+  drawRedwoodDepthObject(ctx,attachedIslandBox,attachedIslandBox,2,c=>{
+    c.save();c.translate(-5*ISLAND_SCALE,ISLAND_Y);c.scale(ISLAND_SCALE,ISLAND_SCALE);
+    paintIsland(c,0);
+    drawNativeBeachProp(c,{coastal:true,kind:'rock',beachCliff:true,x:-136,rootY:122,size:180,artSourceX:9460,artSourceRootY:-7618});
+    c.restore();
+  });ctx.restore();
 }
 
-function galleryRail(c,front) {
-  const start=front?0:Math.PI;
-  for(let i=0;i<=12;i++){
-    const a=start+i*Math.PI/12, u=Math.round(118*Math.cos(a)), v=Math.round(82*Math.sin(a));
-    rect(c,'#283745',u-2,v-22,4,23);
-    rect(c,'#c69255',u-1,v-22,1,20);
-    rect(c,'#ffd08a',u-2,v-24,5,3);
-  }
-  for(const lift of [10,21]){
-    for(const [offset,width,color] of [[1,3,'#303942'],[0,1,lift===21?'#eac285':'#987655']]){
-      c.beginPath();
-      c.ellipse(0,offset-lift,118,82,0,start,start+Math.PI);
-      c.strokeStyle=color;c.lineWidth=width;c.stroke();
+function galleryRailPanel(c,panel,t){
+  const {index,a,b,from,to}=panel;
+  const broken=galleryRailBroken(t,index);
+  // Keep an intact adjacent post, but let an actual broken section expose a
+  // short bent stump at its base. Other rail panels do not disappear.
+  const damage=t.twilightLighthouse?.galleryRailDamage?.[index]||0;
+  if(!broken){
+    for(const lift of [10,21])for(const [offset,width,color] of [[1,3,'#303942'],[0,1,lift===21?'#eac285':'#987655']]){
+      c.beginPath();c.ellipse(0,offset-lift,118,82,0,a,b);c.strokeStyle=color;c.lineWidth=width;c.stroke();
     }
+    if(damage>0){const [u,v]=panel.center;rect(c,'#463842',u-3,v-15,5,2);}
   }
+  for(const [i,[u,v]] of [[index,from],[(index+1)%24,to]]){
+    const adjoining=galleryRailBroken(t,(i+23)%24)&&galleryRailBroken(t,i);
+    const h=adjoining?6:23;rect(c,'#283745',u-2,v-h+1,4,h);
+    rect(c,'#c69255',u-1,v-h+1,1,h-2);rect(c,'#ffd08a',u-2,v-h-1,5,3);
+  }
+}
+function drawGalleryBeam(c,progress,time){
+  if(!progress.lit)return;
+  c.save();c.translate(0,-48);c.rotate(lighthouseBeamAngle(progress,time));
+  const beam=c.createLinearGradient(0,0,420,0);
+  beam.addColorStop(0,'#fffcd5a8');beam.addColorStop(1,'#ffde7e00');
+  poly(c,[[0,-5],[420,-72],[420,72],[0,5]],beam);c.restore();
+}
+export function lighthouseBeamLights(game){return lighthouseGalleryLights(game,TWILIGHT_LIGHTHOUSE);}
+export function lighthouseGallerySubjects(game){
+  const t=game.trainTest;if(!galleryActive(t))return [];
+  const progress=t.twilightLighthouse||{};
+  const subjects=galleryRailPanels.map(panel=>({depth:y+panel.center[1],northernRailPaint:c=>{
+    c.save();c.translate(x,y);galleryRailPanel(c,panel,t);c.restore();
+  }}));
+  subjects.push({depth:y-15,northernRailPaint:c=>{c.save();c.translate(x,y);drawLantern(c,progress.lit,game.time);c.restore();}});
+  return subjects;
 }
 
 function drawLantern(c,lit,time){
@@ -242,60 +256,10 @@ function drawLantern(c,lit,time){
   const glow=c.createRadialGradient(0,0,4,0,0,75);
   glow.addColorStop(0,'#ffed9c99');glow.addColorStop(1,'#ffbd5000');
   rect(c,glow,-75,-75,150,150);
-  c.rotate(time*.35);
-  const beam=c.createLinearGradient(0,0,420,0);
-  beam.addColorStop(0,'#fffcd5a8');beam.addColorStop(1,'#ffde7e00');
-  poly(c,[[0,-5],[420,-72],[420,72],[0,5]],beam);
   c.restore();
 }
 
-function generator(c,powered,time){
-  const box=(x,y,w,h,color)=>rect(c,color,x,y,w,h);
-  const dark='#24232c',brass='#cd904f',shine='#ffda89';
-  // Copper feed elbow and the collars either side of its bend.
-  box(-12,-39,40,10,dark);box(18,-54,10,22,dark);
-  box(-12,-38,39,7,'#9e583c');box(19,-52,8,20,'#9e583c');
-  box(-12,-37,35,2,brass);box(20,-52,2,16,brass);
-  for(const x of [2,12]){box(x,-40,5,12,dark);box(x+1,-39,3,10,brass);}
-  box(16,-54,14,5,dark);box(17,-53,12,2,shine);
-  box(-70,4,74,10,'#443936');box(-72,-37,73,47,dark);
-  for(const x of [-68,-13]){
-    box(x,8,10,4,'#272631');box(x,8,9,1,'#756759');
-  }
-  box(-69,-39,68,42,'#40515a');box(-68,-40,66,3,'#87958a');
-  box(-69,3,67,3,'#806044');
-  for(const x of [-66,-6]){box(x,-37,3,39,'#617677');box(x,4,2,2,shine);}
-  // Finned motor, belt and flywheel share the switch's existing footprint.
-  box(-61,-34,24,27,dark);
-  for(let y=-32;y<-8;y+=5){
-    box(-60,y,22,3,'#4c676d');box(-59,y,18,1,'#89988b');
-  }
-  // The belt runs along the outer tangents of the two unequal wheels.
-  for(let i=0;i<21;i++){
-    const rise=Math.round(i*.44);
-    const offset=powered?0:Math.round(4*Math.sin(i*Math.PI/20));
-    box(-55+i,-26-rise+offset,2,3,dark);
-    box(-55+i,-14+rise+offset,2,3,dark);
-    box(-55+i,-26-rise+offset,2,1,'#a27c56');
-  }
-  const phase=powered?Math.floor(time*10)*Math.PI/16:0;
-  for(const [x,r] of [[-52,6],[-29,15]]){
-    ellipse(c,dark,x,-18,r+2,r+1);
-    ellipse(c,'#935336',x,-19,r,r);
-    ellipse(c,'#e6b462',x,-20,r,r-1);
-    ellipse(c,'#28313a',x,-19,r-3,r-3);
-    if(r>6)for(let i=0;i<6;i++){
-      const a=phase+i*Math.PI/3;
-      for(let d=2;d<13;d++)box(x+Math.round(Math.cos(a)*d)-1,-20+Math.round(Math.sin(a)*d),3,2,brass);
-    }
-    ellipse(c,brass,x,-19,4,4);box(x-2,-21,4,3,shine);
-  }
-  for(const x of [-61,-56,-51,-46]){
-    box(x,-7,3,7,dark);box(x,-7,2,1,'#869488');
-  }
-  box(-16,-36,9,10,dark);box(-14,-34,5,6,powered?'#8ef2b4':'#dc6540');
-  box(-13,-33,3,2,powered?'#dcffc5':shine);
-}
+const generator=drawLighthouseGenerator;
 
 function keeperBed(c){
   const box=(x,y,w,h,color)=>rect(c,color,x,y,w,h);
@@ -326,10 +290,17 @@ export function drawTwilightLighthouseInterior(ctx, game, bounds) {
   else rect(ctx, '#22232e', bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
   ctx.translate(x, y);
   if(gallery){
+    ellipse(ctx,'#3e4c4b',0,TOWER_BASE_Y+3,84,42);
+    ellipse(ctx,'#8a8272',0,TOWER_BASE_Y,80,39);
     for(let i=0;i<9;i++){
-      const r=72+i*3;
-      ellipse(ctx,i===2||i===3?'#a34e42':'#c7b797',0,110-i*9,r,Math.round(r*.49));
-      ellipse(ctx,'#816b68',0,108-i*9,r,Math.round(r*.49));
+      const r=72+i*3,cy=TOWER_BASE_Y-i*9,ry=Math.round(r*.49),red=i===2||i===3;
+      ellipse(ctx,red?'#8b4a43':'#b49e86',0,cy,r,ry);
+      ellipse(ctx,red?'#a35b4d':'#ccb89b',0,cy-2,r-1,ry-2);
+      // Salt-weathered curved courses and seams trail the same rounded profile.
+      for(let k=1;k<13;k++){
+        const a=k*Math.PI/13,px=Math.round(r*Math.cos(a)),py=cy+Math.round(ry*Math.sin(a));
+        rect(ctx,red?'#70484b':'#8e7d72',px,py-2,1,3);
+      }
     }
     ellipse(ctx,'#262f3b',0,7,126,89);
     ellipse(ctx,'#b97a50',0,2,125,89);
@@ -367,10 +338,8 @@ export function drawTwilightLighthouseInterior(ctx, game, bounds) {
     rect(ctx, '#5e4d43', 66, 23, 5, 2);
     rect(ctx, '#ae9668', 75, 15, 3, 7);
   } else {
-    galleryRail(ctx,false);
     drawHatch(ctx,-58,33,false);
-    drawLantern(ctx,progress.lit,game.time);
-    galleryRail(ctx,true);
+    drawGalleryBeam(ctx,progress,game.time||0);
   }
   ctx.restore();
 }

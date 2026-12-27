@@ -7,8 +7,8 @@
   font-family:Georgia,'Times New Roman',serif;
 }
 #settings-dialog[open]{display:block}
-#settings-dialog::before{content:'';position:absolute;inset:0;background:inherit;filter:brightness(.8) saturate(.85);pointer-events:none}
-#settings-dialog::backdrop{background:#06130dc4;backdrop-filter:blur(3px)}
+#settings-dialog::before{display:none}
+#settings-dialog::backdrop{background:#061b12a0;backdrop-filter:blur(2px)}
 #desktop-icon-open:not([hidden]){margin:1cqw 0 2cqw;align-self:flex-start}
 #desktop-icon-picker{
   width:min(700px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);
@@ -154,7 +154,7 @@
 #settings-dialog .settings-heading #pause-dev{margin-left:auto;padding:1cqw;min-height:0;font:bold 3.7cqw Georgia;color:#ffdf9c;background:#352417!important;border:1px solid #a87a43!important}
 #settings-dialog .settings-tabs{gap:.7cqw}
 #settings-dialog .settings-tabs button{flex:1.25;font-size:3.12cqw;padding:0}
-#settings-dialog .settings-tabs :is(#camp-tab-camp,#camp-tab-audio){flex:.86}
+#settings-dialog .settings-tabs #camp-tab-camp{flex:.88}
 #settings-dialog .settings-panels{bottom:17%;padding:1cqw;scroll-padding:2cqw}
 #settings-dialog #camp-help{display:block!important;z-index:2;position:absolute;left:11%;right:11%;bottom:12.4%;margin:0;text-align:center;font:3.1cqw/1.1 Georgia;color:#ffe0a9}
 #settings-dialog .camp-session-actions{display:grid;gap:1.6cqw;padding-top:1cqw}
@@ -180,5 +180,12 @@
 #settings-dialog #settings-audio .audio-mixer-grid{margin:0}
 #settings-dialog #settings-audio .audio-mixer-grid .field-label{margin:.7cqw 0}
 
-#settings-dialog #camp-tab-gameplay{flex:1.4}
-#settings-dialog .settings-tabs button{font-size:clamp(8px,2.75cqw,16px)}
+#settings-dialog #camp-tab-graphics{flex:1.48}
+#settings-dialog .settings-tabs button{font-size:clamp(9px,3.15cqw,17px);line-height:1.05;text-align:center;white-space:normal}
+
+/* Merged tabs retain independent section headings and one scroll surface. */
+#settings-dialog .camp-section-heading{border-top:1px solid #977344;margin:3cqw 0 1.6cqw;padding:2cqw 1cqw .8cqw;color:#fff1d2;font:bold clamp(11px,4.2cqw,22px)/1.1 Georgia,serif}
+#settings-dialog .settings-panels{scrollbar-gutter:stable}
+body.touch-input-enabled #settings-dialog #camp-tab-graphics{flex:1.45;font-size:13px;line-height:1.15}
+body.touch-input-enabled #settings-dialog .camp-section-heading{font:700 15px/1.25 system-ui;margin-top:14px;padding-top:10px}
+body.touch-input-enabled #settings-dialog #camp-help{display:none!important}

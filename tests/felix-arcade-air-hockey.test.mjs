@@ -14,7 +14,7 @@ test('bounded swept circle catches a high-speed collision and moving target',()=
 });
 test('two mallets controlled independently and stay on their halves',()=>{
  const e=ready();e.setTarget(0,640,0);e.setTarget(1,0,360);frame(e,120);const [a,b]=e.getState().mallets;
- assert.ok(a.x<=C.width/2-C.malletRadius-3+.01&&b.x>=C.width/2+C.malletRadius+3-.01);
+ assert.ok(Math.abs(a.x-C.width/2)<.01&&Math.abs(b.x-C.width/2)<.01);
  assert.ok(a.y<=C.malletRadius+4&&b.y>=C.height-C.malletRadius-4);
  const old=b.x;e.releaseTarget(1);e.setVector(1,1,0);e.releaseTarget(0);frame(e,5);assert.ok(e.getState().mallets[1].x>old);
 });
@@ -97,7 +97,7 @@ test('skater appearance is cosmetic only and persisted across restart/save; lega
 });
 test('fresh easy CPU, exact ten-percent speed reductions and active classic save preference',()=>{
  const a=make({seed:17});assert.equal(a.getState().difficulty,'rookie');assert.equal(HOCKEY_DIFFICULTIES[0].name,'EASY');
- assert.equal(HOCKEY_DIFFICULTIES[0].speed,240*.9);assert.equal(HOCKEY_DIFFICULTIES[1].speed,315*.9);assert.equal(HOCKEY_DIFFICULTIES[2].speed,416.25*.9);
+ assert.equal(HOCKEY_DIFFICULTIES[0].speed,C.maxMalletSpeed*.9*.9);assert.equal(HOCKEY_DIFFICULTIES[1].speed,315*.9);assert.equal(HOCKEY_DIFFICULTIES[2].speed,416.25*.9);
  assert.equal(HOCKEY_DIFFICULTIES[0].serve,165*.9);assert.equal(HOCKEY_DIFFICULTIES[1].serve,195*.9);
  a.start('solo','classic');frame(a,64);const d=a.exportSave();d.version=2;d.state.puck.vx=400;d.state.puck.vy=-200;d.state.fastestShot=710;
  const b=make();assert(b.importSave(d));assert.equal(b.getState().difficulty,'classic');assert.equal(b.getState().puck.vx,360);assert.equal(b.getState().puck.vy,-180);assert.equal(b.getState().fastestShot,639);
@@ -119,4 +119,24 @@ test('original legal Classic seed-17 100-second pilot no longer stalls lower-rig
  const h=make({seed:17});h.start('solo','classic');
  for(let i=0;i<6000&&h.getState().mode==='playing';i++){const s=h.getState(),p=s.puck;const target=p.x<300?{x:p.x+Math.min(50,Math.max(-20,p.vx*.09)),y:p.y}:{x:110,y:180+(p.y-180)*.64};h.setTarget(0,target.x,target.y);h.tick(1/60);}
  const s=h.getState();assert(s.bankShots[1]<200);assert(s.bestRally>10);assert(s.mode==='won'||Math.hypot(s.puck.vx,s.puck.vy)>30);
+});
+
+test('controller vector alone moves ten percent slower; each mallet can half-overlap center line without intersecting other mallet',()=>{
+ const key=ready(),pad=ready(),touch=ready();
+ const x=key.getState().mallets[0].x;key.setVector(0,1,0);pad.setVector(0,1,0,true);touch.setTarget(0,C.width/2,180);frame(key);frame(pad);frame(touch);
+ assert(Math.abs((pad.getState().mallets[0].x-x)/(key.getState().mallets[0].x-x)-.9)<1e-8);
+ assert(touch.getState().mallets[0].x>key.getState().mallets[0].x);
+ const e=ready();e.setTarget(0,320,70);e.setTarget(1,320,290);frame(e,180);
+ let [a,b]=e.getState().mallets;assert.equal(a.x,320);assert.equal(b.x,320);
+ const saved=e.exportSave();const restored=make();assert(restored.importSave(saved));assert.equal(restored.getState().mallets[0].x,320);
+ e.setTarget(0,320,180);e.setTarget(1,320,180);frame(e,100);[a,b]=e.getState().mallets;
+ assert(a.x<=320&&b.x>=320&&Math.hypot(a.x-b.x,a.y-b.y)>=2*C.malletRadius-.001);
+});
+test('Easy CPU moves at ninety percent of controller speed and overcommits away from center defense',()=>{
+ const easy=ready('solo',71),classic=ready('solo',71);easy.start('solo','rookie');classic.start('solo','classic');frame(easy,64);frame(classic,64);
+ for(const e of [easy,classic]){const s=e.getState();s.serve=0;Object.assign(s.puck,{x:180,y:52,vx:0,vy:0});frame(e,65);}
+ const em=easy.getState().mallets[1],cm=classic.getState().mallets[1];
+ assert(em.x<cm.x-80);assert(em.y<cm.y-55);
+ for(const e of [easy,classic]){const s=e.getState();Object.assign(s.puck,{x:280,y:207,vx:620,vy:0});frame(e,60);}
+ assert(easy.getState().scores[0]>=classic.getState().scores[0]);assert(easy.getState().scores[0]===1);
 });

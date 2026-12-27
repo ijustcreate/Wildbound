@@ -1,4 +1,5 @@
 import {paintForestAsset} from './forest-props.mjs';
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import {houseRoofGeometry} from './house-roof.mjs';
 import {drawPixelChatText, pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {pixelLine, pixelPolygon} from './pixel-shapes.mjs';
@@ -112,11 +113,9 @@ function rasterLayer(c,s,key,box,painter) {
   if (!layers) stationLayers.set(s,layers=new Map());
   const signature=[s.x,s.y,s.w,s.h,s.doorSide,s.visualId,s.name,box.x,box.y,box.w,box.h].join('|');
   let saved=layers.get(key);
-  if (!saved || saved.signature!==signature) {
-    const canvas=document.createElement('canvas');
-    canvas.width=box.w;
-    canvas.height=box.h;
-    const pen=canvas.getContext('2d');
+  if (!saved || saved.signature!==signature || !railwayRasterReady(saved.canvas)) {
+    const {canvas,context:pen}=railwayRaster(box.w,box.h,'station-layer');
+    if(!railwayRasterReady(canvas)){painter(c);return;}
     pen.imageSmoothingEnabled=false;
     pen.translate(-box.x,-box.y);
     painter(pen);
@@ -822,13 +821,9 @@ export function drawStationPlatform(c,s,samples,bounds=null) {
         tiles.push({start,end,x,y,w,h});
         continue;
       }
-      const canvas=document.createElement('canvas');
-      canvas.width=w;
-      canvas.height=h;
-      const pen=canvas.getContext('2d');
-      pen.translate(-x,-y);
-      paintDeck(pen,samples,t,start,end);
-      tiles.push({canvas,x,y,w,h});
+      const {canvas,context:pen}=railwayRaster(w,h,'station-platform');
+      if(railwayRasterReady(canvas)){pen.translate(-x,-y);paintDeck(pen,samples,t,start,end);}
+      tiles.push({canvas,x,y,w,h,start,end});
     }
     saved={theme:t.id,tiles};
     platformArtCache.set(samples,saved);
@@ -837,7 +832,11 @@ export function drawStationPlatform(c,s,samples,bounds=null) {
   c.imageSmoothingEnabled=false;
   for(const tile of saved.tiles){
     if(bounds&&(tile.x>bounds.right||tile.y>bounds.bottom||tile.x+tile.w<bounds.left||tile.y+tile.h<bounds.top)) continue;
-    if(tile.canvas) c.drawImage(tile.canvas,tile.x,tile.y);
+    if(tile.canvas&&!railwayRasterReady(tile.canvas)){
+      const {canvas,context:pen}=railwayRaster(tile.w,tile.h,'station-platform');
+      if(railwayRasterReady(canvas)){pen.translate(-tile.x,-tile.y);paintDeck(pen,samples,t,tile.start,tile.end);tile.canvas=canvas;}
+    }
+    if(railwayRasterReady(tile.canvas)) c.drawImage(tile.canvas,tile.x,tile.y);
     else paintDeck(c,samples,t,tile.start,tile.end);
   }
   c.restore();

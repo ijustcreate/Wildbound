@@ -1,7 +1,7 @@
 import {aquariumPoint,MAIN_WILDS_ROUTE,NORTH_RAIL_GATE,NORTH_RAIL_ROUTE,SQUID_HOME} from './northern-rail-layout.mjs';
 import {trainLocal,trainWorld} from './train-track.mjs';
 import {cancelConductorDestination,CONDUCTOR_THROTTLE} from './train-autostop.mjs';
-import {canSquidReach,tickPearlwaterSquid} from './northern-squid.mjs';
+import {canSquidReach,canCallSquid,tickPearlwaterSquid} from './northern-squid.mjs';
 import {squidWaterBlocked} from './northern-squid-water.mjs';
 import {tickReefSchools} from './northern-reef-life.mjs';
 import {markRailwayRide,onCurrentRailService} from './railway-dual-service.mjs';
@@ -84,13 +84,15 @@ export function aquariumInteraction(g,p,cars,interiorBlocked){
  const t=g.trainTest,car=cars[p.trainRide?.car];
  if(aquariumHatch(t,p,car))return enterAquariumWater(g,p,car);
  const squid=squidFrom(g);
- if(!p.northernAquarium||!aquariumSwimmer(p)||!squid||!canSquidReach(t,squid,p))return false;
+ if(!p.northernAquarium||!aquariumSwimmer(p)||!squid)return false;
  if(togetherParty(g)){setNotice(t,'The squid can carry only one swimmer at a time. Shared screen only prevents splitting the party.');return true;}
  if(squid.anger?.id===p.id||squid.victim){setNotice(t,'The squid recoils. Give it space.');return true;}
  if(squid.lift){
   if(squid.lift.id!==p.id)setNotice(t,'The squid is helping another swimmer.');
   return true;
  }
+ if(!canSquidReach(t,squid,p)){if(!canCallSquid(squid,p))return false;squid.call={id:p.id,until:t.time+12};setNotice(t,'The squid notices your call. Stay nearby.');return true;}
+ delete squid.call;
  const landing=!t.derailed&&rescueLanding(g,p,cars,interiorBlocked);
  if(!landing){setNotice(t,'Swim closer to the passenger coaches.');return true;}
  squid.lift={...landing,id:p.id,elapsed:0,fromX:p.x,fromY:p.y};
@@ -104,7 +106,8 @@ export function northernRailPrompt(g,p,cars){
  if(!p.northernAquarium||!aquariumSwimmer(p))return '';
  const squid=squidFrom(g);
  if(squid?.anger?.id===p.id)return 'Giant squid · keep clear';
- if(!squid||!canSquidReach(t,squid,p))return '';
+ if(!squid)return '';
+ if(!canSquidReach(t,squid,p))return canCallSquid(squid,p)?'Call the squid for help':'';
  if(squid.lift)return squid.lift.id===p.id?'The squid is lifting you':'The squid is helping another swimmer';
  if(squid.victim)return 'Giant squid · keep clear';
  return 'Let the squid lift you back aboard';

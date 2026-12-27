@@ -11,7 +11,7 @@ export function drawSwimmer(c,a,time,draw){
  c.restore();
 }
 export function drawBreath(c,a){
- if(!(a.breathVisible>0))return;c.save();c.globalAlpha*=a.breathVisible;c.fillStyle='#102b35';c.fillRect(a.x-17,a.y+10,34,6);c.fillStyle=a.breath<5?'#fa8976':'#a3efff';c.fillRect(a.x-16,a.y+11,32*Math.max(0,Math.min(1,a.breath/BREATH_SECONDS)),4);c.font='5px monospace';c.textAlign='center';c.fillStyle='#e0ffff';c.fillText('AIR',a.x,a.y+23);c.restore();
+ if(!(a.breathVisible>0))return;const y=a.y-(a.northernAquarium?48:28)-(a.northernSquidLift?.height||0);c.save();c.globalAlpha*=a.breathVisible;c.fillStyle='#102b35';c.fillRect(a.x-17,y,34,6);c.fillStyle=a.breath<5?'#fa8976':'#a3efff';c.fillRect(a.x-16,y+1,32*Math.max(0,Math.min(1,a.breath/BREATH_SECONDS)),4);c.font='5px monospace';c.textAlign='center';c.fillStyle='#e0ffff';c.fillText('AIR',a.x,y-2);c.restore();
 }
 export function drawSwimBubbles(c,effect){
  const age=Math.max(0,effect.duration-effect.life),depth=effect.swimDepth||0;

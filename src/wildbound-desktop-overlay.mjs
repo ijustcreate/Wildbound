@@ -2,15 +2,10 @@ import { pointInsideNothingShape } from './wildbound-desktop-traversal.mjs';
 import {desktopPlatformAt,desktopRectContains,desktopWindowPlatforms} from './wildbound-desktop-platforms.mjs';
 import {drawDesktopGhost,drawDesktopGhostLoot} from './wildbound-desktop-ghost-art.mjs';
 import {drawDesktopBreach} from './wildbound-desktop-rifts.mjs';
+import {beginDesktopBodyFrame,desktopPlayerPacket,desktopGhostPacket,paintDesktopBodies} from './wildbound-desktop-body-visibility.mjs';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
-const actorLayer = document.createElement('canvas');
-actorLayer.width = actorLayer.height = 120;
-const actorContext = actorLayer.getContext('2d');
-const outlineLayer = document.createElement('canvas');
-outlineLayer.width = outlineLayer.height = 120;
-const outlineContext = outlineLayer.getContext('2d');
 const overlay = globalThis.nothingOverlay;
 
 let grips = [], protectedRects = [], pointer = null, hovered = null, drag = null;
@@ -86,21 +81,7 @@ function place(point, content, holes, platforms, frame) {
   return above&&above.id!==point.platformId&&(point.lift||point.height||0)<above.heightZ?'below':'desktop';
 }
 
-function drawOutline(context,x,y) {
-  const {width,height}=outlineLayer;
-  outlineContext.clearRect(0,0,width,height);
-  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) outlineContext.drawImage(actorLayer, dx, dy);
-  outlineContext.globalCompositeOperation = 'source-in';
-  outlineContext.fillStyle = '#adbdc9';
-  outlineContext.fillRect(0,0,width,height);
-  outlineContext.globalCompositeOperation = 'destination-out';
-  outlineContext.drawImage(actorLayer, 0, 0);
-  outlineContext.globalCompositeOperation = 'source-over';
-  context.drawImage(outlineLayer,x,y);
-}
-
-function drawDesktopActor(actor, image, x, y, layer) {
-  if (layer === 'below' && actor.occluded) return;
+function drawDesktopActorGroundFx(actor, x, y, layer) {
   const age = Math.max(0, actor.landingAge || 0);
   const lift=Math.round(Math.max(0,actor.lift||0));
   if (age < .42 && layer !== 'below') {
@@ -116,28 +97,6 @@ function drawDesktopActor(actor, image, x, y, layer) {
     ctx.save();ctx.globalAlpha=Math.max(.1,.38-lift*.003);ctx.fillStyle='#19222c';
     ctx.fillRect(x-6,y,12,3);ctx.fillRect(x-3,y-1,6,5);ctx.restore();
   }
-  y-=lift;
-  const width=image?.width||120,height=image?.height||120;
-  if(actorLayer.width!==width||actorLayer.height!==height){
-    actorLayer.width=outlineLayer.width=width;
-    actorLayer.height=outlineLayer.height=height;
-  }
-  actorContext.clearRect(0,0,width,height);
-  if (image) actorContext.drawImage(image, 0, 0);
-  const left=-(actor.anchorX??60),top=-(actor.anchorY??80);
-  ctx.save();
-  ctx.translate(x,y);
-  const scale=actor.sizeFactor??1;
-  ctx.scale(scale,scale);
-  if (layer === 'below') {
-    ctx.globalAlpha = .4;
-    drawOutline(ctx,left,top);
-  } else {
-    ctx.globalAlpha = layer === 'opening' ? .79 : .96;
-    if (layer === 'opening') ctx.filter = 'blur(.65px)';
-    ctx.drawImage(actorLayer,left,top);
-  }
-  ctx.restore();
 }
 
 function drawDesktopShot(shot,x,y,layer){
@@ -226,21 +185,24 @@ overlay.onPaint(async ({bounds,actors,items,shots=[],impacts=[],ghosts=[],ghostL
   for(const [index,item] of items.entries())drawDesktopItem(item,itemImages[index],px(item),py(item),pointLayer(item));
   for(const loot of ghostLoot)drawDesktopGhostLoot(ctx,loot,px(loot),py(loot),pointLayer(loot));
   for(const shot of shots)drawDesktopShot(shot,px(shot),py(shot),pointLayer(shot));
-  for(const ghost of ghosts)drawDesktopGhost(ctx,ghost,px(ghost),py(ghost),pointLayer(ghost));
+  beginDesktopBodyFrame();
+  const scene={bounds,content,frame:gameFrame,holes,platforms},packets=ghosts.map(ghost=>desktopGhostPacket(ghost,px(ghost),py(ghost),scene,drawDesktopGhost));
   grips = [];
   for (const [index, actor] of actors.entries()) {
     if (actor.dragging) continue;
     const x = px(actor), y = py(actor), layer = pointLayer(actor);
-    drawDesktopActor(actor,actorImages[index],x,y,layer);
+    drawDesktopActorGroundFx(actor,x,y,layer);
+    packets.push(desktopPlayerPacket(actor,actorImages[index],x,y,scene));
     if (actor.controller && actorImages[index] && !(layer === 'below' && actor.occluded)) {
       const size = actor.gripSize || 48;
       grips.push({playerId:actor.playerId,x,y:y-Math.round(Math.max(0,actor.lift||0)),width:size*.36,height:size});
     }
   }
+  paintDesktopBodies(ctx,packets);
   for(const impact of impacts)drawDesktopImpact(impact,px(impact),py(impact),pointLayer(impact));
   for(const breach of breaches)drawDesktopBreach(ctx,breach,px(breach),py(breach),performance.now()/1000);
   for (const [index, actor] of actors.entries()) {
-    if (actor.dragging) drawDesktopActor(actor,actorImages[index],px(actor),py(actor),'desktop');
+    if(actor.dragging){const image=actorImages[index],scale=actor.sizeFactor??1;if(image)ctx.drawImage(image,Math.round(px(actor)-(actor.anchorX??60)*scale),Math.round(py(actor)-(actor.anchorY??80)*scale),Math.round(image.width*scale),Math.round(image.height*scale));}
   }
   protectedRects = gameUI.map(rect => ({ ...rect, x: rect.x + content.x - bounds.x, y: rect.y + content.y - bounds.y }));
   for (const rect of protectedRects) ctx.clearRect(rect.x, rect.y, rect.width, rect.height);

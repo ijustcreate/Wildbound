@@ -60,3 +60,15 @@ test('coastal net targets use directional reach and save-friendly respawn timest
  assert.ok(wildCoastalReleaseSpot(g,p,'crab'));
  assert.equal(wildCoastalReleaseSpot(g,{x:17048,y:3650},'fish'),null);
 });
+
+test('Lighthouse island has three stable bottle crabs bounded to real island shore',()=>{
+ const g=game({id:'island-explorer',x:9530,y:-7610,hp:100}),d=g.trainTest.design;
+ simulate(g,1);const island=wildCoastalAnimals(g).filter(a=>a.lighthouseCrab);assert.equal(island.length,3);assert.equal(new Set(island.map(a=>a.id)).size,3);
+ for(const a of island)assert.ok(wildCoastalHabitat(d,'crab',a.x,a.y));
+ assert.equal(wildCoastalHabitat(d,'crab',9530,-7740),false);assert.equal(wildCoastalHabitat(d,'crab',9870,-7740),false);assert.equal(wildCoastalHabitat(d,'fish',9530,-7610),false);
+ simulate(g,20);assert.ok(wildCoastalAnimals(g).filter(a=>a.lighthouseCrab).every(a=>wildCoastalHabitat(d,'crab',a.x,a.y)));
+ removeWildCoastalCritter(g,island[0]);assert.equal(wildCoastalAnimals(g).filter(a=>a.lighthouseCrab).length,2);
+ const fresh=game(g.players[0]);fresh.trainTest.time=g.trainTest.time;fresh.trainTest.wildCoastalCaught=JSON.parse(JSON.stringify(g.trainTest.wildCoastalCaught));simulate(fresh,1);assert.equal(wildCoastalAnimals(fresh).filter(a=>a.lighthouseCrab).length,2);
+ fresh.trainTest.time+=361;simulate(fresh,1);assert.equal(wildCoastalAnimals(fresh).filter(a=>a.lighthouseCrab).length,3);
+ fresh.players[0].x=8200;fresh.players[0].y=5000;simulate(fresh,1);assert.ok(!wildCoastalAnimals(fresh).some(a=>a.lighthouseCrab));
+});

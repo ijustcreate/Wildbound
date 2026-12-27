@@ -3,6 +3,7 @@
 import {wildHomesteadSource} from './wild-homestead-layout.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
 import {HOLLOWDEEP_BOUNDS} from './hollowdeep-gallery.mjs';
+import {hollowdeepWorkerAvailable} from './hollowdeep-floor-stream.mjs';
 const JOB_TIMEOUT=15000;
 const COLD_WORKER_TIMEOUT=30000;
 export const RAILWAY_READY_BUDGET=128*1024*1024;
@@ -312,7 +313,7 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
    }
   }
   if(t.design.wildLands){
-   floor(far?2048:512,far,area,105,190);
+   if(!cavern||far||typeof OffscreenCanvas!=='undefined'&&!hollowdeepWorkerAvailable(t))floor(far?2048:512,far,area,105,190);
    if(s.prepareNearPoses){
     const nearArea={left:Math.max(0,cx-3600+Math.min(0,lookX)),right:Math.min(t.design.width,cx+3600+Math.max(0,lookX)),top:Math.max(top,cy-2400+Math.min(0,lookY)),bottom:Math.min(t.design.height,cy+2400+Math.max(0,lookY))};
     s.nearForecast=nearArea;floor(512,false,nearArea,115);

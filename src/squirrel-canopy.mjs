@@ -5,6 +5,8 @@ import {sketchGround,sketchBiome,sketchSurface} from './wild-lands-geography.mjs
 import {frostmereFrozenLakeDepthAt} from './frostmere-lake-layout.mjs';
 import {WILDS_OVERLOOK,inOverlookNorthApron} from './overlook-maze-layout.mjs';
 import {tickSquirrelForage,cancelSquirrelForage,squirrelForageCheckpoint} from './squirrel-foraging.mjs';
+import {foxThreatForSquirrel} from './fox-squirrel-chase.mjs';
+import {coastalRockPerch} from './beach-rock-perch.mjs';
 
 // Native tree surface, independent of screen visibility. Keep the existing
 // actor definition, charm, health and animations; only wild navigation changes.
@@ -126,7 +128,9 @@ export function nearbySquirrelRocks(g,x,y,radius=135){
 // and faceted realm rock (64px top face around rows 24-30). Resource shrink
 // is included, so a depleted/chipped perch is not retained in midair.
 export function squirrelRockAnchor(g,p){
- if(!goodRock(p))return null;const b=rockBase(p),max=p.maxChunks??Math.max(2,Math.round(p.size/16)),remain=clamp(((p.chunks??max)-(p.harvest||0)/36)/max,.2,1);
+ if(!goodRock(p))return null;
+ if(p.coastal&&p.kind==='rock'){const contact=coastalRockPerch(p);if(!contact)return null;const y=contact.y+2,lift=contact.lift+2,root={x:p.x,y},a={x:contact.x,y,lift,stem:{x:contact.x,y,lift},elbow:null,root,tree:rockKey(p),kind:'rock',side:1,branch:0};anchorTrees.set(a,p);return a;}
+ const b=rockBase(p),max=p.maxChunks??Math.max(2,Math.round(p.size/16)),remain=clamp(((p.chunks??max)-(p.harvest||0)/36)/max,.2,1);
  const faceted=p.kind!=='rock'||p.nativeSource==='forest'||p._biome==='forest'||g.generatedEnvironment==='forest'||g.environment==='forest';
  const lift=remain*p.size*(faceted?.48:24/64);
  if(lift<14||lift>72)return null;
@@ -186,7 +190,7 @@ function validAnchor(g,anchor){
  return Math.hypot(legacy.x-anchor.x,legacy.lift-anchor.lift)<8?p:null;
 }
 function nearestTarget(a,targets,radius=THREAT_ENTER){let best=null,d=radius**2;for(const p of targets||[]){if(!validPlayer(p))continue;const n=sq(a,p);if(n<d){best=p;d=n;}}return best;}
-function chooseAnchor(g,a,threat){
+function chooseAnchor(g,a,threat,treeOnly=false){
  let best=null;const s=stateFor(a);
  for(const p of nearbySquirrelTrees(g,a.x,a.y,SQUIRREL_TREE_LIMITS.approachRadius).sort((p,q)=>sq(treeBase(p),a)-sq(treeBase(q),a)).slice(0,8)){
   const ground=approachPoint(g,p,a);if(!ground)continue;
@@ -196,7 +200,7 @@ function chooseAnchor(g,a,threat){
   const cost=d+preference+(s.lastTree===anchor.tree?55:0);
   if(!best||cost<best.cost)best={anchor,ground,cost,treeHarvest:Number(p.harvest)||0};
  }
- const rock=chooseRock(g,a,threat);return rock&&(!best||rock.cost<best.cost)?rock:best;
+ const rock=treeOnly?null:chooseRock(g,a,threat);return rock&&(!best||rock.cost<best.cost)?rock:best;
 }
 function setPhase(s,phase,time){s.phase=phase;s.elapsed=0;s.duration=Math.max(.10,time);}
 function beginClimb(a,s){s.from={x:a.x,y:a.y,lift:a.groundHeight||0};s.safeFor=0;setPhase(s,'climb',s.anchor.kind==='rock'?Math.max(.42,Math.abs(s.anchor.lift-s.from.lift)/75):Math.max(.30,Math.abs(s.anchor.stem.lift-s.from.lift)/92));if(s.anchor.kind==='rock'){pose(a,'leap',true);a.poseTime=0;}}
@@ -272,7 +276,8 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
   if(a.hp<=0&&a.squirrelHomeKey){const records=populationRecords(g);if(records&&records[a.squirrelHomeKey]?.defeatedAt==null)records[a.squirrelHomeKey]={home:{x:a.homeX,y:a.homeY},defeatedAt:g.trainTest?.time??g.time??0};}
   clearSquirrelCanopy(g,a);return false;
  }
- const s=stateFor(a),threat=nearestTarget(a,targets),alert=nearestTarget(a,targets,THREAT_EXIT);
+ const s=stateFor(a),fox=foxThreatForSquirrel(g,a),threat=nearestTarget(a,targets)||fox,alert=nearestTarget(a,targets,THREAT_EXIT)||fox;
+ if(fox&&s.phase==='ground'){s.wait=0;cancelSquirrelForage(a);}
  // Ordinary wildlife owns all ground timers until a real threat can
  // start a refuge episode; don't decrement them again in that update.
  if(s.phase==='ground'){
@@ -312,8 +317,8 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
  if(s.phase==='ground'){
 
   s.serial++;s.hops=0;s.safeFor=0;s.rockCasual=false;
-  const choice=chooseAnchor(g,a,threat);
-  if(!choice){s.retry=2.5;return false;}
+  const choice=chooseAnchor(g,a,threat,!!fox);
+  if(!choice){if(fox){a.squirrelTree={phase:'escape',elapsed:0,duration:1.45,escapeAngle:Math.atan2(a.y-fox.y,a.x-fox.x),serial:s.serial};pose(a,'scamper',true);return true;}s.retry=2.5;return false;}
   Object.assign(s,choice);setPhase(s,'approach',5);s.stuck=0;return true;
  }
  if(s.phase==='escape'){
@@ -341,6 +346,8 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
    if(damaged){beginDrop(g,a,s,true,threat||alert||treeBase(refuge));pose(a,'leap',true);a.poseTime=0;}
    else if(!refuge||s.phase==='hop'&&!validAnchor(g,s.next)){
     if(a.groundHeight>0)beginDrop(g,a,s,true,threat||alert);else{setPhase(s,'ground',.1);s.retry=2;return false;}
+   }else if(s.phase==='perch'&&s.anchor.kind==='rock'&&refuge.coastal){
+    const updated=squirrelRockAnchor(g,refuge);if(updated){s.anchor=updated;plant(a,updated.x,updated.y,updated.lift);}
    }else if(s.phase==='perch'&&s.anchor.kind!=='rock'&&!s.anchor.elbow){
     const updated=squirrelTreeAnchors(refuge).find(q=>q.branch===s.anchor.branch);
     if(updated){s.from={x:a.x,y:a.y,lift:a.groundHeight};s.anchor=updated;setPhase(s,'branch',.48);}
