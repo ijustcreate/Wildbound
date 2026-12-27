@@ -1,3 +1,4 @@
+import {createLiveDiagnosticReporter} from './src/live-diagnostic-reporter.mjs';
 import {eventTestPopup} from './src/event-test-board.mjs';
 import {multiplayerViewMode,setMultiplayerViewMode} from './src/multiplayer-view-setting.mjs';
 import {reservesResurrectionButton} from './src/resurrection.mjs';
@@ -2941,9 +2942,10 @@ let last = performance.now(),
 let saveAge = 0;
 let diagnosticAge=0;
 let studioSuspended = false;
-const diagnosticErrors=[];
-window.addEventListener('error',e=>{diagnosticErrors.push(String(e.message).slice(0,500));if(diagnosticErrors.length>8)diagnosticErrors.shift();});
-window.addEventListener('unhandledrejection',e=>{diagnosticErrors.push(String(e.reason?.message||e.reason).slice(0,500));if(diagnosticErrors.length>8)diagnosticErrors.shift();});
+const liveDiagnosticReporter=createLiveDiagnosticReporter(data=>window.desktop?.reportDiagnostics?.(data));
+const diagnosticErrors=liveDiagnosticReporter.errors;
+window.addEventListener('error',e=>liveDiagnosticReporter.error(e.message));
+window.addEventListener('unhandledrejection',e=>liveDiagnosticReporter.error(e.reason?.message||e.reason));
 const menuHeldInputs = new Map();
 let warming = null, wildsWarmed = false;
 function beginWarmup(screen) {
@@ -3012,7 +3014,7 @@ function frame(now) {
     diagnosticAge+=dt;
     if(diagnosticAge>=.5&&window.desktop?.reportDiagnostics){
       diagnosticAge=0;
-      window.desktop.reportDiagnostics({screen,phase:game.phase,paused,focused:document.hasFocus(),
+      liveDiagnosticReporter.publish({screen,phase:game.phase,paused,focused:document.hasFocus(),
         focusedPanelOwner:document.activeElement?.closest('[data-owner-device]')?.dataset.ownerDevice,
         countdown:playableLobby?.state.countdown,
         players:game.players.map(p=>{const s=screen==='lobby'?playableLobby?.state.members.get(p.id):p;return {id:p.id,name:p.name,device:p.device,profileSelected:screen==='lobby'?!!s?.spawned:!!p.profileId,x:s?.x,y:s?.y,ready:p.ready,disconnected:p.lobbyDisconnected,panel:s?.panel,input:inputs[p.device]};}),

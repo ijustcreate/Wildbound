@@ -1,3 +1,4 @@
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 // Half-unit pixels share the face trace's origin. Reflect the whole stamp, including trim.
 const paints={
  safari_hat:'30282b 654532 b67b43 d6a66d c7a16e eed0a0',
@@ -18,8 +19,9 @@ const paints={
 const stamps=new Map();
 function tile(id,v,inside,swing,unlined){
  const key=[id,v,inside,swing,unlined].join('/');
- if(stamps.has(key))return stamps.get(key);
- const sheet=document.createElement('canvas');sheet.width=64;sheet.height=48;
+ if(railwayRasterReady(stamps.get(key)))return stamps.get(key);
+ stamps.delete(key);
+ const sheet=railwayRaster(64,48,'explorer-headwear').canvas;
  const pen=sheet.getContext('2d'),colors=paints[id].split(' ').map(s=>'#'+s);
  const dots=new Map(),put=(x,y,k)=>dots.set((y+30)*64+x+32,k);
  const shape=(k,...pairs)=>{

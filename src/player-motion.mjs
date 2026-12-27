@@ -3203,7 +3203,9 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         pixel(x+7,y+5,4,4,'#dfc184');pixel(x+8,y+6,2,2,'#42382d');
       }else if(type&&ITEMS[type]){
         const size=propAction==='found_unique'?16:12,scale=size/24,x=mid.x-size/2,y=mid.y-size/2-2;
-        paintItem({fillStyle:ink,fillRect(px,py,w,h){c.fillStyle=this.fillStyle;c.fillRect(Math.round(x+px*scale),Math.round(y+py*scale),Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));}},type);
+        // Icon painters may use the full Canvas2D API (e.g. Babblefish's
+        // nested save/scale). A fillRect-only adapter could terminate the frame.
+        c.save();try{c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);paintItem(c,type);}finally{c.restore();}
       }else{
         pixel(mid.x-5,mid.y-7,10,8,ink);pixel(mid.x-4,mid.y-6,8,6,'#9c7c4c');
         pixel(mid.x-4,mid.y-6,8,1,'#ceb177');pixel(mid.x-1,mid.y-6,2,6,'#594d38');

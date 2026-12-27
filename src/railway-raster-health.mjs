@@ -7,6 +7,15 @@ export function railwayRasterReady(canvas){
  const state=health.get(canvas);
  return !state||(!state.invalid&&!state.context?.isContextLost?.());
 }
+// Register an already painted raster (e.g. a native detail-raster result)
+// without changing its dimensions or discarding the art it just painted.
+export function watchRailwayRaster(canvas,kind){
+ if(!canvas||health.has(canvas))return canvas;
+ const context=canvas.getContext?.('2d'),state={context,kind,invalid:!context};health.set(canvas,state);
+ const invalidate=()=>{state.invalid=true;};
+ canvas.addEventListener?.('contextlost',invalidate);canvas.addEventListener?.('contextrestored',invalidate);
+ return canvas;
+}
 export function railwayRaster(width,height,kind,previous,{cpu=true}={}){
  const canvas=railwayRasterReady(previous)?previous:document.createElement('canvas');
  canvas.width=width;

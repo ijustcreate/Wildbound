@@ -1,3 +1,4 @@
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import {legDetails,robePanels} from './explorer-kit-art.mjs';
 import {legRows,writeLegTile} from './rendering/characters/fitted-leg-tile.mjs';
 import {baldSkull,baldEars,baldFeatures,baldEyeBounds} from './rendering/characters/explorer-bald-head.mjs';
@@ -22,9 +23,9 @@ const headTiles=new Map();
 function paintHeadTile(c,h,key,paint,snap=false){
   if(!c.drawImage||typeof document==='undefined')return paint(c,h);
   let tile=headTiles.get(key);
-  if(!tile){
-    tile=document.createElement('canvas');
-    tile.width=tile.height=72;
+  if(!railwayRasterReady(tile)){
+    headTiles.delete(key);
+    tile=railwayRaster(72,72,'explorer-head-part').canvas;
     const pen=tile.getContext('2d');
     pen.scale(4,4);
     paint(pen,{x:9,y:10});
@@ -274,10 +275,8 @@ function paintFittedLeg(c,hip,knee,foot,width,colors,mirror,facing){
   const tiled=c.drawImage&&typeof document!=='undefined';
   let pen=c,written=false;
   if(tiled){
-    if(!trouserTile){
-      trouserTile=document.createElement('canvas');
-      trouserTile.width=32;
-      trouserTile.height=48;
+    if(!railwayRasterReady(trouserTile)){
+      trouserTile=railwayRaster(Math.max(32,right-left),Math.max(48,bottom-top),'explorer-trouser-scratch').canvas;
     }
     if(trouserTile.width<right-left)trouserTile.width=right-left;
     if(trouserTile.height<bottom-top)trouserTile.height=bottom-top;

@@ -1,3 +1,4 @@
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import {clothTile} from './explorer-kit-art.mjs';
 // Indexed artwork in half-unit rows. A dot lets the adjoining part show
 // through. The top row of a sleeve or thigh overlaps its supporting joint.
@@ -368,10 +369,9 @@ export function paintExplorerPart(c,layout,palette,a,b,width,flip=false){
   if(c.drawImage&&typeof document!=='undefined'){
     const key=JSON.stringify([layout,palette]);
     let tile=tiles.get(key);
-    if(!tile){
-      tile=document.createElement('canvas');
-      tile.width=columns;
-      tile.height=rows.length;
+    if(!railwayRasterReady(tile)){
+      tiles.delete(key);
+      tile=railwayRaster(columns,rows.length,'explorer-limb-part').canvas;
       paintRows(tile.getContext('2d'),rows,palette);
       if(tiles.size>=128)tiles.delete(tiles.keys().next().value);
       tiles.set(key,tile);

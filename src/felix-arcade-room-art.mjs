@@ -1,3 +1,4 @@
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import {FELIX_ARCADE_BOUNDS as B,FELIX_ARCADE_FLOOR as F,FELIX_ARCADE_CABINETS as CABINETS,FELIX_ARCADE_FURNITURE as FURNITURE,FELIX_ARCADE_DECOR as RUGS,FELIX_ARCADE_HEARTH as HEARTH,FELIX_ARCADE_GAME_TITLES as TITLES,FELIX_ARCADE_LEADERBOARD as BOARD,arcadeCabinetFootprint,arcadeCabinetAccess} from './felix-arcade-layout.mjs';
 import {CABINET_SPRITE_SIZE as SPRITE,CABINET_SPRITE_ROWS as ROWS} from './felix-arcade-cabinet-pixels.mjs';
 
@@ -31,10 +32,12 @@ function pixelText(c,text,x,y,k=1,color='#fff',center=false){
   xx+=(glyph[0].length+1)*k;
  }
 }
-function newCanvas(w,h){
- if(typeof OffscreenCanvas==='function')return new OffscreenCanvas(w,h);
- if(typeof document!=='undefined'){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
- return null;
+function newCanvas(w,h,kind){
+ // These are retained, immutable pixel recipes. A restored GPU-backed
+ // OffscreenCanvas can still have its original size but no artwork. Keep
+ // their small raster budget CPU-backed and invalidate on 2D restoration.
+ if(typeof document==='undefined')return null;
+ const {canvas}=railwayRaster(w,h,kind);return railwayRasterReady(canvas)?canvas:null;
 }
 const sprites=new Map();
 function paintCabinetRows(c,theme,dir,left,top){
@@ -44,9 +47,9 @@ function paintCabinetRows(c,theme,dir,left,top){
 export function drawArcadeCabinet(c,o,time=0){
  const key=o.theme+':'+o.dir;
  let img=sprites.get(key);
- if(!img){img=newCanvas(SPRITE.w,SPRITE.h);if(img){const pen=img.getContext('2d');pen.imageSmoothingEnabled=false;paintCabinetRows(pen,o.theme,o.dir,0,0);sprites.set(key,img)}}
+ if(!railwayRasterReady(img)){sprites.delete(key);img=newCanvas(SPRITE.w,SPRITE.h,'arcade-cabinet');if(img){const pen=img.getContext('2d');pen.imageSmoothingEnabled=false;paintCabinetRows(pen,o.theme,o.dir,0,0);sprites.set(key,img)}}
  const x=Math.round(o.x-SPRITE.x),y=Math.round(o.y-SPRITE.y);
- if(img)c.drawImage(img,x,y);else paintCabinetRows(c,o.theme,o.dir,x,y);
+ if(railwayRasterReady(img))c.drawImage(img,x,y);else paintCabinetRows(c,o.theme,o.dir,x,y);
 
  // Warm, slow-moving cabinet indicators are attached at their projected
  // control deck, not floating particles. The ambient room remains static.
@@ -177,8 +180,8 @@ function paintFloor(c){
 }
 let cachedGround;
 export function drawArcadeGround(c){
- if(!cachedGround){const img=newCanvas(B.w,B.h);if(img){const pen=img.getContext('2d');paintFloor(pen);cachedGround=img;}}
- if(cachedGround)c.drawImage(cachedGround,0,0);else paintFloor(c);
+ if(!railwayRasterReady(cachedGround)){cachedGround=null;const img=newCanvas(B.w,B.h,'arcade-ground');if(img){const pen=img.getContext('2d');paintFloor(pen);cachedGround=img;}}
+ if(railwayRasterReady(cachedGround))c.drawImage(cachedGround,0,0);else paintFloor(c);
 }
 export function drawArcadeShadow(c,o,w,h){
  // Layered support shade and oblique contact shadows. No per-frame noise;
@@ -269,8 +272,8 @@ export function drawArcadeLeaderboard(c,board=BOARD,rows=boardRowsFallback){
   for(let i=0;i<3;i++)px(p,i===0?'#f0d59c':i===1?'#94d7b0':'#677d85',width-21+i*5,28,2,2);
  }
  let cached=slateCache.get(key);
- if(!cached){const img=newCanvas(width,height);if(img){const p=img.getContext('2d');p.imageSmoothingEnabled=false;paint(p);cached=img;if(slateCache.size>=2)slateCache.delete(slateCache.keys().next().value);slateCache.set(key,img);}}
- if(cached)c.drawImage(cached,left,top);
+ if(!railwayRasterReady(cached)){slateCache.delete(key);const img=newCanvas(width,height,'arcade-records');if(img){const p=img.getContext('2d');p.imageSmoothingEnabled=false;paint(p);cached=img;if(slateCache.size>=2)slateCache.delete(slateCache.keys().next().value);slateCache.set(key,img);}}
+ if(railwayRasterReady(cached))c.drawImage(cached,left,top);
  else paint({set fillStyle(v){c.fillStyle=v;},fillRect(x,y,w,h){c.fillRect(x+left,y+top,w,h);}});
 }
 export function drawArcadeFurniture(c,o,leaderboardRows){

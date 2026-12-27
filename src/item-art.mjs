@@ -1,3 +1,4 @@
+import {railwayRaster,railwayRasterReady,watchRailwayRaster} from './railway-raster-health.mjs';
 import {paintGreyAlienItem} from './grey-alien-art.mjs';
 import {paintAnacondaFang} from './anaconda-fang-art.mjs';
 import {paintBuriedTreasure,BURIED_TREASURE_ITEMS} from './buried-treasure-items.mjs';
@@ -1103,9 +1104,9 @@ function paintItemBase(c, type) {
 }
 export function itemCanvas(type, dye = null) {
   const key = type + (dye || "");
-  if (cache.has(key)) return cache.get(key);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 24;
+  if (railwayRasterReady(cache.get(key))) return cache.get(key);
+  cache.delete(key);
+  const {canvas}=railwayRaster(24,24,'item-icon');
   paintItem(canvas.getContext("2d"), type);
   applyItemDye(canvas.getContext("2d"), dye, canvas.width);
   if (cache.size >= 512) cache.delete(cache.keys().next().value);
@@ -1136,29 +1137,29 @@ export function drawItem(c, type, x, y, size = 24, dye = null) {
 }
 // Keep the original icon composition and resolve its contours on a finer grid.
 export function detailedItemCanvas(type,dye=null){
- const key='detail:'+outlineWidth()+':'+type+':'+(dye||'');if(cache.has(key))return cache.get(key);
+ const key='detail:'+outlineWidth()+':'+type+':'+(dye||'');if(railwayRasterReady(cache.get(key)))return cache.get(key);cache.delete(key);
  const custom=ITEMS[type]?.artPixels;
  let base;
  if(type==='anaconda_fang'){
-  base=document.createElement('canvas');base.width=base.height=48;paintAnacondaFang(base.getContext('2d'),48);
-  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+  base=railwayRaster(48,48,'item-detail').canvas;paintAnacondaFang(base.getContext('2d'),48);
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,watchRailwayRaster(out,'item-detail'));return out;
  }
  if(type==='babblefish'||type==='grey_alien_head'){
-  base=document.createElement('canvas');base.width=base.height=48;paintGreyAlienItem(base.getContext('2d'),type);
-  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+  base=railwayRaster(48,48,'item-detail').canvas;paintGreyAlienItem(base.getContext('2d'),type);
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,watchRailwayRaster(out,'item-detail'));return out;
  }
  if(Object.hasOwn(HOCKEY_ITEMS,type)){
-  base=document.createElement('canvas');base.width=base.height=48;paintHockeyItem(base.getContext('2d'),type);
-  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+  base=railwayRaster(48,48,'item-detail').canvas;paintHockeyItem(base.getContext('2d'),type);
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,watchRailwayRaster(out,'item-detail'));return out;
  }
  if(type==='white_figure_skates'){
-  base=document.createElement('canvas');base.width=base.height=48;paintFigureSkates(base.getContext('2d'));
-  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+  base=railwayRaster(48,48,'item-detail').canvas;paintFigureSkates(base.getContext('2d'));
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,watchRailwayRaster(out,'item-detail'));return out;
  }
  if(Object.hasOwn(BURIED_TREASURE_ITEMS,type)||Object.hasOwn(WARDROBE_ITEMS,type)){
-  base=document.createElement('canvas');base.width=base.height=48;
+  base=railwayRaster(48,48,'item-detail').canvas;
   const ctx=base.getContext('2d');if(!paintBuriedTreasure(ctx,type))paintWardrobeItem(ctx,type);applyItemDye(ctx,dye,48);
-  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+  const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,watchRailwayRaster(out,'item-detail'));return out;
  }
  if(atelierPieces[type]&&!(Array.isArray(custom)&&custom.length===576)){
   base=document.createElement('canvas');
@@ -1167,7 +1168,7 @@ export function detailedItemCanvas(type,dye=null){
   atelierIcon(ctx,type,48);
   applyItemDye(ctx,dye,48);
   outlineIcon(base);
-  cache.set(key,base);
+  cache.set(key,watchRailwayRaster(base,'item-detail'));
   return base;
  }
  const sword=swordIds.includes(type)&&!(Array.isArray(custom)&&custom.length===576);
@@ -1183,7 +1184,7 @@ export function detailedItemCanvas(type,dye=null){
  const nativeShield=base.width===48&&shieldIds.includes(type);
  const out=outlineIcon(nativeShield||sword||ITEMS[type]?.rainwrightGear||ITEMS[type]?.style==='safari'?base:detailRaster(base));
  if(cache.size>=512)cache.delete(cache.keys().next().value);
- cache.set(key,out);return out;
+ cache.set(key,watchRailwayRaster(out,'item-detail'));return out;
 }
 export function drawItemPart(
   c,

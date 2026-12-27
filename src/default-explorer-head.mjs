@@ -1,3 +1,4 @@
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import { skinPalette } from './human-head.mjs';
 import { hairPalette } from './hair-design.mjs';
 
@@ -169,10 +170,9 @@ export function drawDefaultExplorerHair(c, head, direction, hairColor) {
   }
   const key = direction + ':' + color;
   let tile = hairTiles.get(key);
-  if (!tile) {
-    tile = document.createElement('canvas');
-    tile.width = Math.max(...rows.map(row => row.length));
-    tile.height = rows.length;
+  if (!railwayRasterReady(tile)) {
+    hairTiles.delete(key);
+    tile = railwayRaster(Math.max(...rows.map(row => row.length)), rows.length,'explorer-hair').canvas;
     paintHair(tile.getContext('2d'), rows, cropTones(color), 0, 0, 1, 1);
     if (hairTiles.size >= 64) hairTiles.delete(hairTiles.keys().next().value);
     hairTiles.set(key, tile);
@@ -251,10 +251,9 @@ export function drawDefaultExplorerEyes(c, points, direction, look, visible) {
     }
     const key = [kind, mirror, palette.g, palette.p].join(':');
     let tile = eyeTiles.get(key);
-    if (!tile) {
-      tile = document.createElement('canvas');
-      tile.width = rows[0].length;
-      tile.height = rows.length;
+    if (!railwayRasterReady(tile)) {
+      eyeTiles.delete(key);
+      tile = railwayRaster(rows[0].length,rows.length,'explorer-eye').canvas;
       paintEye(tile.getContext('2d'), rows, palette, 0, 0, 1, 1, mirror);
       if (eyeTiles.size >= 32) eyeTiles.delete(eyeTiles.keys().next().value);
       eyeTiles.set(key, tile);
@@ -310,10 +309,9 @@ export function drawDefaultExplorerSkull(c, head, direction, skin) {
   }
   const key = direction + ':' + skin;
   let tile = skullTiles.get(key);
-  if (!tile) {
-    tile = document.createElement('canvas');
-    tile.width = skullWidth;
-    tile.height = skullHeight;
+  if (!railwayRasterReady(tile)) {
+    skullTiles.delete(key);
+    tile=railwayRaster(skullWidth,skullHeight,'explorer-skull').canvas;
     paintSkull(tile.getContext('2d'), direction, skin, 0, 0, 1);
     if (skullTiles.size >= 32) skullTiles.delete(skullTiles.keys().next().value);
     skullTiles.set(key, tile);
