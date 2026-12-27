@@ -1,0 +1,88 @@
+/* Shared compact conversation surface; load after all legacy dialogue skins. */
+#hero-overlays .hero-panel.universal-dialogue-panel,#lobby .lobby-player-panel.universal-dialogue-panel {
+ --ud-gold:#c79552;--ud-ink:#fff0cf;--ud-paper:#e8ca91;
+ display:flex!important;flex-direction:column!important;gap:0!important;padding:9px!important;
+ min-width:0!important;min-height:0!important;overflow:hidden!important;
+ border:3px solid #261a13!important;border-image:none!important;border-radius:6px!important;
+ outline:1px solid var(--ud-gold)!important;outline-offset:-5px!important;
+ background:linear-gradient(110deg,#38271bbd,#54351975),url('../assets/settings-wood.png') center/cover!important;
+ color:var(--ud-ink)!important;box-shadow:0 6px 20px #000a!important;
+}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-travel,#lobby .universal-dialogue-panel.ud-travel{--ud-gold:#8ba782;background:linear-gradient(130deg,#1e4035ef,#142b23e9),url('../assets/settings-wood.png') center/cover!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-twilight{--ud-gold:#917cb2;background:linear-gradient(130deg,#2d263eeb,#1a1629eb),url('../assets/settings-wood.png') center/cover!important}
+#hero-overlays .universal-dialogue-panel>header,#lobby .universal-dialogue-panel::before,#lobby .universal-dialogue-panel>small,#lobby .universal-dialogue-panel>.lobby-error{display:none!important;content:none!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-shell,#lobby .universal-dialogue-panel .ud-shell{
+ position:relative!important;display:flex!important;flex-direction:column!important;gap:6px!important;flex:1 1 auto!important;
+ width:100%!important;height:100%!important;min-height:0!important;min-width:0!important;margin:0!important;padding:0 0 0 83px!important;
+ overflow:hidden!important;grid-template-columns:none!important;grid-template-rows:none!important;background:none!important;border:none!important;box-shadow:none!important;text-align:left!important;
+}
+#hero-overlays .universal-dialogue-panel .ud-shell.ud-no-portrait,#lobby .universal-dialogue-panel .ud-shell.ud-no-portrait{padding-left:0!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-speaker,#lobby .universal-dialogue-panel .ud-speaker{display:flex!important;flex:0 0 auto;gap:7px;align-items:flex-start;min-width:0;padding:0 32px 5px 0;border-bottom:1px solid #a7824e;min-height:0;max-height:50%;overflow:auto}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-portrait,#lobby .universal-dialogue-panel .ud-portrait{
+ position:absolute!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;
+ top:0!important;left:0!important;bottom:0!important;width:76px!important;height:auto!important;margin:0!important;padding:4px!important;
+ background:radial-gradient(ellipse,#655039,#26271f 75%)!important;border:1px solid #9c7644!important;border-radius:3px!important;
+ overflow:hidden;min-width:0!important;min-height:0!important;
+}
+#hero-overlays .universal-dialogue-panel .ud-portrait figure{background:none!important;width:100%!important;margin:0!important}
+#hero-overlays .universal-dialogue-panel .ud-portrait canvas,#lobby .universal-dialogue-panel .ud-portrait canvas{display:block!important;width:100%!important;height:auto!important;max-height:114px!important;object-fit:contain!important;image-rendering:pixelated!important;background:none!important;border:0!important}
+#lobby .universal-dialogue-panel .ud-portrait small{display:none!important}
+#hero-overlays .universal-dialogue-panel .ud-copy,#lobby .universal-dialogue-panel .ud-copy{flex:1;min-width:0}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-heading,#lobby .universal-dialogue-panel .ud-heading{margin:0 0 3px!important;padding:0!important;color:var(--ud-ink)!important;text-align:left!important;line-height:1.2!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-heading h2,#hero-overlays .hero-panel.universal-dialogue-panel h2.ud-heading,#lobby .universal-dialogue-panel h2.ud-heading{font:700 17px/1.13 Georgia,serif!important;margin:0!important;padding:0!important;color:var(--ud-ink)!important;overflow-wrap:anywhere!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-heading small{display:block!important;font:10px/1.25 system-ui!important;color:#d4b580!important;margin:3px 0!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-line,#lobby .universal-dialogue-panel .ud-line{font:12px/1.35 system-ui!important;color:#fff0d5!important;margin:5px 0 0!important;padding:0!important;border:0!important;max-height:none!important;overflow:visible!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-content,#lobby .universal-dialogue-panel .ud-content{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important;min-width:0!important;gap:5px!important;overflow:auto!important;overscroll-behavior:contain;margin:0!important;padding:3px!important;scrollbar-width:thin;scrollbar-color:#a68450 #30271b}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-content>*{flex-shrink:0;margin:0!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices,#lobby .universal-dialogue-panel .ud-choices{display:flex!important;flex-direction:column!important;flex:none!important;gap:4px!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;align-content:start!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button,#lobby .universal-dialogue-panel .ud-choices button{
+ display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:2px!important;flex:none!important;
+ width:100%!important;height:auto!important;min-height:28px!important;padding:5px 7px!important;margin:0!important;text-align:left!important;
+ border:1px solid #2d2015!important;border-image:none!important;border-radius:3px!important;background:linear-gradient(115deg,#f4dfad,#d4b078)!important;color:#352419!important;
+ box-shadow:inset 0 0 0 1px #bd9051!important;font:600 12px/1.18 system-ui!important;white-space:normal!important;overflow-wrap:anywhere!important;
+}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button strong{font:inherit!important;color:inherit!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button small,#lobby .universal-dialogue-panel .ud-choices button small{display:block!important;color:#62492f!important;font:10px/1.2 system-ui!important;white-space:normal!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button .npc-dialogue-choice-key{display:none!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button:is(.selected,:focus-visible),#lobby .universal-dialogue-panel .ud-choices button:is(.lobby-focus,:focus-visible){
+ background:linear-gradient(115deg,#ffebbc,#dfbc80)!important;outline:2px solid #ffdc78!important;outline-offset:1px!important;box-shadow:inset 0 0 0 1px #fff3b7!important;color:#302318!important
+}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button:disabled,#lobby .universal-dialogue-panel .ud-choices button:disabled{opacity:1!important;background:#393227!important;color:#c6b89e!important;box-shadow:inset 0 0 0 1px #817354!important;outline:none!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button:disabled small,#lobby .universal-dialogue-panel .ud-choices button:disabled small{color:#e5ae96!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-content .npc-dialogue-quest{background:#242b20!important;border:1px solid #857044!important;border-radius:4px!important;padding:7px!important;color:#fff0d5!important;display:grid!important;gap:3px!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .npc-dialogue-quest p,#hero-overlays .hero-panel.universal-dialogue-panel .npc-dialogue-quest small{font:11px/1.25 system-ui!important;margin:0!important;color:#ecdcb9!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .npc-dialogue-quest progress{height:6px!important;accent-color:#81c39f!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-notice,#lobby .universal-dialogue-panel .ud-notice{font:11px/1.3 system-ui!important;color:#f0cf92!important;padding:4px!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-footer,#lobby .universal-dialogue-panel .ud-footer{display:block!important;flex:none!important;font:9px/1.2 system-ui!important;color:#e7d3ae!important;border-top:1px solid #a9824b88!important;padding:4px 0 0!important;margin:0!important;text-align:left!important}
+#hero-overlays .hero-panel.universal-dialogue-panel>.ud-close,#lobby .universal-dialogue-panel>.ud-close{position:absolute!important;top:9px!important;right:9px!important;z-index:4!important;width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;margin:0!important;padding:0!important;background:#533725!important;color:#ffe5b3!important;border:1px solid #b39762!important;border-radius:4px!important;box-shadow:none!important;font:22px/1 system-ui!important;text-shadow:none!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-narrow .ud-shell,#lobby .universal-dialogue-panel.ud-narrow .ud-shell{padding-left:0!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-narrow .ud-speaker,#lobby .universal-dialogue-panel.ud-narrow .ud-speaker{max-height:50%;padding-right:43px}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-narrow .ud-portrait,#lobby .universal-dialogue-panel.ud-narrow .ud-portrait{position:static!important;flex:0 0 64px!important;width:64px!important;height:72px!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-narrow .ud-portrait canvas,#lobby .universal-dialogue-panel.ud-narrow .ud-portrait canvas{height:64px!important;max-height:64px!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-touch .ud-choices button,#lobby .universal-dialogue-panel.ud-touch .ud-choices button{min-height:45px!important;padding:7px 10px!important;font-size:14px!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-touch .ud-line,#lobby .universal-dialogue-panel.ud-touch .ud-line{font-size:13px!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-touch>.ud-close,#lobby .universal-dialogue-panel.ud-touch>.ud-close{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-touch .ud-footer,#lobby .universal-dialogue-panel.ud-touch .ud-footer{display:none!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-shell,#lobby .universal-dialogue-panel.ud-measuring .ud-shell{height:auto!important;flex:none!important;overflow:visible!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-content,#lobby .universal-dialogue-panel.ud-measuring .ud-content{overflow:visible!important;flex:none!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-speaker,#lobby .universal-dialogue-panel.ud-measuring .ud-speaker{overflow:visible!important;max-height:none!important}
+#hero-overlays .split-player-pane:has(>.universal-dialogue-panel){background:none!important}
+
+/* Keep the desktop portrait outside the short header's scrolling clip.
+   Only copy can scroll if a very long sentence fills a shallow pane. */
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-shell,#lobby .universal-dialogue-panel .ud-shell{align-items:stretch!important;justify-content:flex-start!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-speaker,#lobby .universal-dialogue-panel .ud-speaker{overflow:visible!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-copy,#lobby .universal-dialogue-panel .ud-copy{max-height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-copy,#lobby .universal-dialogue-panel.ud-measuring .ud-copy{max-height:none;overflow:visible}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-shell,#lobby .universal-dialogue-panel.ud-measuring .ud-shell{min-height:0!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-content>p,#lobby .universal-dialogue-panel .ud-content>p{font:12px/1.35 system-ui!important;color:#fff0d5!important;margin:0!important}
+
+/* Let normal speaker lines use their full measured height. Only genuinely
+   long copy scrolls, after reserving at least one choice and the footer. */
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-speaker,#lobby .universal-dialogue-panel .ud-speaker{position:static!important;max-height:var(--ud-speaker-max,180px)!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-copy,#lobby .universal-dialogue-panel .ud-copy{flex:1 1 auto;min-height:0;max-height:calc(var(--ud-speaker-max,180px) - 5px)!important}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-portrait,#lobby .universal-dialogue-panel .ud-portrait{height:100%!important;max-height:none!important;align-self:auto!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-narrow .ud-portrait,#lobby .universal-dialogue-panel.ud-narrow .ud-portrait{height:72px!important;max-height:72px!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-speaker,#lobby .universal-dialogue-panel.ud-measuring .ud-speaker,#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-copy,#lobby .universal-dialogue-panel.ud-measuring .ud-copy{max-height:none!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-travel .ud-portrait{background:radial-gradient(ellipse,#345d46,#17291f)!important;border-color:#8da984!important}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-twilight .ud-portrait{background:radial-gradient(ellipse,#544465,#231a36)!important;border-color:#917cb2!important}
