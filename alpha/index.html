@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.280/">
+    <base href="../releases/alphav0.282/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.280">
-    <meta name="wildbound-web-build" content="alphav0.280" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.282">
+    <meta name="wildbound-web-build" content="alphav0.282" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · alphav0.280</title>
+    <title>Wildbound — The Living Board · alphav0.282</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -520,9 +520,7 @@
       <nav class="settings-tabs" role="tablist" aria-label="Camp settings sections">
         <button type="button" role="tab" id="camp-tab-camp" aria-selected="false" tabindex="-1" aria-controls="settings-camp" data-settings-tab="camp">Camp</button>
         <button type="button" role="tab" id="camp-tab-interface" aria-selected="true" aria-controls="settings-interface" data-settings-tab="interface">Interface</button>
-        <button type="button" role="tab" id="camp-tab-gameplay" aria-selected="false" tabindex="-1" aria-controls="settings-gameplay" data-settings-tab="gameplay">Gameplay</button>
-        <button type="button" role="tab" id="camp-tab-graphics" aria-selected="false" tabindex="-1" aria-controls="settings-graphics" data-settings-tab="graphics">Graphics</button>
-        <button type="button" role="tab" id="camp-tab-audio" aria-selected="false" tabindex="-1" aria-controls="settings-audio" data-settings-tab="audio">Audio</button>
+        <button type="button" role="tab" id="camp-tab-graphics" aria-selected="false" tabindex="-1" aria-controls="settings-graphics" data-settings-tab="graphics">Graphics &amp; Audio</button>
         <button type="button" role="tab" id="camp-tab-controls" aria-selected="false" tabindex="-1" aria-controls="settings-controls" data-settings-tab="controls">Controls</button>
       </nav>
       <div class="settings-panels">
@@ -554,9 +552,7 @@
               <label class="field-label" for="world-grid-opacity">GRID OPACITY</label>
               <input id="world-grid-opacity" type="range" min="0" max="1" step="0.05" value="0.18" aria-label="Grid opacity" />
             </details>
-        </section>
-        <section id="settings-gameplay" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-gameplay" data-settings-panel="gameplay" hidden>
-          <div class="panel-title">GAMEPLAY</div>
+          <div class="camp-section-heading">PLAY &amp; UPDATES</div>
           <label class="field-label" for="multiplayer-view-mode">MULTIPLAYER SCREEN</label>
           <select id="multiplayer-view-mode" aria-describedby="multiplayer-view-help"><option value="dynamic">Dynamic (default)</option><option value="vertical">Always split: left / right</option><option value="horizontal">Always split: top / bottom</option><option value="together">Shared screen only</option></select>
           <p id="multiplayer-view-help" class="subtle" role="status">Dynamic: split and merge as players move apart and come together.</p>
@@ -587,10 +583,8 @@
               <p id="dynamic-shadows-help" class="subtle">Real-time shadows for simple blobs.</p>
               <label class="check-row"><input id="adaptive-effects-toggle" type="checkbox" aria-describedby="adaptive-effects-help" /> Adaptive effects</label>
               <p id="adaptive-effects-help" class="subtle">Simplify shadows and particles below 30 FPS.</p>
-        </section>
-        <section id="settings-audio" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-audio" data-settings-panel="audio" hidden>
-            <div class="settings-card settings-audio-card">
-              <div class="panel-title">AUDIO</div>
+            <div id="settings-audio" class="settings-card settings-audio-card">
+              <div class="camp-section-heading">AUDIO</div>
               <label class="check-row"><input id="sound-toggle" type="checkbox" checked /> Enable all audio</label>
               <div id="master-mixer" class="audio-mixer-grid"></div>
               <label class="field-label" for="music-volume">MUSIC VOLUME</label>

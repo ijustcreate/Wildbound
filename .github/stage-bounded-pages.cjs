@@ -39,9 +39,28 @@ for(const r of rows){
  for(const m of after.matchAll(/(?:\/Wildbound\/|\.\.\/|["'`])releases\/((?:alphav|\d)[\w.]+)\//gi))
   if(!fs.existsSync(p.join(out,'releases',m[1])))throw Error('Missing version route '+m[1]+' referenced by '+r.file);
 }
+// Artifact-only dedup of three historical map atlases. Each owner's Git tree is immutable.
+const mapOwner='releases/alphav0.140/assets/map-icons.png';
+const mapDuplicates=['original/assets/map-icons.png','releases/1.0.74/assets/map-icons.png','releases/1.2.189/assets/map-icons.png'];
+const ownerRow=rows.find(r=>r.file===mapOwner);
+if(!ownerRow)throw Error('Missing historical map atlas owner');
+for(const duplicate of mapDuplicates){
+ const row=rows.find(r=>r.file===duplicate);
+ if(!row||row.hash!==ownerRow.hash||row.size!==ownerRow.size||row.file.startsWith(active+'/'))throw Error('Map atlas mismatch '+duplicate);
+ const release=duplicate.slice(0,-'assets/map-icons.png'.length);let references=0;
+ for(const r of rows.filter(q=>q.file.startsWith(release)&&/\.(m?js|html|css|json|webmanifest)$/i.test(q.file))){
+  const file=p.join(out,r.file),before=fs.readFileSync(file,'utf8');
+  if(!before.includes('map-icons.png'))continue;
+  const after=before.replaceAll('../assets/map-icons.png','/Wildbound/'+mapOwner);
+  if(after===before||after.replaceAll('/Wildbound/'+mapOwner,'').includes('map-icons.png'))throw Error('Unhandled historical map atlas reference '+r.file);
+  references++;fs.writeFileSync(file,after);
+ }
+ if(references!==1)throw Error('Unexpected historical map atlas references '+duplicate+':'+references);
+ console.log('Historical identical artifact alias '+duplicate+' -> '+mapOwner);
+}
 let culled=0;
 for(const r of rows){
- if(r.file.startsWith(rollback+'/assets/concepts/')||[...used].some(prefix=>r.file.startsWith(prefix))){
+ if(mapDuplicates.includes(r.file)||r.file.startsWith(rollback+'/assets/concepts/')||[...used].some(prefix=>r.file.startsWith(prefix))){
   fs.unlinkSync(p.join(out,r.file));culled+=r.size;
  }
 }
