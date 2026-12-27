@@ -1,5 +1,5 @@
 import {togetherParty} from './party-travel.mjs';
-import {stationNear,stationPrompt,useStation,tunnelTrail} from './tunnel-secrets.mjs';
+import {stationNear,starGlobeNear,stationPrompt,useStation,tunnelTrail} from './tunnel-secrets.mjs';
 import {completed} from './case-circuits.mjs';
 import {scentReached,actMuseum,museumSites,museumStaff,museumTalk,museumGoal,planOpen,courageGift,tickMuseumSearch,cancelMuseumOrder} from './museum-rescue.mjs';
 import {triggerDiscovery,witnesses,witnessView,testDiscovery,fullProof,rewardText} from './case-discoveries.mjs';
@@ -166,6 +166,8 @@ function nearestCase(p,room,stage,time){
 const byShed=(g,p)=>floor(g)==='scooby-case-2'&&Math.abs(p.x-26136)<24&&p.y>=11060&&p.y<11093;
 export function scoobyTunnelPrompt(g,p){
  if(p.ui||p.hp<=0)return '';
+ const globe=starGlobeNear(g,p);
+ if(globe)return stationPrompt(p,globe);
  if(byShed(g,p))return 'SEARCH SHED';
  if(floor(g)===hub.room){
   const station=stationNear(p);
@@ -232,6 +234,8 @@ function addClue(g,p,room,stage,id){
 
 export function interactScoobyTunnel(g,p){
  if(p.ui||p.hp<=0||p.jumpHeight>3||p.broomMount||p.vehicleId)return false;
+ const globe=starGlobeNear(g,p);
+ if(globe)return useStation(g,p,globe,say);
  if(byShed(g,p)){say(g,p,'Behind the door you find diving fins, a spare air tank and an empty hook for a brass valve. Look along the water’s edge.');return true;}
  if(floor(g)===hub.room){
   const station=stationNear(p);

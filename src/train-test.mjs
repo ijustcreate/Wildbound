@@ -1505,7 +1505,7 @@ export function updateTrainWater(t,p,previous=p,activeActor=p){
  }
  const d=t.design,q=[t.route,...(t.otherRoutes||[])].map(route=>nearestTrainTrack(route,p.x,p.y)).sort((a,b)=>a.distance-b.distance)[0];
  const stationFloor=Math.max(stationHardscapeHeightAt(d,p.x,p.y),rainwheelHeight(d,p.x,p.y)),melt=wildIceMeltDepthAt(t,p.x,p.y),surface=stationFloor>0||melt&&wildIceSurfaceProtectedAt(t,p.x,p.y)?'grass':melt??railwaySurface(d,p.x,p.y),water=surface!=='grass';
- const harborArch=d.wildLands&&!d.activeRoom&&!t.activeTwilightReality?brinebellStoneDeckAt(p.x,p.y):0;
+ const harborArch=d.wildLands&&!d.activeRoom?brinebellStoneDeckAt(p.x,p.y):0;
  if(harborArch){
   const raw=brinebellSurface(p.x,p.y,true),wet=raw!=='grass',airborne=p.jumpHeight>0;
   p.trainDeck=!p.swimming&&!p.underBridge;

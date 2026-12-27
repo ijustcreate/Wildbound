@@ -89,8 +89,9 @@ const ANACONDA_INTERVAL=20*60;
 const roomKey=d=>d.activeRoom||'surface';
 const enabled=d=>d?.wildLands&&(!d.activeRoom||d.activeRoom==='caverns'||d.activeRoom==='shadow');
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const activeExplorer=p=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&
+const surfaceExplorer=p=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.trainRide&&!p.pirateRide&&
  !p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator;
+const activeExplorer=p=>surfaceExplorer(p)&&!p.broomMount&&!p.wingHover;
 const onFoot=p=>activeExplorer(p)&&!p.swimming;
 const shoreTarget=p=>activeExplorer(p)&&!p.vehicleId&&!(p.diveDepth>.12);
 const collisionNeighbors=[[42,0],[-42,0],[0,42],[0,-42]];
@@ -534,13 +535,19 @@ export function tickWildBiomeSpawns(g){
  retireReedSharks(g);
  if(!d.activeRoom)for(const e of g.enemies)applyNortheastShoreSpecies(g,e);
  if(!d.activeRoom)upgradeLegacyWildPlants(g);
- const anchors=g.players.filter(onFoot);
- if(!d.activeRoom)tickLavenderHives(g,t,anchors,nativeWildProps,streamRegion);
+ const groundAnchors=g.players.filter(onFoot);
+ // Flight should not erase the Twilight ecosystem. Keep ambient streaming
+ // anchored to the explorer's real ground coordinates while airborne, but
+ // retain onFoot for combat targeting and authored encounters. Never change
+ // ordinary-world spawn behavior or wake monsters for passengers/spectators.
+ const anchors=!d.activeRoom&&t.activeTwilightReality===true?g.players.filter(p=>onFoot(p)||
+  surfaceExplorer(p)&&!p.swimming&&(p.broomMount||p.wingHover)):groundAnchors;
+ if(!d.activeRoom)tickLavenderHives(g,t,groundAnchors,nativeWildProps,streamRegion);
  if(d.activeRoom==='caverns')g.enemies=g.enemies.filter(e=>!legacyCavernSpawn(e));
  const live=hibernate(g,t,g.players.filter(p=>p.hp>0&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator));
  if(!anchors.length||live.length>=limits.maxLive)return;
  const boardEncounter=!d.activeRoom&&t.homesteadBoard?.encounter;
- if(boardEncounter&&!live.some(e=>e.wildSpawnKey===BOARD_ENCOUNTER)&&anchors.some(p=>distance(p,boardEncounter)<WAKE_FAR)){
+ if(boardEncounter&&!live.some(e=>e.wildSpawnKey===BOARD_ENCOUNTER)&&groundAnchors.some(p=>distance(p,boardEncounter)<WAKE_FAR)){
   const {kind,biome}=boardEncounter,plan={key:BOARD_ENCOUNTER,biome},member={kind,key:BOARD_ENCOUNTER};
   const record=t.wildBiomeSpawns?.[BOARD_ENCOUNTER];
   if(fixedPlacement(g,t,plan,member,boardEncounter,live)){
@@ -549,11 +556,13 @@ export function tickWildBiomeSpawns(g){
   }
  }
  const active=new Set(live.map(e=>e.wildSpawnKey)),area=new Map(),room=roomKey(d);
- wakeFieldSharks(g,t,anchors,live,active,spawn,limits.maxLive,FIELD_SHARK_WHEAT_HABITATS,wildLandsSurfaceAt,streamRegion);
- wakeCemeterySkull(g,t,anchors,live,active);
- wakeSwampAnaconda(g,t,anchors,live,active);
- wakeReedSharks(g,t,anchors,live,active,spawn,limits.maxLive);
- if(!d.activeRoom)wakeMerlockCamps(g,t,anchors,live,active,limits);
+ if(groundAnchors.length){
+  wakeFieldSharks(g,t,groundAnchors,live,active,spawn,limits.maxLive,FIELD_SHARK_WHEAT_HABITATS,wildLandsSurfaceAt,streamRegion);
+  wakeCemeterySkull(g,t,groundAnchors,live,active);
+  wakeSwampAnaconda(g,t,groundAnchors,live,active);
+  wakeReedSharks(g,t,groundAnchors,live,active,spawn,limits.maxLive);
+  if(!d.activeRoom)wakeMerlockCamps(g,t,groundAnchors,live,active,limits);
+ }
  if(live.length>=limits.maxLive)return;
  for(const p of anchors){
   const cx=Math.floor(p.x/CELL),cy=Math.floor(p.y/CELL);
@@ -563,9 +572,9 @@ export function tickWildBiomeSpawns(g){
   }
  }
  let placed=0,tries=0;
- const plans=!d.activeRoom&&anchors.some(p=>distance(p,DEN_GATE)<WAKE_FAR)?[sentries]:[];
+ const plans=!d.activeRoom&&groundAnchors.some(p=>distance(p,DEN_GATE)<WAKE_FAR)?[sentries]:[];
  if(!d.activeRoom&&!t.activeTwilightReality)plans.push(...FROSTMERE_ELEMENTAL_PLANS.filter(plan=>plan.members.some(member=>member.positions.some(at=>anchors.some(p=>distance(p,at)<WAKE_FAR)))));
- if(!d.activeRoom)plans.push(...GREYHAVEN_FOX_PLANS.filter(plan=>plan.members.some(member=>anchors.some(p=>distance(p,member.positions[0])<WAKE_FAR))));
+ if(!d.activeRoom)plans.push(...GREYHAVEN_FOX_PLANS.filter(plan=>plan.members.some(member=>groundAnchors.some(p=>distance(p,member.positions[0])<WAKE_FAR))));
  // Preserve the originally authored homes in every plane. Only the
  // Void's ambient resident plans receive three extra group slots. The
  // chamber residents use their original validated alternate floor points;

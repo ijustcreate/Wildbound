@@ -1,5 +1,5 @@
 import {roomLootMatchesRealm,roomScavengerPresentation} from './room-loot-scavengers.mjs';
-import {lootScavengerCarried} from './loot-scavengers.mjs';
+import {lootScavengerPickupPoint} from './loot-scavengers.mjs';
 import {drawLootScavengerRat,drawLootScavengerHoles,drawScavengerLootTwinkle} from './loot-scavenger-art.mjs';
 import {lootScavengerSubjects} from './loot-scavengers.mjs';
 import {paintActorContact,lootHover} from './ground-contact-art.mjs';
@@ -14,15 +14,16 @@ export function nearbyRoomLoot(items,p,reach=26,eligible=()=>true) {
   let nearest;
   let distance=reach;
   for(const item of items){
-    const next=Math.hypot(item.x-p.roomX,item.y-p.roomY);
-    if(next<distance&&!lootScavengerCarried(item)&&roomLootMatchesRealm(item,p)&&eligible(item)){nearest=item;distance=next;}
+    const point=lootScavengerPickupPoint(item,p,p.roomX,p.roomY);
+    const next=Math.hypot(point.x-p.roomX,point.y-p.roomY);
+    if(next<distance&&roomLootMatchesRealm(item,p)&&eligible(item)){nearest=item;distance=next;}
   }
   return nearest;
 }
 
 export function collectRoomLoot(game,p,items,item) {
   const index=items.indexOf(item);
-  if(index<0||p.hp<=0||lootScavengerCarried(item)||!roomLootMatchesRealm(item,p))return false;
+  if(index<0||p.hp<=0||!roomLootMatchesRealm(item,p))return false;
   if(!givePickup(p,item)){game.inventoryFullNotice?.(p,item.id??item.type);return true;}
   items.splice(index,1);
   p.pickupTime=.42;

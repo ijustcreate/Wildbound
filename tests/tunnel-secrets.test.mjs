@@ -4,11 +4,13 @@ import {Game} from '../src/core.mjs';
 import {enterWildLands} from '../src/wild-lands.mjs';
 import {enterShackTunnel} from '../src/hogwarts-travel.mjs';
 import {hogwartsWorldPoint} from '../src/hogwarts-coordinates.mjs';
-import {stations,stationNear,tunnelTrail} from '../src/tunnel-secrets.mjs';
-import {hogwartsTunnelWalkable,hogwartsTunnelOnBridge} from '../src/hogwarts-tunnel.mjs';
+import {stations,stationNear,starGlobeNear,tunnelTrail} from '../src/tunnel-secrets.mjs';
+import {HOGWARTS_TUNNEL,hogwartsTunnelWalkable,hogwartsTunnelOnBridge} from '../src/hogwarts-tunnel.mjs';
 import {trainInteraction,trainPrompt} from '../src/train-test.mjs';
 import {saveSession,restoreSession} from '../src/session.mjs';
 import {BACKPACK_SLOTS,count} from '../src/items.mjs';
+import {STAR_GLOBE} from '../src/starglobe-layout.mjs';
+import {hogwartsCastleBlocked,HOGWARTS_FLOORS} from '../src/hogwarts-castle.mjs';
 import {SCOOBY_SNACK} from '../src/scooby-pet.mjs';
 
 test('the falls bell can be rung from the east landing clear of the bridge',()=>{
@@ -27,28 +29,55 @@ test('Keeper trail survives reload in reverse order and pays once after a full b
  g.openingBoard=false;
  enterWildLands(g,{persistent:true});g.trainTest.preparing=false;
  assert.ok(enterShackTunnel(g,p));
- function use(i){
-  const [,x,y]=stations[i];
-  Object.assign(p,hogwartsWorldPoint({x:(x-144)*1.5,y:(y+(stations[i][0]==='bell'?16:0))*1.5}),{consumeInput:false,previousInput:{}});
-  assert.ok(trainInteraction(g,p));
+ function move(x,y){Object.assign(p,hogwartsWorldPoint({x,y}),{consumeInput:false,previousInput:{}});}
+ function use(id){
+  const [,x,y]=stations.find(s=>s[0]===id);
+  move((x-144)*1.5,(y+(id==='bell'?16:0))*1.5);assert.ok(trainInteraction(g,p));
+ }
+ function globe(){
+  move(STAR_GLOBE.x,STAR_GLOBE.y+20);
+  assert.match(trainPrompt(g,p),/TURN THE STAR GLOBE/);assert.ok(trainInteraction(g,p));
+ }
+ function toTower(){
+  const {x,y}=HOGWARTS_TUNNEL.entrances.castle;
+  move(x,y);assert.ok(trainInteraction(g,p));assert.equal(g.trainTest.design.activeRoom,STAR_GLOBE.room);
+ }
+ function toTunnel(){
+  const {x,y}=HOGWARTS_FLOORS[STAR_GLOBE.room].ports.find(p=>p.id==='statue');
+  move(x,y);assert.ok(trainInteraction(g,p));assert.equal(g.trainTest.design.activeRoom,'hogwarts-tunnel');
  }
  function reload(){
   g=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));
   p=g.players[0];
  }
- use(5);use(3);use(3);reload();
+ use('cart');
+ move((1546-144)*1.5,154*1.5);
+ assert.equal(stationNear(p),undefined);assert.doesNotMatch(trainPrompt(g,p),/STAR GLOBE/);
+ assert.ok(hogwartsTunnelWalkable((1546-144)*1.5,154*1.5,8));
+ toTower();globe();globe();reload();
  assert.equal(tunnelTrail(g,p).lit,2);
- use(2);use(0);
+ assert.equal(g.trainTest.design.activeRoom,STAR_GLOBE.room);
+ globe();toTunnel();use('pool');use('cache');
  assert.match(g.trainTest.notice,/bridge bell/);
- use(1);
+ use('bell');
  const original=p.inventory;
  p.inventory=Array.from({length:BACKPACK_SLOTS},()=>({type:'wood',qty:99}));
- use(0);
+ use('cache');
  assert.match(g.trainTest.notice,/Make room/);
  assert.match(trainPrompt(g,p),/OPEN/);
  p.inventory=original;
  const before=count(p,SCOOBY_SNACK);
- use(0);reload();use(0);
+ use('cache');reload();use('cache');
  assert.equal(count(p,SCOOBY_SNACK),before+5);
  assert.equal(tunnelTrail(g,p).state.claimed,true);
+});
+
+test('Directions Tower globe and constellation leave a clear stair approach',()=>{
+ const {room,x,y,floorX,floorY}=STAR_GLOBE;
+ assert.equal(hogwartsCastleBlocked(room,x,y-6,8),true);
+ assert.equal(hogwartsCastleBlocked(room,x,y+20,8),false);
+ assert.equal(hogwartsCastleBlocked(room,floorX,floorY,8),false);
+ const stair=HOGWARTS_FLOORS[room].ports.find(p=>p.id==='observation-up');
+ assert.equal(hogwartsCastleBlocked(room,stair.arrival.x,stair.arrival.y,8),false);
+ for(let i=0;i<=16;i++){const t=i/16;assert.equal(hogwartsCastleBlocked(room,stair.arrival.x+(x-stair.arrival.x)*t,stair.arrival.y+(y+20-stair.arrival.y)*t,8),false);}
 });

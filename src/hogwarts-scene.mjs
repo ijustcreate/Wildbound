@@ -1,4 +1,5 @@
 import {paintActorAO} from './ambient-occlusion.mjs';
+import {drawStarGlobeFloor,starGlobeSubjects} from './starglobe-art.mjs';
 import {drawKnownHearthRunes} from './floo-travel.mjs';
 import {ALLEY_SHOP_HEARTH as RUNE_SHOP} from './diagon-alley.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
@@ -130,6 +131,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   drawHogwartsCastleGround(ctx,room,view,g.liveEditView?.shadows!==false);
   if(room==='hogwarts-b2'&&view.left<1184&&view.right>936&&view.top<2040&&view.bottom>1841)drawMuseumGalleryFloor(ctx);
   drawHogwartsRoomLight(ctx,g,room,view,settings);
+  drawStarGlobeFloor(ctx,g,room,view,party,renderer.cameraOwnerIds);
  }
  drawHogwartsDirectionTrails(ctx,g,party,room,view,renderer.cameraOwnerIds);
  ctx.restore();
@@ -153,6 +155,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   ...hogwartsCastleSubjects(room,g.time,id=>flooFireTint(g,id),view,id=>hogwartsPropActive(g,id),g.trainTest.design,g.liveEditView?.shadows!==false),
   ...hogwartsCritterSubjects(g,view,renderer.animator),
  ];
+ props.push(...starGlobeSubjects(g,room,view,party,renderer.cameraOwnerIds));
  props.push(...libraryShelfSubjects(room,view,g.trainTest.design),...libraryFurnitureSubjects(g,room,view));
  if(tunnel)props.push(...tunnelLibraryHearthSubject(g,view));
  const galleryEntrance=map.ports?.find(port=>port.id==='moving-gallery');

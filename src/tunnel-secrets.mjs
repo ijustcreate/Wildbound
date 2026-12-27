@@ -1,4 +1,5 @@
 import {hogwartsLocalPoint} from './hogwarts-coordinates.mjs';
+import {STAR_GLOBE,STAR_GLOBE_STATION} from './starglobe-layout.mjs';
 import {give} from './items.mjs';
 import {SCOOBY_SNACK} from './scooby-pet.mjs';
 
@@ -7,7 +8,6 @@ export const stations=[
  ['cache',581,386,'READ THE KEEPER’S LOCK'],
  ['bell',1187,431,'RING THE FALLS BELL','Something answers from beneath the bridge!'],
  ['pool',1064,181,'STIR THE SLEEPING LILIES','The lilies open. Tiny lights rise out of the water.'],
- ['stars',1546,154,'TURN THE STAR GLOBE','A hidden constellation spills onto the compass.'],
  ['cart',1360,561,'SEND THE ORE CART','The wheels strike sparks. The purple seam wakes up!'],
  ['cart',1672,598,'SEND THE ORE CART','The wheels strike sparks. The purple seam wakes up!']
 ];
@@ -23,6 +23,11 @@ export function stationNear(p){
  const pos=hogwartsLocalPoint(p);
  return stations.find(([,x,y])=>Math.hypot(pos.x-(x-144)*1.5,pos.y-y*1.5)<62);
 }
+export function starGlobeNear(g,p){
+ if(g.trainTest?.design?.activeRoom!==STAR_GLOBE.room||p.room)return undefined;
+ const pos=hogwartsLocalPoint(p);
+ return Math.hypot(pos.x-STAR_GLOBE.x,pos.y-STAR_GLOBE.y)<48?STAR_GLOBE_STATION:undefined;
+}
 export function stationPrompt(p,station){
  const [id,x,,label]=station,s=p.npcQuests?.keeperTrail;
  if(id==='cache')return s?.claimed?'READ THE KEEPER’S NOTE':count(s)===4?'OPEN THE KEEPER’S CACHE':label+'  '+count(s)+'/4';
@@ -34,7 +39,7 @@ export function useStation(g,p,station,say){
  if(id==='cache'){
   if(s.claimed)say(g,p,'“Keep one for the climb home.” — The last tunnel keeper');
   else if(count(s)<4){
-   const missing=['bridge bell','pool lilies','library globe','ore cart'].filter((_,i)=>!s[echoes[i]]);
+   const missing=['bridge bell','pool lilies','Directions Tower globe (Hogwarts, upstairs)','ore cart'].filter((_,i)=>!s[echoes[i]]);
    say(g,p,'The lock needs '+missing.join(', ')+'. The paw chamber lies north of the fork.');
   }else if(give(p.inventory,SCOOBY_SNACK,5)){
    s.claimed=true;g.uiRevision=(g.uiRevision||0)+1;

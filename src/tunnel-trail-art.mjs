@@ -5,7 +5,6 @@ import {drawGreyhavenFixture as fixture} from './wild-castle-furniture-stacks.mj
 import {drawTownBell} from './brinebell-bell.mjs';
 import {drawJungleFern as fern} from './fern-art.mjs';
 import {drawWovenRug} from './hogwarts-divination-art.mjs';
-import {armillary} from './hogwarts-astronomy-tower-art.mjs';
 import {drawGalleryLantern as lantern} from './museum-gallery-art.mjs';
 import {drawStarterChest} from './starter-chest.mjs';
 import {wheel,glow,star,oval,rect,line} from './case-pixels.mjs';
@@ -132,7 +131,6 @@ function ore(c,rail,t,time,mineral,palette){
  if(t>0&&t<rail.length-1)for(let i=0;i<9;i++)star(c,(i%2?10:-10)+Math.round(Math.sin(i+time*17)*6),i-6,1,'#ffcd71');
  c.restore();
 }
-const constellation=[[-34,3],[-25,-11],[-10,-7],[-4,6],[6,11],[18,1],[30,6]];
 export function trailMotion(c,{time,pawState},west,east,rail,mineral,palette){
  const {state:s={},event,age,lit=0}=pawState?.trail??{};
  const elapsed=id=>event?.id===id?age:Infinity;
@@ -170,14 +168,6 @@ export function trailMotion(c,{time,pawState},west,east,rail,mineral,palette){
      const z=v-Math.round((time*10+i*17)%37);
      glow(c,u,z,15,'#aeff6599');star(c,u,z,1,'#ffffa2');
     }
-   }
-  }else if(id==='stars'){
-   c.save();c.translate(x,y);armillary(c,true,elapsed(id)<3?time*10:time);c.restore();
-   if(done)for(const [i,[dx,dy]] of constellation.entries()){
-    if(elapsed(id)<i*.2)continue;
-    const u=x+dx,v=215+dy;
-    if(i)line(c,u,v,x+constellation[i-1][0],215+constellation[i-1][1],'#9be6ff');
-    glow(c,u,v,15,'#53baffbb');star(c,u,v,3,'#edffff');
    }
   }else{
    rect(c,x-4,y-6,8,6,'#362a31');line(c,x,y-4,x+4,y-15,'#e1b470',2);

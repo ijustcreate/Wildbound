@@ -20,18 +20,38 @@ const worldTime=g=>Number.isFinite(g.time)?g.time:0;
 const keySource=/quest|reward|treasure|boss|legendary|unique|recovered bag|recovery|chest|starter|cache|trial|prize|moonveil|skiff|owned|lockbox|mystery|keepsake|lost item|return|loan|artifact|salvage/i;
 const commonMaterials=new Set(['arrow','stick','log','stone','wood','ore','coal','fruit','apple','coconut','meat','bone_shard','web_silk','beast_fang','cloth','iron','copper','gold','potion','stamina_potion','cartridge','raw_ice','foraged_mushroom','red_mushroom','cave_fungus','honeycomb','water','rope','trap']);
 const eligibleSource=/enemy drop|enemy equipment|skeleton drop|archer drop|skeleton remains|beast remains|spider silk|anaconda remains|ground loot|recovered arrows|arrow|harvest|tree|rock|fruit|wood|ore|scrap|wild |plant|dropped$/i;
+// Explicit recovery/ownership and quest flags still protect an item. The
+// inventory Drop action is otherwise a deliberate surrender of ground loot,
+// including equipment and ordinary bags with their actual contents.
+function protectedDrop(item){
+ const def=ITEMS[item?.type];
+ if((!def&&item.type!=='gold')||item.recovery||item.starterStock||item.dropOwner!=null||item.recoveryId!=null||item.questItem||item.babblefishOwner||item.protected||item.captureContainer||item.desktopDropRecovery||def?.questReward||def?.bossOnly||def?.devOnly||def?.gmOnly||def?.npcOnly)return true;
+ if(item.type==='babblefish'||item.type.startsWith('caught_')||item.type.startsWith('library-')||item.type==='dreamember_lantern')return true;
+ return Array.isArray(item.contents)&&item.contents.some(entry=>entry&&protectedDrop(entry));
+}
 export function scavengerEligible(item){
- if(!finitePoint(item)||!Number.isSafeInteger(item.qty)||item.qty<=0||item.railwaySurface||item.surfaceEmbedded||item.quicksandHidden||item.quicksandSink>0||item.recovery||item.starterStock||item.dropOwner!=null||item.recoveryId!=null||item.questItem||item.babblefishOwner||item.protected||item.sockets?.length||item.contents?.some?.(Boolean)||item.captureContainer||item.desktopDropRecovery)return false;
- if(item.type==='gold')return !item.playerDropped&&item.source==='Enemy gold';
- const def=ITEMS[item.type];if(!def||def.questReward||def.bossOnly||def.devOnly||def.gmOnly||def.npcOnly||def.skillScroll||def.relic||def.bag||def.mount||def.trinket||def.supplyOnly||['unique','legendary','epic','mythic'].includes(def.rarity))return false;
+ if(!finitePoint(item)||!Number.isSafeInteger(item.qty)||item.qty<=0||item.railwaySurface||item.surfaceEmbedded||item.quicksandHidden||item.quicksandSink>0||protectedDrop(item))return false;
+ if(item.playerDropped){
+  // A player's display name is not provenance; e.g. "Treasure dropped".
+  // Ignore the source heuristics only for the canonical inventory-drop label.
+  return / dropped$/i.test(String(item.source||''))||!keySource.test(String(item.source||''));
+ }
+ if(item.type==='gold')return item.source==='Enemy gold';
+ const def=ITEMS[item.type];
+ if(item.sockets?.length||item.contents?.some?.(Boolean)||def.skillScroll||def.relic||def.bag||def.mount||def.trinket||def.supplyOnly||['unique','legendary','epic','mythic'].includes(def.rarity))return false;
  if(keySource.test(String(item.source||'')))return false;
- // Player-dropped equipment, rolled/socketable gear and irreplaceable
- // singleton supplies are never stolen. Ordinary stackable junk is safe.
- if(item.playerDropped&&(def.slot||item.roll||def.rarity==='rare'||!commonMaterials.has(item.type)))return false;
- if(item.type==='babblefish'||item.type.startsWith('caught_')||item.type.startsWith('library-')||item.type==='dreamember_lantern')return false;
- return commonMaterials.has(item.type)||(['common','uncommon','rare'].includes(def.rarity||'common')&&!item.playerDropped&&(!!item.source&&eligibleSource.test(item.source)||!item.source&&!def.slot));
+ return commonMaterials.has(item.type)||(['common','uncommon','rare'].includes(def.rarity||'common')&&(!!item.source&&eligibleSource.test(item.source)||!item.source&&!def.slot));
 }
 export const lootScavengerCarried=item=>item?.scavenger?.phase==='carry';
+// Until the final removal the loot record remains collectible. Unrevealed
+// ordinary loot visibly sinks at its original location, while revealed/void
+// carried loot follows the leading rat, so use the matching visible position.
+export function lootScavengerPickupPoint(item,p,x=p.x,y=p.y){
+ const s=item?.scavenger;if(s?.phase!=='carry'||s.realm!=='ordinary'||!finitePoint(s.origin))return item;
+ const radius=ITEMS.dreamember_lantern?.lightSource?.radius||DREAMEMBER_SCAVENGER_RADIUS;
+ const revealed=!submergedEquipment(p)&&[p.equipment?.hand1,p.equipment?.hand2].includes('dreamember_lantern')&&Math.hypot(x-item.x,y-item.y)<=radius;
+ return revealed?item:s.origin;
+}
 export function resetLootScavenger(item,g){if(!item)return;delete item.scavenger;item.scavengeSince=worldTime(g);}
 export function scavengerSurface(g){
  return ['play','won','lobby'].includes(g.phase)&&!g.trainTest?.preparing&&!g.trainTest?.wildLandsOverview;

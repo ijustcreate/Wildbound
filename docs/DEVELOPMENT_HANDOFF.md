@@ -1,3 +1,7 @@
+# December 27 Twilight follow-up and Starglobe
+
+Inclusive rat cleanup, flight spawns, Brinebell exteriors, and Starglobe relocated. [Combined handoff](history/2026-12-27-twilight-starglobe-followup.md).
+
 # December 27 extended world and arcade playtest refinements
 
 Ambient occlusion, corrected tunnel and world interactions, wildlife, and refined arcade games. [Combined handoff](history/2026-12-27-extended-world-arcade-playtest.md).

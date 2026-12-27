@@ -6,6 +6,7 @@ import {HOGWARTS_THEMED_ROOMS} from './hogwarts-themed-props.mjs';
 import {paintHogwartsThemedProp} from './hogwarts-themed-prop-art.mjs';
 import {HOGWARTS_DUELLING_CLUB as club} from './hogwarts-duelling-club-layout.mjs';
 import {hogwartsLocalPoint} from './hogwarts-coordinates.mjs';
+import {starGlobeBlocks} from './starglobe-layout.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
 
 const toWorld = ({ x, y }) => ({ x: x * CASTLE_SCALE, y: y * CASTLE_SCALE });
@@ -172,6 +173,7 @@ export function hogwartsCastleBlocked(id,x,y,radius=0,design) {
   // The mask is four-world-pixel cells; explicitly cover the projected stone
   // lip so a walker does not penetrate its two-pixel front edge.
   if(HOGWARTS_FLOORS[id].hearths.some(h=>hearthBlocks(h,x,y,radius,null,{halfWidth:24,back:24,front:2})))return true;
+  if(starGlobeBlocks(id,x,y,radius))return true;
   const mask=walkMask(id,plan,design);
   if(!open(mask,x,y)) return true;
   if(radius<=0) return false;

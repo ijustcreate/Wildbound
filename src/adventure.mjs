@@ -1,5 +1,5 @@
 import {tickRoomLootScavengers} from './room-loot-scavengers.mjs';
-import {tickLootScavengers,lootScavengerCarried} from './loot-scavengers.mjs';
+import {tickLootScavengers,lootScavengerCarried,lootScavengerPickupPoint} from './loot-scavengers.mjs';
 import {rollEnemyGold,validGoldQty,creditGroundGold} from './ground-gold.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {ensureOutfits,openOutfitKeeper,outfitInventoryAction} from './outfit-keeper.mjs';
@@ -491,7 +491,7 @@ export const adventureMethods = {
     if(type==='gold'){
       if(!validGoldQty(qty))return false;
       const position=metadata.railwaySurface?{x,y,railwaySurface:metadata.railwaySurface,railwayLootLift:metadata.railwayLootLift}:lootSpot(this,x,y);
-      const item={id:this.nextId++,...position,type,qty,source,manualPickup:false};
+      const item={id:this.nextId++,...position,type,qty,source,manualPickup:false,...(metadata.playerDropped?{playerDropped:true}:{})};
       this.loot.push(item);return item;
     }
     this.onSound("drop",{x,y});
@@ -577,8 +577,8 @@ export const adventureMethods = {
   },
   nearbyLoot(p) {
     return this.loot
-      .filter((l) => l.type!=='gold' && !lootScavengerCarried(l) && canReachRailwayLoot(p,l) && dist(p, l) < 65)
-      .sort((a, b) => dist(a, p) - dist(b, p))[0];
+      .filter((l) => l.type!=='gold' && canReachRailwayLoot(p,l) && dist(p, lootScavengerPickupPoint(l,p)) < 65)
+      .sort((a, b) => dist(lootScavengerPickupPoint(a,p),p) - dist(lootScavengerPickupPoint(b,p),p))[0];
   },
   nearbyArrow(p) {
     return this.arrows
@@ -608,10 +608,10 @@ export const adventureMethods = {
   },
   collect(p, l, quick = false) {
     if(p.fate==='ghost')return false;
-    if (!l || lootScavengerCarried(l) || !this.loot.includes(l) || !canReachRailwayLoot(p,l) || dist(p, l) > 65 + stat(p, "magnet"))
+    if (!l || !this.loot.includes(l) || !canReachRailwayLoot(p,l) || dist(p, lootScavengerPickupPoint(l,p)) > 65 + stat(p, "magnet"))
       return false;
     if(l.type==='gold'){
-      if(p.hp<=0||p.room||p.ui||p.broomMount||p.wingHover||p.vehicleId||(p.jumpHeight||0)>8||(p.redwoodTier||0)>0||l.quicksandHidden||dist(p,l)>=25||!creditGroundGold(p,l.qty))return false;
+      if(p.hp<=0||p.room||p.ui||p.broomMount||p.wingHover||p.vehicleId||(p.jumpHeight||0)>8||(p.redwoodTier||0)>0||l.quicksandHidden||dist(p,lootScavengerPickupPoint(l,p))>=25||!creditGroundGold(p,l.qty))return false;
       this.loot=this.loot.filter(i=>i!==l);
       record(p,'lootRecovered',l.qty);
       actionFeedback(this,p,{key:'gold',text:'Gold',quantity:l.qty});
@@ -1576,13 +1576,12 @@ export const adventureMethods = {
           if(l.type==='gold'){if(!blocked)this.collect(p,l);continue;}
           if (
             !blocked &&
-            !lootScavengerCarried(l) &&
             canReachRailwayLoot(p,l) &&
             !l.manualPickup &&
             l.type !== "potion" &&
             l.type !== "stamina_potion" &&
             ITEMS[l.type]?.stack &&
-            dist(p, l) < 25 + stat(p, "magnet")
+            dist(p, lootScavengerPickupPoint(l,p)) < 25 + stat(p, "magnet")
           ) {
             if (ITEMS[l.type].relic||canGive(p.inventory, l.type, l.qty)) this.collect(p, l);
             else this.inventoryFullNotice(p, l.id ?? l.type);

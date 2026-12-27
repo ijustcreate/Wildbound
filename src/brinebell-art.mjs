@@ -45,7 +45,9 @@ function paintDock(c,d){
 export function drawBrinebellGround(c,g,bounds){
  if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return;
  const dream=iriDreamGeometry(g);
- if(g.trainTest.activeTwilightReality){if(iriDreamVisible(g,g.players,dream)&&overlaps(bounds,dream.floor)){drawHouseFloor(c,dream.house);shadeHarborFloor(c,dream.house);if(g.liveEditView?.shadows!==false)paintHouseAO(c,dream.house,{bounds,material:'wood'});drawIriCircle(c,dream,g.time||0);for(const f of dream.house.furniture)if(f.ground&&overlaps(bounds,f))drawBrinebellFixture(c,f);}return;}
+ // The Void is an alternate reality of the same village; keep the authored
+ // geometry in the base scene so the shared Twilight grade and Dreamember
+ // masks can recolor it. Do not replace the town with the single Iri room.
  for(const d of BRINEBELL_DOCKS.slice(1))if(visible(bounds,d.x,d.y,600)){
   paintDock(c,d);
   const x=d.pierX??d.x,y=d.pierY??d.y;
@@ -81,30 +83,27 @@ export function drawBrinebellGround(c,g,bounds){
  }
 }
 // The arch is composited after the lower water actors and before upper walkers.
-export function drawBrinebellStoneBridge(c,g,bounds){if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom||g.trainTest.activeTwilightReality)return;for(const h of brinebellBuildings(g.trainTest.design))for(const f of h.furniture)if(f.brinebellPart==='stonebridge'&&overlaps(bounds,f))drawBrinebellFixture(c,f);}
+export function drawBrinebellStoneBridge(c,g,bounds){if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return;for(const h of brinebellBuildings(g.trainTest.design))for(const f of h.furniture)if(f.brinebellPart==='stonebridge'&&overlaps(bounds,f))drawBrinebellFixture(c,f);}
 function iriSubjects(g,bounds,animator,owners){
  const geom=iriDreamGeometry(g),result=[];
  if(!geom||!overlaps(bounds,{x:geom.floor.x-80,y:geom.floor.y-180,w:geom.floor.w+160,h:geom.floor.h+260}))return result;
  const party=g.players.filter(p=>!owners?.length||owners.includes(p.id));
- if(!iriDreamVisible(g,party,geom)){
-  if(g.trainTest.activeTwilightReality)result.push({depth:geom.floor.y+geom.floor.h,brinebellPaint:c=>drawHarborBuilding(c,geom.house,true)});
-  return result;
- }
- if(g.trainTest.activeTwilightReality)for(const a of geom.house.walls)if(a.kind==='window'&&!a.destroyed)result.push({depth:a.y+a.h+1,brinebellPaint:c=>dressWindow(c,a,'herbs',true)});
+ // The common building/cutaway pass draws Sedge & Salve exactly once.
+ if(!iriDreamVisible(g,party,geom))return result;
  result.push({depth:geom.candle.y,brinebellPaint:c=>drawIriCandle(c,geom,g.time||0)});
  for(const a of iriDreamActors(g,geom))result.push({depth:a.y,brinebellPaint:c=>animator.draw(c,a,g.time,48*(a.brinebellSpec.scale||1))});
  return result;
 }
 export function brinebellSubjects(g,bounds,animator,owners){
  if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return [];
- if(g.trainTest.activeTwilightReality)return iriSubjects(g,bounds,animator,owners);
+ const twilight=!!g.trainTest.activeTwilightReality;
  const result=harborWoodland(bounds).map(tree=>({depth:tree.rootY,brinebellPaint:c=>drawHarborTree(c,tree,g)}));
  result.push(...harborGardenSubjects(bounds,g.time||0),...iriSubjects(g,bounds,animator,owners));
  const night=timeOfDay(g)==='night';
  const clock=g.time||0;
  for(const [i,[u,v]] of [[210,520],[431,533],[720,456],[291,491]].entries()){
   const q=surveyPoint(u,v),phase=clock*.21+i*1.8,x=q.x+Math.sin(phase)*62,y=q.y+Math.cos(phase)*17;
-  if(!night&&visible(bounds,x,y,35))result.push({depth:y+32,brinebellPaint:c=>drawBeachGull(c,{x,y:y-15},clock,i)});
+  if(!twilight&&!night&&visible(bounds,x,y,35))result.push({depth:y+32,brinebellPaint:c=>drawBeachGull(c,{x,y:y-15},clock,i)});
  }
  for(const [i,[u,v]] of [[154,115],[198,107],[712,119],[332,274],[683,418]].entries()){
   const q=surveyPoint(u,v);
@@ -116,12 +115,12 @@ export function brinebellSubjects(g,bounds,animator,owners){
   }});
  }
  for(const h of brinebellBuildings(g.trainTest.design)){
-  const f=h.floors[0],bottom=Math.max(...h.floors.map(f=>f.y+f.h));
+  const f=h.floors[0],bottom=Math.max(...h.floors.map(f=>f.y+f.h)),lit=night||twilight&&h.key==='herbs';
   if(visible(bounds,f.x+f.w/2,(f.y+bottom)/2,Math.max(f.w,bottom-f.y)/2+85)&&!occupied(h,g))
-   result.push({depth:bottom,brinebellPaint:c=>{drawHarborBuilding(c,h,night);chimneySmoke(c,h,g.time||0);}});
+   result.push({depth:bottom,brinebellPaint:c=>{drawHarborBuilding(c,h,lit);if(!twilight)chimneySmoke(c,h,g.time||0);}});
   if(overlaps(bounds,h.base)&&occupied(h,g)){
    for(const a of h.walls)if(a.kind==='window'&&!a.destroyed)result.push({
-    depth:a.y+a.h+1,brinebellPaint:c=>dressWindow(c,a,h.key,night)
+    depth:a.y+a.h+1,brinebellPaint:c=>dressWindow(c,a,h.key,lit)
    });
   }
   for(const tree of h.trees)if(!tree.depleted&&visible(bounds,tree.x,tree.y,190)){
@@ -138,6 +137,9 @@ export function brinebellSubjects(g,bounds,animator,owners){
  for(const h of brinebellBuildings(g.trainTest.design))for(const f of h.furniture)
   if(f.brinebellPart==='patiofence'&&!f.destroyed&&overlaps(bounds,f))
    result.push({depth:f.y+f.h-6,brinebellPaint:c=>drawBrinebellFixture(c,f)});
+ // Keep ordinary villagers, livestock and scheduled ferry behavior in their
+ // existing realm; the paired Iri actors above are the sole local exception.
+ if(twilight)return result;
  const boats=brinebellBoats(g),actors=brinebellActors(g);
  const ferryUnderway=boats.some(b=>b.ferry&&b.route);
  for(const a of [...actors,...brinebellSheep(g)])if(!(a.id===IRI_PRIMARY&&iriDreamDiscovered(g)&&iriDreamVisible(g))&&!(ferryUnderway&&a.id==='brinebell_tam')&&visible(bounds,a.x,a.y,90)){
