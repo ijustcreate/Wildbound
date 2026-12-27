@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ArcadeMusic,ARCADE_MUSIC_PROFILES,retroTransfer,MidnightSfx,midnightSoundBuffer,MIDNIGHT_SOUND_IDS} from '../src/felix-arcade-audio.mjs';
+import {ArcadeMusic,ARCADE_MUSIC_MIX,ARCADE_MUSIC_PROFILES,retroTransfer,MidnightSfx,midnightSoundBuffer,MIDNIGHT_SOUND_IDS} from '../src/felix-arcade-audio.mjs';
 import {MUSIC_TRACKS} from '../src/music.mjs';
 function fixture(){
  const param=()=>({value:0,setTargetAtTime(v){this.value=v}});
@@ -24,7 +24,7 @@ test('single cabinet track crossfades back to world, releases old source and res
  assert.equal(m.update({volume:.5},.1),1);
  assert.equal(await frames(m,{id:'midnight-hunt'}),0);
  assert.equal(m.inspect().voiceCount,1);assert.equal(f.media.length,1);
- const playGain=m.voice.gain.gain.value;assert(playGain>.2);
+ const playGain=m.voice.gain.gain.value;assert.equal(ARCADE_MUSIC_MIX,.38);assert(Math.abs(playGain-.5*ARCADE_MUSIC_MIX)<.001);assert(playGain<.5*.74*.53);
  await frames(m,{id:'midnight-hunt',mode:'paused'},3);assert(m.voice.gain.gain.value<playGain*.3);
  await frames(m,{id:'midnight-hunt',preview:true},3);assert.equal(m.voice.gain.gain.value,0);
  const share=await frames(m,{id:'crystal-stack'});assert(share<.01);assert(f.media[0].paused);assert(f.media[0].removed);assert.equal(m.inspect().voiceCount,1);

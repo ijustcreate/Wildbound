@@ -142,6 +142,7 @@ import {tickSwimming,inDeepWater} from './swimming.mjs';
 import {tickControlledWater} from './controlled-water.mjs';
 import {houseKeepsWorld} from './house-victory.mjs';
 import {tickQuicksand,tickQuicksandLoot} from './quicksand.mjs';
+import {tickEnemyQuicksand,skirtEnemySand,sandStepClear,rescueSandLoot} from './enemy-quicksand.mjs';
 import {tickBoardSequence} from './board-sequence.mjs';
 import {skipFinishedBoardTurns} from './board-turns.mjs';
 import {canHitEventTestBoard,hitEventTestBoard,tickEventTestBoardPresentation} from './event-test-board.mjs';
@@ -154,6 +155,7 @@ import {hitClassicIce} from './ice-thermal.mjs';
 import {tickEnemyIceWater} from './enemy-ice-water.mjs';
 import {hasAimWeapon, updateAimFacing} from './ranged-aim.mjs';
 import {collisionOffset, actorRadius, clearShot, navigateEnemy,flies} from './navigation.mjs';
+import {steerAroundCreatureWeb} from './creature-web-avoidance.mjs';
 import {mountainMovementScale} from './wild-mountain-layout.mjs';
 import {tickMountainPursuit} from './wild-mountain-encounters.mjs';
 import {withStationQueries} from './railway-station.mjs';
@@ -858,6 +860,16 @@ export class Game {
     const ground = actor.swimming&&(actor.underWildIce||actor.kind==='scooby_doo'&&actor.underBridge)?'water':waterAt(this, actor.x, actor.y + collisionOffset(this,collider));
     const canSwim=this.players.includes(actor)||actor.iceEnemyWater?.mode==='swim'||actor.heroFollower===true||!!reedShark(actor.kind)||['snake','anaconda','shore_goblin','bullywug','oathless_captain','river_otter','scooby_doo'].includes(actor.kind)||actor.villagerId==='april';
     const crossesWater=canSwim||actor.holidayReindeer;
+    if(groundedForTerrain&&this.webs?.length&&!this.players.includes(actor)){
+      const radius=actorRadius(collider),offset=collisionOffset(this,collider);
+      const steer=steerAroundCreatureWeb(this,actor,dx,dy,radius,(x,y)=>!this.blocked(x,y,radius,false,crossesWater,false,offset,0,false,actor));
+      if(steer){
+        const facing=(actor.faceX||0)*dx+(actor.faceY||0)*dy,length=Math.hypot(dx,dy);
+        dx=steer.dx;dy=steer.dy;
+        // Preserve strafing/attack-facing while turning normal walking.
+        if(facing>length*.7&&length){actor.faceX=dx/length;actor.faceY=dy/length;}
+      }
+    }
     const frosted=reindeerFrostAt(this.trainTest||this,actor.x,actor.y);
     if(canSwim&&groundedForTerrain&&ground==='water'&&!frosted){dx*=.58;dy*=.58;}
     if (groundedForTerrain && isQuicksand(ground)) {
@@ -868,13 +880,14 @@ export class Game {
       dx *= factor;
       dy *= factor;
     }
+    if(groundedForTerrain&&!this.players.includes(actor))[dx,dy]=skirtEnemySand(this,actor,dx,dy);
     const oldX = actor.x,
       oldY = actor.y,
       steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 3));
     const north = overlookNorth(this);
     const bodies=contactCandidates(this,actor,dx,dy);
     const leader=actor.heroFollower&&actor.leader;
-    const stepClear=(x,y)=>bodyStepClear(bodies,actor,x,y)&&(!leader||
+    const stepClear=(x,y)=>(this.players.includes(actor)||sandStepClear(this,actor,x,y))&&bodyStepClear(bodies,actor,x,y)&&(!leader||
       Math.hypot(x-leader.x,y-leader.y)>=Math.min(actor.leaderClearance,Math.hypot(actor.x-leader.x,actor.y-leader.y))-.0001);
     for (let i = 0; i < steps; i++) {
       const x = tetherCoordinate(tether,'x',this.mapMode==='boundless'?actor.x+dx/steps:clamp(actor.x + dx / steps, 24, WORLD - 24));
@@ -891,14 +904,7 @@ export class Game {
       if (y!==actor.y && stepClear(actor.x,y) && (!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
     }
     const moved = Math.hypot(actor.x - oldX, actor.y - oldY);
-    if (!this.players.includes(actor)) {
-    if (groundedForTerrain && isQuicksand(waterAt(this, actor.x, actor.y + collisionOffset(this,actor))))
-      actor.sink =
-        moved < 0.01
-          ? Math.min(16, (actor.sink || 0) + 7 * 0.016)
-          : Math.max(0, (actor.sink || 0) - 0.08);
-    else actor.sink = Math.max(0, (actor.sink || 0) - 0.2);
-    }
+
     actor.moving = moved > 0.01;
     if(['snake','anaconda','shore_goblin','bullywug','oathless_captain','river_otter'].includes(actor.kind)||actor.villagerId==='april')actor.swimming=waterAt(this,actor.x,actor.y)==='water';
     actor.step = (actor.step || 0) + moved * 0.13;
@@ -1921,6 +1927,7 @@ export class Game {
       if(e.kind==='squirrel'&&(e.hp<=0||e.faction==='ally'||e.allyOwner!=null||e.controlledBy!=null))clearSquirrelCanopy(this,e);
       if(launched?.has(e))continue;
       if(e.kind==='squirrel'&&tickSquirrelTree(this,e,dt,targets))continue;
+      if(tickEnemyQuicksand(this,e,dt))continue;
       if(tickEnemyIceWater(this,e,dt))continue;
       if(e.cryptBoss||e.denSpider)continue;
       if(e.smokeMonsterRole){tickSmokeMonster(this,e,dt);continue;}
@@ -2613,14 +2620,14 @@ export class Game {
       if(e.kind!=='bee_hive'){summonGhost(this,e);summonNecromancerOnKill(this,e);}
       this.killedCreatures ??= Object.create(null);
       this.killedCreatures[e.kind] = (this.killedCreatures[e.kind] || 0) + 1;
-      this.enemyLoot(e);
+      const sandLootFirst=this.loot.length;this.enemyLoot(e);rescueSandLoot(this,e,sandLootFirst);
       defeatTrialMember(this,e);
       this.cleared++;
       this.onSound(e.nocturneBossRole?'magic':creatureCue(e.kind,'death'),e);
       if(!e.nocturneBossRole)this.effects.push({
         x: e.x,
         y: e.y,
-        text: e.drownedByIce?'DROWNED':e.kind==='flame_skull'?(e.skullName||'The flame skull'):e.state === "snared" ? "TRAPPED!" : "CLEARED",
+        text: e.sandLost?'SUNK':e.drownedByIce?'DROWNED':e.kind==='flame_skull'?(e.skullName||'The flame skull'):e.state === "snared" ? "TRAPPED!" : "CLEARED",
         color: "#b9e6a1",
         life: e.kind==='flame_skull'?3:1,
       });

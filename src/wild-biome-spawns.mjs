@@ -8,6 +8,7 @@ import {wakeReedSharks,reedSharkTargets} from './reed-shark-encounters.mjs';
 import {retireReedSharks} from './reed-shark-data.mjs';
 import {reedShark} from './reed-shark-data.mjs';
 import {creatures} from './definitions.mjs';
+import {wildPursuitPace} from './wild-pursuit-variation.mjs';
 import {actorRadius,clearShot} from './navigation.mjs';
 import {monsterFaction,rival} from './monster-factions.mjs';
 import {streamRegion} from './railway-stream.mjs';
@@ -263,6 +264,7 @@ function spawn(g,plan,member,point,record,healthScale=1){
  if(kind==='zombie')equipBellkeeper(enemy);
  if(Number.isFinite(record?.hp))enemy.hp=Math.min(enemy.hp,Math.max(1,record.hp));
  if(kind==='anaconda')initializeAnaconda(enemy,g);
+ enemy.speed*=wildPursuitPace(enemy,creatures[enemy.kind]?.edited);
  g.enemies.push(enemy);
  return enemy;
 }
@@ -465,7 +467,10 @@ export function syncWildWebs(g){
   if(e.hp<=0||e.faction==='ally')continue;
   // The nocturnal roaming black spider has no brood, but it still owns a
   // small web-dressed territory around its original forest spawn.
-  const roaming=e.nocturnalForestSpider&&e.kind==='spider'&&Number.isFinite(e.homeX)&&Number.isFinite(e.homeY);
+  // Silkfall's permanent black sentries use this same actual web lifecycle;
+  // unlike roaming forest spiders they do not become nocturnal.
+  const sentry=e.kind==='spider'&&String(e.wildSpawnKey||'').startsWith('silkfall-sentry-')&&roomKey(g.trainTest?.design||{})==='surface';
+  const roaming=(e.nocturnalForestSpider||sentry)&&e.kind==='spider'&&Number.isFinite(e.homeX)&&Number.isFinite(e.homeY);
   if(e.nestX!=null||roaming){const group=roaming?'roaming-web:'+(e.wildSpawnKey||e.id):e.group;
     if(!nests.has(group))nests.set(group,[]);nests.get(group).push(e);}
 
@@ -475,7 +480,7 @@ export function syncWildWebs(g){
  const prior=new Map((g.webs||[]).filter(w=>w.wildNest).map(w=>[w.group,w]));
  const webs=(g.webs||[]).filter(w=>!w.wildNest);
  for(const [group,members] of nests){
-  const e=members[0],old=prior.get(group),roaming=String(group).startsWith('roaming-web:'),w=old?.room===room?old:{x:roaming?e.homeX:e.nestX,y:roaming?e.homeY:e.nestY,radius:roaming?114:145,group,wildNest:true,room};
+  const e=members[0],old=prior.get(group),roaming=String(group).startsWith('roaming-web:'),w=old?.room===room?old:{x:roaming?e.homeX:e.nestX,y:roaming?e.homeY:e.nestY,radius:roaming?(String(e.wildSpawnKey||'').startsWith('silkfall-sentry-')?96:114):145,group,wildNest:true,room};
   w.members=[...new Set([...(w.members||[]),...members.map(e=>e.wildSpawnKey).filter(Boolean)])];
   delete w.clearStartedAt;delete w.clearProgress;webs.push(w);prior.delete(group);
  }

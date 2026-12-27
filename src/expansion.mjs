@@ -25,7 +25,8 @@ import {activeHouse, contains, furnitureHeight} from './house-design.mjs';
 import {fitGardenVilla} from './house-scale.mjs';
 import {alignOverlookGate,removeOverlookBorderTrees} from './overlook-maze-layout.mjs';
 import {houseSofaSurfaces,indoorPlantBlocked} from './house-furniture-collision.mjs';
-import {navigateEnemy} from './navigation.mjs';
+import {navigateEnemy,actorRadius} from './navigation.mjs';
+import {spiderInterceptGoal} from './wild-pursuit-variation.mjs';
 import {triggerEnemyTrap} from './enemy-traps.mjs';
 import {creatures} from './definitions.mjs';
 import {sectionBlocked,drawBreakable,breakDamagedWindow,drawStructureDebris} from './structure-destruction.mjs';
@@ -251,6 +252,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   if(trap&&trap.variant!=='slow'){triggerEnemyTrap(g,e,trap);return true;}
   if(e.state==='recover'&&e.timer>0){e.timer-=dt;return true;}
   let target=targets.sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];
+  let pursuitLeash=null;
   if (adultSpider(e)) {
     const web = (g.webs || []).filter(w => w.group === e.group || Math.hypot(e.x-w.x,e.y-w.y)<w.radius+30).sort((a,b)=>Math.hypot(e.x-a.x,e.y-a.y)-Math.hypot(e.x-b.x,e.y-b.y))[0];
     if (web) {
@@ -263,6 +265,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
       // Pursuit and returning home are exclusive. Applying both movements in
       // one tick pinned adults to the inner edge of their web.
       const huntRadius=web.radius+Math.min(detection,240);
+      pursuitLeash={x:web.x,y:web.y,r:huntRadius};
       if(Math.hypot(e.x-web.x,e.y-web.y)>huntRadius||target&&Math.hypot(target.x-web.x,target.y-web.y)>huntRadius)target=null;
       if(!target&&Math.hypot(e.x-web.x,e.y-web.y)>web.radius*.82){navigateEnemy(g,e,web,dt);return true;}
     }
@@ -275,7 +278,17 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
     if(!dt){e.moving=wasMoving;return true;}
   }
   if(g.house&&!lineClear(g,e,target)){navigateEnemy(g,e,target,dt);return true;}
-  if(d>28){const moved=g.moveActor(e,e.faceX*e.speed*dt,e.faceY*e.speed*dt,insect&&e.kind!=='beetle');if(moved<e.speed*dt*.2){if(spider)navigateEnemy(g,e,target,dt);else g.moveActor(e,-e.faceY*e.speed*dt,e.faceX*e.speed*dt);}}
+  if(d>28){
+    let mx=e.faceX,my=e.faceY;
+    if(spider&&d>110&&g.players.includes(target)&&!creatures[e.kind]?.edited){
+      const goal=spiderInterceptGoal(e,target,d,pursuitLeash);
+      if(goal!==target&&!g.blocked(goal.x,goal.y,actorRadius(e))&&(!g.house||lineClear(g,e,goal))){
+        const n=Math.hypot(goal.x-e.x,goal.y-e.y)||1;mx=(goal.x-e.x)/n;my=(goal.y-e.y)/n;e.faceX=mx;e.faceY=my;
+      }
+    }
+    const moved=g.moveActor(e,mx*e.speed*dt,my*e.speed*dt,insect&&e.kind!=='beetle');
+    if(moved<e.speed*dt*.2){if(spider)navigateEnemy(g,e,target,dt);else g.moveActor(e,-e.faceY*e.speed*dt,e.faceX*e.speed*dt);}
+  }
   if(d<42&&e.cooldown<=0&&lineClear(g,e,target)&&requestEnemyGroupTurn(g,e,target)){
     if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,42,'Creature attack',e);
     if(g.players.includes(target))g.hurt(target,e.damage,e);else {target.hp-=e.damage;target.flash=.2;}

@@ -47,10 +47,10 @@ test('local ecology keeps exact enemy pool valid at spawn location and repeats b
  const pools=[huntLocalTypes(500,350,12),huntLocalTypes(1900,150,12),huntLocalTypes(1900,1100,12)];
  assert.notDeepEqual(pools[0],pools[1]);assert.notDeepEqual(pools[1],pools[2]);
  for(const p of pools)assert(p.every(i=>SURVIVOR_ENEMIES[i]&&i<12));
- const g=fixture(17,500,350);const save=g.exportSave();save.time=11.95;save.spawnClock=.02;
+ const g=fixture(17,500,350);const save=g.exportSave();save.time=47.95;save.wave=2;save.spawnClock=.02;
  assert(g.importSave(save));g.update(.1,{});const foes=g.inspect().enemies;
  assert(foes.some(e=>!e.local));assert(foes.some(e=>e.local));
- for(const e of foes.filter(e=>e.local))assert(huntLocalTypes(e.x,e.y,1).includes(SURVIVOR_ENEMIES.findIndex(a=>a.id===e.id)));
+ for(const e of foes.filter(e=>e.local))assert(huntLocalTypes(e.x,e.y,2).includes(SURVIVOR_ENEMIES.findIndex(a=>a.id===e.id)));
 });
 test('native tree trunks and tombstone bases obstruct the actual player but can be walked around',()=>{
  const g=fixture(17,1120,704);

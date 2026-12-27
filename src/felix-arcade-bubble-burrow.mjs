@@ -450,7 +450,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   text(ctx,'RELICS '+burrowRelicCount(relicMask)+'/3',296,15,relicMask===7?'#b3ebb0':'#dfc7ed',1,'right');
   for(let i=0;i<5;i++)drawHeart(ctx,303+i*13,4,i<lives);
   text(ctx,'FOES '+alive().length,374,15,foesCleared?'#b3ebb0':'#d7f5d8',1,'right');
-  rect(ctx,0,210,W,6,'#102238');text(ctx,'DIR+A BUBBLE / X JUMP / DOWN+X DROP',192,209,'#d1e6cf',1,'center');
+  rect(ctx,0,210,W,6,'#102238');text(ctx,'DIR+X BUBBLE / A JUMP / DOWN+A DROP',192,209,'#d1e6cf',1,'center');
  }
  // Original bubbly lettering uses stepped rounded pixels and translucent
  // jewel-like shading; retains the compact native game typography elsewhere.
@@ -482,7 +482,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   bubbleWord('BURROW',85,5,['#243c6a','#8294cd','#b2b8f4','#d7d8fd','#f8f4ff']);
   text(ctx,'TRAP. POP. EXPLORE.',192,127,'#b9e4d6',1,'center');
   text(ctx,'BEST '+fmt(high),192,139,'#a8becd',1,'center');
-  rect(ctx,0,207,W,9,'#132437');text(ctx,limit+' BURROWS - DIR+A BUBBLE - X JUMP',192,208,'#a9cfc8',1,'center');
+  rect(ctx,0,207,W,9,'#132437');text(ctx,limit+' BURROWS - DIR+X BUBBLE - A JUMP',192,208,'#a9cfc8',1,'center');
  }
  function draw(){
   if(disposed||!ctx)return false;

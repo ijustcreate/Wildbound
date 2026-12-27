@@ -3,7 +3,7 @@ export const HUNT_ELITE_WAVES=Object.freeze([3,5,6,7,9,11,12]);
 export const HUNT_ELITES=Object.freeze({
  slime:{name:'KING OOZE',windup:.86,rest:3.5,kind:'slam',radius:34,damage:13,hp:160},
  ghost:{name:'WRAITH QUEEN',windup:.85,rest:3.9,kind:'ring',damage:10,hp:190},
- spider:{name:'SILK MATRIARCH',windup:.75,rest:3.4,kind:'fan',damage:11,hp:205},
+ spider:{name:'SILK MATRIARCH',windup:.88,rest:3.6,kind:'web',damage:11,hp:205},
  wolf:{name:'MOONFANG',windup:.65,rest:3.2,kind:'lunge',damage:15,hp:260},
  imp:{name:'EMBER LORD',windup:.8,rest:3.6,kind:'embers',damage:13,hp:300},
  tree_ent:{name:'THORN ANCIENT',windup:1.04,rest:4,kind:'roots',radius:38,damage:17,hp:525},

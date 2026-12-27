@@ -43,7 +43,7 @@ test('timed release, chase/scatter clock pauses under ward and switches at calib
 test('collision takes life and preserves cleared dots after respawn; last life creates real terminal score',()=>{
  const {g,s}=playing(),spot=idx(1,1);s.p=actor(spot,0);s.queued=0;s.pellets=s.pellets.filter(i=>i!==spot);s.ghosts[0]={...s.ghosts[0],...actor(spot,0),mode:'chase'};
  assert(g.importSave(s));step(g,1,0);assert.equal(g.getState().lives,2);assert.equal(g.inspect().transition,'death');const count=g.getState().pelletsRemaining;step(g,60,0);assert.equal(g.getState().pelletsRemaining,count);assert.equal(g.inspect().p.cell,idx(13,15));
- const final={...s,lives:1,score:700};assert(g.importSave(final));step(g,1,0);assert.equal(g.getState().mode,'lost');assert.equal(g.getState().highScore,700);assert.equal(g.exportSave(),null);
+ const final={...s,lives:1,score:700};assert(g.importSave(final));step(g,1,0);assert.equal(g.getState().mode,'playing');assert.equal(g.inspect().transition,'death');step(g,60,0);assert.equal(g.getState().mode,'lost');assert.equal(g.getState().highScore,700);assert.equal(g.exportSave(),null);
 });
 test('new loot milestones, fruit score and strict checkpoint validation with deterministic continuation',()=>{
  const {g,s}=playing(),m=g.inspect().maze,n=Math.floor(m.pelletCells.length*.32),dot=m.pelletCells.find(i=>!m.powers.includes(i)&&i!==idx(13,15)),out=mazeDirections(m,dot)[0],from=mazeNeighbor(m,dot,out),d=(out+2)%4;

@@ -81,7 +81,7 @@ export function tickAnaconda(g,e,targets,dt,stats={},behaviors={}){
     e.state='hunt';
     const d=distance(e,target),dx=(target.x-e.x)/(d||1),dy=(target.y-e.y)/(d||1);
     if(behaviors.melee!==false&&e.cooldown<=0&&d<(stats.attackRange??145)&&clearShot(g,e,target)&&requestEnemyGroupTurn(g,e,target,{rush:true})){
-      e.state='windup';e.timer=stats.windup??.9;e.dx=dx;e.dy=dy;e.faceX=dx;e.faceY=dy;e.anacondaTree=null;
+      e.state='windup';e.timer=stats.windup??.9;e.dx=dx;e.dy=dy;e.faceX=dx;e.faceY=dy;e.anacondaHeading=Math.atan2(dy,dx);e.anacondaTree=null;
     }else if(behaviors.hunt!==false&&(stats.detection==null||d<stats.detection)){
       if(g.house&&!clearShot(g,e,target))navigateEnemy(g,e,target,dt);
       else{
@@ -92,7 +92,13 @@ export function tickAnaconda(g,e,targets,dt,stats={},behaviors={}){
         const delta=Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading));
         e.anacondaHeading=heading+clamp(delta,-dt*3,dt*3);e.faceX=Math.cos(e.anacondaHeading);e.faceY=Math.sin(e.anacondaHeading);
         const step=(e.speed??46)*dt,travel=g.moveActor(e,e.faceX*step,e.faceY*step);
-        if(travel<step*.2){const turn=(e.orbit||1)*1.1;e.anacondaHeading+=turn;g.moveActor(e,Math.cos(e.anacondaHeading)*step,Math.sin(e.anacondaHeading)*step);}
+        if(travel<step*.2){
+          // Turn gradually into a clear contact tangent rather than snapping
+          // the head by over sixty degrees on one blocked frame.
+          const turn=(e.orbit||1)*Math.min(.42,dt*7);
+          e.anacondaHeading+=turn;e.faceX=Math.cos(e.anacondaHeading);e.faceY=Math.sin(e.anacondaHeading);
+          g.moveActor(e,e.faceX*step,e.faceY*step);
+        }
       }
     }
   }

@@ -8,7 +8,7 @@ import {LAND_OUTLINE,PORTAL_ISLAND,wildLandsCoastDistance,wildLandsOpenOcean,wil
 import {TIDEGLASS_COASTLINES,tideglassEdge,tideglassIntersects,tideglassOcean,tideglassPathDistance} from './tideglass-layout.mjs';
 import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 
-const CELL=512, WAKE_RADIUS=980, MAX_ACTIVE=24, MAX_RELEASED=12, MAX_SHOREBIRDS=12;
+const CELL=512, WAKE_RADIUS=980, MAX_ACTIVE=24, MAX_RELEASED=12, MAX_SHOREBIRDS=4;
 const LIVE_SECONDS=360, MOVE_STEP=1/15;
 const CARDINALS=[[8,0],[-8,0],[0,8],[0,-8]];
 const shoreCells=new Map(), runtime=new WeakMap();
@@ -59,6 +59,13 @@ export function wildCoastalHabitat(d,kind,x,y){
  const range=kind==='sandpiper'?72:145;
  const nearCoast=tideglass&&Math.abs(tideglassEdge(x,y))<=range||wildLandsCoastDistance(x,y)<=range;
  if(!nearCoast)return false;
+ if(kind==='sandpiper'){
+  // Wet swash only: at most 24 px from real land/shallow boundary. Never inland lakes.
+  const other=surface==='grass'?'shallow':surface==='shallow'?'grass':null;
+  if(!other||surface==='shallow'&&!ocean||wildLandsSurfaceAt(d,x,y)!==surface)return false;
+  return [[18,0],[-18,0],[0,18],[0,-18],[16,16],[-16,16],[16,-16],[-16,-16]].some(([dx,dy])=>
+   wildLandsSurface(d,x+dx,y+dy)===other&&wildLandsSurfaceAt(d,x+dx,y+dy)===other&&(other!=='shallow'||wildLandsOpenOcean(x+dx,y+dy)));
+ }
  return ocean?surface==='shallow'&&wildLandsSurfaceAt(d,x,y)==='shallow':surface==='grass'&&wildLandsSurfaceAt(d,x,y)==='grass';
 }
 
@@ -143,6 +150,7 @@ export function tickWildCoastalPelicans(g,dt){
  const field=fieldFor(t);
  // Flight uses the normal simulation tick, not the crab/fish cadence.
  const flyers=field.animals.filter(a=>a.kind==='pelican');
+ for(const a of field.animals)if(a.kind==='sandpiper')tickSandpiper(a,dt,t.time,g.players||[],(x,y)=>wildCoastalHabitat(t.design,'sandpiper',x,y),(x,y)=>wildLandsSurfaceAt(t.design,x,y)==='shallow');
  if(flyers.length){
   if(field.perchSource!==t.visibleForest){field.perchSource=t.visibleForest;field.perches=(t.visibleForest||[]).filter(r=>r.kind==='rock'&&r.coastal&&r.size>=125);}
   for(const a of flyers){
@@ -175,7 +183,7 @@ export function tickWildCoastalCritters(g,dt){
    else continue;
   }
   if(a.kind==='pelican')continue;
-  if(a.kind==='sandpiper'){tickSandpiper(a,step,t.time,g.players||[],(x,y)=>wildCoastalHabitat(t.design,'sandpiper',x,y),(x,y)=>wildLandsSurfaceAt(t.design,x,y)==='shallow');continue;}
+  if(a.kind==='sandpiper')continue;
   if(a.kind==='gull'){moveBird(a,t.time);continue;}
   const owner=a.releasedOwner==null?null:g.players.find(p=>p.id===a.releasedOwner&&!p.room&&p.hp>0);
   const target=owner&&Math.hypot(owner.x-a.x,owner.y-a.y)>25?owner:null;

@@ -1,0 +1,18 @@
+const {app,BrowserWindow}=require('electron'),fs=require('fs'),path=require('path'),os=require('os');
+const root=process.cwd(),out=path.join(root,'test-output','midnight-rat-native');fs.mkdirSync(out,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wb-rat-')));app.commandLine.appendSwitch('mute-audio');
+app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:1152,height:648,webPreferences:{backgroundThrottling:false}});w.webContents.setAudioMuted(true);const errors=[],checks=[];w.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
+const run=s=>w.webContents.executeJavaScript(s),shot=async(name,s)=>{const png=await run(s);fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(png.split(',')[1],'base64'));};
+try{await w.loadFile(path.join(root,'tests/felix-arcade-checkpoints.browser.html'));
+await run("(async()=>{const {drawHuntRat}=await import('../src/felix-arcade-survivor-rat.mjs');const {createSurvivorGame}=await import('../src/felix-arcade-survivor.mjs');window.ratQA={drawHuntRat,createSurvivorGame};})()");
+await shot('rat-contact-native',"(()=>{const c=document.createElement('canvas');c.width=160;c.height=8*28;const p=c.getContext('2d');p.fillStyle='#354b3c';p.fillRect(0,0,c.width,c.height);for(let d=0;d<8;d++){for(let f=0;f<4;f++){ratQA.drawHuntRat(p,{x:16+f*24,y:16+d*28,dir:d,action:'walk',frame:f});}ratQA.drawHuntRat(p,{x:112,y:16+d*28,dir:d,action:'idle',frame:0,flash:true});ratQA.drawHuntRat(p,{x:140,y:16+d*28,dir:d,action:'death',frame:2});}return c.toDataURL()})()");
+await run("(async()=>{const c=document.createElement('canvas');document.body.replaceChildren(c);c.style.cssText='width:1152px;height:648px;image-rendering:pixelated';const g=ratQA.createSurvivorGame({canvas:c,seed:4321});await g.assetsReady;g.start();window.ratQA.g=g;window.ratQA.c=c;window.ratQA.base=g.exportSave()})()");
+await shot('native-eight-rat-encounter',"(()=>{const {g,c,base}=ratQA,s=structuredClone(base),a=s.enemies[0];s.waveBanner=0;s.spawnClock=99;s.burstClock=99;s.p.weapons.forEach(w=>w.cd=99);s.enemies=Array.from({length:8},(_,d)=>({...a,id:'rat',uid:100+d,x:s.p.x+Math.sin(d*Math.PI/4)*49,y:s.p.y-Math.cos(d*Math.PI/4)*38,age:1,hp:8,maxHp:8,dir:d,moving:true,phase:d*.6}));s.uid=110;if(!g.importSave(s))throw Error('ratio fixture');g.draw();return c.toDataURL()})()");
+checks.push('All eight native rat facings use actual engine render');
+const kill=await run("(()=>{const {g,base}=ratQA,s=structuredClone(base),a=s.enemies[0];s.waveBanner=0;s.spawnClock=99;s.burstClock=99;s.p.dir=6;s.enemies=[{...a,id:'rat',x:s.p.x+13,y:s.p.y,hp:8,maxHp:8,age:1,dir:2}];if(!g.importSave(s))throw Error('rat kill fixture');g.update(1/60,{});g.draw();return {death:g.inspect().deaths.at(-1),gems:g.inspect().gems,kills:g.getState().kills};})()");
+if(kill.kills!==1||kill.death?.id!=='rat'||!kill.gems.some(g=>g.kind==='xp'))throw Error('Rat did not die/drop XP '+JSON.stringify(kill));
+await shot('rat-sword-death',"ratQA.c.toDataURL()");
+await run("(()=>{for(let i=0;i<90;i++)ratQA.g.update(1/60,{x:1,y:0});ratQA.g.draw()})()");
+const xp=await run('ratQA.g.getState().xp');if(xp<1)throw Error('Rat XP not collected');
+checks.push('Actual sword kills rat and XP picked up');
+fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({checks,kill,xp,errors},null,2));app.exit(errors.length?1:0);
+}catch(e){fs.writeFileSync(path.join(out,'error.json'),JSON.stringify({checks,errors,error:String(e)},null,2));app.exit(1)}});

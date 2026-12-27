@@ -1,6 +1,7 @@
 // Process only the existing, locally supplied Wildbound soundtrack. No MIDI,
 // third-party samples, network sources, or new melody is used by this module.
 import {musicTrack} from './music.mjs';
+import {GHOST_CUES,GHOST_SOUND_IDS,ghostSoundBuffer} from './felix-arcade-ghost-audio.mjs';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,Number(x)||0));
 const safe=f=>{try{return f()}catch{return null}};
 const disconnect=n=>safe(()=>n?.disconnect?.());
@@ -31,6 +32,9 @@ export function retroTransfer({steps,drive}){
  return curve;
 }
 function ramp(p,x,c,rate=.035){if(!p)return;safe(()=>p.setTargetAtTime(x,c.currentTime,rate));}
+// Internal arcade music trim: approximately -5.8 dB relative to prior mix.
+// User music/master/SFX preferences and world crossfade are not changed.
+export const ARCADE_MUSIC_MIX=.38;
 export class ArcadeMusic {
  constructor({audio,createMedia=file=>new Audio(file)}={}){this.audio=audio;this.createMedia=createMedia;this.voice=null;this.blend=0;this.serial=0;this.blocked=null;}
  release(){const v=this.voice;if(!v)return;this.voice=null;this.serial++;v.media.pause();v.media.removeAttribute?.('src');v.media.load?.();for(const n of v.nodes)disconnect(n);}
@@ -63,7 +67,7 @@ export class ArcadeMusic {
   if(this.voice&&this.voice.context!==this.audio.ctx){this.release();this.blend=0;}
   if(this.voice&&this.voice.id!==wanted){
    this.blend+=(0-this.blend)*(1-Math.exp(-dt/.18));
-   ramp(this.voice.gain.gain,preview?0:clamp(volume)*this.blend*.74*clamp(duck),this.voice.context);
+   ramp(this.voice.gain.gain,preview?0:clamp(volume)*this.blend*ARCADE_MUSIC_MIX*clamp(duck),this.voice.context);
    if(this.blend<.012){this.blend=0;this.release();}
    return 1-this.blend;
   }
@@ -75,7 +79,7 @@ export class ArcadeMusic {
   this.blend+=((ready?1:0)-this.blend)*(1-Math.exp(-dt/.23));
   if(this.blend>.997)this.blend=1;
   const modeGain=mode==='paused'||mode==='obscured'?.20:mode==='upgrade'?.50:mode==='title'||mode==='lobby'?.70:mode==='won'||mode==='lost'?.55:1;
-  ramp(v.gain.gain,preview?0:clamp(volume)*this.blend*.74*modeGain*clamp(duck),v.context);
+  ramp(v.gain.gain,preview?0:clamp(volume)*this.blend*ARCADE_MUSIC_MIX*modeGain*clamp(duck),v.context);
   return 1-this.blend;
  }
  inspect(){return {id:this.voice?.id||null,ready:!!this.voice?.ready,blend:this.blend,voiceCount:this.voice?1:0,failed:!!this.voice?.failed};}
@@ -96,8 +100,20 @@ const DUEL_CUES=Object.freeze({
  'duel-match-win':[.427,760,530,.26,.14,'metal'],
 });
 export const DUEL_SOUND_IDS=Object.freeze(Object.keys(DUEL_CUES));
+// Original short machinery/beam foley, not melodies or franchise samples.
+// Different envelopes correspond to the actual capture/reserve/link stages.
+const STAR_CUES=Object.freeze({
+ 'star-beam':[.32,170,510,.26,.115,12],
+ 'star-capture':[.43,840,190,.38,.145,24],
+ 'star-capture-lock':[.15,220,70,.64,.13,3],
+ 'star-reserve':[.34,105,390,.71,.12,5],
+ 'star-rescue':[.30,660,1250,.42,.135,18],
+ 'star-link':[.16,450,710,.25,.13,7],
+});
+export const STAR_SOUND_IDS=Object.freeze(Object.keys(STAR_CUES));
+export const BURROW_SOUND_IDS=Object.freeze(['burrow-oof']);
 const CUES=Object.freeze({
- ...DUEL_CUES,
+ ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,'burrow-oof':[.23,155,56,.80,.16],
  'wand':[.13,620,180,.14,.11], 'sword':[.13,180,70,.72,.15], 'magic':[.21,390,105,.25,.12],
  'enemy-shot':[.11,290,100,.35,.08], 'enemy-hit':[.07,135,76,.66,.075], 'enemy-death':[.18,150,56,.55,.14],
  'boss-arrive':[.38,100,52,.38,.16], 'boss-hit':[.10,85,50,.65,.11], 'boss-death':[.65,145,35,.52,.19],
@@ -110,7 +126,7 @@ const CUES=Object.freeze({
  'interact':[.12,330,180,.28,.10], 'key-pickup':[.18,650,1010,.09,.13], 'chest-open':[.24,430,750,.26,.15], 'chest-locked':[.10,110,74,.52,.09],
 });
 export const FROG_SOUND_IDS=Object.freeze(['car-near','splash','home-arrive','frog-win','frog-loss']);
-export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)));
+export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)));
 // Original nonmusical water foley: noisy initial water sheet, then irregular
 // small splatter impacts and a gently thinning runoff tail. No oscillators or
 // pitched drum envelope, no external recordings, no runtime audio graph cost.
@@ -154,7 +170,39 @@ export function duelSoundBuffer(ctx,id){
  }
  const gain=.72/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=gain;return b;
 }
+export function starSoundBuffer(ctx,id){
+ const recipe=STAR_CUES[id];if(!recipe)return null;
+ const [duration,start,end,noise,,rattle]=recipe,rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ let seed=0x278b619a,phase=0,slow=0,fast=0,peak=0;const filter=hz=>1-Math.exp(-2*Math.PI*hz/rate),low=filter(250),high=filter(5200);
+ for(let i=0;i<a.length;i++){
+  const t=i/rate,q=t/duration;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;slow+=low*(n-slow);fast+=high*(n-fast);
+  const hz=start*Math.pow(end/start,q);phase+=2*Math.PI*hz/rate;
+  const grit=(fast-slow)*.82+(n-fast)*.16+slow*.38;
+  const tremble=.70+.30*Math.sin(t*Math.PI*2*rattle),tone=.67*Math.sin(phase)+.14*Math.sin(phase*2.03)+.10*Math.sin(phase*3.21);
+  const shape=id==='star-reserve'?Math.sin(Math.PI*q)**.62:id==='star-capture-lock'?Math.exp(-q*4.5):Math.sin(Math.PI*q)**.45;
+  const env=clamp(t/.006)*clamp((duration-t)/.024)*shape;
+  let sample=env*(tone*(1-noise)*tremble+noise*grit);if(id==='star-link')sample+=env*grit*.15;
+  a[i]=sample;peak=Math.max(peak,Math.abs(sample));
+ }
+ const gain=.68/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=gain;return b;
+}
+// Original short nonmusical compressed-air/cloth impact. A muted chesty
+// thump and quick breath-like noise make the 'oof' readable without speech.
+export function burrowOofBuffer(ctx){
+ const duration=.23,rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
+ let seed=0x53b78f01,phase=0,lo=0,mid=0,peak=0;
+ const low=1-Math.exp(-2*Math.PI*170/rate),m=1-Math.exp(-2*Math.PI*1500/rate);
+ for(let i=0;i<a.length;i++){
+  const t=i/rate,q=t/duration;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const n=(seed>>>0)/2147483648-1;lo+=low*(n-lo);mid+=m*(n-mid);phase+=2*Math.PI*(125*Math.pow(.43,q))/rate;
+  const onset=clamp(t/.004),fade=clamp((duration-t)/.022),thump=Math.exp(-t/.044),breath=clamp(t/.014)*Math.exp(-t/.079);
+  a[i]=onset*fade*(thump*(.27*Math.sin(phase)+.38*lo)+breath*(.62*(mid-lo)+.14*(n-mid)));peak=Math.max(peak,Math.abs(a[i]));
+ }
+ const g=.68/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=g;return b;
+}
 export function midnightSoundBuffer(ctx,id){
+ if(GHOST_CUES[id])return ghostSoundBuffer(ctx,id);
+ if(id==='burrow-oof')return burrowOofBuffer(ctx);
+ if(STAR_CUES[id])return starSoundBuffer(ctx,id);
  if(DUEL_CUES[id])return duelSoundBuffer(ctx,id);
  if(id==='splash')return frogSplashBuffer(ctx);
  const [duration,start,end,noise]=CUES[id],rate=ctx.sampleRate||44100,b=ctx.createBuffer(1,Math.ceil(duration*rate),rate),a=b.getChannelData(0);
@@ -174,9 +222,9 @@ export class MidnightSfx{
  play(id){
   const a=this.audio,c=a?.ctx;if(!CUES[id]||!a?.enabled||a.pageActive===false||!a.settings?.master||!a.settings?.sfx||!c||c.state!=='running'||!a.buses?.sfx)return false;
   if(c!==this.context){this.stop();this.cache.clear();this.last.clear();this.context=c;}
-  const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:.09;
+  const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:id.startsWith('maze-dot')?.10:.09;
   if(now-prior<throttle)return false;
-  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
+  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
   let source,gain,v;
   try{if(!this.cache.has(id))this.cache.set(id,midnightSoundBuffer(c,id));
    source=c.createBufferSource();gain=c.createGain();source.buffer=this.cache.get(id);gain.gain.value=CUES[id][4];
@@ -222,8 +270,8 @@ export class FrogAmbience{
  }
  inspect(){return {active:!!this.graph,level:this.level,voiceCount:this.graph?1:0};}
 }
-let mixer=null,midnight=null,frogSfx=null,frogAmbience=null,duelSfx=null;
-export function bindArcadeEffectsMixer(audio){midnight?.stop();frogSfx?.stop();frogAmbience?.release();duelSfx?.stop();mixer=audio;midnight=new MidnightSfx(mixer);frogSfx=new MidnightSfx(mixer);frogAmbience=new FrogAmbience(mixer);duelSfx=new MidnightSfx(mixer);}
+let mixer=null,midnight=null,frogSfx=null,frogAmbience=null,duelSfx=null,starSfx=null,burrowSfx=null;
+export function bindArcadeEffectsMixer(audio){midnight?.stop();frogSfx?.stop();frogAmbience?.release();duelSfx?.stop();starSfx?.stop();burrowSfx?.stop();mixer=audio;midnight=new MidnightSfx(mixer);frogSfx=new MidnightSfx(mixer);frogAmbience=new FrogAmbience(mixer);duelSfx=new MidnightSfx(mixer);starSfx=new MidnightSfx(mixer);burrowSfx=new MidnightSfx(mixer);}
 export function playMidnightEffect(id){return midnight?.play(id)||false;}
 export function stopMidnightEffects(){midnight?.stop();}
 
@@ -233,3 +281,10 @@ export function stopFrogEffects(){frogSfx?.stop();frogAmbience?.release();}
 
 export function playDuelEffect(id){return DUEL_SOUND_IDS.includes(id)&&duelSfx?.play(id)||false;}
 export function stopDuelEffects(){duelSfx?.stop();}
+
+export function playStarEffect(id){return STAR_SOUND_IDS.includes(id)&&starSfx?.play(id)||false;}
+export function stopStarEffects(){starSfx?.stop();}
+
+export function createGhostEffects(){const effects=new MidnightSfx(mixer);return id=>id==='maze-stop'?(effects.stop(),true):GHOST_SOUND_IDS.includes(id)&&effects.play(id);}
+export function playBurrowEffect(id){return BURROW_SOUND_IDS.includes(id)&&burrowSfx?.play(id)||false;}
+export function stopBurrowEffects(){burrowSfx?.stop();}

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createSurvivorGame} from '../src/felix-arcade-survivor.mjs';
-import {HUNT_ZONE_RADIUS,HUNT_ZONE_HALF,HUNT_ZONE_DURATION,huntZoneContains,huntZoneGuardianKind,drawHuntControlZone,drawHuntZoneMarker} from '../src/felix-arcade-survivor-objectives.mjs';
+import {HUNT_ZONE_RADIUS,HUNT_ZONE_HALF,HUNT_ZONE_DURATION,huntZoneContains,huntZoneGuardianKind,drawHuntControlZone,drawHuntZoneMarker,huntZoneEdgeIndicator,drawHuntZoneEdge} from '../src/felix-arcade-survivor-objectives.mjs';
 import {huntClimate,huntSolid,huntWater} from '../src/felix-arcade-survivor-world.mjs';
 const step=(g,seconds)=>{for(let i=0;i<Math.round(seconds*60);i++){if(g.getState().mode==='upgrade')g.chooseUpgrade(2);else g.update(1/60,{});}};
 function fixture(){
@@ -30,4 +30,13 @@ test('actual expanded capture zone progresses outside old 31px, triggers exactly
 });
 test('outside the true enlarged boundary progress decays rather than captures',()=>{
  const g=fixture(),d=g.exportSave();d.objectives[0].progress=1;d.p.x=d.objectives[0].x+HUNT_ZONE_RADIUS+2;assert(g.importSave(d));step(g,.5);assert(g.inspect().objectives[0].progress<1);
+});
+
+test('nearest offscreen control zone is a tiny directional arrow outside HUD; on-screen and completed objectives draw nothing',()=>{
+ const base={player:{x:192,y:108},objectives:[{id:'left',kind:'zone',x:-200,y:108,done:false},{id:'right',kind:'zone',x:800,y:108,done:false}],viewX:0,viewY:0,width:384,height:216};
+ let a=huntZoneEdgeIndicator(base);assert.equal(a.id,'left');assert.equal(a.x,8);assert.equal(a.y,108);assert(Math.abs(Math.abs(a.angle)-Math.PI)<.0001);
+ a=huntZoneEdgeIndicator({...base,objectives:[{id:'north',kind:'zone',x:192,y:-50}],top:80});assert.equal(a.y,88);assert.equal(a.x,192);
+ assert.equal(huntZoneEdgeIndicator({...base,objectives:[{id:'close',kind:'zone',x:100,y:100},{id:'far',kind:'zone',x:800,y:108}]}),null);
+ assert.equal(huntZoneEdgeIndicator({...base,objectives:[{id:'done',kind:'zone',x:-200,y:108,done:true}]}),null);
+ const pixels=[],c={globalAlpha:.5,fillRect(...args){pixels.push(args)}};assert(drawHuntZoneEdge(c,base));assert.equal(c.globalAlpha,.5);assert(pixels.length>10&&pixels.length<100);assert(pixels.every(([x,y,w,h])=>x>=2&&x<=14&&y>=102&&y<=114&&w===1&&h===1));
 });

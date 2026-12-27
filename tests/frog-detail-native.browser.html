@@ -5,8 +5,10 @@ const canvas=document.querySelector('canvas'),checks=[],shots={};
 const check=(v,label)=>{if(!v)throw Error(label);checks.push(label)};
 const shot=(g,label)=>{g.draw();shots[label]=canvas.toDataURL('image/png')};
 let g=createFrogCrossingGame({canvas,seed:99});g.start();shot(g,'native-road');
+for(let i=0;i<650&&!g.inspect().companion;i++)g.update(.025,{});
+check(g.inspect().companion?.status==='waiting','teal companion waits naturally on a moving log');shot(g,'companion-log');
 check(reachCompanion(g),'natural log passenger intercepted via actual hop inputs');
-shot(g,'companion-back');const s=g.exportSave();
+shot(g,'companion-back');const s=g.exportSave();for(const facing of ['up','down','left','right']){const review=createFrogCrossingGame({canvas,seed:99});check(review.importSave({...s,facing}),'native rider resolves '+facing);shot(review,'companion-riding-'+facing);review.dispose();}
 let resumed=createFrogCrossingGame({canvas,seed:99});check(resumed.importSave(s),'native riding save restored');let p=frogRoute(resumed,6);check(!!p,'safe route to lily pad with passenger');for(const m of p)frogMove(resumed,m);
 check(resumed.getState().bonusCompanions===1&&resumed.getState().lives===3&&resumed.inspect().companionHeart.t>0,'one real delivered bonus and heart');shot(resumed,'companion-heart');
 g=createFrogCrossingGame({canvas,seed:99});g.start();let total=0;

@@ -1,13 +1,14 @@
-import {displayArcadeSlot} from './felix-arcade-persistence.mjs';
+import {makeHuntUpgradeHitTarget,setHuntUpgradeSelection} from './felix-arcade-survivor-upgrade-ui.mjs';
+import {displayArcadeSlot,beginArcadeRecordRun,restoreArcadeRecordRun,arcadeRecordRun,recordArcadeCompletedRun} from './felix-arcade-persistence.mjs';
 import {initialArcadeProfile,showArcadeProfileEditor} from './felix-arcade-profile.mjs';
 import {markFrogExit,consumeFrogReentry} from './felix-arcade-frog-reentry.mjs';
-import {playMidnightEffect,playFrogEffect,playDuelEffect} from './felix-arcade-audio.mjs';
+import {playMidnightEffect,playFrogEffect,playDuelEffect,playStarEffect,createGhostEffects,playBurrowEffect} from './felix-arcade-audio.mjs';
 // Native local arcade invitations and independently clocked score-attack boards.
 // Never shares an uninvited player's controller or identity with a game.
 import {WILDS_DUEL_ATTACKS} from './felix-arcade-wilds-duel.mjs';
 import {paidArcadeStart,arcadeGold} from './felix-arcade-credit.mjs';
 import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
-import {FELIX_ARCADE_MOVE_KEYS,cabinetKeyVector,cabinetPadVector,cabinetJoystickVector,cabinetStrongestVector,cabinetMenuDirection} from './felix-arcade-cabinet-input.mjs';
+import {FELIX_ARCADE_MOVE_KEYS,cabinetKeyVector,cabinetPadVector,cabinetJoystickVector,cabinetStrongestVector,cabinetMenuDirection,mapCabinetPlayInput} from './felix-arcade-cabinet-input.mjs';
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
 const btn=(cls,text,fn)=>{const e=el('button',cls,text);e.type='button';e.addEventListener('click',fn);return e;};
 const neutral=()=>({x:0,y:0});
@@ -27,20 +28,20 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
  const pending=new Map(),joined=new Map(),until=Date.now()+15000;
  const candidates=config.single?[]:arcadeInvitationCandidates(world,hero,config.versus?2:4);
  let closed=false,saveClock=0;
- function checkpoint(r){if(!r.engine||r.versus)return;const m=r.engine.getState();if(config.titleResume&&m.mode==='title')return;if(m.mode!=='title')writeScore(r.player,m.score||0);try{const saved=r.engine.exportSave?.();if(saved!=null||['won','lost'].includes(m.mode))writeSave?.(r.player,saved??null,r.profileSlot??'legacy');}catch{}}
+ function checkpoint(r){if(!r.engine||r.versus)return;const m=r.engine.getState();if(config.titleResume&&m.mode==='title')return;const runId=arcadeRecordRun(r,m.mode);if(m.mode!=='title')writeScore(r.player,m.score||0);if(['won','lost'].includes(m.mode))recordArcadeCompletedRun(gameId,r.player,m.score,runId,r.profileSlot??'legacy');try{const saved=r.engine.exportSave?.();if(saved!=null||['won','lost'].includes(m.mode))writeSave?.(r.player,saved??null,r.profileSlot??'legacy',runId);}catch{}}
  function valid(p){return expeditionPlayers(world).includes(p)&&p.hp>0&&!p.spectator&&!p.lobbyDisconnected&&expeditionRoom(world,p)===expeditionRoom(world,hero)&&expeditionReality(world,p)===expeditionReality(world,hero)&&p.device===((pending.get(p.id)||joined.get(p.id))?.device);}
  function clear(r){r.keys.clear();r.pad=neutral();r.pointer=neutral();r.fire=false;r.action=false;r.drop=false;r.duelAttack=null;r.secondary=false;r.secondaryDown=false;r.actionDown=false;r.pointerTap=null;r.direction=0;}
- function select(r,n,v){if(r.profileEditor){r.profileEditor.navigate(n,v);return;}if(!r.choices.length)return;do{r.selection=(r.selection+n+r.choices.length)%r.choices.length;}while(n&&r.choices[r.selection]?.disabled&&r.choices.some(b=>!b.disabled));r.choices.forEach((b,i)=>b.classList.toggle('cab-selected',i===r.selection));}
- function pay(r,begin){return paidArcadeStart(world,r.player,begin,{onDenied:()=>{r.creditDenied=true;r.score.textContent='NEED 1 GOLD';},onPaid:()=>{r.creditDenied=false;}});}
+ function select(r,n,v){if(r.profileEditor){r.profileEditor.navigate(n,v);return;}if(!r.choices.length)return;do{r.selection=(r.selection+n+r.choices.length)%r.choices.length;}while(n&&r.choices[r.selection]?.disabled&&r.choices.some(b=>!b.disabled));if(r.engine.getState().mode==='upgrade')setHuntUpgradeSelection(r.engine,r.choices,r.selection);else r.choices.forEach((b,i)=>b.classList.toggle('cab-selected',i===r.selection));}
+ function pay(r,begin){return paidArcadeStart(world,r.player,()=>beginArcadeRecordRun(r,begin),{onDenied:()=>{r.creditDenied=true;r.score.textContent='NEED 1 GOLD';},onPaid:()=>{r.creditDenied=false;}});}
  function begin(r){const m=r.engine.getState();if(r.engine.confirmStart&&(m.freeStart??!m.heroChoosing))return r.engine.confirmStart()!==false;return pay(r,()=>r.engine.confirmStart?r.engine.confirmStart():r.engine.start());}
- function restart(r){if(r.engine.getState().freeRestart){if(r.engine.restart()===false)return false;}else if(!pay(r,()=>r.engine.restart()))return false;sync(r);checkpoint(r);return true;}
+ function restart(r){if(r.engine.getState().freeRestart){if(beginArcadeRecordRun(r,()=>r.engine.restart())===false)return false;}else if(!pay(r,()=>r.engine.restart()))return false;sync(r);checkpoint(r);return true;}
  function confirm(r){
   const mode=r.engine.getState().mode;
   if(mode==='title'){
   if(config.classProfile&&r.engine.getState().heroChoosing){
    if(!begin(r))return;if(r.engine.getState().mode==='playing'){r.pendingResume=null;checkpoint(r);}sync(r);return;
   }
-  const newFirst=config.classProfile||gameId==='bubble-burrow',replacing=r.profileNewConfirm,continueIndex=newFirst?1:0,newIndex=newFirst?0:1;
+  const newFirst=config.classProfile||['bubble-burrow','midnight-hunt'].includes(gameId),replacing=r.profileNewConfirm,continueIndex=newFirst?1:0,newIndex=newFirst?0:1;
   if(config.localProfiles){
    if(r.profileEditing){r.profileEditor?.activate();return;}
    if(r.choices[r.selection]?.disabled)return;
@@ -48,8 +49,8 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
    else if(r.selection===r.profileChangeIndex){r.profileEditing=true;r.key='';sync(r);return;}
    else if(r.profileSlot!=='legacy'&&r.pendingResume&&r.selection===newIndex){r.profileNewConfirm=true;r.key='';sync(r);return;}
   }
-  if(config.titleResume&&!replacing&&r.pendingResume&&r.selection===continueIndex){try{if(!r.engine.importSave(r.pendingResume))return;}catch{return;}r.pendingResume=null;if(r.engine.getState().mode==='paused')r.engine.setPaused(false);}
-   else {if(!begin(r))return;if(config.titleResume&&r.engine.getState().mode==='playing')r.pendingResume=null;if(r.engine.getState().mode==='playing')checkpoint(r);}
+  if(config.titleResume&&!replacing&&r.pendingResume&&r.selection===continueIndex){try{if(!restoreArcadeRecordRun(r,r.pendingResume,()=>r.engine.importSave(r.pendingResume)))return;}catch{return;}r.pendingResume=null;if(r.engine.getState().mode==='paused')r.engine.setPaused(false);}
+   else {if(!begin(r)){if(replacing){r.profileNewConfirm=true;r.key='';sync(r);}return;}if(config.titleResume&&r.engine.getState().mode==='playing')r.pendingResume=null;if(r.engine.getState().mode==='playing')checkpoint(r);}
   }
   else if(mode==='paused')r.engine.setPaused(false);
   else if(mode==='upgrade'){if(r.engine.chooseUpgrade(r.selection))checkpoint(r);}
@@ -67,19 +68,19 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
   if((m.mode==='won'||m.mode==='lost')&&m.score>readScore(r.player))writeScore(r.player,m.score);
   if(r.key!==key){
    r.key=key;clear(r);if(['paused','won','lost','upgrade','map'].includes(m.mode))checkpoint(r);r.menu.replaceChildren();r.choices=[];r.selection=0;r.profileEditor=null;r.profileChangeIndex=-1;
-   r.menu.hidden=m.mode==='playing'||m.mode==='map';r.menu.style.pointerEvents=m.heroChoosing?'none':'';
+   r.menu.classList.toggle('cab-native-upgrade-menu',m.mode==='upgrade');r.menu.removeAttribute('aria-label');r.menu.hidden=m.mode==='playing'||m.mode==='map';r.menu.style.pointerEvents=m.heroChoosing?'none':'';
    if(m.mode==='upgrade'){
     for(const [i,c] of (m.choices||[]).entries()){
-      const b=btn('cab-party-choice',c.title,()=>{r.selection=i;confirm(r);});r.choices.push(b);r.menu.append(b);
+      r.menu.setAttribute('aria-label',m.rewardSource==='chest'?'Treasure reward choices':'Level upgrade choices');const b=makeHuntUpgradeHitTarget(c,i,index=>{r.selection=index;setHuntUpgradeSelection(r.engine,r.choices,index);},()=>confirm(r));r.choices.push(b);r.menu.append(b);
     }
     select(r,0);
    }else if(m.mode==='title'&&config.titleResume&&!m.heroChoosing){
     if(config.localProfiles&&r.profileEditing){
      r.profileEditor=showArcadeProfileEditor({container:r.menu,gameId,hero:r.player,current:r.profileSlot,party:true,onChoose:slot=>{r.profileSlot=slot;r.pendingResume=readSave?.(r.player,slot);r.profileEditing=false;r.key='';sync(r);},onBack:()=>{r.profileEditing=false;r.key='';sync(r);}});
     }else{
-     if(config.localProfiles&&(!config.classProfile||r.profileNewConfirm))r.menu.append(el('small','cab-party-profile-tag',r.profileNewConfirm?'Replace '+displayArcadeSlot(r.profileSlot)+'?':'SAVE: '+displayArcadeSlot(r.profileSlot)));
-     for(const [i,label] of (r.profileNewConfirm?['Cancel','Replace']:config.classProfile?['New Game','Continue']:r.pendingResume?gameId==='bubble-burrow'?['New Game','Continue']:['Continue','New Game']:['New Game']).entries()){const b=btn('cab-party-choice cab-party-start-choice',label,()=>{r.selection=i;confirm(r);});if(config.classProfile&&label==='Continue'&&!r.pendingResume)b.disabled=true;r.choices.push(b);r.menu.append(b);}
-     if(config.localProfiles&&!r.profileNewConfirm){r.profileChangeIndex=r.choices.length;const b=btn('cab-party-choice cab-profile-change',config.classProfile?'Code · '+displayArcadeSlot(r.profileSlot):'Initials',()=>{r.selection=r.profileChangeIndex;confirm(r);});r.choices.push(b);r.menu.append(b);}
+     if(config.localProfiles&&((!config.classProfile&&gameId!=='midnight-hunt')||r.profileNewConfirm))r.menu.append(el('small','cab-party-profile-tag',r.profileNewConfirm?'Replace '+displayArcadeSlot(r.profileSlot)+'?':'SAVE: '+displayArcadeSlot(r.profileSlot)));
+     for(const [i,label] of (r.profileNewConfirm?['Cancel','Replace']:config.classProfile||gameId==='midnight-hunt'?['New Game','Continue']:r.pendingResume?gameId==='bubble-burrow'?['New Game','Continue']:['Continue','New Game']:['New Game']).entries()){const b=btn('cab-party-choice cab-party-start-choice',label,()=>{r.selection=i;confirm(r);});if((config.classProfile||gameId==='midnight-hunt')&&label==='Continue'&&!r.pendingResume)b.disabled=true;r.choices.push(b);r.menu.append(b);}
+     if(config.localProfiles&&!r.profileNewConfirm){r.profileChangeIndex=r.choices.length;const b=btn('cab-party-choice cab-profile-change',config.classProfile?'Code · '+displayArcadeSlot(r.profileSlot):gameId==='midnight-hunt'?'Initials · '+displayArcadeSlot(r.profileSlot):'Initials',()=>{r.selection=r.profileChangeIndex;confirm(r);});r.choices.push(b);r.menu.append(b);}
      select(r,0);
     }
    }else if(!r.menu.hidden){
@@ -88,14 +89,14 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
    }
   }
   if(r.dropBtn)r.dropBtn.disabled=m.mode!=='playing';
-  r.actionBtn.textContent=m.mode==='playing'?(config.action||'A'):'A / OK';
-  if(r.secondaryBtn){r.secondaryBtn.disabled=m.mode!=='playing'&&!(config.titleSelect&&['title','won','lost'].includes(m.mode));r.secondaryBtn.textContent=m.holdLabel||(config.titleSelect&&m.mode==='title'?'NEXT CAR':config.titleSelect&&['won','lost'].includes(m.mode)?'GARAGE':config.secondary);}
+  r.actionBtn.textContent=m.mode==='playing'?(config.swapJumpBubble?'A JUMP':config.action||'A'):'A / OK';
+  if(r.secondaryBtn){r.secondaryBtn.disabled=m.mode!=='playing'&&!(config.titleSelect&&['title','won','lost'].includes(m.mode));r.secondaryBtn.textContent=config.swapJumpBubble?'X BUBBLE':m.holdLabel||(config.titleSelect&&m.mode==='title'?'NEXT CAR':config.titleSelect&&['won','lost'].includes(m.mode)?'GARAGE':config.secondary);}
  }
  function partyInput(r){
   const v=cabinetStrongestVector(cabinetKeyVector(r.keys),r.pad,r.pointer);
   const out={...v,fire:!!config.fire&&(r.fire||r.action),attack:r.duelAttack,action:r.action,drop:r.drop,secondary:r.secondary||r.secondaryDown,...(r.pointerTap||{})};
   if(config.classProfile&&r.engine?.getState().mode==='title'&&!r.engine.getState().heroChoosing)Object.assign(out,{x:0,y:0,fire:false,action:false,secondary:false,pointerTap:false});
-  r.action=false;r.drop=false;r.duelAttack=null;r.secondary=false;r.pointerTap=null;return out;
+  r.action=false;r.drop=false;r.duelAttack=null;r.secondary=false;r.pointerTap=null;return mapCabinetPlayInput(config,out);
  }
  function newBoard(r){
   const panel=el('section','cab-party-board'),header=el('header','cab-party-header');
@@ -112,13 +113,13 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
   r.actionBtn.addEventListener('pointerdown',e=>{if(r.engine.getState().mode!=='playing')return;e.preventDefault();r.fire=true;r.action=true;try{r.actionBtn.setPointerCapture(e.pointerId);}catch{}});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])r.actionBtn.addEventListener(type,()=>{r.fire=false;});
   deck.append(stick,r.actionBtn);
-  if(config.secondary){r.secondaryBtn=btn('cab-party-secondary',config.secondary,e=>{if(config.secondaryHeld&&r.engine.getState().mode==='playing'&&e.detail!==0)return;if(config.titleSelect&&['won','lost'].includes(r.engine.getState().mode)){r.engine.returnToTitle?.();sync(r);}else r.secondary=true;});if(config.secondaryHeld){r.secondaryBtn.addEventListener('pointerdown',e=>{if(r.engine.getState().mode==='playing'){e.preventDefault();r.secondaryDown=true;r.secondary=true;try{r.secondaryBtn.setPointerCapture(e.pointerId);}catch{}}});for(const t of ['pointerup','pointercancel','lostpointercapture'])r.secondaryBtn.addEventListener(t,()=>r.secondaryDown=false);}deck.append(r.secondaryBtn);}
+  if(config.secondary){r.secondaryBtn=btn('cab-party-secondary',config.swapJumpBubble?'X BUBBLE':config.secondary,e=>{if(config.secondaryHeld&&r.engine.getState().mode==='playing'&&e.detail!==0)return;if(config.titleSelect&&['won','lost'].includes(r.engine.getState().mode)){r.engine.returnToTitle?.();sync(r);}else r.secondary=true;});if(config.secondaryHeld){r.secondaryBtn.addEventListener('pointerdown',e=>{if(r.engine.getState().mode==='playing'){e.preventDefault();r.secondaryDown=true;r.secondary=true;try{r.secondaryBtn.setPointerCapture(e.pointerId);}catch{}}});for(const t of ['pointerup','pointercancel','lostpointercapture'])r.secondaryBtn.addEventListener(t,()=>r.secondaryDown=false);}deck.append(r.secondaryBtn);}
   if(config.hardDrop){r.dropBtn=btn('cab-party-secondary','Y DROP',()=>{if(r.engine.getState().mode==='playing')r.drop=true;});deck.append(r.dropBtn);}
   deck.append(btn('cab-party-pause','Ⅱ',()=>pause(r)),btn('cab-party-leave','B',()=>leave(r.player.id)));
   panel.append(header,bezel,deck);stage.append(panel);r.panel=panel;
   if(config.canvasPointer||config.titleSelect)r.canvas.addEventListener('click',e=>{const b=r.canvas.getBoundingClientRect(),model=r.engine.getState();if(model.mode==='map'&&r.engine.mapAt){if(r.engine.mapAt((e.clientX-b.x)*384/b.width,(e.clientY-b.y)*216/b.height))checkpoint(r);}else if(model.mode==='title'&&model.heroChoosing&&r.engine.selectHeroAt){r.engine.selectHeroAt((e.clientX-b.x)*384/b.width,(e.clientY-b.y)*216/b.height);sync(r);}else if(config.canvasPointer)r.pointerTap={pointerX:(e.clientX-b.x)*384/b.width,pointerY:(e.clientY-b.y)*216/b.height,pointerTap:true};});
-  r.engine=config.factory({canvas:r.canvas,seed,highScore:readScore(r.player),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect}:gameId==='wilds-duel'?{onSound:playDuelEffect}:{}),onStateChange:()=>sync(r)});
-  if(config.localProfiles){r.profileSlot=initialArcadeProfile(gameId,r.player);r.profileEditing=r.profileSlot==null;}const saved=readSave?.(r.player,r.profileSlot??'legacy');if(gameId==='frog-crossing'){if(consumeFrogReentry(r.player,saved)){try{if(r.engine.importSave(saved)&&r.engine.getState().mode==='playing')r.engine.setPaused(true);}catch{}}else r.pendingResume=null;}else if(config.titleResume)r.pendingResume=saved&&(!r.engine.validateSave||r.engine.validateSave(saved))?saved:null;else try{if(saved&&r.engine.importSave?.(saved)&&r.engine.getState().mode==='playing')r.engine.setPaused(true);}catch{}sync(r);r.engine.draw();
+  r.engine=config.factory({canvas:r.canvas,seed,highScore:readScore(r.player),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:{}),onStateChange:()=>sync(r)});
+  if(config.localProfiles){r.profileSlot=initialArcadeProfile(gameId,r.player);r.profileEditing=r.profileSlot==null;}const saved=readSave?.(r.player,r.profileSlot??'legacy');if(gameId==='frog-crossing'){if(consumeFrogReentry(r.player,saved)){try{if(restoreArcadeRecordRun(r,saved,()=>r.engine.importSave(saved))&&r.engine.getState().mode==='playing')r.engine.setPaused(true);}catch{}}else r.pendingResume=null;}else if(config.titleResume)r.pendingResume=saved&&(!r.engine.validateSave||r.engine.validateSave(saved))?saved:null;else try{if(saved&&restoreArcadeRecordRun(r,saved,()=>r.engine.importSave?.(saved))&&r.engine.getState().mode==='playing')r.engine.setPaused(true);}catch{}sync(r);r.engine.draw();
  }
  function refresh(){invites.hidden=!pending.size;dialog.dataset.raceCount=String(config.versus?1:1+joined.size);dialog.dataset.playerCount=String(1+joined.size);dialog.dataset.inviting=String(!!pending.size);changed();}
  function accept(id){

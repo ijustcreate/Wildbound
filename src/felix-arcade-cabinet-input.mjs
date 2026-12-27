@@ -91,3 +91,12 @@ export function cabinetLayout(pane){
   const width=Math.max(1,Math.min(900,availableW,Math.max(180,(availableH-chrome)*16/9+bezel)));
   return {width:Math.floor(width),height:Math.floor(availableH),left:pane.x+pane.w/2,top:pane.y+pane.h/2,compact,tiny,split:pane.split};
 }
+
+// Physical face buttons can differ from a game's historical semantic engine
+// API. The host and joined board share the remap, keeping menu A confirmation
+// and both held inputs independent (including simultaneous presses).
+export function mapCabinetPlayInput(config,input){
+ if(!config?.swapJumpBubble)return input;
+ const jump=!!(input.action||input.fire),bubble=!!input.secondary;
+ return {...input,action:bubble,fire:bubble,secondary:jump};
+}

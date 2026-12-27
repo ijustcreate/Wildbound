@@ -32,7 +32,8 @@ test('stock has ordinary health supplies, varied weapons, actual jars, few essen
   assert.ok(stock.entries.filter(p=>p.type==='potion').length>=3);
   assert.equal(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='weapon').length,4);
   assert.equal(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='jar').length,3);assert.equal(stock.entries.filter(p=>p.type==='chocolate_frog').length,2);
-  assert.ok(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='essence').length>=2&&stock.entries.filter(p=>clawPrizeDef(p.type).kind==='essence').length<=3);
+  assert.equal(stock.entries.filter(p=>p.type==='magic_essence').length,1);assert.equal(stock.entries.filter(p=>p.type==='dark_essence').length,2);assert(stock.entries.filter(p=>p.type==='magic_essence'||p.type==='dark_essence').every(p=>p.qty===1));assert(stock.entries.filter(p=>p.type==='fruit').length>=3);assert(stock.entries.some(p=>p.type==='apple'));assert(stock.entries.filter(p=>p.type==='arrow').length>=2&&stock.entries.filter(p=>p.type==='arrow').every(p=>p.qty===5));assert(!stock.entries.some(p=>p.type==='torch'));assert.equal(new Set(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='weapon').map(p=>p.type)).size,4);
+  assert.ok(stock.entries.filter(p=>clawPrizeDef(p.type).kind==='essence').length>=3&&stock.entries.filter(p=>clawPrizeDef(p.type).kind==='essence').length<=4);
   assert.ok(stock.entries.every(p=>ITEMS[p.type]&&!ITEMS[p.type].devOnly&&(!ITEMS[p.type].questReward||p.type==='chocolate_frog')));assert.ok(stock.entries.every(p=>!clawChuteContains(p.x,p.z,clawPrizeDef(p.type).radius)));
  }
 });
@@ -179,4 +180,13 @@ test('boxed chocolate frog is a real stock prize, delivered and claimed just onc
  const before=count(p,item.type),gold=p.coins;aim(m,item.id);assert.equal(m.getState().selected.type,item.type);const result=drop(m);
  assert.equal(result.reserved,1);assert.equal(result.result.type,item.type);assert.equal(p.coins,gold-1);claim(m,true);assert.equal(count(p,item.type),before+1);claim(m,true);assert.equal(count(p,item.type),before+1);
  const restored=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(restored.trainTest.felixArcadeClaw.entries.find(e=>e.id===item.id).status,'claimed');assert.equal(count(restored.players[0],item.type),before+1);m.dispose();
+});
+
+test('old torch and older arrow quantities stay valid; fresh bundle is five arrows and the real claim grants five',()=>{
+ const {g,p}=newNative(),stock=createClawStock(17,'claw-variety-arrow-17');g.trainTest.felixArcadeClaw=stock;
+ const entry=stock.entries.find(e=>e.type==='arrow');assert.equal(entry.qty,5);
+ const legacy=structuredClone(stock);Object.assign(legacy.entries[0],{type:'torch',qty:1});Object.assign(legacy.entries[1],{type:'arrow',qty:3});const restored=sanitizeClawStock(legacy);assert.equal(restored.entries[0].type,'torch');assert.equal(restored.entries[1].qty,3);
+ for(const e of stock.entries)if(e!==entry)e.status='claimed';
+ const m=createClawGame({game:g,hero:p});m.start();const before=count(p,'arrow'),gold=p.coins;aim(m,entry.id);assert.equal(m.getState().selected.type,'arrow');const result=drop(m);assert.equal(result.reserved,1);assert.equal(p.coins,gold-1);claim(m,true);assert.equal(count(p,'arrow'),before+5);claim(m,true);assert.equal(count(p,'arrow'),before+5);
+ const loaded=restoreSession(JSON.parse(JSON.stringify(saveSession(g))));assert.equal(loaded.trainTest.felixArcadeClaw.entries.find(e=>e.id===entry.id).status,'claimed');assert.equal(count(loaded.players[0],'arrow'),before+5);m.dispose();
 });

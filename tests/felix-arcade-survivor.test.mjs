@@ -64,7 +64,7 @@ test('level-up is a real XP result, offers three distinct choices, pauses time a
  assert(!g.setPaused(true));assert(g.chooseUpgrade(0));assert.equal(g.getState().mode,'playing');
  assert.equal(g.getState().choices.length,0);
 });
-test('normal 40-second waves: skilled observation-only pilot encounters all 14 enemies and beats actual Beholder; caps and score hold',()=>{
+test('normal 40-second waves: skilled observation-only pilot encounters all 15 enemies and beats actual Beholder; caps and score hold',()=>{
  const callbacks=[];const g=createSurvivorGame({seed:4321,onHighScore:x=>callbacks.push(x)});g.start();
  const seen=new Set(),waves=new Set();let boss=false,hasHostile=false,upgradeCount=0;let maximum={enemies:0,gems:0,projectiles:0,effects:0,hazards:0};let lastSecond=-1,visibleLate=[],midPeak=0,dashes=0,chosen=[];
  for(let i=0;i<60*35*13;i++){
@@ -80,7 +80,7 @@ test('normal 40-second waves: skilled observation-only pilot encounters all 14 e
    if(s.state.mode==='lost'||s.state.mode==='won')break;
    const m=huntPilot(s,s.state.time);if(m.secondary)dashes++;g.update(1/30,m);
  }
- const win=g.getState();assert.equal(win.mode,'won',JSON.stringify({time:win.time,wave:win.wave,kills:win.kills,hp:win.hp,region:win.region,visibleAvg:visibleLate.reduce((a,b)=>a+b,0)/Math.max(1,visibleLate.length),player:g.inspect().player}));assert.equal(waves.size,13);assert.equal(seen.size,14);assert.deepEqual([...seen].filter(id=>id!=='skeleton_archer'),SURVIVOR_ENEMIES.filter(e=>e.id!=='skeleton_archer').map(e=>e.id));assert([...seen].indexOf('skeleton_archer')<[...seen].indexOf('wolf'));
+ const win=g.getState();assert.equal(win.mode,'won',JSON.stringify({time:win.time,wave:win.wave,kills:win.kills,hp:win.hp,region:win.region,visibleAvg:visibleLate.reduce((a,b)=>a+b,0)/Math.max(1,visibleLate.length),player:g.inspect().player}));assert.equal(waves.size,13);assert.equal(seen.size,SURVIVOR_ENEMIES.length);assert(seen.has('rat'));assert.deepEqual([...seen].filter(id=>!['skeleton_archer','rat'].includes(id)),SURVIVOR_ENEMIES.filter(e=>!['skeleton_archer','rat'].includes(e.id)).map(e=>e.id));assert([...seen].indexOf('skeleton_archer')<[...seen].indexOf('wolf'));
  assert(boss&&hasHostile&&upgradeCount>8);assert(win.time>=SURVIVOR_WAVE_SECONDS*12);assert(win.time<600);assert(win.hp>0);assert(win.kills>400);
  assert.equal(win.score,win.highScore);assert.equal(callbacks.length,1);assert(callbacks[0].won);assert.equal(callbacks[0].score,win.score);
  assert(maximum.enemies<=176&&maximum.gems<=180&&maximum.projectiles<=150&&maximum.effects<=108&&maximum.hazards<=25);
@@ -178,7 +178,7 @@ test('checkpoint stores projectile hit history, upgrade choice and RNG; invalid 
 test('expanded native power catalog has icon for every active and passive ability; all cards have exact categories',async()=>{
  const {WEAPONS,PASSIVES}=await import('../src/felix-arcade-survivor.mjs');
  const {SURVIVOR_ICON_IDS,drawSurvivorIcon}=await import('../src/felix-arcade-survivor-icons.mjs');
- assert.equal(Object.keys(WEAPONS).length,14);assert.equal(Object.keys(PASSIVES).length,11);
+ assert.equal(Object.keys(WEAPONS).length,14);assert.equal(Object.keys(PASSIVES).length,12);
  for(const id of [...Object.keys(WEAPONS),...Object.keys(PASSIVES),'tonic','cache']){assert(SURVIVOR_ICON_IDS.includes(id));let pixels=0;drawSurvivorIcon({fillRect(){pixels++}},id,0,0);assert(pixels>10);}
  for(const seed of [9,102,722]){const g=createSurvivorGame({seed});g.start();for(let i=0;i<5000;i++){const s=g.inspect();if(s.state.mode==='upgrade'){assert.deepEqual(s.state.choices.map(c=>c.category),['SKILL','UPGRADE','ITEM']);assert(s.state.choices.every(c=>SURVIVOR_ICON_IDS.includes(c.icon)));assert(g.chooseUpgrade(1));break}g.update(1/30,pilot(s,s.state.time))}}
 });
@@ -200,7 +200,7 @@ test('new enemies start beyond camera, separated, and walk inward; objectives an
  for(let i=0;i<a.enemies.length;i++)for(let j=0;j<i;j++)assert(Math.hypot(a.enemies[i].x-a.enemies[j].x,a.enemies[i].y-a.enemies[j].y)>=19);
  const e=a.enemies[0],d0=Math.hypot(e.x-a.player.x,e.y-a.player.y);for(let i=0;i<30;i++)g.update(1/30,{});a=g.inspect();const moved=a.enemies.find(v=>v.uid===e.uid);assert(moved&&Math.hypot(moved.x-a.player.x,moved.y-a.player.y)<d0-8);
  let zone=false,chest=false,mini=false,slimeTrail=false;
- for(let i=0;i<1200;i++){let s=g.inspect();if(s.state.mode==='upgrade'){g.chooseUpgrade(1);continue}if(s.state.mode!=='playing')break;zone||=s.objectives.some(o=>o.kind==='zone');chest||=s.objectives.some(o=>o.kind==='chest');mini||=s.enemies.some(e=>e.mini);slimeTrail||=s.trails.length>0;assert(s.trails.length<=126&&s.trails.every(t=>t.t>0&&t.t<=.8));if(zone&&chest&&mini&&slimeTrail)break;g.update(1/30,pilot(s,s.state.time))}
+ for(let i=0;i<1200;i++){let s=g.inspect();if(s.state.mode==='upgrade'){g.chooseUpgrade(1);continue}if(s.state.mode!=='playing')break;zone||=s.objectives.some(o=>o.kind==='zone');chest||=s.objectives.some(o=>o.kind==='chest');mini||=s.enemies.some(e=>e.mini);slimeTrail||=s.trails.length>0;assert(s.trails.length<=126&&s.trails.every(t=>t.t>0&&t.t<=1.8));if(zone&&chest&&mini&&slimeTrail)break;g.update(1/30,pilot(s,s.state.time))}
  assert(zone&&chest&&mini&&slimeTrail,{zone,chest,mini,slimeTrail});
  const saved=g.exportSave(),b=createSurvivorGame({rules:{waveSeconds:4}});assert(b.importSave(saved));assert.deepEqual(b.inspect().trails,g.inspect().trails);assert.deepEqual(b.getState().objectives,g.getState().objectives);assert.equal(b.getState().layoutId,g.getState().layoutId);
  const legacy={...saved};for(const k of ['objectives','trails','friendlyZones','miniWaves','regenClock'])delete legacy[k];assert(b.importSave(legacy));assert.equal(b.inspect().trails.length,0);

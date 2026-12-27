@@ -5,9 +5,13 @@ try{await w.loadFile(path.join(root,'tests','felix-arcade-checkpoints.browser.ht
  const c=document.createElement('canvas');c.style.cssText='display:block;width:min(96vw,960px);height:auto;image-rendering:pixelated;margin:20px auto';document.body.append(c);const g=createSurvivorGame({seed:17,canvas:c});g.start();await g.assetsReady;
  const images={},checks=[];const shot=n=>{g.draw();images[n]=c.toDataURL();};const step=seconds=>{for(let i=0;i<Math.round(seconds*60);i++){if(g.getState().mode==='upgrade')g.chooseUpgrade(2);else g.update(1/60,{});}};
  const d=g.exportSave();d.enemies=[];d.gems=[];d.p.weapons=[{id:'sword',level:1,cd:99}];d.p.inv=0;d.spawnClock=99;d.burstClock=99;d.wave=3;d.time=80;d.miniWaves=[3];d.waveBanner=0;
- d.objectives=[{id:'zone:3',kind:'zone',x:d.p.x-40,y:d.p.y,progress:0,done:false}];const far=JSON.parse(JSON.stringify(d));far.p.x+=350;if(!g.importSave(far))throw Error('far fixture');shot('map-distant-zone');
- const ctx=c.getContext('2d'),map=ctx.getImageData(305,46,74,47).data;let markerPixels=0;for(let i=0;i<map.length;i+=4)if(map[i]===169&&map[i+1]===239&&map[i+2]===154)markerPixels++;
- if(markerPixels<8)throw Error('native triangle pixels absent '+markerPixels);checks.push('actual distant zone triangle on mini-map');
+ d.objectives=[{id:'zone:3',kind:'zone',x:d.p.x-40,y:d.p.y,progress:0,done:false}];const far=JSON.parse(JSON.stringify(d));far.p.x+=350;if(!g.importSave(far))throw Error('far fixture');shot('distant-zone-no-map');
+ const ctx=c.getContext('2d'),edge=ctx.getImageData(0,46,17,158).data,map=ctx.getImageData(305,46,74,47).data;
+ const noZone=JSON.parse(JSON.stringify(far));noZone.objectives=[];if(!g.importSave(noZone))throw Error('no objective fixture');shot('empty-map-region');
+ const clear=ctx.getImageData(0,46,17,158).data,clearMap=ctx.getImageData(305,46,74,47).data;let markerPixels=0;
+ for(let i=0;i<edge.length;i+=4)if(edge[i]!==clear[i]||edge[i+1]!==clear[i+1]||edge[i+2]!==clear[i+2])markerPixels++;
+ if(markerPixels<8||markerPixels>100||map.some((v,i)=>v!==clearMap[i]))throw Error('expected only subtle edge triangle and no mini-map '+markerPixels);
+ checks.push('native distant zone direction triangle at edge, former map rectangle is pure world');
  if(!g.importSave(d))throw Error('capture fixture');shot('ground-before');step(2.7);shot('ground-progress');if(g.inspect().objectives[0].progress<2.5)throw Error('old-radius player not capturing');
  step(.95);const first=g.exportSave(),zone=first.objectives[0],guardian=first.enemies.find(e=>e.guardianZone===zone.id);if(!zone.guardianSpawned||!guardian?.mini||zone.progress<HUNT_ZONE_HALF)throw Error('no halfway guardian');
  if(guardian.id!==huntZoneGuardianKind(huntClimate(zone.x,zone.y),3)||huntSolid(g.inspect().buildings,guardian.x,guardian.y,3)||huntWater(guardian.x,guardian.y)==='deep')throw Error('bad guardian type/location');
@@ -18,5 +22,5 @@ try{await w.loadFile(path.join(root,'tests','felix-arcade-checkpoints.browser.ht
  checks.push('actual enemy guardian approaches, performs visible warning/attack and marker survives save');
  shot('capture-complete');window.zoneQA={g,c};return {images,checks,markerPixels,guardian:guardian.id,progress:zone.progress,startDist,completed:s.objectives[0].done};
  })()`);
- for(const [name,d] of Object.entries(result.images))fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(d.split(',')[1],'base64'));delete result.images;w.setContentSize(390,844);await w.webContents.executeJavaScript('zoneQA.g.draw()');await new Promise(r=>setTimeout(r,120));fs.writeFileSync(path.join(out,'portrait.png'),(await w.webContents.capturePage()).toPNG());result.checks.push('portrait scaled native canvas');const report={...result,errors,muted:w.webContents.isAudioMuted()};fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));clearTimeout(timer);app.exit(errors.length?1:0);
+ for(const [name,d] of Object.entries(result.images))fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(d.split(',')[1],'base64'));delete result.images;w.setContentSize(390,844);await new Promise(r=>setTimeout(r,450));await w.webContents.executeJavaScript('zoneQA.g.draw()');await new Promise(r=>setTimeout(r,200));fs.writeFileSync(path.join(out,'portrait.png'),(await w.webContents.capturePage()).toPNG());result.checks.push('portrait scaled native canvas');const report={...result,errors,muted:w.webContents.isAudioMuted()};fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));clearTimeout(timer);app.exit(errors.length?1:0);
 }catch(e){console.error(e,errors);clearTimeout(timer);app.exit(1)}});

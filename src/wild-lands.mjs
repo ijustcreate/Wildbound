@@ -68,7 +68,13 @@ export function enterWildLands(g,{persistent=false,homeStart=false,design,finalG
   t.reedwatch={wards:0,runOwners:[]};
   // Fresh persistent adventure only: the arcade's finite prize stock is not rerolled on reopen or restore.
   if(persistent)initializeClawStock(g);
-  for(const p of g.players)joinReedwatchRun(g,p);
+  for(const p of g.players){
+   joinReedwatchRun(g,p);
+   // Whale encounter timers and local landmarks use this expedition's clock
+   // and map. A new run must not inherit a prior run's absolute cooldown or
+   // a detached stomach/approach state. Restoring a saved run bypasses this.
+   for(const key of ['whaleCooldown','whaleHunt','whaleShore','whaleReturn','whaleFade','whaleDeck','whaleCabin','whaleFall','whaleEscapeSequence','whaleClimb','whaleFishing'])delete p[key];
+  }
   g.templeChest=null;g.templeTigersSummoned=false;g.templeLoot=[];g.rainwheelTemple=null;
   ensureNorthernRailStops(t);
   if(homeStart)startAtHomestead(g);

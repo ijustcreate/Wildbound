@@ -34,7 +34,7 @@ test('A independently extends the facing tongue; directional hop is 22px and bod
 test('all first-stage platforms are logs; later turtles submerge; all fourteen traffic types appear and object IDs survive wrapping',async()=>{
  const {CROSSING_CARS}=await import('../src/felix-arcade-frog-car-art.mjs');assert.equal(CROSSING_CARS.length,14);assert.equal(CROSSING_CARS.at(-1).id,'diesel-truck');
  const ids=new Set();for(let t=0;t<60;t+=.5){for(let row=1;row<=4;row++)assert(crossingLaneObjects(CROSSING_LANES[row],row,t,1).every(o=>o.kind==='log'&&!o.submerged));
-  for(let row=6;row<=9;row++)for(const o of crossingLaneObjects(CROSSING_LANES[row],row,t,1))ids.add(o.carIndex);}
+  for(let stage=1;stage<=5;stage++)for(let row=6;row<=9;row++)for(const o of crossingLaneObjects(CROSSING_LANES[row],row,t,stage))ids.add(o.carIndex);}
  assert.equal(ids.size,14);assert(crossingLaneObjects(CROSSING_LANES[2],2,3,2).some(o=>o.kind==='turtle'));
  const lane=CROSSING_LANES[6],a=crossingLaneObjects(lane,6,2.5,1),b=crossingLaneObjects(lane,6,2.6,1);assert(a.some(o=>b.some(v=>v.id===o.id&&v.carIndex===o.carIndex&&Math.abs(v.x-o.x-o.speed*.1)<.01)));
 });
@@ -50,8 +50,20 @@ test('stage one has wider car spacing, slower lanes, original later speeds and e
  for(let r=1;r<10;r++){const lane=CROSSING_LANES[r];if(!lane)continue;
   const a=crossingLaneObjects(lane,r,0,1),b=crossingLaneObjects(lane,r,0,2);
   assert(Math.abs(a[0].speed)<Math.abs(lane.speed));assert(Math.abs(b[0].speed)>Math.abs(a[0].speed));
-  if(lane.kind==='cart'){const gap1=a[1].x-a[0].x,gap2=b[1].x-b[0].x;assert(gap1>gap2);}
+  if(lane.kind==='cart')assert(a.length<=b.length+1);
  }
+});
+test('stage one averages half the prior active traffic and all later stages gradually add cars',()=>{
+ const totals=[0,0,0,0,0],samples=1000;let before=0;
+ for(let i=0;i<samples;i++)for(let row=6;row<=9;row++){
+  const l=CROSSING_LANES[row],t=i*.2;
+  before+=crossingLaneObjects({...l,space:l.space*.5},row,t,1).length;
+  for(let stage=1;stage<=5;stage++)totals[stage-1]+=crossingLaneObjects(l,row,t,stage).length;
+ }
+ const counts=totals.map(n=>n/samples);
+ assert(totals[0]/before>=.47&&totals[0]/before<=.53);
+ for(let i=1;i<5;i++)assert(counts[i]>counts[i-1]&&counts[i]-counts[i-1]<2);
+ console.log(JSON.stringify({previousFirst:before/samples,counts}));
 });
 test('frog audio hooks proximity fade, nearby car, home and splash, pause and dispose silence',()=>{
  let events=[],gains=[];const g=createFrogCrossingGame({onSound:i=>events.push(i),onAmbience:n=>gains.push(n)});g.start();

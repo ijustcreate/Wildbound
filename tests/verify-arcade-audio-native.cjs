@@ -7,7 +7,7 @@ app.whenReady().then(async()=>{
  w.webContents.setAudioMuted(true);const errors=[];w.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
  const timeout=setTimeout(()=>app.exit(1),60000);
  try{
-  await w.loadFile(path.join(process.cwd(),'tests','felix-arcade-checkpoints.browser.html'));
+  await w.loadFile(path.join(process.cwd(),'tests','felix-arcade-checkpoints.browser.html'));for(let i=0;i<100&&!await w.webContents.executeJavaScript('typeof qa!=="undefined"');i++)await new Promise(r=>setTimeout(r,80));
   const checks=await w.webContents.executeJavaScript(`(async()=>{
    const {GameAudio}=await import('../src/audio.mjs');const {ArcadeMusic,bindArcadeEffectsMixer,stopMidnightEffects}=await import('../src/felix-arcade-audio.mjs');
    const audio=new GameAudio();audio.enabled=true;audio.unlock();await audio.ctx.resume();bindArcadeEffectsMixer(audio);
@@ -18,16 +18,17 @@ app.whenReady().then(async()=>{
    async function fade(n=55){let value;for(let i=0;i<n;i++){value=route();await new Promise(r=>setTimeout(r,25));}return value;}
    qa.hero.coins=15;assert(qa.open('midnight-hunt'),'real Midnight Hunt cabinet opens');assert(await fade()<.02,'World share fades to zero on real decoded cabinet media');
    assert(m.voice.media.currentTime>0&&m.voice.media.src.includes('the-altar-of-bone.mp3'),'Locally bundled recording advances through live WebAudio retro graph');
-   assert(m.voice.nodes[2].curve.length===4097&&m.voice.nodes[1].type==='highpass'&&m.voice.nodes[3].type==='lowpass','Actual quantized transfer and bandwidth filters active');
-   if(qa.dialog().querySelector('.cab-profile-use'))qa.click('.cab-profile-use');qa.click('.cab-start');if(qa.mode()==='title')qa.click('.cab-start');
-   assert(qa.mode()==='playing'&&counts.started>0,'Actual paid run emits original start cue');
-   for(let j=0;j<8&&qa.mode()==='playing';j++){qa.advance(24);await new Promise(r=>setTimeout(r,100));}
+   const titleGain=m.voice.gain.gain.value;assert(Math.abs(titleGain-.45*.38*.70)<.025,'Lowered arcade title music trim in actual decoded mixer '+titleGain);
+   assert(m.voice.nodes.some(n=>n.curve?.length===4097)&&m.voice.nodes.some(n=>n.type==='highpass')&&m.voice.nodes.some(n=>n.type==='lowpass'),'Actual quantized transfer and bandwidth filters active');
+   if(qa.dialog().querySelector('.cab-profile-use'))qa.click('.cab-profile-use');const newGame=[...qa.dialog().querySelectorAll('.cab-start-choice')].find(b=>/new game/i.test(b.textContent));if(newGame)newGame.click();else qa.click('.cab-start');if(qa.mode()==='title')qa.click('.cab-start');
+   assert(qa.mode()==='playing'&&counts.started>0,'Actual paid run emits original start cue');await fade(20);const playGain=m.voice.gain.gain.value;assert(Math.abs(playGain-.45*.38)<.025,'Lowered playing music gain in actual mixer '+playGain);
+   for(let j=0;j<34&&qa.mode()==='playing';j++){qa.advance(36);await new Promise(r=>setTimeout(r,100));}
    assert(counts.started>1,'Live autonomous combat emits additional original cues');
    if(qa.mode()==='upgrade')qa.click('.cab-choice');qa.click('.cab-coin');assert(qa.mode()==='paused','Real cabinet pauses');await fade(12);assert(m.voice.gain.gain.value<.12,'Pause ducks cabinet soundtrack');
    qa.close();assert(await fade()>.98,'Closing restores world music share');assert(created[0].paused&&m.inspect().voiceCount===0,'Exiting releases media and graph without closing shared audio context');
    assert(qa.open('crystal-stack'),'Second cabinet opens');assert(await fade()<.02&&m.voice.media.src.includes('curious-groove.mp3'),'Distinct second cabinet recording plays');
-   audio.enabled=false;audio.apply();assert(route()===1&&m.inspect().voiceCount===0,'Existing mixer mute cancels arcade media');qa.close();stopMidnightEffects();await c.close();return checks;
+   audio.enabled=false;audio.apply();assert(route()===1&&m.inspect().voiceCount===0,'Existing mixer mute cancels arcade media');qa.close();stopMidnightEffects();await c.close();return {checks,titleGain,playGain,priorPlayingGain:.45*.74};
   })()`,true);
-  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({checks,errors,muted:w.webContents.isAudioMuted()},null,2));console.log(JSON.stringify({checks,errors,muted:w.webContents.isAudioMuted()}));clearTimeout(timeout);app.exit(errors.length?1:0);
- }catch(e){console.error(e,errors);clearTimeout(timeout);app.exit(1)}
+  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...checks,errors,muted:w.webContents.isAudioMuted()},null,2));console.log(JSON.stringify({checks,errors,muted:w.webContents.isAudioMuted()}));clearTimeout(timeout);app.exit(errors.length?1:0);
+ }catch(e){fs.writeFileSync(path.join(out,'error.json'),JSON.stringify({error:String(e),errors},null,2));console.error(e,errors);clearTimeout(timeout);app.exit(1)}
 });

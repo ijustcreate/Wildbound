@@ -26,7 +26,7 @@ SOFTWARE.
 import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
 import {paidArcadeStart,arcadeGold} from './felix-arcade-credit.mjs';
 import {stationaryChess} from './chess-suspension.mjs';
-import {readArcadeSave,writeArcadeSave,recordArcadeScore,readArcadeBest,arcadeProfileKey} from './felix-arcade-persistence.mjs';
+import {readArcadeSave,writeArcadeSave,recordArcadeScore,readArcadeBest,arcadeProfileKey,beginArcadeRecordRun,restoreArcadeRecordRun,arcadeRecordRun,recordArcadeCompletedRun} from './felix-arcade-persistence.mjs';
 import {drawHockeyStick,drawHockeySkate} from './hockey-gear-art.mjs';
 import {FELIX_ARCADE_DIALOG,cabinetPadVector,cabinetMenuDirection,cabinetVector} from './felix-arcade-cabinet-input.mjs';
 
@@ -379,15 +379,16 @@ export function hockeyRankScore(m){
 }
 function persistHockey(s,force=false){
  const m=s.engine.getState();
+ const runId=arcadeRecordRun(s,m.mode);
  if(m.mode==='won'&&s.finalState!==m){
    s.finalState=m;
    const partner=s.secondHero,identified=partner&&expeditionPlayers(s.world).includes(partner)&&!partner.spectator&&partner.hp>0&&expeditionRoom(s.world,partner)===s.room&&expeditionReality(s.world,partner)===s.reality&&(partner.device===s.secondDevice||s.padSlots[1]!=null&&partner.device==='pad:'+s.padSlots[1]);
    const winner=m.winner===0?s.hero:m.match==='duo'&&identified?partner:null;
-   if(winner)recordArcadeScore('air-hockey',winner,hockeyRankScore(m));
+   if(winner){recordArcadeScore('air-hockey',winner,hockeyRankScore(m));recordArcadeCompletedRun('air-hockey',winner,hockeyRankScore(m),runId);}
  }
  if(m.match!=='solo'||!['playing','paused','won'].includes(m.mode))return;
  if(force||s.savedMode!==m.mode||Math.abs(m.time-s.savedTime)>1.25){
-   if(writeArcadeSave('air-hockey',s.hero,s.engine.exportSave())){s.savedTime=m.time;s.savedMode=m.mode;}
+   if(writeArcadeSave('air-hockey',s.hero,s.engine.exportSave(),'legacy',runId)){s.savedTime=m.time;s.savedMode=m.mode;}
  }
 }
 function pauseState(s){if(s.engine.pause()){clearInput(s);persistHockey(s,true);sync(s,true);}}
@@ -424,7 +425,7 @@ function modeButton(s,cls,title,desc,cb){
 function clearSecondPlayer(s){s.secondHero=null;s.secondDevice=null;const pad=s.padSlots[1];s.padRelease.delete(pad);s.padSlots[1]=null;}
 function transition(s,fn){persistHockey(s,true);clearInput(s);fn();persistHockey(s,true);sync(s,true);}
 function chargeHockey(s,begin){
- return paidArcadeStart(s.world,s.hero,begin,{onDenied:()=>{s.creditDenied=true;s.phase='';sync(s,true);},onPaid:()=>{s.creditDenied=false;}});
+ return paidArcadeStart(s.world,s.hero,()=>beginArcadeRecordRun(s,begin),{onDenied:()=>{s.creditDenied=true;s.phase='';sync(s,true);},onPaid:()=>{s.creditDenied=false;}});
 }
 function paidHockeyTransition(s,begin){
  persistHockey(s,true);
@@ -465,7 +466,7 @@ function sync(s,force=false){
    }else if(m.mode==='lobby'){
      const saved=readArcadeSave('air-hockey',s.hero),ongoing=saved?.state?.match==='solo'&&['playing','paused'].includes(saved.state.mode);
      s.menu.append(el('span','ah-card-kicker','FELIX’S ARCADE / TABLE 02'),el('h2','ah-card-title','AIR HOCKEY'),el('p','ah-card-sub','First to seven goals wins · Best '+readArcadeBest('air-hockey',s.hero)));
-     if(ongoing)modeButton(s,'ah-gold','CONTINUE '+saved.state.scores.join(' : '),'Saved '+difficultyOf(saved.state.difficulty).name+' match',()=>transition(s,()=>{if(s.engine.importSave(saved)){s.difficulty=saved.state.difficulty;writeHockeyAppearance(s.hero,s.engine.getState().appearance);s.engine.resume();}else{writeArcadeSave('air-hockey',s.hero,null);s.phase='';}}));
+     if(ongoing)modeButton(s,'ah-gold','CONTINUE '+saved.state.scores.join(' : '),'Saved '+difficultyOf(saved.state.difficulty).name+' match',()=>transition(s,()=>{if(restoreArcadeRecordRun(s,saved,()=>s.engine.importSave(saved))){s.difficulty=saved.state.difficulty;writeHockeyAppearance(s.hero,s.engine.getState().appearance);s.engine.resume();}else{writeArcadeSave('air-hockey',s.hero,null);s.phase='';}}));
      modeButton(s,'ah-red','1 PLAYER','1 gold · Challenge '+difficultyOf(s.difficulty).name,()=>paidHockeyTransition(s,()=>{clearSecondPlayer(s);s.engine.start('solo',s.difficulty);}));
      modeButton(s,'ah-blue','2 PLAYERS','1 gold / same screen, each side',()=>paidHockeyTransition(s,()=>{clearSecondPlayer(s);s.engine.start('duo');}));
      modeButton(s,'','CPU: '+difficultyOf(s.difficulty).name,difficultyOf(s.difficulty).desc,()=>{const i=HOCKEY_DIFFICULTIES.findIndex(d=>d.id===s.difficulty);s.difficulty=HOCKEY_DIFFICULTIES[(i+1)%3].id;rememberDifficulty(s.hero,s.difficulty);sync(s,true);select(s,s.menuButtons.length-2);});

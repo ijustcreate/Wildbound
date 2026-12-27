@@ -101,9 +101,10 @@ function showOverview(state,returnFocus){
 function showRankings(state,gameId){
  const game=readArcadeLeaderboard().find(r=>r.gameId===gameId);if(!game)return;
  state.mode='rankings';state.detailGame=gameId;
- state.heading.textContent=game.title;state.emblem.replaceChildren(machineThumb(gameId));state.subheading.textContent='Local player rankings - This device';
+ state.heading.textContent=game.title;state.emblem.replaceChildren(machineThumb(gameId));state.subheading.textContent='Local standings - This device only';
  state.body.classList.add('slate-detail');
  const ranks=readArcadeRankings(gameId);
+ state.subheading.textContent=ranks.length?(ranks.length+' retained '+(ranks.length===1?'record':'records')+' | This device only'):'No local records yet';
  if(!ranks.length){
   const empty=element('div','slate-empty');
   empty.append(element('strong','','The slate is clear.'),element('span','','Play this machine to put your name on the board.'));
@@ -114,7 +115,10 @@ function showRankings(state,gameId){
    const entry=element('li','slate-rank');
    const rank=element('span','slate-rank-index',String(index+1).padStart(2,'0'));
    const name=element('span','slate-rank-name',record.playerName);
-   if(record.legacy)name.append(element('small','','Older shared-device record'));
+   const details=[];if(record.initials)details.push(record.initials);
+   if(record.achievedAt>0){const date=new Date(record.achievedAt);if(Number.isFinite(date.getTime()))details.push(date.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}));}
+   if(record.legacy)details.push('Older shared-device record');else if(!record.completed)details.push('Personal best');
+   if(details.length)name.append(element('small','slate-entry-meta',details.join(' | ')));
    entry.append(rank,name,element('strong','slate-rank-score',scoreText(record.score)));
    list.append(entry);
   }
@@ -123,7 +127,7 @@ function showRankings(state,gameId){
   state.body.scrollTop=0;
  }
  state.back.hidden=false;state.close.textContent='Close';
- state.hint.textContent='Stick / D-pad: scroll | B / Esc: all games';
+ state.hint.textContent='Swipe / stick / D-pad: scroll | B / Esc: all games';
  state.dialog.dataset.phase='rankings';
  focus(state.back);
 }

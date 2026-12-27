@@ -10,6 +10,9 @@ export const ARCADE_GAMES=Object.freeze([
 const known=new Set(ARCADE_GAMES.map(g=>g.gameId));
 const PREFIX='wildbound-felix-arcade-v2:';
 const SCORES=PREFIX+'scores';
+const RUNS=PREFIX+'completed-runs';
+// Keep historical attempts separate from the established personal-best store.
+const MAX_RUNS_PER_GAME=150,saveRuns=new WeakMap();
 const MAX_SAVE_LENGTH=460000;
 const scoreNumber=v=>Number.isFinite(Number(v))?Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(Number(v)))):0;
 const cleanName=v=>String(v||'Guest').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,36)||'Guest';
@@ -32,49 +35,53 @@ const validSlot=(gameId,slot)=>initialsOK(slot)||(gameId==='ironwood-siege'&&wor
 export const displayArcadeSlot=slot=>slot==='legacy'?'LEGACY':String(slot||'').replaceAll('-',' ');
 function saveBase(gameId,hero){const profile=arcadeProfileKey(hero);return known.has(gameId)&&profile?PREFIX+'save:'+gameId+':'+encodeURIComponent(profile):null;}
 function rawSlot(base,slot){return slot==='legacy'||slot==null?base:base+':initials:'+slot;}
-function getIronwoodAliases(hero){const base=saveBase('ironwood-siege',hero);if(!base)return {};const raw=safeParse(safeGet(base+':letter-aliases'));return raw&&typeof raw==='object'&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter(([k,v])=>initialsOK(k)&&(wordCode(v)||v==='legacy'))):{};}
+function getLetterAliases(gameId,hero){const base=saveBase(gameId,hero);if(!base)return {};const raw=safeParse(safeGet(base+':letter-aliases'));return raw&&typeof raw==='object'&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter(([k,v])=>initialsOK(k)&&(gameId==='ironwood-siege'&&wordCode(v)||v==='legacy'))):{};}
 function physicalSlots(base){try{const storage=globalThis.localStorage;if(!storage||!base)return [];const prefix=base+':initials:';return Array.from({length:storage.length},(_,i)=>storage.key(i)).filter(k=>k?.startsWith(prefix)).map(k=>k.slice(prefix.length));}catch{return [];}}
 // Existing snapshots remain byte-for-byte in their original keys. The letter
 // alias map is per character, so old exact word-code reads remain possible;
 // a collision with a genuine three-letter slot allocates another free alias.
-export function migrateIronwoodCodes(hero){
- const base=saveBase('ironwood-siege',hero);if(!base)return {};
- const aliases=getIronwoodAliases(hero),slots=physicalSlots(base);let dirty=false;
+function migrateLetterCodes(gameId,hero){
+ const base=saveBase(gameId,hero);if(!base)return {};
+ const aliases=getLetterAliases(gameId,hero),slots=physicalSlots(base);let dirty=false;
  for(const code of slots.filter(initialsOK))if(Object.hasOwn(aliases,code)){delete aliases[code];dirty=true;}
  const used=new Set([...slots.filter(initialsOK),...Object.keys(aliases)]),values=new Set(Object.values(aliases));
- const sources=slots.filter(wordCode).filter(slot=>safeParse(safeGet(rawSlot(base,slot)))?.snapshot).sort();if(safeParse(safeGet(base))?.snapshot)sources.unshift('legacy');
+ const sources=gameId==='ironwood-siege'?slots.filter(wordCode).filter(slot=>safeParse(safeGet(rawSlot(base,slot)))?.snapshot).sort():[];if(safeParse(safeGet(base))?.snapshot)sources.unshift('legacy');
  for(const slot of sources){if(values.has(slot))continue;
    let code=slot==='legacy'?'AAA':slot.split('-').map(w=>w[0]).join('');
    if(used.has(code)){for(let i=0;i<17576;i++){const candidate=String.fromCharCode(65+Math.floor(i/676),65+Math.floor(i/26)%26,65+i%26);if(!used.has(candidate)){code=candidate;break;}}}
    if(used.has(code))continue;aliases[code]=slot;used.add(code);values.add(slot);dirty=true;
  }
- if(dirty&&!safeSet(base+':letter-aliases',JSON.stringify(aliases)))return getIronwoodAliases(hero);
+ if(dirty&&!safeSet(base+':letter-aliases',JSON.stringify(aliases)))return getLetterAliases(gameId,hero);
  return aliases;
 }
+export const migrateIronwoodCodes=hero=>migrateLetterCodes('ironwood-siege',hero);
+export const migrateMidnightInitials=hero=>migrateLetterCodes('midnight-hunt',hero);
+const usesLetterAliases=gameId=>gameId==='ironwood-siege'||gameId==='midnight-hunt';
 function idFor(gameId,hero,slot='legacy'){const base=saveBase(gameId,hero);if(!base)return null;if(slot==='legacy'||slot==null)return base;if(!initialsGames.has(gameId)||!validSlot(gameId,slot))return null;
  // A real letter-key takes precedence over legacy aliases, even if another
  // version imported a save after aliases were created.
- if(gameId==='ironwood-siege'&&initialsOK(slot)){const raw=rawSlot(base,slot);if(safeGet(raw)!=null)return raw;const alias=getIronwoodAliases(hero)[slot];if(alias)return rawSlot(base,alias);}
+ if(usesLetterAliases(gameId)&&initialsOK(slot)){const raw=rawSlot(base,slot);if(safeGet(raw)!=null)return raw;const alias=getLetterAliases(gameId,hero)[slot];if(alias)return rawSlot(base,alias);}
  return rawSlot(base,slot);
 }
-export function arcadeInitialsSlots(gameId,hero){const base=saveBase(gameId,hero);if(!base||!initialsGames.has(gameId))return [];const slots=physicalSlots(base);if(gameId==='ironwood-siege'){const aliases=migrateIronwoodCodes(hero);return [...new Set([...slots.filter(initialsOK),...Object.keys(aliases)])].filter(slot=>readArcadeSave(gameId,hero,slot)).sort();}return slots.filter(slot=>validSlot(gameId,slot)&&readArcadeSave(gameId,hero,slot)).sort();}
+export function arcadeInitialsSlots(gameId,hero){const base=saveBase(gameId,hero);if(!base||!initialsGames.has(gameId))return [];const slots=physicalSlots(base);if(usesLetterAliases(gameId)){const aliases=migrateLetterCodes(gameId,hero);return [...new Set([...slots.filter(initialsOK),...Object.keys(aliases)])].filter(slot=>readArcadeSave(gameId,hero,slot)).sort();}return slots.filter(slot=>validSlot(gameId,slot)&&readArcadeSave(gameId,hero,slot)).sort();}
 const lastKey=(gameId,hero)=>{const p=arcadeProfileKey(hero);return p&&initialsGames.has(gameId)?PREFIX+'initials-selected:'+gameId+':'+encodeURIComponent(p):null;};
-export function arcadeLastInitials(gameId,hero){const key=lastKey(gameId,hero),slot=key?safeGet(key):null;if(gameId==='ironwood-siege'){
- const aliases=migrateIronwoodCodes(hero),alias=Object.keys(aliases).find(k=>aliases[k]===slot);if(alias){safeSet(key,alias);return alias;}
+export function arcadeLastInitials(gameId,hero){const key=lastKey(gameId,hero),slot=key?safeGet(key):null;if(usesLetterAliases(gameId)){
+ const aliases=migrateLetterCodes(gameId,hero),alias=Object.keys(aliases).find(k=>aliases[k]===slot);if(alias){safeSet(key,alias);return alias;}
  if(initialsOK(slot))return slot;return arcadeInitialsSlots(gameId,hero)[0]||null;
  }return validSlot(gameId,slot)||slot==='legacy'?slot:null;}
 export function rememberArcadeInitials(gameId,hero,slot){const key=lastKey(gameId,hero);return !!key&&(slot==='legacy'||validSlot(gameId,slot))&&safeSet(key,slot);}
 export function readArcadeSave(gameId,hero,slot='legacy'){
  const key=idFor(gameId,hero,slot);if(!key)return null;
  const s=safeParse(safeGet(key));
- return s?.v===1&&s.gameId===gameId&&s.profile===arcadeProfileKey(hero)&&s.snapshot&&typeof s.snapshot==='object'?s.snapshot:null;
+ if(s?.v!==1||s.gameId!==gameId||s.profile!==arcadeProfileKey(hero)||!s.snapshot||typeof s.snapshot!=='object')return null;
+ if(validRunId(s.runId))saveRuns.set(s.snapshot,s.runId);return s.snapshot;
 }
-export function writeArcadeSave(gameId,hero,snapshot,slot='legacy'){
+export function writeArcadeSave(gameId,hero,snapshot,slot='legacy',runId=null){
  const key=idFor(gameId,hero,slot);if(!key)return false;
  if(snapshot==null)return safeSet(key,null);
  if(initialsGames.has(gameId)&&validSlot(gameId,slot)&&!readArcadeSave(gameId,hero,slot)&&arcadeInitialsSlots(gameId,hero).length>=8)return false;
  try{
-  const raw=JSON.stringify({v:1,gameId,profile:arcadeProfileKey(hero),savedAt:Date.now(),snapshot});
+  const raw=JSON.stringify({v:1,gameId,profile:arcadeProfileKey(hero),savedAt:Date.now(),snapshot,...(validRunId(runId)?{runId}:{})});
   // Protect the other games from an unbounded particle list or storage quota
   // error. A failed replacement leaves the last successful save in place.
   if(raw.length>MAX_SAVE_LENGTH)return false;
@@ -104,10 +111,37 @@ export function recordArcadeScore(gameId,hero,value){
  if(safeSet(SCORES,JSON.stringify({v:1,records:next.slice(0,600)}))){cacheRaw=undefined;readRecords();}
  return best;
 }
+const validRunId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{6,80}$/.test(id);
+let runCounter=0;
+const newRunId=()=>globalThis.crypto?.randomUUID?.()||('run-'+Date.now().toString(36)+'-'+(++runCounter).toString(36)+'-'+Math.floor(Math.random()*1e9).toString(36));
+// Host state owns the token, not the player's profile. A successful paid
+// restart creates a new token before engine callbacks; denied starts do not.
+export function beginArcadeRecordRun(state,begin){const old=state.recordRunId;state.recordRunId=newRunId();try{const result=begin();if(result===false)state.recordRunId=old;return result;}catch(error){state.recordRunId=old;throw error;}}
+export function restoreArcadeRecordRun(state,snapshot,restore){const old=state.recordRunId;state.recordRunId=saveRuns.get(snapshot)||null;try{const result=restore();if(result===false)state.recordRunId=old;return result;}catch(error){state.recordRunId=old;throw error;}}
+export function arcadeRecordRun(state,mode){if(!state.recordRunId&&['playing','paused','upgrade','map'].includes(mode))state.recordRunId=newRunId();return state.recordRunId||null;}
+let runCacheRaw,runCache=[];
+function readRuns(){const raw=safeGet(RUNS);if(raw===runCacheRaw)return runCache;runCacheRaw=raw;const value=safeParse(raw);return runCache=Array.isArray(value?.runs)?value.runs.filter(r=>known.has(r.gameId)&&typeof r.profile==='string'&&typeof r.playerName==='string'&&validRunId(r.runId)&&Number.isFinite(r.score)&&r.score>0&&Number.isFinite(r.achievedAt)&&r.achievedAt>0):[];}
+export function recordArcadeCompletedRun(gameId,hero,value,runId,slot='legacy'){
+ const profile=arcadeProfileKey(hero),score=scoreNumber(value);
+ if(!known.has(gameId)||!profile||!validRunId(runId)||score<=0)return false;
+ const runs=readRuns();if(runs.some(r=>r.gameId===gameId&&r.profile===profile&&r.runId===runId))return true;
+ const next=[{gameId,profile,playerName:cleanName(hero.name),score,achievedAt:Date.now(),runId,...(validSlot(gameId,slot)?{initials:displayArcadeSlot(slot)}:{})},...runs];
+ // Keep most recent completed attempts for each game; historical personal
+ // bests remain independently in SCORES, even if a run ages out here.
+ const counts=new Map(),retained=next.filter(r=>{const n=(counts.get(r.gameId)||0)+1;counts.set(r.gameId,n);return n<=MAX_RUNS_PER_GAME;});
+ return safeSet(RUNS,JSON.stringify({v:1,runs:retained}));
+}
 const sortRank=(a,b)=>b.score-a.score||(a.achievedAt||0)-(b.achievedAt||0)||a.playerName.localeCompare(b.playerName);
 export function readArcadeRankings(gameId){
  if(!known.has(gameId))return [];
- const ranks=readRecords().filter(r=>r.gameId===gameId).map(({playerName,score,achievedAt})=>({playerName,score,achievedAt}));
+ const runs=readRuns().filter(r=>r.gameId===gameId);
+ const ranks=runs.map(({playerName,score,achievedAt,initials})=>({playerName,score,achievedAt,...(initials?{initials}:{}),completed:true}));
+ for(const r of readRecords().filter(r=>r.gameId===gameId)){
+   // A best already represented by a genuine completed run is not a
+   // second attempt. Earlier personal bests without run IDs are retained.
+   if(runs.some(v=>v.profile===r.profile&&v.score===r.score))continue;
+   ranks.push({playerName:r.playerName,score:r.score,achievedAt:r.achievedAt});
+ }
  // Legacy shared-device score did not have an owner. Keep it visible without
  // pretending it belonged to the currently selected character.
  const legacy=scoreNumber(safeGet('wildbound-felix-arcade-'+gameId+'-high-score-v1'));

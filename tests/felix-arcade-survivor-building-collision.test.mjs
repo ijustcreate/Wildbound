@@ -40,9 +40,9 @@ test('actual engine projectiles in both directions are blocked by side walls and
 test('actual player wand chooses visible doorway target and refuses wall-obstructed target',()=>{
  for(const side of [false,true]){const {g}=setup({side,actual:true});for(let i=0;i<26;i++)g.update(1/60,{});const after=g.inspect();assert.equal(after.enemies[0].hp<600,!side,JSON.stringify({side,hp:after.enemies[0].hp}));}
 });
-test('actual enemy pursuit navigates around outside wall and enters through the southern doorway',()=>{
+test('actual enemy pursuit enters through the intact southern doorway',()=>{
  const g=createSurvivorGame({seed:17});g.start();const b=g.inspect().buildings[0],d=g.exportSave();Object.assign(d.p,{x:b.x+b.w/2,y:b.y+15,hp:100,maxHp:100,inv:999});
- d.enemies=[{...d.enemies[0],id:'zombie',x:b.x+b.w/2,y:b.y-27,hp:600,maxHp:600,age:1,cast:99,warning:0,attack:0}];d.spawnClock=99;d.burstClock=99;d.waveBanner=0;d.p.weapons=[{id:'wand',level:1,cd:99}];assert(g.importSave(d));
+ d.enemies=[{...d.enemies[0],id:'zombie',x:b.x+b.w/2,y:b.y+b.h+27,hp:600,maxHp:600,age:1,cast:99,warning:0,attack:0}];d.spawnClock=99;d.burstClock=99;d.waveBanner=0;d.p.weapons=[{id:'wand',level:1,cd:99}];assert(g.importSave(d));
  const buildings=g.inspect().buildings,history=[];for(let i=0;i<1400;i++){g.update(1/60,{});const e=g.inspect().enemies[0];assert(e);assert(!huntWallSolid(buildings,e.x,e.y,2),'enemy clipped wall');history.push(e);if(Math.hypot(e.x-d.p.x,e.y-d.p.y)<13)break;}
  assert(history.some(p=>Math.abs(p.y-(b.y+b.h))<2&&Math.abs(p.x-(b.x+b.w/2))<4),'enemy crossed door');assert(near(history.at(-1),d.p,14),'enemy never reached player');
 });

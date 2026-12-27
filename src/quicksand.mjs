@@ -4,7 +4,7 @@ import {WILD_DESERT_QUICKSAND,wildQuicksandRadius} from './wild-desert-quicksand
 import {TWILIGHT_PYRAMID_RING} from './twilight-pyramid-layout.mjs';
 import {buildQuicksandTopology} from './quicksand-surface.mjs';
 const sandTopologies=new WeakMap();
-function pullCenter(g,x,y){
+export function pullCenter(g,x,y){
  if(g.trainTest?.activeTwilightReality){
   const r=TWILIGHT_PYRAMID_RING,angle=Math.atan2((y-r.y)/((r.outerY+r.innerY)/2),(x-r.x)/((r.outerX+r.innerX)/2));
   return {x:r.x+Math.cos(angle)*(r.outerX+r.innerX)/2,y:r.y+Math.sin(angle)*(r.outerY+r.innerY)/2};

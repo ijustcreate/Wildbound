@@ -281,6 +281,7 @@ import {trialRoom} from './sister-layout.mjs';
 import {drawTrialMap} from './sister-temple-art.mjs';
 import {TWILIGHT_PYRAMID_ROOM} from './twilight-pyramid-layout.mjs';
 import {drawSinking} from './quicksand.mjs';
+import {drawEnemySand} from './enemy-quicksand.mjs';
 import {drawWildDesertQuicksand} from './wild-desert-quicksand-art.mjs';
 import {HOLLOW_BOUNDS,HOLLOW_EXIT,HOLLOW_ROOM} from './wild-mountain-layout.mjs';
 import {softenMountainFloor,drawHollowMap,drawMountainForegroundActor,drawMountainLights,drawWildHollow,drawWildMountain,drawWildMountainUpper,mountainActorLift} from './wild-mountain-art.mjs';
@@ -1803,6 +1804,7 @@ if(d.activeRoom==='shadow'){
   drawMountainForegroundActor(ctx,mountainForeground,enemy,o.lift,layer=>drawRedwoodMovingSubject(layer,enemy,soften?gap:0,hostPen=>paintSquirrelHostGroup(hostPen,g,enemy,tree=>worldParty.some(p=>isOccluded(tree,g.spriteLibrary?.[tree.kind],p))?.4:1,pen=>{
    const slimeBoss=enemy.wildSlimeRole==='boss',size=expeditionCreatureRenderSize(enemy);
    const wetPet=enemy.hunterPet&&!enemy.trainDeck&&!enemy.trainRide&&['water','shallow'].includes(railwayTravelSurface(d,enemy.x,enemy.y));
+   if(enemy.enemySand||enemy.sandLost){drawEnemySand(pen,enemy,size,g.time,pose=>renderer.animator.draw(pen,pose,g.time,size),options.footOffset);return;}
    if(enemy.kind==='elephant')drawRailPlayerContact(pen,d,enemy,size,renderer,g,editView?.shadows!==false);
    else if(!wetPet&&editView?.shadows!==false&&enemy.hp!==0&&!(enemy.kind==='squirrel'&&enemy.squirrelTree&&enemy.groundHeight>0)){
     if(renderer.dynamicShadows&&(enemy.kind==='forest_fox'||enemy.hunterPet||den&&enemy.denSpider))drawRailPlayerContact(pen,d,enemy,size,renderer,g);

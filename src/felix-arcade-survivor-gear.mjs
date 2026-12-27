@@ -16,7 +16,7 @@ export const HUNT_GEAR_WEAPONS=Object.freeze({
  cross:{colors:['#3b2f42','#ab8556','#fff1b0','#cfb070'],rows:['..H..','..M..','HHMHH','..M..','..M..','..O..']},
  moon:{colors:['#322843','#7465a0','#ece7ff','#a9a4e7'],rows:['..OHH','.OHM.','OHM..','OM...','.OW..','..W..']}
 });
-const passives=['might','haste','range','swift','magnet','heart','guard','harvest','regen','fortune'];
+const passives=['might','haste','range','swift','slickboots','magnet','heart','guard','harvest','regen','fortune'];
 const iron=['#354053','#607381','#9eacaf','#ecead1'],boots=['#463548','#806855','#cdb078','#e8c89a'];
 const rgbRank=(rank)=>Math.min(3,Math.max(0,Math.floor((rank-1)/2)));
 // Rank-dependent finishing colors for the hardware, not extra screen effects.
@@ -70,6 +70,8 @@ export function drawHuntEquippedHero(ctx,player,{x,y,dir=0,action='idle',frame=0
    const flame=player.weapons?.find(w=>w.id==='flamepath');
    if(flame&&feet.length){const [fx,fy]=feet.at(-1);px(fx,fy,'#a64b42');px(fx,fy-1,flame.level>=3?'#ffd48b':'#f28f56');}
    if(rank('swift'))for(const [a,b,tone] of feet)px(a,b,tone===2?finish(rank('swift')):boots[Math.min(3,tone+rgbRank(rank('swift')))]);
+   // Waxed teal gaiters and polished soles communicate the anti-silk item.
+   if(rank('slickboots'))for(const [a,b,tone] of feet)px(a,b,tone>=2?['#8ec9c5','#c3e5da','#f2f1cf'][Math.min(2,rank('slickboots')-1)]:tone===1?'#559499':'#314c54');
    // Restrained, silhouette-readable leather/metal cap; no face is painted over.
    if(rank('range')){
      const palette=['#3d344c','#7a7299',finish(rank('range')),'#b3b5d3'];

@@ -140,3 +140,13 @@ test('one distinct buried treasure per actual wave is reachable with normal mini
  }
  assert.equal(ids.size,5);
 });
+
+test('walkable surface crosses adjacent open shafts, Down enters explicitly, existing ladder exits',()=>{
+ const g=start(),s=g.exportSave();s.state.roundDelay=0;s.state.inv=999;for(const e of s.foes)e.stun=999;
+ for(let j=9;j<=10;j++){s.tiles[1][j]=0;s.tiles[2][j]=0;}
+ s.ladders=s.ladders.filter(k=>!/^9,|^10,/.test(k));
+ const pos=(x,y,dir=3)=>({gx:x,gy:y,tx:x,ty:y,x:x*16+8,y:y*16+8,remaining:0,dir,moveDir:dir,entering:0,mine:null,falling:false,fallSpeed:0});
+ Object.assign(s.player,pos(8,0));assert(g.importSave(s));steps(g,45,{x:1});steps(g,10);assert(g.inspect().player.gx>=12);assert.equal(g.inspect().player.gy,0);
+ const q=g.exportSave();Object.assign(q.player,pos(10,0));assert(g.importSave(q));steps(g,24,{y:1});steps(g,18);assert(g.inspect().player.gy>=1);assert.equal(g.inspect().player.gx,10);
+ const r=g.exportSave();Object.assign(r.player,pos(11,2,2));assert(g.importSave(r));steps(g,36,{y:-1});steps(g,8);assert.equal(g.inspect().player.gy,0);
+});

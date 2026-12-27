@@ -96,7 +96,13 @@ export function tickWhaleOcean(g,p,dt,{evade=false}={}){
  const step=Math.max(0,Math.min(Number(dt)||0,.1));
  if(p.whaleFade>0)p.whaleFade=Math.max(0,p.whaleFade-dt*.7);
  const d=g.trainTest?.design;
- if(!oceanWhaleScene(g,p)||clock(g)<(p.whaleCooldown||0)){delete p.whaleHunt;return;}
+ // The longest legitimate cooldown is sixty expedition seconds, on
+ // washout. Older saves can contain a timestamp from a previous run whose
+ // clock was reset. Reject that impossible future timestamp, while keeping
+ // actual same-run cooldowns (e.g. immediate re-entry after escape).
+ const now=clock(g),cooldown=Number(p.whaleCooldown||0);
+ if(!Number.isFinite(cooldown)||cooldown-now>60.1)delete p.whaleCooldown;
+ if(!oceanWhaleScene(g,p)||now<(p.whaleCooldown||0)){delete p.whaleHunt;return;}
  if(!p.swimming&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!wildLandsOpenOcean(p.x,p.y)&&wildLandsCoastDistance(p.x,p.y)<220&&railwaySurface(d,p.x,p.y)==='grass')
   p.whaleShore={x:p.x,y:p.y};
  const region=whaleWaterRegion(p.x,p.y),eligible=!evade&&oceanWhaleEligible(g,p);

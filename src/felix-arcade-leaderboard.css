@@ -196,3 +196,11 @@ dialog#felix-arcade-cabinet.wb-felix-leaderboard{--chalk:#f5e4c1;--chalk-aqua:#9
 #felix-arcade-cabinet.wb-felix-leaderboard[data-slate-tiny="true"] .slate-heading{font-size:20px}
 #felix-arcade-cabinet.wb-felix-leaderboard[data-slate-tiny="true"] .slate-emblem{display:none}
 #felix-arcade-cabinet.wb-felix-leaderboard[data-slate-tiny="true"] :is(.slate-rank,.slate-rank-labels){grid-template-columns:26px minmax(0,1fr) auto;gap:4px;font-size:12px}
+
+/* Actual run dates and save initials sit below the name so the score never
+   competes for another column in portrait or split-screen. */
+#felix-arcade-cabinet.wb-felix-leaderboard .slate-rank-name{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+#felix-arcade-cabinet.wb-felix-leaderboard .slate-entry-meta{display:block;margin-top:3px;color:#b7c4c0;font:600 11px/1.25 system-ui,sans-serif;white-space:normal}
+#felix-arcade-cabinet.wb-felix-leaderboard .slate-rank-labels{position:sticky;top:0;background:#232a34;z-index:1;border-bottom:1px solid #6c5a68}
+#felix-arcade-cabinet.wb-felix-leaderboard .slate-rank-score{white-space:normal}
+#felix-arcade-cabinet.wb-felix-leaderboard[data-slate-compact="true"] .slate-entry-meta{font-size:10px}

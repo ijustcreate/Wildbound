@@ -277,6 +277,8 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
  const assetsReady=Promise.allSettled(pending);
  let mode='title',selected=0,trackIndex=0,time=0,score=0,high=Math.max(0,Math.floor(Number(highScore)||0)),countdown=3.15,p=null,rivals=[],finishers=[],fx=[],camX=0,camY=0,zoom=VIEW_ZOOM,shake=0,menuX=0,menuY=0,menuSecondary=false,menuClock=0,stateSig='',attract=0,startSeed=baseSeed,lastNotice='',noticeTime=0;
  let fallenTrees=[],marks=[],landscape=null,landscapeKey='',skidHeads=new Map();
+ // Transient actual player input for the motor/tire sound, never a save field.
+ let audioControls={gas:0,brake:0,steer:0};
  let cup=null,legacyCourse=false,titleStage='intro',circuitChoice=false;
  const track=()=>legacyCourse&&LEGACY_COURSES[trackIndex]?LEGACY_COURSES[trackIndex]:RALLY_TRACKS[trackIndex],car=()=>RALLY_CARS[selected];
  const newCup=(modernThree=false)=>({round:0,total:modernThree?3:RALLY_TRACKS.length,...(modernThree?{route:'modern-three'}:{}),rivalProfiles:[],results:[]});
@@ -308,7 +310,7 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
  }
  function getState(){
   return {title:'WILDBOUND RALLY',mode,score,highScore:high,time,lap:p?.laps??0,totalLaps:RALLY_LAPS,position:standing(),totalRacers:4,
-   speed:p?.speed??0,reversing:longitudinal(p)<-1,remainingLaps:Math.max(0,RALLY_LAPS-(p?.laps??0)),rivalsFinished:rivals.filter(r=>r.finishTime!=null).length,checkpoint:p?.nextGate??1,penalty:p?.penalty??0,bestLap:Number.isFinite(p?.bestLap)?p.bestLap:0,
+   speed:p?.speed??0,reversing:longitudinal(p)<-1,throttle:audioControls.gas,brake:audioControls.brake,steering:audioControls.steer,drift:p?.drift||0,remainingLaps:Math.max(0,RALLY_LAPS-(p?.laps??0)),rivalsFinished:rivals.filter(r=>r.finishTime!=null).length,checkpoint:p?.nextGate??1,penalty:p?.penalty??0,bestLap:Number.isFinite(p?.bestLap)?p.bestLap:0,
    track:track().name,trackIndex,selectedCar:car().id,selectedCarIndex:selected,carName:car().name,totalCars:RALLY_CARS.length,
    choices:CAR_CHOICES,titleStage,heroChoosing:mode==='title'&&titleStage!=='intro',freeStart:mode==='title'&&titleStage!=='garage',startLabel:titleStage==='intro'?'START NEW RACE':titleStage==='format'?'CONTINUE':'START RACE',freeRestart:!!cup&&cup.results.length<cup.total&&cup.results.length===cup.round+1,holdLabel:mode==='title'?(titleStage==='garage'?(cup?'BACK FORMAT':'NEXT COURSE'):'CHOOSE FORMAT'):null,countdown:Math.max(0,countdown),
    finishPosition:p?.finishPosition||0,finishTime:p?.finishTime??0,collisions:p?.collisions??0,offroad:!!p?.offroad,surface:p?.surface||'road',draft:p?.draft||0,driftCharge:p?.driftCharge||0,boost:p?.boost||0,padBoosts:p?.padBoosts||0,gatePasses:p?.gatePasses||0,gateMisses:p?.gateMisses||0,gateReopens:p?.gateReopens||0,lastGateEvent:p?.lastGateEvent||'',cleanGates:p?.cleanGates||0,notice:lastNotice,cupMode:!!cup,cupRound:cup?cup.round+1:0,cupTotal:cup?cup.total:0,cupStandings:cupStandings(),resultTitle:cup?(cup.results.length===cup.total?'CUP RESULTS':'RACE COMPLETE'):mode==='won'?'RACE WON':'RACE OVER',resultAction:cup&&cup.results.length<cup.total?'NEXT RACE':'RACE AGAIN'};
@@ -361,7 +363,7 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
   if(![data.camX,data.camY,data.zoom,data.shake,data.noticeTime].every(Number.isFinite)||!inRange(data.zoom,.7,1.3))return false;
   selected=selection;cup=nextCup;legacyCourse=oldCourse;trackIndex=data.trackIndex;time=data.time;score=Math.floor(data.score);high=Math.max(high,Math.floor(data.high),score);countdown=data.countdown;startSeed=data.startSeed;resetRandom(startSeed,data.rngCalls);
   p=player;rivals=rivalsNext;if(typeof fallenTrees!=='undefined')fallenTrees=treeSave.map(t=>({...t}));finishers=Array.isArray(data.finishers)?[...new Set(data.finishers.filter(v=>['YOU','ROWAN','EMBER','MOSS'].includes(v)))].slice(0,4):[];
-  mode=data.mode==='playing'?'paused':data.mode;titleStage=mode==='title'?'intro':'garage';circuitChoice=!!cup;camX=data.camX;camY=data.camY;zoom=data.zoom;shake=clamp(data.shake,0,8);noticeTime=clamp(data.noticeTime,0,6);lastNotice=typeof data.lastNotice==='string'?data.lastNotice.slice(0,36):'';
+  audioControls={gas:0,brake:0,steer:0};mode=data.mode==='playing'?'paused':data.mode;titleStage=mode==='title'?'intro':'garage';circuitChoice=!!cup;camX=data.camX;camY=data.camY;zoom=data.zoom;shake=clamp(data.shake,0,8);noticeTime=clamp(data.noticeTime,0,6);lastNotice=typeof data.lastNotice==='string'?data.lastNotice.slice(0,36):'';
   fx=Array.isArray(data.fx)?data.fx.filter(f=>f&&['x','y','vx','vy','life'].every(k=>inRange(f[k],-2000,2000))&&typeof f.color==='string'&&/^#[0-9a-f]{6}$/i.test(f.color)).slice(0,86).map(f=>({...f})):[];
   cache=null;marks=[];skidHeads.clear();menuX=menuY=0;menuSecondary=false;notify(true);return true;
  }
@@ -382,7 +384,7 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
  function announce(s,t=1.7){lastNotice=s;noticeTime=t;}
  function start(newSeed=baseSeed,keepCup=false){legacyCourse=!!(keepCup&&legacyCup());
   if(cup&&!keepCup){cup=newCup(cup.route==='modern-three');trackIndex=0;}
-  if(disposed)return false;rallyAudio.beginRace();startSeed=Number(newSeed)||baseSeed;resetRandom(startSeed);const tr=track(),profile=car();
+  if(disposed)return false;audioControls={gas:0,brake:0,steer:0};rallyAudio.beginRace();startSeed=Number(newSeed)||baseSeed;resetRandom(startSeed);const tr=track(),profile=car();
   mode='playing';titleStage='garage';time=score=shake=0;countdown=3.15;lastNotice='';noticeTime=0;finishers=[];rivals=[];fx=[];fallenTrees=[];marks=[];skidHeads.clear();
   p=makeRacer(profile,tr,-68,-18,'YOU');
   const options=RALLY_CARS.filter(c=>c.id!==profile.id);
@@ -392,7 +394,7 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
   camX=p.x;camY=p.y;zoom=VIEW_ZOOM;stateSig='';notify(true);return true;
  }
  function restart(){if(cup&&['won','lost'].includes(mode)&&cup.results.length===cup.round+1&&cup.round<cup.total-1){cup.round++;trackIndex=cup.round;return start(startSeed+971,true);}return start(startSeed);}
- function setPaused(v=true){if(disposed)return false;if(v&&mode==='playing'){mode='paused';notify(true);return true;}if(!v&&mode==='paused'){rallyAudio.unlock();mode='playing';notify(true);return true;}return false;}
+ function setPaused(v=true){if(disposed)return false;if(v&&mode==='playing'){audioControls={gas:0,brake:0,steer:0};mode='paused';notify(true);return true;}if(!v&&mode==='paused'){rallyAudio.unlock();mode='playing';notify(true);return true;}return false;}
  function returnToTitle(){if(disposed)return false;mode='title';titleStage='garage';legacyCourse=false;if(cup){cup=newCup(cup.route==='modern-three');trackIndex=0;}p=null;rivals=[];fx=[];fallenTrees=[];marks=[];skidHeads.clear();menuX=menuY=0;menuSecondary=false;notify(true);return true;}
  function finish(r){
   if(r.finishTime!=null)return;
@@ -589,6 +591,7 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
    return true;
   }
   if(mode!=='playing')return false;
+  audioControls=rallyInput(input);
   while(dt>0.000001&&mode==='playing'){const d=Math.min(DT,dt);step(d,input);dt-=d;}notify();return true;
  }
  function panel(x,y,w,h,color='#21352f'){rect(ctx,x,y,w,h,'#152322');rect(ctx,x+1,y+1,w-2,h-2,'#b69e70');rect(ctx,x+2,y+2,w-4,h-4,color);}
@@ -724,5 +727,5 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
  }
  function dispose(){rallyAudio.dispose();disposed=true;ctx=atlas=tiles=cache=null;fx=[];rivals=[];return true;}
  notify(true);
- return Object.freeze({getState,start,confirmStart,selectHeroAt,chooseFormat,restart,setPaused,returnToTitle,selectCar,cycleCar,selectTrack,cycleTrack,update,draw,dispose,assetsReady,snapshot,exportSave,importSave,getSkidMarks:()=>marks.map(m=>({...m,a:{...m.a},b:{...m.b}}))});
+ return Object.freeze({getState,start,confirmStart,selectHeroAt,chooseFormat,restart,setPaused,returnToTitle,selectCar,cycleCar,selectTrack,cycleTrack,update,draw,dispose,assetsReady,snapshot,exportSave,importSave,inspectAudio:()=>rallyAudio.inspect(),getSkidMarks:()=>marks.map(m=>({...m,a:{...m.a},b:{...m.b}}))});
 }

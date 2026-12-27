@@ -2,12 +2,12 @@
 import {readArcadeSave,arcadeInitialsSlots,arcadeLastInitials,rememberArcadeInitials,IRONWOOD_SAVE_WORDS,displayArcadeSlot} from './felix-arcade-persistence.mjs';
 export function initialArcadeProfile(gameId,hero){
  const last=arcadeLastInitials(gameId,hero);
- if(gameId==='ironwood-siege'){const code=last||'AAA';rememberArcadeInitials(gameId,hero,code);return code;}
+ if(gameId==='ironwood-siege'||gameId==='midnight-hunt'){const code=last||'AAA';rememberArcadeInitials(gameId,hero,code);return code;}
  return last??(readArcadeSave(gameId,hero)?'legacy':null);
 }
 export function showArcadeProfileEditor({container,gameId,hero,current,onChoose,onBack,party=false}){
- const ironwood=gameId==='ironwood-siege',words=false,vocab=Array.from({length:26},(_,i)=>String.fromCharCode(65+i));
- const root=document.createElement('section');root.className='cab-profile-editor'+(ironwood?' cab-profile-ironwood-code':'');
+ const ironwood=gameId==='ironwood-siege',hunt=gameId==='midnight-hunt',letterCode=ironwood||hunt,words=false,vocab=Array.from({length:26},(_,i)=>String.fromCharCode(65+i));
+ const root=document.createElement('section');root.className='cab-profile-editor'+(ironwood?' cab-profile-ironwood-code':hunt?' cab-profile-hunt-code':'');
  const heading=document.createElement('strong');heading.textContent=ironwood?'ENTER THREE-LETTER CODE':'ENTER INITIALS';root.append(heading);
  const note=document.createElement('small');note.textContent=ironwood?'Local save code (not a secure password)':'Local save · this character';root.append(note);
  const values=words?(current||'').split('-'):(current||'').split('');
@@ -17,7 +17,7 @@ export function showArcadeProfileEditor({container,gameId,hero,current,onChoose,
  const actions=document.createElement('div');actions.className='cab-profile-actions';root.append(actions);
  const message=document.createElement('small');message.className='cab-profile-message';message.setAttribute('aria-live','polite');root.append(message);
  const buttons=[],letterButtons=[],max=8;let selection=0,typed='';
- const focus=()=>{buttons.forEach((b,i)=>{b.classList.toggle('cab-selected',selection===i);b.setAttribute('aria-current',String(selection===i));});if(!party){buttons[selection]?.focus({preventScroll:true});if(ironwood)buttons[selection]?.scrollIntoView?.({block:'nearest'});}};
+ const focus=()=>{buttons.forEach((b,i)=>{b.classList.toggle('cab-selected',selection===i);b.setAttribute('aria-current',String(selection===i));});if(!party){buttons[selection]?.focus({preventScroll:true});if(letterCode)buttons[selection]?.scrollIntoView?.({block:'nearest'});}};
  const info=()=>{const id=code(),slots=arcadeInitialsSlots(gameId,hero),exists=slots.includes(id);use.textContent=exists?'Load '+displayArcadeSlot(id):'Use '+displayArcadeSlot(id);use.disabled=!exists&&slots.length>=max;message.textContent=exists?'Saved adventure found':use.disabled?'Eight local saves already exist':'New save slot';letterButtons.forEach((b,i)=>b.textContent=letters[i]);};
  const cycle=(i,n)=>{letters[i]=vocab[(vocab.indexOf(letters[i])+n+vocab.length)%vocab.length];typed='';info();};
  function add(parent,text,cls,fn,selectable=true){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.addEventListener('click',fn);parent.append(b);if(selectable){const i=buttons.length;buttons.push(b);b.addEventListener('focus',()=>{selection=i;buttons.forEach((v,k)=>v.classList.toggle('cab-selected',k===i));});}return b;}
@@ -29,8 +29,8 @@ export function showArcadeProfileEditor({container,gameId,hero,current,onChoose,
  }
  const finish=id=>{if(rememberArcadeInitials(gameId,hero,id))onChoose(id);else{message.textContent='Local storage unavailable; no save selected';}};
  const use=add(actions,'Use '+displayArcadeSlot(code()),'cab-profile-use',()=>{if(!use.disabled)finish(code());});
- if(!ironwood&&(readArcadeSave(gameId,hero)||current==='legacy'))add(actions,'Legacy','cab-profile-use',()=>finish('legacy'));
- if(ironwood){const saved=arcadeInitialsSlots(gameId,hero);for(const id of saved.filter(id=>id!==current))add(actions,'Load '+id,'cab-profile-use cab-profile-saved',()=>finish(id));}
+ if(!letterCode&&(readArcadeSave(gameId,hero)||current==='legacy'))add(actions,'Legacy','cab-profile-use',()=>finish('legacy'));
+ if(letterCode){const saved=arcadeInitialsSlots(gameId,hero);for(const id of saved.filter(id=>id!==current))add(actions,'Load '+id,'cab-profile-use cab-profile-saved',()=>finish(id));}
  if(current!=null)add(actions,'Back','cab-profile-back',onBack);
  container.append(root);info();focus();
  return {activate:()=>buttons[selection]?.click(),navigate:(n,v)=>{

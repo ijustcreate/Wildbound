@@ -185,3 +185,11 @@ test('neck tapers into the full trunk, overlap permits tangential escape and clo
  const q=b.segments[20];Object.assign(p,{x:q.x,y:q.y});g.moveActor(p,0,40);assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>25);
  Object.assign(p,{x:e.x+31,y:e.y});const ox=e.x,oy=e.y;advance(g,e,40);assert.ok(Math.hypot(e.x-ox,e.y-oy)>10);
 });
+
+test('blocked pursuit turns smoothly and synchronizes the body heading with the locked bite',()=>{
+ const g=field(),e=snake(g,{cooldown:999});g.moveActor=()=>0;
+ const start=Math.atan2(e.faceY,e.faceX);advance(g,e,1);
+ const angle=Math.atan2(e.faceY,e.faceX),delta=Math.abs(Math.atan2(Math.sin(angle-start),Math.cos(angle-start)));
+ assert(delta>0&&delta<=.5,'blocked steering does not abruptly spin the head');
+ e.cooldown=0;advance(g,e,1);assert.equal(e.state,'windup');assert(Math.abs(e.anacondaHeading-Math.atan2(e.dy,e.dx))<1e-9);
+});

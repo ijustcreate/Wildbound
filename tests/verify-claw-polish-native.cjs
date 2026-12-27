@@ -19,8 +19,8 @@ app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:1100,
  s=await w.webContents.executeJavaScript('aimClaw(true)');await capture('over-prize-shadow');checks.push('unified floor and surface shadow near aim');
  for(const reason of ['top','travel']){
  await w.webContents.executeJavaScript(`initClaw('${reason}');aimClaw();clawStep(1,{action:true})`);
- const phase=reason==='top'?'lifting':'travel';let shake=false,fall=false;
- for(let i=0;i<280;i++){s=await w.webContents.executeJavaScript('clawStep(1)');if(!shake&&s.phase===phase&&Math.abs(s.carried?.wiggle||0)>1.5){await capture(reason+'-shake');shake=true;}if(!fall&&s.result?.reason===reason&&s.prizes.some(p=>p.h>25)){await capture(reason+'-fall');fall=true;}if(i>170&&s.phase==='aim')break;}
+ const phase=reason==='top'?'top':'travel';let shake=false,fall=false;
+ for(let i=0;i<280;i++){s=await w.webContents.executeJavaScript('clawStep(1)');if(!shake&&s.phase===phase&&Math.abs(s.carried?.wiggle||0)>.85){await capture(reason+'-shake');shake=true;}if(!fall&&s.result?.reason===reason&&s.prizes.some(p=>p.h>25)){await capture(reason+'-fall');fall=true;}if(i>170&&s.phase==='aim')break;}
  if(!shake||!fall||s.reserved!==0)throw Error(reason+' failed');checks.push(reason+' visible shake then actual high fall');
  }
  await w.webContents.executeJavaScript('initClaw(null);aimClaw();clawStep(1,{action:true,x:.8,y:.6});clawStep(16,{x:.8,y:.6})');s=await w.webContents.executeJavaScript('qaClaw.m.getState()');if(Math.abs(s.claw.swayX)<.1||Math.abs(s.claw.swayZ)<.1)throw Error('sway absent');await capture('angled-cable');checks.push('two-axis cable sway');

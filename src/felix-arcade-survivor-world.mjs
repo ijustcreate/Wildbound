@@ -1,5 +1,6 @@
 // Native Alpine Spark spatial vocabulary. Coordinates are world feet anchors.
 // Terrain samples on a four-pixel grid, collision and wading use same sample.
+import {huntWallSegments,huntWallSegmentHP,HUNT_WALL_MAX_HP,huntHouseDamaged} from "./felix-arcade-survivor-building-collision.mjs";
 export const HUNT_WORLD_WIDTH=2240,HUNT_WORLD_HEIGHT=1408;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=(x,y,s=0)=>((Math.imul(x+357,0x45d9f3b)^Math.imul(y+83,0x119de1f3)^Math.imul(s+31,0x27d4eb2d))>>>0);
@@ -110,8 +111,30 @@ export function paintHuntHouseBase(c,b,cx,cy){
  fill(c,'#2e403c',x+w/2-8,y+12,16,10);fill(c,'#8c986d',x+w/2-7,y+13,14,1);
  fill(c,'#8c986d',x+w/2-7,y+20,14,1);
 }
+// Once a house takes a hit, a cutaway exposes the actual structural slabs.
+// The floor remains, but destroyed slabs leave a true doorway-sized break.
+// Fragments are painted only at the jambs, never across the walkable center.
+function paintDamagedHuntHouse(c,b,cx,cy,m){
+ for(const seg of huntWallSegments(b)){
+  const hp=huntWallSegmentHP(b,seg),x=Math.round(seg.l-cx),y=Math.round(seg.t-cy),w=seg.r-seg.l,h=seg.b-seg.t;
+  if(hp<=0){
+   if(seg.horizontal){fill(c,m.floor,x+3,y,Math.max(1,w-6),3);fill(c,m.trim,x+3,y+2,Math.max(1,w-6),1);for(const [q,d] of [[x+1,0],[x+w-3,1]]){fill(c,m.shade,q,y+d,3,2);fill(c,m.trim,q,y+d-1,2,1);}}
+   else{fill(c,m.floor,x-1,y+3,5,Math.max(1,h-6));fill(c,m.trim,x,y+3,1,Math.max(1,h-6));for(const [q,d] of [[y+1,0],[y+h-3,1]]){fill(c,m.shade,x+d,q,2,3);fill(c,m.trim,x+d-1,q,1,2);}}
+   continue;
+  }
+  if(seg.side==='north'){fill(c,m.shade,x,y-7,w,10);fill(c,m.wall,x,y-5,w,6);fill(c,m.trim,x,y-7,w,2);}
+  else if(seg.horizontal){fill(c,m.shade,x,y,w,4);fill(c,m.wall,x,y,w,2);fill(c,m.trim,x,y-1,w,1);}
+  else{fill(c,m.shade,x,y,4,h);fill(c,m.wall,x+1,y,2,h);fill(c,m.trim,x+1,y,1,h);}
+  if(hp>=HUNT_WALL_MAX_HP)continue;
+  // Pixel cracks deepen and fork as health falls, on the actual impacted slab.
+  const frac=1-hp/HUNT_WALL_MAX_HP,k=frac>.62?5:frac>.25?4:3;
+  if(seg.horizontal){const a=x+Math.floor(w*.47),v=seg.side==='north'?y-6:y;for(let i=0;i<k;i++)fill(c,'#302d2b',a+(i%3===0?0:i%3===1?1:-1),v+i,1,1);if(frac>.45){fill(c,'#302d2b',a-2,v+2,3,1);fill(c,m.trim,a+1,v+1,1,2);}}
+  else{const a=y+Math.floor(h*.48);for(let i=0;i<Math.min(4,k);i++)fill(c,'#302d2b',x+i,a+(i%2?1:0),1,1);if(frac>.45){fill(c,'#302d2b',x+1,a-2,1,3);fill(c,m.trim,x+2,a+1,1,2);}}
+ }
+}
 export function paintHuntHouseTop(c,b,cx,cy,cutaway){
  const x=Math.round(b.x-cx),y=Math.round(b.y-cy),{w,h}=b,m=materials[b.style],dx=x+w/2;
+ if(huntHouseDamaged(b)){paintDamagedHuntHouse(c,b,cx,cy,m);return;}
  // Ground footprint exactly follows collisions (three-pixel walls); walls stand
  // eight native pixels tall, with front facade and lit door under eave.
  fill(c,m.shade,x,y-7,w,10);fill(c,m.trim,x,y-7,w,2);

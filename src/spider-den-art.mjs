@@ -4,6 +4,7 @@ import {neighbors} from './maple-court-people.mjs';
 import {paintResident} from './maple-court-home-art.mjs';
 import {bundles,DECK_HALF,bridges,islands,DEN_GATE,denFloor,denTile} from './spider-den.mjs';
 import {drawGroundWeb} from './spider-web-art.mjs';
+import {silkfallWebAnchorStrength,drawSilkfallPillarWebs} from './silkfall-pillar-webs.mjs';
 import {sling,trestle,chasmSilk,deckPoint,nestSilk,post,rail,weave} from './silkfall-webs.mjs';
 import {drawSpiderEgg} from './spider-egg-art.mjs';
 
@@ -244,7 +245,11 @@ export function denSubjects(g,inside,animator,visible){
  const lamp=p=>prop(p,18,44,c=>candles(c,p,g.time));
  const {x,y}=inside?{x:8000,y:5620}:DEN_GATE;
  if(visible({x,y},190)){
-  if(!inside)prop({x,y},86,114,c=>drawDenGate(c,x,y,g.spriteLibrary));
+  if(!inside){
+   prop({x,y},86,114,c=>drawDenGate(c,x,y,g.spriteLibrary));
+   const anchors=silkfallWebAnchorStrength(g.webs,x,y);
+   if(anchors.left>0||anchors.right>0)prop({x,y:y+3},118,120,c=>drawSilkfallPillarWebs(c,x,y,anchors));
+  }
   else prop(exit,28,72,c=>drawPortal(c,exit,g.time,''));
   for(const side of [-1,1])lamp({x:x+side*66,y:y+12,z:33});
  }

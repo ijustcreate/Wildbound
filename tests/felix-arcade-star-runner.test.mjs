@@ -49,11 +49,11 @@ test('lateral joystick moves, y is irrelevant, and held fire/action are bounded'
  g.restart();update(g,90,{x:0,y:-1,action:true});assert.equal(g.getState().shots,1);
  g.update(1/60,{action:false});g.update(1/60,{action:true});assert.equal(g.getState().shots,2);
 });
-test('idle player loses all lives naturally, no score hallucination',()=>{
+test('idle player loses all lives naturally, score only attributable to an actual collision kill',()=>{
  const g=createStarRunnerGame();g.start();
  for(let i=0;i<60*45&&g.getState().mode==='playing';i++)g.update(1/60,{});
  assert.equal(g.getState().mode,'lost');assert.equal(g.getState().lives,0);
- assert.equal(g.getState().shots,0);assert.equal(g.getState().accuracy,0);assert.equal(g.getState().score,0);
+ assert.equal(g.getState().shots,0);assert.equal(g.getState().hits,0);assert.equal(g.getState().accuracy,0);assert.equal(g.getState().remaining+g.getState().kills,26);assert(g.getState().kills?g.getState().score>0:g.getState().score===0);
 });
 test('observation-only pilot traverses all sixty stages across ten sectors, bonus and boss, then wins normally',()=>{
  let achievements=[];const g=createStarRunnerGame({onHighScore:s=>achievements.push(s)});
@@ -122,9 +122,9 @@ test('wave entrance is staggered, commanders occupy a distinct row, and dives ex
 test('tractor beam capture consumes a reserve, saves mid-capture, rescue in flight earns two real barrels and wing damage',()=>{
  const g=createStarRunnerGame({seed:12});g.start();let d=g.exportSave(),c=d.enemies.find(e=>e.id==='captor');
  Object.assign(c,{phase:'beam',age:.65,x:192,y:97,beamDwell:0,cast:0});d.enemies=[c];d.p.inv=999;d.phase='fleet';d.shotClock=999;d.diveClock=999;
- assert(g.importSave(d));update(g,21);assert.ok(g.inspect().player.capture);const mid=g.exportSave(),b=createStarRunnerGame();assert(b.importSave(mid));update(b,60);
+ assert(g.importSave(d));update(g,21);assert.ok(g.inspect().player.capture);const mid=g.exportSave(),b=createStarRunnerGame();assert(b.importSave(mid));for(let i=0;i<180&&b.inspect().player.capture;i++)update(b,1);
  assert.equal(b.getState().lives,2);assert.equal(b.inspect().player.capture,null);assert.ok(b.inspect().enemies[0].captured);
- d=b.exportSave();c=d.enemies[0];Object.assign(c,{phase:'dive',age:0,sx:192,sy:80,x:192,y:80,aim:192,side:1,dur:100,fired:true,hp:2});d.p.respawn=0;d.p.inv=999;d.p.x=192;d.p.reload=0;d.bolts=[{x:192,y:89,vx:0,vy:-252},{x:192,y:89,vx:0,vy:-252}];assert(b.importSave(d));update(b,1);assert.ok(b.inspect().player.rescue);update(b,56);assert.ok(b.getState().dualFighter);update(b,115);assert.equal(b.getState().stage,2);b.update(1/60,{fire:true});const shots=b.inspect().bolts;assert.equal(shots.length,2);assert.equal(Math.round(shots[1].x-shots[0].x),16);
+ d=b.exportSave();c=d.enemies[0];Object.assign(c,{phase:'dive',age:0,sx:192,sy:80,x:192,y:80,aim:192,side:1,dur:100,fired:true,hp:2});d.p.respawn=0;d.p.inv=999;d.p.x=192;d.p.reload=0;d.bolts=[{x:192,y:89,vx:0,vy:-252},{x:192,y:89,vx:0,vy:-252}];assert(b.importSave(d));update(b,1);assert.ok(b.inspect().player.rescue);for(let i=0;i<90&&b.inspect().player.rescue;i++)update(b,1);assert.ok(b.getState().dualFighter);update(b,115);assert.equal(b.getState().stage,2);b.update(1/60,{fire:true});const shots=b.inspect().bolts;assert.equal(shots.length,2);assert.equal(Math.round(shots[1].x-shots[0].x),16);
  d=b.exportSave();d.p.inv=0;d.p.respawn=0;d.hostiles=[{x:d.p.x-8,y:186,vx:0,vy:90,color:'#ff8844'}];assert(b.importSave(d));let before=b.getState().lives;b.update(1/60,{});assert.equal(b.getState().dualFighter,false);assert.equal(b.getState().lives,before);
 });
 test('challenging stage emits five groups of eight nonattacking distinct routes',()=>{

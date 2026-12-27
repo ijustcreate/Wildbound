@@ -98,3 +98,6 @@ dialog#felix-arcade-cabinet.wb-felix-air-hockey{
 #felix-arcade-cabinet.wb-felix-air-hockey .ah-stage{clip-path:var(--cab-small-cut)}
 #felix-arcade-cabinet.wb-felix-air-hockey .ah-choice,#felix-arcade-cabinet.wb-felix-air-hockey .ah-small-button{border-radius:0;clip-path:var(--cab-small-cut);box-shadow:inset 1px 2px #e6dfc64d,inset -2px -3px #101a26}
 #felix-arcade-cabinet.wb-felix-air-hockey .ah-choice.ah-selected,#felix-arcade-cabinet.wb-felix-air-hockey .ah-choice:focus-visible,#felix-arcade-cabinet.wb-felix-air-hockey .ah-small-button:focus-visible{outline:2px solid #ffe5a1!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 3px #f2d8a466}
+
+/* Cocktail surround is a quiet metal deck rather than diagonal texture. */
+#felix-arcade-cabinet.wb-felix-air-hockey .ah-shell{background:#26373e}

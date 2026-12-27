@@ -19,12 +19,12 @@ app.whenReady().then(async()=>{
  }
  assert(g.getState().mode==='upgrade','actual simulated gameplay earned upgrade');
  writeArcadeSave('midnight-hunt',qa.hero,g.exportSave());assert(qa.open('midnight-hunt'),'real cabinet opens with checkpoint');
- assert(qa.mode()==='title','pending checkpoint waits on title');qa.click('.cab-start-choice');assert(qa.mode()==='upgrade','Continue restores pending categorized choice');
+ assert(qa.mode()==='title','pending checkpoint waits on title');qa.click('.cab-start-choice:nth-child(2)');assert(qa.mode()==='upgrade','Continue restores pending categorized choice');
  const q=()=>qa.dialog();
  assert(q().querySelectorAll('.cab-choice').length===3,'three actual cabinet choice buttons');
- assert([...q().querySelectorAll('.cab-choice strong')].map(e=>e.textContent.split(' / ')[0]).join(',')==='SKILL,UPGRADE,ITEM','category labels ordered');
- assert(q().querySelectorAll('.cab-choice canvas').length===3,'native pixel icons rendered in cards');
- assert([...q().querySelectorAll('.cab-choice canvas')].every(c=>c.getContext('2d').getImageData(0,0,24,24).data.some(a=>a>0)),'icons contain visible pixels');
+ assert([...q().querySelectorAll('.cab-native-upgrade-hit')].map(e=>e.getAttribute('aria-label').split('. ')[0]).join(',')==='SKILL,UPGRADE,ITEM','accessible category labels ordered');
+ assert(q().querySelectorAll('.cab-choice canvas').length===0,'no duplicate DOM icon layer over native artwork');
+ assert([...q().querySelectorAll('.cab-native-upgrade-hit')].every(b=>getComputedStyle(b).backgroundColor==='rgba(0, 0, 0, 0)'),'native cards only: transparent hit targets');
  window.nativeHuntQA={checks,assert,g};
  return checks;
  })()`);

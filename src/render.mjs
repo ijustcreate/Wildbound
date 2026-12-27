@@ -122,6 +122,8 @@ import {drawOtterWater} from './otter-water.mjs';
 import {drawBowAim,drawPounceAim} from './bow-aim.mjs';
 import {viewCombatImpact} from './combat-impact.mjs';
 import {drawSinking} from './quicksand.mjs';
+import {drawEnemySand} from './enemy-quicksand.mjs';
+import {collisionOffset as sandCollisionOffset} from './navigation.mjs';
 import {QuicksandSurface} from './quicksand-surface.mjs';
 import {drawSunriseLight} from './sunrise-light.mjs';
 import {drawNightLight, drawNightStatus, enemyVisibility,enemySightOpacity} from './night-cycle.mjs';
@@ -1166,7 +1168,8 @@ export class Renderer {
       if (!player && a.summonFootprint) drawParticleEffect(ctx,'purple-eyes',a.x,a.y-32,game.time,a.id+31);
       drawActorGameplayFx(ctx,game,a,size,'back');
       const dead = !player && a.hp <= 0;
-      if (dead) {
+      if (!player&&(a.enemySand||a.sandLost))drawEnemySand(ctx,a,size,game.time,actor=>this.animator.draw(ctx,actor,game.time,size),sandCollisionOffset(game,a));
+      else if (dead) {
         const draw=()=>drawCorpse(ctx,a,actorMotionSubject(a)?.data,contact,size,
           (actor,time,scale)=>this.animator.draw(ctx,actor,time,scale));
         drawCorpseCleanup(ctx,a,contact,size,()=>{

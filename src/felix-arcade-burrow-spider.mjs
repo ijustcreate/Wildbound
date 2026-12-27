@@ -32,21 +32,53 @@ export function burrowSpiderSegments(e,x,y,k=1){
  const front=Number.isFinite(e.wallVisual)?e.wallVisual:(e.wall||0)*Math.PI/2,rear=Number.isFinite(e.wallRear)?e.wallRear:front;
  if(e.rappelTargetY!=null&&e.rappel>0){return {head:{x,y:y+2.4*k},abdomen:{x,y:y-2.8*k},frontN:{x:1,y:0},rearN:{x:1,y:0},frontT:{x:0,y:1},rearT:{x:0,y:1}}}
  const frontN=normal(front),rearN=normal(rear),frontT=tangent(frontN,e.dir),rearT=tangent(rearN,e.dir),at={x,y};
- return {head:plus(plus(at,frontN,2.4*k),frontT,2.8*k),abdomen:plus(plus(at,rearN,2.4*k),rearT,-2.6*k),frontN,rearN,frontT,rearT};
+ return {head:plus(plus(at,frontN,1.2*k),frontT,2.3*k),abdomen:plus(plus(at,rearN,1.2*k),rearT,-2.8*k),frontN,rearN,frontT,rearT};
 }
-function body(c,p,w,h,ink,base,light){R(c,p.x-w/2,p.y-h/2,w,h,ink);R(c,p.x-w/2+1,p.y-h/2+1,w-2,h-2,base);R(c,p.x-w/2+1,p.y-h/2+1,Math.max(1,w/2),1,light)}
+// Angled clustered body planes are rasterized as tiny integer polygons, not
+// overlapping boxes. Both sections preserve the existing articulated axes.
+function poly(c,pts,col){
+ const ymin=Math.floor(Math.min(...pts.map(v=>v.y))),ymax=Math.ceil(Math.max(...pts.map(v=>v.y)));
+ for(let y=ymin;y<ymax;y++){const edges=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],v=y+.5;if((a.y<=v&&b.y>v)||(b.y<=v&&a.y>v))edges.push(a.x+(v-a.y)*(b.x-a.x)/(b.y-a.y));}edges.sort((a,b)=>a-b);for(let i=0;i+1<edges.length;i+=2){const start=Math.floor(edges[i]),end=Math.ceil(edges[i+1]);if(end>start)R(c,start,y,end-start,1,col);}}
+}
+function shape(c,p,n,t,k,coords,col){poly(c,coords.map(([f,side])=>plus(plus(p,t,f*k),n,side*k)),col)}
 export function drawBurrowSpider(c,e,x,y,scale,time){
- const k=scale*1.10,seg=burrowSpiderSegments(e,x,y,k),{head,abdomen,frontN,rearN,frontT,rearT}=seg;
- const dark='#2c2437',leg='#a16c79',highlight='#d29b9b',shell='#92576a',face='#b67982',shine='#edb3a6';
- for(const [part,n,t,i] of [[abdomen,rearN,rearT,0],[head,frontN,frontT,1]]){
-  for(const side of [-1,1])for(let j=0;j<2;j++){
-   const phase=Math.sin(time*13+(j+i*2)*Math.PI*.92+(side<0?Math.PI:0)),off=(j?-.8:1.2)*k;
-   const joint=plus(part,t,off),knee=plus(plus(joint,n,side*(2.7+Math.abs(phase)*.6)*k),t,(j?-.8:2.3)*k),foot=plus(plus(knee,n,side*2.5*k),t,(j?-2.1:1.4)*k+phase*k);
-   L(c,joint,knee,dark);L(c,knee,foot,leg);R(c,knee.x,knee.y,1,1,highlight);
-  }
+ const k=scale,seg=burrowSpiderSegments(e,x,y,k),{head,abdomen,frontN,rearN,frontT,rearT}=seg;
+ const ink='#261f30',leg='#9b7189',legShade='#58485f',hinge='#cea3a0',shell='#875875',shellShade='#684760',shellLit='#bf899c',face='#a36e83',eye='#f0d195';
+ // Anatomically all four pairs attach to the smaller cephalothorax. The
+ // rear abdomen is unsupported by legs and follows the corner with lag.
+ const legRoots=[1.4,.5,-.55,-1.5],kneeF=[3.0,1.25,-1.4,-3.3],footF=[5.1,2.9,-2.7,-5.3],legs=[];
+ const move=e.rappel>0||e.remaining>0||e.moving;
+ for(const side of [-1,1])for(let j=0;j<4;j++){
+  const phase=move?Math.sin(time*10.5+(j%2)*Math.PI+(side===1?Math.PI:0)):0;
+  const root=plus(plus(head,frontT,legRoots[j]*k),frontN,side*1.2*k);
+  // Hind tips follow the rear axis slightly when bending, but retain real
+  // front-body joints. This reads like one organic spider at a corner.
+  const bent=j>=2?{x:frontT.x*.8+rearT.x*.2,y:frontT.y*.8+rearT.y*.2}:frontT;
+  const knee=plus(plus(head,bent,kneeF[j]*k),frontN,side*(3.1+(j===1||j===2?.45:0))*k);
+  const foot=plus(plus(head,bent,(footF[j]+phase*.72)*k),frontN,side*(4.95+(j===1||j===2?.6:0))*k);
+  legs.push({root,knee,foot,side,j});
  }
- L(c,abdomen,head,dark,2);body(c,abdomen,6*k,6*k,dark,shell,shine);body(c,head,5*k,4*k,dark,face,shine);
- const eyes=plus(head,frontT,1.5*k);R(c,eyes.x+frontN.x,eyes.y+frontN.y,1,1,'#ffe6b0');R(c,eyes.x-frontN.x,eyes.y-frontN.y,1,1,'#ffe6b0');
+ for(const a of legs){
+  L(c,a.root,a.knee,legShade);L(c,a.knee,a.foot,leg);R(c,a.knee.x,a.knee.y,1,1,hinge);
+  // Dark terminal foot, still separated from the next walking leg.
+  R(c,a.foot.x,a.foot.y,1,1,legShade);
+ }
+ // Round tapered abdomen and smaller head, dark connecting pedicel. These
+ // compact outlines keep the silhouette readable inside a 16px tunnel.
+ L(c,abdomen,head,ink,2);
+ shape(c,abdomen,rearN,rearT,k,[[-3,-2],[-2,-3],[1.2,-3],[2.9,-1.8],[2.9,1.8],[1.2,3],[-2,3],[-3,2]],ink);
+ shape(c,abdomen,rearN,rearT,k,[[-2,-1.8],[-1.4,-2.4],[1,-2.4],[2,-1.1],[2,1.4],[.8,2.2],[-1.7,2.2],[-2,1]],shell);
+ shape(c,abdomen,rearN,rearT,k,[[-1.8,-1.9],[.2,-2],[1.1,-1],[-.8,-.3],[-2,-.8]],shellLit);
+ shape(c,abdomen,rearN,rearT,k,[[-2,1.1],[.6,1.5],[1.6,.7],[1.7,1.8],[-1.5,2]],shellShade);
+ shape(c,head,frontN,frontT,k,[[-2,-1.7],[-1,-2.4],[1.4,-2.4],[2.4,-1.3],[2.4,1.3],[1.4,2.4],[-1,2.4],[-2,1.7]],ink);
+ shape(c,head,frontN,frontT,k,[[-1.2,-1.5],[.8,-1.6],[1.3,-.8],[1.3,.8],[.8,1.4],[-1.2,1.4]],face);
+ // Only the two proximal legs visible in the foreground cross the outer
+ // face plane. Eyes and twin tiny pedipalps mark the direction of travel.
+ for(const a of legs.filter(a=>a.side===1&&(a.j===1||a.j===2))){
+  const join=plus(a.root,frontN,1.1*k);L(c,a.root,join,leg);
+ }
+ const eyes=plus(head,frontT,1.2*k);
+ for(const sign of [-1,1]){const op=plus(eyes,frontN,sign*.95*k);R(c,op.x,op.y,1,1,eye);const palp=plus(plus(head,frontT,2.8*k),frontN,sign*.8*k);R(c,palp.x,palp.y,1,1,leg);}
 }
 export function drawBurrowWallSilk(c,x,y,wall=0){
  const a=wall*Math.PI/2,n=normal(a),t={x:n.y,y:-n.x},at=plus({x,y},n,6),pt=(along,off)=>plus(plus(at,t,along),n,off);
