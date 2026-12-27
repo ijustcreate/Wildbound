@@ -282,7 +282,7 @@ export function whaleAtmosphere(c,time,tide,inside,fire){
  for(let j=0;j<6;j++){const y=397+j*4;line(c,'#c8aa6c22',564+Math.sin(time+j)*3,y,590-j*2,y,1);}
 }
 
-export function paintWhaleCabin(c,time,p){
+export function paintWhaleCabin(c,time,p,tint=false){
  cached(c,'wayfarer-cabin-interior',pen=>{r(pen,340,158,225,160,"#261e1b");cabinInside(pen);});
- c.save();c.translate(440,245);drawFlooHearth(c,time,false,true,!!p.field?.whaleFire,p.whalePoke==null?0:Math.max(0,1.4-time+p.whalePoke));drawFlooRune(c,17,-38,knowsFloo(p,"whale-boat"));c.restore();
+ c.save();c.translate(440,245);drawFlooHearth(c,time,tint,true,!!p.field?.whaleFire,p.whalePoke==null?0:Math.max(0,1.4-time+p.whalePoke));drawFlooRune(c,17,-38,knowsFloo(p,"whale-boat"));c.restore();
 }

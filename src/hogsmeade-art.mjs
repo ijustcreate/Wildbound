@@ -5,8 +5,9 @@ import {HOGSMEADE_NPCS,hogsmeadeDoors} from './hogsmeade.mjs';
 import {lupinNpc} from './remus-lupin.mjs';
 import {BOGGART_CABINET,shackBoggartState} from './hogsmeade-boggart.mjs';
 import {boggartBunnyPoint,drawBoggartBunny,drawBoggartCabinet,drawBoggartRelease,drawShackTrapdoor} from './hogsmeade-boggart-art.mjs';
-import {flooFireGreen} from './floo-travel.mjs';
+import {flooFireTint} from './floo-travel.mjs';
 import {drawThreeBroomsticksFacade,drawThreeBroomsticksHearth,drawThreeBroomsticksRoof,drawThreeBroomsticksThreshold,drawThreeBroomsticksWalls,paintThreeBroomsticksFloor,paintThreeBroomsticksProp} from './three-broomsticks-art.mjs';
+import {TAROT_WITCH} from './tarot-reading.mjs';
 import {drawTavernPatronStool,THREE_BROOMSTICKS_PATRONS} from './three-broomsticks-patrons.mjs';
 
 const materials={
@@ -265,7 +266,7 @@ export function hogsmeadeSubjects(g,visible){
   }
   for(const prop of HOGSMEADE_PROPS)if(prop.building===site&&(inside?!prop.outside:prop.outside)){
    if(prop.id==='stone-hearth'){
-    const x=site.x+prop.x,y=site.y+prop.y,time=g.time,green=flooFireGreen(g,site.id);
+    const x=site.x+prop.x,y=site.y+prop.y,time=g.time,green=flooFireTint(g,site.id);
     if(visible({x,y},72))result.push({depth:y,paint:c=>drawThreeBroomsticksHearth(c,x,y,time,green)});
     continue;
    }
@@ -285,9 +286,13 @@ export function hogsmeadeSubjects(g,visible){
 
 function queueTavernPatrons(result,g,visible){
  const party=g.players.filter(player=>player.hp>0&&!player.room&&!player.trainRide);
- for(const npc of THREE_BROOMSTICKS_PATRONS){
+ for(const npc of [...THREE_BROOMSTICKS_PATRONS,TAROT_WITCH]){
   if(!visible(npc,64))continue;
-  if(npc.seat!=='bench')result.push({depth:npc.y-1,paint:c=>drawTavernPatronStool(c,npc)});
+  if(npc.id===TAROT_WITCH.id)result.push({depth:HOGSMEADE_BUILDINGS[0].y+31.4,paint:c=>{
+   const x=HOGSMEADE_BUILDINGS[0].x-84,y=HOGSMEADE_BUILDINGS[0].y+13;
+   c.fillStyle='#37292a';c.fillRect(x-5,y-2,10,7);c.fillStyle='#bba17b';c.fillRect(x-4,y-3,8,6);c.fillStyle='#544c4f';c.fillRect(x-3,y-3,6,4);c.fillStyle='#c7a773';c.fillRect(x-1,y-2,2,2);
+  }});
+  if(npc.seat!=='bench'&&npc.seat!=='table-stool')result.push({depth:npc.y-1,paint:c=>drawTavernPatronStool(c,npc)});
   result.push({depth:npc.y,npc});
   if(party.some(player=>Math.hypot(player.x-npc.x,player.y-npc.y)<25)){
    result.push({depth:npc.y+.2,paint:c=>text(c,npc.name,npc.x,npc.y-36,'#f1dbb0')});

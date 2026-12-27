@@ -1,3 +1,4 @@
+import {flooFireTint} from './digital-floo.mjs';
 import {nativeLadder,nativeBelly,nativeBoat,nativeCabin,nativeBoatFront} from './whale-native-area.mjs';
 import {bellyWaterEffects,bellyLightParticles} from './whale-generated-art.mjs';
 import {whaleTide,whalePrompt,WHALE_ROOM,whaleResidentActor,whaleTime,whaleShadowPose} from './whale.mjs';
@@ -63,7 +64,7 @@ export function drawWhaleRoom(out,g,p,animator,view={width:640,height:480}){
  drawWhaleInflow(c,time,paintTime);
  drawWhaleDrips(c,paintTime);
  if(!p.whaleCabin)drawWhaleWake(c,paintTime);
- if(p.whaleCabin){nativeBoat(c,paintTime,true,!!(g.trainTest||g).whaleBarrelSearched);nativeBoatFront(c,paintTime);c.fillStyle='#101b203b';c.fillRect(0,0,960,600);withWhaleBoat(c,paintTime,()=>withCabinProjection(c,()=>nativeCabin(c,paintTime,p)));}
+ if(p.whaleCabin){nativeBoat(c,paintTime,true,!!(g.trainTest||g).whaleBarrelSearched);nativeBoatFront(c,paintTime);c.fillStyle='#101b203b';c.fillRect(0,0,960,600);withWhaleBoat(c,paintTime,()=>withCabinProjection(c,()=>nativeCabin(c,paintTime,p,flooFireTint(g,'whale-boat')==='blue'?'blue':false)));}
  else nativeBoat(c,paintTime,false,!!(g.trainTest||g).whaleBarrelSearched);
  if(!p.whaleCabin)nativeLadder(c,paintTime);
  sceneActors(c,g,p,animator,paintTime,bob);

@@ -1,3 +1,4 @@
+import {nearArcadeFelix,nearArcadeFelixRemains,openArcadeFelixDialogue,yieldFelixArcadeResident} from './felix-arcade-resident.mjs';
 import {FELIX_ARCADE_ROOM,nearestArcadeCabinet,nearArcadeAirHockey,nearArcadeLeaderboard,nearArcadeSkeeBall} from './felix-arcade-layout.mjs';
 import {arcadeSkeeBallPrompt,startArcadeSkeeBall} from './felix-arcade-skeeball.mjs';
 import {activeArcadeSeat,nearArcadeSeat,arcadeSeatTaken,sitArcadeChair,nearArcadePrizeBooth} from './felix-arcade-seating.mjs';
@@ -14,21 +15,25 @@ export function felixArcadePrompt(g,p){
  const lanePrompt=arcadeSkeeBallPrompt(g,p);if(lanePrompt)return lanePrompt;
  if(activeArcadeSeat(g,p))return 'PLAY GHOST MAZE / JUMP TO STAND';
  if(nearArcadeSeat(g,p))return arcadeSeatTaken(g,p)?'SEAT OCCUPIED':'SIT ON CHAIR';
+ if(nearArcadeFelixRemains(p))return 'INSPECT REMAINS';
  if(nearArcadePrizeBooth(g,p))return 'PRIZE BOOTH';
  const hearth=alleyFlooPrompt(g,p);if(hearth)return hearth;
  if(nearArcadeLeaderboard(p))return 'READ LOCAL HIGH SCORES';
  if(nearArcadeAirHockey(p))return 'PLAY AIR HOCKEY';
  if(nearArcadeSkeeBall(p))return 'PLAY SKEE-BALL';
- const cabinet=nearestArcadeCabinet(p);return cabinet?.playable?'PLAY '+cabinet.title.toUpperCase():'';
+ const cabinet=nearestArcadeCabinet(p);return cabinet?.playable?'PLAY '+cabinet.title.toUpperCase():nearArcadeFelix(g,p)?'TALK TO FELIX':'';
 }
 export function interactFelixArcade(g,p){
  if(!inFelixArcade(g,p)||p.ui||p.hp<=0||p.lobbyDisconnected||isFelixArcadeOpen(p.id))return false;
- if(!activeArcadeSeat(g,p)&&nearArcadeSeat(g,p)){sitArcadeChair(g,p);return true;}
+ if(!activeArcadeSeat(g,p)&&nearArcadeSeat(g,p)){yieldFelixArcadeResident(g,p);sitArcadeChair(g,p);return true;}
+ if(nearArcadeFelixRemains(p))return openArcadeFelixDialogue(g,p,true);
  if(nearArcadePrizeBooth(g,p)){p.ui={shop:'npc-dialogue',arcadePrizeBooth:true,ownerDevice:p.device,index:0,node:'coming-soon'};p.consumeInput=true;p.interactUsed=true;p.moving=false;p.charge=0;return true;}
  if(interactFlooHearth(g,p))return true;
  if(nearArcadeSkeeBall(p))return startArcadeSkeeBall(g,p);
  const board=nearArcadeLeaderboard(p),hockey=nearArcadeAirHockey(p),cabinet=activeArcadeSeat(g,p)?FELIX_ARCADE_GHOST_MAZE:nearestArcadeCabinet(p);
- if((!board&&!hockey&&!cabinet?.playable)||p.spectator||p.device?.startsWith('net:'))return false;
+ if(!board&&!hockey&&!cabinet?.playable)return nearArcadeFelix(g,p)?openArcadeFelixDialogue(g,p):false;
+ if(p.spectator||p.device?.startsWith('net:'))return false;
+ yieldFelixArcadeResident(g,p,cabinet);
  if(isFelixArcadeOpen()){
   // The physical machine has one player slot. A second local player keeps
   // their character and controller; nobody hijacks another player's run.

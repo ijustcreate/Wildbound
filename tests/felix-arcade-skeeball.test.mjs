@@ -56,7 +56,8 @@ test('actual Floo arrival, two-way doorway traversal, live game round and person
  try{
   const g=new Game(()=>.42,{deferWorld:true}),p=g.addPlayer('keyboard','Native lane test');p.profileId='native-lane-test';p.coins=4;
   g.persist=()=>{};g.onSound=()=>{};give(p.inventory,'floo_powder',2);
-  assert.ok(enterWildLandsByFloo(g,p,'felix-arcade').ok);g.trainTest.preparing=false;delete g.portalTransition;
+  give(p.inventory,'real_world_pixel');
+ assert.ok(enterWildLandsByFloo(g,p,'felix-arcade').ok);g.trainTest.preparing=false;delete g.portalTransition;
   const tick=(input={})=>g.update(1/30,{[p.device]:input});
   Object.assign(p,{x:480,y:105,consumeInput:false,interactUsed:false});
   for(let i=0;i<40&&p.x<550;i++)tick({x:1});assert.ok(p.x>=550);

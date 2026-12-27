@@ -16,7 +16,7 @@ ok('fade completed without terrain render',!g.trainTest.preparing&&p.whaleFade==
 const group=fresh(2);ok('two player lobby Floo entry',enterWildLandsByFloo(group,group.players[0],'whale-boat').ok);group.players[1].whaleCabin=false;group.players[1].roomX=665;group.players[1].roomY=346;r.draw(group,.016);for(let i=0;i<40;i++)group.update(.05,{});ok('two whale scenes fade',group.players.every(q=>q.whaleFade===0));r.draw(group,.016);ok('split two whale scenes',r.splitViews?.length===2);shots.split=canvas.toDataURL();
 const powder=p=>p.inventory.filter(i=>i?.type==='floo_powder').reduce((a,i)=>a+i.qty,0);
 const tick=(game,n=1,input={})=>{for(let i=0;i<n;i++){game.update(.05,input);if(i%5===0)r.draw(game,.016);}};
-const bootArcade=(count=1)=>{const game=fresh(count);ok('lobby to arcade '+count,enterWildLandsByFloo(game,game.players[0],FELIX_ARCADE_ROOM).ok);game.trainTest.preparing=false;r.draw(game,.016);return game;};
+const bootArcade=(count=1)=>{const game=fresh(count);for(const hero of game.players)give(hero.inventory,'real_world_pixel');ok('lobby to arcade '+count,enterWildLandsByFloo(game,game.players[0],FELIX_ARCADE_ROOM).ok);game.trainTest.preparing=false;r.draw(game,.016);return game;};
 const arc=bootArcade(),a=arc.players[0];Object.assign(a,FELIX_ARCADE_HEARTH.approach);ok('actual arcade hearth opens dialog',interactFlooHearth(arc,a)&&a.ui?.flooHearth===FELIX_ARCADE_ROOM);
 ok('whale in destination menu',flooDialogueView(arc,a,ALLEY_SHOP_HEARTH).choices.some(c=>c.action==='floo:whale-boat'&&!c.disabled));flooDialogueAction(arc,a,ALLEY_SHOP_HEARTH,'floo:whale-boat');
 for(let i=0;i<20&&!a.room;i++)arc.update(.05,{keyboard:{}});

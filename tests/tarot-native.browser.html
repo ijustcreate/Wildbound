@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../src/npc-dialogue-frame.css"><link rel="stylesheet" href="../src/tarot.css">
+<style>body{margin:0;background:#182328;display:grid;place-items:center;height:100dvh}#panel{position:relative!important;width:min(850px,calc(100vw - 12px));height:calc(100dvh - 12px);box-sizing:border-box}.hero-panel{position:relative}</style>
+<section id="panel" class="hero-panel npc-dialogue-session tarot-session"><header>Explorer · TAROT READING</header></section>
+<script type="module">
+import {TAROT_WITCH,hogsmeadeTarotView,hogsmeadeTarotAction} from '../src/tarot-reading.mjs';
+import {tarotPanel} from '../src/tarot-panel.mjs';
+const panel=document.querySelector('#panel'),p={id:1,device:'keyboard',name:'Explorer',hp:100,x:TAROT_WITCH.x+14,y:TAROT_WITCH.y+15,ui:{shop:'npc-dialogue',hogsmeadeNpc:TAROT_WITCH.id,ownerDevice:'keyboard',index:0}};
+const g={trainTest:{design:{wildLands:true}},players:[p],time:0};
+panel.npcDialogueControls={select:'Arrows',accept:'Enter',close:'Esc'};
+function action(g,p,a){hogsmeadeTarotAction(g,p,a);render();}
+function render(){const old=panel.querySelector('.tarot-reading');old?.remove();if(p.ui)tarotPanel(panel,g,p,hogsmeadeTarotView(g,p),(label,id,fn)=>{const b=document.createElement('button');b.textContent=label;b.dataset.action=id;b.onclick=fn;return b;},action);}
+hogsmeadeTarotAction(g,p,'tarot:open');p.ui.tarot.seed=123;
+window.qa={p,g,action:a=>action(g,p,a),render};
+render();
+</script>

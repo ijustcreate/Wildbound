@@ -1,3 +1,4 @@
+import {isNeffBeanie} from '../src/neff-beanie-items.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,7 +11,7 @@ import {shieldIds,shieldFacing} from '../src/shield-art.mjs';
 test('New stock icons must have a native inventory painter',()=>{
  const legacy=readFileSync(new URL('./legacy-inventory-art.txt',import.meta.url),'utf8').trim().split(/\r?\n/);
  const fallback=Object.keys(ITEMS).filter(id=>ITEMS[id].artPixels?.length===576 ||
-  !(id==='anaconda_fang'||id==='babblefish'||id==='grey_alien_head'||id==='white_figure_skates'||pieces[id]||hasHandGearIcon(id)||swordIds.includes(id)));
+  !(isNeffBeanie(id)||id==='anaconda_fang'||id==='babblefish'||id==='grey_alien_head'||id==='white_figure_skates'||pieces[id]||hasHandGearIcon(id)||swordIds.includes(id)));
  assert.deepEqual(fallback.sort(),legacy.sort());
 });
 test('Blade artwork uses distinct integer pixels within the inventory grid',()=>{

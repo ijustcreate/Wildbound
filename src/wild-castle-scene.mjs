@@ -15,7 +15,7 @@ import {drawTwilightMinimapFrame,twilightMapColors} from './twilight-minimap-sty
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 import {CASTLE_INTERIOR_ORIGIN,GREYHAVEN_HEARTH,castleSeatFor,castleStoryName,toCastleWorld} from './wild-castle.mjs';
 import {castleAtriumPose} from './wild-castle-atrium.mjs';
-import {flooFireGreen} from './floo-travel.mjs';
+import {flooFireTint} from './floo-travel.mjs';
 import {CASTLE_INTERIOR_SIZE,castleInteriorPlan,castleInteriorSubjects,drawCastleInteriorGround} from './wild-castle-interior.mjs';
 import {castleResidents} from './wild-castle-residents.mjs';
 import {greyhavenCastSubjects} from './greyhaven-cast.mjs';
@@ -111,7 +111,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  const actors=[...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[])].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g).map(companion=>({companion,depth:companion.depth-origin.y}));
  const subjects=[
-  ...castleInteriorSubjects(story,g.time,raised,flooFireGreen(g,GREYHAVEN_HEARTH.id),g.trainTest.vigilSlide,renderer.animator,g.trainTest.vigilStage),
+  ...castleInteriorSubjects(story,g.time,raised,flooFireTint(g,GREYHAVEN_HEARTH.id),g.trainTest.vigilSlide,renderer.animator,g.trainTest.vigilStage),
   ...castleResidents(g,story).map(resident=>({resident,depth:resident.sleeping?resident.y+25:resident.y})),
   ...greyhavenCastSubjects(g,story,renderer.animator),
   ...actors.map(actor=>({actor,depth:actor.y-origin.y})),

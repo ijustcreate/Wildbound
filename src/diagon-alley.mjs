@@ -1,3 +1,5 @@
+import {NEFF_BEANIE_STOCK} from './neff-beanie-items.mjs';
+import {digitalFlooTrip,DIGITAL_FLOO_EFFECT} from './digital-floo.mjs';
 import {mushroomActive} from './strange-mushroom.mjs';
 import {ITEMS,itemKind,give,take} from './items.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
@@ -58,7 +60,7 @@ export const NOCTURNE_STREETS=[
 export const ALLEY_SHOPS=[
  {id:'ollivanders',name:'Ollivanders',owner:'Garrick Ollivander',subtitle:'Fine wands since 382 BC',x:7550,y:4190,color:'#514a66',stock:[['starter_wand',35],['wand',75],['fire_wand',140],['ice_wand',140]],line:'Curious… the wand chooses the wizard.'},
  {id:'flourish',name:'Flourish & Blotts',owner:'Bernard Blott',subtitle:'Books for every young witch',x:8450,y:4250,color:'#496252',stock:[['standard_book_of_spells',65],...FLOURISH_SPELLBOOK_STOCK],line:'Mind the books that bite. Those stay upstairs.'},
- {id:'malkins',name:'Madam Malkin’s',owner:'Madam Malkin',subtitle:'Robes for all occasions',x:7550,y:4630,color:'#69516b',stock:[...HOGWARTS_CATALOG,...MALKINS_WITCH_HAT_STOCK],line:'Stand still, dear. The tape measure is only ticklish.'},
+ {id:'malkins',name:'Madam Malkin’s',owner:'Madam Malkin',subtitle:'Robes for all occasions',x:7550,y:4630,color:'#69516b',stock:[...HOGWARTS_CATALOG,...MALKINS_WITCH_HAT_STOCK,...NEFF_BEANIE_STOCK],line:'Stand still, dear. The tape measure is only ticklish.'},
  {id:'quidditch',name:'Quality Quidditch Supplies',owner:'Kennilworthy Spindle',subtitle:'Brooms, polished and flight-ready',x:8450,y:4630,color:'#624b39',stock:[['flying_broom',130],['nimbus_2000',240],FIREBOLT_STOCK],line:'A repaired Nimbus still has plenty of sky in it.'},
  {id:'apothecary',name:'Slugg & Jiggers',owner:'Arsenius Jigger',subtitle:'The apothecary',x:7550,y:5010,color:'#42615d',stock:[['potion',12],['stamina_potion',18]],line:'Three drops. Not three spoonfuls. Very different results.'},
  {id:'eeylops',name:'Eeylops Owl Emporium',owner:'Myrtle Featherwick',subtitle:'Cages, nets and feathered friends',x:8450,y:5010,color:'#5e5849',stock:[['critter_cage',8],...EMPORIUM_OWL_STOCK,['critter_net',24],['empty_jar',4]],line:'Meet our snowy owl, tiny barn owl, and great horned owl. Adopt one and use Companion care to name it or switch companions.'},
@@ -348,7 +350,7 @@ export function transferAlleyPurchases(g,t){let changed=false;for(const original
  transferPreviewCompanions(original,p,r);
  }return changed;}
 
-export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=true,powder=true}={}){
+export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=true,powder=true,digital=digitalFlooTrip(null,hearth)}={}){
  const t=g.trainTest;
  if(!t.persistent&&powder){
   const {delta}=alleyReceipt(g,p);
@@ -360,7 +362,7 @@ export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=tru
  }
  const companions=captureFlooCompanions(g,travellers);
  if(hearth.room===FELIX_ARCADE_ROOM||t.design.activeRoom===FELIX_ARCADE_ROOM)enableExpeditionLayers(g);
- travel(g,hearth.room,{arrivals},travellers,'floo');
+ travel(g,hearth.room,{arrivals},travellers,digital?DIGITAL_FLOO_EFFECT:'floo');
  releaseFlooCompanions(g,hearth,companions);
  t.notice=hearth.name||(hearth.id==='three-broomsticks'?'The Three Broomsticks':hearth.room==='diagon'?'Nocturne Curios':'Wilds Homestead');
  if(persist)g.persist?.();

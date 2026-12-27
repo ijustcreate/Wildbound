@@ -1,3 +1,4 @@
+import {tickFelixArcadeResident} from './felix-arcade-resident.mjs';
 import {tickInactiveLootScavengers} from './loot-scavengers.mjs';
 import {hockeyPrompt,interactFrostmereHockey,tickHockeyRink,tickHockeyCoachDialogue,hockeyNetBlocked} from './hockey-rink.mjs';
 import {FELIX_ARCADE_ROOM,felixArcadeBlocked} from './felix-arcade-layout.mjs';
@@ -1274,6 +1275,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
    if(d.activeRoom!==FELIX_ARCADE_ROOM)break;
   }
   if(d.activeRoom===FELIX_ARCADE_ROOM){
+   tickFelixArcadeResident(g,dt);
    const follow=(owner,pet)=>!!tickFlooCompanion(g,owner,pet);
    tickPetRoster(g);tickGhosts(g,dt);tickHunterPets(g,dt,inputs,follow);tickStationOwls(g,dt,follow);
    // Only locally authored shots and their transient visual state advance;

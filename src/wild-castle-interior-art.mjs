@@ -620,9 +620,9 @@ function hearth(c,p,time,flooGreen){
  fill(c,'#906344',innerX+2,base+4,innerW-4,1);
  polygon(c,'#412923',[[innerX+3,base+3],[innerX+innerW-4,base-3],[innerX+innerW-4,base],[innerX+4,base+5]]);
  polygon(c,'#6d422e',[[innerX+5,base-3],[innerX+innerW-6,base-1],[innerX+innerW-6,base+2],[innerX+6,base]]);
- const [edge,flame,lit,core]=flooGreen?['#248653','#37af66','#66ee8f','#c1ffd7']:
+ const [edge,flame,lit,core]=flooGreen==='blue'?['#244785','#306bd0','#66cbff','#d5faff']:flooGreen?['#248653','#37af66','#66ee8f','#c1ffd7']:
   ['#ad5332','#bf6535','#e79246','#ffdb8d'];
- if(flooGreen)radialLight(c,x+w/2,base-5,20,'#54f18160');
+ if(flooGreen)radialLight(c,x+w/2,base-5,20,flooGreen==='blue'?'#54aef160':'#54f18160');
  const phase=Math.floor(time*9);
  for(let i=0;i<innerW-6;i+=5){
   const ht=3+Math.floor(forestHash(i+phase,x)*10),xx=innerX+3+i,tip=xx+1+(phase+i)%2;

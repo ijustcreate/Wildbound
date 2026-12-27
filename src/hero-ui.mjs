@@ -395,6 +395,7 @@ export class HeroUI {
       panel.classList.toggle('npc-dialogue-session',p.ui?.shop==='npc-dialogue');
       panel.classList.toggle('portable-library-session',p.ui?.shop==='library-read');
       panel.classList.toggle('physical-library-session',p.ui?.shop==='library-read'&&p.ui.libraryMode!=='ereader');
+      panel.classList.toggle('tarot-session',p.ui?.shop==='npc-dialogue'&&!!p.ui.tarot);
       panel.classList.toggle('saber-forge-session',p.ui?.shop==='npc-dialogue'&&!!p.ui.forge);
       panel.classList.toggle('inventory-redesign', !!p.ui && !p.ui.quidditchBoard && !p.ui.shop);
       panel.classList.toggle('victory-loot-session', p.ui?.storage === 'victory');
@@ -1407,7 +1408,10 @@ export class HeroUI {
         const wanted=Math.max(260,Math.min(535,measured+58));
         box={...centeredPopupBox(bounds.width,bounds.height,560,wanted,12),side:'center'};
     }
-    if(panel.classList.contains('npc-dialogue-session')&&p.ui?.forge){
+    if(panel.classList.contains('npc-dialogue-session')&&p.ui?.tarot){
+      if(layout.size===1)box={...centeredPopupBox(bounds.width,bounds.height,850,bounds.height-24,10),side:'center'};
+      else box={...box,height:Math.max(200,Math.min(bounds.height-20,box.height*1.7)),y:Math.max(6,box.y-box.height*.7)};
+    }else if(panel.classList.contains('npc-dialogue-session')&&p.ui?.forge){
       if(layout.size===1)box={...centeredPopupBox(bounds.width,bounds.height,820,bounds.width<480?bounds.height-24:640,12),side:'center'};
       else if(layout.size===2&&new Set([...layout.values()].map(b=>b.side)).size===2){
         const height=Math.min(780,bounds.height-24);box={...box,height,y:(bounds.height-height)/2};

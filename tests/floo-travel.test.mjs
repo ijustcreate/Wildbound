@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
 import {ALLEY_SHOP_HEARTH,alleyGate,inDiagon} from '../src/diagon-alley.mjs';
-import {flooFireGreen,HOMESTEAD_HEARTH,THREE_BROOMSTICKS_HEARTH} from '../src/floo-travel.mjs';
+import {flooFireGreen,flooFireTint,HOMESTEAD_HEARTH,THREE_BROOMSTICKS_HEARTH} from '../src/floo-travel.mjs';
 import {npcDialogueView} from '../src/npc-quests.mjs';
 import {give} from '../src/items.mjs';
 import {enterWildLandsByFloo,lobbyFlooDestinations} from '../src/lobby-floo.mjs';
@@ -53,7 +53,7 @@ test('each linked lobby fireplace starts a fresh Wilds checkpoint for all six pl
   'hogwarts-main-entry':'hogwarts-floor-1','hogwarts-reading-room':'hogwarts-floor-2','hogwarts-observatory':'hogwarts-floor-3','hogwarts-tunnel-library':'hogwarts-tunnel','brinebell-sedge-salve':null,'felix-arcade':'felix-arcade'};
  for(const id of Object.keys(rooms)){
   const {g,players}=freshLobby(6),initiator=players[3];
-  for(const player of players){give(player.inventory,'starter_wand');give(player.inventory,'floo_powder',2);}
+  for(const player of players){give(player.inventory,'starter_wand');give(player.inventory,'floo_powder',2);give(player.inventory,'real_world_pixel',1);}
   assert.deepEqual(lobbyFlooDestinations(initiator,players).map(hearth=>hearth.id),Object.keys(rooms));
   assert.ok(enterWildLandsByFloo(g,initiator,id,players).ok,id);
   assert.equal(g.trainTest.design.activeRoom||null,rooms[id],id);
@@ -61,8 +61,8 @@ test('each linked lobby fireplace starts a fresh Wilds checkpoint for all six pl
   assert.equal(g.trainTest.homeStart,true);
   assert.equal(g.time,0);
   assert.deepEqual(g.portalTransition.ids,[initiator.id,...players.filter(player=>player!==initiator).map(player=>player.id)]);
-  assert.equal(g.portalTransition.effect,'floo');
-  assert.ok(flooFireGreen(g,id));
+  assert.equal(g.portalTransition.effect,id==='felix-arcade'?'digital-floo':'floo');
+  assert.equal(flooFireTint(g,id),id==='felix-arcade'?'blue':true);
   for(const [index,player] of players.entries()){
    assert.equal(trainWorldBlocked(g,player.x,player.y,9),false,id);
    assert.ok(players.slice(0,index).every(other=>Math.hypot(other.x-player.x,other.y-player.y)>=20),id);

@@ -1,3 +1,4 @@
+import {beginDigitalFlooScan,flooDigitalAccessBlocked} from './digital-floo.mjs';
 import {WHALE_HEARTH,enterWhale} from './whale.mjs';
 import {discoverFloo} from './floo-knowledge.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
@@ -12,9 +13,9 @@ export const hasLobbyFlooPowder = player => !!player && hasFlooPowder(player);
 
 export function lobbyFlooDestinations(player, party = player ? [player] : []) {
   return flooHearths(null, ALLEY_SHOP_HEARTH).filter(h=>flooDestinationKnown(player,h)).map(hearth => {
-    const blocked = party.find(traveler => flooNeedsWand(hearth, traveler));
+    const blocked = party.find(traveler => flooNeedsWand(hearth, traveler)||flooDigitalAccessBlocked(traveler,hearth));
     return { id: hearth.id, label: flooHearthName(hearth), disabled: !!blocked,
-      detail: blocked ? `${blocked === player ? 'You' : blocked.name} must carry a wand to visit the inn.` : '' };
+      detail: blocked ? `${blocked === player ? 'You' : blocked.name} must carry ${flooDigitalAccessBlocked(blocked,hearth)?'Real-world pixels to tune in to the arcade':'a wand to visit the inn'}.` : hearth.id===FELIX_ARCADE_ROOM?'Tune in with Real-world pixels; only powder is spent.':'' };
   });
 }
 
@@ -29,6 +30,7 @@ export function enterWildLandsByFloo(game, player, destinationId, party = game.p
   const design = wildLandsDesign();
   const hearth = flooHearths(design, ALLEY_SHOP_HEARTH).find(hearth => hearth.id === destinationId);
   if (!hearth || !flooDestinationKnown(player,hearth)) return { ok: false, message: 'That fireplace is no longer linked to the Floo network.' };
+  if(party.some(traveler=>flooDigitalAccessBlocked(traveler,hearth)))return {ok:false,message:'Every explorer needs Real-world pixels to tune in to the arcade.'};
   if (party.some(traveler => flooNeedsWand(hearth, traveler))) {
     return { ok: false, message: 'Every explorer needs a wand to visit the inn.' };
   }
@@ -44,8 +46,8 @@ export function enterWildLandsByFloo(game, player, destinationId, party = game.p
   if (!result.ok) return result;
   if(hearth.id===WHALE_HEARTH.id){for(const [index,p] of travelers.entries())enterWhale(game,p,{visit:true,index});}
   else completeHearthTravel(game, hearth, player, travelers, arrivals, { persist: false });
-  if(hearth.id===FELIX_ARCADE_ROOM)for(const traveler of travelers)discoverFloo(null,traveler,hearth.id);
+  if(hearth.id===FELIX_ARCADE_ROOM){for(const traveler of travelers)discoverFloo(null,traveler,hearth.id);beginDigitalFlooScan(game.trainTest,travelers);}
   take(player.inventory, 'floo_powder', 1);
-  game.trainTest.flooGlow = { id: hearth.id, until: game.trainTest.time + .85 };
+  game.trainTest.flooGlow = { id: hearth.id, until: game.trainTest.time + .85, digital:hearth.id===FELIX_ARCADE_ROOM };
   return result;
 }

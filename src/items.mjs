@@ -28,6 +28,7 @@ import {fortescueIceCreamBonus} from './fortescue-ice-cream.mjs';
 import {STOLEN_HEART,storedHeartMetadata} from './stolen-heart.mjs';
 import {WIZARD_CARD_COLLECTION,WIZARD_CARD_COLLECTION_ITEM,mergeWizardCardCollection,mergeWizardCardCollectionSlots} from './wizard-card-collection.mjs';
 import {GREYHAVEN_GEAR} from './wild-castle-gear.mjs';
+import {NEFF_BEANIE_ITEMS} from './neff-beanie-items.mjs';
 export const SLOTS = [
   "head",
   "neck",
@@ -48,6 +49,7 @@ import {HOCKEY_ITEMS} from './hockey-items.mjs';
 import {BABBLEFISH_ITEMS} from './babblefish-items.mjs';
 import {LIBRARY_ITEMS} from './library-items.mjs';
 export const ITEMS = {
+  ...Object.fromEntries(Object.entries(NEFF_BEANIE_ITEMS).map(([id,item])=>[id,{...item}])),
   ...LIBRARY_ITEMS,
   ...BABBLEFISH_ITEMS,
   ...BURIED_TREASURE_ITEMS,

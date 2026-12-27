@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8"><base href="../"><title>Neff beanies native review</title><body style="margin:0;background:#18212a"><canvas id="sheet" width="1080" height="1040"></canvas><script type="module">
+import {loadHumanoidArt} from './src/humanoid-hd.mjs';
+import {drawPlayer,directionVector,playerMotion,playerModelFor} from './src/player-motion.mjs';
+import {ITEMS} from './src/items.mjs';
+import {DEFAULT_APPEARANCE} from './src/appearance.mjs';
+import {NEFF_BEANIE_IDS} from './src/neff-beanie-items.mjs';
+import {detailedItemCanvas} from './src/item-art.mjs';
+import {loadProjectRigs} from './src/project-rigs.mjs';
+import {EVENTS} from './src/core.mjs';
+try{
+ const loaded=await loadHumanoidArt();
+ await loadProjectRigs(EVENTS,ITEMS);
+ const c=document.querySelector('canvas').getContext('2d');c.imageSmoothingEnabled=false;
+ if(!loaded)throw Error('Native humanoid assets did not load');
+ const loadedModel=playerModelFor({kind:'player',device:'keyboard'},playerMotion).gameplayScale;
+ const ids=['linen_cap',...NEFF_BEANIE_IDS];
+ c.fillStyle='#40554f';c.fillRect(0,0,1080,1040);
+ const render=(id,d,action,time,x,y,size,hair='crop',facialHair='none')=>{
+  const [faceX,faceY]=directionVector(d);
+  const actor={id:'beanie-preview',faceX,faceY,equipment:id?{head:id}:{},kind:'player',sprite:'player',
+   hp:100,animationAction:action,moving:action==='walk'||action==='run',appearance:{...DEFAULT_APPEARANCE,shirt:'#76596b',pants:'#43474c',shoes:'#674a36',hair,face:facialHair==='none'?'classic':'beard',facialHair}};
+  c.save();c.translate(x,y);c.scale(size,size);drawPlayer(c,actor,time,playerMotion);c.restore();
+ };
+ let count=0;
+ for(const [i,id] of ids.entries()){
+   const y=50+i*116;
+   c.fillStyle='#d4dacd';c.font='11px monospace';c.fillText(ITEMS[id].name,12,y-24);
+   const icon=detailedItemCanvas(id);
+   c.drawImage(icon,12,y-17,64,64);
+   for(let d=0;d<8;d++){render(id,d,'idle',0,142+d*112,y+64,2.15,'crop','fullbeard');count++;}
+ }
+ for(let d=0;d<8;d++)for(const [n,hair] of ['long','curls','mohawk'].entries()){render(NEFF_BEANIE_IDS[0],d,'walk',.37,142+d*112,690+n*105,2.1,hair);count++;}
+ for(let d=0;d<8;d++){render(NEFF_BEANIE_IDS[d%4],d,'run',.18,140+d*112,1010,1);count++;}
+ const motion=document.createElement('canvas');motion.width=160;motion.height=160;
+ const m=motion.getContext('2d',{willReadFrequently:true});m.imageSmoothingEnabled=false;
+ let poses=0,minVisible=Infinity;
+ for(const id of NEFF_BEANIE_IDS){
+  const target=ITEMS[id].artColor.slice(1).match(/../g).map(x=>parseInt(x,16));
+  const icon=detailedItemCanvas(id);if(icon.width!==48||icon.height!==48)throw Error('Incorrect inventory icon size '+id);
+  for(let d=0;d<8;d++)for(const action of ['idle','walk','run','jump_air','slash','sleep']){
+   const clip=playerMotion.clips[action];if(!clip)throw Error('Missing authored clip '+action);
+   for(const phase of [0,.25,.5,.75,1]){
+    m.clearRect(0,0,160,160);m.save();m.translate(80,105);m.scale(2,2);
+    const [faceX,faceY]=directionVector(d);
+    const actor={kind:'player',sprite:'player',device:'keyboard',hp:100,faceX,faceY,
+     equipment:{head:id},animationAction:action,moving:action==='walk'||action==='run',
+     playerFrame:phase*Math.max(0,clip.length-1),appearance:{...DEFAULT_APPEARANCE,hair:phase>.5?'long':'crop'}};
+    drawPlayer(m,actor,phase,playerMotion);m.restore();
+    const rgba=m.getImageData(0,0,160,160).data;let visible=0;
+    for(let i=0;i<rgba.length;i+=4)if(rgba[i+3]&&target.every((color,k)=>Math.abs(rgba[i+k]-color)<=4))visible++;
+    if(visible<2)throw Error('Beanie detached or missing: '+[id,d,action,phase,visible].join(' '));
+    minVisible=Math.min(minVisible,visible);poses++;
+   }
+  }
+ }
+ window.receipt={humanoidArtLoaded:loaded,loadedModel,rigRevision:playerMotion.nativeHumanoidRevision,count,poses,minVisible,iconSizes:NEFF_BEANIE_IDS.map(id=>[id,detailedItemCanvas(id).width,detailedItemCanvas(id).height])};
+}catch(e){window.receipt={error:e.stack||String(e)};}
+</script>

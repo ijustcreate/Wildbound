@@ -1,3 +1,4 @@
+import {isNeffBeanie} from './neff-beanie-items.mjs';
 import {drawGreyAlienHead} from './grey-alien-art.mjs';
 import {atelierBody,atelierHead} from './atelier-art.mjs';
 import {drawWitchHat} from './witch-hat-art.mjs';
@@ -123,6 +124,7 @@ export function directionalHelmet(c, id, h, d, cosmetics = {}, time = 0, witchMo
   if(id==='pirate_captain_hat')return drawPirateCaptainHat(c,h,d);
   if(id==='one_eyed_willy_eyepatch')return drawWillyEyepatch(c,h,d);
   const style=headwearStyle(id,def);
+  if(isNeffBeanie(id))return drawResolvedHeadwear(c,h,d,style,gearPalette(id,cosmetics.dye),id,time);
   if(id==='bone_carver_crown'||id==='santa_hat')return drawResolvedHeadwear(c,h,d,style,gearPalette(id),id,time);
   if(detailedProcedural(c,h,pen=>directionalHelmet(pen,id,h,d,cosmetics,time),materialIndex(id,'metal')))return true;
   const p=gearPalette(id,cosmetics.dye),r=gearPixels(c,h);

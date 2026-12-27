@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../src/npc-dialogue.css"><link rel="stylesheet" href="../src/npc-dialogue-frame.css"><link rel="stylesheet" href="../src/tarot.css"><link rel="stylesheet" href="../src/dialogue-polish.css">
+<style>body{margin:0;background:#182328;color:#efdfbe}#hero-overlays{position:fixed;inset:0;pointer-events:none}.hero-panel{position:absolute;pointer-events:auto}</style>
+<main id="hero-overlays"></main>
+<script type="module">
+import {Game} from '../src/core.mjs';
+import {enterWildLands} from '../src/wild-lands.mjs';
+import {trainInteraction} from '../src/train-test.mjs';
+import {TAROT_WITCH} from '../src/tarot-reading.mjs';
+import {npcDialogueAction} from '../src/npc-quests.mjs';
+import {HeroUI} from '../src/hero-ui.mjs';
+import {Animator} from '../src/animation.mjs';
+const g=new Game(()=>.24,{deferWorld:true});g.addPlayer('keyboard','Explorer');g.phase='play';enterWildLands(g,{persistent:true});g.trainTest.preparing=false;g.persist=g.onSound=()=>{};
+const p=g.players[0];Object.assign(p,{hp:100,x:TAROT_WITCH.x-12,y:TAROT_WITCH.y+18,inventory:[],equipment:{},faceX:1,faceY:-1});trainInteraction(g,p);npcDialogueAction(g,p,'tarot:open');p.ui.tarot.seed=123;
+const ui=new HeroUI(document.querySelector('#hero-overlays')),animator=new Animator({});
+ui.roomAnimator=animator;
+function frame(){ui.draw(g,null);requestAnimationFrame(frame);}
+window.qa={p,g,action:a=>npcDialogueAction(g,p,a),ui};frame();
+</script>

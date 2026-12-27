@@ -36,7 +36,8 @@ export function rallyLandscape(track,seed){
 }
 export function rallyChassis(profile,heading=0){
  const n=profile?.native||{w:76,h:104},fx=Math.sin(heading),fy=-Math.cos(heading),rx=Math.cos(heading),ry=Math.sin(heading);
- const halfWidth=n.w*.25*.48,halfLength=n.h*.25*.435;
+ const scale=profile?.visualScale||1;
+ const halfWidth=n.w*.25*.48*scale,halfLength=n.h*.25*.435*scale;
  return {fx,fy,rx,ry,halfWidth,halfLength,extentX:Math.abs(fx)*halfLength+Math.abs(rx)*halfWidth,extentY:Math.abs(fy)*halfLength+Math.abs(ry)*halfWidth};
 }
 /** Containment planes coincide with the drawn rail bases; chassis rather than

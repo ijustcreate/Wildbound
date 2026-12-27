@@ -275,30 +275,59 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
   if(command(e))return {x:W/2+(e.id==='crown'?0:(e.col<cfg.cols/2?-44:44))+offsetX,y:42+offsetY};
   return slotWorldPosition({gridX:e.col-(cfg.cols-1)/2,gridY:e.row},{centreX:clampFormationCentre(W/2,W,{columns:cfg.cols,spacingX,margin:12,motionSlack:39}),topY:66,spacingX,spacingY:17,offsetX,offsetY});
  }
- // The previous entry compressed a 250–480px route to 1.3 seconds, so
- // arriving ships travelled 235–473px/s while their ordinary combat dives
- // moved around 104–130px/s. Keep the same cruise band, shorten the approach
- // from above the actual target column, and sample a smooth cubic by distance.
- // Final tangent is down, matching the settled sprite; its last 0.24s brakes.
- const entryRoutes=new WeakMap(),ENTRY_BRAKE=.24,ENTRY_REV=2;
- function entryCruise(e){const base={moth:108,hornet:120,crystal:104,sentinel:114,captor:108,crown:108}[e.id]||108;return base+(waveOf(stage)>=5?10:0);}
- function entryOrigin(e){const v=slot(e),side=e.edge<0?-1:1,spread=command(e)?42:e.id==='hornet'?72:e.id==='crystal'?44:58;return{x:clamp(v.x+side*spread,8,W-8),y:-28};}
- function entryRoute(e){let r=entryRoutes.get(e);if(r)return r;const v=slot(e),x=e.entryX,y=e.entryY,dy=v.y-y,dx=v.x-x;
-   // Downward approach finishes straight into the slot, with a gentle bank.
-   // Legacy ships already below the slot instead follow a short connecting
-   // curve from their exact saved position before finishing the turn.
-   const h=Math.max(12,Math.min(48,Math.abs(dy)*.42+Math.abs(dx)*.20));
-   const c1x=x+dx*.15,c1y=y+(dy>=0?h:-h),c2x=v.x,c2y=v.y-(dy>=0?h:Math.min(12,h));
-   let last={x,y},length=0,points=[{x,y,d:0}];for(let i=1;i<=48;i++){const t=i/48,q={x:curve(x,c1x,c2x,v.x,t),y:curve(y,c1y,c2y,v.y,t)};length+=Math.hypot(q.x-last.x,q.y-last.y);points.push({...q,d:length});last=q;}
-   const speed=entryCruise(e),brake=Math.min(ENTRY_BRAKE,length/Math.max(1,speed)),duration=Math.max(.04,length/speed+brake/2);r={points,length,speed,brake,duration};entryRoutes.set(e,r);return r;
+ // A convoy approaches along its own lane at ordinary gameplay speed.
+ // Distance-driven cubic flight has eased acceleration/braking, a continuous
+ // tangent-derived bank and a flat, stationary hull on reaching the slot.
+ const entryRoutes=new WeakMap(),ENTRY_ACCEL=.18,ENTRY_BRAKE=.30,ENTRY_REV=3;
+ function entryCruise(e){const base={moth:108,hornet:116,crystal:106,sentinel:112,captor:108,crown:108}[e.id]||108;return base+(waveOf(stage)>=5?6:0);}
+ function entryOrigin(e){
+   const v=slot(e),side=v.x===W/2?(e.edge<0?-1:1):v.x<W/2?-1:1;
+   const spread=command(e)?27:e.id==='hornet'?40:e.id==='crystal'?28:34;
+   return{x:clamp(v.x+side*(spread+(command(e)?0:e.row*2)),8,W-8),y:-28};
  }
- function prepareEntry(e,origin=entryOrigin(e)){e.entryV=ENTRY_REV;e.entryX=origin.x;e.entryY=origin.y;e.x=origin.x;e.y=origin.y;entryRoutes.delete(e);e.entryTime=entryRoute(e).duration;}
- function entryFlight(e,elapsed){const r=entryRoute(e);let t=clamp(elapsed,0,r.duration),brakeAt=r.duration-r.brake;let d=t<=brakeAt?t*r.speed:brakeAt*r.speed+(t-brakeAt)*r.speed-(t-brakeAt)**2*r.speed/(2*Math.max(1e-6,r.brake));d=clamp(d,0,r.length);const points=r.points;let i=1;while(i<points.length-1&&points[i].d<d)i++;const a=points[i-1],b=points[i],u=clamp((d-a.d)/Math.max(1e-6,b.d-a.d),0,1);return{x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u)};}
- function scheduleFlights(groups,start=.72){let next=start;for(const group of groups){let end=next;group.forEach((e,i)=>{prepareEntry(e);e.delay=next+i*.105;end=Math.max(end,e.delay+e.entryTime);});next=end+.18;}return next;}
+ const entryEaseIntegral=u=>u*u*u*(1-u*.5);
+ const cubicDerivative=(a,b,c,d,t)=>3*((1-t)**2*(b-a)+2*(1-t)*t*(c-b)+t*t*(d-c));
+ function entryRoute(e){let r=entryRoutes.get(e);if(r)return r;
+   const v=slot(e),x=e.entryX,y=e.entryY,dy=v.y-y;
+   // Vertical handles and close, mirrored origins give a broad single
+   // lateral arc, not weaving across other approach lanes.
+   const h=Math.min(44,Math.abs(dy)*.40),dir=dy<0?-1:1,
+    c1x=x,c1y=y+dir*h,c2x=v.x,c2y=v.y-dir*h;
+   const point=t=>({x:curve(x,c1x,c2x,v.x,t),y:curve(y,c1y,c2y,v.y,t)});
+   let last={x,y},length=0,points=[{t:0,d:0}];
+   for(let i=1;i<=80;i++){const t=i/80,q=point(t);length+=Math.hypot(q.x-last.x,q.y-last.y);points.push({t,d:length});last=q;}
+   const speed=entryCruise(e),travel=length/speed,accel=Math.min(ENTRY_ACCEL,travel*.60),
+    brake=Math.min(ENTRY_BRAKE,travel*.80),duration=Math.max(.04,travel+(accel+brake)/2);
+   r={points,length,speed,accel,brake,duration,point,tangent:t=>{
+    const dx=cubicDerivative(x,c1x,c2x,v.x,t),dy=cubicDerivative(y,c1y,c2y,v.y,t);
+    return -Math.asin(clamp(dx/Math.max(1e-6,Math.hypot(dx,dy)),-1,1))*.46;
+   }};
+   entryRoutes.set(e,r);return r;
+ }
+ function prepareEntry(e,origin=entryOrigin(e),initialBank=0){
+   e.entryV=ENTRY_REV;e.entryX=origin.x;e.entryY=origin.y;e.x=origin.x;e.y=origin.y;
+   e.entryStartBank=clamp(initialBank,-.32,.32);e.heading=e.entryStartBank;
+   entryRoutes.delete(e);e.entryTime=entryRoute(e).duration;
+ }
+ function entryFlight(e,elapsed){
+   const r=entryRoute(e),t=clamp(elapsed,0,r.duration),brakeAt=r.duration-r.brake;
+   let d;
+   if(t<r.accel)d=r.speed*r.accel*entryEaseIntegral(t/Math.max(1e-6,r.accel));
+   else if(t<=brakeAt)d=r.speed*(t-r.accel/2);
+   else{const u=(t-brakeAt)/Math.max(1e-6,r.brake);d=r.speed*(brakeAt-r.accel/2+r.brake*(u-entryEaseIntegral(u)));}
+   d=clamp(d,0,r.length);const points=r.points;let i=1;
+   while(i<points.length-1&&points[i].d<d)i++;
+   const a=points[i-1],b=points[i],u=clamp((d-a.d)/Math.max(1e-6,b.d-a.d),0,1),curveT=lerp(a.t,b.t,u);
+   // Heading is never snapped to the old eight-way dive animation. The
+   // final vertical tangent already matches the formation's level hull.
+   const bank=clamp(r.tangent(curveT),-.32,.32),heading=lerp(e.entryStartBank||0,bank,smooth(clamp(t/.24,0,1)))*smooth(clamp((r.duration-t)/.25,0,1));
+   return {...r.point(curveT),heading};
+ }
+ function scheduleFlights(groups,start=.72){let next=start;for(const group of groups){let end=next;group.forEach((e,i)=>{prepareEntry(e);e.delay=next+i*.105;end=Math.max(end,e.delay+e.entryTime);});next=end+.16;}return next;}
  function migrateLegacyEntries(){const pending=enemies.filter(e=>['entry','boss-entry'].includes(e.phase)&&e.entryV!==ENTRY_REV);if(!pending.length)return;
    // All old in-flight arrivals keep their exact position. Waiting ships
    // are re-scheduled in their original small groups, not launched together.
-   const active=pending.filter(e=>e.age>=e.delay),queued=pending.filter(e=>e.age<e.delay).sort((a,b)=>a.delay-b.delay);let next=.15;for(const e of active){prepareEntry(e,{x:e.x,y:e.y});e.age=0;e.delay=0;next=Math.max(next,e.entryTime+.18);}
+   const active=pending.filter(e=>e.age>=e.delay),queued=pending.filter(e=>e.age<e.delay).sort((a,b)=>a.delay-b.delay);let next=.15;for(const e of active){prepareEntry(e,{x:e.x,y:e.y},e.heading||0);e.age=0;e.delay=0;next=Math.max(next,e.entryTime+.18);}
    const groups=[];let group=[];for(const e of queued){if(group.length&&e.delay-group.at(-1).delay>.13){groups.push(group);group=[];}group.push(e);}if(group.length)groups.push(group);for(const e of queued)e.age=0;scheduleFlights(groups,next);
  }
  function beginStage(n){
@@ -497,7 +526,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
        shotClock=cfg.shot*(.75+random()*.45);
      }
    }
-   for(const e of enemies){const ox=e.x,oy=e.y;moveEnemy(e,dt);const dx=e.x-ox,dy=e.y-oy;if(Math.hypot(dx,dy)>.04)e.heading=quantizeHeading(Math.atan2(dy,dx)-Math.PI/2);if(p.capture)return;}
+   for(const e of enemies){const ox=e.x,oy=e.y,inEntry=e.phase==='entry'||e.phase==='boss-entry';moveEnemy(e,dt);const dx=e.x-ox,dy=e.y-oy;if(!inEntry&&Math.hypot(dx,dy)>.04)e.heading=quantizeHeading(Math.atan2(dy,dx)-Math.PI/2);if(p.capture)return;}
    // Swept shot/circle intersection prevents fast bullets skipping over
    // eleven-pixel original sprites on low-FPS cabinet ticks.
    for(let i=bolts.length-1;i>=0;i--){const b=bolts[i],ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;let remove=b.y<TOP-5;
@@ -642,8 +671,12 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
        // Only a tiny downward red chevron: readable even over a full convoy.
        const wx=px(e.x),wy=px(e.y)+(boss?19:10);c.fillStyle='#ffbd8d';c.fillRect(wx-3,wy,2,1);c.fillRect(wx+2,wy,2,1);c.fillRect(wx-1,wy+1,3,1);
      }
-     // Alternate wing glyphs and thruster flicker are drawn on integer pixels.
-     drawSprite(c,s,e.x,e.y,boss?2:1,e.hit>0,['entry','dive','return','bonus','beam-approach'].includes(e.phase)?e.heading||0:0,boss?0:flapFrameAt(time*1000));
+     // Arrival and holding units are rigid spacecraft, not synchronous
+     // flapping insects. Snap the centre before rotating the entry hull;
+     // otherwise fractional translations change the rounded pixel pattern.
+     const entry=e.phase==='entry'||e.phase==='boss-entry',steady=entry||e.phase==='formation'||e.phase==='boss';
+     drawSprite(c,s,steady?px(e.x):e.x,steady?px(e.y):e.y,boss?2:1,e.hit>0,
+      entry||['dive','return','bonus','beam-approach'].includes(e.phase)?e.heading||0:0,boss||steady?0:flapFrameAt(time*1000));
      if(e.phase==='dive'||e.phase==='return'){c.fillStyle='#c6a5ea';c.fillRect(px(e.x)-1,px(e.y)-8,3,2)}
      if(e.captured)drawSprite(c,SHIP,e.x,e.y-15,.75,false,Math.PI);
      if(e.hp<e.maxHp&&!boss){c.fillStyle='#502840';c.fillRect(px(e.x)-5,px(e.y)-8,10,1);c.fillStyle='#e5b9da';c.fillRect(px(e.x)-5,px(e.y)-8,Math.ceil(10*e.hp/e.maxHp),1);}
@@ -731,7 +764,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    const within=(a,cap,check)=>Array.isArray(a)&&a.length<=cap&&a.every(check);
    const validEnemy=e=>{
      if(!finite(e,['uid','row','col','hp','maxHp','x','y','age','delay','hit'])||!Object.hasOwn(TYPES,e.id)||e.maxHp<1||e.hp>e.maxHp)return false;
-     if(e.phase==='entry')return finite(e,['entryTime','edge'])&&e.entryTime>0&&(e.entryV===undefined||e.entryV===ENTRY_REV&&finite(e,['entryX','entryY'])&&Math.abs(e.entryX)<1000&&Math.abs(e.entryY)<1000);
+     if(e.phase==='entry')return finite(e,['entryTime','edge'])&&e.entryTime>0&&(e.entryV===undefined||[2,ENTRY_REV].includes(e.entryV)&&finite(e,['entryX','entryY'])&&Math.abs(e.entryX)<1000&&Math.abs(e.entryY)<1000&&(e.entryStartBank===undefined||Number.isFinite(e.entryStartBank)&&Math.abs(e.entryStartBank)<=.32));
      if(e.phase==='beam-approach')return command(e)&&finite(e,['sx','sy','aim']);
      if(e.phase==='beam'||e.phase==='capture-lift')return command(e)&&finite(e,['cast','beamDwell']);
      if(e.phase==='return'||e.phase==='bonus')return finite(e,['edge']);

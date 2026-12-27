@@ -6,6 +6,7 @@ import {SHRINKING_CANDY} from './shrinking-candy.mjs';
 import {hogsmeadeDoors,hitHogsmeadeDoor} from './hogsmeade-door-damage.mjs';
 export {hogsmeadeDoors,hitHogsmeadeDoor};
 
+import {TAROT_WITCH,tarotAvailable,hogsmeadeTarotView,hogsmeadeTarotAction} from './tarot-reading.mjs';
 const roomActive=g=>g.trainTest?.design?.wildLands&&!g.trainTest.design.activeRoom;
 const state=g=>g.trainTest.hogsmeade??={};
 const doorOpen=(g,b)=>!!g.trainTest.hogsmeade?.[b.id]?.open||!!g.trainTest.hogsmeade?.[b.id]?.broken;
@@ -38,8 +39,10 @@ function doorNear(g,p){
  return HOGSMEADE_BUILDINGS.find(b=>{const door=hogsmeadeDoor(b);return !hogsmeadeDoors(g,b).broken&&Math.abs(p.x-door.x)<25&&Math.abs(p.y-door.y)<30;});
 }
 function npcNear(g,p){
- return HOGSMEADE_NPCS.find(n=>Math.hypot(p.x-n.x,p.y-n.y)<59&&(!n.building||
+ const npc=HOGSMEADE_NPCS.find(n=>Math.hypot(p.x-n.x,p.y-n.y)<59&&(!n.building||
   inHogsmeadeBuilding(HOGSMEADE_BUILDINGS.find(b=>b.id===n.building),p.x,p.y,-6)));
+ if(tarotAvailable(g,p)&&(!npc||Math.hypot(p.x-TAROT_WITCH.x,p.y-TAROT_WITCH.y)<Math.hypot(p.x-npc.x,p.y-npc.y)))return TAROT_WITCH;
+ return npc;
 }
 const available=(g,p)=>roomActive(g)&&p.hp>0&&!p.trainRide&&!p.room&&!p.swimming&&inHogsmeade(p.x,p.y,50);
 const say=(g,text)=>{g.trainTest.notice=text;g.trainTest.noticeUntil=g.trainTest.time+4;g.message?.(text);};
@@ -85,6 +88,7 @@ export function interactHogsmeade(g,p){
 }
 
 export function hogsmeadeDialogueView(g,p){
+ if(p.ui?.hogsmeadeNpc===TAROT_WITCH.id)return hogsmeadeTarotView(g,p);
  const npc=available(g,p)&&npcNear(g,p);
  const exit={label:'Leave',action:'close'};
  if(!npc||npc.id!==p.ui?.hogsmeadeNpc||p.ui.ownerDevice!==p.device)return {text:'The conversation has ended.',choices:[exit]};
@@ -94,6 +98,7 @@ export function hogsmeadeDialogueView(g,p){
 }
 
 export function hogsmeadeDialogueAction(g,p,action,give){
+ if(p.ui?.hogsmeadeNpc===TAROT_WITCH.id)return hogsmeadeTarotAction(g,p,action);
  const {npc,choices}=hogsmeadeDialogueView(g,p),ui=p.ui;
  if(!npc||action==='close'){p.ui=null;p.consumeInput=true;return true;}
  if(['next','prev','down','up'].includes(action)){

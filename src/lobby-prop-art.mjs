@@ -161,7 +161,7 @@ export function drawLobbyDeskBell(c, o, ringAge) {
   });
 }
 
-export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0, poke = 0) {
+export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0, poke = 0, flooTint = false) {
   at(c, goal, () => {
     const body = LOBBY_FIREPLACE_BODY_HALF_WIDTH;
     rect(c, '#29292288', -38, -1, 80, 8);
@@ -177,7 +177,7 @@ export function drawLobbyFireplace(c, goal, goalTime, lit = false, time = 0, pok
     if (lit) {
       rect(c, '#50372b', -18, -17, 36, 15);
       rect(c, '#7f4b30', -13, -6, 26, 2);
-      c.save();c.scale(1,1+Math.max(0,Math.min(1,poke))*.28);drawFlooFlame(c, time);c.restore();
+      c.save();c.scale(1,1+Math.max(0,Math.min(1,poke))*.28);drawFlooFlame(c, time,flooTint);c.restore();
     }
     rect(c, '#68564a', -26, -32, 4, 29);
     rect(c, '#4e4038', 22, -32, 4, 29);

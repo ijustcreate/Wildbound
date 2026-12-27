@@ -1,3 +1,4 @@
+import {isNeffBeanie} from '../src/neff-beanie-items.mjs';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {ITEMS,itemKind} from '../src/items.mjs';
@@ -34,6 +35,8 @@ add('Native','Environment','Frog Crossing vehicle sprite set','frog-crossing-tra
 add('Native','Interface','Prize Claw layered prize and glass chute art','prize-claw-art','Native cabinet scene','Layered extruded prizes, physically recessed glass-lip chute, visible claim pocket.','src/felix-arcade-claw-art.mjs');
 add('Native','Character','Ironwood Siege three heroes','ironwood-siege-hero','Native 384 x 216 cabinet / 40-52 px character silhouettes','Original integer raster side-view Barbarian, Archer and Wizard; mirrored gait, idle, light, special, evade and hurt poses, attached weapons and class spell cues.','src/felix-arcade-ironwood-heroes.mjs');
 add('Native','Interface','Wild West and Jungle Temple pinball','felix-pinball-tables','384 x 216 cabinet / 154 x 204 1px physics field','Native material palettes, carved bumpers, stone and wood motorized paddles, inlaid playfield, independently animated title scenes; actual Planck collision geometry aligns to rails.','src/felix-arcade-pinball-art.mjs');
+add('Native','Environment','Digital Floo CRT fireplace','digital-floo-crt','54 × 52 native room pixels','Beveled CRT casing, stepped glass, single-pixel blue flame clusters and contained scan rows at the existing hearth anchor.','src/felix-arcade-room-art.mjs');
+add('Native','Effect','Digital Floo arrival scan','digital-floo-arrival','Native actor/world pixels','Traveler-only top-to-bottom equipment-preserving reveal and single blue raster flash; ordinary emerald Floo unchanged.','src/digital-floo-art.mjs');
 add('Native','Environment','Felix’s Arcade and directional cabinets','felix-arcade-room','520 × 320 world room / 58 × 71 native art pixels','Original integer pixel room, seven livery variants with eight projected cabinet headings, independent hearth and native floor-anchor depth.','src/felix-arcade-room-art.mjs');
 add('Review','Creature','Whale articulated study','whale-study','320 x 320 native rig surface','Unapproved style replacement: eleven editable joints, eight views, four clips and native part captures.','src/whale-study-rig.mjs');
 add('Native','Environment','Whale belly and sailing boat','whale-stomach','960 × 600 layout','Native chamber and boat with animated water, fish, inflow and breathing.','src/whale-native-area.mjs');
@@ -79,10 +82,10 @@ for(const [id,item] of Object.entries(ITEMS)){
  if(id==='babblefish'||id==='grey_alien_head'){add('Native','Inventory',item.name,id,'48 x 48','Original native fish icon and articulated alien head icon.','src/grey-alien-art.mjs');continue;}
  const custom=item.artPixels?.length===576;
  const sword=swordIds.includes(id),shield=shieldIds.includes(id);
- const native=!custom&&(id==='white_figure_skates'||pieces[id]||hasHandGearIcon(id)||sword);
- const src=id==='white_figure_skates'?'src/figure-skate-art.mjs':sword?'src/sword-art.mjs':shield?'src/shield-faces.mjs':pieces[id]?'src/atelier-sets.mjs':'src/hand-gear-icon-art.mjs';
+ const native=!custom&&(isNeffBeanie(id)||id==='white_figure_skates'||pieces[id]||hasHandGearIcon(id)||sword);
+ const src=isNeffBeanie(id)?'src/neff-beanie-art.mjs':id==='white_figure_skates'?'src/figure-skate-art.mjs':sword?'src/sword-art.mjs':shield?'src/shield-faces.mjs':pieces[id]?'src/atelier-sets.mjs':'src/hand-gear-icon-art.mjs';
  add(native?'Native':'Redraw','Inventory',item.name,id,native?'48 × 48':'24 × 24',native?
-   (id==='white_figure_skates'?'Native 48px figure skate pair and fitted eight-facing blade art.':sword||shield?'Native 48px face shared with equipped art.':pieces[id]?'Atelier 48px painter.':'48px hand-gear painter before detail filter.'):
+   (isNeffBeanie(id)?'Native 48px knit beanie icon and fitted eight-direction headwear.':id==='white_figure_skates'?'Native 48px figure skate pair and fitted eight-facing blade art.':sword||shield?'Native 48px face shared with equipped art.':pieces[id]?'Atelier 48px painter.':'48px hand-gear painter before detail filter.'):
    (custom?'Preserve authored pixels. Needs a separate 48px version.':'24px source enlarged for the inventory. Draw a dedicated 48px icon.'),native?src:small);
  if(item.slot&&!sword&&!shield)add('Review','Equipped',item.name,id,'Rig scale',
   'Check attachment, visible planes and silhouette against the icon. Slot '+item.slot+' · '+itemKind(id),'src/player-motion.mjs');

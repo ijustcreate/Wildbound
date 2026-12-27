@@ -22,6 +22,7 @@ test('one credit owns exact live player purse and persists once; rejection and r
 test('native expedition checkpoint contains spent gold and preserves exact owner after reload',()=>{
  const g=new Game(()=>.42,{deferWorld:true}),p=g.addPlayer('keyboard','Credit owner'),q=g.addPlayer('pad:1','Guest');
  give(p.inventory,'floo_powder',1);p.coins=3;q.coins=5;g.persist=()=>{};
+ give(p.inventory,'real_world_pixel');give(q.inventory,'real_world_pixel');
  assert.ok(enterWildLandsByFloo(g,p,'felix-arcade',[p,q]).ok);g.trainTest.preparing=false;
  let recorded;g.persist=()=>{recorded=JSON.parse(JSON.stringify(saveSession(g)))};
  assert.equal(paidArcadeStart(g,p,()=>true),true);assert(recorded);

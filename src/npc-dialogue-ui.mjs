@@ -15,6 +15,7 @@ import {drawItem} from './item-art.mjs';
 import {drawDivinationCrystalPortrait} from './hogwarts-divination-art.mjs';
 import {cameraSettings} from './multiplayer-camera.mjs';
 import {drawHoneyCat} from './honey-cat.mjs';
+import {tarotPanel} from './tarot-panel.mjs';
 import {saberForgePanel} from './saber-forge-ui.mjs';
 
 const el = (tag, text = '', cls = '') => {
@@ -56,6 +57,8 @@ export function npcDialoguePanel(panel, g, p, button) {
     close.textContent='×';
     close.onclick = () => { if (p.ui === u) npcDialogueAction(g, p, 'close'); };
   }
+  panel.classList.toggle('tarot-session',!!view?.tarot);
+  if(view?.tarot){panel.classList.remove('universal-dialogue-panel','ud-rich','ud-travel','ud-twilight','ud-narrow','ud-touch');if(head)head.textContent=p.name+' · TAROT READING';tarotPanel(panel,g,p,view,button,npcDialogueAction);return;}
   if(view?.forge){panel.classList.remove('universal-dialogue-panel','ud-rich','ud-travel','ud-twilight','ud-narrow','ud-touch');if(head)head.textContent=p.name+' · Mirror forge';saberForgePanel(panel,g,p,view,button);return;}
   const box = el('section', '', 'npc-dialogue');
   box.classList.toggle('floo-invite-dialogue',invite||party);
@@ -170,9 +173,9 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
   const time = performance.now() / 1000;
   const turn=dialogueTurn(p,panel.npcDialogueView,time);
   for (const canvas of panel.querySelectorAll('.npc-dialogue-portrait')) {
-    const player = canvas.dataset.portrait === 'player'||(!panel.npcDialogueView?.forge&&turn?.player);
+    const player = canvas.dataset.portrait === 'player'||(!panel.npcDialogueView?.forge&&!panel.npcDialogueView?.tarot&&turn?.player);
     const actor=player?p:npc;
-    const source=actor&&{...actor,speechMouth:turn?.mouth||0};
+    const source=actor&&{...actor,speechMouth:panel.npcDialogueView?.tarot&&turn?.player?0:turn?.mouth||0};
     if(turn){
       const label=(actor?.name||'Friend')+' · live portrait';
       if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label);
@@ -242,7 +245,7 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
     // the canvas edge, keeping the head/shoulders and equipped upper body.
     const portrait={
       ...source, sprite:nativeNpc?source.sprite:!player&&source.villagerId?'villager':'explorer-teal', kind:nativeNpc?source.kind:!player&&source.villagerId?'villager':'player',
-      x: canvas.width / 2, y: source.carolKind?canvas.height-16:canvas.height+(tallHat?12:source.sprite==='alley_goblin'?4:34),
+      x: canvas.width / 2, y: source.carolKind?canvas.height-16:canvas.height+(p.ui.tarot?118:tallHat?12:source.sprite==='alley_goblin'?4:34),
       // A dialogue portrait is a stable presentation render, never the live
       // actor's direction or movement state.
       faceX: 0, faceY: 1,
@@ -255,7 +258,7 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       step: undefined, dx: 0, dy: 0, direction: undefined,
     };
     if(p.ui.librarySite&&!player){portrait.y=canvas.height-13;c.translate(canvas.width/2,canvas.height/2);c.scale(1.32,1.32);c.translate(-canvas.width/2,-canvas.height/2);}
-    const size=source.carolKind?146:tallHat?166:260;
+    const size=source.carolKind?146:p.ui.tarot?310:tallHat?166:260;
     paintDiagonVisitorForm(c,portrait,time,size,(actor,scale)=>animator.draw(c,actor,time,scale),true,player?undefined:p.ui,g.time,animator);
     c.restore();
   }

@@ -270,7 +270,7 @@ const armillaryStamp={globe:bakedArt(25,63,10,(c,frame)=>armillary(c,false,frame
 
 function hearth(c,time,green){
   hearthStamp(c);
-  const hot=green?['#258a5a','#58da82','#a6ffb3']:['#b95b3c','#f99050','#ffe19a'];
+  const hot=green==='blue'?['#245db8','#66cbff','#d5faff']:green?['#258a5a','#58da82','#a6ffb3']:['#b95b3c','#f99050','#ffe19a'];
   for(let i=0;i<6;i++){
     const x=-14+i*5,h=Math.max(4,Math.round(8+Math.sin(time*8.7+i*1.75)*3+3*(i%3)));
     for(let row=0;row<=h;row++){

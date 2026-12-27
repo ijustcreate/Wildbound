@@ -1,3 +1,5 @@
+import {drawDigitalFlooFlash,digitalFlooReducedMotion} from './digital-floo-art.mjs';
+import {DIGITAL_FLOO_EFFECT} from './digital-floo.mjs';
 // One discontinuity timestamp, scoped to the travelers. Observers never restart it.
 export function spellTransition(g,travelers=null,{effect}={}){
  const ids=travelers==null?null:(Array.isArray(travelers)?travelers:[travelers]).map(p=>typeof p==='object'?p.id:p),now=performance.now();
@@ -18,6 +20,10 @@ export function snapPortalCamera(renderer,g,target){
 export function drawPortalFlash(c,g,w,h,owners=null){
  const transition=g.portalTransition;if(owners&&transition?.ids&&!owners.some(id=>transition.ids.includes(id)))return;
  const elapsed=(performance.now()-(transition?.at??-10000))/1000;
+ if(transition?.effect===DIGITAL_FLOO_EFFECT){
+  if(elapsed>=0&&elapsed<.42)drawDigitalFlooFlash(c,w,h,elapsed/.42,digitalFlooReducedMotion());
+  return;
+ }
  if(transition?.effect==='portkey'||transition?.effect==='floo'){
   if(elapsed>=0&&elapsed<.56)drawPortkeyWarp(c,w,h,elapsed/.56,transition.effect==='floo');
   return;

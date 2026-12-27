@@ -12,6 +12,7 @@ const count=(p,t)=>p.inventory.filter(i=>i?.type===t).reduce((n,i)=>n+i.qty,0)
 function newNative(random=.42){
  const g=new Game(()=>random,{deferWorld:true}),p=g.addPlayer('keyboard','Explorer'),q=g.addPlayer('pad:1','Friend');
  p.profileId='portrait-player-a';q.profileId='portrait-player-b';p.coins=q.coins=100;give(p.inventory,'floo_powder',2);
+ give(p.inventory,'real_world_pixel');give(q.inventory,'real_world_pixel');
  assert.equal(enterWildLandsByFloo(g,p,FELIX_ARCADE_ROOM).ok,true);g.trainTest.preparing=false;
  return {g,p,q}
 }

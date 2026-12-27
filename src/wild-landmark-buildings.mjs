@@ -20,7 +20,7 @@ import {visibleSurfaceItems} from './house-surfaces.mjs';
 import {drawHousePool} from './expansion.mjs';
 import {drawBreakable,drawStructureDebris,WALL_SECTION_SIZE} from './structure-destruction.mjs';
 import {WILD_HOMESTEAD,WILDS_OVERLOOK,inOverlookGround} from './overlook-maze-layout.mjs';
-import {flooFireGreen} from './floo-travel.mjs';
+import {flooFireTint} from './floo-travel.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
 import {drawHomesteadStockings} from './homestead-stockings-art.mjs';
 import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
@@ -169,7 +169,7 @@ export function drawWildBuildingSubject(c,g,o){
   if(!g.players.some(p=>!p.room&&house.floors.some(f=>p.x>f.x&&p.x<f.x+f.w&&p.y>f.y&&p.y<f.y+f.h)))return;
  }
  if(b.brinebellPart==='witchHearth'&&!b.destroyed){
-  c.save();c.translate(b.x+b.w/2,b.y+b.h);drawFlooHearth(c,g.time,flooFireGreen(g,'brinebell-sedge-salve'),true);c.restore();return;
+  c.save();c.translate(b.x+b.w/2,b.y+b.h);drawFlooHearth(c,g.time,flooFireTint(g,'brinebell-sedge-salve'),true);c.restore();return;
  }
  if(b.brinebellPart){drawBrinebellFixture(c,b,g);return;}
  if(b.rainPart){drawTempleFitting(c,g,b,o.templeHeight);return;}
@@ -179,7 +179,7 @@ export function drawWildBuildingSubject(c,g,o){
  }
  if(b.kind==='floo-hearth'){
   c.save();c.translate(o.x,o.y);
-  drawFlooHearth(c,g.time,flooFireGreen(g,'homestead'),true);
+  drawFlooHearth(c,g.time,flooFireTint(g,'homestead'),true);
   drawHomesteadStockings(c);
   c.restore();return;
  }

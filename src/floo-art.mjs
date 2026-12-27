@@ -4,6 +4,7 @@ import {pixelPolygon} from './pixel-shapes.mjs';
 const brick=['#77645c','#8b766a','#8c7c70','#6c5f59','#987f6c'];
 const amber=['#553320','#a94c20','#ed9a3e','#f9d68d'];
 const emerald=['#175959','#238463','#64dc81','#dcffd0'];
+const digital=['#193a70','#245db8','#66cbff','#d5faff'];
 const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 
 export function drawFlooHearth(c,time=0,green=false,mantel=false,lit=true,poke=0){
@@ -32,7 +33,7 @@ export function drawFlooHearth(c,time=0,green=false,mantel=false,lit=true,poke=0
 
 export function drawFlooFlame(c,time=0,green=false){
  const r=(...args)=>pixel(c,...args);
- const colors=green?emerald:amber;
+ const colors=green==='blue'?digital:green?emerald:amber;
  const timeStep=Math.floor(time*16)/16;
  for(let i=0;i<4;i++){
   const x=-9+i*6,y=-5+(i%2),pulse=Math.sin(timeStep*(9+i)+i*2.8),height=9+i%3*2+Math.round((pulse+1)*3)+(green?7:0);

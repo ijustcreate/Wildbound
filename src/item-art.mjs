@@ -1,3 +1,5 @@
+import {isNeffBeanie} from './neff-beanie-items.mjs';
+import {paintNeffBeanieIcon} from './neff-beanie-art.mjs';
 import {railwayRaster,railwayRasterReady,watchRailwayRaster} from './railway-raster-health.mjs';
 import {drawGoldIcon} from './ground-gold-art.mjs';
 import {paintGreyAlienItem} from './grey-alien-art.mjs';
@@ -1144,6 +1146,11 @@ export function detailedItemCanvas(type,dye=null){
  const key='detail:'+outlineWidth()+':'+type+':'+(dye||'');if(railwayRasterReady(cache.get(key)))return cache.get(key);cache.delete(key);
  const custom=ITEMS[type]?.artPixels;
  let base;
+ if(isNeffBeanie(type)&&!(Array.isArray(custom)&&custom.length===576)){
+  base=railwayRaster(48,48,'item-detail').canvas;
+  const ctx=base.getContext('2d');paintNeffBeanieIcon(ctx,type);applyItemDye(ctx,dye,48);
+  if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,watchRailwayRaster(base,'item-detail'));return base;
+ }
  if(type==='anaconda_fang'){
   base=railwayRaster(48,48,'item-detail').canvas;paintAnacondaFang(base.getContext('2d'),48);
   const out=outlineIcon(base);if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(key,watchRailwayRaster(out,'item-detail'));return out;

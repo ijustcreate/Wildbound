@@ -1,10 +1,14 @@
+import {arcadeFelixRenderActor,arcadeFelixResident,FELIX_ARCADE_REMAINS} from './felix-arcade-resident.mjs';
+import {drawArcadeFelixRemains} from './felix-arcade-resident-art.mjs';
+import {worldMouth} from './dialogue-mouth.mjs';
 import {FELIX_ARCADE_NAME,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,nearArcadeSkeeBall} from './felix-arcade-layout.mjs';
 import {drawArcadeAttract,drawArcadeAmbient,drawArcadeGround,drawArcadeContactShadows,drawArcadeCabinet,drawArcadeCabinetMarquee,drawArcadeFurniture,drawArcadeHearth} from './felix-arcade-room-art.mjs';
 import {arcadeSkeeBallView,arcadeSkeeBallActor} from './felix-arcade-skeeball.mjs';
 import {activeArcadeSeat,arcadeSeatPose} from './felix-arcade-seating.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
-import {flooFireGreen} from './floo-travel.mjs';
+import {flooFireTint} from './floo-travel.mjs';
+import {drawDigitalFlooActor} from './digital-floo-art.mjs';
 import {PLAYER_RENDER_SIZE,creatureRenderSize} from './render-settings.mjs';
 import {expeditionCompanionsFor} from './expedition-companions.mjs';
 import {drawActorGameplayFx} from './gameplay-fx.mjs';
@@ -29,8 +33,11 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
    drawArcadeCabinet(c,o,time);drawArcadeAttract(c,o,time);if(nearby.has(o.id))drawArcadeCabinetMarquee(c,o);
   }})),
   ...FELIX_ARCADE_FURNITURE.map(o=>({depth:o.y+o.hy,paint:()=>{drawArcadeFurniture(c,o,o.kind==='leaderboard'?readBoardRows():undefined,time,o.kind==='skee-ball'?arcadeSkeeBallView(g):null);if(o.kind==='cocktail')drawArcadeAttract(c,o,time);if(nearby.has(o.id)&&o.kind!=='pinball'&&o.kind!=='skee-ball')drawArcadeCabinetMarquee(c,o.kind==='air-hockey'?{...o,title:'Air Hockey',theme:'ice'}:o);}})),
-  {depth:FELIX_ARCADE_HEARTH.y+2,paint:()=>drawArcadeHearth(c,t?.time||0,{lit:t?.hearthLit?.[FELIX_ARCADE_HEARTH.id]!==false,travel:flooFireGreen(g,FELIX_ARCADE_HEARTH.id)})}
+  {depth:FELIX_ARCADE_HEARTH.y+2,paint:()=>drawArcadeHearth(c,t?.time||0,{lit:t?.hearthLit?.[FELIX_ARCADE_HEARTH.id]!==false,travel:!!flooFireTint(g,FELIX_ARCADE_HEARTH.id)})}
  ];
+ for(const o of FELIX_ARCADE_REMAINS)entries.push({depth:o.y,paint:()=>drawArcadeFelixRemains(c,o)});
+ const felix=arcadeFelixRenderActor(g,PLAYER_RENDER_SIZE),resident=arcadeFelixResident(g);
+ if(felix)entries.push({depth:resident.phase==='sleeping'?191.1:felix.y,paint:()=>{renderer.animator.draw(c,{...felix,speechMouth:worldMouth(party,resident)},g.time,PLAYER_RENDER_SIZE);if(resident.phase==='sleeping'){c.save();c.fillStyle='#ddd0f6';c.font='bold 8px monospace';c.fillText('z',felix.x+5,felix.y-31-Math.sin(time*2)*2);c.restore();}}});
  const seen=new Set();
  const actors=party.filter(p=>!p.room&&p.hp>0);
  for(const owner of actors){
@@ -49,7 +56,7 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
   // Animator.draw applies native jump/ground lift itself. Pass the original
   // ground anchor and native pose to avoid a second vertical displacement.
   drawActorGameplayFx(c,g,actor,PLAYER_RENDER_SIZE,'back');
-  renderer.animator.draw(c,actor,g.time,PLAYER_RENDER_SIZE);
+  drawDigitalFlooActor(c,g,actor,PLAYER_RENDER_SIZE,()=>renderer.animator.draw(c,actor,g.time,PLAYER_RENDER_SIZE));
   drawActorGameplayFx(c,g,actor,PLAYER_RENDER_SIZE,'front');
  }});}
  entries.sort((a,b)=>a.depth-b.depth);for(const e of entries)e.paint();

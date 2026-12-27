@@ -6,7 +6,7 @@ import {drawHogwartsTunnelGround,drawHogwartsTunnelMinimap,hogwartsTunnelSubject
 import {drawHogwartsTunnelWadeRipples} from './hogwarts-tunnel-art.mjs';
 import {drawWaterActor} from './actor-water-art.mjs';
 import {HOGWARTS_ORIGIN,HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsMap} from './hogwarts-layout.mjs';
-import {flooFireGreen} from './floo-travel.mjs';
+import {flooFireTint} from './floo-travel.mjs';
 import {drawExpeditionCompanion} from './expedition-companion-art.mjs';
 import {drawDiagonVisitingCreature} from './diagon-visiting-creature-art.mjs';
 import {expeditionCompanionsFor} from './expedition-companions.mjs';
@@ -149,7 +149,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  }
  const props=greenhouse?hogwartsGreenhouseSubjects(greenhouse,g.time):tunnel?hogwartsTunnelSubjects(g.time,view):divination?divinationTowerSubjects(map,g.time,view,
   {...settings,crystalActive:id=>divinationCrystalActive(g,id)}):moving?movingGallerySubjects(moving,stairs,view):[
-  ...hogwartsCastleSubjects(room,g.time,id=>flooFireGreen(g,id),view,id=>hogwartsPropActive(g,id),g.trainTest.design),
+  ...hogwartsCastleSubjects(room,g.time,id=>flooFireTint(g,id),view,id=>hogwartsPropActive(g,id),g.trainTest.design),
   ...hogwartsCritterSubjects(g,view,renderer.animator),
  ];
  props.push(...libraryShelfSubjects(room,view,g.trainTest.design),...libraryFurnitureSubjects(g,room,view));

@@ -1,3 +1,4 @@
+import {drawFelixBeanie,drawFelixFlannel} from './felix-arcade-resident-art.mjs';
 import {drawScrapHead} from './scrap-head-art.mjs';
 import {mapleTailoring} from './maple-tailoring.mjs';
 import {shieldFacing} from './shield-art.mjs';
@@ -950,6 +951,7 @@ export function playerPose(actor,time,model=playerMotion){
   }
   fitIdleArms(pose,model,arms,1);
  }
+ if(actor.arcadeFelixPlaying&&action==='idle'){const phase=time*9;fitIdleArms(pose,model,{L:{hand:[.5,5.1,-4.6],elbow:[1.1,.2,-4.1]},R:{hand:[.6,5.1+.3*Math.sin(phase),-4.9+.45*Math.sin(phase)],elbow:[1.1,.3,-4.1]}},1);}
  const fitted=fitPlayerHeight(pose,actor.appearance);
  if(actor.chessSeat&&action==='train_sit'){
   // Keep the thighs on the cushion and let the shins hang below the knees.
@@ -2592,7 +2594,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           color,
         );
         }
-        if (human && !gear.chest && !sculpted && !defaultCoat) {
+        if(actor.arcadeFelix&&!gear.chest)drawFelixFlannel(c,p,d);
+        if (human && !gear.chest && !sculpted && !defaultCoat && !actor.arcadeFelix) {
           // Collared tunic: highlights, center seam and a small stitched pocket.
           const x = p.chest.x, y = p.chest.y;
           limb(c,{x:x-3,y:y+1},{x:p.pelvis.x-3,y:p.pelvis.y-2},1,gearPalette(null,color).light);
@@ -2910,7 +2913,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         }
       }
       const faceAction=playerAction(actor);
-      const faceLook=sculpted||sharedHead?{...look,referenceCrop,sleeping,unlined:c.__unlined,eyeFit:model.wowRebound?.eyeFit,eyesClosed:actor.reviewFall?.closed||faceAction==='sleep'||faceAction==='death',
+      const faceLook=sculpted||sharedHead?{...look,referenceCrop,sleeping,unlined:c.__unlined,eyeFit:model.wowRebound?.eyeFit,eyesClosed:actor.arcadeFelixDozing||actor.reviewFall?.closed||faceAction==='sleep'||faceAction==='death',
         squint:turnaroundHead&&playerSquints(actor,faceAction),laughing:faceAction==='santa_laugh',
         speechMouth:faceAction==='sleep'||faceAction==='death'?0:actor.speechMouth}:look;
       withPixelRotation(c,p.head,headAngle,()=>withDetailedHeadScale(c,p.head,!hasCustomHead,()=>{
@@ -3038,6 +3041,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             drawItem(c, gear.head, h.x, h.y - 2, 14, cosmetics.dye);
           if(enlarged)c.restore();
         },d);
+      if(actor.arcadeFelix&&!gear.head)drawFelixBeanie(c,h,d);
       if(model.type==='skeleton_wizard'&&(!gear.head||boneHead))drawSkeletonWizardHat(c,h,d,actor.witchHatMotion??playerWitchHatMotion(actor,time,model,d));
       if(actor.nativeDeckhand&&(!gear.head||boneHead))drawDeckhandHeadwear(c,h,d,actor.pirateWreckHat);
       if(albumKit&&!gear.head)albumHead(c,h,d,albumKit);

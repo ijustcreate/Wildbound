@@ -1,3 +1,4 @@
+import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {lootScavengerPresentation,lootScavengerSubjects} from './loot-scavengers.mjs';
 import {drawLootScavengerRat,drawLootScavengerHoles,drawScavengerLootTwinkle} from './loot-scavenger-art.mjs';
 import {mountUniversalDialogue,dialogueFooter,dialogueDimensions,universalDialoguePanel} from './universal-dialogue.mjs';
@@ -270,6 +271,9 @@ export class PlayableLobby {
   requestFlooTrip(player,destination){
     if(!this.canUseFloo(player))return this.close(player);
     const players=this.getGame().players;
+    const current=lobbyFlooDestinations(player,players).find(h=>h.id===destination?.id);
+    if(!current||current.disabled){this.showFlooError(player,current?.detail||'That destination is no longer linked.');return;}
+    destination=current;
     if(!wildsUnlocked(this.getGame()))return this.showFlooError(player,wildsRequirement);
     if(players.some(p=>!p.profileId||!this.state.members.get(p.id)?.spawned||p.lobbyDisconnected||p.device?.startsWith('net:'))){
       this.showFlooError(player,'Every local explorer needs a selected character and an active controller or keyboard.');
@@ -908,7 +912,7 @@ export class PlayableLobby {
       const cast=mouse?panel.querySelector('.hearth-mouse-portrait'):document.createElement('div');
       if(!mouse){
         const canvas=document.createElement('canvas');canvas.width=60;canvas.height=60;canvas.setAttribute('aria-label','Fireplace');
-        const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;c.translate(30,52);drawFlooHearth(c,0,s.panel!=='tend-lobby-fire',false,this.state.fireplaceBall.lit);cast.append(canvas);
+        const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;c.translate(30,52);drawFlooHearth(c,0,this.state.flooTrip?.destination.id===FELIX_ARCADE_ROOM?'blue':s.panel!=='tend-lobby-fire',false,this.state.fireplaceBall.lit);cast.append(canvas);
       }
       const line=mouse?panel.querySelector('.hearth-mouse-line'):panel.querySelector(':scope>p');
       const choices=mouse?panel.querySelector('.hearth-mouse-choices'):document.createElement('nav');
@@ -1353,7 +1357,7 @@ export class PlayableLobby {
       if(o.furniture){drawLobbyHopFurniture(c,o.furniture,chairShadows.get(o.id)||[],this.practice.time,LOBBY_PLAYER_SIZE,this.animator);continue;}
       if(o.id==='fireplace'){
         const hearth=this.state.fireplaceBall;
-        drawLobbyFireplace(c,LOBBY_FIREPLACE_GOAL,hearth.goalTime,hearth.lit,this.practice.time,Math.max(0,(this.state.hearthPokeUntil||0)-this.practice.time));
+        drawLobbyFireplace(c,LOBBY_FIREPLACE_GOAL,hearth.goalTime,hearth.lit,this.practice.time,Math.max(0,(this.state.hearthPokeUntil||0)-this.practice.time),this.state.flooTrip?.destination.id===FELIX_ARCADE_ROOM?'blue':false);
         const known=this.getGame().players.some(p=>this.state.members.get(p.id)?.spawned&&knowsFloo(p,'lobby'));
         drawFlooRune(c,LOBBY_FIREPLACE_GOAL.x+28,LOBBY_FIREPLACE_GOAL.y-43,known);
         continue;

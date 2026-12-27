@@ -12,6 +12,7 @@ import {flooDialogueAction} from '../src/floo-travel.mjs';
 function native(two=false){
  const g=new Game(()=>.42,{deferWorld:true}),p=g.addPlayer('keyboard','Explorer'),q=two?g.addPlayer('pad:1','Guest'):null;
  give(p.inventory,'floo_powder',2);
+ give(p.inventory,'real_world_pixel');if(q)give(q.inventory,'real_world_pixel');
  assert.equal(enterWildLandsByFloo(g,p,FELIX_ARCADE_ROOM).ok,true);g.trainTest.preparing=false;
  Object.assign(p,{x:257,y:151,consumeInput:false});if(q)Object.assign(q,{x:305,y:151,consumeInput:false});
  p.equipment.hand1='starter_sword';p.equipment.hand2='shield';

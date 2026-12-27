@@ -1,3 +1,7 @@
+# December 27 playtest refinement
+
+Star Runner, Rally, tarot, digital arcade Floo, Felix's arcade lore, and Neff beanies. [Combined handoff](history/2026-12-27-playtest-six-feature-release.md).
+
 # December 27 arcade, Dreamember and Twilight scavengers
 
 New animated title/save flows, Sky Squadron, Ember Vanguard, physical pinball and Skee-Ball annex, slide D-pad, denser Void colonies, Iri's Dreamember lantern, all-zone Twilight rat cleanup and visible gold drops. [Combined feature and test handoff](history/2026-12-27-arcade-dreamember-combined.md).

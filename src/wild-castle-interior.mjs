@@ -147,6 +147,6 @@ export function castleInteriorSubjects(story,time=0,bridgeRaised=false,flooGreen
    const jamb=rect(x-1,edge,w+2,4,'jamb');
    return {depth:edge+4,paint:c=>castleWall(c,jamb)};
   })),
-  ...plan.furniture.map(f=>({depth:f.y+f.h,paint:c=>castleFurniture(c,f,time,bridgeRaised,flooGreen&&f===GREYHAVEN_KITCHEN_FIREPLACE)})),
+  ...plan.furniture.map(f=>({depth:f.y+f.h,paint:c=>castleFurniture(c,f,time,bridgeRaised,f===GREYHAVEN_KITCHEN_FIREPLACE&&flooGreen)})),
  ];
 }

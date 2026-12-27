@@ -1,7 +1,7 @@
 import {block as b, shape as p, line as l, casework} from './diagon-shop-brush.mjs';
 import {OLLIVANDERS_LAYOUT} from './diagon-wand-shop-layout.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
-import {flooFireGreen} from './floo-travel.mjs';
+import {flooFireTint} from './floo-travel.mjs';
 
 const oak=['#272632','#393142','#514355','#736179','#ae8593'];
 const copper=['#332c34','#514049','#805b5e','#a77a6e','#d1a282'];
@@ -103,7 +103,7 @@ export const nocturneCurios={keeper:{x:-10,y:-36},props:[
  }),{solid:solid(52,12)}),
  prop('robe-form','moonstitch fitting form',42,-57,36,59,robe,{solid:solid(24,11)}),
  prop('curios-fireplace','curio shop fireplace',76,-48,46,58,
-  (c,time,g)=>drawFlooHearth(c,time,flooFireGreen(g,'nocturne-curios')),{animated:true,depthOffset:-16}),
+  (c,time,g)=>drawFlooHearth(c,time,flooFireTint(g,'nocturne-curios')),{animated:true,depthOffset:-16}),
  prop('wand-crate','open ashwood wand crate',-79,44,47,38,wandCrate,{solid:solid(46,14)}),
  prop('hat-stand','plum inkcap and stand',-28,56,33,51,c=>{b(c,-10,-5,20,5,copper[2]);l(c,bronze,0,-4,0,-24,3);c.translate(0,-20);hat(c);},{solid:solid(19,9)}),
  prop('display-bench','mantle folding bench',44,57,48,24,c=>casework(c,-22,0,44,20,6,oak),{solid:solid(44,11)}),

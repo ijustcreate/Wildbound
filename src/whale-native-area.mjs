@@ -102,11 +102,11 @@ export function nativeBelly(c){cached(c,'belly',pen=>{
  stroke(pen,'#8c5957',[[0,361],[64,419],[172,472],[300,497],[419,525],[561,518],[712,498],[844,453],[960,399]],5);
  stroke(pen,'#b27d68',[[34,397],[65,418],[117,444]],2);stroke(pen,'#a87364',[[630,510],[702,499],[753,484]],2);
  });return true;}
-export function nativeCabin(c,time,p){
+export function nativeCabin(c,time,p,tint=false){
  // Curved ribs and bronze portholes preserve the boat's construction inside.
  curved(c,'#191e20',[[332,162],[352,146],[549,146],[575,164],[578,303],[557,321],[349,321],[331,301]]);
  curved(c,'#614731',[[337,164],[354,150],[547,150],[570,166],[573,299],[555,316],[350,316],[336,297]]);
- paintWhaleCabin(c,time,p);
+ paintWhaleCabin(c,time,p,tint);
  for(const x of [343,565]){
   stroke(c,'#3c3228',[[x,161],[x-3,202],[x-2,260],[x+2,303]],5);
   stroke(c,'#b28e59',[[x-1,163],[x-4,202],[x-3,259],[x+1,301]],1);

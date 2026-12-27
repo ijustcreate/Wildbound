@@ -363,42 +363,60 @@ export function drawArcadeCabinetMarquee(c,cabinet){
  }
 }
 export function drawArcadeHearth(c,time=0,{lit=true,travel=false}={}){
- // Solid native stone footprint, fitted arcade surround, readable magical
- // hearth rather than a generic glowing square. Green only uses original
- // pixel clusters with a stronger effect during transit.
+ // A native 54×52 arcade CRT at the exact old fireplace anchor. The fire
+ // remains visibly inside its curved screen; it is not burning physical logs.
  const x=HEARTH.x,y=HEARTH.y;
  const r=(col,a,b,w,h)=>px(c,col,x+a,y+b,w,h);
  c.save();
- if(lit){c.globalAlpha=travel?.25:.12;r('#63c593',-31,-5,62,19);r('#5fdca8',-19,-8,38,18);c.globalAlpha=1;}
- r('#181622',-27,-1,54,9);r('#2c292f',-24,-43,48,45);
- const stone=['#66545d','#7e6570','#8e727b','#594956','#9b7e7d'];
- for(let row=0;row<7;row++)for(let col=-1;col<6;col++){
-  const yy=-42+row*6,xx=-23+col*9+(row%2?5:0),left=Math.max(-23,xx),right=Math.min(23,xx+8);
-  if(right<=left)continue;r(stone[hash(row,col)%stone.length],left,yy,right-left,5);r('#ad8a8a',left,yy,Math.max(0,right-left-2),1);
- }
- // Arch jambs and dark opening; charcoal firebox has curved stepped crown.
- r('#393137',-19,-30,38,31);r('#1b2229',-15,-24,30,25);r('#1b2229',-11,-28,22,5);r('#1b2229',-8,-30,16,3);
- r('#b18c82',-23,-30,6,30);r('#67515b',17,-30,6,30);r('#d5a58e',-22,-31,4,3);
- r('#b88e7e',-16,-30,32,2);r('#80656b',-15,-28,30,1);
- r('#332c37',-27,-44,54,7);r('#9b7c80',-25,-46,50,6);r('#bd9a91',-23,-46,46,2);
- r('#6d5266',-26,-38,52,3);
- r('#9e827a',-22,0,44,3);r('#4d3c43',-20,3,40,2);r('#3d3037',-14,-3,28,3);
- r('#b0754c',-12,-4,24,2);
- // Bright linked rune set in a small teal/brass plaque above the mantle.
- r('#362b3a',-8,-52,16,7);r('#b7a27c',-7,-51,14,5);r('#24474a',-5,-50,10,3);r('#9ee8c2',-1,-50,1,3);r('#9ee8c2',-1,-50,3,1);
  if(lit){
-  const t=Math.floor(time*10);
+  c.globalAlpha=travel?.24:.11;
+  r('#3a8ce2',-30,-5,60,14);r('#74d6f1',-20,-4,40,10);c.globalAlpha=1;
+ }
+ // Grounded stand and stepped plastic casing: brighter left/top rim, dark
+ // right and underside. Same solid footprint, safe landing and depth.
+ r('#151722',-27,-1,54,9);r('#302b43',-23,-44,46,43);
+ r('#171827',-25,-40,50,39);r('#776a8b',-23,-43,46,2);
+ r('#5b516c',-25,-39,2,36);r('#413b54',23,-39,2,36);
+ r('#2a293d',-23,-40,46,38);r('#494358',-22,-40,44,2);
+ r('#1a1d2d',-23,-5,46,5);r('#695978',-21,0,42,2);
+ r('#292233',-20,2,40,3);r('#746781',-21,2,42,1);
+ // Curved tube glass: stepped corners and a reflected edge.
+ r('#141a27',-21,-35,35,28);r('#101b2c',-19,-38,31,3);
+ r('#32475b',-20,-36,33,1);r('#26394d',-21,-33,1,22);
+ r('#0b182b',-19,-35,31,26);r('#0d2039',-18,-34,29,23);
+ r('#183954',-19,-12,30,2);
+ r('#466477',-17,-34,9,1);r('#2c465e',-18,-33,1,5);
+ // Side speaker and small illuminated tuner LED, a readable CRT silhouette.
+ r('#191d29',15,-35,7,25);r('#625a74',15,-36,7,1);
+ for(let row=0;row<7;row++)r('#454356',16,-33+row*3,5,1);
+ r('#8288ac',16,-8,5,3);r(lit?(travel?'#d5faff':'#69d4f8'):'#322945',17,-8,2,1);
+ // Screen content lives inside this step-corner glass opening. All flames
+ // use coherent blue clusters, with distinct dark/medium/core ramps.
+ if(lit){
+  c.save();c.beginPath();c.rect(x-19,y-34,31,24);c.clip();
+  const tick=Math.floor(time*12),base=travel?7:0;
+  r('#153853',-18,-15,29,4);
+  r('#2c76ba',-17,-14,27,3);r('#60c4fa',-12,-13,17,2);
+  const cols=['#2559ab','#348de1','#78d9ff','#e2faff'];
   for(let i=0;i<5;i++){
-   const a=-11+i*5,height=7+((t+i*7)%5)+(travel?8:0),lean=(t+i)%3-1;
-   const cols=['#176356','#2ab587','#8ae9a8','#daffd6'];
-   for(let j=0;j<height;j++){
-    const width=Math.max(1,5-Math.floor(j*4/height)),bias=Math.round(lean*j/height);
-    r(cols[Math.min(2,Math.floor(j*3/height))],a-width/2+bias,-4-j,width,1);
-    if(j<height*.55&&width>=3)r(cols[3],a+bias,-4-j,1,1);
+   const a=-16+i*6,height=9+i%2*3+Math.round((Math.sin(tick*.63+i*1.7)+1)*2)+base,lean=Math.round(Math.sin(tick*.48+i)*2);
+   for(let row=0;row<height;row++){
+    const width=Math.max(1,6-Math.floor(row*5/height)),bias=Math.round(lean*row/height);
+    r(cols[0],a-Math.floor(width/2)+bias,-13-row,width,1);
+    if(width>=3)r(cols[row<height*.55?2:1],a-Math.floor((width-2)/2)+bias,-13-row,width-2,1);
+    if(row<height*.42&&width>=4)r(cols[3],a+bias,-13-row,1,1);
    }
   }
-  for(let i=0;i<3;i++){const q=(t+i*7)%19;r(i%2?'#c8f8bf':'#64c9a1',-10+((i*11+t)%21),-12-q,1,1);}
+  // Fixed low-opacity CRT scan rows, plus 2 emissive sparks within the glass.
+  c.globalAlpha=.17;for(let line=-34;line<=-12;line+=3)r('#061423',-19,line,31,1);
+  c.globalAlpha=1;
+  for(let i=0;i<2;i++){const a=(tick+i*8)%15;r(i?'#b7eeff':'#67b9e8',-10+i*11+Math.floor(a/4),-16-a,1,1);}
+  c.restore();
  }
+ // A tiny recessed power label above the appliance replaces the old stone
+ // mantel rune. Integrated into casing; no extra floating effect above it.
+ r('#211d2e',-9,-48,18,5);r('#665b7e',-8,-47,16,3);
+ r('#273e59',-5,-47,10,3);r('#77ddfa',-2,-47,1,3);r('#77ddfa',-2,-47,4,1);
  c.restore();
 }
 export function drawArcadeAttract(c,o,time=0){
