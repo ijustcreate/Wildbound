@@ -58,9 +58,29 @@ for(const duplicate of mapDuplicates){
  if(references!==1)throw Error('Unexpected historical map atlas references '+duplicate+':'+references);
  console.log('Historical identical artifact alias '+duplicate+' -> '+mapOwner);
 }
+// Artifact-only alias for two byte-identical historical pawn atlases. The
+// immutable active release, its offline hashes, and all Git trees stay intact.
+const pawnOwner='releases/alphav0.140/assets/board-pawns.png';
+const pawnDuplicates=['releases/1.0.74/assets/board-pawns.png','releases/1.2.189/assets/board-pawns.png'];
+const pawnOwnerRow=rows.find(r=>r.file===pawnOwner);
+if(!pawnOwnerRow)throw Error('Missing historical board pawn atlas owner');
+for(const duplicate of pawnDuplicates){
+ const row=rows.find(r=>r.file===duplicate);
+ if(!row||row.hash!==pawnOwnerRow.hash||row.size!==pawnOwnerRow.size||row.file.startsWith(active+'/'))throw Error('Historical pawn atlas mismatch '+duplicate);
+ const release=duplicate.slice(0,-'assets/board-pawns.png'.length);let references=0;
+ for(const r of rows.filter(q=>q.file.startsWith(release)&&/\.(m?js|html|css|json|webmanifest)$/i.test(q.file))){
+  const file=p.join(out,r.file),before=fs.readFileSync(file,'utf8');
+  if(!before.includes('board-pawns.png'))continue;
+  const after=before.replaceAll('../assets/board-pawns.png','/Wildbound/'+pawnOwner);
+  if(after===before||after.replaceAll('/Wildbound/'+pawnOwner,'').includes('board-pawns.png'))throw Error('Unhandled historical pawn atlas reference '+r.file);
+  references++;fs.writeFileSync(file,after);
+ }
+ if(references<1)throw Error('No historical board pawn atlas reference '+duplicate);
+ console.log('Historical identical artifact alias '+duplicate+' -> '+pawnOwner);
+}
 let culled=0;
 for(const r of rows){
- if(mapDuplicates.includes(r.file)||r.file.startsWith(rollback+'/assets/concepts/')||[...used].some(prefix=>r.file.startsWith(prefix))){
+ if(mapDuplicates.includes(r.file)||pawnDuplicates.includes(r.file)||r.file.startsWith(rollback+'/assets/concepts/')||[...used].some(prefix=>r.file.startsWith(prefix))){
   fs.unlinkSync(p.join(out,r.file));culled+=r.size;
  }
 }
