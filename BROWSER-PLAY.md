@@ -8,7 +8,7 @@
 - [Earlier 1.2.79 snapshot](https://ijustcreate.github.io/Wildbound/releases/1.2.79/)
 - [Earlier 1.0.74 snapshot](https://ijustcreate.github.io/Wildbound/releases/1.0.74/)
 
-Bookmark Alpha or add it to your iPhone Home Screen for a fixed address that runs the current browser build. In Settings, open Controls and select Check for web update. If Alpha has a newer build, select Save and load to save your progress and reopen Alpha. Add the Alpha link afresh if your existing Home Screen icon opens a numbered release. The original is the exact root game from gh-pages commit 68c739c03499648f686f44ceb73508f62fb0808e, copied into original/ without modifying its game files. The root now provides a version chooser. Existing root asset URLs remain available for historical bookmarks.
+Bookmark Alpha or add it to your iPhone Home Screen for a fixed address that runs the current browser build. In Camp Settings, open Interface and select Check for updates. If Alpha has a newer build, select Save and update Wildbound to save your progress and reopen Alpha. For offline play on iPhone, open Alpha from its installed Home Screen web app, then choose Camp Settings > Interface > Download for offline play while connected and wait for Offline download complete. Avoid clearing site data: this can remove saves and offline downloads. Add the Alpha link afresh if your existing Home Screen icon opens a numbered release. The original is the exact root game from gh-pages commit 68c739c03499648f686f44ceb73508f62fb0808e, copied into original/ without modifying its game files. The root now provides a version chooser. Existing root asset URLs remain available for historical bookmarks.
 
 ## Local play
 

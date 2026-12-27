@@ -8,16 +8,16 @@ export function drawMazeGoldAxe(c,x,y){
  pix(c,x-3,y+3,1,1,GOLD.wood);
 }
 const anchors=[
- [[-1,-8],[-3,-11],[3,-9],[1,-8]], // N
- [[-2,-8],[-7,-10],[-4,-7],[-1,-8]], // W
- [[1,-8],[3,-13],[-3,-8],[2,-8]], // S
- [[2,-8],[7,-10],[4,-7],[1,-8]] // E
+ [[-1,-7],[-2,-9],[1,-8],[1,-7]], // N
+ [[-2,-7],[-3,-9],[-3,-7],[-2,-7]], // W
+ [[1,-7],[2,-8],[1,-6],[1,-7]], // S
+ [[2,-7],[3,-9],[3,-7],[2,-7]] // E
 ];
 const axes=[
- [[-2,-3],[-3,-4],[2,-4],[2,-3]],
- [[-3,-3],[-4,-2],[-4,2],[-3,-2]],
- [[3,-3],[0,-5],[-3,2],[3,-2]],
- [[3,-3],[4,-2],[4,2],[3,-2]]
+ [[-1,-2],[-2,-2],[1,-3],[1,-2]],
+ [[-2,-2],[-2,-3],[-3,0],[-2,-2]],
+ [[2,-2],[1,-3],[2,0],[2,-2]],
+ [[2,-2],[2,-3],[3,0],[2,-2]]
 ];
 function line(c,x,y,xx,yy,col){
  const n=Math.max(1,Math.abs(xx-x),Math.abs(yy-y));for(let i=0;i<=n;i++)pix(c,x+(xx-x)*i/n,y+(yy-y)*i/n,1,1,col);
@@ -32,11 +32,11 @@ export function drawMazeSwingAxe(c,x,feetY,direction,phase){
  line(c,sx,sy,tx,ty,GOLD.grip);pix(c,sx,sy,1,1,GOLD.light);
  // Small asymmetric crescent blade perpendicular to the haft.
  const len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
- for(let k=-2;k<=2;k++)for(let j=0;j<=2;j++){
+ for(let k=-2;k<=2;k++)for(let j=0;j<=1;j++){
   if(Math.abs(k)===2&&j===0)continue;
   const px=tx+nx*k+dx/len*j,py=ty+ny*k+dy/len*j;
-  pix(c,px,py,1,1,Math.abs(k)===2||j===0?GOLD.ink:j===1?GOLD.gold:GOLD.light);
+  pix(c,px,py,1,1,Math.abs(k)===2||j===0?GOLD.ink:GOLD.gold);
  }
  pix(c,tx-nx+dx/len,ty-ny+dy/len,1,1,GOLD.light);
- if(pose.attack&&pose.frame===2){c.save();c.globalAlpha*=.5;pix(c,tx+nx*3,ty+ny*3,1,1,GOLD.light);pix(c,tx+nx*4-dx/len,ty+ny*4-dy/len,1,1,GOLD.gold);c.restore();}
+ if(pose.attack&&pose.frame===2){c.save();c.globalAlpha*=.35;pix(c,tx+nx*2,ty+ny*2,1,1,GOLD.light);c.restore();}
 }

@@ -23,8 +23,10 @@ def cap(draw,x,y,r,col):
  # Bottom-right shade and thin reflected plane are not radial stripes.
  draw.polygon([(x+r-2,y-2),(x+r-2,y+4),(x+r-5,y+r-2),(x+1,y+r-1),(x-3,y+r-2),(x+2,y+r-4),(x+r-4,y+3)],fill=edge)
 def stick(dx,dy,col):
- im=Image.new('RGBA',(48,38));d=ImageDraw.Draw(im)
- x,y=24,26; bx=x+dx*3;by=12+dy*3
+ im=Image.new('RGBA',(48,46));d=ImageDraw.Draw(im)
+ # Eight transparent rows above the original 38px panel keep a forward
+ # knob fully visible; the mounting socket stays at original panel (24,26).
+ x,y=24,34; bx=x+dx*3;by=20+dy*(5 if dy<0 else 3)
  # opaque mounting plate and steel socket, fixed projected center
  oval(d,x+1,y+2,12,6,'#10232a');oval(d,x,y,12,7,'#26383e')
  oval(d,x,y-1,11,6,'#667976');oval(d,x,y,9,5,'#3e5051')
@@ -41,9 +43,9 @@ def stick(dx,dy,col):
  cap(d,bx,by,7,col)
  return im
 for color in ['red','blue']:
- atlas=Image.new('RGBA',(48*5,38*5))
+ atlas=Image.new('RGBA',(48*5,46*5))
  for y in range(5):
-  for x in range(5):atlas.paste(stick(x-2,y-2,color),(48*x,38*y))
+  for x in range(5):atlas.paste(stick(x-2,y-2,color),(48*x,46*y))
  atlas.save(OUT/f'control-stick-{color}.png')
 glyph={
  'A':['010','101','111','101','101'],'B':['110','101','110','101','110'],'X':['101','101','010','101','101'],'Y':['101','101','010','010','010'],

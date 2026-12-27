@@ -41,25 +41,77 @@ function poly(c,pts,col){
  for(let y=ymin;y<ymax;y++){const edges=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],v=y+.5;if((a.y<=v&&b.y>v)||(b.y<=v&&a.y>v))edges.push(a.x+(v-a.y)*(b.x-a.x)/(b.y-a.y));}edges.sort((a,b)=>a-b);for(let i=0;i+1<edges.length;i+=2){const start=Math.floor(edges[i]),end=Math.ceil(edges[i+1]);if(end>start)R(c,start,y,end-start,1,col);}}
 }
 function shape(c,p,n,t,k,coords,col){poly(c,coords.map(([f,side])=>plus(plus(p,t,f*k),n,side*k)),col)}
-export function drawBurrowSpider(c,e,x,y,scale,time){
+// Match the terrain cutaway's three-pixel bevel at concave tunnel corners.
+// Use the exact pixel that is still open immediately against a solid pixel;
+// this also survives the renderer's air-tile clipping without sinking toes.
+export function burrowSpiderSurfaceAir(grid,x,y,cellSize=16,yOffset=0){
+ const px=Math.round(x),py=Math.round(y-yOffset),gx=Math.floor(px/cellSize),gy=Math.floor(py/cellSize);
+ if(!grid.isEmpty(gx,gy))return false;
+ if(gy===0)return true;
+ const i=px-gx*cellSize,j=py-gy*cellSize,z=cellSize-1;
+ const n=grid.isEmpty(gx,gy-1),e=grid.isEmpty(gx+1,gy),w=grid.isEmpty(gx-1,gy),b=grid.isEmpty(gx,gy+1);
+ return !((!n&&!w&&i+j<3)||(!n&&!e&&z-i+j<3)||(!b&&!w&&i+z-j<3)||(!b&&!e&&z-i+z-j<3));
+}
+const unit=(v)=>{const n=Math.hypot(v.x,v.y)||1;return{x:v.x/n,y:v.y/n}};
+function plantedPoint(grid,target,axis,body,k,cellSize,yOffset){
+ const air=(x,y)=>burrowSpiderSurfaceAir(grid,x,y,cellSize,yOffset);let best=null,score=Infinity;
+ // Search only a small native-pixel neighbourhood at the predicted toe. A
+ // local corner can switch to a second actual wall, not the fictitious plane
+ // between the articulated head and abdomen. No global grid scan.
+ const tx=Math.round(target.x),ty=Math.round(target.y);
+ const reach=Math.min(16,Math.max(11,10*k));
+ for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
+  const x=tx+dx,y=ty+dy;if(!air(x,y)||Math.hypot(x-body.x,y-body.y)>reach)continue;
+  let nx=0,ny=0;for(const [ox,oy]of dirs)if(!air(x+ox,y+oy)){nx+=ox;ny+=oy;}
+  if(nx===0&&ny===0)continue;
+  const n=unit({x:nx,y:ny}),alignment=n.x*axis.x+n.y*axis.y;
+  if(alignment<-.1)continue;
+  const value=(x-target.x)**2+(y-target.y)**2+(1-alignment)*3.2;
+  if(value<score){score=value;best={x,y,n};}
+ }
+ return best;
+}
+export function burrowSpiderLegs(e,x,y,k=1,time=0,surface=null){
+ const {head,frontN,rearN,frontT,rearT}=burrowSpiderSegments(e,x,y,k),legs=[];
+ const legRoots=[1.4,.5,-.55,-1.5],kneeF=[3.0,1.25,-1.4,-3.3],footF=[5.1,2.9,-2.7,-5.3];
+ const moving=e.remaining>0&&!(e.stun>0)&&!surface?.frozen,rappel=e.rappelTargetY!=null&&e.rappel>0;
+ const travel=(e.x??x)*(dirs[e.dir]?.[0]||0)+(e.y??y)*(dirs[e.dir]?.[1]||0);
+ for(const side of [-1,1])for(let j=0;j<4;j++){
+  const root=plus(plus(head,frontT,legRoots[j]*k),frontN,side*1.2*k);
+  const axis=unit(j>=2?{x:frontN.x*.56+rearN.x*.44,y:frontN.y*.56+rearN.y*.44}:frontN);
+  const bent=unit(j>=2?{x:frontT.x*.8+rearT.x*.2,y:frontT.y*.8+rearT.y*.2}:frontT);
+  const phase=moving?((travel/8+(j%2)*.5+(side===1?.5:0))%1+1)%1:0;
+  const swing=moving&&phase>=.65,u=swing?(phase-.65)/.35:phase/.65;
+  const stride=moving?(swing?-2.6+5.2*u:2.6-5.2*u):0;
+  const lift=swing?1.55*Math.sin(Math.PI*u):0;
+  let knee=plus(plus(head,bent,kneeF[j]*k),frontN,side*(3.1+(j===1||j===2?.45:0))*k);
+  let foot=plus(plus(head,bent,(footF[j]+(moving||rappel?Math.sin(time*10.5+j*Math.PI)*.5:0))*k),frontN,side*(4.95+(j===1||j===2?.6:0))*k);
+  let contact=null;
+  if(surface?.grid&&!rappel&&!(e.entering>.12)){
+   const tangentOffset=footF[j]*k+(side===1?.72:-.72)+stride;
+   // 16px tile: a centered spider is eight pixels from the wall regardless
+   // of inflation. The toe must reach the last open pixel, not scaled art.
+   const goal=plus(plus({x,y},bent,tangentOffset),axis,surface.cellSize/2-.5);
+   contact=plantedPoint(surface.grid,goal,axis,head,k,surface.cellSize,surface.yOffset);
+   if(contact){
+    foot=plus(contact,contact.n,-lift);
+    // The far and near knees spread from the same thorax, with the far legs
+    // set back and drawn first. Both sets meet the same physical surface.
+    const near=side===1?1:0;
+    const kn=plus(plus(root,bent,(kneeF[j]-legRoots[j])*(.70+.18*near)*k),axis,(2.15+near*.75)*k);
+    knee={x:kn.x*.62+(root.x+foot.x)*.19,y:kn.y*.62+(root.y+foot.y)*.19};
+   }
+  }
+  legs.push({root,knee,foot,side,j,contact,planted:!!contact&&!swing,lift});
+ }
+ return legs;
+}
+export function drawBurrowSpider(c,e,x,y,scale,time,surface=null){
  const k=scale,seg=burrowSpiderSegments(e,x,y,k),{head,abdomen,frontN,rearN,frontT,rearT}=seg;
  const ink='#261f30',leg='#9b7189',legShade='#58485f',hinge='#cea3a0',shell='#875875',shellShade='#684760',shellLit='#bf899c',face='#a36e83',eye='#f0d195';
- // Anatomically all four pairs attach to the smaller cephalothorax. The
- // rear abdomen is unsupported by legs and follows the corner with lag.
- const legRoots=[1.4,.5,-.55,-1.5],kneeF=[3.0,1.25,-1.4,-3.3],footF=[5.1,2.9,-2.7,-5.3],legs=[];
- const move=e.rappel>0||e.remaining>0||e.moving;
- for(const side of [-1,1])for(let j=0;j<4;j++){
-  const phase=move?Math.sin(time*10.5+(j%2)*Math.PI+(side===1?Math.PI:0)):0;
-  const root=plus(plus(head,frontT,legRoots[j]*k),frontN,side*1.2*k);
-  // Hind tips follow the rear axis slightly when bending, but retain real
-  // front-body joints. This reads like one organic spider at a corner.
-  const bent=j>=2?{x:frontT.x*.8+rearT.x*.2,y:frontT.y*.8+rearT.y*.2}:frontT;
-  const knee=plus(plus(head,bent,kneeF[j]*k),frontN,side*(3.1+(j===1||j===2?.45:0))*k);
-  const foot=plus(plus(head,bent,(footF[j]+phase*.72)*k),frontN,side*(4.95+(j===1||j===2?.6:0))*k);
-  legs.push({root,knee,foot,side,j});
- }
+ const legs=burrowSpiderLegs(e,x,y,k,time,surface);
  for(const a of legs){
-  L(c,a.root,a.knee,legShade);L(c,a.knee,a.foot,leg);R(c,a.knee.x,a.knee.y,1,1,hinge);
+  L(c,a.root,a.knee,legShade);L(c,a.knee,a.foot,a.side===1?leg:legShade);R(c,a.knee.x,a.knee.y,1,1,a.side===1?hinge:leg);
   // Dark terminal foot, still separated from the next walking leg.
   R(c,a.foot.x,a.foot.y,1,1,legShade);
  }

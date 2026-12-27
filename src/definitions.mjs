@@ -17,7 +17,7 @@ import {reaperMotion,validateReaperMotion,replaceReaperMotion} from './reaper-mo
 import {safariHunterMotion,validateSafariHunterMotion,replaceSafariHunterMotion} from './safari-hunter-motion.mjs';
 import {alanMotion,validateAlanMotion,replaceAlanMotion} from './alan-motion.mjs';
 import {oathlessCaptainMotion,validateOathlessCaptainMotion,replaceOathlessCaptainMotion} from './oathless-captain-motion.mjs';
-import {REED_SHARKS} from './reed-shark-data.mjs';
+import {REED_SHARKS,FIELD_SHARK_SIZE_MULTIPLIER} from './reed-shark-data.mjs';
 import {reedSharkMotions,validateReedSharkMotion,replaceReedSharkMotion} from './reed-shark-motion.mjs';
 import {dreadmaneLionMotion,validateDreadmaneLionMotion,replaceDreadmaneLionMotion} from './dreadmane-lion-motion.mjs';
 import {slimeMotion,validateSlimeMotion,replaceSlimeMotion} from './slime-motion.mjs';
@@ -350,7 +350,7 @@ for(const [kind,info] of Object.entries(REED_SHARKS)){
  Object.assign(creatures[kind].rig,{tailLength:0});
 }
 creatures.reed_shark_field={...creatureDefaults('forest_fox'),name:'Reed Shark',aiKind:'reed_shark_field',faction:'enemy'};
-Object.assign(creatures.reed_shark_field.stats,{hp:58,speed:83,damage:11,detection:125,attackRange:42,windup:.43,recovery:.65});
+Object.assign(creatures.reed_shark_field.stats,{hp:58,speed:83,damage:11,detection:125,attackRange:42*FIELD_SHARK_SIZE_MULTIPLIER,windup:.43,recovery:.65});
 creatures.slime={...creatureDefaults('slime'),name:'Location slime',aiKind:'slime'};
 Object.assign(creatures.slime.stats,{hp:46,speed:43,damage:8,attackRange:54,detection:420,windup:.72,recovery:1.05});
 Object.assign(creatures.slime.behaviors,{jump:false,melee:true,dash:false,hunt:true});

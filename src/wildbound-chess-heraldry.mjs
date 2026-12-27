@@ -1,3 +1,4 @@
+import {chessShieldView} from './wildbound-chess-shield-view.mjs';
 // One cell is one pixel in the soldier pose cache. Draw contiguous runs at
 // integer joints so the facets stay crisp as the character walks and turns.
 const steel = {
@@ -405,12 +406,15 @@ export function drawChessFaceplate(stamp,face,side,profile,undead){
   stamp(rows,x,face.y-3,1,profile&&side<0);
 }
 
-export function drawChessShield(stamp,hand,role,team,back){
+export function drawChessShield(stamp,hand,role,team,direction){
   const heavy=role==='r';
-  const rows=heavy?(team.monster?orcShield:team.undead?cryptShield:towerShield):
+  const front=heavy?(team.monster?orcShield:team.undead?cryptShield:towerShield):
     team.undead?skullShield:shield;
-  const x=hand.x-(rows[0].length>>1)+(heavy?(back?3:-3):0);
-  stamp(rows,x,hand.y-(rows.length>>1),1);
+  const {rows,face}=chessShieldView(front,direction,team.undead||team.monster?['m','v']:['G','g']);
+  // Heavy shields still sit outside the same gauntlet; turn that offset with
+  // the actual rig rather than popping between two offsets on camera turns.
+  const shift=heavy?Math.round(-3*Math.cos(direction*Math.PI/4)):0;
+  stamp(rows,hand.x-(rows[0].length>>1)+shift,hand.y-(rows.length>>1),1);
 }
 
 export function drawChessPauldron(stamp,joint,heavy,monster){

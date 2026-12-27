@@ -4,7 +4,7 @@ import {drawArcadeTitleArt} from './felix-arcade-title-art.mjs';
 // Bandai Namco character descriptions (no imported layout, imagery or audio).
 import {drawArcadeSprite,loadArcadeSpriteAtlas} from './felix-arcade-sprite-art.mjs';
 import {createGhostOpeningMaze} from './felix-arcade-ghost-opening-map.mjs';
-import {drawGhostGardenTerrain,ghostHedgeCaps,ghostHedgeRustle,drawGhostHedgeCap} from './felix-arcade-ghost-garden-art.mjs';
+import {drawGhostGardenTerrain,ghostHedgeCaps,ghostHedgeRustle,drawGhostHedgeCap,drawGhostHedgeCapLight,GHOST_HEDGE_CAP_MARGIN} from './felix-arcade-ghost-garden-art.mjs';
 import {drawMazeGoldAxe,mazeAxePose,drawMazeSwingAxe} from './felix-arcade-ghost-axe-art.mjs';
 export const GHOST_MAZE_WIDTH=384,GHOST_MAZE_HEIGHT=216,MAZE_COLS=27,MAZE_ROWS=21;
 const W=MAZE_COLS,H=MAZE_ROWS,T=10,OX=57,OY=3,N=W*H,HOME=10*W+13,GATE=8*W+13,EXIT=7*W+13,START=15*W+13,TUNNEL_Y=9;
@@ -266,9 +266,12 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
   const caps=ghostHedgeCaps(maze,{W,H,T,OX,OY});
   if(hedgeRasterId!==maze.id){hedgeRasterId=maze.id;hedgeRaster=null;try{const stage=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(384,216):canvas?.ownerDocument?.createElement('canvas');if(stage){stage.width=384;stage.height=216;const pen=stage.getContext('2d');if(pen){for(const cap of caps)drawGhostHedgeCap(pen,cap);hedgeRaster=stage;}}}catch{}}
   const here=position(p),active=[];if(p.next>=0)for(const cap of caps){const shift=ghostHedgeRustle(cap,here,totalTime,true);if(shift)active.push({cap,shift});}
-  if(!hedgeRaster){for(const cap of caps)drawGhostHedgeCap(c,cap,ghostHedgeRustle(cap,here,totalTime,p.next>=0));return;}
-  if(active.length){c.save();c.beginPath();c.rect(OX,OY,W*T,H*T);for(const {cap} of active)c.rect(cap.xx,cap.yy-4,T,6);c.clip('evenodd');c.drawImage(hedgeRaster,0,0);c.restore();for(const {cap,shift} of active)drawGhostHedgeCap(c,cap,shift);}
+  if(!hedgeRaster){for(const cap of caps)drawGhostHedgeCap(c,cap,ghostHedgeRustle(cap,here,totalTime,p.next>=0));}
+  else if(active.length){c.save();c.beginPath();c.rect(OX,OY,W*T,H*T);for(const {cap} of active)c.rect(cap.xx,cap.yy-GHOST_HEDGE_CAP_MARGIN.top,T,GHOST_HEDGE_CAP_MARGIN.top+GHOST_HEDGE_CAP_MARGIN.bottom);c.clip('evenodd');c.drawImage(hedgeRaster,0,0);c.restore();for(const {cap,shift} of active)drawGhostHedgeCap(c,cap,shift);}
   else c.drawImage(hedgeRaster,0,0);
+  const lights=ghosts.filter(g=>!['return','pen'].includes(g.mode)).map(g=>({...screenPos(g),color:g.mode==='frightened'?'#9abff1':GHOST_PROFILES[g.index].color,strength:.15}));
+  if(!fright&&transition!=='death'){const at=screenPos(p);lights.push({...lanternAnchor(p.dir,at.x,at.y+1),color:'#f3ca78',strength:.13*(.88+.12*Math.sin(totalTime*3.6))});}
+  for(const cap of caps)for(const light of lights){const d=Math.hypot(cap.xx+T/2-light.x,cap.yy-light.y);if(d<13)drawGhostHedgeCapLight(c,cap,light.x,light.y,light.color,light.strength*(1-d/14));}
  }
  function draw(){
   if(disposed||!c)return false;c.imageSmoothingEnabled=false;if(mode==='title'){drawArcadeTitleArt(c,'ghost-maze');return true;}board();

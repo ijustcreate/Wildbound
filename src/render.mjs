@@ -1592,7 +1592,7 @@ export class Renderer {
             if(!this.visible(a,w,h,140))continue;
             if(a.kind==='elephant')drawElephantGround(enemies,a,game.time,creatureRenderSize(a.kind),actorContact(game,a,creatureRenderSize(a.kind)));
             else ellipse(enemies,a.x,a.y+2,16,5,'#17362d88');
-            const scale=['elephant','zebra'].includes(a.kind)?creatureRenderSize(a.kind):['crocodile','lion','tiger','white_lion','rhino','dragon','carnivorous_flower'].includes(a.kind)?61:['bat','wasp','bee','tsetse'].includes(a.kind)?34:47;
+            const scale=['elephant','zebra','reed_shark_field'].includes(a.kind)?creatureRenderSize(a.kind):['crocodile','lion','tiger','white_lion','rhino','dragon','carnivorous_flower'].includes(a.kind)?61:['bat','wasp','bee','tsetse'].includes(a.kind)?34:47;
             this.animator.draw(enemies,a,game.time,scale);
           }
         }else capture.draw(view,0,{sealCapture:true});

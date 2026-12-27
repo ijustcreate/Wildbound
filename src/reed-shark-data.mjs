@@ -1,3 +1,5 @@
+// Only the active terrestrial wheat-school replacement is larger.
+export const FIELD_SHARK_SIZE_MULTIPLIER=1.15;
 export const REED_SHARKS = Object.freeze({
  reed_shark_mako: { name:'Mako Reed Shark', hp:58, speed:73, damage:10, size:32, radius:10, style:'mako' },
  reed_shark_leopard: { name:'Leopard Reed Shark', hp:48, speed:59, damage:9, size:30, radius:10, style:'leopard' },

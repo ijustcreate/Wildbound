@@ -1,3 +1,4 @@
+import {chessShieldView,chessShieldWoodPalette} from './wildbound-chess-shield-view.mjs';
 import {ellipse,limb} from './player-motion.mjs';
 
 // Dusk Coven. All equipment follows the chess rig, including its death pose.
@@ -113,7 +114,7 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
   const back=direction>=3&&direction<=5,side=direction===0||direction===4?0:direction>4?1:-1;
   const wave=Math.sin((unit.phase??unit.idle??0)*Math.PI*2),hit=unit.strike||0;
   const ink='#20152d',cloth='#641d35',mint='#ff615d',ivory='#fff1ca',gold='#e9ab4e';
-  const colors={'#':ink,x:cloth,g:gold,H:ivory,h:'#ffffff',w:'#ffd6b4',m:'#b6adc4',v:'#645477',d:dark,t:dye,L:mint};
+  const colors={...chessShieldWoodPalette,'#':ink,x:cloth,g:gold,H:ivory,h:'#ffffff',w:'#ffd6b4',m:'#b6adc4',v:'#645477',d:dark,t:dye,L:mint};
   const at=(a,x,y)=>({x:a.x+x,y:a.y+y});
   const dot=(a,w,h,color)=>ellipse(c,a.x,a.y,w,h,color);
   const bar=(a,b,w,color)=>{limb(c,a,b,w+2,ink);limb(c,a,b,w,color);};
@@ -174,7 +175,9 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
       dot(at(tip,0,-6-wave),1,1,ivory);
     }else if(guard&&id==='L'){
       const face=at(hand,sign*3,-2);
-      stamp(guardShield,at(face,0,-8));
+      const {rows}=chessShieldView(guardShield,direction,['H','g']);
+      // Coven stamp uses a fixed native -8 pivot; compensate for the turned width.
+      stamp(rows,at(face,8-(rows[0].length>>1),-(rows.length>>1)));
     }else if(guard){
       const end=at(hand,sign*(5+hit*5),-4);
       bar(hand,end,5,ink);

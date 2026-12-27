@@ -883,3 +883,28 @@ dialog#felix-arcade-cabinet {
 #felix-arcade-cabinet[data-game="sky-squadron"]{--cab-lit:#f4db9f;--cab-trim:#70b3b3;--cab-case:#34576a;--cab-shade:#182d3b}
 #felix-arcade-cabinet[data-game="sky-squadron"] .cab-marquee{background:linear-gradient(110deg,#254c5b,#527d7c 53%,#263d57)}
 #felix-arcade-cabinet[data-game="sky-squadron"] .cab-marquee-name{color:#ffedb0;text-shadow:2px 2px #567e7c,3px 4px #18282d}
+
+
+/* Forward stick movement is a foreground object, not painted underneath
+   the arrow print. 8 extra native rows extend above the original panel.
+   Enlarged clipping area permits the knob to cross the top plate line;
+   actual pointer geometry, socket coordinates and button art are unchanged. */
+#felix-arcade-cabinet .cab-joystick,
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick,
+#felix-arcade-cabinet .cab-party-deck .cab-party-stick{
+ position:relative;overflow:visible;clip-path:inset(-22% 0 0);
+ background-image:none;--stick-atlas:url('../assets/felix-arcade/control-stick-red.png');
+}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick,
+#felix-arcade-cabinet .cab-party-deck .cab-party-stick{
+ --stick-atlas:url('../assets/felix-arcade/control-stick-blue.png');
+}
+#felix-arcade-cabinet .cab-joystick::after,
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick::after,
+#felix-arcade-cabinet .cab-party-deck .cab-party-stick::after{
+ content:"";position:absolute;left:0;top:-21.05263158%;width:100%;height:121.05263158%;
+ z-index:3;pointer-events:none;transform:none;clip-path:none;box-shadow:none;
+ background:var(--stick-atlas) calc(var(--stick-px)*25%) calc(var(--stick-py)*25%)/500% 500% no-repeat;
+ image-rendering:pixelated;
+}
+#felix-arcade-cabinet[data-game="wilds-duel"] .cab-duel-stick:active::after{transform:none}

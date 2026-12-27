@@ -141,7 +141,7 @@ test('arrivals brake to a stable stationary slot with no formation sway',()=>{
  let before=null,first=null,settled=null,maxJump=0,landing=[];
  for(let i=0;i<520;i++){g.update(1/60,{});const e=g.inspect().enemies[0];if(before&&e.x>=0&&e.x<=384&&before.x>=0&&before.x<=384&&e.y>=21&&before.y>=21){const speed=Math.hypot(e.x-before.x,e.y-before.y);maxJump=Math.max(maxJump,speed);if(e.phase==='entry')landing.push(speed);}
   if(e.phase==='formation'){if(!first){first={x:e.x,y:e.y};settled=i;}assert.equal(e.x,first.x);assert.equal(e.y,first.y);}before=e;}
- assert(settled>120&&settled<220);assert(maxJump<9);assert(landing.at(-1)<landing[Math.floor(landing.length/2)]);
+ assert(settled>80&&settled<220);assert(maxJump<=2.20,'ordinary flight must not exceed 132px/s');assert(landing.at(-1)<landing[Math.floor(landing.length/2)]);
 });
 test('normal and boss ships emit bounded persistent explosion glyphs, survive save and fade',()=>{
  for(const id of ['moth','crown']){const g=createStarRunnerGame();g.start();const d=g.exportSave();const e=d.enemies.find(e=>e.id==='moth');Object.assign(e,{id,phase:'formation',row:id==='crown'?-1:1,col:id==='crown'?4:3,hp:1,maxHp:1,x:id==='crown'?192:179,y:id==='crown'?42:83,age:0,cast:999});d.enemies=[e];d.phase='fleet';d.p.inv=999;d.diveClock=d.shotClock=999;d.bolts=[{x:e.x,y:e.y+3,vx:0,vy:-252}];assert(g.importSave(d));update(g,1);const saved=g.exportSave(),boom=saved.fx.find(f=>f.explosion);assert(boom);assert.equal(boom.boss,id==='crown');assert.equal(g.getState().remaining,0);assert(saved.fx.length<=96);const next=createStarRunnerGame();assert(next.importSave(saved));update(next,50);assert(!next.exportSave().fx.some(f=>f.explosion));}

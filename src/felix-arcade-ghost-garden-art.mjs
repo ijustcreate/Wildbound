@@ -38,8 +38,8 @@ export function drawGhostGardenTerrain(c,maze,{W,H,T,OX,OY,tunnelY}){
  // and transport effects remain the engine's independent portal animation.
  for(const x of [0,W-1]){
   const xx=OX+x*T,yy=OY+tunnelY*T,mouth=x===0?xx:xx+T-2;
-  r(x===0?OX-3:OX+W*T,yy,3,T,'#435c4d');r(mouth,yy,2,T,'#507e74');
-  r(mouth,yy,2,2,'#a7d9c8');r(mouth,yy+T-2,2,2,'#a7d9c8');
+  r(x===0?OX-3:OX+W*T,yy,3,T,'#435c4d');r(mouth,yy,2,T,'#80649b');
+  r(mouth,yy,2,2,'#c5a4e9');r(mouth,yy+T-2,2,2,'#c5a4e9');
  }
 }
 // Additional three-pixel canopy lip, painted after actors. Each cap is
@@ -47,7 +47,7 @@ export function drawGhostGardenTerrain(c,maze,{W,H,T,OX,OY,tunnelY}){
 const hedgeCaps=new WeakMap();
 export function ghostHedgeCaps(maze,{W,H,T,OX,OY}){
  if(hedgeCaps.has(maze))return hedgeCaps.get(maze);
- const caps=[];for(let y=1;y<H;y++)for(let x=0;x<W;x++)if(maze.cells[y*W+x]==='#'&&maze.cells[(y-1)*W+x]==='.')caps.push({x,y,xx:OX+x*T,yy:OY+y*T,T,seed:(x*17+y*29+maze.id)%11});
+ const caps=[];for(let y=1;y<H;y++)for(let x=0;x<W;x++)if(maze.cells[y*W+x]==='#'&&maze.cells[(y-1)*W+x]==='.')caps.push({x,y,xx:OX+x*T,yy:OY+y*T,T,seed:(x*17+y*29+maze.id)%11,leftConnected:x>0&&maze.cells[y*W+x-1]==='#',rightConnected:x<W-1&&maze.cells[y*W+x+1]==='#'});
  hedgeCaps.set(maze,caps);return caps;
 }
 export function ghostHedgeRustle(cap,p,time,moving){
@@ -55,11 +55,24 @@ export function ghostHedgeRustle(cap,p,time,moving){
  const near=Math.max(0,1-Math.hypot(p.x-cap.x,p.y-(cap.y-1))/1.25);
  return Math.round(Math.sin(time*18+cap.seed*.7)*near);
 }
+export const GHOST_HEDGE_CAP_MARGIN=Object.freeze({top:4,bottom:5});
 export function drawGhostHedgeCap(c,cap,rustle=0){
- const {xx,yy,T,seed}=cap,r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)};
- // Static dark rooted base, then restrained leaf clusters shifting by
- // at most one pixel when an explorer brushes right against the canopy.
- r(xx,yy-1,T,2,'#294735');r(xx+1,yy-2,T-2,2,'#436d43');r(xx+2,yy-3,T-4,1,'#527f48');
- const shift=Math.max(-1,Math.min(1,rustle));r(xx+2,yy-3+shift,3,1,'#749553');r(xx+5,yy-2-shift,3,1,'#63864d');
- if(seed%2)r(xx+3,yy-2+shift,2,1,'#91a76a');
+ const {xx,yy,T,seed,leftConnected,rightConnected}=cap,r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)},shift=Math.max(-1,Math.min(1,rustle));
+ // The extended crown replaces the old low hedge's top highlight instead of
+ // stacking a second dark strip on it. Its lower rows fuse into the same body.
+ // Internal wall-column boundaries share one continuous silhouette.
+ const l=leftConnected?0:1,z=rightConnected?T:T-1;
+ r(xx,yy,T,4,'#426f46');r(xx+l,yy-2,z-l,3,'#426f46');
+ r(xx+l+(leftConnected?0:1),yy-3,z-l-(leftConnected?0:1)-(rightConnected?0:1),2,'#527f48');
+ if(!leftConnected){r(xx,yy,1,4,'#263f31');r(xx+1,yy-1,1,3,'#64854c');}
+ if(!rightConnected){r(xx+T-1,yy,1,4,'#274332');r(xx+T-2,yy-1,1,3,'#35573b');}
+ // Overlapping irregular leaf clusters break the straight raised rim. Rustle
+ // moves only small leaf pixels by one row; the base always stays connected.
+ const a=2+seed%2,b=T-4-seed%2;
+ r(xx+a,yy-3+shift,3,2,'#63864d');r(xx+b,yy-2-shift,3,2,'#527f48');
+ r(xx+a+1,yy-3+shift,2,1,'#749553');if(seed%3!==0)r(xx+b+1,yy-2-shift,1,1,'#91a76a');
+ r(xx+2,yy+1,3,2,'#527f4b');if(seed%2)r(xx+6,yy+2,2,1,'#345f3b');
 }
+// A light patch on already-solid foreground leaves, never a second geometry
+// layer and never a ghost-driven rustle. Adjacent sources remain bounded.
+export function drawGhostHedgeCapLight(c,cap,lightX,lightY,color,strength){const {xx,yy,T}=cap,x=Math.max(xx+2,Math.min(xx+T-4,Math.round(lightX)-1)),y=Math.max(yy-1,Math.min(yy+2,Math.round(lightY)));const alpha=c.globalAlpha;c.globalAlpha=alpha*strength;c.fillStyle=color;c.fillRect(x,y,3,2);c.globalAlpha=alpha;}

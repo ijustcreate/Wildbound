@@ -275,13 +275,31 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
   if(command(e))return {x:W/2+(e.id==='crown'?0:(e.col<cfg.cols/2?-44:44))+offsetX,y:42+offsetY};
   return slotWorldPosition({gridX:e.col-(cfg.cols-1)/2,gridY:e.row},{centreX:clampFormationCentre(W/2,W,{columns:cfg.cols,spacingX,margin:12,motionSlack:39}),topY:66,spacingX,spacingY:17,offsetX,offsetY});
  }
- // A weighted polyline avoids Catmull-Rom overshoot/unequal segment velocities.
- // Brake over the final quarter; preserve the exact stationary destination.
- function entryFlight(points,t){
-  const spans=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
-  const total=spans.reduce((a,b)=>a+b,0);let q=clamp(t,0,1),remaining=total*(q<.75?q/.875:(.75+(q-.75)-2*(q-.75)**2)/.875);
-  for(let i=0;i<spans.length;i++){if(remaining<=spans[i]||i===spans.length-1){let u=clamp(remaining/(spans[i]||1),0,1);return{x:lerp(points[i][0],points[i+1][0],u),y:lerp(points[i][1],points[i+1][1],u)};}remaining-=spans[i];}
-  return{x:points.at(-1)[0],y:points.at(-1)[1]};
+ // The previous entry compressed a 250–480px route to 1.3 seconds, so
+ // arriving ships travelled 235–473px/s while their ordinary combat dives
+ // moved around 104–130px/s. Keep the same cruise band, shorten the approach
+ // from above the actual target column, and sample a smooth cubic by distance.
+ // Final tangent is down, matching the settled sprite; its last 0.24s brakes.
+ const entryRoutes=new WeakMap(),ENTRY_BRAKE=.24,ENTRY_REV=2;
+ function entryCruise(e){const base={moth:108,hornet:120,crystal:104,sentinel:114,captor:108,crown:108}[e.id]||108;return base+(waveOf(stage)>=5?10:0);}
+ function entryOrigin(e){const v=slot(e),side=e.edge<0?-1:1,spread=command(e)?42:e.id==='hornet'?72:e.id==='crystal'?44:58;return{x:clamp(v.x+side*spread,8,W-8),y:-28};}
+ function entryRoute(e){let r=entryRoutes.get(e);if(r)return r;const v=slot(e),x=e.entryX,y=e.entryY,dy=v.y-y,dx=v.x-x;
+   // Downward approach finishes straight into the slot, with a gentle bank.
+   // Legacy ships already below the slot instead follow a short connecting
+   // curve from their exact saved position before finishing the turn.
+   const h=Math.max(12,Math.min(48,Math.abs(dy)*.42+Math.abs(dx)*.20));
+   const c1x=x+dx*.15,c1y=y+(dy>=0?h:-h),c2x=v.x,c2y=v.y-(dy>=0?h:Math.min(12,h));
+   let last={x,y},length=0,points=[{x,y,d:0}];for(let i=1;i<=48;i++){const t=i/48,q={x:curve(x,c1x,c2x,v.x,t),y:curve(y,c1y,c2y,v.y,t)};length+=Math.hypot(q.x-last.x,q.y-last.y);points.push({...q,d:length});last=q;}
+   const speed=entryCruise(e),brake=Math.min(ENTRY_BRAKE,length/Math.max(1,speed)),duration=Math.max(.04,length/speed+brake/2);r={points,length,speed,brake,duration};entryRoutes.set(e,r);return r;
+ }
+ function prepareEntry(e,origin=entryOrigin(e)){e.entryV=ENTRY_REV;e.entryX=origin.x;e.entryY=origin.y;e.x=origin.x;e.y=origin.y;entryRoutes.delete(e);e.entryTime=entryRoute(e).duration;}
+ function entryFlight(e,elapsed){const r=entryRoute(e);let t=clamp(elapsed,0,r.duration),brakeAt=r.duration-r.brake;let d=t<=brakeAt?t*r.speed:brakeAt*r.speed+(t-brakeAt)*r.speed-(t-brakeAt)**2*r.speed/(2*Math.max(1e-6,r.brake));d=clamp(d,0,r.length);const points=r.points;let i=1;while(i<points.length-1&&points[i].d<d)i++;const a=points[i-1],b=points[i],u=clamp((d-a.d)/Math.max(1e-6,b.d-a.d),0,1);return{x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u)};}
+ function scheduleFlights(groups,start=.72){let next=start;for(const group of groups){let end=next;group.forEach((e,i)=>{prepareEntry(e);e.delay=next+i*.105;end=Math.max(end,e.delay+e.entryTime);});next=end+.18;}return next;}
+ function migrateLegacyEntries(){const pending=enemies.filter(e=>['entry','boss-entry'].includes(e.phase)&&e.entryV!==ENTRY_REV);if(!pending.length)return;
+   // All old in-flight arrivals keep their exact position. Waiting ships
+   // are re-scheduled in their original small groups, not launched together.
+   const active=pending.filter(e=>e.age>=e.delay),queued=pending.filter(e=>e.age<e.delay).sort((a,b)=>a.delay-b.delay);let next=.15;for(const e of active){prepareEntry(e,{x:e.x,y:e.y});e.age=0;e.delay=0;next=Math.max(next,e.entryTime+.18);}
+   const groups=[];let group=[];for(const e of queued){if(group.length&&e.delay-group.at(-1).delay>.13){groups.push(group);group=[];}group.push(e);}if(group.length)groups.push(group);for(const e of queued)e.age=0;scheduleFlights(groups,next);
  }
  function beginStage(n){
   stage=n;stageAge=0;phase='entry';phaseTimer=1.15;diveClock=2.5;shotClock=2.8;bonusEscaped=stageKills=stageShots=stageHits=stageClearBonus=chain=0;chainTimer=0;hostiles=[];bolts=[];enemies=[];const cfg=STAGES[n-1];
@@ -293,17 +311,12 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
   if(!cfg.bonus){if(waveOf(n)===6)add('crown',-1,Math.floor(cfg.cols/2),index++);else {add('captor',-1,1,index++);add('captor',-1,cfg.cols-2,index++);}}
   for(let r=0;r<cfg.rows;r++)for(let c=0;c<cfg.cols;c++){const col=c%2===0?Math.floor(c/2):cfg.cols-1-Math.floor(c/2);add(formationType(n,r,col),r,col,index++,cfg.bonus);}
   if(!cfg.bonus){
-   // Command wing first, then grouped native silhouettes. Each flight settles
-   // before the next departs; shorter paths keep even a 42-ship stage compact.
+   // Command wing first, then grouped native silhouettes. Every flight
+   // lands completely before the next departs; use actual travelled distance.
    const normal=enemies.filter(e=>!command(e)).sort((a,b)=>a.id.localeCompare(b.id)||a.uid-b.uid);
    const groups=[enemies.filter(command)];
    for(let i=0;i<normal.length;i+=entryFlightGroups)groups.push(normal.slice(i,i+entryFlightGroups));
-   let next=.72;
-   for(let g=0;g<groups.length;g++){
-    let end=next;
-    groups[g].forEach((e,i)=>{e.delay=next+i*.072;e.entryTime=(g===0?1.52:1.30)+(e.id==='hornet'?.10:0);end=Math.max(end,e.delay+e.entryTime);});
-    next=end+.105;
-   }
+   scheduleFlights(groups);
   }
   if(p){p.inv=Math.max(p.inv,1);p.reload=0;p.capture=null;p.rescue=null;p.bonusGroupKills=Array(5).fill(0);p.bonusTarget=cfg.bonus?cfg.rows*cfg.cols:0;}
  }
@@ -362,13 +375,10 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
  function moveEnemy(e,dt){
   if(e.dead)return;e.hit=Math.max(0,e.hit-dt);e.age+=dt;const v=slot(e),side=e.edge<0?1:-1;
   if(e.phase==='entry'||e.phase==='boss-entry'){
-   if(e.age<e.delay){e.x=e.edge??W/2;e.y=-28;return;}
-   const q=clamp((e.age-e.delay)/(e.entryTime||1.7),0,1),sx=e.edge??(e.col<4?-26:W+26),f=sx<0?1:-1;
-   const pts=command(e)?[[sx,-26],[W*.5-f*78,48],[W*.5+f*22,84],[v.x,v.y]]:
-    e.id==='moth'?[[sx,44],[W*.5-f*86,85],[W*.5+f*30,151],[v.x-f*34,v.y+29],[v.x,v.y]]:
-    e.id==='hornet'?[[sx,-26],[W*.5+f*65,51],[W*.5+f*95,113],[v.x+f*18,v.y+31],[v.x,v.y]]:
-    [[W*.5-f*50,-28],[W*.5-f*96,81],[W*.5+f*54,126],[v.x,v.y+24],[v.x,v.y]];
-   Object.assign(e,entryFlight(pts,q));if(q>=1){e.x=v.x;e.y=v.y;e.heading=0;e.phase='formation';e.age=0;e.cast=2.5+Math.abs(e.col)*.45;}
+   if(e.entryV!==ENTRY_REV)prepareEntry(e);
+   if(e.age<e.delay){e.x=e.entryX;e.y=e.entryY;return;}
+   const elapsed=e.age-e.delay;
+   Object.assign(e,entryFlight(e,elapsed));if(elapsed>=e.entryTime){e.x=v.x;e.y=v.y;e.heading=0;e.phase='formation';e.age=0;e.cast=2.5+Math.abs(e.col)*.45;}
   }else if(e.phase==='formation'||e.phase==='boss'){
    e.phase='formation';e.x=v.x;e.y=v.y;
    if(command(e)&&phase==='fleet'){
@@ -721,7 +731,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    const within=(a,cap,check)=>Array.isArray(a)&&a.length<=cap&&a.every(check);
    const validEnemy=e=>{
      if(!finite(e,['uid','row','col','hp','maxHp','x','y','age','delay','hit'])||!Object.hasOwn(TYPES,e.id)||e.maxHp<1||e.hp>e.maxHp)return false;
-     if(e.phase==='entry')return finite(e,['entryTime','edge'])&&e.entryTime>0;
+     if(e.phase==='entry')return finite(e,['entryTime','edge'])&&e.entryTime>0&&(e.entryV===undefined||e.entryV===ENTRY_REV&&finite(e,['entryX','entryY'])&&Math.abs(e.entryX)<1000&&Math.abs(e.entryY)<1000);
      if(e.phase==='beam-approach')return command(e)&&finite(e,['sx','sy','aim']);
      if(e.phase==='beam'||e.phase==='capture-lift')return command(e)&&finite(e,['cast','beamDwell']);
      if(e.phase==='return'||e.phase==='bonus')return finite(e,['edge']);
@@ -747,10 +757,10 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    p.dual=!!p.dual;p.capture??=null;p.rescue??=null;
    if(p.capture&&p.capture.spent===undefined){const e=enemies.find(q=>q.uid===p.capture.boss);Object.assign(p.capture,{spent:false,originX:e.x,originY:e.y});}
    if(p.rescue)p.rescue.fromX??=p.x;
-   p.bonusGroupKills??=Array(5).fill(0);p.bonusTarget??=STAGES[stage-1].bonus?stageKills+bonusEscaped+enemies.filter(e=>!e.dead).length:0;for(const e of enemies){if(command(e))e.cast??=3.2;if(e.phase==='boss-entry'){e.edge??=e.col<4?-26:W+26;e.entryTime??=1.7;e.row=-1;}if(e.id==='crown')e.row=-1;}random=rng(runSeed);random.restore(d.prng);stars=starBackdrop(runSeed);p.lastAction=p.lastSecondary=false;stateKey='';notify(true);return true;
+   p.bonusGroupKills??=Array(5).fill(0);p.bonusTarget??=STAGES[stage-1].bonus?stageKills+bonusEscaped+enemies.filter(e=>!e.dead).length:0;for(const e of enemies){if(command(e))e.cast??=3.2;if(e.phase==='boss-entry'){e.edge??=e.col<4?-26:W+26;e.entryTime??=1.7;e.row=-1;}if(e.id==='crown')e.row=-1;}migrateLegacyEntries();random=rng(runSeed);random.restore(d.prng);stars=starBackdrop(runSeed);p.lastAction=p.lastSecondary=false;stateKey='';notify(true);return true;
  }
  function dispose(){if(disposed)return false;disposed=true;enemies=[];bolts=[];hostiles=[];fx=[];spaceCache.clear();spaceMaps.clear();ctx=null;return true;}
- function inspect(){return {state:getState(),player:p?{...p}:null,enemies:enemies.map(e=>({uid:e.uid,id:e.id,x:e.x,y:e.y,hp:e.hp,phase:e.phase,age:e.age,warning:e.warning,captured:!!e.captured,row:e.row,col:e.col,delay:e.delay})),bolts:bolts.map(b=>({...b})),hostiles:hostiles.map(b=>({...b})),counts:{enemies:enemies.length,bolts:bolts.length,hostiles:hostiles.length,effects:fx.length},bonusEscaped,stageClearBonus,disposed}}
+ function inspect(){return {state:getState(),player:p?{...p}:null,enemies:enemies.map(e=>({uid:e.uid,id:e.id,x:e.x,y:e.y,hp:e.hp,phase:e.phase,age:e.age,warning:e.warning,captured:!!e.captured,row:e.row,col:e.col,delay:e.delay,entryTime:e.entryTime,heading:e.heading||0,entryV:e.entryV})),bolts:bolts.map(b=>({...b})),hostiles:hostiles.map(b=>({...b})),counts:{enemies:enemies.length,bolts:bolts.length,hostiles:hostiles.length,effects:fx.length},bonusEscaped,stageClearBonus,disposed}}
  notify(true);
  return Object.freeze({getState,inspect,start,restart,setPaused,dispose,draw,update,exportSave,importSave});
 }

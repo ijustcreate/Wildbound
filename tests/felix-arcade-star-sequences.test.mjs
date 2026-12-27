@@ -55,7 +55,7 @@ test('all nonbonus stages schedule small settled flights; bonus formations remai
   if(stage>1){const d=g.exportSave();d.stage=stage-1;d.phase='clear';d.phaseTimer=.001;d.enemies=[];d.p.inv=999;assert(g.importSave(d));tick(g);}
   const d=g.exportSave();assert.equal(d.stage,stage);if(g.getState().bonus){assert.equal(d.enemies.length,40);continue;}
   const sorted=d.enemies.slice().sort((a,b)=>a.delay-b.delay);let groups=[],group=[];
-  for(const e of sorted){if(group.length&&e.delay-group.at(-1).delay>.1){groups.push(group);group=[];}group.push(e);}if(group.length)groups.push(group);
+  for(const e of sorted){if(group.length&&e.delay-group.at(-1).delay>.13){groups.push(group);group=[];}group.push(e);}if(group.length)groups.push(group);
   assert(groups.length>1);assert(groups[0].every(e=>e.id==='captor'||e.id==='crown'));for(const a of groups)assert(a.length<=7);
   for(let j=1;j<groups.length;j++){const prior=Math.max(...groups[j-1].map(e=>e.delay+e.entryTime));assert(groups[j][0].delay>prior,'next launch waits for actual previous landing');}
   maxEnd=Math.max(maxEnd,...sorted.map(e=>e.delay+e.entryTime));

@@ -479,7 +479,7 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
   // collision/target anchor remains the navigable centerline.
   const duration=BURROW_RULES.entranceSeconds,drop=a.entering>0?Math.min(12,Math.max(0,a.entering/duration)*12):0;
   let x=a.x,y=a.y+FY-drop,face=DIRS[a.dir].face;if(s.down&&a.uid===s.down.attacker){const d=DIRS[a.dir],lunge=Math.sin(Math.PI*clamp(s.down.age/.26,0,1))*3;x+=d.x*lunge;y+=d.y*lunge;}if(id==='bat')y+=Math.sin(s.time*8+a.uid)*2.4-2;else if(id==='imp')y+=Math.sin(s.time*3+a.uid)*1.5-1;
-  if(id==='spider'&&a.wall!=null){drawBurrowSpider(ctx,a,x,y,scale,s.time);ctx.restore();return;}
+  if(id==='spider'&&a.wall!=null){drawBurrowSpider(ctx,a,x,y,scale,s.time,{grid,cellSize:T,yOffset:FY,frozen:a.uid===s.latched});ctx.restore();return;}
   const feet=y+(id==='spider'?4:7);
   if(!drawArcadeSprite(ctx,atlas,{id,x,y:feet,direction:face,action:actionName,frame,scale}))fallbackActor(ctx,id,x,y,a.dir,frame,scale);
   ctx.restore();

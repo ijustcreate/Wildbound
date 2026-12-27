@@ -1,3 +1,4 @@
+import {chessShieldWoodPalette} from './wildbound-chess-shield-view.mjs';
 import {carving,crumbleCarving} from './wildbound-chess-carvings.mjs';
 import {drawChessCrest,drawChessFaceplate,drawChessPauldron,drawChessShield} from './wildbound-chess-heraldry.mjs';
 import {drawCoven} from './wildbound-chess-coven.mjs';
@@ -304,7 +305,7 @@ function paintRig(c,unit,team) {
   const [d,t,L]=teamColors[team.color];
   const ink='#1c182b', gold=dead?'#d89a55':'#ffca55', bone='#fff2cc';
   const metal=dead?'#9586b0':'#bcd4e1', shade=dead?'#463456':'#475778';
-  const colors={'#':ink,h:'#fffcf0',m:metal,v:shade,S:dead?'#31223f':'#2d3754',g:gold,G:'#ffe6a0',
+  const colors={...chessShieldWoodPalette,'#':ink,h:'#fffcf0',m:metal,v:shade,S:dead?'#31223f':'#2d3754',g:gold,G:'#ffe6a0',
     u:'#88432e',o:'#dabb92',d,t,L,T:teamMidtones[team.color],A:'#a53437'};
   const [hide,skin,light]=monsterSkin[role];
   if(monster)Object.assign(colors,{a:'#ed5944',s:skin,z:hide,f:light});
@@ -368,7 +369,7 @@ function paintRig(c,unit,team) {
     plate(shoulder,elbow,heavy?7:dead?2:4,dead?bone:d);
     plate(elbow,hand,heavy?6:dead?2:3,monster?skin:dead?metal:shade);
     drawChessPauldron(stamp,shoulder,heavy,monster);
-    if(id==='L' && 'prn'.includes(role))drawChessShield(stamp,hand,role,team,back);
+    if(id==='L' && 'prn'.includes(role))drawChessShield(stamp,hand,role,team,direction);
     else disc(hand,2,2,dead?bone:metal);
   };
   const swing=unit.clip==='attack';
