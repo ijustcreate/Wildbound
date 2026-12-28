@@ -66,17 +66,17 @@ function sky(c,time){
  // Tiny individually varied silhouettes, silhouetted into the distant ridge instead of scattered triangles.
  for(let i=0;i<42;i++){const x=(i*19+Math.round(drift*1.3))%410-13,y=111+Math.sin(i*.63)*3,h=2+(i*7%5);rect(c,x-1,y-h,2,h+4,'#3a5c53');rect(c,x-2,y-2,4,3,'#3a5c53');}
 }
-function road(c,time){
+function road(c,time,skin){
  rect(c,0,111,W,105,'#48654f');
  const grass=['#536e50','#647b53','#72865a','#7e8c5c'];
  for(let i=0;i<6;i++){const y=111+i*19;rect(c,0,y,W,20,grass[Math.min(3,i)]);}
  ribbon(c,0,1.14,-1.17,1.17,time,'#685d46');
  ribbon(c,0,1.14,-1.12,1.12,time,'#ae9672');
  ribbon(c,0,1.14,-1.025,1.025,time,'#c9ad7d');
- ribbon(c,0,1.14,-1.0,1.0,time,'#465252');
- ribbon(c,0,1.14,-.96,.96,time,'#596361');
- ribbon(c,0,1.14,-.91,-.84,time,'#70756a');
- ribbon(c,0,1.14,.84,.91,time,'#77796e');
+ ribbon(c,0,1.14,-1.0,1.0,time,skin==='brooms'?'#857452':'#465252');
+ ribbon(c,0,1.14,-.96,.96,time,skin==='brooms'?'#aa9872':'#596361');
+ ribbon(c,0,1.14,-.91,-.84,time,skin==='brooms'?'#b6a47d':'#70756a');
+ ribbon(c,0,1.14,.84,.91,time,skin==='brooms'?'#bba780':'#77796e');
  ribbon(c,0,1.14,-.84,-.825,time,'#c2b995');
  ribbon(c,0,1.14,.825,.84,time,'#c2b995');
  // Perspective ground lines scroll from the horizon toward the camera at a
@@ -84,8 +84,8 @@ function road(c,time){
  for(let i=0;i<13;i++){
   const z=fract(i/13+time*.44),end=Math.min(1.12,z+.034+z*.012);
   if(z<.075)continue;
-  ribbon(c,z,end,-.027,.027,time,'#dcca91');
-  ribbon(c,z,Math.min(1.1,z+.016),-.035,.035,time,'#e5d1a3');
+  if(skin!=='brooms')ribbon(c,z,end,-.027,.027,time,'#dcca91');
+  if(skin!=='brooms')ribbon(c,z,Math.min(1.1,z+.016),-.035,.035,time,'#e5d1a3');
   const lane=(i%3-1)*.34;
   ribbon(c,z,Math.min(1.1,z+.018),lane-.015,lane+.015,time,'#70766b');
  }
@@ -177,18 +177,18 @@ function flag(c,x,y,side,time){
  }
  rect(c,x-1,y,2,21,'#c9a16a');
 }
-export function drawRallyOpening(c,{atlas,drawCar,text,stage='intro',circuit=false,time=0}){
+export function drawRallyOpening(c,{atlas,drawCar,text,stage='intro',circuit=false,time=0,skin='cars'}){
  c.save();c.imageSmoothingEnabled=false;
  const txt=(s,x,y,k='#ffe8b4',z=1,align='center')=>text(c,s,x,y,k,z,align);
  const r=(x,y,w,h,k)=>rect(c,x,y,w,h,k);
- sky(c,time);road(c,time);roadside(c,time);racers(c,atlas,drawCar,time);
+ sky(c,time);road(c,time,skin);roadside(c,time);racers(c,atlas,drawCar,time);
  // Dark arcade masthead is purposefully isolated from the moving scenic
  // art. The real native title-selector buttons remain mounted below.
  r(0,0,W,49,'#193438');r(0,46,W,2,'#b99563');r(0,48,W,1,'#304c4a');
  r(0,0,W,3,'#274a4a');r(4,4,W-8,1,'#3b5751');
  flag(c,23,12,1,time);flag(c,361,12,-1,time+.65);
  txt('WILDBOUND',193,9,'#11282a',3);txt('WILDBOUND',192,8,'#f9d990',3);
- txt('RALLY',193,34,'#bd7850',2);txt('RALLY',192,33,'#fff0b8',2);
+ txt(skin==='brooms'?'BROOMSTICK RALLY':'RALLY',193,34,'#bd7850',skin==='brooms'?1:2);txt(skin==='brooms'?'BROOMSTICK RALLY':'RALLY',192,33,'#fff0b8',skin==='brooms'?1:2);
  function card(x,y,w,h,label,sub,active){r(x,y,w,h,'#1b2b2b');r(x+1,y+1,w-2,h-2,active?'#f8daa0':'#947e5b');r(x+2,y+2,w-4,h-4,active?'#3a6251':'#263e3a');r(x+4,y+3,w-8,1,active?'#b1d29b':'#536857');txt(label,x+w/2,y+6,active?'#ffe7af':'#d1d8bb',1);if(sub)txt(sub,x+w/2,y+16,active?'#d8edc0':'#adbda9',1);}
  if(stage==='intro'){r(0,203,W,13,'#172e2d');txt('FOREST / BEACH / DESERT',192,206,'#eee4bc');}
  else{r(0,68,W,84,'#253d38');r(6,72,W-12,1,'#b69f75');txt('CHOOSE YOUR RACE FORMAT',192,82,'#ffe1a1',2);card(26,108,156,33,'SINGLE RACE','CHOOSE ANY COURSE',!circuit);card(202,108,156,33,'3-RACE CIRCUIT','COMBINED POINTS',circuit);card(129,161,126,26,'CONTINUE',null,true);r(0,203,W,13,'#172e2d');txt('LEFT / RIGHT FORMAT   A CONTINUE',192,206,'#eee4bc');}

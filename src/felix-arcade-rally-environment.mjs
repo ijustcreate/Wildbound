@@ -5,7 +5,7 @@
 import {nearestSample,seededRandom,clamp,TAU} from './felix-arcade-rally-geometry.mjs';
 import {drawArcadeTile} from './felix-arcade-sprite-art.mjs';
 export const RALLY_WORLD=Object.freeze({width:820,height:625,left:17,right:803,top:22,bottom:607});
-const {left,right,top,bottom}=RALLY_WORLD;
+export const rallyWorld=track=>track?.world||RALLY_WORLD;
 const finite=(v)=>Number.isFinite(v);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function guardPoints(track){
@@ -18,16 +18,16 @@ function guardPoints(track){
  return concerns;
 }
 export function rallyLandscape(track,seed){
- const random=seededRandom((Number(seed)||42)^0x3a91e5d4),trees=[],plants=[],guards=guardPoints(track);
- const pond={x:397,y:302},pondRadius=clamp(nearestSample(track,pond).distance-track.width*.5-15,12,65);
+ const random=seededRandom((Number(seed)||42)^0x3a91e5d4),trees=[],plants=[],guards=guardPoints(track),{left,right,top,bottom}=rallyWorld(track),density=track.extended?1.6:1;
+ const pond=track.extended?{x:track.bounds.centerX,y:track.bounds.centerY}:{x:397,y:302},pondRadius=clamp(nearestSample(track,pond).distance-track.width*.5-15,12,65);
  const safe=(p,margin)=>nearestSample(track,p).distance>track.width*.5+margin&&dist(p,pond)>pondRadius+9&&guards.every(g=>dist(g,p)>g.r);
- for(let i=0;i<950&&trees.length<(track.terrain==='sky'?34:track.terrain==='desert'?54:track.terrain==='beach'?60:96);i++){
+ for(let i=0;i<950*density&&trees.length<Math.floor((track.terrain==='sky'?34:track.terrain==='desert'?54:track.terrain==='beach'?60:96)*density);i++){
   const p={x:Math.round(left+13+random()*(right-left-26)),y:Math.round(top+13+random()*(bottom-top-26))};
   if(!safe(p,33)||trees.some(t=>dist(p,t)<26))continue;
   trees.push({...p,id:trees.length,radius:6+Math.floor(random()*4),size:.9+random()*.32,variant:Math.floor(random()*3)});
  }
  // Decorative roots, florals and rocks are never obstacles or lane hazards.
- for(let i=0;i<530&&plants.length<180;i++){
+ for(let i=0;i<530*density&&plants.length<180*density;i++){
   const p={x:Math.round(left+6+random()*(right-left-12)),y:Math.round(top+6+random()*(bottom-top-12))};
   if(!safe(p,9)||trees.some(t=>dist(p,t)<14)||plants.some(t=>dist(p,t)<13))continue;
   plants.push({...p,kind:i%7===0?'stone':i%5===0?'flowers':i%3===0?'bush':'grass',variant:i%3,size:.55+random()*.6});
@@ -42,7 +42,8 @@ export function rallyChassis(profile,heading=0){
 }
 /** Containment planes coincide with the drawn rail bases; chassis rather than
  * roof overhang is the contact geometry. Returns the outward directions. */
-export function constrainRallyFence(r,profile){
+export function constrainRallyFence(r,profile,world=RALLY_WORLD){
+ const {left,right,top,bottom}=world;
  const q=rallyChassis(profile,r.heading),x=clamp(r.x,left+q.extentX,right-q.extentX),y=clamp(r.y,top+q.extentY,bottom-q.extentY),nx=Math.sign(r.x-x),ny=Math.sign(r.y-y);
  if(!nx&&!ny)return null;
  const speed=Math.hypot(nx&&r.vx*nx>0?r.vx:0,ny&&r.vy*ny>0?r.vy:0);
@@ -190,7 +191,8 @@ export function drawRallyTree(c,tree,fallen,{terrain,x,y,zoom=1,ys=.76,time=0}={
 }
 /** Rails anchor on the exact four contact planes; posts use integer pixels and
  * alternating highlights rather than a painted stripe at an arbitrary edge. */
-export function drawRallyFence(c,terrain){
+export function drawRallyFence(c,terrain,world=RALLY_WORLD){
+ const {left,right,top,bottom}=world;
  const p=palettes[terrain]||palettes.forest;
  const post=(x,y)=>{
   flat(c,x+3,y+2,5,2,p.shadow);rect(c,x-3,y-17,6,19,p.dark);rect(c,x-2,y-17,4,18,p.post);rect(c,x-1,y-16,2,16,p.rail);rect(c,x-3,y-18,6,2,p.railHi);

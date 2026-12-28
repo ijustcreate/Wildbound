@@ -99,7 +99,7 @@ export function writeArcadeSave(gameId,hero,snapshot,slot='legacy',runId=null){
 // ledger of Prize Claw is expedition state, not a resumable arcade run.
 export function arcadeResumable(gameId,snapshot,validate=null){
  if(!snapshot||gameId==='prize-claw'||typeof snapshot!=='object')return false;
- if(snapshot.game&&snapshot.game!==gameId||snapshot.kind&&snapshot.kind!==gameId)return false;
+ if(snapshot.game&&snapshot.game!==gameId&&(gameId!=='arcade-chess'||typeof snapshot.game!=='object')||snapshot.kind&&snapshot.kind!==gameId)return false;
  const mode=snapshot.mode??snapshot.state?.mode;
  let valid=['playing','paused','map','upgrade'].includes(mode);
  if(gameId==='crystal-stack')valid=Array.isArray(snapshot.board)&&Array.isArray(snapshot.queue);

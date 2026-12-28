@@ -53,7 +53,7 @@ const GAMES=Object.freeze({
   'wilds-duel':{title:'Wilds Duel',serial:'021',factory:createWildsDuelGame,move:'MOVE / GUARD',action:'LIGHT KICK',secondary:'LIGHT PUNCH',versus:true,duel:true},
   'wildbound-rally':{title:'Wildbound Rally',serial:'022',factory:createWildboundRallyGame,move:'STEER',action:'GAS',fire:true,secondary:'BRAKE/REV',secondaryHelp:'Hold X to brake, then reverse',secondaryHeld:true,titleSelect:true},
   'ghost-maze':{title:'Ghost Maze',serial:'024',factory:createGhostMazeGame,move:'4-WAY MOVE',secondary:'HEDGES',secondaryHelp:'X toggles low or taller hedges'},
-  'sky-squadron':{title:'Dragon Riders',serial:'025',factory:createSkySquadronGame,move:'8-WAY FLIGHT',action:'FIRE',fire:true,secondary:'BOMB',secondaryHelp:'X drop bomb / double-tap side to roll',titleResume:true},
+  'sky-squadron':{title:'Dragon Riders',serial:'025',factory:options=>createSkySquadronGame({...options,campaignMap:true}),canvasPointer:true,move:'8-WAY FLIGHT',action:'FIRE',fire:true,secondary:'BOMB',secondaryHelp:'X drop bomb / double-tap side to roll',titleResume:true},
   'wildwest-pinball':{title:'Wild West Pinball',serial:'026',factory:options=>createWildWestPinballGame({...options,onSound:createPinballEffects()}),move:'DOWN PLUNGER',action:'LEFT FLIPPER',fire:true,secondary:'RIGHT FLIPPER',secondaryHeld:true,titleResume:true,pinball:true},
   'jungle-temple-pinball':{title:'Jungle Temple Pinball',serial:'027',factory:options=>createJungleTemplePinballGame({...options,onSound:createPinballEffects()}),move:'DOWN PLUNGER',action:'LEFT FLIPPER',fire:true,secondary:'RIGHT FLIPPER',secondaryHeld:true,titleResume:true,pinball:true},
   'ember-vanguard':{title:'Ember Vanguard',serial:'029',factory:createEmberVanguardGame,move:'MOVE / AIM',action:'FIRE',fire:true,secondary:'JUMP',secondaryHelp:'X jump / down + X drop through',titleResume:true,localProfiles:true},
@@ -372,7 +372,7 @@ function makeMenu(state,model){
       const choices=element('div','cab-front-choices');
       const labels=state.gameId==='crystal-stack'?['New Game','How to Play']:slots.length?['New Game','Continue']:['New Game'];
       if(state.config.chess){if(model.chessMode!=='joined')labels.push('Mode: '+(model.chessMode==='hotseat'?'Local 2P / Hotseat':'Solo vs Briar'));if(model.wizardUnlocked)labels.push('Set: '+(model.visualTheme==='wizard'?'Wizard’s Chess':'Standard Chess'));choices.classList.add('cab-themed-choices');}
-      if(state.engine.cycleTheme){labels.push('Skin: '+(model.visualTheme==='dragons'?'Dragon Riders':'Sky Squadron'));choices.classList.add('cab-themed-choices');}
+      if(state.engine.cycleTheme){labels.push('Skin: '+(state.gameId==='wildbound-rally'?(model.visualTheme==='brooms'?'Wildbound Broomstick Rally':'Wildbound Rally'):(model.visualTheme==='dragons'?'Dragon Riders':'Sky Squadron')));choices.classList.add('cab-themed-choices');}
       for(const [i,label] of labels.entries()){
         const isTheme=!!state.engine.cycleTheme&&i===labels.length-1||state.config.chess&&(label.startsWith('Mode:')||label.startsWith('Set:'));
         const b=button(isTheme?'cab-theme-choice':'cab-start-choice cab-front-choice',label,label+' '+gameTitle,()=>{state.selection=i;confirm(state);});
@@ -673,7 +673,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
     if(config.chess){dialog.dataset.chessTurn=model.turn;dialog.dataset.chessMode=model.chessMode;canvas.setAttribute('aria-label','Chess. '+(model.turn==='b'?'Black':'White')+' to move. '+(model.check?' Check.':''));}
     if(gameId==='ghost-maze'&&state.lastAccessibleLives!==model.lives){state.lastAccessibleLives=model.lives;canvas.setAttribute('aria-label',config.title+' screen. '+model.lives+' lives remaining. Arrows or joystick move; X toggles hedge height.');}
     dialog.dataset.phase=model.mode;dialog.dataset.frontTitle=String(frontTitle(state,model));if(model.heroClass){dialog.dataset.heroClass=model.heroClass;dialog.dataset.heroChoosing=String(!!model.heroChoosing);}
-    if(gameId==='wildbound-rally'){dialog.dataset.rallyStage=model.titleStage||'';dialog.dataset.countdown=String(Math.ceil((model.countdown||0)*10)/10);dialog.dataset.speed=String(Math.floor(model.speed||0));
+    if(gameId==='wildbound-rally'){brand.querySelector('.cab-marquee-name').textContent=model.title;dialog.dataset.rallySkin=model.visualTheme;dialog.dataset.rallyStage=model.titleStage||'';dialog.dataset.countdown=String(Math.ceil((model.countdown||0)*10)/10);dialog.dataset.speed=String(Math.floor(model.speed||0));
         const pad=ownerDevice.startsWith('pad:');hint.textContent=model.mode==='title'&&model.titleStage==='intro'?'A / Z / TAP START NEW RACE':model.mode==='title'&&model.titleStage==='format'?'LEFT / RIGHT FORMAT / A CONTINUE':model.mode==='title'?(pad?'STICK/D-PAD CAR · X COURSE · A RACE':'ARROWS CAR · X COURSE · Z RACE'):['won','lost'].includes(model.mode)?('A '+(model.resultAction||'RACE AGAIN')+' · X GARAGE'):(pad?'STICK STEER · A GAS · X BRAKE/REVERSE':'ARROWS STEER · Z GAS · X BRAKE/REVERSE');
       }
     const score=Math.max(model.highScore||0,model.score||0);
@@ -705,7 +705,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   dialog.addEventListener('close',()=>{state.finish('native-close');dialog.remove();},{once:true});
   try{
     const gameSeed=seed??Math.floor(Math.random()*0x7fffffff);
-    state.createEngine=()=>config.factory({canvas,seed:gameSeed,highScore:state.best,...(config.single||config.chess?{game,hero}:{}),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect,onAmbience:updateFrogAmbience}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='sky-squadron'?{onSound:createSkyEffects()}:gameId==='ember-vanguard'?{onSound:createEmberEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:ARCADE_FOLEY_GAMES.includes(gameId)?{onSound:createArcadeFoley(gameId)}:{}),onStateChange:()=>state.sync()});
+    state.createEngine=()=>config.factory({canvas,seed:gameSeed,highScore:state.best,...(config.single||config.chess?{game,hero}:gameId==='wildbound-rally'?{hero}:{}),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect,onAmbience:updateFrogAmbience}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='sky-squadron'?{onSound:createSkyEffects()}:gameId==='ember-vanguard'?{onSound:createEmberEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:ARCADE_FOLEY_GAMES.includes(gameId)?{onSound:createArcadeFoley(gameId)}:{}),onStateChange:()=>state.sync()});
     state.engine=state.createEngine();
     state.engine.setControlLayout?.(ownerDevice);
     // Opening a cabinet never imports a prior game until an explicit code

@@ -1,3 +1,4 @@
+import {skyYaw,skyBombForwardY} from './felix-arcade-sky-flight-heading.mjs';
 import {drawSkyArmy,drawSkyCrate,drawSkyShieldBase,drawSkyTurretArm} from './felix-arcade-sky-armies.mjs';
 import {paintNativeSkyDragon} from './felix-arcade-sky-dragon-pixels.mjs';
 import {paintNativeSkyAircraft} from './felix-arcade-sky-aircraft-pixels.mjs';
@@ -126,16 +127,18 @@ function drawDragonGroundTarget(c,t,time){
 export function drawSkyBomb(c,b,progress,theme='planes',scrollSpeed=26){const u=Math.max(0,Math.min(1,progress)),forward=b.forward||0,alt=forward?6*(1-u*u)+7*Math.sin(Math.PI*u):19*(1-u*u),y=b.y-alt,x=b.x;
  // A ground-relative shadow follows the bomb; the soft forward landing mark
  // stays anchored in the moving terrain and converges with the actual impact.
- if(forward){const t=.53*(1-u),endY=b.y+(scrollSpeed-forward)*t,endX=x+b.vx*t;disc(c,endX,endY,6,3,'#e9d7a54c');disc(c,endX,endY,3,1,'#23384165');}
+ if(forward){const t=.53*(1-u),endY=b.y+(scrollSpeed-skyBombForwardY(b))*t,endX=Math.max(89,Math.min(294,x+b.vx*t));disc(c,endX,endY,6,3,'#e9d7a54c');disc(c,endX,endY,3,1,'#23384165');}
  disc(c,x,b.y,5,2,'#1b374b88');
  const r=u>.64?3:2;if(theme==='dragons'){disc(c,x,y,r+1,r+1,'#6f3339');disc(c,x,y+1,r,r,'#ef8d4b');rect(c,x-1,y-1,2,3,'#ffd47f');rect(c,x,y,1,1,'#fff4cc');rect(c,x,y-4,1,2,'#a84d38');}else{disc(c,x,y,r,r+2,'#202d39');rect(c,x-1,y-r,2,r+3,'#b8a978');rect(c,x-1,y-r,1,r+2,'#f0d79e');rect(c,x-2,y-r-2,5,1,'#718b87');}
 }
-export function drawSkyAircraft(c,type,x,y,t,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0,theme='planes',span=0,breathAge=-1,variant=1){
+export function drawSkyAircraft(c,type,x,y,t,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0,theme='planes',span=0,breathAge=-1,variant=1,yaw=0){
  const size=type==='boss'?15:type==='bomber'?10:8;
  // Light comes from the upper left; detached soft native-pixel shadow gives
  // airframe height without making the hitbox bigger than its fuselage.
  disc(c,x+4*scale,y+7*scale,Math.max(2,Math.round(size*scale*(roll?.48:1-Math.abs(bank)*.25))),Math.max(2,Math.round(3*scale)),'#162e3e55');
- (theme==='dragons'?paintNativeSkyDragon:paintNativeSkyAircraft)(c,type,x,y,t,flash,roll,dir,scale,bank,progress,span,breathAge,variant);
+ const angle=skyYaw(yaw),paint=theme==='dragons'?paintNativeSkyDragon:paintNativeSkyAircraft;
+ if(angle){c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.rotate(angle);paint(c,type,0,0,t,flash,roll,dir,scale,bank,progress,span,breathAge,variant);c.restore();}
+ else paint(c,type,x,y,t,flash,roll,dir,scale,bank,progress,span,breathAge,variant);
 }
 export function drawSkyPickup(c,type,x,y,t){const color=type==='power'?'#e7c067':type==='shield'?'#9bd4bd':type==='bombs'?'#e68b61':'#b9a4e3';disc(c,x,y,6,6,'#1b2b39');disc(c,x,y,5,5,color);rect(c,x-3,y-3,3,1,'#fff3cc');if(type==='power'){rect(c,x-1,y-3,2,7,'#473e43');rect(c,x-3,y-1,6,2,'#473e43');}else if(type==='bombs'){disc(c,x-1,y+1,3,3,'#4a3640');rect(c,x+1,y-3,2,2,'#65473d');rect(c,x+3,y-4,2,1,'#fff0a9');}else if(type==='shield'){rect(c,x-3,y-2,6,4,'#345d63');rect(c,x-2,y+2,4,2,'#345d63');}else{rect(c,x-3,y-1,6,2,'#49516f');rect(c,x+1,y-3,2,6,'#49516f');}}
 export function drawSkyBurst(c,f){const a=f.t/f.max,sz=f.big?4:2;rect(c,f.x,f.y,Math.max(1,sz*a),Math.max(1,sz*a),a>.5?['#fff2a6','#ffc16d','#e98055','#8b5a57'][f.color]:'#738083');}

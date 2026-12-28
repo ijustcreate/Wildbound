@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createArcadeChessGame,readArcadeChessStats,arcadeChessSquareAt} from '../src/felix-arcade-chess.mjs';
 import {WildboundChess,chessIndex,chooseChessMove} from '../src/wildbound-chess.mjs';
 import {FELIX_ARCADE_CABINETS,arcadeCabinetAccess} from '../src/felix-arcade-layout.mjs';
-import {readArcadeRankings,readArcadeBest} from '../src/felix-arcade-persistence.mjs';
+import {readArcadeRankings,readArcadeBest,arcadeResumable} from '../src/felix-arcade-persistence.mjs';
 const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)}};
 const tap=(g,s,black=false)=>{const i=chessIndex(s),q=black?63-i:i;g.update(.016,{pointerTap:true,pointerX:104+(q%8)*22+11,pointerY:22+Math.floor(q/8)*22+11});};
 const tick=(g,n=40)=>{for(let i=0;i<n;i++)g.update(.05,{})};
@@ -12,7 +12,7 @@ test('new game uses existing medium AI and legal move engine; native square mapp
  const g=createArcadeChessGame({hero:{profileId:'a'},storage:memory()});assert.equal(g.getState().wizardUnlocked,false);assert.equal(g.cycleSet(),false);assert.equal(g.start(),true);
  assert.equal(arcadeChessSquareAt(115,33),0);assert.equal(arcadeChessSquareAt(115,33,true),63);assert.equal(arcadeChessSquareAt(90,22),-1);
  tap(g,'e2');tap(g,'e4');const pos=g.inspect().position;assert.equal(pos.turn,'b');const expected=chooseChessMove(pos,1);tick(g,12);assert.equal(g.inspect().moves.length,2);assert.equal(g.inspect().moves[1].from,expected.from);assert.equal(g.inspect().moves[1].to,expected.to);
- assert.equal(g.getState().turn,'w');const s=g.exportSave();assert.ok(g.validateSave(s));assert.ok(g.importSave(s));assert.deepEqual(g.exportSave(),s);
+ assert.equal(g.getState().turn,'w');const s=g.exportSave();assert.ok(g.validateSave(s));assert.ok(arcadeResumable('arcade-chess',s,v=>g.validateSave(v)));assert.equal(arcadeResumable('star-runner',s),false);assert.ok(g.importSave(s));assert.deepEqual(g.exportSave(),s);
 });
 test('legally reached checkmate fixture earns one win, unlocks Wizard only for that character, prevents repeated completed run, loss resets streak',()=>{
  const storage=memory(),hero={profileId:'hero',name:'Hero'},other={profileId:'other',name:'Hero'},g=createArcadeChessGame({hero,storage});

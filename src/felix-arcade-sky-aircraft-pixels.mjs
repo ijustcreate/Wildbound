@@ -1,3 +1,4 @@
+import {skyTintRecipe} from './felix-arcade-sky-lighting.mjs';
 // Original native Wildbound silhouette recipes. Orthographic bank/roll poses use
 // a shared fuselage pivot and separate wing/nacelle/fin planes. Recipes are
 // compiled through Wildbound's indexed-pixel engine and cached, never smoothed.
@@ -96,5 +97,5 @@ export function skyAircraftRecipe(type,bank=0,roll=false,dir=1,progress=0,face=-
 export function paintNativeSkyAircraft(c,type,x,y,time,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0,span=0,breathAge=-1,variant=1){
  const face=type==='player'?1:-1;
  const res=scale>=2?2:1;const recipe=skyAircraftRecipe(type,bank,roll,dir,progress,face,Math.floor(time*22)%3,flash,res,variant);
- c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale/res,scale/res);drawPixelRecipe(c,recipe,0,0,0);c.restore();
+ c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale/res,scale/res);drawPixelRecipe(c,skyTintRecipe(c,recipe,flash),0,0,0);c.restore();
 }

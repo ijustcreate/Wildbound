@@ -8,7 +8,7 @@ const plane={
  'surface-down':[.38,115,35,.12,'blast'], explosion:[.27,133,38,.13,'blast'], crash:[.46,155,29,.14,'blast'],
  hit:[.125,720,185,.105,'metal'], roll:[.26,125,63,.08,'prop'], power:[.18,550,750,.08,'metal'],
  launch:[.38,62,156,.10,'prop'], boss:[.44,71,45,.095,'prop'], 'boss-phase':[.41,88,135,.11,'prop'], 'boss-down':[.68,104,27,.16,'blast'],clear:[.31,350,565,.09,'metal'],
- flight:[.42,69,88,.038,'prop'], 'water-splash':[.32,100,38,.11,'water'], 'bomb-dry':[.15,120,45,.07,'dust']
+ flight:[.42,69,88,.038,'prop'], 'water-splash':[.32,100,38,.11,'water'], 'bomb-dry':[.15,120,45,.07,'dust'], 'shield-block':[.12,810,340,.075,'metal'], 'shield-break':[.32,440,85,.12,'blast'], 'carrier-launch':[.28,55,175,.09,'prop'], 'carrier-warning':[.24,320,175,.08,'metal'], 'carrier-open':[.29,160,48,.09,'metal']
 };
 const dragon={
  fire:[.12,110,58,.09,'breath'], 'secondary-fire':[.095,460,130,.075,'bow'], 'wing-fire':[.135,180,72,.08,'magic'],
@@ -16,7 +16,7 @@ const dragon={
  'surface-down':[.35,160,39,.12,'ash'], explosion:[.27,105,52,.125,'roar'], crash:[.45,155,31,.14,'roar'],
  hit:[.14,250,80,.10,'thud'], roll:[.30,90,51,.08,'wing'], power:[.22,630,920,.085,'magic'],
  launch:[.39,104,72,.09,'wing'], boss:[.5,92,45,.11,'roar'], 'boss-phase':[.43,73,122,.12,'roar'], 'boss-down':[.67,115,30,.15,'roar'],clear:[.32,420,780,.09,'magic'],
- flight:[.30,80,50,.038,'wing'], 'water-splash':[.35,92,35,.11,'water'], 'bomb-dry':[.18,96,43,.07,'dust']
+ flight:[.30,80,50,.038,'wing'], 'water-splash':[.35,92,35,.11,'water'], 'bomb-dry':[.18,96,43,.07,'dust'], 'shield-block':[.13,700,325,.075,'magic'], 'shield-break':[.32,505,105,.12,'magic'], 'carrier-launch':[.32,100,61,.09,'wing'], 'carrier-warning':[.25,95,140,.08,'roar'], 'carrier-open':[.28,200,72,.09,'thud']
 };
 export const SKY_SKIN_CUES=Object.freeze(Object.fromEntries(Object.entries({plane,dragon}).flatMap(([skin,dict])=>Object.entries(dict).map(([id,[dur,from,to,gain,kind]])=>['sky-'+skin+'-'+id,Object.freeze([dur,from,to,.5,gain,kind])]))));
 export const SKY_SKIN_RATE=Object.freeze(Object.fromEntries(Object.keys(SKY_SKIN_CUES).map(id=>[id,id.endsWith('-flight')?1.35:id.endsWith('-fire')?.085:id.endsWith('-hit')?.115:.10])));

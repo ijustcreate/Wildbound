@@ -7,9 +7,9 @@ function push(list,e){if(list.length>=MAX_FX){const i=list.findIndex(v=>v.kind==
 export function addSkyHitFx(list,e,x,y,theme){
  push(list,{kind:'hit',theme,type:e.type,x,y,age:0,life:.20,seed:e.uid||0});
 }
-export function addSkyDeathFx(list,e,theme){
- const fall=theme==='dragons'||e.type==='boss'||(e.uid||0)%3!==0;
- push(list,{kind:fall?'fall':'burst',theme,type:e.type,x:e.x,y:e.y,age:0,life:fall?(e.type==='boss'?1.10:.77)+.62:.40,fallTime:e.type==='boss'?1.10:.77,dir:e.bank?Math.sign(e.bank):Math.sign(e.dir)||1,seed:e.uid||0,surface:null});
+export function addSkyDeathFx(list,e,theme,{forceFall=false,dir=0}={}){
+ const fall=forceFall||theme==='dragons'||e.type==='boss'||(e.uid||0)%3!==0;
+ push(list,{kind:fall?'fall':'burst',theme,type:e.type,x:e.x,y:e.y,age:0,life:fall?(e.type==='boss'?1.10:.77)+.62:.40,fallTime:e.type==='boss'?1.10:.77,dir:dir|| (e.bank?Math.sign(e.bank):Math.sign(e.dir)||1),seed:e.uid||0,variant:e.variant||1,surface:null});
 }
 export function addSkyWaterImpactFx(list,x,y){push(list,{kind:'waterBomb',theme:'planes',type:'boss',x,y,age:0,life:.63,surface:'water',impactAt:0});}
 export function tickSkyCombatFx(list,dt,stage,scroll,scrollSpeed,left=83,right=300){
@@ -42,7 +42,7 @@ export function drawSkyCombatFx(c,f,time){
   const a=clamp(f.age/f.fallTime,0,1),scale=(boss?1:1)*(1-a*.46),bank=f.dir*(.45+.55*a);
   if(!dragon){const len=3+Math.floor(a*8);for(let i=0;i<len;i++){const q=i/len,x=f.x-f.dir*i*.9,y=f.y-i*2.2;disc(c,x,y,1+q*2,q<.3?'#c87643':'#586064',1+q);}}
   c.save();c.translate(Math.round(f.x),Math.round(f.y));c.rotate(f.dir*(.12+.47*a));c.globalAlpha=1-a*.16;
-  drawSkyAircraft(c,f.type,0,0,dragon?f.seed*.04:time,false,false,f.dir,Math.max(.48,scale),bank,0,f.theme,dragon?-1:0,-1);c.restore();
+  drawSkyAircraft(c,f.type==='elite'?'boss':f.type,0,0,dragon?f.seed*.04:time,false,false,f.dir,Math.max(.48,scale),bank,0,f.theme,dragon?-1:0,-1,f.variant);c.restore();
   if(!dragon&&a<.25){disc(c,f.x,f.y,4,'#ee9b52');disc(c,f.x,f.y,2,'#fff0ad');}
   return;
  }

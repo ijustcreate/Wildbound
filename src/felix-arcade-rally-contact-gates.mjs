@@ -4,7 +4,10 @@
 import {wrappedDelta,mod} from './felix-arcade-rally-geometry.mjs';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const RALLY_BOOST_ZONES=Object.freeze({
- maple:[{from:.08,to:.114},{from:.51,to:.544}],frost:[{from:.045,to:.078},{from:.46,to:.495}],ember:[{from:.09,to:.123},{from:.86,to:.894}],beach:[{from:.045,to:.078},{from:.46,to:.49}],desert:[{from:.05,to:.095},{from:.82,to:.85}],shadow:[{from:.03,to:.06},{from:.61,to:.64}],sky:[{from:.055,to:.10},{from:.5,to:.54}]
+ maple:[{from:.08,to:.114},{from:.51,to:.544}],frost:[{from:.045,to:.078},{from:.46,to:.495}],ember:[{from:.09,to:.123},{from:.86,to:.894}],beach:[{from:.045,to:.078},{from:.46,to:.49}],desert:[{from:.05,to:.095},{from:.82,to:.85}],shadow:[{from:.03,to:.06},{from:.61,to:.64}],sky:[{from:.055,to:.10},{from:.5,to:.54}],
+ 'mosswood-expedition':[{from:.045,to:.065},{from:.285,to:.305},{from:.52,to:.54},{from:.77,to:.79}],
+ 'tideline-expedition':[{from:.065,to:.085},{from:.285,to:.305},{from:.51,to:.53},{from:.75,to:.77}],
+ 'sunstone-expedition':[{from:.055,to:.075},{from:.29,to:.31},{from:.545,to:.565},{from:.79,to:.81}]
 });
 export const rallyBoostSide=index=>index%2?-1:1;
 export function rallyBoostZone(track,near,r){

@@ -95,7 +95,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
      },onBack:()=>{r.profileEditing=false;r.key='';sync(r);}});
     }else{
      r.profileEditing=false;
-     const labels=gameId==='crystal-stack'?['New Game','How to Play']:saves.length?['New Game','Continue']:['New Game'];if(r.engine.cycleTheme)labels.push('Skin: '+(m.visualTheme==='dragons'?'Dragon Riders':'Sky Squadron'));
+     const labels=gameId==='crystal-stack'?['New Game','How to Play']:saves.length?['New Game','Continue']:['New Game'];if(r.engine.cycleTheme)labels.push('Skin: '+(gameId==='wildbound-rally'?(m.visualTheme==='brooms'?'Wildbound Broomstick Rally':'Wildbound Rally'):(m.visualTheme==='dragons'?'Dragon Riders':'Sky Squadron')));
      for(const [i,label] of labels.entries()){const isTheme=!!r.engine.cycleTheme&&i===labels.length-1,b=btn(isTheme?'cab-party-theme-choice':'cab-party-choice cab-party-front-choice',label,()=>{r.selection=i;confirm(r);});r.choices.push(b);r.menu.append(b);}
      select(r,0);
     }
@@ -134,7 +134,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
   deck.append(btn('cab-party-pause','Ⅱ',()=>pause(r)),btn('cab-party-leave','B',()=>requestLeave(r)));
   panel.append(header,bezel,deck);stage.append(panel);r.panel=panel;
   if(config.canvasPointer||config.titleSelect)r.canvas.addEventListener('click',e=>{const b=r.canvas.getBoundingClientRect(),model=r.engine.getState();if(model.mode==='map'&&r.engine.mapAt){if(r.engine.mapAt((e.clientX-b.x)*384/b.width,(e.clientY-b.y)*216/b.height))checkpoint(r);}else if(model.mode==='title'&&model.heroChoosing&&r.engine.selectHeroAt){r.engine.selectHeroAt((e.clientX-b.x)*384/b.width,(e.clientY-b.y)*216/b.height);sync(r);}else if(config.canvasPointer)r.pointerTap={pointerX:(e.clientX-b.x)*384/b.width,pointerY:(e.clientY-b.y)*216/b.height,pointerTap:true};});
-  r.createEngine=()=>config.factory({canvas:r.canvas,seed,highScore:readScore(r.player),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='sky-squadron'?{onSound:createSkyEffects()}:gameId==='ember-vanguard'?{onSound:createEmberEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:ARCADE_FOLEY_GAMES.includes(gameId)?{onSound:createArcadeFoley(gameId)}:{}),onStateChange:()=>sync(r)});
+  r.createEngine=()=>config.factory({canvas:r.canvas,seed,highScore:readScore(r.player),...(gameId==='wildbound-rally'?{hero:r.player}:{}),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='sky-squadron'?{onSound:createSkyEffects()}:gameId==='ember-vanguard'?{onSound:createEmberEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:ARCADE_FOLEY_GAMES.includes(gameId)?{onSound:createArcadeFoley(gameId)}:{}),onStateChange:()=>sync(r)});
   r.engine=r.createEngine();
   r.engine.setControlLayout?.(r.device);
   r.profileSlot='legacy';r.profileEditing=false;sync(r);r.engine.draw();

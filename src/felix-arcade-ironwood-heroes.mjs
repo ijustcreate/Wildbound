@@ -69,7 +69,7 @@ export function ironwoodHeroPose(actor={}){
  const phase=a?Math.min(5,Math.floor(progress*6)):0;
  const walkPhase=walking?(actor.walkPhase??(actor.anim||0)*10):0,step=((Math.floor(walkPhase)%8)+8)%8;
  const feet=walking?gaitFeet(walkPhase):[[-4,-1],[4,-1],0];
- const body=rolling?[[-2,1,4,5,2,0][phase],[7,4,1,2,6,3][phase]]:jumping?[1,-Math.min(12,Math.max(3,Number(actor.jumpHeight)||6))]:hurt?[-5,5]:a&&hero.id==='barbarian'?[[-2,-1,-1,3,3,0][phase],[0,1,-1,2,1,0][phase]]:[0,walking?feet[2]:Math.floor((actor.anim||0)*1.8)%3===1?1:0];
+ const body=rolling?[[-2,1,4,5,2,0][phase],[7,4,1,2,6,3][phase]]:jumping?[1,-Math.min(12,Math.max(3,Number(actor.jumpHeight)||6))]:hurt?[-5,5]:a&&hero.id==='barbarian'?[[-4,-5,4,7,3,0][phase],[2,0,-1,3,3,0][phase]]:[0,walking?feet[2]:Math.floor((actor.anim||0)*1.8)%3===1?1:0];
  return {hero,action:hurt?'hurt':rolling?'dodge':jumping?'jump':a?.kind|| (walking?'walk':'idle'),phase,progress,step,feet,body};
 }
 function boot(c,x,y,p,back=false){box(c,x-2,y-4,5,4,ink);box(c,x-1,y-4,3,3,p.boot);box(c,x-1,y-3,3,1,back?shadow:'#a18165');box(c,x-1,y-1,5,2,ink);box(c,x,y-1,3,1,p.boot);}
@@ -78,11 +78,37 @@ function sword(c,hand,tip,p){
  const point=(along,side)=>[hand[0]+u[0]*along+v[0]*side,hand[1]+u[1]*along+v[1]*side];
  // A real narrow tang, short crossguard, straight blade taper and tip.
  // Keep the keyed attack endpoint: this changes appearance, never reach.
+ // Barbarian timing is intentionally authored around the existing active hit:
+ // wind-back, raised anticipation, forward contact, downward follow-through,
+ // trailing recovery and guarded ready; the shield remains on the near forearm.
  line(c,...point(-3,0),...point(4,0),ink,3);line(c,...point(-2,0),...point(4,0),p.accent,1);
  shape(c,[point(3,-2.5),point(len-4,-2),point(len+1,0),point(len-4,2),point(3,2.5)],ink);
  shape(c,[point(4,-1.5),point(len-4,-1),point(len-1,0),point(len-4,1),point(4,1.5)],p.metal);
  line(c,...point(5,-1),...point(Math.max(5,len-4),-1),'#fff0ce',1);
  line(c,...point(3,-3),...point(3,3),ink,3);line(c,...point(3,-3),...point(3,3),p.accent,1);
+}
+// Original broad iron cap with a warm leather rim and recognisable open face.
+function helmet(c,x,y,back=false){
+ shape(c,[[x-6,y-4],[x-5,y-8],[x-2,y-10],[x+3,y-9],[x+6,y-5],[x+5,y-2],[x+1,y-3],[x-4,y-1]],ink);
+ shape(c,[[x-5,y-5],[x-4,y-8],[x-1,y-9],[x+2,y-8],[x+5,y-5],[x+4,y-3],[x-4,y-3]],'#87999a');
+ shape(c,[[x-4,y-8],[x-1,y-9],[x+2,y-8],[x+4,y-6],[x-1,y-6],[x-4,y-5]],'#bfc7b9');
+ line(c,x-5,y-3,x+4,y-3,'#c6a16b',1);box(c,x-3,y-2,2,3,'#665b53');
+ if(back){box(c,x-4,y-2,8,4,'#566869');box(c,x-3,y-2,6,1,'#a5ada0');box(c,x-2,y+2,4,3,'#55382e');}
+ else{box(c,x+4,y-3,2,3,ink);box(c,x+4,y-3,1,2,'#c9b78b');}
+}
+// Rounded strapped wooden shield; front forearm stays anchored under its boss.
+function shield(c,x,y,tilt=0){const w=tilt?5:6;shape(c,[[x-w+2,y-8],[x+w-2,y-8],[x+w,y-5],[x+w,y+4],[x+w-2,y+7],[x-1,y+9],[x-w+2,y+7],[x-w,y+4],[x-w,y-5]],ink);
+ shape(c,[[x-w+2,y-7],[x+w-2,y-7],[x+w-1,y-4],[x+w-1,y+3],[x+w-3,y+6],[x-1,y+8],[x-w+3,y+6],[x-w+1,y+3],[x-w+1,y-4]],'#a78c63');
+ shape(c,[[x-w+3,y-6],[x+w-3,y-6],[x+w-2,y-3],[x+w-2,y+3],[x+w-4,y+5],[x-1,y+6],[x-w+4,y+5],[x-w+2,y+3],[x-w+2,y-3]],'#725143');
+ line(c,x-3,y-5,x-3,y+4,'#a7754d',1);line(c,x+2,y-5,x+2,y+4,'#986747',1);line(c,x-w+2,y-6,x+w-2,y-6,'#e4c28b',1);box(c,x-2,y-2,5,5,ink);box(c,x-1,y-1,3,3,'#c9ccb0');box(c,x-1,y-1,2,1,'#f5e6c6');box(c,x-3,y-5,1,1,'#d9ba7c');box(c,x+3,y+4,1,1,'#d9ba7c');}
+// For gameplay's pure depth movement, a real front/back view instead of a
+// side silhouette moonwalking north/south. Attacks stay on their true side axis.
+function barbarianDepth(c,actor,pose,p,back){const bob=pose.body[1],s=pose.action==='walk'?Math.round(Math.sin(pose.step*Math.PI/4)*3):0,y=bob;const feet=[[-4,-1+(s>0?-2:0)],[4,-1+(s<0?-2:0)]];
+ for(const [i,f] of feet.entries()){leg(c,[i?3:-3,-13+y],[f[0],-7+y],f,p,back?i===0:i===1);boot(c,...f,p,back);}
+ const swordX=back?8:-8,shieldX=-swordX;arm(c,[swordX*.6,-24+y],[swordX,-20+y],[swordX,-16+y+s*.3],p,false,true);sword(c,[swordX,-16+y+s*.3],[swordX*1.8,-32+y+s*.3],p);hand(c,swordX,-16+y+s*.3,p,true);
+ shape(c,[[-8,-25+y],[0,-28+y],[8,-25+y],[7,-16+y],[5,-13+y],[-5,-13+y],[-7,-16+y]],ink);shape(c,[[-7,-24+y],[0,-27+y],[7,-24+y],[6,-17+y],[4,-14+y],[-4,-14+y],[-6,-17+y]],p.cloth);line(c,-4,-25+y,4,-16+y,p.boot,3);line(c,-4,-25+y,4,-16+y,p.accent,1);box(c,-5,-16+y,10,2,ink);box(c,-1,-16+y,3,2,p.accent);
+ box(c,-4,-36+y,9,12,ink);box(c,-3,-35+y,7,9,back?p.hair:p.mid);if(!back){box(c,-3,-31+y,2,1,ink);box(c,2,-31+y,2,1,ink);box(c,-1,-28+y,3,2,p.hair);box(c,-1,-30+y,2,1,p.light);}helmet(c,0,-31+y,back);
+ arm(c,[shieldX*.6,-24+y],[shieldX,-20+y],[shieldX,-17+y-s*.25],p,false);hand(c,shieldX,-17+y-s*.25,p);shield(c,shieldX,-18+y-s*.25);
 }
 function bow(c,grip,draw,p,fan=false){const [x,y]=grip,top=[x-6,y-13],mid=[x,y],end=[x-6,y+13];
  // The wooden stave's centre is the grip; the nock is behind it, not under the bow hand.
@@ -98,7 +124,7 @@ function staff(c,hand,tip,p,glow){const dx=tip[0]-hand[0],dy=tip[1]-hand[1],len=
 function bodyArt(c,actor,pose,p){
  const {hero:h,action,phase,feet,body}=pose,roll=action==='dodge',hurt=action==='hurt',heavy=action==='heavy',cast=action==='light'||heavy,wizard=h.id==='wizard',archer=h.id==='archer';
  const [lean,bob]=body,baseX=lean,baseY=bob,hip=[baseX,-13+baseY],nearShoulder=[baseX+1,-25+baseY],farShoulder=[baseX-3,-25+baseY];
- let f1=feet[0],f2=feet[1];if(roll){f1=[[-7,-1],[-10,-2],[-8,-5],[-3,-8],[-6,-1],[-4,-1]][phase];f2=[[5,-1],[5,-4],[5,-7],[3,-6],[7,-1],[4,-1]][phase];}else if(action==='jump'){f1=[-5,baseY+4];f2=[4,baseY+1];}else if(hurt){f1=[-9,-1];f2=[4,-1];}else if(cast){f1=[-5-(phase===3?3:0),-1];f2=[5+(phase>=3&&phase<5?3:0),-1];}
+ let f1=feet[0],f2=feet[1];if(roll){f1=[[-7,-1],[-10,-2],[-8,-5],[-3,-8],[-6,-1],[-4,-1]][phase];f2=[[5,-1],[5,-4],[5,-7],[3,-6],[7,-1],[4,-1]][phase];}else if(action==='jump'){f1=[-5,baseY+4];f2=[4,baseY+1];}else if(hurt){f1=[-9,-1];f2=[4,-1];}else if(cast){if(h.id==='barbarian'){f1=[-5-(phase>=2&&phase<5?4:0),-1];f2=[5+(phase>=2&&phase<5?5:0),-1];}else{f1=[-5-(phase===3?3:0),-1];f2=[5+(phase>=3&&phase<5?3:0),-1];}}
  // Far leg, arm and cape behind torso (two distinct silhouettes remain visible).
  const farK=[Math.round((hip[0]+f1[0])/2)-1,-7+baseY];leg(c,[hip[0]-2,hip[1]],farK,[f1[0],f1[1]-3],p,true);boot(c,...f1,p,true);
  if(wizard||archer){
@@ -118,14 +144,14 @@ function bodyArt(c,actor,pose,p){
  if(!cast&&wizard){nearHand[0]+=2;elbow=[baseX+4,-21+baseY];}
  if(roll||action==='jump'){nearHand=[baseX+(roll?[7,10,11,4,8,6][phase]:9),-19+baseY+(roll?[2,-1,-3,-3,1,1][phase]:0)];farHand=[baseX-4,-18+baseY];elbow=[baseX+4,-23+baseY];farElbow=[baseX-6,-22+baseY];}
  if(hurt){nearHand=[baseX-2,-24+baseY];farHand=[baseX-7,-20+baseY];elbow=[baseX+3,-23+baseY];}
- if(cast&&h.id==='barbarian'){nearHand=(heavy?[[-3,-22],[-3,-32],[6,-34],[13,-22],[11,-13],[6,-18]]:[[3,-21],[1,-27],[7,-28],[12,-19],[10,-14],[6,-18]])[phase];nearHand=[nearHand[0]+baseX,nearHand[1]+baseY];elbow=[baseX+([-3,-4,3,7,6,3][phase]),baseY+([-23,-26,-29,-22,-17,-21][phase])];farHand=heavy?[nearHand[0]-1,nearHand[1]+3]:[baseX-5,-19+baseY];farElbow=[baseX-5,-21+baseY];}
+ if(cast&&h.id==='barbarian'){nearHand=(heavy?[[-8,-20],[-9,-29],[14,-24],[16,-15],[5,-12],[9,-20]]:[[-5,-22],[-6,-28],[13,-23],[15,-15],[6,-13],[10,-20]])[phase];nearHand=[nearHand[0]+baseX,nearHand[1]+baseY];elbow=[baseX+([-7,-7,5,8,4,4][phase]),baseY+([-24,-26,-24,-19,-17,-21][phase])];farHand=[baseX+[-2,-5,-5,-3,-2,-2][phase],baseY+[-18,-20,-18,-17,-16,-18][phase]];farElbow=[baseX-4,-22+baseY];}
  if(cast&&archer){nearHand=[baseX+13,-23+baseY];farHand=[nearHand[0]-6-pull,nearHand[1]];elbow=[baseX+7,-24+baseY];farElbow=[baseX-5,-23+baseY+(pull>2?0:4)];}
  if(cast&&wizard){nearHand=[baseX+(heavy?[5,1,2,8,10,4]:[6,3,5,11,9,5])[phase],-20+baseY+(heavy?[0,-8,-14,-12,-4,0]:[0,-6,-7,-3,-1,0])[phase]];farHand=[baseX-6,-17+baseY];elbow=[baseX+3+Math.round((nearHand[0]-baseX)*.35),-24+baseY+Math.round((nearHand[1]+20-baseY)*.4)];farElbow=[baseX-5,-22+baseY];}
  // Barbarian/archer hold the weapon in their back arm. The same existing
  // weapon-hand keyframes are retained, but the far shoulder, sleeve, grip
  // and weapon now paint BEFORE the torso and head, never across the chest.
  const weaponBehind=!wizard;
- const swordOffsets=cast?(heavy?[[-17,-8],[-11,-20],[14,-19],[26,2],[22,13],[9,15]]:[[-13,-12],[-7,-20],[13,-15],[21,1],[13,14],[6,14]])[phase]:roll?[-12,4]:h.id==='barbarian'&&(action==='idle'||action==='walk')?ironwoodReadySwordOffset(action==='walk'?pose.step:0):[9,16];
+ const swordOffsets=cast?(heavy?[[-18,-4],[-9,-24],[25,-2],[22,10],[-17,9],[12,-15]]:[[-16,-8],[-8,-21],[21,-2],[18,10],[-12,9],[11,-15]])[phase]:roll?[-12,4]:h.id==='barbarian'&&(action==='idle'||action==='walk')?ironwoodReadySwordOffset(action==='walk'?pose.step:0):[9,16];
  if(weaponBehind){
   arm(c,farShoulder,elbow,nearHand,p,archer,true);
   if(archer)bow(c,nearHand,pull,p,heavy);else sword(c,nearHand,[nearHand[0]+swordOffsets[0],nearHand[1]+swordOffsets[1]],p);
@@ -155,6 +181,7 @@ function bodyArt(c,actor,pose,p){
   shape(c,[[hx-5,hy-6],[hx+2,hy-7],[hx+5,hy-4],[hx+3,hy-2],[hx-2,hy-3],[hx-4,hy+2],[hx-6,hy]],ink);
   shape(c,[[hx-4,hy-5],[hx+1,hy-6],[hx+4,hy-4],[hx+2,hy-3],[hx-2,hy-4],[hx-4,hy]],p.hair);box(c,hx-3,hy-5,3,1,p.hairHi);
   box(c,hx+1,hy+2,3,4,p.hair);box(c,hx+2,hy+3,2,1,p.hairHi);
+  helmet(c,hx,hy,[3,5].includes(actor.direction)&&!cast);
  }else if(archer){
   shape(c,[[hx-6,hy-6],[hx+2,hy-7],[hx+5,hy-4],[hx+2,hy-3],[hx-3,hy-2],[hx-4,hy+3],[hx-6,hy+5],[hx-8,hy+8],[hx-11,hy+7],[hx-9,hy+4]],ink);
   shape(c,[[hx-5,hy-5],[hx+1,hy-6],[hx+3,hy-4],[hx-3,hy-3],[hx-5,hy+1],[hx-7,hy+6],[hx-9,hy+7],[hx-7,hy+3]],p.hair);
@@ -173,19 +200,19 @@ function bodyArt(c,actor,pose,p){
   if(action==='idle'){frontHand=[baseX-3,-15+baseY];frontElbow=[baseX-4,-20+baseY];}
   else if(action==='walk'){const s=Math.round(Math.sin(pose.step*Math.PI/4)*4);frontHand=[baseX-3-s,-15+baseY];frontElbow=[baseX-4-Math.round(s*.45),-20+baseY];}
   else if(cast&&archer){frontElbow=[baseX-3-Math.round(pull*.18),-21+baseY+(pull>2?0:2)];}
-  else if(cast&&h.id==='barbarian'&&!heavy){frontHand=[baseX+[-3,-4,-3,0,1,0][phase],baseY+[-17,-18,-19,-17,-16,-17][phase]];frontElbow=[baseX-1,-22+baseY];}
+  else if(cast&&h.id==='barbarian'){frontHand=farHand;frontElbow=farElbow;}
   else if(cast&&heavy){frontElbow=[baseX+[-3,-3,2,6,5,1][phase],baseY+[-23,-25,-26,-22,-18,-21][phase]];}
   else if(roll||action==='jump'){frontHand=[baseX-3,-18+baseY];frontElbow=[baseX-1,-22+baseY];}
   const shoulder=[baseX-2,-24+baseY];arm(c,shoulder,frontElbow,frontHand,p,archer,false);
   // Shoulder blends into collar at one edge while the forearm is distinct.
-  box(c,shoulder[0]-1,shoulder[1],3,2,archer?p.cloth:p.skin);box(c,shoulder[0]-1,shoulder[1]-1,2,1,archer?p.lightCloth:p.mid);hand(c,...frontHand,p,false);
+  box(c,shoulder[0]-1,shoulder[1],3,2,archer?p.cloth:p.skin);box(c,shoulder[0]-1,shoulder[1]-1,2,1,archer?p.lightCloth:p.mid);hand(c,...frontHand,p,false);if(h.id==='barbarian')shield(c,frontHand[0]-2,frontHand[1]-2,cast&&phase===2?1:0);
  }else{arm(c,nearShoulder,elbow,nearHand,p,true);const tip=cast?(heavy?[[-1,-18],[-10,-15],[0,-22],[10,-20],[18,-8],[1,-18]]:[[2,-18],[0,-21],[4,-20],[20,-9],[14,-12],[4,-18]])[phase]:roll?[13,-9]:[0,-19];staff(c,nearHand,[nearHand[0]+tip[0],nearHand[1]+tip[1]],p,cast);hand(c,...nearHand,p);}
 }
 export function drawIronwoodHero(c,actor={},x=actor.x,y=actor.y,scale=1,flash=false){
  if(!c||!Number.isFinite(x)||!Number.isFinite(y))return false;
  const pose=ironwoodHeroPose(actor),p=C[pose.hero.id];c.save();c.translate(Math.round(x),Math.round(y));c.scale((actor.dir<0?-1:1)*scale,scale);
  c.imageSmoothingEnabled=false;if(flash&&typeof c.filter==='string')c.filter='brightness(1.55) saturate(.76)';
- bodyArt(c,actor,pose,p);c.restore();return true;
+ if(pose.hero.id==='barbarian'&&!actor.attack&&(actor.direction===0||actor.direction===4)){c.restore();c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);c.imageSmoothingEnabled=false;if(flash&&typeof c.filter==='string')c.filter='brightness(1.55) saturate(.76)';barbarianDepth(c,actor,pose,p,actor.direction===4);}else bodyArt(c,actor,pose,p);c.restore();return true;
 }
 export function drawIronwoodHeart(c,x,y,amount=1,scale=1){
  const pixels=['0110110','1111111','1111111','0111110','0011100','0001000'];c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);

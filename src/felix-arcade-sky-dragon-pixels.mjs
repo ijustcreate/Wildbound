@@ -1,3 +1,4 @@
+import {skyTintRecipe} from './felix-arcade-sky-lighting.mjs';
 // Original dorsal-flight pixel recipes for Dragon Riders. Anchored at the
 // unchanged aircraft hitbox. Wing bones and membranes articulate together;
 // the dragon body, bridle, rider and tapering tail survive a full 3D bank.
@@ -218,5 +219,5 @@ export function skyDragonMotion(type,t,bank=0,roll=false,progress=0,breathAge=-1
 }
 export function paintNativeSkyDragon(c,type,x,y,t,flash=false,roll=false,dir=1,scale=1,bank=0,progress=0,span=0,breathAge=-1,variant=1){
  const face=type==='player'?1:-1,res=scale>=2?2:1,motion=skyDragonMotion(type,t,bank,roll,progress,breathAge);
- const recipe=skyDragonRecipe(type,bank,roll,dir,progress,face,motion.stroke,flash,res,span,motion.tail,motion.lag,motion.mouth,variant);c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale/res,scale/res);drawPixelRecipe(c,recipe,0,0,0);c.restore();
+ const recipe=skyDragonRecipe(type,bank,roll,dir,progress,face,motion.stroke,flash,res,span,motion.tail,motion.lag,motion.mouth,variant);c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale/res,scale/res);drawPixelRecipe(c,skyTintRecipe(c,recipe,flash),0,0,0);c.restore();
 }

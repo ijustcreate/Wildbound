@@ -13,8 +13,18 @@ const NEW=[
  {id:'shadow',name:'UMBRAL CROSSING',terrain:'shadow',subtitle:'Two levels, one figure eight',tip:'BRIDGE OVER THE LOWER ROAD',width:90,points:[[180,165],[300,195],[410,310],[550,451],[680,428],[702,285],[600,175],[515,218],[410,310],[294,447],[175,452],[111,320]],bridgePoint:2,bridgeHalf:92},
  {id:'sky',name:'PRISM SKYWAY',terrain:'sky',subtitle:'Starlit switchbacks and colors',tip:'PRISM BOOSTS ON THE STRAIGHT',width:100,points:[[218,106],[593,102],[720,220],[684,376],[566,501],[420,505],[365,408],[258,382],[171,484],[104,370],[105,234]]}
 ];
+
+// Original extended courses, not scaled-up short splines. Same lane width
+// and native car scale, more terrain and longer straights between bends.
+const LONG=[
+ {id:'mosswood-expedition',name:'MOSSWOOD GRAND RUN',terrain:'forest',subtitle:'LONG / Woodland bends',tip:'LONG ROUTE - 3 LAPS',width:106,world:{width:1420,height:1000},points:[[250,150],[560,128],[860,160],[1160,115],[1290,260],[1250,455],[1090,525],[920,405],[740,461],[684,687],[478,850],[210,790],[118,580],[255,420],[126,300]]},
+ {id:'tideline-expedition',name:'TIDELINE GRAND COAST',terrain:'beach',subtitle:'LONG / Coastal curves',tip:'LONG ROUTE - 3 LAPS',width:104,world:{width:1460,height:1000},points:[[240,145],[650,110],[1040,160],[1260,230],[1325,420],[1160,560],[1010,680],[790,835],[538,846],[310,744],[125,575],[170,390],[360,366]]},
+ {id:'sunstone-expedition',name:'SUNSTONE GRAND CANYON',terrain:'desert',subtitle:'LONG / Canyon passages',tip:'LONG ROUTE - 3 LAPS',width:95,world:{width:1420,height:1040},points:[[235,130],[650,110],[1160,145],[1290,302],[1220,470],[1150,730],[920,860],[690,845],[615,640],[820,535],[740,385],[480,400],[410,635],[166,742],[115,510],[120,255]]}
+];
 const make=c=>{const t=buildTrack({...c,samplesPerSegment:34});if(c.bridgePoint!==undefined)t.bridge={center:t.samples[c.bridgePoint*34].distance,half:c.bridgeHalf};return Object.freeze(t)};
 export const RALLY_COURSES=Object.freeze(NEW.map(make));
+export const RALLY_EXTENDED_COURSES=Object.freeze(LONG.map(c=>make({...c,extended:true,world:Object.freeze({...c.world,left:17,right:c.world.width-17,top:22,bottom:c.world.height-18})})));
+export const RALLY_SELECTABLE_COURSES=Object.freeze([...RALLY_COURSES,...RALLY_EXTENDED_COURSES]);
 export const LEGACY_COURSES=Object.freeze(OLD.map(make));
 export function rallyBridgeLevel(track,r){
  if(!track.bridge||!r)return 0;
