@@ -1,3 +1,4 @@
+import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {tickFelixArcadeResident} from './felix-arcade-resident.mjs';
 import {tickInactiveLootScavengers} from './loot-scavengers.mjs';
 import {hockeyPrompt,interactFrostmereHockey,tickHockeyRink,tickHockeyCoachDialogue,hockeyNetBlocked} from './hockey-rink.mjs';
@@ -820,8 +821,8 @@ function tickFelixArcadeExplorer(g,p,dt,inputs){
  g.tickHeroVitals?.(p,dt);
  if(p.ui){
   p.charge=0;p.moving=false;p.walking=false;p.moveSpeed=0;
-  if((p.ui.flooHearth||p.ui.flooInvite)&&use&&!input.close)input.use=true;
-  for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
+  const replyWithInteract=!!(p.ui.flooHearth||p.ui.flooInvite);
+  if(!dispatchDialogueInput(g,p,input,old,replyWithInteract))for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
    if(!p.ui)break;
    if(input[action]&&!old[action])g.inventoryAction?.(p,action);
   }
@@ -878,8 +879,7 @@ function tickWardrobeExplorer(g,p,dt,inputs){
  g.tickPlayerCombatTimers?.(p,dt);g.tickHeroVitals?.(p,dt);
  if(p.ui){
   p.moving=false;
-  if(p.ui.wardrobeLucy&&use&&!input.close)input.use=true;
-  for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
+  if(!dispatchDialogueInput(g,p,input,old,!!p.ui.wardrobeLucy))for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
    if(!p.ui)break;
    if(input[action]&&!old[action])g.inventoryAction?.(p,action);
   }
@@ -911,8 +911,7 @@ function tickAlienCaveExplorer(g,p,dt,inputs){
   const depth=alienCaveSurface(p.x,p.y);p.swimming=depth==='water'&&!(p.jumpHeight>0);
   if(p.ui){
    p.moving=false;
-   if(p.ui.alienCaveVisitor&&use&&!input.close)input.use=true;
-   for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){if(!p.ui)break;if(input[action]&&!old[action])g.inventoryAction?.(p,action);}
+   if(!dispatchDialogueInput(g,p,input,old,!!p.ui.alienCaveVisitor))for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){if(!p.ui)break;if(input[action]&&!old[action])g.inventoryAction?.(p,action);}
    tickSwimBreath(g,p,input,dt);return;
   }
   if(use&&interactAlienCave(g,p))return;
@@ -1015,9 +1014,8 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    if(!p.ui)return;
    if(p.ui.trainStudentGift&&(!p.trainRide||t.derailed))p.ui=null;
    else{
-    if(Number.isInteger(p.ui.museumExhibit)&&use&&!input.close)input.use=true;
-    if((p.ui.hockeyCoach||p.ui.wardrobeTumnus||p.ui.shrineVisitor||p.ui.brinebell||p.ui.reedwatch||p.ui.nothingIslandNpc||p.ui.trainTicketStation||p.ui.trainConductor||p.ui.trainStudentGift||p.ui.alleyResident||p.ui.nocturneSpiderMerchant||p.ui.nocturneDarkWizard||p.ui.borginHeart||p.ui.gringotts||p.ui.bellglassDivination||p.ui.lupin||p.ui.pirateCrew||p.ui.bayouGoblin||p.ui.hogsmeadeNpc||p.ui.flooHearth||p.ui.flooInvite||p.ui.mysteryVisitor||p.ui.scoobyMystery||p.ui.castleResident||p.ui.greyhavenCast||p.ui.lagoonMermaid||p.ui.hogwartsResident||p.ui.hogwartsPortrait||p.ui.hogwartsCrystal||p.ui.hogwartsDuelMenu)&&use&&!input.close)input.use=true;
-    for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
+    const replyWithInteract=Number.isInteger(p.ui.museumExhibit)||(p.ui.hockeyCoach||p.ui.wardrobeTumnus||p.ui.shrineVisitor||p.ui.brinebell||p.ui.reedwatch||p.ui.nothingIslandNpc||p.ui.trainTicketStation||p.ui.trainConductor||p.ui.trainStudentGift||p.ui.alleyResident||p.ui.nocturneSpiderMerchant||p.ui.nocturneDarkWizard||p.ui.borginHeart||p.ui.gringotts||p.ui.bellglassDivination||p.ui.lupin||p.ui.pirateCrew||p.ui.bayouGoblin||p.ui.hogsmeadeNpc||p.ui.flooHearth||p.ui.flooInvite||p.ui.mysteryVisitor||p.ui.scoobyMystery||p.ui.castleResident||p.ui.greyhavenCast||p.ui.lagoonMermaid||p.ui.hogwartsResident||p.ui.hogwartsPortrait||p.ui.hogwartsCrystal||p.ui.hogwartsDuelMenu);
+    if(!dispatchDialogueInput(g,p,input,old,!!replyWithInteract))for(const action of ['close','next','prev','down','up','panel','use','offhand','sockets','store','drop','dropOne','pick','split']){
      if(!p.ui)break;
      if(input[action]&&!old[action])g.inventoryAction?.(p,action);
     }

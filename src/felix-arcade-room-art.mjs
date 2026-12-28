@@ -345,6 +345,17 @@ export function drawArcadeFurniture(c,o,leaderboardRows,time=0,skeeState=null){
   r('#40303f',-25,-14,50,12);r('#88476d',-23,-15,46,11);r('#c47c9f',-22,-14,44,2);
   r('#6a3656',-22,-5,44,2);for(const a of [-11,0,11]){r('#a35780',a,-12,1,7);r('#6a3656',a,-7,1,1);}
   r('#bc7797',-21,-14,42,1);r('#e0a4be',-20,-14,11,1);r('#b4929f',-23,5,46,1);
+  if(o.residentBed){
+   // A lived-in improvised couch-bed, not a new footprint or another usable
+   // seat: faded red upholstery, small soft pillow, folded personal blanket.
+   r('#302733',-23,-15,47,13);r('#7c4a63',-22,-14,45,11);
+   r('#aa6d89',-21,-14,42,2);r('#673d52',-22,-4,44,2);
+   r('#493b3a',-23,-16,15,12);r('#a99a81',-22,-16,13,11);
+   r('#dac9a9',-21,-17,11,9);r('#efe0bb',-20,-16,8,2);
+   r('#a29888',-22,-7,13,2);r('#75635c',-9,-14,1,7);
+   r('#334b50',13,-15,10,12);r('#668785',14,-14,8,10);r('#8eb0a4',15,-14,6,2);
+   r('#415e60',14,-8,8,2);r('#a4b7a3',14,-5,8,1);r('#374c50',14,-4,9,2);
+  }
  }
 }
 export function drawArcadeCabinetMarquee(c,cabinet){

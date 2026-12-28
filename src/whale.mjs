@@ -1,3 +1,4 @@
+import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {steerOceanWhale,initialWhalePursuit} from './ocean-whale-pursuit.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {whaleDeepWater,whaleWaterRegion,WHALE_WATERS,randomWhaleShore,isWhaleShore} from './whale-waters.mjs';
@@ -188,8 +189,8 @@ export function whaleRoomStep(g,p,input,old,dt){
  }
  if(tickFishing(g,p,input,old,dt,{whale:true})){driftWhileOccupied(g,p,dt);return true;}
  if(p.ui){
-  for(const k of ['close','next','prev','down','up','use'])if(input[k]&&!old[k])g.inventoryAction?.(p,k);
-  if(input.interact&&!old.interact)g.inventoryAction?.(p,'use');
+  if(!dispatchDialogueInput(g,p,input,old,true)){for(const k of ['close','next','prev','down','up','use'])if(input[k]&&!old[k])g.inventoryAction?.(p,k);
+  if(input.interact&&!old.interact)g.inventoryAction?.(p,'use');}
   input={};
  }
  if(input.inventory&&!old.inventory){g.openInventory?.(p);driftWhileOccupied(g,p,dt);return true;}

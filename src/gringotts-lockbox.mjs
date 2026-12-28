@@ -1,3 +1,4 @@
+import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {enableExpeditionLayers,expeditionPlayers,switchPartitionedExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
 
 export const BANK_LOCKBOX_ROOM='gringotts-lockboxes';
@@ -206,7 +207,7 @@ export function tickBankLockboxes(g,dt,inputs,readInput,primary){
     g.tickHeroVitals?.(p,dt);
     if(p.ui){
       p.moving=false;
-      for(const action of ['close','next','prev','down','up','panel','use','store']){
+      if(!dispatchDialogueInput(g,p,input,old,!!p.ui.bankLockbox))for(const action of ['close','next','prev','down','up','panel','use','store']){
         if(!p.ui)break;
         const pressed=input[action]||action==='use'&&p.ui.bankLockbox&&input.interact;
         if(pressed&&!(old[action]||action==='use'&&old.interact))g.inventoryAction?.(p,action);

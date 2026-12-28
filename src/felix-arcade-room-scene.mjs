@@ -1,9 +1,11 @@
+import {drawWorldSpeech} from './pixel-chat.mjs';
+import {arcadeFelixSpeech} from './felix-arcade-resident.mjs';
 import {preserveDiagnosticLighting} from './ao-lighting-view.mjs';
 import {paintActorAO,paintAmbientContact,paintAOSeam,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {arcadeFelixRenderActor,arcadeFelixResident,FELIX_ARCADE_REMAINS} from './felix-arcade-resident.mjs';
-import {drawArcadeFelixRemains} from './felix-arcade-resident-art.mjs';
+import {drawArcadeFelixRemains,drawArcadeFelixSleeper} from './felix-arcade-resident-art.mjs';
 import {worldMouth} from './dialogue-mouth.mjs';
-import {FELIX_ARCADE_NAME,FELIX_ARCADE_FLOOR,FELIX_ARCADE_DOORWAY,FELIX_ARCADE_ANNEX,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,nearArcadeSkeeBall} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_NAME,FELIX_ARCADE_FLOOR,FELIX_ARCADE_DOORWAY,FELIX_ARCADE_ANNEX,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_FELIX_BED,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,nearArcadeSkeeBall} from './felix-arcade-layout.mjs';
 import {drawArcadeAttract,drawArcadeAmbient,drawArcadeGround,drawArcadeContactShadows,drawArcadeCabinet,drawArcadeCabinetMarquee,drawArcadeFurniture,drawArcadeHearth} from './felix-arcade-room-art.mjs';
 import {arcadeSkeeBallView,arcadeSkeeBallActor} from './felix-arcade-skeeball.mjs';
 import {activeArcadeSeat,arcadeSeatPose} from './felix-arcade-seating.mjs';
@@ -52,7 +54,11 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
  ];
  for(const o of FELIX_ARCADE_REMAINS)entries.push({depth:o.y,paint:()=>drawArcadeFelixRemains(c,o)});
  const felix=arcadeFelixRenderActor(g,PLAYER_RENDER_SIZE),resident=arcadeFelixResident(g);
- if(felix)entries.push({depth:resident.phase==='sleeping'?191.1:felix.y,paint:()=>{if(resident.phase!=='sleeping'&&g.liveEditView?.shadows!==false)paintActorAO(c,felix,PLAYER_RENDER_SIZE,{},'interior');renderer.animator.draw(c,{...felix,speechMouth:worldMouth(party,resident)},g.time,PLAYER_RENDER_SIZE);if(resident.phase==='sleeping'){c.save();c.fillStyle='#ddd0f6';c.font='bold 8px monospace';c.fillText('z',felix.x+5,felix.y-31-Math.sin(time*2)*2);c.restore();}}});
+ if(felix)entries.push({depth:resident.phase==='sleeping'?FELIX_ARCADE_FELIX_BED.y+FELIX_ARCADE_FELIX_BED.hy+.1:felix.y,paint:()=>{
+  if(resident.phase==='sleeping'){drawArcadeFelixSleeper(c,felix,FELIX_ARCADE_FELIX_BED,time,renderer.animator,PLAYER_RENDER_SIZE);return;}
+  if(g.liveEditView?.shadows!==false)paintActorAO(c,felix,PLAYER_RENDER_SIZE,{},'interior');
+  renderer.animator.draw(c,{...felix,speechMouth:worldMouth(party,resident)},g.time,PLAYER_RENDER_SIZE);
+ }});
  const seen=new Set();
  const actors=party.filter(p=>!p.room&&p.hp>0);
  for(const owner of actors){
@@ -76,6 +82,7 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
   drawActorGameplayFx(c,g,actor,PLAYER_RENDER_SIZE,'front');
  }});}
  entries.sort((a,b)=>a.depth-b.depth);for(const e of entries)e.paint();
+ const speech=arcadeFelixSpeech(g);if(speech&&party.some(p=>p.id===speech.playerId&&Math.hypot(p.x-speech.actor.x,p.y-speech.actor.y)<150))drawWorldSpeech(c,{text:speech.text,name:'Felix',anchorX:speech.actor.x,anchorY:speech.actor.y-39,bounds,maxWidth:180,maxLines:4,page:Math.floor(speech.elapsed/3.2)});
  preserveDiagnosticLighting(c,()=>drawArcadeAmbient(c,time,actors));renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);
  c.restore();preserveDiagnosticLighting(c,()=>{drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
  c.save();c.fillStyle='#202232ed';c.fillRect(12,11,139,26);c.fillStyle='#e9dfc2';c.font='bold 12px system-ui';c.textAlign='left';c.textBaseline='alphabetic';c.fillText(FELIX_ARCADE_NAME,20,28);c.restore();

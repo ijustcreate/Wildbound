@@ -2137,6 +2137,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   const nativeControl=e.target.closest?.('button, a[href], summary, input, select, textarea, [contenteditable=true]');
+  // Gameplay dialogue owns keyboard confirmation; native focused buttons must
+  // not turn a held Enter or the movement/Space key into extra replies.
+  if(['play','lobby'].includes(screen)&&game.players.some(p=>p.device==='keyboard'&&p.ui?.shop==='npc-dialogue')&&['Enter','Space'].includes(e.code)&&!nativeControl?.matches('input,select,textarea,[contenteditable=true]')){
+    e.preventDefault();e.stopPropagation();if(e.code==='Enter')keys.add(e.code);else keys.delete(e.code);return;
+  }
   if (e.key==='Tab' && (nativeControl||screen==='lobby')) return;
   if (nativeControl && ['Enter',' '].includes(e.key)) {
     const owner=nativeControl.closest('[data-owner-device]')?.dataset.ownerDevice;

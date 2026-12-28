@@ -1,4 +1,4 @@
-import {nearArcadeFelix,nearArcadeFelixRemains,openArcadeFelixDialogue,yieldFelixArcadeResident} from './felix-arcade-resident.mjs';
+import {nearArcadeFelix,nearArcadeFelixRemains,inspectArcadeFelixRemains,openArcadeFelixDialogue,yieldFelixArcadeResident} from './felix-arcade-resident.mjs';
 import {FELIX_ARCADE_ROOM,nearestArcadeCabinet,nearArcadeAirHockey,nearArcadeLeaderboard,nearArcadeSkeeBall} from './felix-arcade-layout.mjs';
 import {arcadeSkeeBallPrompt,startArcadeSkeeBall} from './felix-arcade-skeeball.mjs';
 import {activeArcadeSeat,nearArcadeSeat,arcadeSeatTaken,sitArcadeChair,nearArcadePrizeBooth} from './felix-arcade-seating.mjs';
@@ -26,7 +26,7 @@ export function felixArcadePrompt(g,p){
 export function interactFelixArcade(g,p){
  if(!inFelixArcade(g,p)||p.ui||p.hp<=0||p.lobbyDisconnected||isFelixArcadeOpen(p.id))return false;
  if(!activeArcadeSeat(g,p)&&nearArcadeSeat(g,p)){yieldFelixArcadeResident(g,p);sitArcadeChair(g,p);return true;}
- if(nearArcadeFelixRemains(p))return openArcadeFelixDialogue(g,p,true);
+ const remains=nearArcadeFelixRemains(p);if(remains)return inspectArcadeFelixRemains(g,p,remains);
  if(nearArcadePrizeBooth(g,p)){p.ui={shop:'npc-dialogue',arcadePrizeBooth:true,ownerDevice:p.device,index:0,node:'coming-soon'};p.consumeInput=true;p.interactUsed=true;p.moving=false;p.charge=0;return true;}
  if(interactFlooHearth(g,p))return true;
  if(nearArcadeSkeeBall(p))return startArcadeSkeeBall(g,p);

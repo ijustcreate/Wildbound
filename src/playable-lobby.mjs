@@ -1,3 +1,4 @@
+import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {lootScavengerPresentation,lootScavengerSubjects} from './loot-scavengers.mjs';
 import {drawLootScavengerRat,drawLootScavengerHoles,drawScavengerLootTwinkle} from './loot-scavenger-art.mjs';
@@ -1070,9 +1071,10 @@ export class PlayableLobby {
         if(!blocked&&!hero.lobbyDisconnected){
           if(edge('inventory')){if(hero.ui)hero.ui=null;else game.openInventory(hero);s.inventoryRelease=true;}
           if(hero.ui){
-            for(const action of ['next','prev','up','down','panel','use','offhand','sockets','store','pick','close','drop','dropOne'])if(edge(action))game.inventoryAction(hero,action);
+            const dialogueInput=dispatchDialogueInput(game,hero,input,s.held);
+            if(!dialogueInput)for(const action of ['next','prev','up','down','panel','use','offhand','sockets','store','pick','close','drop','dropOne'])if(edge(action))game.inventoryAction(hero,action);
             const direction=['next','prev','up','down'].find(key=>input[key]);s.menuRepeat=direction?(s.menuRepeat||0)+dt:0;
-            if(direction&&s.menuRepeat>.35){game.inventoryAction(hero,direction);s.menuRepeat=.24;}
+            if(!dialogueInput&&direction&&s.menuRepeat>.35){game.inventoryAction(hero,direction);s.menuRepeat=.24;}
             s.inventoryRelease=true;
           }
           tickSalvage(game,hero,!!hero.ui&&(!!input.salvage||!!hero.ui.salvagePointer),dt);
@@ -1113,10 +1115,11 @@ export class PlayableLobby {
         if(edge('inventory')){if(p.ui){p.ui=null;s.practiceClosing=true;}else{game.openInventory(p);this.state.invalidate(players);}}
         if(p.ui){
           s.inventoryRelease=true;
-          if(!s.storageUiOpened)for(const action of ['next','prev','up','down','panel','use','offhand','sockets','store','pick','close'])if(edge(action))game.inventoryAction(p,action);
+          const dialogueInput=!!s.storageUiOpened||dispatchDialogueInput(game,p,input,s.held);
+          if(!dialogueInput)for(const action of ['next','prev','up','down','panel','use','offhand','sockets','store','pick','close'])if(edge(action))game.inventoryAction(p,action);
           const direction=['next','prev','up','down'].find(key=>input[key]);
           s.menuRepeat=direction?(s.menuRepeat||0)+dt:0;
-          if(direction&&s.menuRepeat>.35){game.inventoryAction(p,direction);s.menuRepeat=.24;}
+          if(!dialogueInput&&direction&&s.menuRepeat>.35){game.inventoryAction(p,direction);s.menuRepeat=.24;}
         }else if(!p.room&&!s.inventoryRelease){
           const o=this.interactionFor(p);
           if(o?.id==='character-station'&&edge('lobbyInteract'))this.openCharacterStation(p);

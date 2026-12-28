@@ -1,3 +1,4 @@
+import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {equippedShield} from './items.mjs';
 import {ARENA_ARRIVAL,ARENA_BAR,ARENA_BAR_SERVICE,ARENA_ENTRANCES,ARENA_STAIRS,DIAGON_ARENA_ROOM,arenaCanFight,arenaFighter,arenaPlayerSource,inDiagonArena} from './diagon-arena-layout.mjs';
 import {ARENA_DRINK_ITEMS,CHAMPION_DRINK,championUnlocked,recordChampionKnockout} from './arena-drink-state.mjs';
@@ -217,7 +218,7 @@ export function tickDiagonArena(g,dt,inputs){
   tickPlayerIce(p,dt);g.tickPlayerCombatTimers?.(p,dt);g.tickHeroVitals?.(p,dt);
   if(p.ui){
    p.moving=false;p.charge=0;p.bowAiming=false;p.swordChargeAim=false;
-   for(const action of PANEL_ACTIONS)if(p.ui&&input[action]&&!previous[action])g.inventoryAction?.(p,action);
+   if(!dispatchDialogueInput(g,p,input,previous))for(const action of PANEL_ACTIONS)if(p.ui&&input[action]&&!previous[action])g.inventoryAction?.(p,action);
    continue;
   }
   if(p.stun>0||p.frozen>0||p.sleeping>0){p.moving=false;continue;}

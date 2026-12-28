@@ -37,12 +37,13 @@ export const FELIX_ARCADE_FURNITURE=Object.freeze([
  {id:'air-hockey',kind:'air-hockey',x:140,y:180,hx:29,hy:14},
  {id:'ghost-maze',kind:'cocktail',theme:'star',title:'Ghost Maze',playable:true,x:370,y:186,hx:20,hy:12},
  {id:'right-chair',kind:'stool',x:401,y:186,hx:7,hy:5},
- {id:'bench',kind:'bench',x:38,y:301,hx:25,hy:9},
+ {id:'bench',kind:'bench',residentBed:true,x:38,y:301,hx:25,hy:9},
  {id:'leaderboard',kind:'leaderboard',x:436,y:36,hx:62,hy:3},
  {id:'wildwest-pinball',kind:'pinball',title:'Wild West Pinball',theme:'treasure',playable:true,x:589,y:119,hx:22,hy:34},
  {id:'jungle-temple-pinball',kind:'pinball',title:'Jungle Temple Pinball',theme:'moss',playable:true,x:653,y:119,hx:22,hy:34},
  {id:'skee-ball',kind:'skee-ball',title:'Skee-Ball',theme:'race',playable:true,x:743,y:165,hx:31,hy:62},
 ].map(Object.freeze));
+export const FELIX_ARCADE_FELIX_BED=FELIX_ARCADE_FURNITURE.find(o=>o.residentBed);
 export const FELIX_ARCADE_DECOR=Object.freeze([
  {x:83,y:92,w:354,h:48},{x:83,y:150,w:354,h:48},
  {x:83,y:208,w:354,h:48},

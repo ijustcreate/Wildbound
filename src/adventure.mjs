@@ -1,3 +1,4 @@
+import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {sustainedFlight,hostileArrowCanHitFlight} from './enemy-flight-combat.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {tickRoomLootScavengers} from './room-loot-scavengers.mjs';
@@ -1438,7 +1439,8 @@ export const adventureMethods = {
         p.charge = 0;
         p.interactTime = 0;
         p.interactUsed = false;
-        for (const a of [
+        const dialogueInput=dispatchDialogueInput(this,p,i,old);
+        if(!dialogueInput)for (const a of [
           "next",
           "prev",
           "down",
@@ -1457,7 +1459,7 @@ export const adventureMethods = {
           if (edge(a)) this.inventoryAction(p, a);
         const direction = ["next", "prev", "down", "up"].find((k) => i[k]);
         p.menuRepeat = direction ? (p.menuRepeat || 0) + dt : 0;
-        if (direction && p.menuRepeat > 0.35) {
+        if (!dialogueInput && direction && p.menuRepeat > 0.35) {
           this.inventoryAction(p, direction);
           p.menuRepeat = 0.24;
         }
