@@ -1,3 +1,7 @@
+# December 27 stronger ambient occlusion and experimental view
+
+Geometry-informed cached AO fields and neutral lighting diagnostic. [Handoff](history/2026-12-27-ambient-depth-diagnostic.md).
+
 # December 27 Twilight follow-up and Starglobe
 
 Inclusive rat cleanup, flight spawns, Brinebell exteriors, and Starglobe relocated. [Combined handoff](history/2026-12-27-twilight-starglobe-followup.md).

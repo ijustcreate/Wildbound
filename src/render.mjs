@@ -1,3 +1,4 @@
+import {diagnosticLightingViewEnabled,withDiagnosticMaterials,preserveDiagnosticLighting} from './ao-lighting-view.mjs';
 import {paintSceneryAO,aoMaterial,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {lootScavengerSubjects,lootScavengerPresentation} from './loot-scavengers.mjs';
 import {drawLootScavengerRat,drawLootScavengerHoles,drawScavengerLootTwinkle} from './loot-scavenger-art.mjs';
@@ -665,7 +666,11 @@ export class Renderer {
   }
   clearSplitRenderers(){for(const child of this.splitRenderers?.values()||[])this.releaseSplitRenderer(child);this.splitRenderers?.clear();}
   drawMultiplayer(game,dt){return drawMultiplayerFrame(this,game,dt,Renderer);}
-  draw(game, dt, {sealCapture=false, sharedWorldShadows}={}) {
+  draw(game,dt,options={}){
+    if(!diagnosticLightingViewEnabled()||game.phase!=='play')return this.drawScene(game,dt,options);
+    return withDiagnosticMaterials(this.ctx,()=>this.drawScene(game,dt,options));
+  }
+  drawScene(game, dt, {sealCapture=false, sharedWorldShadows}={}) {
     // A solo outdoor Wilds frame is a complete redraw. Do not carry a stale
     // clip, alpha, compositing mode or backing pixels from an earlier scene
     // (including portal, room, shadow and split-camera draws). Never reset a
@@ -677,7 +682,7 @@ export class Renderer {
     if(!sealCapture)this.playHudBounds=[];
     if(!this.splitChild&&!sealCapture){this.minimapTravelTargets=[];beginMapHudFrame(this,game);}
     if(!this.splitChild&&!sealCapture)beginHeadwearFrame(game);
-    if(!this.splitChild&&!sealCapture&&this.drawMultiplayer(game,dt))return;
+    if(!this.splitChild&&!sealCapture&&preserveDiagnosticLighting(this.ctx,()=>this.drawMultiplayer(game,dt)))return;
     beginBabblefishFrame(this,game,sealCapture);
     this.animator.beginCrowd(game,this);
     this.animator.twilightReality=twilightActorView(this,game);
@@ -686,8 +691,8 @@ export class Renderer {
       withFrontierHome(game.trainTest,game.trainTest.finalGame?.western,()=>drawTrainTest(this,game,dt));
       const {w,h}=this.viewport;
       finishBabblefishFrame(this,game);
-      if(!game.trainTest.wildLandsOverview)this.lootPrompts(game,w,h);
-      if(!sealCapture&&!game.trainTest.wildLandsOverview)drawSpeedometer(this.ctx,game,w,h,this.cameraOwnerIds,this.hudAnchor);
+      if(!game.trainTest.wildLandsOverview)preserveDiagnosticLighting(this.ctx,()=>this.lootPrompts(game,w,h));
+      if(!sealCapture&&!game.trainTest.wildLandsOverview)preserveDiagnosticLighting(this.ctx,()=>drawSpeedometer(this.ctx,game,w,h,this.cameraOwnerIds,this.hudAnchor));
       finishSharedCamera(this,game,w,h);
       return;
     }
@@ -788,7 +793,7 @@ export class Renderer {
     if(game.liveEditView?.weather!==false){drawRain(ctx,game,this.camera,w,h,false,'ground');drawGroundRainAccents(ctx,game,this.camera,w,h);}
     drawForestGround(ctx,game,p=>this.visible(p,w,h,160)&&(!this.lod||Math.abs(Math.floor(p.x+p.y))%(this.lod===1?2:4)===0),{dynamicShadows,shaderGrass:this.shaderGrass});
     drawShadowGroundFog(ctx,game,bridgeBounds,'base');
-    drawForestSunlight(ctx,game,{left:this.camera.x-w/(2*this.camera.zoom),right:this.camera.x+w/(2*this.camera.zoom),top:this.camera.y-h/(2*this.camera.zoom),bottom:this.camera.y+h/(2*this.camera.zoom)},daylight(game)*(game.weather?.type==='monsoon'?.35:1));
+    preserveDiagnosticLighting(ctx,()=>drawForestSunlight(ctx,game,{left:this.camera.x-w/(2*this.camera.zoom),right:this.camera.x+w/(2*this.camera.zoom),top:this.camera.y-h/(2*this.camera.zoom),bottom:this.camera.y+h/(2*this.camera.zoom)},daylight(game)*(game.weather?.type==='monsoon'?.35:1)));
     if(game.generatedEnvironment==='graveyard'){
       this.cemeteryFog ||= new CemeteryFogRenderer();
       this.cemeteryFog.prepare(game,this.camera,w,h,this.animator.lighting);
@@ -812,7 +817,7 @@ export class Renderer {
         if (scenes?.length) {
           for (const [index,scene] of scenes.entries()) {
             const sun = runtimeSun(game,scene.shadowMaps.lightAzimuth,scene.shadowMaps.lightElevation);
-            drawRealtimeWorldShadows(ctx,scene,left,top,{...shadows.options,...sun,...waterShadowOpts,casters:index===0?casters:[]});
+            preserveDiagnosticLighting(ctx,()=>drawRealtimeWorldShadows(ctx,scene,left,top,{...shadows.options,...sun,...waterShadowOpts,casters:index===0?casters:[]}));
           }
         } else {
           const key = `${game.generatedEnvironment}:${cx}:${cy}`;
@@ -825,7 +830,7 @@ export class Renderer {
             if (this.shadowFallbacks.size>12) this.shadowFallbacks.delete(this.shadowFallbacks.keys().next().value);
           }
           const sun = runtimeSun(game,fallback.shadowMaps.lightAzimuth,fallback.shadowMaps.lightElevation);
-          drawRealtimeWorldShadows(ctx,fallback,left,top,{...shadows.options,...sun,...waterShadowOpts,casters});
+          preserveDiagnosticLighting(ctx,()=>drawRealtimeWorldShadows(ctx,fallback,left,top,{...shadows.options,...sun,...waterShadowOpts,casters}));
         }
       }
     }
@@ -833,7 +838,7 @@ export class Renderer {
       const bounds={left:this.camera.x-w/(2*this.camera.zoom),right:this.camera.x+w/(2*this.camera.zoom),top:this.camera.y-h/(2*this.camera.zoom),bottom:this.camera.y+h/(2*this.camera.zoom)};
       paintSceneryAO(ctx,this,this.decor,{bounds,baseFor:propBase,visible:(p,m)=>this.visible(p,w,h,m),materialFor:(p,b)=>waterAt(game,b.x,b.y)==='water'?'water':aoMaterial(game.generatedEnvironment),reduced:reduceFx,cacheKey:cacheWorld});
     }
-    if(dynamicShadows&&game.phase==='play')this.worldLights.drawGround(ctx,this.animator.lighting,(s,radius)=>this.visible(s,w,h,radius));
+    if(dynamicShadows&&game.phase==='play')preserveDiagnosticLighting(ctx,()=>this.worldLights.drawGround(ctx,this.animator.lighting,(s,radius)=>this.visible(s,w,h,radius)));
     drawExpansion(ctx,game,(p,margin=64)=>this.visible(p,w,h,margin),{structuresOnly:true,lightPaint:dynamicShadows?(c,f,paint)=>this.worldLights.drawStructure(c,f,paint,this.animator.lighting):null});
     drawTemple(ctx,game,this.animator,{lightPaint:dynamicShadows?(c,f,paint)=>this.worldLights.drawStructure(c,f,paint,this.animator.lighting):null});
     drawDestruction(ctx,game,p=>this.visible(p,w,h,80),{groundOnly:true});
@@ -1428,7 +1433,7 @@ export class Renderer {
     drawFallingLeaves(ctx,game,p=>this.visible(p,w,h,160));
     drawBiomeAir(ctx,game,p=>this.visible(p,w,h,30),{left:Math.max(0,this.camera.x-w/this.camera.zoom/2),top:Math.max(0,this.camera.y-h/this.camera.zoom/2),right:Math.min(WORLD,this.camera.x+w/this.camera.zoom/2),bottom:Math.min(WORLD,this.camera.y+h/this.camera.zoom/2)},this.lod);
     drawMysteryWorld(ctx,game);
-    drawHouseLights(ctx,game);
+    preserveDiagnosticLighting(ctx,()=>drawHouseLights(ctx,game));
     drawShadowLevelTint(ctx,game,bridgeBounds);
     ctx.restore();
     // Air veil stays below exploration darkness and every HUD/menu element.
@@ -1448,20 +1453,20 @@ export class Renderer {
     drawRoofFragments(ctx,game,true,(a,margin)=>this.visible(a,w,h,margin));
     if(game.house?.floors?.length&&game.liveEditView?.weather!==false)drawRain(ctx,game,this.camera,w,h,true);
     ctx.restore();
-    drawNightLight(ctx, game, this.camera, w, h,null,{occluded:dynamicShadows});
-    drawPortalFlash(ctx,game,w,h,this.cameraOwnerIds);
-    drawMarshFireflyGlows(ctx,game,this.camera,w,h);
-    if(['forest','beach','ice','desert','graveyard','swamp','house'].includes(game.generatedEnvironment)&&!this.animator.twilightReality)drawSunriseLight(ctx,game,this,w,h);
-    drawTwilightWorld(this,game,w,h);
+    preserveDiagnosticLighting(ctx,()=>drawNightLight(ctx, game, this.camera, w, h,null,{occluded:dynamicShadows}));
+    preserveDiagnosticLighting(ctx,()=>drawPortalFlash(ctx,game,w,h,this.cameraOwnerIds));
+    preserveDiagnosticLighting(ctx,()=>drawMarshFireflyGlows(ctx,game,this.camera,w,h));
+    if(['forest','beach','ice','desert','graveyard','swamp','house'].includes(game.generatedEnvironment)&&!this.animator.twilightReality)preserveDiagnosticLighting(ctx,()=>drawSunriseLight(ctx,game,this,w,h));
+    preserveDiagnosticLighting(ctx,()=>drawTwilightWorld(this,game,w,h));
     if(sealCapture)return;
     finishBabblefishFrame(this,game);
     if(game.liveEditView?.weather!==false)drawWeather(ctx, game, w, h);
-    this.houseRoomTitle(ctx,game,w,h);
-    drawMysteryTracker(ctx,game,w);
-    this.lootPrompts(game, w, h);
-    drawCarPrompts(ctx,game,this.camera,w,h,this.cameraOwnerIds);
-    drawSpeedometer(ctx,game,w,h,this.cameraOwnerIds,this.hudAnchor);
-    drawActionFeedback(ctx,game,this.camera,w,h,this.cameraOwnerIds);
+    preserveDiagnosticLighting(ctx,()=>this.houseRoomTitle(ctx,game,w,h));
+    preserveDiagnosticLighting(ctx,()=>drawMysteryTracker(ctx,game,w));
+    preserveDiagnosticLighting(ctx,()=>this.lootPrompts(game, w, h));
+    preserveDiagnosticLighting(ctx,()=>drawCarPrompts(ctx,game,this.camera,w,h,this.cameraOwnerIds));
+    preserveDiagnosticLighting(ctx,()=>drawSpeedometer(ctx,game,w,h,this.cameraOwnerIds,this.hudAnchor));
+    preserveDiagnosticLighting(ctx,()=>drawActionFeedback(ctx,game,this.camera,w,h,this.cameraOwnerIds));
     const bx = w / 2 + (CENTER - this.camera.x) * this.camera.zoom,
       by = h / 2 + (CENTER - this.camera.y) * this.camera.zoom;
     if (bx < 0 || bx > w || by < 0 || by > h) {
@@ -1526,8 +1531,8 @@ export class Renderer {
       ctx.fillText(p.name + " Â· REVIVE", x, y + 14);
     }
     if(!this.splitChild){
-      drawVisiblePlayMap(this,game,w,h,(r,mw,mh)=>r.minimap(r.ctx,game,mw,mh));
-      drawNightStatus(ctx,game,w,h,this.playHudMap);
+      preserveDiagnosticLighting(ctx,()=>drawVisiblePlayMap(this,game,w,h,(r,mw,mh)=>r.minimap(r.ctx,game,mw,mh)));
+      preserveDiagnosticLighting(ctx,()=>drawNightStatus(ctx,game,w,h,this.playHudMap));
     }
     finishSharedCamera(this,game,w,h);
     this.drawRoomWindows(ctx,game,w,h);

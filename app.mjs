@@ -34,6 +34,7 @@ import {radarMinimapEnabled,setRadarMinimapEnabled} from './src/radar-minimap-se
 import {boardMarkerEnabled,setBoardMarkerEnabled} from './src/board-marker-setting.mjs';
 import {dynamicShadowsEnabled,setDynamicShadowsEnabled} from './src/shadow-settings.mjs';
 import {ambientOcclusionSettings,setAmbientOcclusionSettings} from './src/ambient-occlusion.mjs';
+import {diagnosticLightingViewEnabled,setDiagnosticLightingView} from './src/ao-lighting-view.mjs';
 import {adaptiveEffectsEnabled,setAdaptiveEffects} from './src/simulation-cadence.mjs';
 import {hudIcon} from './src/hud-icons.mjs';
 import {playControlIcon,syncPlayPvpBadge} from './src/play-chrome-icons.mjs';
@@ -1800,6 +1801,7 @@ const campHints={
  'dynamic-shadows-toggle':'Use real-time shadows in the world.',
  'ambient-occlusion-toggle':'Add subtle contact depth around grounded objects and walls.',
  'ambient-occlusion-strength':'Adjust contact depth without changing the sun shadows.',
+ 'ao-lighting-view-toggle':'Experimental clay-style view of the world with neutral materials and existing illumination.',
  'adaptive-effects-toggle':'Temporarily simplify shadows and particles below 30 FPS.',
  'sound-toggle':'Turn music and all sound effects on or off.',
  'controller-layout':'Choose a preset or your own bindings.',
@@ -1973,6 +1975,8 @@ $('ambient-occlusion-toggle').checked=ao.enabled;
 $('ambient-occlusion-strength').value=String(ao.strength);
 $('ambient-occlusion-toggle').onchange=e=>setAmbientOcclusionSettings({enabled:e.target.checked});
 $('ambient-occlusion-strength').addEventListener('input',e=>setAmbientOcclusionSettings({strength:Number(e.target.value)}));
+$('ao-lighting-view-toggle').checked=diagnosticLightingViewEnabled();
+$('ao-lighting-view-toggle').onchange=e=>setDiagnosticLightingView(e.target.checked);
 
 $("adaptive-effects-toggle").checked=adaptiveEffectsEnabled();
 $("adaptive-effects-toggle").onchange=e=>setAdaptiveEffects(e.target.checked);

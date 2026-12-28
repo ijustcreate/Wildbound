@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {aoMaterial,aoFootprint,AO_DEFAULTS,readAmbientOcclusion,setAmbientOcclusionSettings,ambientOcclusionStrength,paintSceneryAO,paintAORoomRim,paintActorAO,paintAOWalls} from '../src/ambient-occlusion.mjs';
+import {aoKernelGeometry,aoKernelAlpha,aoMaterial,aoFootprint,AO_DEFAULTS,readAmbientOcclusion,setAmbientOcclusionSettings,ambientOcclusionStrength,paintSceneryAO,paintAORoomRim,paintActorAO,paintAOWalls} from '../src/ambient-occlusion.mjs';
 import fs from 'node:fs';
 const storage=()=>{let value;return {getItem:()=>value,setItem:(k,v)=>{value=v;}};};
 test('ambient setting defaults, clamps, persists independently and survives invalid storage',()=>{
@@ -32,4 +32,14 @@ test('airborne, spectral, swimming, and carried actors do not get grounded AO',(
 });
 test('native graphics menu includes both accessible controls wired to persisted strength',()=>{
  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),app=fs.readFileSync(new URL('../app.mjs',import.meta.url),'utf8');assert.match(html,/id="ambient-occlusion-toggle" type="checkbox"/);assert.match(html,/id="ambient-occlusion-strength" type="range"/);assert.match(app,/setAmbientOcclusionSettings\(\{enabled:e.target.checked\}\)/);assert.match(app,/setAmbientOcclusionSettings\(\{strength:Number\(e.target.value\)\}\)/);
+});
+
+test('occluder height extends the field, and ambient obstruction falls away from solid edges',()=>{
+ const short=aoKernelGeometry(20,12,true,12),tall=aoKernelGeometry(20,12,true,80);
+ assert.ok(tall.reach>short.reach&&tall.x>short.x);
+ const edge=aoKernelAlpha(tall.coreX,0,tall),near=aoKernelAlpha(tall.coreX+4,0,tall),far=aoKernelAlpha(tall.coreX+tall.reach*.7,0,tall);
+ assert.ok(edge>.6&&edge>near&&near>far&&far>0);
+ assert.equal(aoKernelAlpha(tall.x+2,0,tall),0);
+ assert.equal(aoKernelAlpha(-tall.coreX-4,0,tall),near);
+ assert.ok(aoKernelAlpha(tall.coreX+short.reach,0,tall)>aoKernelAlpha(short.x,0,short));
 });

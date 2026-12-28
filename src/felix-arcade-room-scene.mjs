@@ -1,3 +1,4 @@
+import {preserveDiagnosticLighting} from './ao-lighting-view.mjs';
 import {paintActorAO,paintAmbientContact,paintAOSeam,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {arcadeFelixRenderActor,arcadeFelixResident,FELIX_ARCADE_REMAINS} from './felix-arcade-resident.mjs';
 import {drawArcadeFelixRemains} from './felix-arcade-resident-art.mjs';
@@ -39,7 +40,7 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
   for(const f of FELIX_ARCADE_FURNITURE)if(f.kind!=='leaderboard')paintAmbientContact(c,{x:f.x,y:f.y,rx:f.hx+5,ry:f.hy+5,box:true,material:'interior'});
   c.restore();
  }
- drawArcadeContactShadows(c);renderer.drawWorldLoot(g,w,h);
+ preserveDiagnosticLighting(c,()=>drawArcadeContactShadows(c));renderer.drawWorldLoot(g,w,h);
  const owners=Array.from(renderer.cameraOwnerIds||[]);
  const nearby=new Set(party.filter(p=>!owners?.length||owners.includes(p.id)).map(p=>nearArcadeAirHockey(p)?'air-hockey':nearArcadeSkeeBall(p)?'skee-ball':nearestArcadeCabinet(p)?.id).filter(Boolean));
  const entries=[
@@ -75,8 +76,8 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
   drawActorGameplayFx(c,g,actor,PLAYER_RENDER_SIZE,'front');
  }});}
  entries.sort((a,b)=>a.depth-b.depth);for(const e of entries)e.paint();
- drawArcadeAmbient(c,time,actors);renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);
- c.restore();drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
+ preserveDiagnosticLighting(c,()=>drawArcadeAmbient(c,time,actors));renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);
+ c.restore();preserveDiagnosticLighting(c,()=>{drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
  c.save();c.fillStyle='#202232ed';c.fillRect(12,11,139,26);c.fillStyle='#e9dfc2';c.font='bold 12px system-ui';c.textAlign='left';c.textBaseline='alphabetic';c.fillText(FELIX_ARCADE_NAME,20,28);c.restore();
- drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
+ drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));});
 }
