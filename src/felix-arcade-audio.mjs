@@ -1,3 +1,4 @@
+import {SKY_SKIN_CUES,SKY_SKIN_RATE,skySkinCue,skySkinSoundBuffer} from './felix-arcade-sky-audio.mjs';
 import {ARCADE_FOLEY_GAMES,ARCADE_FOLEY_CUES,ARCADE_FOLEY_RATE} from './felix-arcade-foley.mjs';
 // Process the local Wildbound soundtrack and original Air Hockey groove.
 // No third-party samples or network sources are used by this module.
@@ -174,7 +175,7 @@ const PINBALL_CUES=Object.freeze({
 const CUES=Object.freeze({
  ...ARCADE_FOLEY_CUES,
  ...PINBALL_CUES,
- ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,...SKY_CUES,...BURROW_CUES,
+ ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,...SKY_CUES,...SKY_SKIN_CUES,...BURROW_CUES,
  'hockey-dash':[.15,210,75,.64,.105],'hockey-dash-hit':[.12,790,230,.51,.14],
  'hockey-tap':[.065,1280,680,.67,.125], 'hockey-strike':[.12,830,320,.72,.175], 'hockey-wall':[.09,460,180,.78,.14],
  'hockey-target':[.16,560,190,.56,.14], 'hockey-goal':[.28,560,1050,.12,.16], 'hockey-win':[.44,410,1120,.09,.15], 'hockey-loss':[.42,370,98,.36,.14],
@@ -190,7 +191,7 @@ const CUES=Object.freeze({
  'interact':[.12,330,180,.28,.10], 'key-pickup':[.18,650,1010,.09,.13], 'chest-open':[.24,430,750,.26,.15], 'chest-locked':[.10,110,74,.52,.09],
 });
 export const FROG_SOUND_IDS=Object.freeze(['car-near','splash','home-arrive','frog-win','frog-loss','frog-start','frog-hop','frog-land','frog-tongue','frog-bug','frog-friend','frog-car-hit','frog-timeout','frog-stage']);
-export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)&&!SKY_SOUND_IDS.includes(id)&&!Object.hasOwn(PINBALL_CUES,id)&&!Object.hasOwn(ARCADE_FOLEY_CUES,id)));
+export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)&&!SKY_SOUND_IDS.includes(id)&&!Object.hasOwn(SKY_SKIN_CUES,id)&&!Object.hasOwn(PINBALL_CUES,id)&&!Object.hasOwn(ARCADE_FOLEY_CUES,id)));
 // Original nonmusical water foley: noisy initial water sheet, then irregular
 // small splatter impacts and a gently thinning runoff tail. No oscillators or
 // pitched drum envelope, no external recordings, no runtime audio graph cost.
@@ -277,6 +278,7 @@ export function burrowOofBuffer(ctx){
  const g=.68/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=g;return b;
 }
 export function midnightSoundBuffer(ctx,id){
+ if(SKY_SKIN_CUES[id])return skySkinSoundBuffer(ctx,id);
  if(GHOST_CUES[id])return ghostSoundBuffer(ctx,id);
  if(id==='burrow-oof')return burrowOofBuffer(ctx);
  if(STAR_CUES[id])return starSoundBuffer(ctx,id);
@@ -300,7 +302,7 @@ export class MidnightSfx{
   const a=this.audio,c=a?.ctx;if(!CUES[id]||!a?.enabled||a.pageActive===false||!a.settings?.master||!a.settings?.sfx||!c||c.state!=='running'||!a.buses?.sfx)return false;
   if(c!==this.context){this.stop();this.cache.clear();this.last.clear();this.context=c;}
   const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:id.startsWith('maze-dot')?.10:id==='star-fire'?.10:id==='star-enemy-fire'?.11:id==='star-explosion'?.075:id==='star-dive'?.16:id==='star-warning'?.20:.09;
-  if(now-prior<(ARCADE_FOLEY_RATE[id]??throttle))return false;
+  if(now-prior<(SKY_SKIN_RATE[id]??ARCADE_FOLEY_RATE[id]??throttle))return false;
   if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear|burrow-(?:oof|clear|respawn|win|treasure)|star-(?:player-hit|loss|stage-clear|bonus-clear|capture|rescue|link|reserve|extra-life)/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
   let source,gain,v;
   try{if(!this.cache.has(id))this.cache.set(id,midnightSoundBuffer(c,id));
@@ -363,7 +365,7 @@ export function playStarEffect(id){return STAR_SOUND_IDS.includes(id)&&starSfx?.
 export function stopStarEffects(){starSfx?.stop();}
 
 export function createPinballEffects(){const effects=new MidnightSfx(mixer);return id=>id==='pinball-stop'?(effects.stop(),true):Object.hasOwn(PINBALL_CUES,id)&&effects.play(id);}
-export function createSkyEffects(){const effects=new MidnightSfx(mixer);return id=>id==='sky-stop'?(effects.stop(),true):SKY_SOUND_IDS.includes(id)&&effects.play(id);}
+export function createSkyEffects(){const effects=new MidnightSfx(mixer);let prior='';return (id,theme='dragons')=>{if(id==='sky-stop'){effects.stop();return true;}const cue=skySkinCue(id,theme);if(!cue)return false;if(prior!==theme){effects.stop();prior=theme;}return effects.play(cue);};}
 export function createGhostEffects(){const effects=new MidnightSfx(mixer);return id=>id==='maze-stop'?(effects.stop(),true):GHOST_SOUND_IDS.includes(id)&&effects.play(id);}
 export function playBurrowEffect(id){return BURROW_SOUND_IDS.includes(id)&&burrowSfx?.play(id)||false;}
 export function stopBurrowEffects(){burrowSfx?.stop();}

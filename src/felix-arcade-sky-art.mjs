@@ -16,6 +16,15 @@ function terrainRows(stage,scroll,left,right){
  const x=left+j*w*.57+hash(n*27)*w*.43,y=yy+25+hash(n*31)*78,rx=14+hash(n*13)*31,ry=17+hash(n*41)*38;
  islands.push({id:'land:'+stage+':'+k+':'+j,row:k,key:n,x,y,rx,ry});}}return {rows,islands};
 }
+// Same seeded shoreline formula as coast(): ground impacts use the visible
+// sand/land extent, not a rectangular island approximation or biome name.
+export function skySurfaceAt(stage,scroll,x,y,left=83,right=300){
+ const {islands}=terrainRows(stage,scroll,left,right);
+ for(const a of islands){const v=y-a.y,hh=Math.max(2,a.ry),ww=Math.max(2,a.rx);if(Math.abs(v)>hh)continue;
+  const q=v/hh,shape=Math.sqrt(Math.max(0,1-q*q)),phase=hash(a.key*91)*6.28,lobe=.85+.18*Math.sin(q*5+phase)+.12*Math.sin(q*11+phase*.7),shift=Math.sin(q*4+phase)*ww*.13,half=ww*shape*lobe;
+  if(x>=a.x+shift-half&&x<=a.x+shift+half)return 'land';}
+ return 'water';
+}
 export function skySurfaceLayout(stage,scroll,left=83,right=300){
  const {rows,islands}=terrainRows(stage,scroll,left,right),out=[];
  // Use the actual island centers and retain their row identity as they scroll.
