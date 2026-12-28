@@ -67,6 +67,7 @@ import {swordLoadout,swordTiming,swordChargeReach,swordChargeWidth,swordDashCont
 import {REALMS,realmVoidBlocked,realmSafeSpawn,realmEventContext} from './realm-world.mjs';
 import {REALM_EVENTS,startRealmEvent,seedRealmLife} from './realm-life.mjs';
 import {SHORE_GOBLIN_EVENT,tickShoreGoblin} from './shore-goblin-ai.mjs';
+import {tickMurlocFireEscape} from './shore-fire-escape.mjs';
 import {tickGhost,interruptGhost} from './ghost-ai.mjs';
 import {interruptShoreGoblin} from './shore-goblin-state.mjs';
 import {encounterCue} from './encounter-cues.mjs';
@@ -1934,6 +1935,7 @@ export class Game {
       if(e.kind==='squirrel'&&tickSquirrelTree(this,e,dt,targets))continue;
       if(tickEnemyQuicksand(this,e,dt))continue;
       if(tickEnemyIceWater(this,e,dt))continue;
+      if((e.kind==='shore_goblin'||e.kind==='bullywug')&&tickMurlocFireEscape(this,e,dt,true))continue;
       if(e.cryptBoss||e.denSpider)continue;
       if(e.smokeMonsterRole){tickSmokeMonster(this,e,dt);continue;}
       if(e.swordHitPause>0){e.swordHitPause=Math.max(0,e.swordHitPause-dt);e.flash=Math.max(0,(e.flash||0)-dt);e.moving=false;continue;}

@@ -4,6 +4,7 @@ import {clearShot,navigateEnemy} from './navigation.mjs';
 import {rules} from './definitions.mjs';
 import {shoreGoblinMotion} from './shore-goblin-motion.mjs';
 import {interruptShoreGoblin} from './shore-goblin-state.mjs';
+import {tickMurlocFireEscape} from './shore-fire-escape.mjs';
 export const SHORE_GOBLIN_EVENT=Object.freeze({name:'The kelpguard shore goblins',kind:'shore_goblin',environment:'beach',requiredStartArea:'sand',count:3,hp:72,speed:65,damage:11,weight:6,enemies:[{kind:'shore_goblin',count:1,shoreRole:'melee',shoreColor:0},{kind:'shore_goblin',count:1,shoreRole:'spear',shoreColor:1},{kind:'shore_goblin',count:1,shoreRole:'healer',shoreColor:2}],verse:'Three bright fins rise where breakers foam.\nThey guard the tide that calls them home.',tip:'The club and spear guard the violet healer. Interrupt its glowing staff, then dodge the spear line.'});
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const allies=(g,e)=>g.enemies.filter(q=>['shore_goblin','bullywug'].includes(q.kind)&&q.group===e.group&&q.hp>0&&q.faction!=='ally');
@@ -17,6 +18,7 @@ export function tickShoreGoblin(g,e,targets,dt,stats={}){
  if(e.state==='snared'){e.animationAction='cower';e.shoreAction=null;e.poseTime=null;e.timer-=dt;if(e.timer<=0)e.hp=0;return;}
  const trap=g.traps?.find(t=>t.life>0&&dist(e,t)<30);if(trap?.variant==='slow')e.rooted=.5;else if(trap){trap.life=0;interruptShoreGoblin(e);if(trap.variant==='interrupt')e.shoreRecovery=1.8;else{e.state='snared';e.timer=rules.captureTime*(trap.capture||1);}g.onSound?.('trap',e);return;}
  if(e.stun>0){e.stun=Math.max(0,e.stun-dt);interruptShoreGoblin(e);return;}
+ if(tickMurlocFireEscape(g,e,dt))return;
  if(e.shoreRecovery>0){e.shoreRecovery=Math.max(0,e.shoreRecovery-dt);e.animationAction=e.shoreRecovery>.4?'hurt':'guard';e.poseTime=null;if(!e.shoreRecovery)e.state='hunt';return;}
  const squad=allies(g,e),visible=targets.filter(p=>p.hp>0&&!p.room),healer=squad.find(q=>q.shoreRole==='healer'),anchor=healer||e;
  const target=visible.reduce((a,b)=>!a||dist(anchor,b)<dist(anchor,a)?b:a,null);

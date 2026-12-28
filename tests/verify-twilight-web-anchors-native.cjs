@@ -1,0 +1,30 @@
+const {app,BrowserWindow}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const out=path.join(process.cwd(),'test-output','twilight-web-anchors');fs.mkdirSync(out,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wb-webanchors-')));app.commandLine.appendSwitch('mute-audio');
+app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:960,height:640,useContentSize:true,webPreferences:{offscreen:true,backgroundThrottling:false}});w.webContents.setAudioMuted(true);const errors=[];w.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
+try{await w.loadFile(path.join(process.cwd(),'index.html'),{query:{tools:'1'}});const r=await w.webContents.executeJavaScript(`(async()=>{
+await wildboundBoot.ready;
+const {drawTreeWeb,treeWebBranchMotion}=await import('./src/spider-tree-web-art.mjs'),{drawGroundWeb,webRasterStats}=await import('./src/spider-web-art.mjs'),{drawForestTree}=await import('./src/forest-tree-art.mjs'),{forestSettings}=await import('./src/forest-settings.mjs');
+Object.assign(forestSettings,{wind:1.7,canopySway:.6});
+const tree={kind:'tree',treeType:'oak',x:480,y:360,rootY:360,size:160,seed:40,webbed:true};
+const left={x:344,y:410,radius:104},right={x:620,y:410,radius:104},link={wildColonyLink:true,ax:390,ay:410,bx:574,by:410,x:482,y:410,halfWidth:35};
+const images={},checks=[],check=(v,m)=>{if(!v)throw Error(m);checks.push(m)};
+const game=(twilight)=>({weather:{type:'monsoon',intensity:2},trainTest:{activeTwilightReality:twilight,design:{wildLands:true}}});
+const cv=document.createElement('canvas');cv.width=960;cv.height=640;const c=cv.getContext('2d',{willReadFrequently:true});
+const diff=(a,b)=>a.reduce((n,x,i)=>n+(x!==b[i]),0);
+const sample=(x,y,w,h)=>new Uint8ClampedArray(c.getImageData(x,y,w,h).data);
+const capture=(name,time,twilight)=>{c.clearRect(0,0,960,640);c.fillStyle=twilight?'#17172e':'#405d35';c.fillRect(0,0,960,640);drawGroundWeb(c,left,time,game(twilight));drawGroundWeb(c,right,time,game(twilight));drawGroundWeb(c,link,time,game(twilight));drawForestTree(c,tree,time,game(twilight));drawTreeWeb(c,tree,time,game(twilight));images[name]=cv.toDataURL();};
+const select=t=>treeWebBranchMotion(tree,t,1,game(true));
+let t1=0,t2=0;const a=select(0);for(let i=1;i<100;i++)if(Math.hypot(select(i/8).x-a.x,select(i/8).y-a.y)>=2){t2=i/8;break;}
+check(t2>0,'storm test chooses two distinct native branch poses');
+const rawTree=t=>{c.clearRect(0,0,960,640);drawTreeWeb(c,tree,t,game(true));return [sample(0,365,960,100),sample(350,240,260,120)]};
+const aa=rawTree(t1),bb=rawTree(t2);check(diff(aa[0],bb[0])===0,'root-connected tail pixels exactly still across wind: '+diff(aa[0],bb[0])+' first '+aa[0].findIndex((x,i)=>x!==bb[0][i]));check(diff(aa[1],bb[1])>20,'upper branch web pixels move');
+const rawGround=(t,twilight)=>{c.clearRect(0,0,960,640);drawGroundWeb(c,left,t,game(twilight));drawGroundWeb(c,link,t,game(twilight));return sample(0,0,960,640)};
+const ordA=rawGround(t1,false),ordB=rawGround(t2,false),voidA=rawGround(t1,true),voidB=rawGround(t2,true);
+check(diff(ordA,ordB)===0,'ordinary ground and colony link anchors are pixel identical');check(diff(voidA,voidB)>30,'only Twilight has moving silk shimmer');
+const blue=a=>{let sum=0,n=0;for(let i=0;i<a.length;i+=4)if(a[i+3]>30){sum+=a[i+2]-a[i];n++;}return sum/n;};
+check(blue(voidA)>blue(ordA)+25,'Twilight material is noticeably cool blue, not white/purple');
+const restored=rawGround(t1,false);check(diff(restored,ordA)===0,'realm-keyed raster cache restores exact ordinary realm color');
+capture('01-ordinary-a',t1,false);capture('02-ordinary-b',t2,false);capture('03-twilight-a',t1,true);capture('04-twilight-b',t2,true);
+return {images,checks,frames:[t1,t2],blue:[blue(ordA),blue(voidA)],cache:webRasterStats()};})()`);
+for(const[name,data]of Object.entries(r.images))fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(data.split(',')[1],'base64'));delete r.images;fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({...r,errors,muted:w.webContents.isAudioMuted()},null,2));app.exit(errors.length?1:0);
+}catch(e){console.error(e,errors);fs.writeFileSync(path.join(out,'error.txt'),String(e.stack||e));app.exit(1);}});

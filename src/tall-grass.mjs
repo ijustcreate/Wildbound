@@ -5,6 +5,7 @@ import {nearbyScenery} from './performance.mjs';
 import {spawnParticleEffect} from './particles.mjs';
 import {vegetationWind,vegetationWindStrength} from './vegetation-motion.mjs';
 import {paintWheatPatch,isTallCrop} from './wheat-grass.mjs';
+import {twilightWheatPalette,twilightWheatActive,twilightWheatLights,wheatDreamLightAt,drawTwilightWheatSprite} from './twilight-wheat-art.mjs';
 import {scorchRootContains,drawScorchMark} from './grass-scorch-shape.mjs';
 export function grassRootBurned(p,x,y){return (p.grassBurnMarks||[]).some(m=>scorchRootContains(m,x,y));}
 export function drawGrassBurnMarks(c,p){for(const m of p.grassBurnMarks||[])drawScorchMark(c,m);}
@@ -28,10 +29,10 @@ const rgbHex=rgb=>'#'+rgb.map(v=>Math.max(0,Math.min(255,Math.round(v))).toStrin
 const tint=(base,over,amount)=>rgbHex(base.map((v,i)=>v*(1-amount)+over[i]*amount));
 const shade=(base,mult)=>rgbHex(base.map(v=>v*mult));
 
-export function grassPalette(prop={},environment='forest'){
+export function grassPalette(prop={},environment='forest',twilight=false){
  const key=environment==='house'&&prop.grassPalette==='house'?'forest':prop.grassPalette;
- const palette=isTallCrop(prop)?palettes[prop.grassVariant]:palettes[key]||palettes[environment]||palettes.forest;
- const override=hexRgb(prop.grassTint),amount=override?.[0]===undefined?0:.26;
+ const palette=twilight&&prop.grassVariant==='wheat'?twilightWheatPalette:isTallCrop(prop)?palettes[prop.grassVariant]:palettes[key]||palettes[environment]||palettes.forest;
+ const override=twilight&&prop.grassVariant==='wheat'?null:hexRgb(prop.grassTint),amount=override?.[0]===undefined?0:.26;
  const light=Math.max(.55,Math.min(1.35,Number(prop.grassShade)||1));
  return palette.map((color,i)=>{
   const c=hexRgb(color),mixed=override?hexRgb(tint(c,override,amount)):c;
@@ -147,15 +148,17 @@ function drawGrassTuft(c,p,time,short,palette,game){
 
 export function drawGrassProp(c,p,time,environment,game){
  if(!grassKinds.has(p.kind))return false;
+ const cropVoid=p.grassVariant==='wheat'&&twilightWheatActive(game),lights=cropVoid?twilightWheatLights(game):[];
+ const cropMuted=cropVoid&&wheatDreamLightAt(lights,p.x,p.rootY??p.y+p.size*.4)<.78;
  if(p.kind==='short_grass'||p.charred){
-  drawGrassTuft(c,p,time,p.kind==='short_grass',grassPalette(p,environment),game);return true;
+  drawGrassTuft(c,p,time,p.kind==='short_grass',grassPalette(p,environment,cropMuted),game);return true;
  }
- if(p.cut){drawGrassTuft(c,{...p,cut:false,rootY:p.rootY??p.y+p.size*.4,size:p.size*.45},time,true,grassPalette(p,environment),game);return true;}
+ if(p.cut){drawGrassTuft(c,{...p,cut:false,rootY:p.rootY??p.y+p.size*.4,size:p.size*.45},time,true,grassPalette(p,environment,cropMuted),game);return true;}
  drawGrassBurnMarks(c,p);
  const wheat=isTallCrop(p),paint=wheat?paintWheatPatch:paintGrassPatch;
  if(typeof document==='undefined'){
   c.save();c.translate(p.x,p.rootY??p.y+p.size*.4);c.scale(p.size/80,p.size/80);
-  paint(c,p,grassPalette(p,environment),grassRootBurned);c.restore();return true;
+  paint(c,p,grassPalette(p,environment,cropMuted),grassRootBurned);c.restore();return true;
  }
  const signature=[p.grassPalette,p.grassTint,p.grassShade,p.grassVariant,p.tuftSeed,p.size,environment,p.grassBurnRevision||0].join('|');
  const half=wheat?47:44,above=wheat?70:40;
@@ -171,7 +174,12 @@ export function drawGrassProp(c,p,time,environment,game){
  const squash=wheat?bend.pressure*.59:Math.abs(bend.y)*.12;
  c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(p.x),Math.round(root));
  c.transform(scale,0,(wind+bend.x*.12)*scale,scale*(1-squash),0,0);
- c.drawImage(entry.sprite,-half,-above);c.restore();return true;
+ if(cropVoid){
+  if(!entry.muted){const muted=document.createElement('canvas');muted.width=entry.sprite.width;muted.height=entry.sprite.height;
+   const pen=muted.getContext('2d');pen.translate(half,above);paint(pen,p,grassPalette(p,environment,true),grassRootBurned);entry.muted=muted;}
+  drawTwilightWheatSprite(c,entry.muted,entry.sprite,lights,p,half,above,scale,(wind+bend.x*.12)*scale,scale*(1-squash));
+ }else c.drawImage(entry.sprite,-half,-above);
+ c.restore();return true;
 }
 
 // One small raster per living prop, released with its world. Wind deforms the

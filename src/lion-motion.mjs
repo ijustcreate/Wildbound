@@ -471,6 +471,23 @@ export function drawLion(
   }, "Mane", "head", ["head","neck"]);
   add(headDepth + 0.01, () => {
     const visible = (name) => model.visibility?.[name]?.[direction] !== false;
+    // The shared lion mask intentionally hides front facial features from
+    // rear views. Unlike the lion, a tiger has no mane layer underneath, so
+    // previously this left the head hollow with isolated ears and forehead
+    // stripes. Restore only the rear cranial mass, not the hidden face.
+    const tigerNape=tiger&&direction>=3&&direction<=5&&!visible("face");
+    if(tigerNape){
+      const h=p.head,r=s.headRadius;
+      ellipse(c,h.x,h.y,r,r*1.03,pal.headShade);
+      ellipse(c,h.x-.5,h.y-1,r-.7,r-.8,pal.head);
+      // Connected short markings: two side-of-nape bars and a dark crown
+      // curve follow the turning head without drawing eyes at the back.
+      const skew=direction===3?-1:direction===5?1:0;
+      stripe({x:h.x-3+skew*.5,y:h.y-2},{x:h.x+2+skew*.5,y:h.y-2},1.2);
+      stripe({x:h.x-3,y:h.y},{x:h.x-1,y:h.y+1},1.3);
+      stripe({x:h.x+3,y:h.y},{x:h.x+1,y:h.y+1},1.3);
+      if(direction===4)stripe({x:h.x,y:h.y+2},{x:h.x,y:h.y+3},1.1);
+    }
     for (const name of ["earL", "earR"])
       if (visible(name)) {
         const ear = p[name];
@@ -497,7 +514,7 @@ export function drawLion(
         pal.head,
       );
     }
-    if(tiger){stripe({x:face.x-3,y:face.y-3},{x:face.x+2,y:face.y-2});stripe({x:face.x-4,y:face.y},{x:face.x-2,y:face.y+2});stripe({x:face.x+4,y:face.y},{x:face.x+2,y:face.y+2});}
+    if(tiger&&visible("face")){stripe({x:face.x-3,y:face.y-3},{x:face.x+2,y:face.y-2});stripe({x:face.x-4,y:face.y},{x:face.x-2,y:face.y+2});stripe({x:face.x+4,y:face.y},{x:face.x+2,y:face.y+2});}
     const muzzle = p.muzzle;
     if (visible("muzzle"))
       ellipse(c, muzzle.x, muzzle.y, 2.8, 2.1, pal.muzzle || "#f7d997");

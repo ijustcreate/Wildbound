@@ -1,4 +1,5 @@
 import {waterAt} from './environment.mjs';
+import {actorCanTouchWater,actorWaterContact} from './actor-water-contact.mjs';
 import {terrainHash} from './world.mjs';
 import {waterDreamSources,waterSourceContains} from './water-reality-visual.mjs';
 const states=new WeakMap();
@@ -37,13 +38,13 @@ export function tickWetWeather(g,dt){
  for(const a of [...(g.players||[]),...(g.enemies||[])]){
   if(a.hp<=0)continue;
   let state=s.actors.get(a);if(!state){state={wet:0,clock:0};s.actors.set(a,state);}
-  const soaked=(!a.room&&waterAt(g,a.x,a.y)==='water'&&!(a.jumpHeight>4))||rainExposed(g,a);
+  const soaked=actorWaterContact(g,a)||rainExposed(g,a);
   state.wet=soaked?WET_ACTOR_SECONDS:Math.max(0,state.wet-dt);state.clock-=dt;
   if(!soaked&&state.wet>0&&state.clock<=0){state.clock=.13+(WET_ACTOR_SECONDS-state.wet)*.04;
    const seed=terrainHash(a.x+(g.time||0)*37,a.id||0);
    s.drops.push({x:(a.room?a.roomX:a.x)+(seed-.5)*12,y:(a.room?a.roomY:a.y)-6-seed*22,z:6+seed*22,vy:8,life:.65,room:a.room||null});
   }
-  if(a.moving&&!a.room&&!(a.jumpHeight>2)&&inRainPuddle(g,a.x,a.y)){
+  if(a.moving&&!a.room&&actorCanTouchWater(a)&&inRainPuddle(g,a.x,a.y)){
    state.splash=(state.splash||0)-dt;if(state.splash<=0){state.splash=.18;for(let n=0;n<3;n++)s.drops.push({x:a.x+(n-1)*3,y:a.y,z:0,vy:-20-n*5,life:.4,room:null});}
   }
  }

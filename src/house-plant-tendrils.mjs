@@ -10,7 +10,7 @@ const alive=(a)=>a?.hp>0&&!a.controlledBy&&!['ally','neutral'].includes(a.factio
 const sameRoom=(a,b)=>(a.room||null)===(b.room||null);
 const role=e=>e.wildPlantRole||e.boardPlantRole;
 export const isHouseTendrilPlant=e=>e?.kind==='carnivorous_flower'&&!!role(e);
-const config=e=>role(e)==='giant'?{length:e.wildPlantRole?315:510,reach:16,speed:100,width:9,pull:62,bite:42,hold:8}:role(e)==='sprout'?{length:e.wildPlantRole?178:225,reach:12,speed:80,width:5,pull:38,bite:23,hold:6}:{length:e.wildPlantRole?225:350,reach:14,speed:90,width:7,pull:49,bite:30,hold:7};
+const config=e=>role(e)==='giant'?{length:e.wildPlantRole?315:510,reach:16,speed:100,width:9,pull:e.wildPlantRole?110:62,bite:42,hold:8}:role(e)==='sprout'?{length:e.wildPlantRole?178:225,reach:12,speed:80,width:5,pull:38,bite:23,hold:6}:{length:e.wildPlantRole?225:350,reach:14,speed:90,width:7,pull:49,bite:30,hold:7};
 export const plantSenseRange=e=>config(e).length+48;
 const blocked=(g,e,x,y)=>g.blocked?.(x,y,ROOT_RADIUS,false,false,false,0,0,false,e)||false;
 const open=(g,e,a,b)=>segmentOpen(a,b,(x,y)=>blocked(g,e,x,y),SAMPLE);
@@ -125,8 +125,8 @@ export function tickHousePlantTendrils(g,e,dt,eligible){
    if(tipDamage(g,e,v,cfg,eligible))continue;
    v.wait-=dt;if(v.wait<=0)retract(v);
   }else if(v.phase==='holding'){
-   const p=(g.players||[]).find(a=>a.id===v.targetId),tip=v.path.at(-1);
-   if(!p||p.hp<=0||p.dashTime>0||(p.jumpHeight||0)>14||p.swimming||p.vehicleId||p.broomMount||isCharmed(p)||(e.wildPlantRole&&!eligible?.includes(p))||!sameRoom(p,e)||dist(p,tip)>48||v.hold<=0){retract(v);continue;}
+   const p=(g.players||[]).find(a=>a.id===v.targetId),tip=v.path.at(-1),strong=e.wildPlantRole==='giant';
+   if(!p||p.hp<=0||p.dashTime>0||(p.jumpHeight||0)>14||p.swimming||p.vehicleId||p.broomMount||isCharmed(p)||(e.wildPlantRole&&!eligible?.includes(p))||!sameRoom(p,e)||dist(p,tip)>(strong?76:48)||v.hold<=0){retract(v);continue;}
    v.hold-=dt;
    // The tether follows normal input but retracts against it. Subtract the
    // outward movement already performed this tick, then apply the slow pull
@@ -138,7 +138,7 @@ export function tickHousePlantTendrils(g,e,dt,eligible){
     v.biteTime=0;v.biteWait=.2;
     const nextLen=Math.max(cfg.bite*.52,previousLen-cfg.pull*dt),next=truncate(v.path,nextLen),end=next.at(-1),travel=dist(p,end);
     if(open(g,e,p,end)&&travel>0){
-     const step=Math.min(travel,Math.min(350*dt,gap+cfg.pull*dt));
+     const step=Math.min(travel,Math.min((strong?650:350)*dt,gap+cfg.pull*dt));
      g.moveActor?.(p,(end.x-p.x)*step/travel,(end.y-p.y)*step/travel);
      // Actual successful movement, rather than an assumed position, owns tip.
      if(dist(p,end)<=3){v.path=next;v.path[v.path.length-1]=point(p);}
@@ -155,7 +155,7 @@ export function tickHousePlantTendrils(g,e,dt,eligible){
      if(v.biteTime>=.48){if(!p.invuln){g.hurt?.(p,e.damage||14,e);g.effects?.push({x:p.x,y:p.y-14,text:'CHOMP!',color:'#e9db84',life:.4});}v.biteTime=0;v.biteWait=.75;}
     }
     // Pull a fleeing target back into bite range, but leave visible body space.
-    if(gap>1){const step=Math.min(gap,350*dt);g.moveActor?.(p,(tip.x-p.x)*step/gap,(tip.y-p.y)*step/gap);}
+    if(gap>1){const step=Math.min(gap,(strong?650:350)*dt);g.moveActor?.(p,(tip.x-p.x)*step/gap,(tip.y-p.y)*step/gap);}
     v.path[v.path.length-1]=point(p);v.length=routeLength(v.path);
    }
   }else if(v.phase==='retract'){

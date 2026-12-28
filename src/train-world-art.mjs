@@ -111,6 +111,7 @@ import {drawTrainShadows} from './train-shadows.mjs';
 import {drawCanopyShadow} from './forest-art.mjs';
 import {travelProfile} from './travel-profile.mjs';
 import {sceneryBatches,drawSceneryBatch,propWorldForView} from './scenery-batches.mjs';
+import {prepareDreamTreeGuard} from './dreamember-tree-guard.mjs';
 import {drawTrainRiderLayer,drawExteriorPassenger} from './train-rider-layer.mjs';
 import {drawNorthernTrainPuppy} from './train-northern-passengers.mjs';
 import {drawShadowReliquaryScene,shadowReliquaryActors,shrineProps,drawShrineProp} from './shadow-reliquary-art.mjs';
@@ -1699,7 +1700,8 @@ if(d.activeRoom==='shadow'){
  const canopyFocus=showCoastalSites?redwoodFocusTier(g,worldParty,renderer.cameraOwnerIds):0;
  const propWorld=propWorldForView(g);
  timing?.switchTo('batchMs');
- const queued=sceneryBatches(renderer,g,t,objects,(pen,tree)=>{const biome=tree._biome||(d.wildLands?wildLandsGround(d,tree.x,tree.y):'forest');if(detailZoom<.3||detailZoom<.6&&!['tree','snow_tree','palm','leafless_tree','grave_forest_tree','rock','ice_rock','forest_ruin'].includes(tree.kind))drawDistantProp(pen,t,tree,g,biome);else drawNativePropCached(pen,t,tree,g,biome,true,propWorld);});const paintedCars=new Set();
+ const dreamTreeGuard=prepareDreamTreeGuard(renderer,g,objects);
+ const queued=dreamTreeGuard?objects:sceneryBatches(renderer,g,t,objects,(pen,tree)=>{const biome=tree._biome||(d.wildLands?wildLandsGround(d,tree.x,tree.y):'forest');if(detailZoom<.3||detailZoom<.6&&!['tree','snow_tree','palm','leafless_tree','grave_forest_tree','rock','ice_rock','forest_ruin'].includes(tree.kind))drawDistantProp(pen,t,tree,g,biome);else drawNativePropCached(pen,t,tree,g,biome,true,propWorld);});const paintedCars=new Set();
  const stamps=[];
  if(!t.wildLandsOverview&&editView?.enemies!==false)drawZombieTells(ctx,g,visible);
  const canBatch=(siegeView||renderer.dynamicShadows&&outdoorSunShadows)&&!celShadingEnabled()&&!editView&&!d.activeRoom&&!expeditionReality(g);
@@ -1728,7 +1730,9 @@ if(d.activeRoom==='shadow'){
  // Grounded Twilight pools sit beneath all depth-sorted bodies, including crowds.
  if(renderer.animator.twilightReality)for(const o of focusPass)
   if(o?.enemy&&!o.lift)paintTwilightGroundPool(renderer.animator,ctx,o.enemy,g.time,expeditionCreatureRenderSize(o.enemy));
- for(const o of focusPass){
+ dreamTreeGuard?.activate();
+ try{for(const o of focusPass){
+  dreamTreeGuard?.subject(o);
   timing?.subject(o);
  if(!o){
   flushHorde(ctx,stamps,g.crowdStats);
@@ -1899,6 +1903,7 @@ if(d.activeRoom==='shadow'){
   if(o.tree.kind!=='grave_briar'&&!(o.tree.kind==='pumpkin_crop'&&t.time-o.tree.pickWiggleAt>=0&&t.time-o.tree.pickWiggleAt<.52)&&(detailZoom<.3||detailZoom<.6&&!['tree','snow_tree','palm','leafless_tree','grave_forest_tree','rock','ice_rock','forest_ruin'].includes(o.tree.kind)))drawDistantProp(pen,t,o.tree,g,biome);else drawNativePropCached(pen,t,o.tree,g,biome,false,propWorld);
  },canopyFocus?null:bounds,()=>drawNativePropCached(null,t,o.tree,g,biome),
     !editView&&detailZoom>.85&&!g.spriteLibrary?.[o.tree.kind]&&underLoad(g)?t.time:undefined);
+ dreamTreeGuard?.skip();
  if(o.tree.votive&&graveSky)drawVotive(ctx,o.tree,t.time,dark);
  if(nests.length&&/tree|palm|gravestone|mausoleum|cemetery_fence/.test(o.tree.kind)){
   let opacity=0;
@@ -2029,6 +2034,7 @@ if(d.activeRoom==='shadow'){
   drawTrainCar(ctx,d,car,options,paintInterior);ctx.restore();paintedCars.add(car);
  }
 
+ dreamTreeGuard?.foreground();
  timing?.switchTo('npcMs');
  flushHorde(ctx,stamps,g.crowdStats);
  renderer.animator.lighting=priorLighting;
@@ -2061,6 +2067,7 @@ if(d.activeRoom==='shadow'){
   }
  }
  if(!starting&&detailZoom>=.36)drawWildCoastalCritters(ctx,g,visible,renderer.animator);
+ }finally{dreamTreeGuard?.finish();}
  if(showCoastalSites&&detailZoom>=.26)preserveDiagnosticLighting(ctx,()=>drawRedwoodLight(ctx,bounds,g.time,1-dark));
  timing?.switchTo('environmentMs');
  if(editView?.weather!==false&&editView?.shadows!==false&&!starting&&detailZoom>=.42)drawWildCloudShadows(ctx,g,bounds,(x,y)=>!neighborhood&&railwayTravelSurface(d,x,y)==='water');

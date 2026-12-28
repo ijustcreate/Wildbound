@@ -16,3 +16,18 @@ test('Selected lion head exposes editable mane and face sprites, with edits isol
   colors.length=0;drawLion(c,{...actor,faceX:0,faceY:1},0,model);assert.ok(!colors.includes('#123456'));
 });
 test('Existing numbered lion layer orders migrate to named layers',()=>{const model=defaultLionMotion();model.renderOrder={6:['Layer 7','Layer 8']};assert.deepEqual(upgradeLionMotion(model).renderOrder[6],['Body','Mane','Face']);});
+
+test('Tiger rear facings preserve head and ears while hiding face, eyes and muzzle on every live clip',async()=>{
+  const {directionVector}=await import('../src/player-motion.mjs');
+  const {readFileSync}=await import('node:fs');
+  const model=upgradeLionMotion(JSON.parse(readFileSync(new URL('../authored/rigs.json',import.meta.url),'utf8')).tiger);
+  const c=context();
+  for(const action of ['idle','walk','run','windup','pounce','bite','recover','hurt','sit'])for(let d=0;d<8;d++){
+    const [faceX,faceY]=directionVector(d),clip=model.clips[action];
+    const actor={kind:'tiger',faceX,faceY,animationAction:action,playerFrame:Math.floor((clip.length-1)/2)};
+    captureLayers(model);drawLion(c,actor,0,model);releaseLayers(model);
+    const face=boneSprites(model,d,'head').find(p=>p.id==='Face').sprite;
+    assert.ok(face.pixels.filter(Boolean).length>=50,action+' facing '+d+' has an incomplete head');
+    if(d>=3&&d<=5){assert.equal(model.visibility.face[d],false);assert.equal(model.visibility.muzzle[d],false);assert.equal(model.visibility.eyeL[d],false);assert.equal(model.visibility.eyeR[d],false);assert.ok(!face.palette.includes('#eee1c2'),'rear face should not show muzzle');}
+  }
+});

@@ -15,10 +15,10 @@ test('cypress variation stays identical in an origin raster and changes between 
  assert.deepEqual(cypressVariation(p),cypressVariation({...p,x:0,y:0,rootY:30,seed:p.x+p.y}));
  assert.notDeepEqual(cypressVariation(p),cypressVariation({...p,y:751}));
 });
-test('ground silk motion is bounded and cannot mutate radius or clearance',()=>{
+test('ground silk remains fixed at root anchors without mutating radius or clearance',()=>{
  const w={x:145,y:980,radius:114,clearProgress:.4};const before={...w},motions=new Set();
  for(let i=0;i<200;i++){const m=groundWebMotion(w,i/8,{weather:{type:'monsoon',intensity:2}});motions.add(JSON.stringify(m));assert.ok(Math.abs(m.x)<=5&&Math.abs(m.y)<=1&&m.s>=.982&&m.s<=1.018);}
- assert.ok(motions.size>=4);assert.deepEqual(w,before);
+ assert.equal(motions.size,1);assert.deepEqual(groundWebMotion(w,10),{x:0,y:0,s:1});assert.deepEqual(w,before);
 });
 test('wild nest silk is painted before actual GrassFieldRenderer and not redrawn over it',()=>{
  const src=readFileSync(new URL('../src/train-world-art.mjs',import.meta.url),'utf8');

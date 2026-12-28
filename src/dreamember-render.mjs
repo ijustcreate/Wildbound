@@ -11,16 +11,24 @@ function buffer(renderer,key,w,h){
  return b;
 }
 export function restoreDreamScene(renderer,raw,lights,w,h,time){
+ const guard=renderer.dreamTreeGuardMask;renderer.dreamTreeGuardMask=null;
  if(!raw||!lights.length)return;
  const out=buffer(renderer,'dreamRestore',raw.width,raw.height),mask=buffer(renderer,'dreamMask',raw.width,raw.height);
  const m=mask.getContext('2d');m.setTransform(1,0,0,1,0,0);m.clearRect(0,0,mask.width,mask.height);
  m.setTransform(mask.width/w,0,0,mask.height/h,0,0);m.globalCompositeOperation='source-over';m.globalAlpha=1;
- for(const s of lights){
+ const paint=s=>{
   m.save();if(s.clip){m.beginPath();m.rect(s.clip.x,s.clip.y,s.clip.w,s.clip.h);m.clip();}
   const r=s.radius,grad=m.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
   grad.addColorStop(0,'#fff');grad.addColorStop(s.kind==='candle'?.90:.78,'#fff');grad.addColorStop(.97,'#ffffff28');grad.addColorStop(1,'#ffffff00');
   m.fillStyle=grad;m.fillRect(s.x-r,s.y-r,2*r,2*r);m.restore();
+ };
+ for(const s of lights)if(s.kind==='lantern')paint(s);
+ if(guard){
+  m.save();m.setTransform(1,0,0,1,0,0);m.globalCompositeOperation='destination-out';m.drawImage(guard,0,0,mask.width,mask.height);m.restore();
  }
+ // Candle/window reality is its own source, never occluded by the lantern's
+ // root-specific exclusion.
+ for(const s of lights)if(s.kind!=='lantern')paint(s);
  const d=out.getContext('2d');d.setTransform(1,0,0,1,0,0);d.globalAlpha=1;d.globalCompositeOperation='copy';d.drawImage(raw,0,0);d.globalCompositeOperation='destination-in';d.drawImage(mask,0,0);d.globalCompositeOperation='source-over';
  const c=renderer.ctx;c.save();c.globalCompositeOperation='source-over';c.globalAlpha=1;c.drawImage(out,0,0,w,h);c.restore();
 }

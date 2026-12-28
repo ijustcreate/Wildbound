@@ -90,11 +90,11 @@ test('native link has dense continuous stitched geometry; Twilight alone adds an
  const a=frame(link,0,false),b=frame(link,0,true),other=frame(link,1,true);
  assert.ok(a.length>400);assert.ok(a.length<7000);
  assert.ok(b.length>a.length);assert.notDeepEqual(other,b);
- assert.ok(!a.some(v=>v[0]==='#e6e2ff'||v[0]==='#becafc'));assert.ok(b.some(v=>v[0]==='#e6e2ff'||v[0]==='#becafc'));
+ assert.ok(!a.some(v=>v[0]==='#b5dcff'||v[0]==='#8bc5fb'));assert.ok(b.some(v=>v[0]==='#b5dcff'||v[0]==='#8bc5fb'));
  for(const t of [.1,.3,.5,.7,.9]){const p=colonySilkPoint(link,t,0);assert.ok(webTouches(link,p.x,p.y));}
  assert.ok(frame(nest,0,true).length>frame(nest,0,false).length);
  assert.notDeepEqual(frame(nest,0,true),frame(nest,1,true));
  const tree={kind:'tree',x:100,y:400,rootY:400,size:100,webbed:true};
  const paintTree=twilight=>{const {calls,c}=recordingContext();drawTreeWeb(c,tree,1,{trainTest:{activeTwilightReality:twilight}});return calls;};
- assert.ok(paintTree(true).some(v=>v[0]==='#dfddff'));assert.ok(!paintTree(false).some(v=>v[0]==='#dfddff'));
+ assert.ok(paintTree(true).some(v=>v[0]==='#aad9ff'));assert.ok(!paintTree(false).some(v=>v[0]==='#aad9ff'));
 });

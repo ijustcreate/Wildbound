@@ -1,6 +1,5 @@
 import {damageEnemy} from './enemy-damage.mjs';
-import {waterAt} from './environment.mjs';
-import {reindeerFrostAt} from './reindeer-frost.mjs';
+import {actorCanTouchWater,actorWaterContact} from './actor-water-contact.mjs';
 import {actorWet, inRainPuddle, rainExposed, sheltered, WET_ACTOR_SECONDS} from './wet-weather.mjs';
 import {wildWeatherAt} from './wild-weather.mjs';
 
@@ -16,19 +15,20 @@ function frozen(actor){
 }
 
 export function ignite(actor,duration=2,damage=3){
- if(actor.swimming||frozen(actor)){extinguishBurn(actor);return;}
+ if(actor.swimming&&actorCanTouchWater(actor)||frozen(actor)){extinguishBurn(actor);return;}
  actor.burning=Math.max(Number.isFinite(actor.burning)?actor.burning:0,duration);
  actor.burnDamage=Math.max(actor.burnDamage||0,damage);
  actor.burnTick??=BURN_PERIOD;
 }
 
 function waterContact(game,actor){
- if(actor.swimming&&!actor.trainRide)return true;
- if(actor.room||actor.trainRide||actor.trainDeck||actor.vehicleId||actor.pirateRide||actor.broomMount||actor.flying||
-  actor.flightHeight||actor.roostHeight||actor.jumpHeight>2||actor.groundHeight>2||
-  reindeerFrostAt(game.trainTest||game,actor.x,actor.y))return false;
- const tile=waterAt(game,actor.x,actor.y);
- return tile==='water'||tile==='shallow'||inRainPuddle(game,actor.x,actor.y);
+ return actorWaterContact(game,actor)||(!actor.room&&actorCanTouchWater(actor)&&inRainPuddle(game,actor.x,actor.y));
+}
+export function quenchActorInWater(game,actor){
+ if(!actorWaterContact(game,actor))return false;
+ actor.burnWetUntil=(game.time||0)+WET_ACTOR_SECONDS;
+ if(actor.burning>0||actor.burnTick!==undefined)extinguishBurn(actor);
+ return true;
 }
 
 function wetFromWeather(game,actor){
@@ -48,7 +48,7 @@ function stepBurn(game,actor,dt,isPlayer){
   if(actor.burning||actor.burnTick!==undefined||actor.energyBladeBurnUntil!==undefined)extinguishBurn(actor);
   return;
  }
- if(actor.swimming||frozen(actor)||actor.burnWetUntil>time||actorWet(game,actor)){
+ if(frozen(actor)||actor.burnWetUntil>time||actorWet(game,actor)){
   extinguishBurn(actor);
   return;
  }
@@ -76,4 +76,8 @@ function stepBurn(game,actor,dt,isPlayer){
 export function tickActorBurns(game,dt){
  for(const actor of game.players||[])stepBurn(game,actor,dt,true);
  for(const actor of game.enemies||[])stepBurn(game,actor,dt,false);
+ // Some active mobs (companions/ghosts) live outside the enemy list. Quench
+ // their existing fire on real immersion without changing their damage rules.
+ for(const actor of new Set([...(game.ghosts||[]),...(game.villageFollowers||[])]))
+  if(actor.burning>0)quenchActorInWater(game,actor);
 }

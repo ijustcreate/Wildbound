@@ -136,7 +136,7 @@ export function iriDreamDialogueAction(g,p,action){
 // outside Sedge & Salve, movement change or actor simulation is attached.
 export function dreamRealmSources(g,party=g.players||[]){
  const result=[];for(const p of party)if(p.hp>0&&expeditionReality(g,p)&&heldDreamember(p)&&Number.isFinite(p.x+p.y)){
-  result.push({kind:'lantern',x:p.x,y:p.y-15-(p.jumpHeight||0)-(p.groundHeight||0),radius:DREAMEMBER_RADIUS,owner:p.id});
+  result.push({kind:'lantern',x:p.x,y:p.y-15-(p.jumpHeight||0)-(p.groundHeight||0),radius:DREAMEMBER_RADIUS,groundX:p.x,groundY:p.y,owner:p.id});
  }
  const geom=iriDreamGeometry(g);
  if(geom&&g.trainTest.activeTwilightReality){

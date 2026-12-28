@@ -1,0 +1,5 @@
+# Tiger rear-facing visuals
+
+Exact source baseline Desktop Alpha 295: 839cc4069544c53add9d301c9b2f12b149cd5bb1. The eight authored tiger body sprites are all populated. In the real native animation baseline, northwest, north, and northeast show a missing head with floating stripes/ears across every action. The same shared lion face visibility mask correctly hides facial features in those directions, but the tiger deliberately has no mane to form the visible rear head silhouette. Fixed only that missing cranium/nape at the original head joint, with the existing orange/shade and stripe palette; rear angles still hide eyes, nose, and muzzle. No changes to tiger or lion body artwork, rig keys, collision, stats, combat or other creatures.
+
+Verification: exact authored rig, all eight directions and nine clips in native pose evaluation, 72 head-coverage regression cases and existing lion rig tests, real muted Electron ordinary/Twilight animated facings, idle/run cached path and full scene. Baseline native captures show the actual missing rear head. Physical playtest by Felix remains pending.

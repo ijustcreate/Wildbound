@@ -14,6 +14,7 @@ import {GrassWake,vegetationWindGLSL,vegetationWindStrength} from './vegetation-
 import {grassRootBurned,drawGrassBurnMarks} from './tall-grass.mjs';
 import {wildLandsGround} from './wild-lands-world.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
+import {twilightWheatActive,twilightWheatLights,wheatDreamCore} from './twilight-wheat-art.mjs';
 import {forEachWheatStalk,isTallCrop,WHEAT_STEM,WHEAT_HEAD,LAVENDER_STEM,LAVENDER_HEAD,REED_GRASS,CAVE_GRASS} from './wheat-grass.mjs';
 
 const vertex=`#version 300 es
@@ -23,7 +24,9 @@ layout(location=1) in vec4 blade;
 layout(location=2) in vec4 variation;
 uniform vec2 camera,view;
 uniform float zoom,time,bloom,passMode,windStrength,wakeSpan,shadowRealm;
-uniform int actorCount,vehicleCount;
+uniform int actorCount,vehicleCount,dreamCount;
+uniform float twilightWheat;
+uniform vec4 dreamLights[8],dreamClips[8];
 uniform vec2 wakeOrigin;
 uniform vec4 actors[${MAX_CROP_ACTORS}],vehicles[8];
 uniform sampler2D patchStates;
@@ -106,6 +109,19 @@ void main(){
   grain*=segment.x<0.?1.06:.89;
   color=(ear?grain:straw)*variation.y*(1.-contact*(1.-t*.65));
   if(dot(patchProperties.gba,vec3(1.))>0.)color=mix(color,patchProperties.gba,.26);
+  if(twilightWheat>.5&&!lavender&&!leaves){
+   vec3 dryStem=mix(vec3(.29,.25,.34),vec3(.39,.33,.44),t);
+   vec3 dryHead=mix(vec3(.39,.33,.44),vec3(.58,.51,.62),smoothstep(.73,.95,t));
+   dryHead*=segment.x<0.?1.06:.89;
+   vec3 muted=(ear?dryHead:dryStem)*variation.y*(1.-contact*(1.-t*.65));
+   float restore=0.;
+   for(int i=0;i<dreamCount;i++){
+    vec4 clip=dreamClips[i];
+    if(clip.z>=0.&&(any(lessThan(p,clip.xy))||any(greaterThan(p,clip.xy+clip.zw))))continue;
+    restore=max(restore,1.-smoothstep(dreamLights[i].z*dreamLights[i].w,dreamLights[i].z,distance(p,dreamLights[i].xy)));
+   }
+   color=mix(muted,color,restore);
+  }
   return;
  }
  vec3 low=vec3(${bladeColors[0]}),mid=vec3(${bladeColors[1]}),tip=vec3(${bladeColors[2]});
@@ -197,7 +213,7 @@ export class GrassFieldRenderer{
    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
    this.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
    for(let i=1;i<=2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-1)*16);gl.vertexAttribDivisor(i,1);}
-   this.uniforms=Object.fromEntries(['camera','view','zoom','time','bloom','passMode','actors','vehicles','actorCount','vehicleCount','patchStates','windStrength','wakeSpan','wakeOrigin','wakeField','shadowRealm'].map(k=>[k,gl.getUniformLocation(program,k)]));
+   this.uniforms=Object.fromEntries(['camera','view','zoom','time','bloom','passMode','actors','vehicles','actorCount','vehicleCount','patchStates','windStrength','wakeSpan','wakeOrigin','wakeField','shadowRealm','twilightWheat','dreamCount','dreamLights','dreamClips'].map(k=>[k,gl.getUniformLocation(program,k)]));
    this.wakeTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.wakeTexture);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -325,7 +341,9 @@ export class GrassFieldRenderer{
   const active=wheatOnly?[...cropActors,...propActors]:[...movingActive.slice(0,8-Math.min(3,propActors.length)),...propActors].slice(0,8);
   const actorKey=active.map(a=>[Math.round(a.x/2),Math.round(a.y/2),a.kind,a.realmGrassActor,a.ghost,a.spiritGhost,a.grassRadius].join(',')).join(';');
   const animationTime=beatTime(g.time||0,beats.grass);
-  const rasterKey=[rasterCamera.x,rasterCamera.y,width,height,pixelStep,animationTime,this.stateRevision,this.geometryRevision,actorKey,g.bloom,vegetationWindStrength(g),pass].join(':');
+  const cropVoid=wheatOnly&&twilightWheatActive(g),dreamSources=cropVoid?twilightWheatLights(g):[];
+  const dreamKey=cropVoid?dreamSources.map(s=>[Math.round(s.x/2),Math.round(s.y/2),s.radius,s.kind,s.clip?.x,s.clip?.y,s.clip?.w,s.clip?.h].join(',')).join(';'):'';
+  const rasterKey=[rasterCamera.x,rasterCamera.y,width,height,pixelStep,animationTime,this.stateRevision,this.geometryRevision,actorKey,g.bloom,vegetationWindStrength(g),pass,cropVoid,dreamKey].join(':');
   const slotName=pass||'meadow';this.rasterViews??=new WeakMap();let view=this.rasterViews.get(viewKey);if(!view){view={};this.rasterViews.set(viewKey,view);}let raster=view[slotName];
   const composite=()=>{
    c.save();c.imageSmoothingEnabled=false;
@@ -339,6 +357,12 @@ export class GrassFieldRenderer{
   gl.uniform1f(u.time,animationTime);gl.uniform1f(u.bloom,g.mapMode==='boundless'?3:g.bloom??3);gl.uniform1f(u.passMode,meadowProps?5:wheatBack?3:wheatFront?2:foreground?1:wildSurface?4:0);
   gl.uniform1f(u.windStrength,vegetationWindStrength(g));gl.uniform2f(u.wakeOrigin,wakeX,wakeY);gl.uniform1f(u.wakeSpan,wakeSpan);
   gl.uniform1f(u.shadowRealm,env==='shadow'?1:0);
+  gl.uniform1f(u.twilightWheat,cropVoid?1:0);gl.uniform1i(u.dreamCount,dreamSources.length);
+  if(dreamSources.length){
+   const lights=this.dreamLightUniforms??=new Float32Array(32),clips=this.dreamClipUniforms??=new Float32Array(32);
+   for(const [i,s]of dreamSources.entries()){lights.set([s.x,s.y,s.radius,wheatDreamCore(s)],i*4);clips.set(s.clip?[s.clip.x,s.clip.y,s.clip.w,s.clip.h]:[0,0,-1,-1],i*4);}
+   gl.uniform4fv(u.dreamLights,lights);gl.uniform4fv(u.dreamClips,clips);
+  }
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.wakeTexture);gl.uniform1i(u.wakeField,1);
   const actors=this.actorUniforms??=new Float32Array(MAX_CROP_ACTORS*4);
   const uploadActors=list=>{actors.fill(0);for(const [i,a]of list.entries())actors.set(a.grassOccluder?[a.x,a.y,3,a.grassRadius]:[a.x,a.y+(wheatOnly?0:a.realmGrassActor?0:a.kind?14:1),a.reedSharkField?2:1,wheatOnly?a.grassRadius:a.reedSharkField?23:a.kind?26:36],i*4);gl.uniform1i(u.actorCount,list.length);gl.uniform4fv(u.actors,actors);};

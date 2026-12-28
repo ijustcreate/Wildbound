@@ -76,6 +76,9 @@ const VOID_POPULATION=Object.freeze({multiplier:4,maxLive:MAX_LIVE*4,maxLocal:MA
 // camera. Never multiply the ordinary world or authored one-off encounters.
 export const wildBiomePopulationLimits=t=>t?.design?.wildLands&&t.activeTwilightReality===true?VOID_POPULATION:ORDINARY_POPULATION;
 const extraVoidKey=(key,index)=>key+':void-'+index;
+// More giant blooms, without changing the original seeded pack selection or
+// other species' live/local limits. The Void scales the plant budget as well.
+export const wildPlantPopulationLimits=limits=>({bodies:10*limits.multiplier,solo:2*limits.multiplier,spacing:520/Math.sqrt(limits.multiplier),soloSpacing:350/Math.sqrt(limits.multiplier)});
 export const SKUNK_FOREST_CHANCE=.095, MAX_WILD_SKUNKS=2;
 export function rareForestSkunkCell(d,cx,cy){
  const seed=Number(d.seed)||Number(d.forestSeed)||0;
@@ -149,6 +152,17 @@ export function wildBiomeSafe(t,x,y,spawnKey){
 }
 
 export const wildSnakeVariantFor=(biome,roll)=>biome==='desert'?'rattlesnake':biome==='forest'&&roll<.62?'kingsnake':'green';
+// Each forest cell also contributes a possible solitary maw. Prefer a
+// walkable trail nearby, not a root on the trail itself.
+export function forestMawPlan(d,cx,cy,key,slot=0){
+ if(d.activeRoom||wildLandsGround(d,cx*CELL+CELL/2,cy*CELL+CELL/2)!=='forest')return null;
+ const seed=(Number(d.seed)||Number(d.forestSeed)||0)+slot*7919+38321;
+ const roll=i=>wildHash(cx*79+i*241+seed,cy*137-seed+i*197);
+ const nearPath=point=>[0,1,2,3,4,5,6,7].some(i=>wildLandsPathAt(point.x+Math.round(Math.cos(i*Math.PI/4)*132),point.y+Math.round(Math.sin(i*Math.PI/4)*132)));
+ const dens=Array.from({length:slot?28:18},(_,i)=>({x:Math.floor(cx*CELL+48+roll(i+231)*416),y:Math.floor(cy*CELL+48+roll(i+344)*416)}));
+ const sorted=dens.map(point=>({point,rank:Number(nearPath(point))})).sort((a,b)=>b.rank-a.rank).map(a=>a.point);
+ return {key,biome:'forest',pack:[{kind:'carnivorous_flower',key:key+':0',wildPlantRole:'giant',offset:{x:0,y:0}}],dens:sorted,members:[],plantColony:true,soloMaw:true};
+}
 function groupPlan(d,cx,cy,key,slot=0){
  // Slot zero keeps every original seed and save identity. Three additional
  // copies of the same native group per existing 512px cell use separate
@@ -438,7 +452,9 @@ function placePack(g,t,plan,live,active,anchors,probe,limits){
  const saved=t.wildBiomeSpawns||{},present=live.filter(e=>e.group===plan.key);
  const due=plan.pack.filter(w=>!active.has(w.key)&&!(saved[w.key]?.defeatedAt!=null&&t.time-saved[w.key].defeatedAt<REGROW_TIME));
  if(!due.length||live.length+due.length>limits.maxLive)return 0;
- if(plan.plantColony&&live.filter(isWildPlant).length+due.length>8)return 0;
+ const plantLimits=wildPlantPopulationLimits(limits);
+ if(plan.plantColony&&live.filter(isWildPlant).length+due.length>(plan.biome==='forest'?plantLimits.bodies:8))return 0;
+ if(plan.soloMaw&&live.filter(e=>isWildPlant(e)&&e.group?.includes(':solo-maw')).length>=plantLimits.solo)return 0;
  const savedMember=plan.pack.find(w=>saved[w.key]?.home&&(!plan.plantColony||saved[w.key].layout===WILD_PLANT_LAYOUT)||present.some(e=>e.wildSpawnKey===w.key));
  const home=savedMember&&(present.find(e=>e.wildSpawnKey===savedMember.key)||saved[savedMember.key].home);
  if(plan.plantColony&&!home&&!anchors.some(p=>wildLandsGround(t.design,p.x,p.y)===plan.biome))return 0;
@@ -449,8 +465,10 @@ function placePack(g,t,plan,live,active,anchors,probe,limits){
   dens=plan.nest||plan.plantColony||present.length||saved[savedMember.key]?.wolfPackSize?[anchored]:[anchored,...plan.dens];
  }
  for(const den of dens){
-  // A colony reserves only one woodland population slot in a locality; leave room for wolf packs and other residents.
-  if(plan.plantColony&&!home&&live.some(e=>isWildPlant(e)&&e.group!==plan.key&&distance(e,den)<1100))continue;
+  // Keep rooted blooms separated, but remove the former 1100px exclusion
+  // that prevented Twilight's denser forest ecology from ever appearing.
+  const plantSpacing=plan.soloMaw?plantLimits.soloSpacing:plan.biome==='forest'?plantLimits.spacing:1100;
+  if(plan.plantColony&&!home&&live.some(e=>isWildPlant(e)&&e.group!==plan.key&&distance(e,den)<plantSpacing))continue;
   const points=due.map(member=>({x:den.x+member.offset.x,y:den.y+member.offset.y}));
   if(points.some(point=>!anchors.some(p=>distance(p,point)<WAKE_FAR)||g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR)))continue;
   if(points.some(point=>live.filter(e=>distance(e,point)<WAKE_FAR).length+points.length>limits.maxLocal))continue;
@@ -579,7 +597,7 @@ export function tickWildBiomeSpawns(g){
  // Void's ambient resident plans receive three extra group slots. The
  // chamber residents use their original validated alternate floor points;
  // scripted camps, sentries and bosses are never duplicated.
- const procedural=[];
+ const procedural=[],soloMaws=[];
  if(d.activeRoom==='caverns'){
   const nearby=HOLLOWDEEP_POPULATIONS.filter(plan=>plan.members.some(member=>member.positions.some(at=>anchors.some(p=>distance(p,at)<WAKE_FAR))));
   procedural.push(...nearby);
@@ -598,6 +616,11 @@ export function tickWildBiomeSpawns(g){
    if(!runtime.plans.has(key))runtime.plans.set(key,groupPlan(d,cell.x,cell.y,key,slot));
    const plan=runtime.plans.get(key);
    if(plan)procedural.push(plan);
+   if(plan?.biome==='forest'&&!d.activeRoom){
+    const mawKey=key+':solo-maw';
+    if(!runtime.plans.has(mawKey))runtime.plans.set(mawKey,forestMawPlan(d,cell.x,cell.y,mawKey,slot));
+    const maw=runtime.plans.get(mawKey);if(maw)soloMaws.push(maw);
+   }
   }
  }
  // A crowded cell's failed probes must not permanently starve its
@@ -661,6 +684,25 @@ export function tickWildBiomeSpawns(g){
  if(wildNight(g))for(const plan of plans){
   if(live.filter(e=>e.nocturnalForestSpider).length>=4)break;
   if(plan.nightSpider&&placeMember(plan,plan.nightSpider))return;
+ }
+ // Give existing full colonies their normal opportunity before a solitary
+ // addition. Separate bounded probes prevent a blocked den starving others.
+ if(explorerBiomes.has('forest')&&soloMaws.length){
+  const plantLimits=wildPlantPopulationLimits(limits);
+  let plantTries=0;
+  if(!live.some(e=>e.wildPlantRole==='giant'&&e.wildSpawnBiome==='forest')){
+   for(const plan of plans){if(!plan.plantColony||plan.biome!=='forest')continue;
+    placed+=placePack(g,t,plan,live,active,anchors,()=>++plantTries<=12,limits);
+    if(placed>=3||live.length>=limits.maxLive)return;if(plantTries>=12)break;}
+  }
+  const start=((runtime.mawRotation??0)%soloMaws.length);runtime.mawRotation=(runtime.mawRotation??0)+1;
+  if(live.filter(e=>isWildPlant(e)&&e.group?.includes(':solo-maw')).length<plantLimits.solo){
+   plantTries=0;
+   for(let n=0;n<soloMaws.length;n++){
+    const plan=soloMaws[(start+n)%soloMaws.length],count=placePack(g,t,plan,live,active,anchors,()=>++plantTries<=10,limits);
+    placed+=count;if(count||plantTries>=10||live.length>=limits.maxLive)break;
+   }
+  }
  }
  for(const plan of plans){
   if(plan.pack){
@@ -775,7 +817,8 @@ export function tickWildBiomeLeash(g,e,dt,targets){
   if(e.state==='snared'||e.sleeping>0){e.houseVines=undefined;e.moving=false;return true;}
   // Root vibration senses nearby living explorers even behind obstacles; actual
   // vine pathfinding and final contact still enforce solid geometry.
-  const sensed=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&onFoot(p)&&(p.redwoodTier||0)===(e.redwoodTier||0)&&Math.hypot(p.x-e.x,p.y-e.y)<plantSenseRange(e)&&!wildBiomeSafe(g.trainTest,p.x,p.y,e.wildSpawnKey));
+  const held=new Set(e.houseVines?.filter(v=>v.phase==='holding').map(v=>v.targetId));
+  const sensed=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&onFoot(p)&&(p.redwoodTier||0)===(e.redwoodTier||0)&&Math.hypot(p.x-e.x,p.y-e.y)<plantSenseRange(e)+(held.has(p.id)&&e.wildPlantRole==='giant'?88:0)&&!wildBiomeSafe(g.trainTest,p.x,p.y,e.wildSpawnKey));
   tickHousePlantTendrils(g,e,dt,sensed);return true;
  }
  if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;
