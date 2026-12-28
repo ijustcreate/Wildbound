@@ -38,6 +38,7 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
  function reset(){let b=Math.max(d.best,d.score);d=initial(seed,b);random=rng(d.seed);setup(1);return true}
  function start(){return !disposed&&d.mode==='title'&&reset()}
  function restart(){return !disposed&&reset()}
+ function continueRun(){if(disposed||d.mode!=='lost')return false;d.lives=3;d.mode='playing';const fresh=player(d.checkpointX,d.checkpointY);fresh.inv=3;d.player=fresh;d.hostiles=[];d.shots=[];d.warnings=[];if(level.mode==='climb')d.camY=climbCameraY(level,fresh.y);else d.camX=Math.max(0,fresh.x-90);sound('entry');notify(true);return true;}
  function setPaused(on){if(on&&d.mode==='playing'){d.mode='paused';sound('stop');}else if(!on&&d.mode==='paused'){d.mode='playing';d.player.jumpEdge=false;}return notify(true)}
  function award(v){d.score+=v;d.best=Math.max(d.best,d.score);if(d.score>=d.nextLife){d.lives=Math.min(6,d.lives+1);d.nextLife+=8000;sound('pickup');}}
  function spark(x,y,color='#f6dca6',n=8){for(let k=0;k<n&&d.effects.length<130;k++){const a=rand()*6.283,s=14+rand()*48;tPush({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.22+rand()*.36,color})}}
@@ -50,7 +51,7 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
  function drop(x,y,type){d.loot.push({x,y,vy:-35,type,t:12,bob:0});}
  function damage(force=false){const p=d.player;if(p.inv>0&&!force)return;if(p.shield&&!force){p.shield=0;p.inv=1.1;spark(p.x,p.y-10,'#8ae2ec',12);sound('shield');return;}
   spark(p.x,p.y-10,'#f09182',10);p.hp-=force?3:1;p.inv=1.7;sound('hurt');if(p.hp>0)return;
-  d.lives--;if(d.lives<=0){d.mode='lost';d.boss=null;sound('lost');notify(true);return;}
+  d.lives--;if(d.lives<=0){d.mode='lost';sound('lost');notify(true);return;}
   const fresh=player(d.checkpointX,d.checkpointY);fresh.inv=3;d.player=fresh;d.hostiles=[];d.shots=[];d.warnings=[];if(level.mode==='climb')d.camY=climbCameraY(level,fresh.y);else d.camX=Math.max(0,fresh.x-90);sound('entry');
  }
  // Directional one-way platform crossing uses the same feet anchor and
@@ -186,5 +187,5 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
  }
  function importSave(s){if(disposed||!validateSave(s))return false;d=copy(s);level=emberLevel(d.stage,d.layoutVersion??1);if(level.mode==='climb')d.camY=climbCameraY(level,d.player.y,d.camY);random=rng(d.seed);for(let k=0;k<d.rngCount;k++)random();notify(true);return true;}
  function dispose(){disposed=true;ctx=null;sound('stop');return true;}
- return Object.freeze({getState,start,restart,setPaused,update,draw,inspect:()=>copy(d),exportSave,importSave,validateSave,dispose});
+ return Object.freeze({getState,start,restart,continueRun,setPaused,update,draw,inspect:()=>copy(d),exportSave,importSave,validateSave,dispose});
 }

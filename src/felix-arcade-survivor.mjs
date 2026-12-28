@@ -250,6 +250,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   notify(true);return true;
  }
  const restart=()=>start(readySeed);
+ function continueRun(){if(!available()||mode!=='lost'||!p)return false;p.hp=p.maxHp;p.inv=3;p.poison=0;p.webRoot=0;p.webGrace=2;p.attack=0;p.lastSecondary=false;p.moving=false;mode='playing';resumeMode='playing';choices=[];notify(true);return true;}
  function setPaused(value=true){
   if(!available())return false;
   if(value&&mode==='playing'){resumeMode=mode;mode='paused';notify(true);return true}
@@ -1133,5 +1134,5 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  // not allow the cabinet or tests to mutate physics internals.
  function inspect(){return {state:getState(),player:p?{x:p.x,y:p.y,moving:p.moving,dir:p.dir,inv:p.inv,poison:p.poison||0,webRoot:p.webRoot||0,webGrace:p.webGrace||0,climate:huntClimate(p.x,p.y),water:huntWater(p.x,p.y),inside:buildings.find(b=>huntInside(b,p.x,p.y))?.id||null}:null,buildings:buildings.map(b=>({...b,...(b.wallDamage?{wallDamage:{...b.wallDamage}}:{})})),wallDamage:exportHuntWallDamage(buildings),footprints:footprints.map(b=>({...b})),treeReactions:treeWiggle.inspect(time),enemies:enemies.filter(e=>!e.dead).map(e=>({id:e.id,uid:e.uid,x:e.x,y:e.y,hp:e.hp,maxHp:e.maxHp,behavior:e.def.behavior,tacticRole:huntEnemyTactics(e,runSeed).role,speedVariance:huntEnemyTactics(e,runSeed).speed,huntGear:e.huntGear||null,zombieVariant:e.zombieVariant||null,fuse:e.fuse||0,mini:!!e.mini,local:!!e.local,age:e.age,warning:e.warning,attack:e.attack,bossPhase:e.bossPhase,eliteCharge:e.eliteCharge||0})),objectives:objectives.map(o=>({...o})),trails:trails.map(t=>({...t})),friendlyZones:friendlyZones.map(z=>({...z})),flamePath:flamePath.exportSave(),gems:gems.map(g=>({...g})),projectiles:projectiles.map(b=>({x:b.x,y:b.y,vx:b.vx,vy:b.vy,hostile:b.hostile,style:b.style})),hazards:hazards.map(h=>({...h})),deaths:deaths.map(d=>({...d})),counts:{enemies:enemies.length,gems:gems.length,projectiles:projectiles.length,hazards:hazards.length,effects:fx.length,flamePatches:flamePath.patches.length},waveSeconds,disposed,assets:{sprites:!!atlas,terrain:!!terrainAtlas},upstream:UPSTREAM_STAT_NOTE};}
  notify(true);
- return Object.freeze({update,draw,start,restart,chooseUpgrade,setUpgradeSelection,setPaused,dispose,getState,inspect,assetsReady,exportSave,importSave});
+ return Object.freeze({update,draw,start,restart,continueRun,chooseUpgrade,setUpgradeSelection,setPaused,dispose,getState,inspect,assetsReady,exportSave,importSave});
 }

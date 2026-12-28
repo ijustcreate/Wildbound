@@ -87,6 +87,15 @@ function drawMini(id,t){
   const lx=4+mod(s,4),rx=11-mod(s,4);sprite(lx,2,['c.','cc'],{c:cyan});sprite(rx,2,['.r','rr'],{r:red});put(7+mod(s,4),3,gold);
   sprite(4+mod(s,2),6,['cc','c.'],{c:cream});put(6,8,'#91d3ed');put(12,6,pink);break;
  }
+ case 'arcade-chess':{
+  box(0,0,17,9,'#344c47');box(4,0,9,9,'#bd9667');
+  for(let yy=0;yy<8;yy++)for(let xx=0;xx<8;xx++)put(4+xx,yy,((xx+yy)%2)?'#7e8170':'#d2c69d');
+  // Miniature opposing ranks and a moving highlighted piece; brass frame
+  // and checkered board identify the game even at the rear inset scale.
+  for(const xx of [4,6,8,10]){put(xx,0,'#51465a');put(xx+1,1,'#67576f');put(xx,7,'#f2e8c3');put(xx+1,6,'#f2e8c3');}
+  const move=[[8,6],[7,5],[6,4],[8,3],[10,4],[10,5],[9,6],[8,6]][s];put(move[0],move[1],gold);if(s===3||s===4)put(move[0]+1,move[1],cyan);
+  put(1,3,'#e9ce8c');put(2,3,'#e9ce8c');put(1,4,'#a38c62');put(14,3,'#e1cf9f');put(15,3,'#e1cf9f');break;
+ }
  case 'ghost-maze':{
   box(0,0,22,8,'#182e48');for(const [x,y,w,h]of [[0,0,22,1],[0,7,22,1],[0,1,1,6],[21,1,1,6],[3,3,7,1],[12,3,7,1],[6,1,1,3],[15,4,1,3],[4,5,5,1],[12,5,6,1]])box(x,y,w,h,'#587ca9');
   for(let x=2;x<21;x+=2)put(x,1,gold);for(let x=2;x<21;x+=2)put(x,6,gold);for(const x of [2,10,20])put(x,4,gold);

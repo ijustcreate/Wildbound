@@ -115,6 +115,7 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
  function setupLevel(){portalFx=[];maze=GHOST_MAZES[(level-1)%GHOST_MAZES.length];pellets=new Set(maze.pelletCells);fruit=null;fruitMilestones=[];popups=[];resetActors();freeze=.85;transition='ready';}
  function start(newSeed=baseSeed){if(disposed)return false;random=rng(newSeed);level=1;score=0;lives=3;extraLife=false;totalTime=0;mode='playing';setupLevel();sound('maze-menu');emit(true);return true;}
  function restart(){return start(baseSeed)}
+ function continueRun(){if(disposed||mode!=='lost')return false;lives=3;mode='playing';resetActors();freeze=.85;transition='ready';fruit=null;sound('maze-menu');emit(true);return true;}
  function setPaused(v=true){if(disposed)return false;if(v&&mode==='playing'){mode='paused';sound('maze-stop');emit(true);return true}if(!v&&mode==='paused'){mode='playing';sound('maze-menu');emit(true);return true}return false;}
  function release(g){g.mode='release';g.wait=0;g.force=false;}
  function frightened(){fright=Math.max(1.75,7.8-(level-1)*.75);chain=0;
@@ -343,5 +344,5 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
  }
  function dispose(){if(disposed)return false;sound('maze-stop');disposed=true;c=atlas=terrainCache=hedgeRaster=null;pellets.clear();ghosts=[];popups=[];return true;}
  resetActors();emit(true);
- return Object.freeze({getState:state,start,restart,setPaused,update,draw,dispose,assetsReady,exportSave,importSave,inspectVisuals:()=>({footprints:footprints.map(f=>({...f})),deathAlpha:transition==='death'?clamp((freeze-.04)/.30,0,1):1,tallHedges}),inspect:()=>({state:state(),maze,p:{...p,...position(p)},ghosts:ghosts.map(g=>({...g,...position(g)})),pellets:[...pellets],queued,phaseIndex,phaseClock,lifeTime,lifePellets,totalTime,freeze,transition,fruit:fruit?{...fruit}:null,fruitMilestones:[...fruitMilestones],portalFx:portalFx.map(f=>({...f}))})});
+ return Object.freeze({getState:state,start,restart,continueRun,setPaused,update,draw,dispose,assetsReady,exportSave,importSave,inspectVisuals:()=>({footprints:footprints.map(f=>({...f})),deathAlpha:transition==='death'?clamp((freeze-.04)/.30,0,1):1,tallHedges}),inspect:()=>({state:state(),maze,p:{...p,...position(p)},ghosts:ghosts.map(g=>({...g,...position(g)})),pellets:[...pellets],queued,phaseIndex,phaseClock,lifeTime,lifePellets,totalTime,freeze,transition,fruit:fruit?{...fruit}:null,fruitMilestones:[...fruitMilestones],portalFx:portalFx.map(f=>({...f}))})});
 }

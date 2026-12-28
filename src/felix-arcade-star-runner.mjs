@@ -507,6 +507,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
  }
  function start(s=defaultSeed){if(!available())return false;runSeed=Number(s)||defaultSeed;random=rng(runSeed);stars=starBackdrop(runSeed);score=time=kills=uid=0;shotStats=createStats();lives=3;nextLife=20000;mode='playing';p={x:W/2,y:SHIP_Y,vx:0,reload:0,inv:1.6,respawn:0,lastAction:false,lastSecondary:false,flash:0,pulseCd:0,pulse:0,dual:false,capture:null,rescue:null};fx=[];beginStage(1);notify(true);return true}
  function restart(){return start(defaultSeed)}
+ function continueRun(){if(!available()||mode!=='lost')return false;lives=3;mode='playing';Object.assign(p,{x:W/2,y:SHIP_Y,respawn:.66,inv:3,reload:0,vx:0,dual:false,capture:null,rescue:null,lastAction:false});bolts=[];hostiles=[];chain=0;chainTimer=0;notify(true);return true;}
  function setPaused(value=true){if(!available())return false;if(value&&mode==='playing'){mode='paused';p.lastAction=false;notify(true);return true}if(!value&&mode==='paused'){mode='playing';p.lastAction=false;notify(true);return true}return false;}
  function shoot(){
   if(mode!=='playing'||phase==='clear'||p.respawn>0||p.capture||p.rescue||p.reload>0||bolts.length+(p.dual?2:1)>SHOT_CAP)return false;
@@ -950,5 +951,5 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
  function dispose(){if(disposed)return false;disposed=true;enemies=[];bolts=[];hostiles=[];fx=[];spaceCache.clear();spaceMaps.clear();ctx=null;return true;}
  function inspect(){return {state:getState(),player:p?{...p}:null,enemies:enemies.map(e=>({uid:e.uid,id:e.id,x:e.x,y:e.y,hp:e.hp,phase:e.phase,age:e.age,warning:e.warning,captured:!!e.captured,row:e.row,col:e.col,delay:e.delay,entryTime:e.entryTime,heading:e.heading||0,entryV:e.entryV,entryGroup:e.entryGroup,entrySide:e.entrySide,entryPattern:e.entryPattern})),bolts:bolts.map(b=>({...b})),hostiles:hostiles.map(b=>({...b})),counts:{enemies:enemies.length,bolts:bolts.length,hostiles:hostiles.length,effects:fx.length},bonusEscaped,stageClearBonus,disposed}}
  notify(true);
- return Object.freeze({getState,inspect,start,restart,setPaused,dispose,draw,update,exportSave,importSave});
+ return Object.freeze({getState,inspect,start,restart,continueRun,setPaused,dispose,draw,update,exportSave,importSave});
 }

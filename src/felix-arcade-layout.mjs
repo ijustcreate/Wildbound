@@ -20,7 +20,7 @@ export const FELIX_ARCADE_FLOOR=Object.freeze(Object.fromEntries(Object.entries(
 export const FELIX_ARCADE_HEARTH=Object.freeze({id:FELIX_ARCADE_ROOM,room:FELIX_ARCADE_ROOM,name:FELIX_ARCADE_NAME,
  x:68,y:57,lit:true,footprint:Object.freeze({halfWidth:24,back:36,front:5}),approach:Object.freeze({x:68,y:70}),landing:Object.freeze({x:68,y:88})});
 
-export const FELIX_ARCADE_GAME_TITLES=Object.freeze({'midnight-hunt':'Midnight Hunt','star-runner':'Star Runner','crystal-stack':'Crystal Stack','ironwood-siege':'Ironwood Siege','underhold':'Underhold','burrow-blitz':'Burrow Blitz','bubble-burrow':'Bubble Burrow','frog-crossing':'Frog Crossing','wilds-duel':'Wilds Duel','wildbound-rally':'Wildbound Rally','prize-claw':'Prize Claw','air-hockey':'Air Hockey','ghost-maze':'Ghost Maze','sky-squadron':'Dragon Riders','ember-vanguard':'Ember Vanguard','wildwest-pinball':'Wild West Pinball','jungle-temple-pinball':'Jungle Temple Pinball','skee-ball':'Skee-Ball','legendary-frontier':'Legendary Frontier'});
+export const FELIX_ARCADE_GAME_TITLES=Object.freeze({'midnight-hunt':'Midnight Hunt','star-runner':'Star Runner','crystal-stack':'Crystal Stack','ironwood-siege':'Ironwood Siege','underhold':'Underhold','burrow-blitz':'Burrow Blitz','bubble-burrow':'Bubble Burrow','frog-crossing':'Frog Crossing','wilds-duel':'Wilds Duel','wildbound-rally':'Wildbound Rally','prize-claw':'Prize Claw','air-hockey':'Air Hockey','ghost-maze':'Ghost Maze','sky-squadron':'Dragon Riders','ember-vanguard':'Ember Vanguard','wildwest-pinball':'Wild West Pinball','jungle-temple-pinball':'Jungle Temple Pinball','skee-ball':'Skee-Ball','legendary-frontier':'Legendary Frontier','arcade-chess':'Chess'});
 const cab=(id,theme,x,y,dir=0,playable=false)=>Object.freeze({kind:'cabinet',id,theme,x,y,dir,playable,title:FELIX_ARCADE_GAME_TITLES[id]});
 export const FELIX_ARCADE_CABINETS=Object.freeze([
  cab('star-runner','star',124,72,0,true),
@@ -28,7 +28,7 @@ export const FELIX_ARCADE_CABINETS=Object.freeze([
  cab('crystal-stack','circuit',400,294,4,true),cab('ironwood-siege','moss',330,294,4,true),
  cab('burrow-blitz','burrow',27,150,7,true),cab('bubble-burrow','bubble',27,212,7,true),
  cab('underhold','treasure',493,146,1,true),cab('frog-crossing','frog',493,213,1,true),
- cab('wilds-duel','duel',120,294,4,true),cab('wildbound-rally','race',405,72,0,true),cab('sky-squadron','ice',462,72,0,true),cab('prize-claw','claw',340,72,0,true),
+ cab('wilds-duel','duel',120,294,4,true),cab('arcade-chess','moss',190,294,4,true),cab('wildbound-rally','race',405,72,0,true),cab('sky-squadron','ice',462,72,0,true),cab('prize-claw','claw',340,72,0,true),
  cab('ember-vanguard','moss',594,300,4,true),cab('legendary-frontier','treasure',662,300,4,true),
 ]);
 export const FELIX_ARCADE_PRIMARY=FELIX_ARCADE_CABINETS.find(c=>c.id==='midnight-hunt');

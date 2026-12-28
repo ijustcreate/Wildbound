@@ -147,6 +147,7 @@ export function createIronwoodSiegeGame({canvas=null,seed=0x14c72038,highScore=0
   enemies=[];drops=[];bolts=[];fx=[];corpses=[];time=score=kills=stage=wave=camera=hitStop=shake=buffer=pendingX=uid=0;gateOpen=false;waveClock=0;wasX=false;banner=2.6;completed=new Set();ratings={};mapSelected=mapAxis=0;mapTravel=null;campaignWon=false;replay=null;stageStats={started:0,damage:0};buildProps();sound('entry');spawnWave();notify(true);return true;
  }
  function restart(){return start(initialSeed);}
+ function continueRun(){if(disposed||mode!=='lost'||!player)return false;player.hp=100;player.mana=100;player.stamina=100;player.inv=3;player.hurt=0;player.attack=null;player.kx=player.ky=0;player.combo=0;player.chain=0;bolts=[];wasX=false;mode='playing';notify(true);return true;}
  function setPaused(v=true){if(disposed)return false;if(v&&mode==='playing'){mode='paused';sound('stop');notify(true);return true;}if(!v&&mode==='paused'){mode='playing';wasX=false;notify(true);return true;}return false;}
  function restoreReplay(){if(!replay)return;const b=replay;score=b.score;kills=b.kills;high=b.high;time=b.time;player.hp=b.hp;player.mana=b.mana;player.stamina=b.stamina;random.restore(b.random);replay=null;}
  function returnToMap(){if(disposed||!player||!(mode==='won'||gateOpen||replay))return false;const wasReplay=!!replay;restoreReplay();mode='map';sound('stop');mapSelected=wasReplay?stage:unlocked();mapTravel=wasReplay?null:createIronwoodJourney(routeNodes,stage,mapSelected);mapAxis=0;gateOpen=false;enemies=[];bolts=[];drops=[];fx=[];corpses=[];player.attack=null;player.kx=player.ky=0;player.moving=false;notify(true);return true;}
@@ -566,6 +567,6 @@ function pixText(ctx,str,x,y,color='#f2eccb',size=1,align='left'){
  }
  function dispose(){if(!disposed)sound('stop');disposed=true;enemies=[];drops=[];bolts=[];fx=[];corpses=[];ctx=null;atlas=tiles=null;return true;}
  notify(true);
- return Object.freeze({start,confirmStart,confirmMap,returnToMap,chooseMap,mapAt,selectHero,cycleHero,selectHeroAt,returnToTitle,restart,setPaused,dispose,draw,update,getState,assetsReady,snapshot,exportSave,importSave});
+ return Object.freeze({start,confirmStart,confirmMap,returnToMap,chooseMap,mapAt,selectHero,cycleHero,selectHeroAt,returnToTitle,restart,continueRun,setPaused,dispose,draw,update,getState,assetsReady,snapshot,exportSave,importSave});
 }
 

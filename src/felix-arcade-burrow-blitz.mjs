@@ -183,6 +183,7 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
  }
  function start(){if(disposed)return false;random=rng(seed);s=createState();s.mode='playing';buildWave();notify();return true;}
  function restart(){return start();}
+ function continueRun(){if(disposed||s.mode!=='lost')return false;s.lives=3;s.down=null;s.inv=2.5;s.roundDelay=.50;s.pumpHeld=false;s.latched=null;s.beam=null;s.pressure=0;resetBurrowHose(hose);p={...node(10,0,3),entering:BURROW_RULES.entranceSeconds};for(const e of foes)if(!e.dead)e.stun=Math.max(.7,e.stun);announce('BACK TO THE SURFACE',1.1);emit('burrow-respawn');mark('playing');return true;}
  function setPaused(value){if(disposed||!['playing','paused'].includes(s.mode))return false;if(value&&s.mode==='playing'){s.pausedFrom=s.mode;s.beam=null;s.latched=null;resetBurrowHose(hose);mark('paused');return true;}if(!value&&s.mode==='paused'){mark('playing');return true;}return false;}
  function actorTarget(e){const q=DIRS[p.dir],dx=e.x-p.x,dy=e.y-p.y,front=dx*q.x+dy*q.y,cross=Math.abs(dx*q.y-dy*q.x);
    return front>=-3&&front<=BURROW_RULES.pumpRange&&cross<9&&!e.phase&&e.entering<=.15&&tunnelLine(grid,p,e);
@@ -643,5 +644,5 @@ export function createBurrowBlitzGame({canvas,seed=0x1979,highScore=0,onStateCha
  }
  function inspect(){return {state:getState(),player:{...p},enemies:foes.filter(e=>!e.dead).map(e=>({...e})),rocks:rocks.map(r=>({...r})),tiles:grid.tiles.map(row=>row.slice()),ore:ore.map(o=>({...o})),ladders:[...ladders],treasure:treasure?{...treasure}:null,trails:trails.map(t=>({...t})),beam:s.beam?{...s.beam}:null,hose:{...hose},down:s.down?{...s.down}:null,latched:s.latched,inv:s.inv,roundDelay:s.roundDelay,assetReady:!!atlas,disposed};}
  function dispose(){disposed=true;particles=[];cache=null;art.dispose();}
- return Object.freeze({getState,update,draw,start,restart,setPaused,dispose,inspect,assetsReady,exportSave,importSave});
+ return Object.freeze({getState,update,draw,start,restart,continueRun,setPaused,dispose,inspect,assetsReady,exportSave,importSave});
 }

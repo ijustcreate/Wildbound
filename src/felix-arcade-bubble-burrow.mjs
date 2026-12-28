@@ -184,6 +184,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  }
  function start(newSeed=initialSeed){if(disposed)return false;random=rng(finite(newSeed)>>>0);mode='playing';elapsed=score=cleared=bestCombo=bounces=0;lives=4;uid=0;extraAt=5000,timeLeft=burrowTimeLimit(1),relicMask=0,foesCleared=false;sig='';startStage(1);return true;}
  function restart(){return start();}
+ function continueRun(){if(disposed||mode!=='lost')return false;lives=4;mode='playing';if(timeLeft<=0)timeLeft=burrowTimeLimit(stage);initPlayer(2.5,true);prevJump=false;show('CONTINUE!',1);notify(true);return true;}
  function setPaused(value=true){if(disposed)return false;if(value&&mode==='playing'){mode='paused';emit('stop');notify(true);return true;}if(!value&&mode==='paused'){mode='playing';notify(true);return true;}return false;}
  function spark(x,y,color,count=8){
   for(let i=0;i<count&&fx.length<100;i++){const angle=TAU*i/count;fx.push({x,y,vx:Math.cos(angle)*(22+i*2),vy:Math.sin(angle)*(22+i*2),t:.3+(i%3)*.06,color});}
@@ -598,7 +599,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  }
  function inspect(){return {state:getState(),player:player?{...player}:null,platforms:platformList.map(p=>({...p})),enemies:enemies.map(e=>({...e})),bubbles:bubbles.map(b=>({...b,enemy:b.enemy?{...b.enemy}:null})),fruits:fruits.map(f=>({...f})),fireballs:fireballs.map(f=>({...f})),relics:burrowRelics(stage).filter(r=>!(relicMask&(1<<r.id))),disposed,assets:{sprites:!!atlas,terrain:!!terrain}};}
  function dispose(){if(disposed)return false;emit('stop');disposed=true;ctx=atlas=terrain=null;player=null;enemies=bubbles=fruits=fireballs=fx=[];return true;}
- notify(true);return Object.freeze({getState,start,restart,setPaused,update,draw,dispose,inspect,assetsReady,exportSave,importSave,validateSave});
+ notify(true);return Object.freeze({getState,start,restart,continueRun,setPaused,update,draw,dispose,inspect,assetsReady,exportSave,importSave,validateSave});
 }
 
 
