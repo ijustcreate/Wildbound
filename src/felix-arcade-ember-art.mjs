@@ -1,6 +1,6 @@
 import {drawArcadeSprite,drawArcadeTile} from './felix-arcade-sprite-art.mjs';
 import {drawEmberBackdrop,drawEmberPlatform,drawEmberCorridorEnvironment,drawEmberMount} from './felix-arcade-ember-environment.mjs';
-import {EMBER_WEAPONS} from './felix-arcade-ember-levels.mjs';
+import {EMBER_WEAPONS,emberHazardState} from './felix-arcade-ember-levels.mjs';
 const W=384,H=216;
 const PALETTES={
  forest:['#152b39','#203f48','#305c4c','#507855','#a5c18b','#554d3e','#926b49','#e4cd92','grass'],
@@ -26,7 +26,17 @@ function pine(c,x,y,k,col,light){R(c,x-2*k,y-16*k,4*k,17*k,'#1d3738');for(let j=
 function ruin(c,x,y,h,w,p){R(c,x,y-h,w,h,p[1]);R(c,x+2,y-h+3,w-4,h-3,p[2]);for(let j=0;j<h;j+=11){R(c,x+2,y-h+j,w-4,1,p[1]);R(c,x+((j*3)%Math.max(5,w-8)),y-h+j,1,8,p[1]);}R(c,x,y-h,w,3,p[3]);R(c,x+2,y-h+4,3,h-5,p[3]);}
 function crystal(c,x,y,k,col){poly(c,[[x-5*k,y],[x-7*k,y-11*k],[x-k,y-21*k],[x+5*k,y-14*k],[x+7*k,y-4*k],[x+4*k,y]],col);c.globalAlpha=.30;poly(c,[[x-k,y-21*k],[x-k,y-3*k],[x-5*k,y-2*k],[x-7*k,y-11*k]],'#d8b5d6');c.globalAlpha=1;}
 function back(c,p,theme,t,camX=0,camY=0){drawEmberBackdrop(c,theme,t,camX,camY);}
-function ledge(c,p,terrain,a,cx,cy,theme='forest'){drawEmberPlatform(c,theme,a,cx,cy,terrain);}
+function ledge(c,p,terrain,a,cx,cy,theme='forest'){
+ drawEmberPlatform(c,theme,a,cx,cy,terrain);
+ if(!a.style||a.style==='ground')return;
+ const x=a.x-cx,y=a.y-cy,w=a.w;if(x>W+5||x+w<-5||y>H+5||y<-40)return;
+ // Foreground collision ledges only: cap the actual edge, never invent a
+ // visible solid platform in the approved background.
+ const trim=theme==='ember'||theme==='hangar'?'#e4b66e':theme==='snow'?'#e1eee0':theme==='void'?'#bc9ac8':theme==='water'?'#9bd7c7':'#b6c489';
+ R(c,x,y-1,w,2,trim);for(const side of [0,w-5]){R(c,x+side,y-3,5,5,p[1]);R(c,x+side+1,y-2,3,2,trim);}
+ if(['hangar','ember'].includes(theme))for(let j=8;j<w-6;j+=14){R(c,x+j,y+3,4,3,p[3]);R(c,x+j+1,y+3,2,1,trim);}
+ if(theme==='water')for(let j=12;j<w-10;j+=26){R(c,x+j,y+8,2,5,p[1]);R(c,x+j+2,y+9,2,3,'#719e9c');}
+}
 function fallback(c,id,x,y,k){const hero=id==='hero';R(c,x-6*k,y-22*k,12*k,18*k,hero?'#384b43':'#7f7371');R(c,x-5*k,y-23*k,10*k,7*k,hero?'#d6b581':'#bfc5a7');R(c,x-3*k,y-21*k,2*k,2*k,'#202639');R(c,x+3*k,y-21*k,2*k,2*k,'#202639');R(c,x-7*k,y-14*k,4*k,7*k,'#293c44');R(c,x+3*k,y-14*k,4*k,7*k,'#6c8b75');R(c,x-5*k,y-6*k,4*k,6*k,'#493d39');R(c,x+2*k,y-6*k,4*k,6*k,'#493d39');}
 function sprite(c,atlas,id,x,y,direction,action,frame,scale=1,flash=false){if(!drawArcadeSprite(c,atlas,{id,x,y,direction,action,frame,scale,flash}))fallback(c,id,x,y,scale);}
 function aimDir(p,front=false){if(front)return 4;const x=p.aimX,y=p.aimY;if(x>0&&y<0)return 5;if(x<0&&y<0)return 3;if(x>0&&y>0)return 7;if(x<0&&y>0)return 1;if(y<0)return 4;if(y>0)return 0;return p.face>0?6:2}
@@ -77,10 +87,29 @@ function bossWard(c,b,x,y,scale=1){const k=scale,col=b.flash?'#fff0c0':'#e9bc96'
  case'sweep':for(const s of [-1,1]){poly(c,[[x+s*6*k,y-26*k],[x+s*25*k,y-20*k],[x+s*18*k,y-12*k],[x+s*5*k,y-15*k]],'#7f9aab');R(c,x+s*15*k-2*k,y-18*k,4*k,2*k,col);}break;
  case'crown':poly(c,[[x-12*k,y-31*k],[x-12*k,y-39*k],[x-5*k,y-34*k],[x,y-43*k],[x+5*k,y-34*k],[x+12*k,y-39*k],[x+12*k,y-31*k]],'#d9acbc');R(c,x-11*k,y-31*k,22*k,2*k,'#73557f');disk(c,x,y-36*k,3*k,'#f6d394');break;
 }}
+const tellColor='#f4cb89';
+function attackTell(c,e,cx,cy,boss=false){
+ if(e.intent!=='windup'||!e.aim)return;
+ const x=e.x-cx,y=e.y-cy-(boss?22:12),tx=e.aim.x-cx,ty=e.aim.y-cy-12;
+ c.save();c.globalAlpha=.8;
+ // Dashed, locked aiming lane: shown only during the real attack tell.
+ const distance=Math.hypot(tx-x,ty-y),limit=Math.min(distance,boss?122:70);
+ for(let j=9;j<limit;j+=7){const f=j/Math.max(1,distance);R(c,x+(tx-x)*f,y+(ty-y)*f,3,1,tellColor);}
+ disk(c,x,y,4,'#593b36');disk(c,x,y,2,tellColor);R(c,x-1,y-9,2,3,tellColor);R(c,x-1,y-5,2,1,tellColor);
+ c.restore();
+}
+function warningFloor(c,h,cx,cy,stageTime,boss=false){
+ const x=h.x-cx,y=h.y-cy;if(x<-36||x>W+36||y<-36||y>H+36)return;
+ const state=boss?h.age<h.warning?'warning':'active':emberHazardState(h,stageTime);
+ const hue=h.kind==='rift'||h.kind==='voidRift'?'#d1a5ea':h.kind==='seed'?'#bddb87':'#ffbf76';
+ R(c,x-h.w,y-3,h.w*2,4,'#30323e');R(c,x-h.w+2,y-3,h.w*2-4,1,state==='idle'?'#7d746b':hue);
+ if(state==='warning'){for(let j=-h.w+2;j<h.w;j+=5)R(c,x+j,y-5,2,2,hue);c.globalAlpha=.65;R(c,x-h.w,y-23,1,19,hue);R(c,x+h.w-1,y-23,1,19,hue);c.globalAlpha=1;}
+ if(state==='active'){const height=boss?36:22;for(let j=-h.w+3;j<h.w;j+=7){const k=Math.abs(j)/(h.w||1);poly(c,[[x+j-4,y],[x+j,y-height+k*8],[x+j+3,y-9],[x+j+5,y]],hue);R(c,x+j,y-height*.58,1,height*.55,'#fff0bf');}}
+}
 function corridor(c,d,level,p,atlas){
  drawEmberCorridorEnvironment(c,d,level.theme);if(d.phase==='gate')text(c,'UP - ADVANCE',192,115,'#d9e6b8',2,'center');
- for(const e of d.enemies){const x=e.x,y=e.y;R(c,x-13,y-25,26,26,'#142c36');R(c,x-11,y-23,22,22,p[3]);R(c,x-9,y-21,18,18,p[0]);R(c,x-12,y-25,5,2,p[7]);R(c,x+7,y-25,5,2,p[7]);R(c,x-12,y-2,5,2,p[7]);R(c,x+7,y-2,5,2,p[7]);disk(c,x,y-12,5,e.flash?'#fff0ba':'#e99eb7');sprite(c,atlas,e.id,x,y+5,0,e.flash?'attack':'idle',Math.floor(d.time*6),.82,e.flash>0);}
- if(d.boss){const b=d.boss;bossBackdrop(c,b,b.x,b.y+4,.85);sprite(c,atlas,b.id,b.x,b.y+4,0,'attack',Math.floor(b.clock*7),1.8,b.flash>0);bossWard(c,b,b.x,b.y+4,.85);if(d.enemies.length){c.globalAlpha=.4;disk(c,b.x,b.y-25,29,'#7e9cdb');c.globalAlpha=1;}}
+ for(const e of d.enemies){const x=e.x,y=e.y;R(c,x-13,y-25,26,26,'#142c36');R(c,x-11,y-23,22,22,p[3]);R(c,x-9,y-21,18,18,p[0]);R(c,x-12,y-25,5,2,p[7]);R(c,x+7,y-25,5,2,p[7]);R(c,x-12,y-2,5,2,p[7]);R(c,x+7,y-2,5,2,p[7]);disk(c,x,y-12,5,e.flash?'#fff0ba':'#e99eb7');sprite(c,atlas,e.id,x,y+5,0,e.flash||e.intent==='windup'?'attack':'idle',Math.floor(d.time*6),.82,e.flash>0);attackTell(c,e,0,0);}
+ if(d.boss){const b=d.boss;bossBackdrop(c,b,b.x,b.y+4,.85);sprite(c,atlas,b.id,b.x,b.y+4,0,'attack',Math.floor(b.clock*7),1.8,b.flash>0);bossWard(c,b,b.x,b.y+4,.85);attackTell(c,b,0,0,true);if(d.enemies.length){c.globalAlpha=.4;disk(c,b.x,b.y-25,29,'#7e9cdb');c.globalAlpha=1;}}
  text(c,'CHAMBER '+d.room+' / '+level.rooms,192,104,'#d6c39f',1,'center');
 }
 export function drawEmberPlay(c,d,level,atlas,terrain){
@@ -88,19 +117,24 @@ export function drawEmberPlay(c,d,level,atlas,terrain){
  if(corr)corridor(c,d,level,p,atlas);else{
   back(c,p,level.theme,d.clock,cx,cy);
   for(const a of level.platforms)ledge(c,p,terrain,a,cx,cy,level.theme);
-  for(const h of level.hazards){const x=h.x-cx,y=h.y-cy;if(x<-20||x>400)continue;R(c,x-h.w,y-2,h.w*2,3,p[0]);R(c,x-h.w+2,y-3,h.w*2-4,1,'#ce8b66');const v=Math.sin(d.time*2+h.phase);if(v>.7){poly(c,[[x-9,y],[x-7,y-12],[x-3,y-22],[x+1,y-8],[x+5,y-19],[x+10,y]],'#e5846d');poly(c,[[x-4,y],[x,y-16],[x+4,y]],'#ffe0a0');}}
-  for(const e of d.enemies){const x=e.x-cx,y=e.y-cy;if(x<-35||x>419||y<-40||y>250)continue;if(e.id==='ward_mount'){drawEmberMount(c,e,x,y);continue;}if(!['bat','imp','ghost','beholder'].includes(e.id))R(c,x-7,y,14,2,'#22343d');sprite(c,atlas,e.id,x,y,e.dir>0?6:2,e.flash?'attack':'walk',Math.floor(e.clock*6),e.id==='golem'?1.12:.95,e.flash>0);}
-  if(d.boss){const b=d.boss,x=b.x-cx,y=b.y-cy;if(x>-40&&x<424&&y>-40&&y<260){R(c,x-18,y+1,36,3,'#22313b');bossBackdrop(c,b,x,y,1);sprite(c,atlas,b.id,x,y,2,'attack',Math.floor(b.clock*5),2.18,b.flash>0);bossWard(c,b,x,y,1);disk(c,x,y-26,3,b.flash?'#fff5c4':'#eab2a9');}}
+  for(const h of level.hazards)warningFloor(c,h,cx,cy,d.layoutVersion===2?d.stageTime:d.time);
+  for(const h of d.warnings||[])warningFloor(c,h,cx,cy,d.stageTime,true);
+  for(const e of d.enemies){const x=e.x-cx,y=e.y-cy;if(x<-35||x>419||y<-40||y>250)continue;if(e.id==='ward_mount'){drawEmberMount(c,e.intent?{...e,shot:e.intent==='windup'?0:1}:e,x,y);attackTell(c,e,cx,cy);continue;}if(!['bat','imp','ghost','beholder'].includes(e.id))R(c,x-7,y,14,2,'#22343d');sprite(c,atlas,e.id,x,y,e.dir>0?6:2,e.flash||e.intent==='windup'||e.intent==='active'?'attack':e.intent==='recover'?'idle':'walk',Math.floor(e.clock*6),e.id==='golem'?1.12:.95,e.flash>0);attackTell(c,e,cx,cy);}
+  if(d.boss){const b=d.boss,x=b.x-cx,y=b.y-cy;if(x>-40&&x<424&&y>-40&&y<260){R(c,x-18,y+1,36,3,'#22313b');bossBackdrop(c,b,x,y,1);sprite(c,atlas,b.id,x,y,2,'attack',Math.floor(b.clock*5),2.18,b.flash>0);bossWard(c,b,x,y,1);attackTell(c,b,cx,cy,true);disk(c,x,y-26,3,b.flash?'#fff5c4':'#eab2a9');}}
  }
  for(const o of d.pods)if(o.x-cx>-20&&o.x-cx<404&&o.y-cy>-20&&o.y-cy<236)capsule(c,o.x-cx,o.y-cy+(o.bob||0),o.type,d.clock);
  for(const o of d.loot)capsule(c,o.x-cx,o.y-cy,o.type,d.clock,true);
- for(const o of d.shots){const x=o.x-cx,y=o.y-cy,col=EMBER_WEAPONS[o.kind]?.color||'#ffe9a6';R(c,x-2,y-1,o.kind==='beam'?9:4,o.kind==='flare'?5:3,'#342f39');R(c,x-1,y,o.kind==='beam'?8:3,o.kind==='flare'?4:2,col);R(c,x,y,2,1,'#fff4ce');}
- for(const o of d.hostiles){const x=o.x-cx,y=o.y-cy;disk(c,x,y,4,'#513544');disk(c,x,y,3,'#d27982');disk(c,x,y,2,'#ffd0b4');R(c,x-1,y-1,1,1,'#fff1c9');}
+ for(const o of d.shots){const x=o.x-cx,y=o.y-cy,col=EMBER_WEAPONS[o.kind]?.color||'#ffe9a6',len=Math.hypot(o.vx,o.vy)||1,ux=o.vx/len,uy=o.vy/len,tail=o.kind==='beam'?10:4,r=o.kind==='flare'?2.5:1.2;
+  poly(c,[[x-ux*tail-uy*r,y-uy*tail+ux*r],[x+ux*2-uy*r,y+uy*2+ux*r],[x+ux*2+uy*r,y+uy*2-ux*r],[x-ux*tail+uy*r,y-uy*tail-ux*r]],'#342f39');
+  for(let j=0;j<tail;j+=2)R(c,x-ux*j,y-uy*j,o.kind==='flare'?3:2,o.kind==='flare'?3:2,col);R(c,x,y,2,1,'#fff4ce');
+ }
+ for(const o of d.hostiles){const x=o.x-cx,y=o.y-cy,style=o.style,colors={web:'#d4bedf',ice:'#b1def3',mirror:'#b1c6f3',wisp:'#c4a8ee',stone:'#bca69a',thorn:'#d8ca80',seed:'#c0d684',ward:'#ffc17d',ember:'#ff9c6e'},col=colors[style]||'#d27982';disk(c,x,y,4,'#513544');disk(c,x,y,3,col);disk(c,x,y,2,'#ffd0b4');R(c,x-1,y-1,1,1,'#fff1c9');if(style==='web'||style==='mirror'){R(c,x-5,y,2,1,col);R(c,x+4,y,2,1,col);}}
+
  hero(c,atlas,d.player,d.player.x-cx,d.player.y-cy,1.1,corr);
  for(const f of d.effects){c.globalAlpha=Math.min(1,f.t*4);R(c,f.x-cx,f.y-cy,2,2,f.color);c.globalAlpha=1;}
  R(c,0,0,W,20,'#142634');R(c,0,18,W,1,p[3]);R(c,0,19,W,1,'#b69c6d');R(c,1,1,2,16,p[3]);R(c,W-3,1,2,16,p[3]);text(c,'LIVES '+d.lives,8,3,'#f2d4a9');for(let h=0;h<3;h++){const a=8+h*9,col=h<d.player.hp?'#e79b93':'#4b5962';R(c,a,12,3,2,col);R(c,a+4,12,3,2,col);R(c,a,14,7,1,col);R(c,a+1,15,5,1,col);R(c,a+2,16,3,1,col);R(c,a+3,17,1,1,col);R(c,a+1,12,1,1,h<d.player.hp?'#fbd0ae':col);}
  text(c,level.name,192,3,p[7],1,'center');text(c,'ZONE '+d.stage+'/8',192,12,'#abd7c3',1,'center');text(c,String(d.score).padStart(6,'0'),376,3,'#f8e1a8',1,'right');text(c,EMBER_WEAPONS[d.player.weapon]?.name||'PULSE',376,12,EMBER_WEAPONS[d.player.weapon]?.color,1,'right');
- if(d.boss){R(c,76,24,232,12,'#18263a');R(c,74,26,2,8,p[7]);R(c,308,26,2,8,p[7]);R(c,77,25,230,1,'#d3c2aa');R(c,79,28,226,5,'#4b3448');R(c,79,28,226*Math.max(0,d.boss.hp/d.boss.maxHp),5,'#e38f8b');text(c,level.boss,192,37,'#f1d4ac',1,'center');}
+ if(d.boss){R(c,76,24,232,12,'#18263a');R(c,74,26,2,8,p[7]);R(c,308,26,2,8,p[7]);R(c,77,25,230,1,'#d3c2aa');R(c,79,28,226,5,'#4b3448');R(c,79,28,226*Math.max(0,d.boss.hp/d.boss.maxHp),5,'#e38f8b');text(c,level.boss+(d.boss.combatPhase===2?' - PHASE II':''),192,37,'#f1d4ac',1,'center');}
  if(d.phase==='clear'){R(c,68,80,248,40,'#182b37ef');text(c,'WARD SHATTERED',192,88,'#fae0a4',2,'center');text(c,'NEXT REGION',192,108,'#b7e0c8',1,'center');}
  if(d.stageTime<3&&d.phase!=='clear'&&!d.boss){c.globalAlpha=Math.min(1,(3-d.stageTime)*1.1);R(c,24,32,336,29,'#182736e8');text(c,level.name,192,36,p[7],2,'center');text(c,level.hint.slice(0,48),192,52,'#b7d4c4',1,'center');c.globalAlpha=1;}
 }
