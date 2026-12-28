@@ -1,0 +1,25 @@
+/* Shared terminal stats panel; keeps results legible at cabinet and party scale. */
+#felix-arcade-cabinet .cab-results-visible{justify-content:center!important;align-items:center!important;overflow:hidden!important;pointer-events:auto!important;padding:2%!important;background:#0c1929a0}
+#felix-arcade-cabinet .cab-results-card{box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;align-items:center;width:94%;max-height:96%;padding:4px 8px;border:2px solid #8ba88f;outline:1px solid #503e39;background:linear-gradient(#21394a,#122735);color:#e9efda;font-family:ui-monospace,monospace;text-align:center;box-shadow:0 0 0 2px #101820}
+#felix-arcade-cabinet .cab-results-card[data-result="lost"]{border-color:#b78478}
+#felix-arcade-cabinet .cab-results-heading{grid-column:1/-1;margin:0;color:#ffe1a0;font:bold clamp(12px,2.3vw,24px)/1.02 ui-monospace,monospace;letter-spacing:.08em}
+#felix-arcade-cabinet .cab-results-card[data-result="lost"] .cab-results-heading{color:#ffb7a6}
+#felix-arcade-cabinet .cab-results-stats{grid-column:1/-1;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;align-items:stretch}
+#felix-arcade-cabinet .cab-results-stat{padding:2px;background:#0b2634;border:1px solid #3c5962;min-width:0}
+#felix-arcade-cabinet .cab-results-stat dt{font:700 clamp(8px,1.3vw,12px)/1 ui-monospace,monospace;color:#a1c7c1;text-transform:uppercase}
+#felix-arcade-cabinet .cab-results-stat dd{margin:2px 0 0;color:#f6dfad;font:900 clamp(10px,1.6vw,16px)/1 ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis}
+#felix-arcade-cabinet .cab-results-clock{justify-self:end;font:bold clamp(15px,3vw,30px)/1 ui-monospace,monospace;color:#ffd88b}
+#felix-arcade-cabinet .cab-results-credit{justify-self:start;font:bold clamp(9px,1.5vw,15px)/1 ui-monospace,monospace;color:#ffdd9b}
+#felix-arcade-cabinet .cab-results-hint{grid-column:1/-1;color:#9ac7ba;margin:0;font:700 9px/1 ui-monospace,monospace}
+#felix-arcade-cabinet .cab-results-actions{grid-column:1/-1;display:flex;justify-content:center;align-items:stretch;gap:5px}
+#felix-arcade-cabinet .cab-results-actions button{box-sizing:border-box;color:#fff2cb;font:bold clamp(9px,1.5vw,14px)/1 ui-monospace,monospace;background:#284e51;border:1px solid #94c6ad;padding:4px 7px;min-height:21px;cursor:pointer;text-shadow:0 1px #10242d}
+#felix-arcade-cabinet .cab-results-actions .cab-result-end{background:#5a3c3c;border-color:#c99781;color:#ffe0c1}
+#felix-arcade-cabinet .cab-results-actions button:focus-visible{outline:2px solid #ffdf8f;outline-offset:1px}
+#felix-arcade-cabinet .cab-party-menu .cab-results-card{gap:2px 3px;padding:3px;width:98%;border-width:1px}
+#felix-arcade-cabinet .cab-party-menu .cab-results-heading{font-size:clamp(11px,1.5vw,20px)}
+#felix-arcade-cabinet .cab-party-menu .cab-results-stat dt{font-size:clamp(7px,1vw,11px)}
+#felix-arcade-cabinet .cab-party-menu .cab-results-stat dd{font-size:clamp(9px,1.3vw,15px)}
+#felix-arcade-cabinet .cab-party-menu .cab-results-clock{font-size:clamp(14px,2vw,24px)}
+#felix-arcade-cabinet .cab-party-menu .cab-results-credit,#felix-arcade-cabinet .cab-party-menu .cab-results-hint{font-size:clamp(8px,.9vw,11px)}
+#felix-arcade-cabinet .cab-party-menu .cab-results-actions button{font-size:clamp(8px,1.1vw,13px);min-height:21px;padding:3px 6px}
+@media(max-width:500px){#felix-arcade-cabinet .cab-results-card{gap:2px 5px;padding:3px 5px}#felix-arcade-cabinet .cab-results-heading{font-size:13px}#felix-arcade-cabinet .cab-results-stat{padding:1px}#felix-arcade-cabinet .cab-results-stat dd{margin-top:1px}#felix-arcade-cabinet .cab-results-hint{font-size:8px}}

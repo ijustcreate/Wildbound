@@ -78,9 +78,35 @@ for(const duplicate of pawnDuplicates){
  if(references<1)throw Error('No historical board pawn atlas reference '+duplicate);
  console.log('Historical identical artifact alias '+duplicate+' -> '+pawnOwner);
 }
+// Extra bounded publication headroom: only seven exact historical PNGs whose
+// original asset bytes are identical. Rewrite one confirmed direct reference
+// per asset in the staging artifact; leave every Git tree and active offline
+// manifest intact. Any unexpected historical content aborts publication.
+const historicalArtAliases=[
+ ...['board-minimal.png','board-desert-v1.png','board-beach-v1.png','board-temple-v1.png','board-house-v1.png'].map(name=>({from:'releases/1.0.74',to:'releases/1.2.189',name,module:'src/board-art.mjs'})),
+ {from:'releases/1.0.74',to:'releases/1.2.189',name:'difficulty-icons.png',module:'src/playable-lobby.mjs'},
+ {from:'original',to:'releases/alphav0.140',name:'difficulty-icons.png',module:'src/playable-lobby.mjs'},
+];
+const historicalArtDuplicates=new Set();
+for(const {from,to,name,module} of historicalArtAliases){
+ const duplicate=from+'/assets/'+name,owner=to+'/assets/'+name,expected=from+'/'+module;
+ const row=rows.find(r=>r.file===duplicate),ownerRow=rows.find(r=>r.file===owner);
+ if(!row||!ownerRow||row.hash!==ownerRow.hash||row.size!==ownerRow.size||[duplicate,owner].some(f=>f.startsWith(active+'/'))||historicalArtDuplicates.has(owner))throw Error('Historical artwork mismatch '+duplicate);
+ let references=0;
+ for(const r of rows.filter(q=>q.file.startsWith(from+'/')&&/\.(m?js|html|css|json|webmanifest)$/i.test(q.file))){
+  const file=p.join(out,r.file),before=fs.readFileSync(file,'utf8');
+  if(!before.includes(name))continue;
+  const old='../assets/'+name,replacement='/Wildbound/'+owner;
+  if(r.file!==expected||before.split(old).length!==2||before.split(name).length!==2)throw Error('Unexpected historical artwork reference '+r.file+' '+name);
+  fs.writeFileSync(file,before.replace(old,replacement));references++;
+ }
+ if(references!==1)throw Error('Missing unique historical artwork reference '+duplicate);
+ historicalArtDuplicates.add(duplicate);
+ console.log('Historical identical artifact alias '+duplicate+' -> '+owner);
+}
 let culled=0;
 for(const r of rows){
- if(mapDuplicates.includes(r.file)||pawnDuplicates.includes(r.file)||r.file.startsWith(rollback+'/assets/concepts/')||[...used].some(prefix=>r.file.startsWith(prefix))){
+ if(mapDuplicates.includes(r.file)||pawnDuplicates.includes(r.file)||historicalArtDuplicates.has(r.file)||r.file.startsWith(rollback+'/assets/concepts/')||[...used].some(prefix=>r.file.startsWith(prefix))){
   fs.unlinkSync(p.join(out,r.file));culled+=r.size;
  }
 }
