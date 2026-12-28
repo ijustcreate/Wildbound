@@ -14,7 +14,7 @@ test('actual shot collision shows small nonlethal effect; fatal removes target/a
 });
 test('surface classification matches authored island and boat layout, bounded death visual and moving terrain impact',()=>{
  let seen=new Set();for(let stage=1;stage<=5;stage++)for(let scroll=0;scroll<300;scroll+=60){
-  for(const p of skySurfaceLayout(stage,scroll)){const kind=skySurfaceAt(stage,scroll,p.x,p.y);if(['fort','hangar','turret'].includes(p.type))assert.equal(kind,'land');else assert.equal(kind,'water');}
+  for(const p of skySurfaceLayout(stage,scroll)){const kind=skySurfaceAt(stage,scroll,p.x,p.y);if(['fort','hangar','turret','army','crate','shield-base'].includes(p.type))assert.equal(kind,'land');else assert.equal(kind,'water');}
   for(let x=95;x<285;x+=15)for(let y=30;y<170;y+=15){let list=[];addSkyDeathFx(list,{type:'wing',uid:2,x,y,dir:1},'planes');let sc=scroll;for(let i=0;i<48;i++){sc+=26/60;list=tickSkyCombatFx(list,1/60,stage,sc,26);}if(list[0]?.surface)seen.add(list[0].surface);}
  }assert.deepEqual([...seen].sort(),['land','water']);
  let list=[];for(let i=0;i<110;i++)addSkyHitFx(list,{uid:i,type:'boss'},192,85,'planes');assert.ok(list.length<=32);

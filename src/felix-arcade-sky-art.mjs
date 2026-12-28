@@ -1,3 +1,4 @@
+import {drawSkyArmy,drawSkyCrate} from './felix-arcade-sky-armies.mjs';
 import {paintNativeSkyDragon} from './felix-arcade-sky-dragon-pixels.mjs';
 import {paintNativeSkyAircraft} from './felix-arcade-sky-aircraft-pixels.mjs';
 // Native 1px clusters: hand-authored cut silhouettes and original Wildbound ocean routes.
@@ -12,8 +13,9 @@ function coast(c,x,y,rx,ry,col,key,pad=0){const hh=Math.max(2,ry+pad),ww=Math.ma
 function island(c,x,y,rx,ry,p,key){coast(c,x,y+2,rx,ry,p[1],key,7);coast(c,x,y,rx,ry,p[2],key,3);coast(c,x,y,rx,ry,p[3],key);coast(c,x-1,y-2,rx,ry,p[4],key,-5);coast(c,x+4,y+3,Math.max(2,rx*.48),Math.max(2,ry*.55),p[5],key+17);for(let j=0;j<18;j++){const a=hash(key*211+j*17)*Math.PI*2,r=Math.sqrt(hash(key*83+j*73)),xx=x+Math.cos(a)*rx*.57*r,yy=y+Math.sin(a)*ry*.65*r,sz=2+Math.floor(hash(key+j*997)*5);disc(c,xx+1,yy+1,sz,sz*.7,p[5]);disc(c,xx,yy,sz-1,sz-1,p[4]);rect(c,xx-sz+2,yy-sz+2,2,1,p[6]);}for(let j=0;j<7;j++){const a=hash(key*9+j*33)*Math.PI*2,xx=x+Math.cos(a)*rx*.69,yy=y+Math.sin(a)*ry*.73;rect(c,xx,yy+1,3,2,'#6a6555');rect(c,xx-1,yy,3,1,'#8e8c72');rect(c,xx-1,yy-1,2,1,'#b9b49a');}if(rx>21&&key%4===0){rect(c,x-10,y-ry+12,20,5,'#5c5d57');rect(c,x-8,y-ry+13,16,1,'#c7b78c');for(let i=-7;i<=7;i+=5)rect(c,x+i,y-ry+16,3,2,'#ab9b7a');}}
 function terrainRows(stage,scroll,left,right){
  const w=right-left,base=Math.floor(scroll/112),off=scroll%112,rows=[],islands=[];
- for(let row=-2;row<4;row++){const k=base-row,yy=row*112+off;rows.push({k,yy});for(let j=0;j<2;j++){const n=k*19+j*37+stage*101;if(hash(n)<.23)continue;
- const x=left+j*w*.57+hash(n*27)*w*.43,y=yy+25+hash(n*31)*78,rx=14+hash(n*13)*31,ry=17+hash(n*41)*38;
+ for(let row=-2;row<4;row++){const k=base-row,yy=row*112+off;rows.push({k,yy});for(let j=0;j<2;j++){const n=k*19+j*37+stage*101;if(j&&hash(n)<.52)continue;
+ const side=hash(k*71+stage*53)>.5?1:-1;
+ const x=j?left+w*(side>0?.18:.82):left+w*(.5+side*(.12+hash(n*27)*.08)),y=yy+48+hash(n*31)*16,rx=j?15+hash(n*13)*16:55+hash(n*13)*15,ry=j?19+hash(n*41)*16:40+hash(n*41)*16;
  islands.push({id:'land:'+stage+':'+k+':'+j,row:k,key:n,x,y,rx,ry});}}return {rows,islands};
 }
 // Same seeded shoreline formula as coast(): ground impacts use the visible
@@ -30,8 +32,10 @@ export function skySurfaceLayout(stage,scroll,left=83,right=300){
  // Use the actual island centers and retain their row identity as they scroll.
  // One fort per row, with adequate land footprint; no floating structures.
  for(const {k,yy} of rows){const possible=islands.filter(a=>a.row===k&&a.x>left+15&&a.x<right-15&&a.rx>20&&a.ry>23);
-  if(possible.length){const a=possible[Math.floor(hash(k*71+stage)*possible.length)],types=['turret','fort','hangar'];
-   out.push({id:'site:'+stage+':'+k,row:k,type:types[Math.floor(hash(a.key*119+91)*types.length)],x:a.x,y:a.y});}
+  if(possible.length){const a=possible.sort((a,b)=>b.rx-a.rx)[0],types=['turret','fort','hangar'],side=a.x<(left+right)/2?1:-1;
+   out.push({id:'site:'+stage+':'+k,row:k,type:types[Math.floor(hash(a.key*119+91)*types.length)],x:a.x-17*side,y:a.y-6});
+   if((k%2+2)%2===0)out.push({id:'army:'+stage+':'+k,row:k,type:'army',x:a.x+18*side,y:a.y+10});
+   else out.push({id:'crate:'+stage+':'+k,row:k,type:'crate',x:a.x+18*side,y:a.y+10});}
   const y=yy+70+hash(k*67+stage*83)*19;
   const lanes=Array.from({length:8},(_,j)=>left+18+j*(right-left-36)/7),offset=Math.floor(hash(k*91+stage*813)*lanes.length);
   // The same seeded candidate and surrounding rows are used each frame,
@@ -69,6 +73,8 @@ export function drawSkyScene(c,stage,scroll,left=83,right=300){const p=PALETTES[
  const s=scroll*.46,b=Math.floor(s/118),o=s%118;for(let row=-1;row<3;row++){const n=b-row+stage*53;if(hash(n)>.55){const x=left+hash(n*11)*w,y=row*118+o+23;disc(c,x,y,22,7,'#d9e5d521');disc(c,x+11,y-3,18,6,'#d9e5d51d');}}
 }
 export function drawSkyGroundTarget(c,t,time,theme='planes'){
+ if(t.type==='army')return drawSkyArmy(c,t,time,theme);
+ if(t.type==='crate')return drawSkyCrate(c,t,time,theme);
  if(theme==='dragons')return drawDragonGroundTarget(c,t,time);
  const x=t.x,y=t.y,flash=t.flash>0,lit=flash?'#eedaaf':'#9d9d7e',edge=flash?'#fae4c8':'#c5b89a',ink='#293940',dark='#52625c',shade='#35494b',metal='#829a93';
  if(t.type==='patrol'||t.type==='gunboat'){
@@ -125,7 +131,7 @@ export function drawSkyAircraft(c,type,x,y,t,flash=false,roll=false,dir=0,scale=
  disc(c,x+4*scale,y+7*scale,Math.max(2,Math.round(size*scale*(roll?.48:1-Math.abs(bank)*.25))),Math.max(2,Math.round(3*scale)),'#162e3e55');
  (theme==='dragons'?paintNativeSkyDragon:paintNativeSkyAircraft)(c,type,x,y,t,flash,roll,dir,scale,bank,progress,span,breathAge);
 }
-export function drawSkyPickup(c,type,x,y,t){const color=type==='power'?'#e7c067':type==='shield'?'#9bd4bd':'#b9a4e3';disc(c,x,y,6,6,'#1b2b39');disc(c,x,y,5,5,color);rect(c,x-3,y-3,3,1,'#fff3cc');if(type==='power'){rect(c,x-1,y-3,2,7,'#473e43');rect(c,x-3,y-1,6,2,'#473e43');}else if(type==='shield'){rect(c,x-3,y-2,6,4,'#345d63');rect(c,x-2,y+2,4,2,'#345d63');}else{rect(c,x-3,y-1,6,2,'#49516f');rect(c,x+1,y-3,2,6,'#49516f');}}
+export function drawSkyPickup(c,type,x,y,t){const color=type==='power'?'#e7c067':type==='shield'?'#9bd4bd':type==='bombs'?'#e68b61':'#b9a4e3';disc(c,x,y,6,6,'#1b2b39');disc(c,x,y,5,5,color);rect(c,x-3,y-3,3,1,'#fff3cc');if(type==='power'){rect(c,x-1,y-3,2,7,'#473e43');rect(c,x-3,y-1,6,2,'#473e43');}else if(type==='bombs'){disc(c,x-1,y+1,3,3,'#4a3640');rect(c,x+1,y-3,2,2,'#65473d');rect(c,x+3,y-4,2,1,'#fff0a9');}else if(type==='shield'){rect(c,x-3,y-2,6,4,'#345d63');rect(c,x-2,y+2,4,2,'#345d63');}else{rect(c,x-3,y-1,6,2,'#49516f');rect(c,x+1,y-3,2,6,'#49516f');}}
 export function drawSkyBurst(c,f){const a=f.t/f.max,sz=f.big?4:2;rect(c,f.x,f.y,Math.max(1,sz*a),Math.max(1,sz*a),a>.5?['#fff2a6','#ffc16d','#e98055','#8b5a57'][f.color]:'#738083');}
 function txt(c,s,x,y,sz,col){c.font=`bold ${sz}px monospace`;c.textAlign='center';c.textBaseline='top';c.fillStyle=col;c.fillText(s,x,y);}
 export function drawSkyTitle(c,t,theme='dragons'){
