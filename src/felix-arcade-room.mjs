@@ -35,7 +35,7 @@ export function interactFelixArcade(g,p){
  if(p.spectator||p.device?.startsWith('net:'))return false;
  yieldFelixArcadeResident(g,p,cabinet);
  if(hockey){const joined=joinFelixAirHockey(g,p);if(joined){if(joined==='next')g.message?.('Join the next Air Hockey game.');return true;}}
- if(cabinet?.playable&&!hockey&&!board){const joined=joinFelixArcadeCabinet(g,p,cabinet.id);if(joined){if(joined==='next')g.message?.('This game is in progress. Join the next game when it returns to the title.');return true;}}
+ if(cabinet?.playable&&!hockey&&!board){const joined=joinFelixArcadeCabinet(g,p,cabinet.id);if(joined){if(joined==='next')g.message?.('This game is in progress. Join the next game when it returns to the title.');else if(joined==='busy')g.message?.('This is a one-player game. Try again when the cabinet is free.');return true;}}
  const controllerIndex=p.device?.startsWith('pad:')?Number(p.device.slice(4)):undefined;
  p.moving=false;p.walking=false;p.charge=0;p.consumeInput=true;p.interactUsed=true;
  const open=board?openFelixArcadeLeaderboard:hockey?openFelixAirHockey:openFelixArcadeCabinet;

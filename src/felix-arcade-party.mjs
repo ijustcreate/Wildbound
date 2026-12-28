@@ -145,7 +145,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
  function accept(id){
   const r=pending.get(id);if(!r||!valid(r.player)||isOccupied(r.player)||closed)return false;
   // Versus joins only before the owner begins a round.
-  if(config.versus&&ownerEngine().getState().mode!=='title')return decline(id);
+  if(config.versus&&ownerEngine().getState().mode!=='title'){decline(id);return false;}
   pending.delete(id);r.row.remove();r.needsRelease=true;clear(r);joined.set(id,r);consume(r.player);
   try{
    if(config.versus){r.versus=true;ownerEngine().setPlayerCount?.(2);}

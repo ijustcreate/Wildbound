@@ -124,8 +124,8 @@ function closeCabinet(state,reason){
   return true;
 }
 export function felixArcadeOwnsPad(index){
-  if(isFelixAirHockeyOpen())return felixAirHockeyOwnsPad(index);
-  if(isFelixArcadeLeaderboardOpen())return felixLeaderboardOwnsPad(index);
+  if(isFelixAirHockeyOpen()&&felixAirHockeyOwnsPad(index))return true;
+  if(isFelixArcadeLeaderboardOpen()&&felixLeaderboardOwnsPad(index))return true;
   return [...cabinets].some(s=>modalOpen(s)&&(isOwner(s,'pad:'+index)||s.party?.hasPad(index)));
 }
 export function handleFelixArcadePadDisconnect(index){
@@ -771,4 +771,4 @@ function tickCabinet(state,game,renderer,dt){
 
 
 
-export function joinFelixArcadeCabinet(game,p,id){const s=[...cabinets].find(s=>s.world===game&&s.gameId===id&&modalOpen(s));if(!s)return null;return s.party?.requestJoin(p)?'joined':'next';}
+export function joinFelixArcadeCabinet(game,p,id){const s=[...cabinets].find(s=>s.world===game&&s.gameId===id&&modalOpen(s));if(!s)return null;if(s.config.single)return 'busy';return s.party?.requestJoin(p)?'joined':'next';}
