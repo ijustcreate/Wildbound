@@ -61,10 +61,10 @@ export function drawArcadeAnnexGround(c){
  }
  px(c,'#502f49',A.left+2,28,A.right-A.left-4,2);px(c,'#ecae85',A.left+2,29,A.right-A.left-4,1);
  px(c,'#171927',A.left+2,30,A.right-A.left-4,4);px(c,'#629b9f',A.left+2,33,A.right-A.left-4,1);
- const sx=(A.left+A.right)/2;
- px(c,'#171522',sx-80,2,160,23);px(c,'#795063',sx-78,3,156,21);
- px(c,'#262237',sx-75,5,150,17);px(c,'#578a92',sx-72,6,144,1);px(c,'#b68382',sx-72,20,144,1);
- text(c,'THE GAME GALLERY',sx,10,'#f9db9e',2);
+ const sx=605;
+ px(c,'#171522',sx-61,2,122,23);px(c,'#795063',sx-59,3,118,21);
+ px(c,'#262237',sx-56,5,112,17);px(c,'#578a92',sx-53,6,106,1);px(c,'#b68382',sx-53,20,106,1);
+ text(c,'GAME GALLERY',sx,10,'#f9db9e',2);
  lamp(c,A.left+14,15);lamp(c,A.right-14,15);
  px(c,'#201b29',A.left-5,A.bottom,A.right-A.left+10,9);px(c,'#76516b',A.left-4,A.bottom,A.right-A.left+9,4);
  px(c,'#d09b8b',A.left-3,A.bottom+1,A.right-A.left+7,1);px(c,'#40727d',A.left-3,A.bottom+4,A.right-A.left+7,1);
@@ -193,10 +193,11 @@ function paintSkeeLane(c,o){
  const exit=lanePoint(o,sx,5);px(c,'#a98f65',exit.x-3,exit.y+3,7,1);
  r('#242936',24,hy-7,7,6);r('#78928f',25,hy-6,5,1);
 }
-function drawSkeeDynamics(c,o,time,st){
+function drawSkeeDynamics(c,o,time,st,best=0){
  const {x,y,hx,hy}=o,r=(col,a,b,w,h)=>px(c,col,x+a,y+b,w,h);
  const score=st?.score??0,left=st?.left??0;
  r('#21252d',-23,-hy-3,46,8);
+ text(c,'BEST '+String(best).padStart(4,'0'),x,y-hy-11,'#f3d59d');
  text(c,String(score).padStart(4,'0'),x-8,y-hy-2,'#f3b970');text(c,left,x+18,y-hy-2,'#9be0bf');
  if(st?.award?.target&&st.flash>0){const t=st.award.target,p=lanePoint(o,t.x,t.s,BALL.targetHeight);ellipse(c,'#e8ed98',p.x,p.y,t.r+1,t.r*.58+1);ellipse(c,'#20222d',p.x,p.y,t.r,t.r*.61);text(c,t.score,p.x,p.y-2,'#f7f7c6');}
  for(const reserve of skeeBallRackView(st)){
@@ -245,9 +246,9 @@ function paintFixed(c,o){
  }
  if(sprite)c.drawImage(sprite.canvas,Math.round(o.x-sprite.ox),Math.round(o.y-sprite.oy));else if(isSkee)paintSkeeLane(c,o);else pinball(c,o);
 }
-export function drawArcadeSkeeLane(c,o,time,st){paintFixed(c,o);drawSkeeDynamics(c,o,time,st);}
+export function drawArcadeSkeeLane(c,o,time,st,best=0){paintFixed(c,o);drawSkeeDynamics(c,o,time,st,best);}
 export function drawArcadeAnnexFurniture(c,o,time=0,skeeState=null){
- if(o.kind==='pinball'){paintFixed(c,o);pinballBall(c,o,time);return true;}
- if(o.kind==='skee-ball'){drawArcadeSkeeLane(c,o,time,skeeState);return true;}
+ if(o.kind==='pinball'){paintFixed(c,o);pinballBall(c,o,skeeState?.active?time:0);return true;}
+ if(o.kind==='skee-ball'){drawArcadeSkeeLane(c,o,time,skeeState?.state??(skeeState?.mode?skeeState:null),skeeState?.best??0);return true;}
  return false;
 }

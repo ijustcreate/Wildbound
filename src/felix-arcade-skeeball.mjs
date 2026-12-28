@@ -2,7 +2,7 @@ import {createArcadeFoley} from './felix-arcade-audio.mjs';
 // Physical, deterministic local Skee-Ball. Lane coordinates are native world
 // pixels: x is lateral, s is up-lane distance, z is height. No DOM/modal,
 // separate RAF, network or expedition persistence changes are necessary.
-import {FELIX_ARCADE_ROOM,FELIX_ARCADE_SKEEBALL,arcadeCabinetAccess,nearArcadeSkeeBall} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_SKEEBALL,arcadeCabinetAccess,nearestArcadeSkeeBall,FELIX_ARCADE_SKEEBALL_LANES} from './felix-arcade-layout.mjs';
 import {expeditionRoom,expeditionPlayers} from './expedition-player-layers.mjs';
 import {paidArcadeStart} from './felix-arcade-credit.mjs';
 import {arcadeRecordRun,recordArcadeScore,recordArcadeCompletedRun} from './felix-arcade-persistence.mjs';
@@ -85,7 +85,7 @@ export function createSkeeBallRound({onSound,onScore,onComplete}={}){
     else{state.mode='ready';state.ball=null;emit('return');}
    }return;
   }
-  if(b.age>7){award(0);return;}
+  if(b.age>12&&b.phase!=='deck'){b.phase='deck';b.vs=-24;b.vz=0;b.age=0;}
   const oldS=b.s;
   b.spin+=Math.hypot(b.vx,b.vs)*dt/Math.max(1,C.radius);
   if(b.phase==='rolling'){
@@ -96,7 +96,7 @@ export function createSkeeBallRound({onSound,onScore,onComplete}={}){
    b.z=clamp((b.s-54)/15,0,1)*C.targetHeight;
    if(oldS<C.ramp&&b.s>=C.ramp){
     b.phase='flight';emit('ramp');b.vz=b.vs*.43;b.z=C.targetHeight;
-   }else if(b.vs<9||b.s<0){award(0);}
+   }else if(b.vs<9||b.s<0){b.phase='deck';b.vs=-8;b.vx*=.4;b.catch10=false;}
   }else if(b.phase==='flight'){
    const prevZ=b.z;b.x+=b.vx*dt;b.s+=b.vs*dt;b.z+=b.vz*dt;b.vz-=C.gravity*dt;
    bounce();
@@ -107,13 +107,16 @@ export function createSkeeBallRound({onSound,onScore,onComplete}={}){
     // Actual landing from trajectory, not nearest-target snapping.
     const target=SKEE_BALL_TARGETS.find(t=>Math.hypot(b.x-t.x,b.s-t.s)<=t.r);
     if(target){award(target.score,target);return;}
-    if(b.s>=78&&b.s<=125){award(10);return;}
-    b.phase='deck';b.vs*=.52;b.vx*=.6;b.vz=0;
+    b.catch10=b.s>=78&&b.s<=125;b.phase='deck';b.vs=-Math.max(14,Math.abs(b.vs)*.4);b.vx*=.45;b.vz=0;emit('hit');
    }
   }else if(b.phase==='deck'){
-   b.x+=b.vx*dt;b.s+=b.vs*dt;b.vx*=Math.exp(-1.6*dt);b.vs=(b.vs-31*dt)*Math.exp(-.7*dt);bounce();
+   // The landing deck slopes down toward the physical bottom catch.
+   // Its tapered center channels a ball gently; wide misses can bypass it.
+   if(b.catch10&&b.s>76)b.vx+=-b.x*.8*dt;
+   b.x+=b.vx*dt;b.s+=b.vs*dt;b.vx*=Math.exp(-1.6*dt);b.vs=(b.vs-38*dt)*Math.exp(-.7*dt);bounce();
    b.z=clamp((b.s-54)/15,0,1)*C.targetHeight;
-   if(b.s<59||b.age>5.5)award(0);
+   if(b.catch10&&oldS>76&&b.s<=76&&Math.abs(b.x)<=6){b.s=76;award(10,{x:0,s:76,r:6,score:10});return;}
+   if(b.s<=5){b.s=5;award(0);}
   }
  }
  function step(dt){accumulator=Math.min(.15,accumulator+Math.max(0,Number(dt)||0));while(accumulator>=C.step){substep(C.step);accumulator-=C.step;}}
@@ -121,63 +124,67 @@ export function createSkeeBallRound({onSound,onScore,onComplete}={}){
 }
 
 const rounds=new WeakMap();
-export const arcadeSkeeBallSession=g=>rounds.get(g)||null;
-export const arcadeSkeeBallView=g=>arcadeSkeeBallSession(g)?.round.state||null;
+const laneMap=g=>{let m=rounds.get(g);if(!m){m=new Map();rounds.set(g,m);}return m;};
+export const arcadeSkeeBallSession=(g,laneId=FELIX_ARCADE_SKEEBALL.id)=>{const m=rounds.get(g),s=m?.get(laneId);if(s&&!valid(g,s)){m.delete(laneId);return null;}return s||null;};
+export const arcadeSkeeBallView=(g,laneId=FELIX_ARCADE_SKEEBALL.id)=>arcadeSkeeBallSession(g,laneId)?.round.state||null;
+const ownerSession=(g,p)=>FELIX_ARCADE_SKEEBALL_LANES.map(t=>arcadeSkeeBallSession(g,t.id)).find(s=>s?.owner===p)||null;
 // Use the existing native reaching pose only for the first beat of the
 // physical roll. A presentation proxy never mutates equipment or combat.
 export function arcadeSkeeBallActor(g,p){
- const s=rounds.get(g),b=s?.round.state.ball;
+ const s=ownerSession(g,p),b=s?.round.state.ball;
  if(s?.owner!==p||!b||!['feed','rolling'].includes(b.phase)||b.age>.35)return p;
  const progress=b.phase==='feed'?b.age/rack.transfer*.48:.48+b.age/.35*.52;
  return {...p,animationAction:'interact',interactAnimation:Math.max(.01,.35*(1-progress)),animationProgress:progress};
 }
 const laneEffects=new WeakMap();
 function sound(g,id,p){if(!p)return;let fx=laneEffects.get(p);if(id==='stop'){fx?.('stop');laneEffects.delete(p);return;}if(!fx){fx=createArcadeFoley('skee-ball');laneEffects.set(p,fx);}fx(id);}
-function valid(g,session){const p=session?.owner;return !!p&&expeditionPlayers(g).includes(p)&&p.hp>0&&!p.spectator&&!p.lobbyDisconnected&&!p.room&&!p.ui&&expeditionRoom(g,p)===FELIX_ARCADE_ROOM&&p.device===session.device&&Math.hypot(p.x-FELIX_ARCADE_SKEEBALL.x,p.y-(FELIX_ARCADE_SKEEBALL.y+FELIX_ARCADE_SKEEBALL.hy+12))<25;}
-function leave(g,p){sound(g,'stop',p);rounds.delete(g);p.consumeInput=true;p.interactUsed=true;p.charge=0;p.moving=false;p.walking=false;p.moveSpeed=0;}
+function valid(g,session){const p=session?.owner;return !!p&&expeditionPlayers(g).includes(p)&&p.hp>0&&!p.spectator&&!p.lobbyDisconnected&&!p.room&&!p.ui&&expeditionRoom(g,p)===FELIX_ARCADE_ROOM&&p.device===session.device&&Math.hypot(p.x-session.lane.x,p.y-(session.lane.y+session.lane.hy+12))<25;}
+function leave(g,p,session){sound(g,'stop',p);laneMap(g).delete(session.lane.id);p.consumeInput=true;p.interactUsed=true;p.charge=0;p.moving=false;p.walking=false;p.moveSpeed=0;}
 export function startArcadeSkeeBall(g,p){
- if(!nearArcadeSkeeBall(p)||expeditionRoom(g,p)!==FELIX_ARCADE_ROOM)return false;
- const old=rounds.get(g);
+ const lane=nearestArcadeSkeeBall(p);if(!lane||expeditionRoom(g,p)!==FELIX_ARCADE_ROOM)return false;
+ const old=arcadeSkeeBallSession(g,lane.id);
  if(old&&valid(g,old)&&old.owner!==p){g.message?.('Skee-Ball is occupied.');return true;}
  if(old&&old.owner===p&&old.round.state.mode!=='finished')return true;
- const next={owner:p,device:p.device,releaseGate:true,run:{},round:null};
- const spot=arcadeCabinetAccess(FELIX_ARCADE_SKEEBALL);
+ const next={owner:p,device:p.device,lane,releaseGate:true,run:{},round:null};
+ const spot=arcadeCabinetAccess(lane);
  const accepted=paidArcadeStart(g,p,()=>{
   const runId=arcadeRecordRun(next.run,'playing');
   next.round=createSkeeBallRound({
    onSound:id=>sound(g,id,p),
    onScore:(score)=>recordArcadeScore('skee-ball',p,score),
    onComplete:score=>recordArcadeCompletedRun('skee-ball',p,score,runId),
-  });rounds.set(g,next);return true;
+  });laneMap(g).set(lane.id,next);return true;
  },{onDenied:msg=>g.message?.(msg)});
  if(accepted){p.x=spot.x;p.y=spot.y;p.faceX=0;p.faceY=-1;p.moving=false;p.walking=false;p.moveSpeed=0;p.charge=0;p.consumeInput=true;p.interactUsed=true;}
  return true;
 }
 export function arcadeSkeeBallPrompt(g,p){
- const session=rounds.get(g);
- if(!valid(g,session)){if(session){sound(g,'stop',session.owner);rounds.delete(g);}return '';}
- if(session.owner!==p)return '';
- const st=session.round.state;
- if(st.mode==='finished')return 'NEW GAME · JUMP EXIT';
- if(st.mode==='loading')return 'LOADING 8 BALLS / JUMP EXIT';
- if(st.mode==='ready')return 'HOLD TO ROLL · ←→ AIM · JUMP EXIT';
- return 'ROLLING · JUMP EXIT';
+ const session=ownerSession(g,p);
+ if(!session)return '';
+ const st=session.round.state,pad=p.device?.startsWith('pad:'),exit=pad?'B EXIT':p.device==='keyboard'?'I EXIT':'DASH EXIT',roll=pad?'A/X/Y':p.device==='keyboard'?'E/F/J':'INTERACT/ATTACK/JUMP';
+ if(st.mode==='finished')return roll+' NEW GAME / '+exit;
+ if(st.mode==='loading')return 'LOADING 8 BALLS / '+exit;
+ if(st.mode==='ready')return 'HOLD TO ROLL ('+roll+') / '+exit;
+ return 'ROLLING / '+exit;
 }
+// Direct physical face aliases supplied by the gamepad input adapter: use=S,
+// store/dropOne=W, offhand/sockets=N, close=E. Keyboard/touch use actions.
+function rollHeld(p,i){return p.device?.startsWith('pad:')&&typeof i.use==='boolean'?!!(i.use||i.store||i.dropOne||i.offhand||i.sockets):!!(i.interact||i.attack||i.jump);}
+function exitHeld(p,i){return !!(i.close||i.inventory||(!p.device?.startsWith('pad:')&&i.dodge));}
 export function tickArcadeSkeeBall(g,p,input,old,dt){
- const session=rounds.get(g);
+ const session=ownerSession(g,p);
  if(!session)return false;
- if(!valid(g,session)){sound(g,'stop',session.owner);rounds.delete(g);return false;}
- if(session.owner!==p)return false;
- if((input.jump&&!old.jump)||(input.close&&!old.close)||(input.inventory&&!old.inventory)){leave(g,p);return true;}
+ const held=rollHeld(p,input),wasHeld=rollHeld(p,old);
+ if(exitHeld(p,input)&&!exitHeld(p,old)){leave(g,p,session);return true;}
  p.moving=false;p.walking=false;p.charge=0;p.attack=0;p.moveSpeed=0;p.faceX=0;p.faceY=-1;p.consumeInput=true;p.blocking=false;p.bowAiming=false;
  const round=session.round,st=round.state;
- if(session.releaseGate){if(!input.interact)session.releaseGate=false;}
+ if(session.releaseGate){if(!held)session.releaseGate=false;}
  else if(st.mode==='finished'){
-  if(input.interact&&!old.interact)startArcadeSkeeBall(g,p);
+  if(held&&!wasHeld)startArcadeSkeeBall(g,p);
  }else if(st.mode==='ready'){
   round.aimBy(input.x,dt);
-  if(input.interact)round.charge(dt);
-  else if(st.charging&&old.interact)round.roll();
+  if(held)round.charge(dt);
+  else if(st.charging&&wasHeld)round.roll();
  }
  round.step(dt);return true;
 }

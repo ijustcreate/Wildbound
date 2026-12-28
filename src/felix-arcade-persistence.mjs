@@ -6,7 +6,7 @@ export const ARCADE_GAMES=Object.freeze([
  ['air-hockey','Air Hockey'],['ironwood-siege','Ironwood Siege'],['underhold','Underhold'],
  ['burrow-blitz','Burrow Blitz'],['bubble-burrow','Bubble Burrow'],['frog-crossing','Frog Crossing'],
  ['wilds-duel','Wilds Duel'],['wildbound-rally','Wildbound Rally'],['prize-claw','Prize Claw'],['ghost-maze','Ghost Maze'],['sky-squadron','Dragon Riders'],['ember-vanguard','Ember Vanguard'],
- ['wildwest-pinball','Wild West Pinball'],['jungle-temple-pinball','Jungle Temple Pinball'],['skee-ball','Skee-Ball'],
+ ['wildwest-pinball','Wild West Pinball'],['jungle-temple-pinball','Jungle Temple Pinball'],['skee-ball','Skee-Ball'],['legendary-frontier','Legendary Frontier'],
 ].map(([gameId,title])=>Object.freeze({gameId,title})));
 const known=new Set(ARCADE_GAMES.map(g=>g.gameId));
 const PREFIX='wildbound-felix-arcade-v2:';

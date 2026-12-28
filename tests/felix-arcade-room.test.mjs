@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LOBBY_FLOOR} from '../src/lobby-geometry.mjs';
-import {FELIX_ARCADE_ROOM,FELIX_ARCADE_NAME,FELIX_ARCADE_SCALE,FELIX_ARCADE_FLOOR,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_MAIN_BOUNDS,FELIX_ARCADE_ANNEX,FELIX_ARCADE_DOORWAY,FELIX_ARCADE_SKEEBALL,nearArcadeSkeeBall,FELIX_ARCADE_HEARTH,FELIX_ARCADE_PRIMARY,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,arcadeCabinetFootprint,felixArcadeBlocked,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,FELIX_ARCADE_LEADERBOARD,nearArcadeLeaderboard,FELIX_ARCADE_GAME_TITLES,FELIX_ARCADE_GHOST_MAZE,FELIX_ARCADE_DECOR,arcadeCabinetForward} from '../src/felix-arcade-layout.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_NAME,FELIX_ARCADE_SCALE,FELIX_ARCADE_FLOOR,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_MAIN_BOUNDS,FELIX_ARCADE_ANNEX,FELIX_ARCADE_DOORWAY,FELIX_ARCADE_SKEEBALL,FELIX_ARCADE_SKEEBALL_LANES,nearestArcadeSkeeBall,nearArcadeSkeeBall,FELIX_ARCADE_HEARTH,FELIX_ARCADE_PRIMARY,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,arcadeCabinetAccess,arcadeCabinetFootprint,felixArcadeBlocked,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,FELIX_ARCADE_LEADERBOARD,nearArcadeLeaderboard,FELIX_ARCADE_GAME_TITLES,FELIX_ARCADE_GHOST_MAZE,FELIX_ARCADE_DECOR,arcadeCabinetForward} from '../src/felix-arcade-layout.mjs';
 import {CABINET_SPRITE_SIZE,CABINET_SPRITE_ROWS} from '../src/felix-arcade-cabinet-pixels.mjs';
 test('the separate arcade uses exact normalized lobby dimensions',()=>{
  assert.equal(FELIX_ARCADE_ROOM,'felix-arcade');assert.equal(FELIX_ARCADE_NAME,'Felix’s Arcade');
  assert.deepEqual(FELIX_ARCADE_FLOOR,Object.fromEntries(Object.entries(LOBBY_FLOOR).map(([k,v])=>[k,v*FELIX_ARCADE_SCALE])));
  assert.equal(FELIX_ARCADE_MAIN_BOUNDS.w,520);assert.equal(FELIX_ARCADE_BOUNDS.w,812);assert.equal(FELIX_ARCADE_BOUNDS.h,320);
- assert.equal(FELIX_ARCADE_CABINETS.length,13);
- assert.deepEqual(FELIX_ARCADE_CABINETS.filter(c=>c.playable).map(c=>c.id),['star-runner','midnight-hunt','crystal-stack','ironwood-siege','burrow-blitz','bubble-burrow','underhold','frog-crossing','wilds-duel','wildbound-rally','sky-squadron','prize-claw','ember-vanguard']);
+ assert.equal(FELIX_ARCADE_CABINETS.length,14);
+ assert.deepEqual(FELIX_ARCADE_CABINETS.filter(c=>c.playable).map(c=>c.id),['star-runner','midnight-hunt','crystal-stack','ironwood-siege','burrow-blitz','bubble-burrow','underhold','frog-crossing','wilds-duel','wildbound-rally','sky-squadron','prize-claw','ember-vanguard','legendary-frontier']);
  assert.equal(FELIX_ARCADE_PRIMARY.id,'midnight-hunt');
 });
 test('all twelve retained cabinet designs have eight distinct, nonempty transparent-clipped pixel directions',()=>{
@@ -85,7 +85,7 @@ test('native radar/base capture draws every playable marquee and special fixture
 
 test('the physical leaderboard has a solid support, clear readable sides and all 18 games',()=>{
  const board=FELIX_ARCADE_LEADERBOARD;
- assert.equal(Object.keys(FELIX_ARCADE_GAME_TITLES).length,18);
+ assert.equal(Object.keys(FELIX_ARCADE_GAME_TITLES).length,19);
  assert.equal(felixArcadeBlocked(board.x,board.y,7),true);
  for(const side of [1]){
   const hero={x:board.x,y:board.y+side*19,hp:100};
@@ -114,11 +114,11 @@ test('Ghost Maze tabletop is reachable from both seats and routes to its own gam
 
 test('projected attract pixels animate with bounded paint calls and ambient dust has no idle footfall allocation',async()=>{
  const {drawArcadeAttract,drawArcadeAmbient}=await import('../src/felix-arcade-room-art.mjs');
- const calls=[],ctx={fillRect(...args){calls.push(args)},save(){},restore(){}};
+ const calls=[],ctx={fillRect(...args){calls.push([this.fillStyle,...args])},save(){},restore(){}};
  const cab=FELIX_ARCADE_CABINETS.find(c=>c.id==='star-runner');
- drawArcadeAttract(ctx,cab,0);const a=JSON.stringify(calls);assert.ok(calls.length<=4);calls.length=0;
- drawArcadeAttract(ctx,cab,1);assert.notEqual(JSON.stringify(calls),a);assert.ok(calls.length<=4);
- calls.length=0;drawArcadeAttract(ctx,{...cab,dir:4},1);assert.equal(calls.length,0);
+ drawArcadeAttract(ctx,cab,0);const a=JSON.stringify(calls);assert.ok(calls.length>0&&calls.length<=300);calls.length=0;
+ drawArcadeAttract(ctx,cab,1);assert.notEqual(JSON.stringify(calls),a);assert.ok(calls.length>0&&calls.length<=300);
+ calls.length=0;drawArcadeAttract(ctx,{...cab,dir:4},1);assert.ok(calls.length>0&&calls.length<=120);
  calls.length=0;drawArcadeAmbient(ctx,1,[{x:10,y:10,hp:100,moving:false}]);assert.equal(calls.length,16);
  calls.length=0;drawArcadeAmbient(ctx,1,[{x:10,y:10,hp:100,moving:true}]);assert.equal(calls.length,19);
 });
@@ -135,7 +135,7 @@ test('requested room arrangement keeps every marquee and fixture in its intended
  for(const c of FELIX_ARCADE_CABINETS){const rows=CABINET_SPRITE_ROWS[c.theme][c.dir][1];for(let y=0;y<rows.length;y++){const yy=c.y-S.y+y;if(yy<sign.top||yy>sign.bottom)continue;for(let i=0;i<rows[y].length;i+=3){const x=c.x-S.x+rows[y][i],end=x+rows[y][i+1];assert.ok(end<=sign.left||x>=sign.right,c.id+' blocks the wall sign');}}}
 });
 
- test('five bottom cabinets centered at uniform 70px spacing; no vending behind Underhold',()=>{const row=FELIX_ARCADE_CABINETS.filter(c=>c.y===294).sort((a,b)=>a.x-b.x);assert.deepEqual(row.map(c=>c.x),[120,190,260,330,400]);assert.equal(row[2].id,'sky-squadron');assert.ok(!FELIX_ARCADE_FURNITURE.some(o=>o.id==='vending'));});
+ test('Rally and Dragons face down in old score area; no vending behind Underhold',()=>{const row=FELIX_ARCADE_CABINETS.filter(c=>c.y===294).sort((a,b)=>a.x-b.x);assert.deepEqual(row.map(c=>c.x),[120,330,400]);for(const id of ['wildbound-rally','sky-squadron']){const cab=FELIX_ARCADE_CABINETS.find(c=>c.id===id);assert.equal(cab.dir,0);assert.equal(cab.y,72);}assert.ok(!FELIX_ARCADE_FURNITURE.some(o=>o.id==='vending'));});
 
 test('a genuine door route connects the main floor and every annex fixture',()=>{
  const d=FELIX_ARCADE_DOORWAY,a=FELIX_ARCADE_ANNEX,y=(d.top+d.bottom)/2;
@@ -143,10 +143,11 @@ test('a genuine door route connects the main floor and every annex fixture',()=>
  for(const y of [45,154,230,302])assert.equal(felixArcadeBlocked(522,y,7),true,'outside doorway '+y);
  const queue=[[68,88]],seen=new Set(['68,88']);
  for(const [x,y] of queue)for(const [dx,dy] of [[4,0],[-4,0],[0,4],[0,-4]]){const q=[x+dx,y+dy],k=q.join();if(seen.has(k)||felixArcadeBlocked(...q,8,{x,y}))continue;seen.add(k);queue.push(q);}
- for(const id of ['wildwest-pinball','jungle-temple-pinball','skee-ball']){
+ assert.ok(queue.some(([x,y])=>Math.hypot(x-730,y-52)<5),'walk behind both lanes to wall score board');
+ for(const id of ['wildwest-pinball','jungle-temple-pinball','skee-ball','skee-ball-2']){
   const fixture=FELIX_ARCADE_FURNITURE.find(f=>f.id===id),spot=arcadeCabinetAccess(fixture);
   assert.equal(felixArcadeBlocked(spot.x,spot.y,8),false,id);
   assert.ok(queue.some(([x,y])=>Math.hypot(x-spot.x,y-spot.y)<6),id);
-  const p={...spot,hp:100};if(id==='skee-ball')assert.equal(nearArcadeSkeeBall(p),true);else assert.equal(nearestArcadeCabinet(p)?.id,id);
+  const p={...spot,hp:100};if(id.startsWith('skee-ball'))assert.equal(nearestArcadeSkeeBall(p)?.id,id);else assert.equal(nearestArcadeCabinet(p)?.id,id);
  }
 });

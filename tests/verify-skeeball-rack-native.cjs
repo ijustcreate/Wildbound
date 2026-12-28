@@ -23,7 +23,7 @@ try{await w.loadFile(path.join(process.cwd(),'index.html'),{query:{tools:'1'}});
  }
  check(view().mode==='finished'&&view().results.length===8&&view().score>0&&p.coins===2,'eight real trajectories complete exactly one paid game');frame('final');nativeArt('final-art',view(),g.time);
  for(let i=0;i<60;i++)tick();check(view().left===0&&view().results.length===8&&p.coins===2,'finished machine does not refill or roll');
- tick({jump:true});tick();check(!view(),'jump exits and clears lane');p.device='pad:0';tick({interact:true});tick();wait(['ready']);check(p.coins===1&&skeeBallRackView(view()).length===8,'controller restart explicitly pays one gold and reloads eight');
+ tick({close:true});tick();check(!view(),'B exits and clears lane');p.device='pad:0';tick({interact:true});tick();wait(['ready']);check(p.coins===1&&skeeBallRackView(view()).length===8,'controller restart explicitly pays one gold and reloads eight');
  for(let j=0;j<22;j++)tick({interact:true});tick();check(view().left===7&&view().mode==='launch','controller Y release commits real ball');
  window.skeeQA={g,p,renderer,cv,o,frame,tick,view,wait};
  return {checks,images,score:view().score,coins:p.coins};

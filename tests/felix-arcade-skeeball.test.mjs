@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSkeeBallRound,SKEE_BALL as C,skeeBallRackView,skeeBallLaunchView,arcadeSkeeBallView,arcadeSkeeBallPrompt,arcadeSkeeBallSession,startArcadeSkeeBall,tickArcadeSkeeBall} from '../src/felix-arcade-skeeball.mjs';
-import {FELIX_ARCADE_SKEEBALL,arcadeCabinetAccess} from '../src/felix-arcade-layout.mjs';
+import {FELIX_ARCADE_SKEEBALL,FELIX_ARCADE_SKEEBALL_LANES,arcadeCabinetAccess} from '../src/felix-arcade-layout.mjs';
 const ready=r=>{for(let i=0;i<180&&r.state.mode==='loading';i++)r.step(1/60);assert.equal(r.state.mode,'ready');return r};
 const throwBall=(power,aim,dt=1/60)=>{
  const r=ready(createSkeeBallRound());r.state.aim=aim;r.roll(power);
@@ -47,7 +47,7 @@ test('actual physical lane owner only, entry tap does not accidentally throw, ch
  assert.ok(arcadeSkeeBallView(g).charge>.6);assert.ok(arcadeSkeeBallView(g).aim>0);
  tickArcadeSkeeBall(g,p,{},{interact:true},.05);assert.equal(arcadeSkeeBallView(g).left,7);
  assert.equal(tickArcadeSkeeBall(g,q,{},{},.05),false);assert.equal(arcadeSkeeBallSession(g).owner,p);
- tickArcadeSkeeBall(g,p,{jump:true},{},.05);assert.equal(arcadeSkeeBallSession(g),null);
+ tickArcadeSkeeBall(g,p,{close:true},{},.05);assert.equal(arcadeSkeeBallSession(g),null);
  p.coins=0;startArcadeSkeeBall(g,p);assert.equal(p.coins,0);assert.equal(arcadeSkeeBallSession(g),null);assert.match(g.notice,/NOT ENOUGH GOLD/);
 });
 
@@ -75,7 +75,7 @@ test('actual Floo arrival, two-way doorway traversal, live game round and person
   }
   const st=arcadeSkeeBallView(g);assert.equal(st.mode,'finished');assert.equal(st.results.length,8);assert.ok(st.score>0);
   assert.equal(readArcadeBest('skee-ball',p),st.score);assert.equal(readArcadeRankings('skee-ball')[0]?.score,st.score);
-  tick({jump:true});assert.equal(arcadeSkeeBallSession(g),null);tick();
+  tick({close:true});assert.equal(arcadeSkeeBallSession(g),null);tick();
   assert.match(trainPrompt(g,p),/PLAY SKEE-BALL/);tick({interact:true});assert.equal(p.coins,2);assert.equal(arcadeSkeeBallView(g).left,8);assert.equal(arcadeSkeeBallView(g).mode,'loading');
  }finally{if(original===undefined)delete globalThis.localStorage;else globalThis.localStorage=original;}
 });
@@ -91,4 +91,45 @@ test('rack gravity feed loads eight separate balls, no idle ball, spent roll nev
   for(let j=0;j<660&&!['ready','finished'].includes(r.state.mode);j++){r.step(1/60);assert.equal(skeeBallRackView(r.state).length,i-1);}
  }
  assert.equal(r.state.mode,'finished');assert.equal(r.roll(.61),false);assert.equal(r.state.results.length,8);assert.equal(skeeBallRackView(r.state).length,0);
+});
+
+test('two actual lane identities have independent owner, gold, rack and score; leaving one never stops the other',()=>{
+ const [a,b]=FELIX_ARCADE_SKEEBALL_LANES;
+ const p={...arcadeCabinetAccess(a),id:'one',name:'One',device:'keyboard',profileId:'one',coins:2,hp:100,wildLandsRoom:'felix-arcade'};
+ const q={...p,...arcadeCabinetAccess(b),id:'two',device:'pad:0',profileId:'two'};
+ const g={phase:'play',players:[p,q],trainTest:{design:{activeRoom:'felix-arcade'},expeditionRoomActors:{}},persist(){},message(){}};
+ assert(startArcadeSkeeBall(g,p));assert(startArcadeSkeeBall(g,q));assert.equal(p.coins,1);assert.equal(q.coins,1);
+ assert.equal(arcadeSkeeBallSession(g,a.id).owner,p);assert.equal(arcadeSkeeBallSession(g,b.id).owner,q);
+ for(let k=0;k<30;k++){tickArcadeSkeeBall(g,p,{},{},.05);tickArcadeSkeeBall(g,q,{},{},.05);}
+ assert.equal(skeeBallRackView(arcadeSkeeBallView(g,a.id)).length,8);assert.equal(skeeBallRackView(arcadeSkeeBallView(g,b.id)).length,8);
+ for(let k=0;k<6;k++)tickArcadeSkeeBall(g,p,{interact:true},{interact:k>0},.05);
+ tickArcadeSkeeBall(g,p,{},{interact:true},.05);assert.equal(arcadeSkeeBallView(g,a.id).left,7);assert.equal(arcadeSkeeBallView(g,b.id).left,8);
+ for(let k=0;k<300&&arcadeSkeeBallView(g,a.id).mode!=='ready';k++)tickArcadeSkeeBall(g,p,{},{},.05);
+ assert.ok(arcadeSkeeBallView(g,a.id).results.length);assert.equal(arcadeSkeeBallView(g,b.id).results.length,0);
+ tickArcadeSkeeBall(g,p,{close:true},{},.05);assert.equal(arcadeSkeeBallSession(g,a.id),null);assert.equal(arcadeSkeeBallSession(g,b.id).owner,q);
+});
+test('tap rolls just shy of lip then visibly returns fully; modest hold earns ten only at physical catch; strong ring stays direct',()=>{
+ for(const [power,expected] of [[.027,0],[.25,10],[.61,50]]){
+  const r=ready(createSkeeBallRound());r.roll(power);let max=0,deck=false,returned=false;
+  for(let i=0;i<1000&&!r.state.results.length;i++){r.step(1/60);const b=r.state.ball;max=Math.max(max,b.s);
+   if(b.phase==='deck'){deck=true;assert.equal(r.state.score,0);assert.equal(r.state.left,7);assert.equal(r.roll(1),false);returned||=b.s<12;}
+  }
+  assert.equal(r.state.results[0],expected);
+  if(expected===0){assert(deck&&returned);assert(max>69&&max<76);assert.equal(r.state.ball.s,5);}
+  if(expected===10){assert(deck);assert(max>78);assert.equal(r.state.ball.s,76);}
+  if(expected===50)assert(!deck);
+ }
+});
+
+test('physical face positions A X Y each roll, B exits, entry held gate requires release and cannot jump',()=>{
+ for(const face of ['use','store','offhand']){
+  const p={...arcadeCabinetAccess(FELIX_ARCADE_SKEEBALL),id:'p',name:'Player',device:'pad:0',profileId:'face',coins:2,hp:100,wildLandsRoom:'felix-arcade'};
+  const g={phase:'play',players:[p],trainTest:{design:{activeRoom:'felix-arcade'},expeditionRoomActors:{}},persist(){},message(){}};
+  assert(startArcadeSkeeBall(g,p));
+  const no={use:false,store:false,offhand:false,close:false},held={...no,[face]:true,jump:face==='use'};
+  for(let i=0;i<30;i++)tickArcadeSkeeBall(g,p,held,held,.05);assert.equal(arcadeSkeeBallView(g).left,8);assert.equal(arcadeSkeeBallView(g).charge,0);
+  tickArcadeSkeeBall(g,p,no,held,.05);
+  tickArcadeSkeeBall(g,p,held,no,.05);tickArcadeSkeeBall(g,p,no,held,.05);assert.equal(arcadeSkeeBallView(g).left,7);
+  tickArcadeSkeeBall(g,p,{...no,close:true},no,.05);assert.equal(arcadeSkeeBallSession(g),null);
+ }
 });

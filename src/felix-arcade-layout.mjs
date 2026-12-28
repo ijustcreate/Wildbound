@@ -19,7 +19,7 @@ export const FELIX_ARCADE_FLOOR=Object.freeze(Object.fromEntries(Object.entries(
 export const FELIX_ARCADE_HEARTH=Object.freeze({id:FELIX_ARCADE_ROOM,room:FELIX_ARCADE_ROOM,name:FELIX_ARCADE_NAME,
  x:68,y:57,lit:true,footprint:Object.freeze({halfWidth:24,back:36,front:5}),approach:Object.freeze({x:68,y:70}),landing:Object.freeze({x:68,y:88})});
 
-export const FELIX_ARCADE_GAME_TITLES=Object.freeze({'midnight-hunt':'Midnight Hunt','star-runner':'Star Runner','crystal-stack':'Crystal Stack','ironwood-siege':'Ironwood Siege','underhold':'Underhold','burrow-blitz':'Burrow Blitz','bubble-burrow':'Bubble Burrow','frog-crossing':'Frog Crossing','wilds-duel':'Wilds Duel','wildbound-rally':'Wildbound Rally','prize-claw':'Prize Claw','air-hockey':'Air Hockey','ghost-maze':'Ghost Maze','sky-squadron':'Dragon Riders','ember-vanguard':'Ember Vanguard','wildwest-pinball':'Wild West Pinball','jungle-temple-pinball':'Jungle Temple Pinball','skee-ball':'Skee-Ball'});
+export const FELIX_ARCADE_GAME_TITLES=Object.freeze({'midnight-hunt':'Midnight Hunt','star-runner':'Star Runner','crystal-stack':'Crystal Stack','ironwood-siege':'Ironwood Siege','underhold':'Underhold','burrow-blitz':'Burrow Blitz','bubble-burrow':'Bubble Burrow','frog-crossing':'Frog Crossing','wilds-duel':'Wilds Duel','wildbound-rally':'Wildbound Rally','prize-claw':'Prize Claw','air-hockey':'Air Hockey','ghost-maze':'Ghost Maze','sky-squadron':'Dragon Riders','ember-vanguard':'Ember Vanguard','wildwest-pinball':'Wild West Pinball','jungle-temple-pinball':'Jungle Temple Pinball','skee-ball':'Skee-Ball','legendary-frontier':'Legendary Frontier'});
 const cab=(id,theme,x,y,dir=0,playable=false)=>Object.freeze({kind:'cabinet',id,theme,x,y,dir,playable,title:FELIX_ARCADE_GAME_TITLES[id]});
 export const FELIX_ARCADE_CABINETS=Object.freeze([
  cab('star-runner','star',124,72,0,true),
@@ -27,8 +27,8 @@ export const FELIX_ARCADE_CABINETS=Object.freeze([
  cab('crystal-stack','circuit',400,294,4,true),cab('ironwood-siege','moss',330,294,4,true),
  cab('burrow-blitz','burrow',27,150,7,true),cab('bubble-burrow','bubble',27,212,7,true),
  cab('underhold','treasure',493,146,1,true),cab('frog-crossing','frog',493,213,1,true),
- cab('wilds-duel','duel',120,294,4,true),cab('wildbound-rally','race',190,294,4,true),cab('sky-squadron','ice',260,294,4,true),cab('prize-claw','claw',340,72,0,true),
- cab('ember-vanguard','moss',594,278,4,true),
+ cab('wilds-duel','duel',120,294,4,true),cab('wildbound-rally','race',405,72,0,true),cab('sky-squadron','ice',462,72,0,true),cab('prize-claw','claw',340,72,0,true),
+ cab('ember-vanguard','moss',594,300,4,true),cab('legendary-frontier','treasure',662,300,4,true),
 ]);
 export const FELIX_ARCADE_PRIMARY=FELIX_ARCADE_CABINETS.find(c=>c.id==='midnight-hunt');
 export const FELIX_ARCADE_FURNITURE=Object.freeze([
@@ -38,10 +38,11 @@ export const FELIX_ARCADE_FURNITURE=Object.freeze([
  {id:'ghost-maze',kind:'cocktail',theme:'star',title:'Ghost Maze',playable:true,x:370,y:186,hx:20,hy:12},
  {id:'right-chair',kind:'stool',x:401,y:186,hx:7,hy:5},
  {id:'bench',kind:'bench',residentBed:true,x:38,y:301,hx:25,hy:9},
- {id:'leaderboard',kind:'leaderboard',x:436,y:36,hx:62,hy:3},
- {id:'wildwest-pinball',kind:'pinball',title:'Wild West Pinball',theme:'treasure',playable:true,x:589,y:119,hx:22,hy:34},
- {id:'jungle-temple-pinball',kind:'pinball',title:'Jungle Temple Pinball',theme:'moss',playable:true,x:653,y:119,hx:22,hy:34},
- {id:'skee-ball',kind:'skee-ball',title:'Skee-Ball',theme:'race',playable:true,x:743,y:165,hx:31,hy:62},
+ {id:'leaderboard',kind:'leaderboard',x:730,y:36,hx:62,hy:3},
+ {id:'wildwest-pinball',kind:'pinball',title:'Wild West Pinball',theme:'treasure',playable:true,x:589,y:100,hx:22,hy:34},
+ {id:'jungle-temple-pinball',kind:'pinball',title:'Jungle Temple Pinball',theme:'moss',playable:true,x:634,y:100,hx:22,hy:34},
+ {id:'skee-ball',kind:'skee-ball',title:'Skee-Ball',theme:'race',playable:true,x:699,y:128,hx:34,hy:62},
+ {id:'skee-ball-2',kind:'skee-ball',title:'Skee-Ball',theme:'race',playable:true,x:769,y:128,hx:34,hy:62},
 ].map(Object.freeze));
 export const FELIX_ARCADE_FELIX_BED=FELIX_ARCADE_FURNITURE.find(o=>o.residentBed);
 export const FELIX_ARCADE_DECOR=Object.freeze([
@@ -135,10 +136,10 @@ export function nearArcadeLeaderboard(p){
  return dy>=t.hy&&dx<=t.hx-4&&dy<=t.hy+36;
 }
 
-export const FELIX_ARCADE_SKEEBALL=FELIX_ARCADE_FURNITURE.find(o=>o.kind==='skee-ball');
-export function nearArcadeSkeeBall(p){
- const t=FELIX_ARCADE_SKEEBALL;
+export const FELIX_ARCADE_SKEEBALL_LANES=Object.freeze(FELIX_ARCADE_FURNITURE.filter(o=>o.kind==='skee-ball'));
+export const FELIX_ARCADE_SKEEBALL=FELIX_ARCADE_SKEEBALL_LANES[0];
+export function nearestArcadeSkeeBall(p){
  if(!p||p.hp<=0||p.room||p.ui||p.lobbyDisconnected||p.jumpHeight>3||p.spectator||p.device?.startsWith('net:'))return false;
- const a=arcadeCabinetAccess(t);
- return p.y>=t.y+t.hy&&Math.hypot(p.x-a.x,p.y-a.y)<20;
+ return FELIX_ARCADE_SKEEBALL_LANES.find(t=>{const a=arcadeCabinetAccess(t);return p.y>=t.y+t.hy&&Math.hypot(p.x-a.x,p.y-a.y)<20;})||null;
 }
+export function nearArcadeSkeeBall(p){return !!nearestArcadeSkeeBall(p);}

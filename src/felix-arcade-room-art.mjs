@@ -1,3 +1,4 @@
+import {arcadeAttractFrame,arcadeAttractProjected} from './felix-arcade-attract-art.mjs';
 import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import {FELIX_ARCADE_BOUNDS as B,FELIX_ARCADE_FLOOR as F,FELIX_ARCADE_CABINETS as CABINETS,FELIX_ARCADE_FURNITURE as FURNITURE,FELIX_ARCADE_DECOR as RUGS,FELIX_ARCADE_HEARTH as HEARTH,FELIX_ARCADE_GAME_TITLES as TITLES,FELIX_ARCADE_LEADERBOARD as BOARD,arcadeCabinetFootprint,arcadeCabinetAccess} from './felix-arcade-layout.mjs';
 import {drawArcadeAnnexGround,drawArcadeAnnexFurniture} from './felix-arcade-annex-art.mjs';
@@ -241,7 +242,7 @@ function chalkText(c,word,x,y,col='#d6dac5',center=false){
   offset+=rows[0].length+1;
  }
 }
-const boardRowsFallback=Object.entries(TITLES).map(([gameId,title])=>({gameId,title,score:null,playerName:'—'}));
+const boardRowsFallback=Object.entries(TITLES).filter(([id])=>id!=='skee-ball').map(([gameId,title])=>({gameId,title,score:null,playerName:'—'}));
 function fitScore(score){
  if(score==null||!Number.isFinite(score))return '---';
  if(score<1000000)return String(Math.floor(score));
@@ -255,7 +256,7 @@ export function drawArcadeLeaderboard(c,board=BOARD,rows=boardRowsFallback){
  const entries=boardRowsFallback.map(g=>({...g,...rows?.find?.(r=>r?.gameId===g.gameId),title:g.title}));
  const key=entries.map(r=>[r.gameId,r.score]).join('|');
  const width=136,height=32,left=Math.round(board.x-width/2),top=1;
- const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','prize-claw':'CLW','air-hockey':'HCK','ghost-maze':'GST','sky-squadron':'DRG','ember-vanguard':'EMB','wildwest-pinball':'WSP','jungle-temple-pinball':'JTP','skee-ball':'SKE'};
+ const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','prize-claw':'CLW','air-hockey':'HCK','ghost-maze':'GST','sky-squadron':'DRG','ember-vanguard':'EMB','wildwest-pinball':'WSP','jungle-temple-pinball':'JTP','legendary-frontier':'LFR'};
  const scoreFit=n=>n==null||!Number.isFinite(n)?'---':n<10000?String(Math.floor(n)):n<1000000?Math.floor(n/1000)+'K':fitScore(n);
  function paint(p){
   px(p,'#191824',0,0,width,height);px(p,'#604452',1,1,width-2,height-2);
@@ -424,34 +425,34 @@ export function drawArcadeHearth(c,time=0,{lit=true,travel=false}={}){
  r('#273e59',-5,-47,10,3);r('#77ddfa',-2,-47,1,3);r('#77ddfa',-2,-47,4,1);
  c.restore();
 }
+const attractRasters=new Map(),ATTRACT_STRIP_W=40,ATTRACT_STRIP_H=48,ATTRACT_STRIP_X=20,ATTRACT_STRIP_Y=46;
+function buildAttractStrip(o){
+ const first=arcadeAttractProjected(o,arcadeAttractFrame(o.id,0));if(!first.length)return null;
+ const img=newCanvas(ATTRACT_STRIP_W*16,ATTRACT_STRIP_H,'arcade-attract-strip');if(!img)return null;
+ const pen=img.getContext('2d'),data=pen.createImageData(img.width,img.height);
+ // One compact backing surface per cabinet orientation, one pixel upload.
+ // This avoids 16 canvas allocations and hundreds of style/fill calls in
+ // the first animation cycle; subsequent frames just crop the retained strip.
+ const write=(p,t)=>{
+  const x=p.x+ATTRACT_STRIP_X+t*ATTRACT_STRIP_W,y=p.y+ATTRACT_STRIP_Y;
+  if(x<t*ATTRACT_STRIP_W||x>=(t+1)*ATTRACT_STRIP_W||y<0||y>=ATTRACT_STRIP_H)return;
+  const i=(y*img.width+x)*4,hex=parseInt(p.col.slice(1),16);
+  data.data[i]=hex>>16;data.data[i+1]=(hex>>8)&255;data.data[i+2]=hex&255;data.data[i+3]=255;
+ };
+ for(let t=0;t<16;t++)for(const p of t?arcadeAttractProjected(o,arcadeAttractFrame(o.id,t)):first)write(p,t);
+ pen.putImageData(data,0,0);return img;
+}
 export function drawArcadeAttract(c,o,time=0){
- const tick=Math.floor(time*5),phase=((tick%12)+12)%12;
- if(o.kind==='cocktail'){
-  // Tiny moving pellet runner and pursuer stay inside the horizontal glass.
-  const x=o.x,y=o.y;
-  px(c,'#172d44',x-11,y-23,22,8);
-  for(let i=0;i<6;i++)px(c,'#ead68b',x-10+i*3,y-20,1,1);
-  px(c,'#f1d25d',x-10+phase,y-21,2,2);px(c,'#da82af',x+8-phase,y-18,2,2);return;
+ if(o.kind!=='cabinet'&&o.kind!=='cocktail')return;
+ const tick=((Math.floor(time*7)+(hash(o.x,o.y)%16))%16+16)%16,key=o.id+':'+(o.dir||0);
+ let img=attractRasters.get(key);
+ if(!railwayRasterReady(img)){
+  img=buildAttractStrip(o);
+  if(!img){for(const p of arcadeAttractProjected(o,arcadeAttractFrame(o.id,tick)))px(c,p.col,o.x+p.x,o.y+p.y);return;}
+  if(attractRasters.size>=48)attractRasters.delete(attractRasters.keys().next().value);
+  attractRasters.set(key,img);
  }
- if(o.kind!=='cabinet')return;
- const a=o.dir*Math.PI/4,co=Math.cos(a),si=Math.sin(a);
- if(co<.5)return; // rear and edge projections cannot see the screen
- const point=(x,z,col)=>px(c,col,o.x+Math.round(x*co-6*si),o.y+Math.round((x*si+6*co)*.57)-z,1,1);
- // Projection is exactly the cabinet's voxel face. Keep the moving pixels
- // in the bezel's central 12x5 area; no offscreen canvas or game simulation.
- const colors={night:'#edb173',star:'#a4f3e4',circuit:'#e4b0f7',moss:'#a9e8a5',race:'#eb9c75',burrow:'#ffd39a',bubble:'#d9c5ff',frog:'#a6e8a9',duel:'#f4a0ae',treasure:'#ead787',claw:'#b5e9e7'};
- const col=colors[o.theme]||'#e7d9ac';
- if(o.theme==='circuit'){
-  const z=37-(phase%5);for(const x of [-2,-1,0])point(x,z,col);point(0,z-1,col);
- }else if(o.theme==='star'){
-  const x=phase-6;point(x,33,col);point(x-1,32,col);point(x+1,32,col);point(Math.max(-6,Math.min(6,6-phase)),37,'#f6d79a');
- }else if(o.theme==='bubble'){
-  const z=33+phase%5;point(-3,z,col);point(-2,z+1,col);point(-1,z,col);point(-2,z-1,col);
- }else if(o.theme==='race'){
-  const x=phase%5-2;point(x,33,col);point(x+1,33,col);point(x,34,'#fde8b6');
- }else{
-  const x=phase-6;point(x,35,col);point(x,34,col);point(x,33,col);point(x+1,34,'#f9e4c9');
- }
+ c.drawImage(img,tick*ATTRACT_STRIP_W,0,ATTRACT_STRIP_W,ATTRACT_STRIP_H,Math.round(o.x-ATTRACT_STRIP_X),Math.round(o.y-ATTRACT_STRIP_Y),ATTRACT_STRIP_W,ATTRACT_STRIP_H);
 }
 export function drawArcadeAmbient(c,time,party=[]){
  // Bounded deterministic dust: 12 overhead motes and at most three fading

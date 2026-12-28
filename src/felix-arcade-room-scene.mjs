@@ -5,9 +5,9 @@ import {paintActorAO,paintAmbientContact,paintAOSeam,ambientOcclusionStrength} f
 import {arcadeFelixRenderActor,arcadeFelixResident,FELIX_ARCADE_REMAINS} from './felix-arcade-resident.mjs';
 import {drawArcadeFelixRemains,drawArcadeFelixSleeper} from './felix-arcade-resident-art.mjs';
 import {worldMouth} from './dialogue-mouth.mjs';
-import {FELIX_ARCADE_NAME,FELIX_ARCADE_FLOOR,FELIX_ARCADE_DOORWAY,FELIX_ARCADE_ANNEX,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_FELIX_BED,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,nearArcadeSkeeBall} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_NAME,FELIX_ARCADE_FLOOR,FELIX_ARCADE_DOORWAY,FELIX_ARCADE_ANNEX,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_FELIX_BED,FELIX_ARCADE_HEARTH,arcadeCabinetFootprint,nearestArcadeCabinet,nearArcadeAirHockey,FELIX_ARCADE_AIR_HOCKEY,nearArcadeSkeeBall,nearestArcadeSkeeBall} from './felix-arcade-layout.mjs';
 import {drawArcadeAttract,drawArcadeAmbient,drawArcadeGround,drawArcadeContactShadows,drawArcadeCabinet,drawArcadeCabinetMarquee,drawArcadeFurniture,drawArcadeHearth} from './felix-arcade-room-art.mjs';
-import {arcadeSkeeBallView,arcadeSkeeBallActor} from './felix-arcade-skeeball.mjs';
+import {arcadeSkeeBallView,arcadeSkeeBallActor,createSkeeBallRound} from './felix-arcade-skeeball.mjs';
 import {activeArcadeSeat,arcadeSeatPose} from './felix-arcade-seating.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
@@ -20,6 +20,16 @@ import {readArcadeLeaderboard} from './felix-arcade-persistence.mjs';
 import {tickFlooCompanion} from './floo-companions.mjs';
 
 let rowCache=null,rowCacheUntil=0;
+const pretend=new WeakMap();
+function residentSkee(g,resident,lane,time){
+ if(resident?.phase!=='playing'||resident.cabinet!==lane.id)return null;
+ let demo=pretend.get(g);if(!demo||demo.lane!==lane.id||time<demo.time){demo={lane:lane.id,time,round:createSkeeBallRound(),wait:0};pretend.set(g,demo);}
+ const dt=Math.min(.05,Math.max(0,time-demo.time));demo.time=time;
+ const st=demo.round.state;demo.round.step(dt);
+ if(st.mode==='ready'){demo.wait+=dt;if(demo.wait>.7){demo.round.roll(.64);demo.wait=0;}}
+ if(st.mode==='finished'){demo.round=createSkeeBallRound();demo.wait=0;}
+ return demo.round.state;
+}
 function readBoardRows(){
  const now=globalThis.performance?.now?.()??Date.now();
  if(rowCache===null||now>=rowCacheUntil){rowCache=readArcadeLeaderboard();rowCacheUntil=now+400;}
@@ -44,16 +54,19 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
  }
  preserveDiagnosticLighting(c,()=>drawArcadeContactShadows(c));renderer.drawWorldLoot(g,w,h);
  const owners=Array.from(renderer.cameraOwnerIds||[]);
- const nearby=new Set(party.filter(p=>!owners?.length||owners.includes(p.id)).map(p=>nearArcadeAirHockey(p)?'air-hockey':nearArcadeSkeeBall(p)?'skee-ball':nearestArcadeCabinet(p)?.id).filter(Boolean));
+ const nearby=new Set(party.filter(p=>!owners?.length||owners.includes(p.id)).map(p=>nearArcadeAirHockey(p)?'air-hockey':nearArcadeSkeeBall(p)?nearestArcadeSkeeBall(p)?.id:nearestArcadeCabinet(p)?.id).filter(Boolean));
+ const resident=arcadeFelixResident(g),bestSkee=readBoardRows().find(r=>r.gameId==='skee-ball')?.score||0;
+ if(resident?.phase!=='playing'||!resident.cabinet?.startsWith('skee-ball'))pretend.delete(g);
+ const physicalState=o=>o.kind==='skee-ball'?{state:arcadeSkeeBallView(g,o.id)||residentSkee(g,resident,o,time),best:bestSkee}:o.kind==='pinball'?{active:resident?.phase==='playing'&&resident.cabinet===o.id||!!globalThis.document?.querySelector?.('dialog#felix-arcade-cabinet[open][data-game="'+o.id+'"]')}:null;
  const entries=[
   ...FELIX_ARCADE_CABINETS.map(o=>({depth:o.y+arcadeCabinetFootprint(o).hy,paint:()=>{
    drawArcadeCabinet(c,o,time);drawArcadeAttract(c,o,time);if(nearby.has(o.id))drawArcadeCabinetMarquee(c,o);
   }})),
-  ...FELIX_ARCADE_FURNITURE.map(o=>({depth:o.y+o.hy,paint:()=>{drawArcadeFurniture(c,o,o.kind==='leaderboard'?readBoardRows():undefined,time,o.kind==='skee-ball'?arcadeSkeeBallView(g):null);if(o.kind==='cocktail')drawArcadeAttract(c,o,time);if(nearby.has(o.id)&&o.kind!=='pinball'&&o.kind!=='skee-ball')drawArcadeCabinetMarquee(c,o.kind==='air-hockey'?{...o,title:'Air Hockey',theme:'ice'}:o);}})),
+  ...FELIX_ARCADE_FURNITURE.map(o=>({depth:o.y+o.hy,paint:()=>{drawArcadeFurniture(c,o,o.kind==='leaderboard'?readBoardRows():undefined,time,physicalState(o));if(o.kind==='cocktail')drawArcadeAttract(c,o,time);if(nearby.has(o.id)&&o.kind!=='pinball'&&o.kind!=='skee-ball')drawArcadeCabinetMarquee(c,o.kind==='air-hockey'?{...o,title:'Air Hockey',theme:'ice'}:o);}})),
   {depth:FELIX_ARCADE_HEARTH.y+2,paint:()=>drawArcadeHearth(c,t?.time||0,{lit:t?.hearthLit?.[FELIX_ARCADE_HEARTH.id]!==false,travel:!!flooFireTint(g,FELIX_ARCADE_HEARTH.id)})}
  ];
  for(const o of FELIX_ARCADE_REMAINS)entries.push({depth:o.y,paint:()=>drawArcadeFelixRemains(c,o)});
- const felix=arcadeFelixRenderActor(g,PLAYER_RENDER_SIZE),resident=arcadeFelixResident(g);
+ const felix=arcadeFelixRenderActor(g,PLAYER_RENDER_SIZE);
  if(felix)entries.push({depth:resident.phase==='sleeping'?FELIX_ARCADE_FELIX_BED.y+FELIX_ARCADE_FELIX_BED.hy+.1:felix.y,paint:()=>{
   if(resident.phase==='sleeping'){drawArcadeFelixSleeper(c,felix,FELIX_ARCADE_FELIX_BED,time,renderer.animator,PLAYER_RENDER_SIZE);return;}
   if(g.liveEditView?.shadows!==false)paintActorAO(c,felix,PLAYER_RENDER_SIZE,{},'interior');

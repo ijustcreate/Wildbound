@@ -1,4 +1,4 @@
-import {FELIX_ARCADE_ROOM,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FELIX_BED,arcadeCabinetAccess,nearestArcadeCabinet,felixArcadeBlocked} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_FELIX_BED,arcadeCabinetAccess,nearestArcadeCabinet,felixArcadeBlocked} from './felix-arcade-layout.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
 import {createResidentNavigation} from './resident-navigation.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
@@ -9,7 +9,7 @@ const bed=FELIX_ARCADE_FELIX_BED;
 // Keep the NPC's navigation anchor on actual walkable floor; only the render
 // pose rests atop the bench, just like a normal character lying in a bed.
 const bedAccess={x:bed.x,y:bed.y-bed.hy-10,story:0};
-const games=['star-runner','wildbound-rally','crystal-stack','burrow-blitz','sky-squadron','midnight-hunt','wilds-duel'].map(id=>FELIX_ARCADE_CABINETS.find(c=>c.id===id));
+const games=[...['star-runner','wildwest-pinball','wildbound-rally','skee-ball','crystal-stack','jungle-temple-pinball','burrow-blitz','skee-ball-2','sky-squadron','midnight-hunt','wilds-duel'].map(id=>[...FELIX_ARCADE_CABINETS,...FELIX_ARCADE_FURNITURE].find(c=>c.id===id))];
 const navigation=createResidentNavigation({width:812,height:320,hasStory:s=>s===0,transferGoals:()=>[],spacing:6,alternativeReach:16});
 const collision=(_story,x,y,r)=>felixArcadeBlocked(x,y,r);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -108,19 +108,19 @@ function tickFelixInspectSpeech(g,a,peers){
 export function arcadeFelixSpeech(g){const a=arcadeFelixResident(g),s=a?.inspectSpeech,now=g.trainTest?.time||0;if(!s||s.started==null||s.until<=now)return null;return {actor:a,text:s.text,elapsed:now-s.started,playerId:s.playerId};}
 const lines={
  hello:['Whoa. You actually came through! I’m Felix. Go on, try something. If a game feels off, tell me what happened, not just whether you liked it. I’m always curious.',['games','arrival','feedback','visitors']],
- arrival:['I came for one more round. You know how that goes. Except the way home disappeared. At first I tried to win every game to unlock the exit. Great theory. Absolutely terrible plan.',['floo','time','construct']],
- floo:['Blue fire. Whole body turns into scan lines. Great effect! Except when I do it, nothing happens. I’m either missing a flag or the fire knows I belong here. It works for you; don’t waste that.',['help','construct','experiments']],
+ arrival:['I came for one more round. You know how that goes. Except the way home disappeared; the fireplace wouldn’t take me anywhere. At first I tried to win every game to unlock the exit. Great theory. Absolutely terrible plan.',['floo','time']],
+ floo:['Blue fire. Whole body turns into scan lines. Great effect! Except when I do it, nothing happens. I’m either missing a flag or the fire knows I belong here. It works for you; don’t waste that.',['help','experiments','time']],
  help:['If you discover something, tell me. But until then I’d rather you played and had fun than spent your whole visit trying to solve me. Promise me you’ll use the fireplace before you get stuck.',['time','games','experiments']],
- visitors:['Two people came through a long time ago. One kept trying to beat my scores. The other sat in the corner, convinced the fire would eventually turn green. We played together for a while. They never found the exit either.',['time','floo','construct']],
- time:['Time doesn’t work the same in here. I close my eyes on the bench, open them, and the cabinets are still running. It could be a day or a century. But I can still tell when a jump is one frame late.',['construct','games','visitors']],
- construct:['Every thing is a construct. The prizes, the fire, the floor under your boots. Maybe somebody on the other side is nudging pixels around right now. So what? A story still matters if someone cares about it.',['experiments','help','time']],
+ visitors:['Two people came through a long time ago. One kept trying to beat my scores. The other sat in the corner, convinced the fire would eventually turn green. We played together for a while. The fire wouldn’t take them home either.',['time','floo','arrival']],
+ time:['Time doesn’t work the same in here. I close my eyes on the bench, open them, and the cabinets are still running. It could be a day or a century. But I can still tell when a jump is one frame late. Sometimes I think everything here is a construct, even the clock.',['construct','games','visitors']],
+ construct:['Every thing is a construct. The prizes, the fire, the floor under your boots. Maybe somebody on the other side is nudging pixels around right now. So what? A story still matters if someone cares about it.',['experiments','arrival','time']],
  games:['Oh, the games! Try Dragon Riders. Then try something completely different. That’s what makes an arcade work: different ideas just a few steps apart. By the way, if I’m at a machine, tell me to move.',['feedback','art','favorites','arrival']],
  feedback:['Don’t just tell me it’s fun. Was the jump immediate? Could you see the enemy coming? Did the sound make a hit feel like a hit? Small things add up. Make one better, test it, then make the next thing better.',['art','favorites','games']],
  art:['Pixel art isn’t just drawing little squares. I like a silhouette you understand in one glance, a lovely bit of light under a piece of furniture, a tiny animation that makes a thing feel alive. The details should have a reason.',['feedback','experiments','games']],
  favorites:['One minute I want to fly a dragon, the next I’m designing a world around a squirrel. That’s the trouble with games: every finished idea grows three more. I wouldn’t have it any other way.',['games','experiments','art']],
- experiments:['I keep making little experiments. What if I take the same game and change only its skin? What if the world is underneath the screen? You never know which silly thought becomes the best bit until you can play it.',['construct','feedback','floo']]
+ experiments:['I keep making little experiments. What if I take the same game and change only its skin? What if the world is underneath the screen? You never know which silly thought becomes the best bit until you can play it. Sometimes this whole room feels more like a construct than a place.',['construct','feedback','arrival']]
 };
-const labels={arrival:'How did you get here?',floo:'Why can’t you use the fire?',help:'Can I help you find a way out?',visitors:'Who were those two visitors?',time:'How long have you been here?',construct:'What do you mean, a construct?',games:'What should I play?',feedback:'How should I test a game?',art:'What makes good pixel art?',favorites:'What are you into lately?',experiments:'What are you tinkering with?'};
+const labels={arrival:'How did you get here?',floo:'Why doesn’t the fireplace work for you?',help:'Can I help you find a way out?',visitors:'Has anyone else come through?',time:'How long have you been here?',construct:'What do you mean, a construct?',games:'What should I play?',feedback:'How should I test a game?',art:'What makes good pixel art?',favorites:'What are you into lately?',experiments:'What are you tinkering with?'};
 export function openArcadeFelixDialogue(g,p){
  const a=arcadeFelixResident(g);if(!a||!nearArcadeFelix(g,p))return false;
  stand(a);a.phase='wander';a.timer=2;a.cabinet=null;a.target=null;delete a.inspectSpeech;face(a,p);
@@ -128,7 +128,9 @@ export function openArcadeFelixDialogue(g,p){
 }
 export function arcadeFelixDialogueView(g,p){
  const a=arcadeFelixResident(g);if(!p.ui?.arcadeFelix||!a)return null;
- const [text,choices]=lines[p.ui.node]||lines.hello;
+ const [text,branches]=lines[p.ui.node]||lines.hello;
+ // A clarification can refer only to the concept this line actually introduced.
+ const choices=branches.filter(id=>id!=='construct'||/\bconstruct\b/i.test(text));
  return {title:'Felix',npc:a,text,choices:[...choices.map(id=>({label:labels[id],action:'felix:'+id})),{label:'See you around.',action:'close'}]};
 }
 export function arcadeFelixDialogueAction(g,p,action){

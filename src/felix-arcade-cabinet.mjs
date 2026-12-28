@@ -12,6 +12,8 @@ import {createStarRunnerGame} from './felix-arcade-star-runner.mjs';
 import {createWildWestPinballGame,createJungleTemplePinballGame} from './felix-arcade-pinball.mjs';
 import {createPinballEffects} from './felix-arcade-audio.mjs';
 import {createEmberVanguardGame} from './felix-arcade-ember-vanguard.mjs';
+import {createLegendaryFrontierGame} from './felix-arcade-legendary-frontier.mjs';
+import {createFrontierEffects} from './felix-arcade-frontier-audio.mjs';
 import {createEmberEffects} from './felix-arcade-ember-audio.mjs';
 import {createSkySquadronGame} from './felix-arcade-sky-squadron.mjs';
 import {createCrystalStackGame} from './felix-arcade-crystal-stack.mjs';
@@ -51,6 +53,7 @@ const GAMES=Object.freeze({
   'wildwest-pinball':{title:'Wild West Pinball',serial:'026',factory:options=>createWildWestPinballGame({...options,onSound:createPinballEffects()}),move:'DOWN PLUNGER',action:'LEFT FLIPPER',fire:true,secondary:'RIGHT FLIPPER',secondaryHeld:true,titleResume:true,pinball:true},
   'jungle-temple-pinball':{title:'Jungle Temple Pinball',serial:'027',factory:options=>createJungleTemplePinballGame({...options,onSound:createPinballEffects()}),move:'DOWN PLUNGER',action:'LEFT FLIPPER',fire:true,secondary:'RIGHT FLIPPER',secondaryHeld:true,titleResume:true,pinball:true},
   'ember-vanguard':{title:'Ember Vanguard',serial:'029',factory:createEmberVanguardGame,move:'MOVE / AIM',action:'FIRE',fire:true,secondary:'JUMP',secondaryHelp:'X jump / down + X drop through',titleResume:true,localProfiles:true},
+  'legendary-frontier':{title:'Legendary Frontier',serial:'030',factory:options=>createLegendaryFrontierGame({...options,onSound:createFrontierEffects()}),move:'SELECT UNIT / LANE',action:'DEPLOY',secondary:'HARVEST',secondaryHelp:'Select a lane, X harvest ore / A deploy unit',canvasPointer:true,titleResume:true,localProfiles:true},
   'prize-claw':{title:'Prize Claw',serial:'023',factory:createClawGame,move:'AIM CLAW',action:'DROP',secondary:'CLAIM / AIM',secondaryHelp:'X precision aim / claim reserved prize',canvasPointer:true,single:true},
 });
 
