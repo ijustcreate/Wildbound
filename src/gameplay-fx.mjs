@@ -6,6 +6,7 @@ import {wandTipWorld} from './player-motion.mjs';
 import {drawManaWardSparkles} from './diagon-garden-ward-art.mjs';
 import {drawReturnedHeartGlow} from './returned-heart-glow.mjs';
 import {activeLevelUp,drawLevelUp,drawResurrectionLight} from './level-up.mjs';
+import {iceSpinReadyCue} from './ice-skating.mjs';
 export {GAMEPLAY_FX};
 const limits=new WeakMap();
 export function emitGameplayFx(g,id,point,options={}){
@@ -149,16 +150,22 @@ export function drawActorLevelUp(c,g,a,x,y,layer='both'){
  }
  drawLevelUp(c,a,g.time,{x,y,layer,labelOffset:labelOffset+(g.players?.length>1?18:0)});
 }
+// Original skate landing glints, reused at smaller range for the planted
+// blade's readiness pulse. The full landing effect remains unchanged.
+export function drawIceSpinGlints(c,x,y,age,fade,scale=1){
+ c.save();c.globalAlpha*=fade;
+ for(let i=0;i<5;i++){const phase=(age*.9+i*.19)%1,angle=i*Math.PI*2/5+age*.8;const px=Math.round(x+Math.cos(angle)*(6+phase*13)*scale),py=Math.round(y-3*scale+Math.sin(angle)*(3+phase*5)*scale-Math.sin(phase*Math.PI)*8*scale);
+  c.fillStyle='#b4f3f4';c.fillRect(px-1,py,3,1);c.fillRect(px,py-1,1,3);if(phase<.5){c.fillStyle='#ffffff';c.fillRect(px,py,1,1);}}c.restore();
+}
 export function drawActorGameplayFx(c,g,a,size,layer='front'){
  const x=a.room?(a.roomX??a.x):a.x,y=(a.room?(a.roomY??a.y):a.y)-(a.jumpHeight||0)-(a.groundHeight||0),context={actor:a,time:g.time,size,layer};
  drawReturnedHeartGlow(c,a,g.time,x,y,size,layer);
  for(const id of actorGameplayStatuses(a,g.time))drawGameplayFx(c,id,x,y,g.time,Number(a.id)||0,context);
  if(layer==='front')drawManaWardSparkles(c,a,g.time,x,y);
- if(layer==='front'&&a.iceSpinSparkle>0&&a.hp>0){
-  // Five tiny deterministic glints, no screen-wide particle emitter.
-  const age=2-a.iceSpinSparkle,fade=Math.min(1,a.iceSpinSparkle/.4);c.save();c.globalAlpha*=fade;
-  for(let i=0;i<5;i++){const phase=(age*.9+i*.19)%1,angle=i*Math.PI*2/5+age*.8;const px=Math.round(x+Math.cos(angle)*(6+phase*13)),py=Math.round(y-3+Math.sin(angle)*(3+phase*5)-Math.sin(phase*Math.PI)*8);
-   c.fillStyle='#b4f3f4';c.fillRect(px-1,py,3,1);c.fillRect(px,py-1,1,3);if(phase<.5){c.fillStyle='#ffffff';c.fillRect(px,py,1,1);}}c.restore();
+ if(layer==='front'&&a.iceSpinSparkle>0&&a.hp>0)drawIceSpinGlints(c,x,y,2-a.iceSpinSparkle,Math.min(1,a.iceSpinSparkle/.4));
+ if(layer==='front'){
+  const ready=iceSpinReadyCue(a);
+  if(ready)drawIceSpinGlints(c,x+ready.x,y+ready.y,ready.age,ready.fade,.52);
  }
  if(layer==='front'&&a.moving&&['hand1','hand2'].some(slot=>ITEMS[a.equipment?.[slot]]?.quidditchCup))
   drawGameplayFx(c,'scooby-snack-sparkle',x,y-16,g.time,Number(a.id)||0);

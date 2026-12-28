@@ -1,3 +1,4 @@
+import {castArticulatedShadow} from './articulated-shadow-geometry.mjs';
 import {groundLight} from './ground-contact-art.mjs';
 import {DAY_LENGTH,daylight} from './night-cycle.mjs';
 import {runtimeSun} from './realtime-shadows.mjs';
@@ -100,6 +101,15 @@ export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(gam
   if(prop.graveyard&&drawCemeteryShadow(raster,prop,dx,dy,step,bounds,treesOnly))continue;
   if(drawTreeCaster(raster,prop,game,dx,dy,step,bounds)||treesOnly)continue;
   const geometry=propLightGeometry(prop);
+  if(prop.kind==='cactus'&&geometry.volumes.length){
+   // Exact projected convex silhouette of each native upright stem. The
+   // branch box is swept along the same world sunlight vector, not as the
+   // generic oblique six-point box (which clips some cardinal-facing arms).
+   const k=(prop.size||64)/64;
+   const flower={x:prop.x,y:geometry.y,rx:5*k,ry:2*k,minZ:48*k,maxZ:54*k};
+   for(const v of [...geometry.volumes,flower])addNativeCactusBox(raster,v,dx,dy,step,bounds);
+   continue;
+  }
   const crown=prop.lightGeometry?null:prop.kind==='tree'||prop.kind==='snow_tree'?
    (treeType(prop)==='pine'?coniferCrown:broadCrown):prop.kind==='bush'||prop.kind==='frost_shrub'?shrubCrown:null;
   for(const v of geometry.volumes){
@@ -114,6 +124,7 @@ export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(gam
  const caps=new Map();
  for(const actor of actors){
   if(game.players?.some(p=>p.id===actor.id)||groundLight(actor)||actor.hp<=0||actor.room||actor.carriedBy||actor.swimming||actor.underBridge||actor.trainRide||actor.trainDeck||actor.pirateRide||actor.vehicleId||underCover(actor))continue;
+  if(castArticulatedShadow(raster,actor,game.time,dx,dy,step,bounds))continue;
   const lift=actor.jumpHeight||0,pet=actor.kind&&actor.kind!=='player';
   const radius=actor.radius??(pet?7:6);
   const body={x:actor.x,y:actor.y,rx:radius*.84,ry:radius*.53,minZ:lift+2,maxZ:lift+(actor.height??(pet?19:30))};
@@ -122,6 +133,17 @@ export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(gam
  if(mask)mask.draw(c,strength,waterPaths,game.time);
  else {c.fillStyle=`rgba(15,30,44,${.25*strength})`;c.fill();}
  c.restore();
+}
+
+function addNativeCactusBox(raster,v,dx,dy,step,bounds){
+ const points=[];
+ for(const z of [v.minZ,v.maxZ])for(const x of [-v.rx,v.rx])for(const y of [-v.ry,v.ry])points.push([v.x+x+z*dx,v.y+y+z*dy]);
+ // Monotone-chain hull of just eight projected vertices.
+ points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),lower=[],upper=[];
+ for(const p of points){while(lower.length>1&&cross(lower.at(-2),lower.at(-1),p)<=0)lower.pop();lower.push(p);}
+ for(const p of points.slice().reverse()){while(upper.length>1&&cross(upper.at(-2),upper.at(-1),p)<=0)upper.pop();upper.push(p);}
+ addPixelShadowPolygon(raster,lower.slice(0,-1).concat(upper.slice(0,-1)),step,bounds);
 }
 
 function addCrownSilhouette(c,{x,y,rx,ry,minZ,maxZ},lobes,dx,dy,step,bounds){

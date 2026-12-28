@@ -21,16 +21,17 @@ async function verify(){
  const {enterWildLands}=await import('./src/wild-lands.mjs'),{stopRailwayStream}=await import('./src/railway-stream.mjs');
  const {nativeIceAt}=await import('./src/wild-native-biomes.mjs'),{waterAt}=await import('./src/environment.mjs');
  const {FROSTMERE_FROZEN_LAKE}=await import('./src/frostmere-lake-layout.mjs');
- const {holdingIceDashPose,iceTrackCount,drawIceSkateTracks,iceSpinProgress,iceDashBladeOffset}=await import('./src/ice-skating.mjs');
+ const {holdingIceDashPose,iceTrackCount,drawIceSkateTracks,iceSpinProgress,iceDashBladeOffset,iceSpinReadyCue}=await import('./src/ice-skating.mjs');
+ const {drawActorGameplayFx}=await import('./src/gameplay-fx.mjs');
  const {playerAction,playerFrame,playerPose,playerModelFor}=await import('./src/player-motion.mjs');
- const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard','Ice dancer');
+ const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('pad:0','Ice dancer');
  p.profileId='isolated-qa';g.start();g.persist=()=>{};g.onSound=()=>{};const assets=wildboundPolishTest.assets;g.spriteLibrary=assets.library;
  enterWildLands(g,{persistent:true});const t=g.trainTest;t.preparing=false;t.streamDisabled=true;stopRailwayStream(t);g.enemies=[];
  const canvas=document.createElement('canvas');canvas.style.cssText='position:fixed;inset:0;width:1000px;height:720px';document.body.append(canvas);
  const r=new Renderer(canvas,assets);r.dynamicShadows=false;const checks=[],images={},metrics={},ok=(v,m)=>{if(!v)throw Error(m);checks.push(m)};
  const point={x:FROSTMERE_FROZEN_LAKE.x,y:FROSTMERE_FROZEN_LAKE.y};
  const place=(q)=>Object.assign(p,{...q,room:null,trainRide:null,pirateRide:null,vehicleId:null,broomMount:null,wingHover:false,swimming:false,underWildIce:false,diveDepth:0,jumpHeight:0,jumpVelocity:0,trainGround:0,groundHeight:0,slideX:0,slideY:0,ui:null,attack:0,charge:0,animationAction:null,dashTime:0,dashRecovery:0,dodge:0,dashHeld:false,iceDashPose:false,iceDashHoldTime:0,iceDashBlend:0,iceSpinJump:false,iceSpinSparkle:0,faceX:1,faceY:0,hit:0,stun:0,frozen:0});
- const tick=(n,input={})=>{for(let i=0;i<n;i++){g.enemies=[];g.update(.025,{keyboard:input});}};
+ const tick=(n,input={})=>{for(let i=0;i<n;i++){g.enemies=[];g.update(.025,{"pad:0":input});}};
  const capture=(name)=>{r.cameraOverride={x:p.x,y:p.y-18,zoom:2.5};r.trainScene=null;r.draw(g,.016,{sealCapture:true});images[name]=canvas.toDataURL();};
  const draw=r.animator.draw.bind(r.animator);
  let held=null,heldPoint=null;
@@ -50,7 +51,8 @@ async function verify(){
  place(point);p.equipment.feet='white_figure_skates';tick(1,{x:.25,dodge:true});
  for(let i=0;i<96;i++){tick(1,{x:.25,dodge:true});if(!nativeIceAt(t,p.x,p.y))throw Error('Sustained hold left ice');}
  metrics.heldSeconds=p.iceDashHoldTime;ok(holdingIceDashPose(p)&&p.iceDashHoldTime>2,'actual held single-leg glide exceeds two seconds');
- const yaw=p.faceX;tick(1,{x:.25,dodge:true,jump:true});ok(p.iceSpinJump&&p.jumpHeight>0,'actual jump from held glide starts spin');
+ ok(iceSpinReadyCue(p),'same supporting skate pulses when spin charge is ready');capture('spin-charge-ready');
+ const yaw=p.faceX;tick(1,{x:.25,dodge:true,jump:true});ok(p.iceSpinJump&&p.jumpHeight>0,'actual jump from held glide starts spin');ok(!iceSpinReadyCue(p),'readiness cue cancels on jump');
  const spin=[];let airborne=0;
  for(let i=0;i<120&&p.jumpHeight>0;i++){
   tick(1,{x:.25,jump:i<7});if(p.jumpHeight>0){spin.push(iceSpinProgress(p));airborne++;if(i===5||i===12||i===20)capture('spin-'+i);}
@@ -70,7 +72,7 @@ async function verify(){
  const sample=document.createElement('canvas');sample.width=sample.height=128;const pen=sample.getContext('2d');
  for(let j=0;j<2;j++)for(let d=0;d<8;d++){
   const yaw=d*Math.PI/4;pen.clearRect(0,0,128,128);
-  draw(pen,{...held,x:64,y:86,faceX:-Math.sin(yaw),faceY:Math.cos(yaw),locomotionVisualDirection:d,locomotionHeadDirection:d,locomotionTransition:null,playerFrame:playerFrame(held,g.time),equipment:{...held.equipment,feet:j?'hockey_skates_teal':'white_figure_skates'}},g.time,50);
+  const ready={...held,iceDashHoldTime:2.18,x:64,y:86,faceX:-Math.sin(yaw),faceY:Math.cos(yaw),locomotionVisualDirection:d,locomotionHeadDirection:d,locomotionTransition:null,playerFrame:playerFrame(held,g.time),equipment:{...held.equipment,feet:j?'hockey_skates_teal':'white_figure_skates'}};draw(pen,ready,g.time,50);drawActorGameplayFx(pen,g,ready,50,'front');
   out.fillStyle='#72949e';out.fillRect(d*128,j*128,128,128);out.imageSmoothingEnabled=false;out.drawImage(sample,43,30,44,62,d*128+20,j*128+2,88,124);
  }
  images['held-dash-eight-views']=sheet.toDataURL();

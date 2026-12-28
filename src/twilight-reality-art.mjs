@@ -1,6 +1,8 @@
 import {dreamRealmSources,dreamClearAt,heldDreamember,dreamemberLanternSource} from './iri-dream.mjs';
 import {ORIGINAL_TWILIGHT_HIGHLIGHTS,recolorTwilightFireHighlights,takeTwilightFireCoverage} from './twilight-fire-palette.mjs';
 import {visibleDreamLights,restoreDreamScene,drawDreamRefraction} from './dreamember-render.mjs';
+import {drawDreamemberLensFlare} from './dreamember-lens-flare.mjs';
+import {VOID_SISTER_ROOM} from './void-maze-layout.mjs';
 import {inTwilightReality, twilightRealityTransition} from './twilight-reality.mjs';
 import {hasHeldTorch} from './torch-flame.mjs';
 import {railwayRasterReady,railwayRaster} from './railway-raster-health.mjs';
@@ -425,6 +427,7 @@ export function drawTwilightWorld(renderer, game, w, h) {
   const reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const t = transition?.progress ?? 1;
   const dreamLights=active?visibleDreamLights(renderer.camera,w,h,dreamRealmSources(game,party)):[];
+  const flare=()=>{if(active&&game.trainTest?.design?.activeRoom!==VOID_SISTER_ROOM)drawDreamemberLensFlare(c,dreamLights,w,h,game.time||0,reduced);};
   const raw=dreamLights.length?(renderer.dreamRaw??=document.createElement('canvas')):null;
   const restore=raw&&copyScene(raw,c,w,h,'none');
   const grade = active ? transition?.entering ? .78 + smooth(t / .62) * .22 : 1 : (1 - smooth(t / .64)) * .75;
@@ -449,7 +452,7 @@ export function drawTwilightWorld(renderer, game, w, h) {
     paintFloorMist(c, renderer.camera, time, w, h, grade, restore ? raw : null, dreamLights);
     paintMotes(c, renderer.camera, time, w, h, grade);
   }
-  if (!transition) {if(restore)restoreDreamScene(renderer,raw,dreamLights,w,h,game.time);drawDreamRefraction(c,dreamLights,game.time);return;}
+  if (!transition) {if(restore)restoreDreamScene(renderer,raw,dreamLights,w,h,game.time);drawDreamRefraction(c,dreamLights,game.time);flare();return;}
 
   c.save();
   if (!reduced) ripple(renderer.twilightRefraction ??= document.createElement('canvas'), c, w, h, t);
@@ -457,5 +460,5 @@ export function drawTwilightWorld(renderer, game, w, h) {
   c.fillRect(0, 0, w, h);
   if (!reduced) waveRings(c,w,h,t);
   c.restore();
-  if(restore)restoreDreamScene(renderer,raw,dreamLights,w,h,game.time);drawDreamRefraction(c,[...dreamLights,...visibleDreamLights(renderer.camera,w,h,ordinaryLights)],game.time);
+  if(restore)restoreDreamScene(renderer,raw,dreamLights,w,h,game.time);drawDreamRefraction(c,[...dreamLights,...visibleDreamLights(renderer.camera,w,h,ordinaryLights)],game.time);flare();
 }

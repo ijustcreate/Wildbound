@@ -1,3 +1,4 @@
+import {scorpionArtPose} from './scorpion-pose.mjs';
 import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {projectPoint,facingIndex} from './player-motion.mjs';
@@ -20,11 +21,11 @@ export function drawWildFauna(c,e,time,size=47){
  const poly=(points,color)=>{parts.push({depth:points.reduce((n,v)=>n+projectPoint(v,d).depth,0)/points.length,paint:()=>pixelPolygon(c,points.map(v=>projectPoint(v,d)),color)});};
  const eye=(position,side)=>{if(!e.nightWildEyes||[3,4,5].includes(d)||d===2&&side===1||d===6&&side===-1)return;const q=projectPoint(position,d);parts.push({depth:q.depth+8,paint:()=>paintWildEye(c,e,q.x,q.y)});};
  if(scorpion){
-  for(const side of [-1,1])for(let i=0;i<4;i++){const yy=-8+i*5,step=moving?Math.sin(t*2+i*Math.PI/2+side)*2:0;line([side*4,yy,3],[side*13,yy+step-3,2],pal.shade,2);line([side*13,yy+step-3,2],[side*19,yy+step+4,1],pal.light,1);}
+  const pose=scorpionArtPose(e,time);for(const [u,v,w] of pose.legs){line(u,v,pal.shade,2);line(v,w,pal.light,1);}
   vol([0,-3,4],6,12,4);for(let i=0;i<4;i++)vol([0,-10+i*5,6],5.6,2.3,1.5,{...pal,light:'#d0a05d'});
   for(const side of [-1,1]){line([side*4,8,4],[side*11,15,5],pal.body,3);vol([side*13,20,5],5,6,3);poly([[side*11,23,5],[side*11,29,5],[side*14,25,5]],pal.light);}
-  const raised=e.state==='sting',tail=raised?26:19;
-  line([0,-13,4],[0,-18,12],pal.shade,5);line([0,-18,12],[0,-12,tail],pal.body,4);line([0,-12,tail],[0,1,tail+2],pal.light,3);vol([0,2,tail],3,4,3,{...pal,body:'#693a32',light:'#c47353'});
+  const tail=pose.height;
+  line(pose.tail[0],pose.tail[1],pal.shade,5);line(pose.tail[1],pose.tail[2],pal.body,4);line(pose.tail[2],pose.tail[3],pal.light,3);vol([0,2,tail],3,4,3,{...pal,body:'#693a32',light:'#c47353'});
   vol([-2,9,7],1,1,1,{...pal,body:'#292729',light:'#292729'});vol([2,9,7],1,1,1,{...pal,body:'#292729',light:'#292729'});for(const side of [-1,1])eye([side*3,9,8],side);
  }else{
   const fox=!deer,leg=deer?17:9,action=fox&&e.hp>0&&!frozen?e.animationAction:null,progress=Math.max(0,Math.min(1,e.poseTime||0));

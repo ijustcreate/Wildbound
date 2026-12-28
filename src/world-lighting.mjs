@@ -1,3 +1,5 @@
+import {articulatedLightVolumes,articulatedShadowPoseKey} from './articulated-shadow-geometry.mjs';
+import {coastalRockShape,coastalRockCutHeight} from './beach-rock-perch.mjs';
 import {maxRenderedLightRadius} from './lantern-growth.mjs';
 import {paintForestNightShade} from './night-forest-atmosphere.mjs';
 import {nearbyScenery} from './performance.mjs';
@@ -9,7 +11,7 @@ import {isTwoTierForestTree,twoTierForestTreeHeight,treeStructure} from './fores
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const lightOwner=p=>p.lightOwner??(p.id!==undefined?`prop:${p.id}`:`prop:${p.kind}:${p.x}:${p.y}`);
 const geometryCache=new WeakMap();
-const geometryFields=['id','kind','size','x','y','rootY','width','depth','height','lightHeight','lightOpacity','lightBlocker','fallen','falling','depleted','destroyed','bushBurnAt'];
+const geometryFields=['id','kind','size','x','y','rootY','width','depth','height','lightHeight','lightOpacity','lightBlocker','fallen','falling','depleted','destroyed','bushBurnAt','coastal','beachCliff','chipped','chunks','harvest','maxChunks','_biome','nativeSource'];
 export function propLightGeometry(p){
  if(p.lightGeometry)return p.lightGeometry;
  const tallHeight=isTwoTierForestTree(p)?twoTierForestTreeHeight(p):0;
@@ -40,6 +42,13 @@ function buildPropLightGeometry(p,tallHeight){
    volumes.push(crown);
    if(tallHeight)volumes.push({...crown,rx:size*.37,ry:size*.25,minZ:height*.59,maxZ:height});
   }
+ }else if(kind==='rock'&&p.coastal){
+  const form=coastalRockShape(p),k=size/96;
+  const h=(form.damage>0?Math.min(form.h,coastalRockCutHeight(form.h,form.seed,form.damage,-5).height):form.h)*form.vertical*k;
+  volumes=[{...base,rx:32*k,ry:Math.max(3,size*(p.beachCliff?.27:.22)),maxZ:h*.42,shape:'ellipsoid'},
+   {...base,x:p.x-5*k,rx:23*k,ry:size*.12,minZ:h*.24,maxZ:h,shape:'ellipsoid'}];
+ }else if(kind==='rock'&&(p._biome==='desert'||p.nativeSource==='desert')){
+  const k=size/64;volumes=[{...base,rx:29*k,ry:11*k,maxZ:22*k,shape:'ellipsoid'},{...base,x:p.x-3*k,rx:20*k,ry:8*k,minZ:18*k,maxZ:42*k,shape:'ellipsoid'}];
  }else if(kind==='cactus'){
   // Match the exact five upright parts of the native desert cactus sprite:
   // main stem, both arms and their separate connecting shoulders. A shared
@@ -67,7 +76,7 @@ function matchesLightingFrame(previous,game,sources){
  if(previous.count!==sources.length)return false;
  for(const list of [game.players,game.enemies,game.followers])for(const a of list||[]){
   if(values[i++]!==a.id||values[i++]!==Math.round(a.x/4)||values[i++]!==Math.round(a.y/4)||
-     values[i++]!==(a.hp>0)||values[i++]!==a.room)return false;
+     values[i++]!==(a.hp>0)||values[i++]!==a.room||values[i++]!==articulatedShadowPoseKey(a,game.time))return false;
  }
  return i===values.length;
 }
@@ -81,22 +90,22 @@ export function worldLightField(game,sources,room=null){
     matchesLightingFrame(previous,game,sources))return previous.field;
  const actorsForFrame=[...(game.players||[]),...(game.enemies||[]),...(game.followers||[])],
   sourceFrame=sources.map(s=>[Math.round(s.x/8),Math.round(s.y/8),Math.round((s.height||30)/4),s.radius,s.owner].join(',')).join(';'),
-  actorFrame=actorsForFrame.map(a=>[a.id,Math.round(a.x/4),Math.round(a.y/4),a.hp>0,a.room].join(',')).join(';'),
+  actorFrame=actorsForFrame.map(a=>[a.id,Math.round(a.x/4),Math.round(a.y/4),a.hp>0,a.room,articulatedShadowPoseKey(a,game.time)].join(',')).join(';'),
   frameKey=`${game.time||0}:${room||''}:${sourceFrame}:${actorFrame}`;
  // Character art asks for the same occlusion field many times in one render.
  // Reuse that frame's field before rebuilding a signature over every prop.
  if(game.time>0&&previous?.frameKey===frameKey&&previous.scenery===game.scenery&&previous.house===game.house&&previous.supplyChests===game.supplyChests)return previous.field;
  const nearbyProps=game.mapMode==='boundless'?[...new Set(sources.flatMap(s=>nearbyScenery(game.scenery||[],s.x,s.y,(s.radius||280)+160)))]:game.scenery||[];
- const revision=nearbyProps.map(p=>[p.id,p.kind,p.size,p.width,p.depth,p.height,p.lightHeight,p.lightOpacity,p.lightBlocker,p.x,p.y,p.rootY,p.fallen,p.falling,p.depleted,p.destroyed,p.chipped,p.bushBurnAt].join(',')).join(';');
+ const revision=nearbyProps.map(p=>[p.id,p.kind,p.size,p.width,p.depth,p.height,p.lightHeight,p.lightOpacity,p.lightBlocker,p.x,p.y,p.rootY,p.fallen,p.falling,p.depleted,p.destroyed,p.chipped,p.bushBurnAt,p.chunks,p.harvest,p.maxChunks,p.coastal,p.beachCliff,p._biome,p.nativeSource].join(',')).join(';');
  const chestRevision=(game.supplyChests||[]).map(p=>[p.id,p.x,p.y,p.opened].join(',')).join(';');
  const tableRevision=JSON.stringify([game.phase,game.openingBoard,game.eventTestBoard])+chestRevision;
  const houseRevision=tableRevision+[...(game.house?.walls||[]),...(game.house?.doors||[]),...(game.house?.furniture||[])].map(p=>[p.id,p.kind,p.x,p.y,p.w,p.h,p.height,p.surfaceHeight,p.open,p.destroyed,p.broken,JSON.stringify(p.sectionDamage||{})].join(',')).join(';');
  const actors=actorsForFrame;
- const actorRevision=actors.map(a=>[a.id,a.height,Math.round(a.x),Math.round(a.y),Math.round((a.jumpHeight||0)+(a.groundHeight||0)),a.hp>0,a.room,a.swimming].join(',')).join(';');
+ const actorRevision=actors.map(a=>[a.id,a.height,Math.round(a.x),Math.round(a.y),Math.round((a.jumpHeight||0)+(a.groundHeight||0)),a.hp>0,a.room,a.swimming,articulatedShadowPoseKey(a,game.time)].join(',')).join(';');
  const key=`${room||''}:${revision}:${houseRevision}:${actorRevision}:${sources.map(s=>[Math.round(s.x),Math.round(s.y),Math.round(s.height||30),s.radius,s.owner].join(',')).join(';')}`;
  const values=[];
  for(const s of sources)values.push(Math.round(s.x/8),Math.round(s.y/8),Math.round((s.height||30)/4),s.radius,s.owner);
- for(const a of actors)values.push(a.id,Math.round(a.x/4),Math.round(a.y/4),a.hp>0,a.room);
+ for(const a of actors)values.push(a.id,Math.round(a.x/4),Math.round(a.y/4),a.hp>0,a.room,articulatedShadowPoseKey(a,game.time));
  const snapshot={values,count:sources.length,time:game.time,room,sources};
  if(previous?.key===key&&previous.scenery===game.scenery&&previous.house===game.house&&previous.supplyChests===game.supplyChests)return previous.field;
  const volumes=[];
@@ -120,6 +129,7 @@ export function worldLightField(game,sources,room=null){
   }
   for(const a of actors){
    if(a.hp<=0||a.room||a.ghost||a.spiritGhost||a.swimming)continue;
+   const posed=articulatedLightVolumes(a,game.time);if(posed){for(const volume of posed)add({...volume,skipGround:game.playerIds?.has(a.id)??game.players?.includes(a)});continue;}
    const lift=(a.jumpHeight||0)+(a.groundHeight||0);
    add({skipGround:game.playerIds?.has(a.id)??game.players?.includes(a),owner:`actor:${a.id}`,x:a.x,y:a.y,rx:7,ry:5,minZ:lift,maxZ:lift+(a.height||34),shape:'cylinder',opacity:.92});
   }

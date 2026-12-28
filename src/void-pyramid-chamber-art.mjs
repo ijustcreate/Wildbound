@@ -177,7 +177,15 @@ function paintSealedGate(c){
 }
 
 // Use exactly the same marked door at both ends of the Void maze.
-export function drawVoidMarkedDoor(c,x,y){c.save();c.translate(x,y+154);paintSealedGate(c);c.restore();}
+let ordinaryGate;
+export function drawVoidMarkedDoor(c,x,y,{ordinary=false}={}){
+ c.save();
+ if(ordinary){
+  if(!ordinaryGate){const a=makeRaster(144,100),pen=a.getContext('2d');pen.translate(72,216);paintSealedGate(pen);ordinaryGate=warmStoneRaster(a);}
+  c.drawImage(ordinaryGate,x-72,y-62);
+ }else{c.translate(x,y+154);paintSealedGate(c);}
+ c.restore();
+}
 
 function paintThreshold(c){
  const threshold=TWILIGHT_PYRAMID_EXIT.y-chamber.y;
@@ -215,8 +223,22 @@ function makeRaster(width,height){
  return canvas;
 }
 
-let chamberRaster;
-function chamberBackground(){
+// One-time material variant of the same carved structure, not a global color
+// filter. Preserve all hand-authored texture and tiered shadows in warm stone.
+function warmStoneRaster(source){
+ const a=makeRaster(source.width,source.height),c=a.getContext('2d');c.drawImage(source,0,0);
+ const image=c.getImageData(0,0,a.width,a.height),d=image.data;
+ for(let i=0;i<d.length;i+=4){
+  if(!d[i+3])continue;
+  const v=d[i]*.38+d[i+1]*.47+d[i+2]*.15;
+  const density=Math.max(0,Math.min(1,(v-18)/160)),warm=density*15;
+  d[i]=Math.min(255,v*1.20+8+warm);d[i+1]=Math.min(255,v*1.05+6);d[i+2]=Math.max(0,v*.86+4-warm*.36);
+ }
+ c.putImageData(image,0,0);return a;
+}
+let chamberRaster,ordinaryChamberRaster;
+function chamberBackground(ordinary=false){
+ if(ordinary)return ordinaryChamberRaster??=warmStoneRaster(chamberBackground());
  if(chamberRaster)return chamberRaster;
  const {left,top,width,height}=rasterBounds,canvas=makeRaster(width,height);
  const c=canvas.getContext('2d');c.translate(-left,-top);
@@ -246,39 +268,41 @@ function lightPool(c,x,y,raster){
  c.drawImage(raster,snap(x-width/2),snap(y-height/2),width,height);
 }
 
-let brazierGlow,thresholdGlow;
-function paintBrazierLight(c,x,y,time,phase){
+let brazierGlow,thresholdGlow,ordinaryBrazierGlow,ordinaryThresholdGlow;
+function paintBrazierLight(c,x,y,time,phase,ordinary=false){
  const flicker=Math.sin(time*7+phase)*1.7+Math.cos(time*13+phase)*.7;
  const sway=Math.round(Math.sin(time*4+phase)*3),tip=y-34-Math.round(flicker);
  brazierGlow??=lightRaster(43,26,[214,150,233]);
- lightPool(c,x,y-4,brazierGlow);
- face(c,'#985dc7',[[x-7,y-16],[x-9,y-21],[x-4,y-25],[x+sway,tip],[x+6,y-27],[x+8,y-22],[x+5,y-16]]);
- face(c,'#d3a0ed',[[x-5,y-16],[x-6,y-21],[x+sway+1,tip+7],[x+4,y-23],[x+5,y-18],[x+2,y-16]]);
- rect(c,'#f8d8f8',x-2,y-22,4,6);
+ if(ordinary)ordinaryBrazierGlow??=lightRaster(56,36,[255,198,90]);
+ lightPool(c,x,y-4,ordinary?ordinaryBrazierGlow:brazierGlow);
+ face(c,ordinary?'#cc7627':'#985dc7',[[x-7,y-16],[x-9,y-21],[x-4,y-25],[x+sway,tip],[x+6,y-27],[x+8,y-22],[x+5,y-16]]);
+ face(c,ordinary?'#ffc85d':'#d3a0ed',[[x-5,y-16],[x-6,y-21],[x+sway+1,tip+7],[x+4,y-23],[x+5,y-18],[x+2,y-16]]);
+ rect(c,ordinary?'#fff1aa':'#f8d8f8',x-2,y-22,4,6);
  for(let i=0;i<3;i++){
   const rise=(time*11+phase+i*9)%29;
   c.globalAlpha=.75*(1-rise/29);
-  rect(c,i%2?'#ac6ed3':'#f5c9f2',x+Math.sin(rise*.26+i)*5,y-25-rise,i%2?1:2,2);
+  rect(c,ordinary?(i%2?'#dc943b':'#ffe49d'):(i%2?'#ac6ed3':'#f5c9f2'),x+Math.sin(rise*.26+i)*5,y-25-rise,i%2?1:2,2);
  }
  c.globalAlpha=1;
 }
 
-export function drawVoidPyramidChamber(c,game,bounds){
+export function drawVoidPyramidChamber(c,game,bounds,{ordinary=false}={}){
  const {left,top,width,height}=rasterBounds;
  c.save();
- rect(c,palette.void,bounds.left,bounds.top,bounds.right-bounds.left+1,bounds.bottom-bounds.top+1);
+ rect(c,ordinary?'#211d19':palette.void,bounds.left,bounds.top,bounds.right-bounds.left+1,bounds.bottom-bounds.top+1);
  c.translate(chamber.x,chamber.y);c.imageSmoothingEnabled=false;
- c.drawImage(chamberBackground(),left,top,width,height);
+ c.drawImage(chamberBackground(ordinary),left,top,width,height);
  const time=game.trainTest?.time??game.time??0,threshold=TWILIGHT_PYRAMID_EXIT.y-chamber.y;
- for(const [i,[x,y]] of braziers.entries())paintBrazierLight(c,x,y,time,i*1.7);
+ for(const [i,[x,y]] of braziers.entries())paintBrazierLight(c,x,y,time,i*1.7,ordinary);
  const pulse=.6+.25*Math.sin(time*2.8);
  c.globalAlpha=pulse;
  thresholdGlow??=lightRaster(63,34,[203,151,255]);
- lightPool(c,0,threshold+3,thresholdGlow);
- rect(c,'#c998ec',-27,threshold-10,54,1);
+ if(ordinary)ordinaryThresholdGlow??=lightRaster(63,34,[224,171,88]);
+ lightPool(c,0,threshold+3,ordinary?ordinaryThresholdGlow:thresholdGlow);
+ rect(c,ordinary?'#d5ac68':'#c998ec',-27,threshold-10,54,1);
  for(let i=0;i<8;i++){
   const x=(i*37%51)-25,y=(time*8+i*13)%32;
-  rect(c,i%2?'#ac84d0':'#e5b9ee',x+Math.sin(y*.2+i)*3,threshold+12-y,i%2?1:2,2);
+  rect(c,ordinary?(i%2?'#b79054':'#efd29c'):(i%2?'#ac84d0':'#e5b9ee'),x+Math.sin(y*.2+i)*3,threshold+12-y,i%2?1:2,2);
  }
  c.restore();
 }

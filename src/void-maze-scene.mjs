@@ -7,7 +7,9 @@ import {drawActorGameplayFx} from './gameplay-fx.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
 import {drawCastlePrompts} from './wild-castle-scene.mjs';
-import {pixelPolygon} from './pixel-shapes.mjs';
+import {drawSisterSand,drawSisterPrismGround,drawSisterPrism} from './void-sister-chamber-art.mjs';
+import {drawDreamRefraction,visibleDreamLights} from './dreamember-render.mjs';
+import {paintActorAO} from './ambient-occlusion.mjs';
 import {placePlayMap} from './play-map-layout.mjs';
 import {drawTwilightMinimapFrame} from './twilight-minimap-style.mjs';
 
@@ -62,44 +64,29 @@ function paintMaze(c,g,b,party){
  }
  for(const door of [VOID_MAZE_ENTRY,VOID_MAZE_EXIT])if(nearBounds(door.x,door.y,b,150))drawVoidMarkedDoor(c,door.x,door.y+(door===VOID_MAZE_ENTRY?45:0));
 }
-function poly(c,color,x,y,pts){pixelPolygon(c,pts.map(([a,b])=>({x:x+a,y:y+b})),color);}
-function drawBrokenSister(c,g){
- const x=8000,y=5100,lights=dreamRealmSources(g),lit=lights.some(s=>s.kind==='lantern'&&Math.hypot(s.x-x,s.y-y)<s.radius*.84);
- const shade=lit?'#8d6a29':'#38244d',face=lit?'#d5a746':'#8556bd',shine=lit?'#ffdf85':'#c18af2';
- c.save();c.fillStyle='#201727a0';c.beginPath();c.ellipse(x,y+11,43,13,0,0,Math.PI*2);c.fill();
- for(const [dx,dy,h,w] of [[-20,-7,26,20],[4,4,37,24],[27,9,16,15],[-29,18,12,10],[-5,23,12,14]]){
-  poly(c,shade,x+dx,y+dy,[[0,-h],[w/2,-h*.52],[w*.35,0],[-w*.5,5],[-w*.55,-h*.7]]);
-  poly(c,face,x+dx,y+dy,[[0,-h],[w/2,-h*.52],[w*.35,0],[1,-h*.33]]);
-  poly(c,shine,x+dx,y+dy,[[0,-h],[w/2,-h*.52],[1,-h*.63],[-w*.55,-h*.7]]);
-  if(h>20){rect(c,shine,x+dx+2,y+dy-h*.51,2,h*.24);rect(c,shade,x+dx+4,y+dy-h*.35,5,2);rect(c,shade,x+dx+8,y+dy-h*.29,2,5);}
-  rect(c,face,x+dx-w/2-3,y+dy+6,4,2);
- }
- // The broken exit remains visibly choked with sandstone. No quest or usable portal.
- const sy=4974;
- poly(c,'#61503d',x,sy,[[-53,7],[-42,-1],[-30,-13],[-19,-22],[-13,-30],[12,-32],[29,-18],[37,-8],[53,6]]);
- poly(c,'#927652',x,sy,[[-46,3],[-30,-12],[-16,-24],[9,-31],[23,-19],[37,-5],[46,3]]);
- poly(c,'#b69a6d',x,sy,[[-28,-12],[-15,-25],[9,-31],[20,-22],[15,-17],[-3,-22],[-18,-13]]);
- poly(c,'#80613e',x,sy,[[8,-18],[23,-17],[37,-6],[48,4],[20,4],[3,-5]]);
- for(let k=0;k<8;k++){rect(c,'#d0b186',x-28+k*7,sy-8+(k*13%6),3+(k%4),2);}
- for(let i=0;i<35;i++){const xx=x+(i*29%80)-40,yy=sy+2-(i*11%16);rect(c,i%3?'#b69c6c':'#695339',xx,yy,3,2);}
- c.restore();
-}
 export function drawVoidMazeMap(renderer,g,w,h){
  const c=renderer.ctx,mw=Math.min(112,Math.max(45,w*.24)),mh=66,{x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17});
- c.save();rect(c,'#171221',x,y,mw,mh);c.fillStyle='#cbb1e1';c.font='600 10px system-ui';c.textAlign='center';
- c.fillText(g.trainTest.design.activeRoom===VOID_MAZE_ROOM?'Void Maze':'Sister Chamber',x+mw/2,y+14);c.fillStyle='#89759a';
+ const maze=g.trainTest.design.activeRoom===VOID_MAZE_ROOM;
+ c.save();rect(c,maze?'#171221':'#312a20',x,y,mw,mh);c.fillStyle=maze?'#cbb1e1':'#ead7af';c.font='600 10px system-ui';c.textAlign='center';
+ c.fillText(g.trainTest.design.activeRoom===VOID_MAZE_ROOM?'Void Maze':'Sister Chamber',x+mw/2,y+14);c.fillStyle=maze?'#89759a':'#b5a078';
  c.fillText('Uncharted',x+mw/2,y+39);c.restore();
- drawTwilightMinimapFrame(c,x-3,y-3,mw+6,mh+6,g.trainTest.time);
+ if(maze)drawTwilightMinimapFrame(c,x-3,y-3,mw+6,mh+6,g.trainTest.time);else{c.save();c.strokeStyle='#bfa36d';c.lineWidth=2;c.strokeRect(x-2,y-2,mw+4,mh+4);c.restore();}
 }
 export function drawVoidMazeScene(renderer,g,w,h,b,party,followers,promptFor){
  const c=renderer.ctx,t=g.trainTest,maze=t.design.activeRoom===VOID_MAZE_ROOM;t.preparing=false;t.streamCoverage={groundReady:true,groundPending:0};g.scenery=[];
- if(maze)paintMaze(c,g,b,party);else{drawVoidPyramidChamber(c,g,b);drawBrokenSister(c,g);drawVoidMarkedDoor(c,8000,5271);}
+ if(maze)paintMaze(c,g,b,party);else{drawVoidPyramidChamber(c,g,b,{ordinary:true});drawSisterSand(c);drawSisterPrismGround(c,g.time);drawVoidMarkedDoor(c,8000,5271,{ordinary:true});}
  renderer.drawWorldLoot(g,w,h);renderer.drawCombatGround(g,w,h);
  const real=new Map(g.players.map(p=>[p.id,p]));
- for(const a of [...party,...followers].sort((a,b)=>a.y-b.y)){
+ // The sister room is a local ordinary visual refuge, not a gameplay realm transition.
+ const originalView=renderer.animator.twilightReality;if(!maze)renderer.animator.twilightReality=null;
+ const subjects=[...party,...followers].map(a=>({a,depth:a.y}));if(!maze)subjects.push({depth:5108,prism:true});
+ for(const subject of subjects.sort((a,b)=>a.depth-b.depth)){
+  if(subject.prism){drawSisterPrism(c,g.time);continue;}
+  const a=subject.a;
   const state=real.get(a.id)||a,alpha=voidMazeAlpha(state),size=a.size||PLAYER_RENDER_SIZE;
   if(alpha<=0)continue;
   c.save();c.globalAlpha*=alpha;
+  if(!maze&&g.liveEditView?.shadows!==false)paintActorAO(c,a,size,{},'stone');
   drawActorGameplayFx(c,g,a,size,'back');renderer.animator.draw(c,a,g.time,size);drawActorGameplayFx(c,g,a,size,'front');
   if(state.voidMazeFade){
    const f=state.voidMazeFade.age;for(let i=0;i<12;i++){
@@ -109,8 +96,10 @@ export function drawVoidMazeScene(renderer,g,w,h,b,party,followers,promptFor){
   }
   c.restore();
  }
+ renderer.animator.twilightReality=originalView;
  renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);c.restore();
- drawTwilightWorld(renderer,g,w,h);
+ if(maze)drawTwilightWorld(renderer,g,w,h);
+ else drawDreamRefraction(c,visibleDreamLights(renderer.camera,w,h,dreamRealmSources(g,party).filter(s=>s.kind==='lantern')),g.time||0);
  if(!renderer.splitChild)drawVoidMazeMap(renderer,g,w,h);
  drawCastlePrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,real.get(player.id)||player)})));
  drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);

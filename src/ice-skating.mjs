@@ -18,7 +18,12 @@ export const holdingIceDashPose=p=>!!p.iceDashPose&&!!p.dashHeld&&poseEligible(p
 export const ICE_DASH_SUPPORT=Object.freeze({x:3.0,y:1.8});
 export function iceDashSupportLocal(model){const scale=(model.gameplayScale||1)*PLAYER_RENDER_SIZE/48;return [ICE_DASH_SUPPORT.x/scale,ICE_DASH_SUPPORT.y/scale,model.joints.footR?.position?.[2]||1];}
 export function iceDashBladeOffset(p){const d=Number.isFinite(p.locomotionVisualDirection)?p.locomotionVisualDirection:facingIndex(p.faceX,p.faceY);const q=projectPoint([ICE_DASH_SUPPORT.x,ICE_DASH_SUPPORT.y,0],d);return {x:q.x,y:q.y+(isHockeySkates(p.equipment?.feet)?2.1:1.7)};}
-export function beginIceSpinJump(p){if(holdingIceDashPose(p)&&isIceSkates(p.equipment?.feet)&&(p.iceDashHoldTime||0)>2){p.iceSpinJump=true;p.iceDashPose=false;p.iceDashHoldTime=0;p.iceDashBlend=0;return true;}p.iceSpinJump=false;return false;}
+export const ICE_SPIN_HOLD_SECONDS=2;
+export const iceSpinReady=p=>holdingIceDashPose(p)&&isIceSkates(p.equipment?.feet)&&(p.iceDashHoldTime||0)>ICE_SPIN_HOLD_SECONDS;
+// Same support point used by the held pose and its single blade trail. No
+// extra charge state is saved, and cancellation is immediate.
+export function iceSpinReadyCue(p){if(!p.iceSurface||!iceSpinReady(p))return null;const blade=iceDashBladeOffset(p),cycle=((p.iceDashHoldTime-ICE_SPIN_HOLD_SECONDS)%1.05);return cycle<.56?{x:blade.x,y:blade.y,age:cycle,fade:Math.min(1,(.56-cycle)/.18)}:null;}
+export function beginIceSpinJump(p){if(iceSpinReady(p)){p.iceSpinJump=true;p.iceDashPose=false;p.iceDashHoldTime=0;p.iceDashBlend=0;return true;}p.iceSpinJump=false;return false;}
 export function finishIceSpinJump(p,onIce){if(p.iceSpinJump&&onIce&&p.hp>0&&isIceSkates(p.equipment?.feet))p.iceSpinSparkle=2;p.iceSpinJump=false;}
 export function iceSpinProgress(p){if(!p.iceSpinJump||!(p.jumpHeight>0))return 0;return p.jumpVelocity>0?.5*(1-Math.min(1,p.jumpVelocity/Math.max(1,p.jumpLaunchVelocity||1))):.5+.5*(1-Math.min(1,p.jumpHeight/Math.max(1,p.jumpPeakHeight||1)));}
 export function iceSurfaceMotion(p,onIce,snow,mx,my,speed,dt){

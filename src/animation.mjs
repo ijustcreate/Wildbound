@@ -390,8 +390,9 @@ export class Animator {
     if(actor.jumpHeight>0||actor.groundHeight>0)actor={...actor,y:actor.y-(actor.jumpHeight||0)-(actor.groundHeight||0)};
     if(shadow)return withPlayerPoseCache(()=>this.drawActor(ctx,actor,time,size,null,()=>{}));
     const character=rig?.data?.joints?.handL;
-    const lighting=character&&this.lighting&&(actor.houseSiege||!this.crowdIds?.has(actor.id))?
-      characterLightingAt(this.lighting,groundActor,{lift:groundActor.y-actor.y,bodyHeight:22*size/48}):null;
+    const articulatedLighting=['snake','scorpion','scorpion_boss'].includes(actor.kind);
+    const lighting=(character||articulatedLighting)&&this.lighting&&(actor.houseSiege||!this.crowdIds?.has(actor.id))?
+      characterLightingAt(this.lighting,groundActor,{lift:groundActor.y-actor.y,bodyHeight:(articulatedLighting?(actor.kind==='snake'?5:actor.kind==='scorpion'?8:13):22)*size/48}):null;
     const paint=()=>withPlayerPoseCache(()=>{
       if(headwear?.picking&&ctx.globalAlpha>=.9){
         const {bounds,hatBounds}=playerHeadwearPickingBounds(actor,time,size,rig.data,headwear.itemId);
@@ -512,7 +513,14 @@ export class Animator {
     if(actor.kind==='river_otter'){drawOtter(ctx,actor,time,size);return;}
     if(drawRaven(ctx,actor,time,size))return;
     if(actor.kind==='anaconda'){drawAnaconda(ctx,actor,time);return;}
-    if(usesLegacyWildFaunaArt(actor)){drawWildFauna(ctx,actor,time,size);return;}
+    if(usesLegacyWildFaunaArt(actor)){
+      if(actor.kind==='scorpion'&&lighting?.lights.length){
+        const span=Math.ceil(size*2),surface=this.scorpionLitBase=healthyActorRaster(this.scorpionLitBase,span,span,'scorpion-light'),c=surface.getContext('2d');
+        c.clearRect(0,0,span,span);drawWildFauna(c,{...actor,x:span/2,y:span/2},time,size);
+        ctx.imageSmoothingEnabled=false;ctx.drawImage(this.litFrame(surface,lighting,span,actor),Math.round(actor.x-span/2),Math.round(actor.y-span/2));
+      }else drawWildFauna(ctx,actor,time,size);
+      return;
+    }
     if(actor.kind==='bee'){drawBee(ctx,actor,time,size);return;}
     if(actor.kind==='tsetse'){drawTsetse(ctx,actor,time,size);return;}
     if(actor.kind==='bee_hive'){drawBeeHive(ctx,actor,time,size);return;}

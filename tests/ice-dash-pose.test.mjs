@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {iceSurfaceMotion,trackIceStride,drawIceSkateTracks,holdingIceDashPose,iceDashBladeOffset,iceSpinProgress,beginIceSpinJump,finishIceSpinJump} from '../src/ice-skating.mjs';
+import {iceSurfaceMotion,trackIceStride,drawIceSkateTracks,holdingIceDashPose,iceDashBladeOffset,iceSpinProgress,iceSpinReady,iceSpinReadyCue,beginIceSpinJump,finishIceSpinJump} from '../src/ice-skating.mjs';
 import {playerAction,playerFrame,playerMotion,playerPose} from '../src/player-motion.mjs';
 const actor=(feet='white_figure_skates')=>({hp:100,id:1,faceX:1,faceY:0,equipment:{feet},x:0,y:0,dashHeld:true,dashTime:.15,walking:false,moving:true});
 const pen=()=>({globalAlpha:1,segments:[],save(){},restore(){},beginPath(){},moveTo(x,y){this.from=[x,y]},lineTo(x,y){this.segments.push([this.from,[x,y]])},stroke(){}});
@@ -37,4 +37,19 @@ test('only a sustained one-leg skate hold qualifies a spin and successful landin
  const short=actor();iceSurfaceMotion(short,true,0,1,0,300,.1);assert.equal(beginIceSpinJump(short),false);
  const boot=actor(null);iceSurfaceMotion(boot,true,0,1,0,300,2.1);assert.equal(beginIceSpinJump(boot),false);
  p.iceSpinJump=true;p.iceSpinSparkle=0;finishIceSpinJump(p,false);assert.equal(p.iceSpinSparkle,0);
+});
+
+test('readiness begins at exact spin threshold, glints use the one supporting right blade in all eight views and both skates, cancel cleanly',()=>{
+ for(const feet of ['white_figure_skates','hockey_skates_teal'])for(let d=0;d<8;d++){
+  const p=actor(feet),angle=d*Math.PI/4;p.faceX=-Math.sin(angle);p.faceY=Math.cos(angle);
+  iceSurfaceMotion(p,true,0,1,0,100,.1);p.dashTime=0;p.iceDashHoldTime=2;
+  assert.equal(iceSpinReady(p),false);assert.equal(iceSpinReadyCue(p),null);
+  p.iceDashHoldTime=2.01;const fx=iceSpinReadyCue(p),blade=iceDashBladeOffset(p);assert.ok(fx);
+  assert.deepEqual([fx.x,fx.y],[blade.x,blade.y]);assert.ok(iceSpinReady(p));
+  p.iceDashHoldTime=2.7;assert.equal(iceSpinReadyCue(p),null);assert.ok(iceSpinReady(p),'sparse pulse does not change charge');
+  p.iceDashHoldTime=3.2;assert.ok(iceSpinReadyCue(p));
+  p.dashHeld=false;assert.equal(iceSpinReadyCue(p),null);
+  p.dashHeld=true;p.iceSurface=false;assert.equal(iceSpinReadyCue(p),null);
+  p.iceSurface=true;p.equipment.feet=null;assert.equal(iceSpinReadyCue(p),null);
+ }
 });
