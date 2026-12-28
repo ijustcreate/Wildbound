@@ -333,6 +333,16 @@ export class Animator {
     }
     if(actor.patronus)return drawPatronus(ctx,actor,time,(pen,pose)=>this.draw(pen,pose,time,size));
     const twilightRole=twilightActorRole(this.twilightReality,ctx,actor);
+    const view=this.twilightReality,emitterOwner=actor.id;
+    if(!shadow&&view?.canvas===ctx.canvas&&view.players.has(emitterOwner)&&
+       view.dreamLights.some(s=>s.kind==='lantern'&&s.owner===emitterOwner)){
+      actor={...actor,collectDreamemberEmitter:(x,y,side)=>{
+        if(!Number.isFinite(x+y))return;
+        let hands=view.dreamemberEmitters.get(emitterOwner);
+        if(!hands)view.dreamemberEmitters.set(emitterOwner,hands=new Map());
+        hands.set(side,{x,y});
+      }};
+    }
     size=(actor.shackBoggart?actor.boggartSize??size:size)*championPower(actor)*shrinkingScale(actor)*growthScale(actor);
     if(actor.kind==='baby_spider'&&!actor.sprite)actor={...actor,sprite:'spider'};
     actor=renderFallbackSkeleton(actor);
@@ -420,7 +430,8 @@ export class Animator {
     const scale=96/size;c.setTransform(scale,0,0,scale,160,160);
     const torches=[];
     this.cutoutPose=null;
-    this.drawActor(c,{...actor,x:0,y:0},time,size,null,torch=>torches.push({...torch,x:actor.x+torch.x,y:actor.y+torch.y}));
+    const capture=actor.collectDreamemberEmitter;
+    this.drawActor(c,{...actor,x:0,y:0,collectDreamemberEmitter:capture?(x,y,side)=>capture(actor.x+x,actor.y+y,side):undefined},time,size,null,torch=>torches.push({...torch,x:actor.x+torch.x,y:actor.y+torch.y}));
     const surface=cutoutSurface(source,{pixelScale:2,outputScale:4,pose:this.cutoutPose,size}),span=160*size/48;
     if(collectTorch)torches.forEach(collectTorch);
     else drawTorchLayer(ctx,torches,actor,time,size,true);
@@ -539,12 +550,13 @@ export class Animator {
     const density=rigDensity(size);
     if (subject) {
       const torch=subject.draw===drawPlayer&&hasHeldTorch(actor);
+      const emitter=subject.draw===drawPlayer&&actor.collectDreamemberEmitter;
       const hat=wornHeadwear(actor);
       const tallHat=hat==='greyhaven_starwatch_hat'||ITEMS[hat]?.tallHeadwear;
       if((nameKey==='player'||nameKey?.startsWith('explorer'))&&actor.trainRide?.seat&&actor.animationAction==='train_sit'&&
          !actor.rigOverride&&!actor.itemArtItems&&!actor.moving&&actor.hp>0&&!(actor.flash>0)&&!(actor.hit>0)&&
          !(actor.attack>0)&&!(actor.charge>0)&&!actor.bowAiming&&!actor.swordPolish&&!actor.carryingItem&&
-         !actor.heldChickenId&&!actor.broomMount&&!torch&&actor.equipment?.head!=='jack_o_lantern'&&
+         !actor.heldChickenId&&!actor.broomMount&&!torch&&!emitter&&actor.equipment?.head!=='jack_o_lantern'&&
          !['hand1','hand2'].some(slot=>ITEMS[actor.equipment?.[slot]]?.energyBlade)&&!playerLayers(actor,time).length){
         this.seatedFrames??=new Map();
         const clip=playerMotion.clips.train_sit,raw=playerFrame(actor,time,playerMotion,'train_sit');
@@ -638,7 +650,7 @@ export class Animator {
         !(actor.hit > 0) &&
         !actor.equipment?.cape &&
         !actor.field?.cosmetics?.cape &&
-        !actor.shoulderBroom && !torch &&
+        !actor.shoulderBroom && !torch && !emitter &&
         !ITEMS[actor.equipment?.back||actor.field?.cosmetics?.back]?.scarf &&
         actor.equipment?.head !== 'jack_o_lantern' && actor.equipment?.head !== 'bone_carver_crown' && actor.equipment?.gloves !== 'bone_carver_claws' &&
         (gait==="idle"||stridePose) && !playerLayers(actor,time).length && !actor.locomotionTransition && !actor.tvCrouch && !actor.locomotionTurning
@@ -885,7 +897,7 @@ export class Animator {
       }
       // Keep a bounded, unlit pose per ordinary enemy. World position, light,
       // damage feedback and combat tells are still evaluated every draw.
-      const crowd=this.crowdIds?.has(actor.id)&&!torch&&!actor.rigOverride&&!actor.ragdollPose&&
+      const crowd=this.crowdIds?.has(actor.id)&&!torch&&!emitter&&!actor.rigOverride&&!actor.ragdollPose&&
         !actor.isPlayer&&!actor.appearance&&!actor.itemArtItems&&!actor.speechMouth&&
         !actor.flash&&!actor.hit&&!actor.attack&&!actor.frozen&&!actor.zombieWindup&&
         !actor.windup&&!actor.charge&&!actor.jumpHeight&&!actor.corpseCleanup&&actor.hp>0&&
@@ -957,7 +969,7 @@ export class Animator {
         this.crowdPixels-=this.crowdPoses.get(actor.id).canvas.width**2;
         this.crowdPoses.delete(actor.id);
       }
-      const reusable=this.scenePass&&detailed&&subject.draw===drawPlayer&&!torch&&!actor.rigOverride&&!actor.ragdollPose;
+      const reusable=this.scenePass&&detailed&&subject.draw===drawPlayer&&!torch&&!emitter&&!actor.rigOverride&&!actor.ragdollPose;
       // Reflections, shadows and lit passes share a pose only within this
       // displayed frame. Reuse at most eight surfaces (under 11 MiB), evicting
       // the least recently used identity instead of permanently admitting two.
@@ -991,6 +1003,10 @@ export class Animator {
       if(torch)actor={...actor,collectHeldTorch:(wickX,wickY,seed,behind)=>{
         const m=c.getTransform();
         torches.push({x:x+(m.a*wickX+m.c*wickY+m.e)*pixel,y:y+(m.b*wickX+m.d*wickY+m.f)*pixel,seed,behind});
+      }};
+      if(emitter)actor={...actor,collectDreamemberEmitter:(wickX,wickY,side)=>{
+        const m=c.getTransform();
+        emitter(x+(m.a*wickX+m.c*wickY+m.e)*pixel,y+(m.b*wickX+m.d*wickY+m.f)*pixel,side);
       }};
       const cfg = creatures[nameKey];
       const motionDuration =

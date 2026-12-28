@@ -2265,7 +2265,15 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
               limb(c,hand,tip,3,'#452e20');limb(c,hand,tip,1,'#a98453');pixel(tip.x-2,tip.y-2,5,5,'#65523c');pixel(tip.x-1,tip.y-2,3,1,'#3f382e');
             }else if(submergedEquipment(actor)&&['lantern','dreamember_lantern'].includes(weaponId)){
               pixel(hand.x-4,hand.y+1,8,11,'#342b26');pixel(hand.x-3,hand.y+3,6,7,'#756847');pixel(hand.x-2,hand.y+4,4,5,'#333b3a');pixel(hand.x-4,hand.y+9,8,2,'#a58c54');
-            }else drawItem(c, weaponId, hand.x, hand.y + (weapon === "lantern" ? 5 : -7), 15);
+            }else {
+              const itemY=hand.y+(weapon==='lantern'?5:-7),itemSize=15;
+              drawItem(c,weaponId,hand.x,itemY,itemSize);
+              // Center of the bright wick in the 24px icon; rotation and
+              // scale are the same transforms used by the painted item.
+              if(weaponId==='dreamember_lantern')actor.collectDreamemberEmitter?.(
+                Math.round(hand.x-itemSize/2)+12.5*itemSize/24,
+                Math.round(itemY-itemSize/2)+14.5*itemSize/24,side);
+            }
             if(weapon === "torch"&&!submergedEquipment(actor)){
               const seed=side==="L"?2:4;
               if(actor.collectHeldTorch){

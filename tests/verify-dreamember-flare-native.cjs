@@ -10,11 +10,49 @@ try{await w.loadFile(path.join(process.cwd(),'index.html'),{query:{tools:'1'}});
  const cv=document.createElement('canvas');cv.style='position:fixed;inset:0;width:1100px;height:800px;z-index:99999';document.body.append(cv);const renderer=new Renderer(cv,wildboundPolishTest.assets);renderer.setDynamicShadows(false);
  function frame(name,centered=false){renderer.cameraOverride={x:p.x+(centered?0:67),y:p.y+(centered?0:38),zoom:.9};renderer.camera={...renderer.cameraOverride};renderer.draw(g,.016,{sealCapture:true});if(name)images[name]=cv.toDataURL();}
  for(let i=0;i<3;i++)frame();
- const proto=CanvasRenderingContext2D.prototype,original=proto.createRadialGradient;let calls=0,hide=false;
- proto.createRadialGradient=function(...args){const grad=original.apply(this,args);if(this===renderer.ctx&&new Error().stack.includes('dreamember-lens-flare.mjs')){calls++;if(hide){const add=grad.addColorStop.bind(grad);grad.addColorStop=(at,color)=>add(at,'#00000000');}}return grad;};
+ const proto=CanvasRenderingContext2D.prototype,original=proto.createRadialGradient;let calls=0,hide=false,flareTransforms=[];
+ proto.createRadialGradient=function(...args){const grad=original.apply(this,args);if(this===renderer.ctx&&new Error().stack.includes('dreamember-lens-flare.mjs')){calls++;flareTransforms.push(this.getTransform());if(hide){const add=grad.addColorStop.bind(grad);grad.addColorStop=(at,color)=>add(at,'#00000000');}}return grad;};
  const pixels=()=>cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;
  try{hide=true;frame('before');const before=pixels();hide=false;calls=0;frame('after');const after=pixels();let changed=0;for(let i=0;i<before.length;i+=4)if(Math.abs(before[i]-after[i])+Math.abs(before[i+1]-after[i+1])+Math.abs(before[i+2]-after[i+2])>4)changed++;check(calls>=4&&changed>20,'native source lens flare visibly changes only local pixels '+JSON.stringify({calls,changed}));
  calls=0;frame('center',true);check(calls>=4,'centered player still receives source glint');
+ const {setCelShading}=await import('./src/cel-shading.mjs');
+ const emitter=(a=p,r=renderer)=>r.animator.twilightReality?.dreamemberEmitters.get(a.id);
+ function anchorCheck(label,hand='R',a=p,r=renderer){
+   const pose=emitter(a,r)?.get(hand);
+   check(!!pose&&Number.isFinite(pose.x+pose.y),label+' actual wick reported');
+   const source=dreamemberLanternSource(a),screen=visibleDreamLights(r.camera,r.viewport.w,r.viewport.h,[{...source,...pose}])[0];
+   const matrix=r.ctx.getTransform(),x=matrix.a*screen.x+matrix.c*screen.y+matrix.e,y=matrix.b*screen.x+matrix.d*screen.y+matrix.f;
+   check(flareTransforms.some(m=>Math.hypot(m.e-x,m.f-y)<1.5),label+' optical pin projects to wick');
+   return {dx:pose.x-a.x,dy:pose.y-a.y};
+ }
+ const directions=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]];
+ const atlas=document.createElement('canvas');atlas.width=8*112;atlas.height=2*112;const pen=atlas.getContext('2d');
+ const points=[];
+ for(let hand=0;hand<2;hand++){
+   p.equipment={feet:'moonwalker_shoes',[hand?'hand2':'hand1']:'dreamember_lantern'};
+   for(let i=0;i<8;i++){
+     const [faceX,faceY]=directions[i];Object.assign(p,{faceX,faceY,moving:false,step:i,animationAction:'idle'});
+     g.time+=.12;flareTransforms=[];frame(undefined,true);
+     const offset=anchorCheck('hand '+hand+' idle facing '+i,hand?'L':'R');points.push(offset);
+     const px=cv.width/2-56,py=cv.height/2-78;
+     pen.drawImage(cv,px,py,112,112,i*112,hand*112,112,112);
+   }
+ }
+ images['eight-facing-two-hands']=atlas.toDataURL();
+ check(new Set(points.map(p=>[Math.round(p.dx),Math.round(p.dy)].join(','))).size>=8,'facing and hand offsets are not body-centered constants');
+ p.equipment={feet:'moonwalker_shoes',hand1:'dreamember_lantern'};Object.assign(p,{faceX:1,faceY:0,moving:true,animationAction:'walk',step:1});
+ let motion=[];for(let i=0;i<5;i++){p.x+=8;p.step+=3;g.time+=.11;flareTransforms=[];frame();motion.push(anchorCheck('moving sample '+i));}
+ check(new Set(motion.map(p=>[Math.round(p.dx),Math.round(p.dy)].join(','))).size>1,'animated walk wick moves with pose');
+ Object.assign(p,{moving:false,animationAction:'idle',jumpHeight:25});flareTransforms=[];frame('airborne',true);anchorCheck('jump');
+ p.jumpHeight=0;setCelShading(true);flareTransforms=[];frame('cel-shaded',true);anchorCheck('cel-shading');setCelShading(false);
+ p.equipment.hand1='lantern';flareTransforms=[];frame();check(!emitter()?.size&&!flareTransforms.length,'switching away clears wick this same frame');
+ p.equipment.hand1='dreamember_lantern';p.animationAction='sleep';flareTransforms=[];frame();check(!emitter()?.size&&!flareTransforms.length,'invisible stowed lantern does not flare');
+ p.animationAction='idle';
+ const q=g.addPlayer('pad:1','Partner');Object.assign(q,{x:p.x+220,y:p.y+100,hp:1000,maxHp:1000,room:null,ui:null,equipment:{hand2:'dreamember_lantern'},twilightReality:true,wildLandsRoom:null,faceX:-1,faceY:0});
+ renderer.cameraOwnerIds=[p.id];frame();check(emitter(p)?.get('R')&&!emitter(q),'first split-camera owner has only their own emitter');
+ renderer.cameraOwnerIds=[q.id];renderer.cameraOverride={x:q.x,y:q.y,zoom:.9};renderer.camera={...renderer.cameraOverride};renderer.draw(g,.016,{sealCapture:true});
+ check(emitter(q)?.get('L')&&!emitter(p),'second split-camera owner gets separate wick');
+ g.players=g.players.filter(a=>a!==q);renderer.cameraOwnerIds=null;focusExpeditionLayer(g);
  p.field={...p.field,mushroomRemaining:7};p.jumpHeight=30;const light=dreamemberLanternSource(p);check(light.radius===300&&light.y===p.y-60,'actual grown and airborne source coordinates');p.field.mushroomRemaining=0;p.jumpHeight=0;
  p.equipment.hand1='lantern';calls=0;frame('trail');check(calls===0,'ordinary Trail Lantern never receives flare');p.equipment.hand1='dreamember_lantern';
  p.swimming=true;p.diveDepth=.5;calls=0;frame('submerged');check(calls===0,'submerged Dreamember source does not flare');p.swimming=false;p.diveDepth=0;

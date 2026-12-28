@@ -35,7 +35,7 @@ export function twilightActorView(renderer, game) {
   if (!party.some(player => inTwilightReality(game, player))) return null;
   const monsters = new Set((game.enemies || []).filter(actor =>
     !actor.unattackable && actor.faction !== 'ally' && actor.faction !== 'neutral').map(actor => actor.id));
-  return {canvas: renderer.ctx.canvas, monsters, players: new Set(party.map(player => player.id)),footLights:new Map(),prepaintedFootLights:new Set(),dreamLights:dreamRealmSources(game,party)};
+  return {canvas: renderer.ctx.canvas, monsters, players: new Set(party.map(player => player.id)),footLights:new Map(),prepaintedFootLights:new Set(),dreamemberEmitters:new Map(),dreamLights:dreamRealmSources(game,party)};
 }
 
 export function twilightActorRole(view, context, actor) {
@@ -427,7 +427,16 @@ export function drawTwilightWorld(renderer, game, w, h) {
   const reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const t = transition?.progress ?? 1;
   const dreamLights=active?visibleDreamLights(renderer.camera,w,h,dreamRealmSources(game,party)):[];
-  const flare=()=>{if(active&&game.trainTest?.design?.activeRoom!==VOID_SISTER_ROOM)drawDreamemberLensFlare(c,dreamLights,w,h,game.time||0,reduced);};
+  // Only the optical shine follows the painted wick. Keep the existing
+  // reveal/rim/mist/light sources and radius exactly as they were.
+  const flare=()=>{
+    if(!active||game.trainTest?.design?.activeRoom===VOID_SISTER_ROOM)return;
+    const emitters=renderer.animator.twilightReality?.dreamemberEmitters;
+    if(!emitters?.size)return;
+    const sources=dreamRealmSources(game,party).flatMap(s=>s.kind==='lantern'
+      ? [...(emitters.get(s.owner)?.values()||[])].map(p=>({...s,x:p.x,y:p.y})) : []);
+    drawDreamemberLensFlare(c,visibleDreamLights(renderer.camera,w,h,sources),w,h,game.time||0,reduced);
+  };
   const raw=dreamLights.length?(renderer.dreamRaw??=document.createElement('canvas')):null;
   const restore=raw&&copyScene(raw,c,w,h,'none');
   const grade = active ? transition?.entering ? .78 + smooth(t / .62) * .22 : 1 : (1 - smooth(t / .64)) * .75;
