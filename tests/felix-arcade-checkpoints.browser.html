@@ -1,11 +1,11 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arcade checkpoint QA</title><link rel="stylesheet" href="../src/felix-arcade-cabinet.css"><link rel="stylesheet" href="../src/felix-arcade-air-hockey.css"><link rel="stylesheet" href="../src/felix-arcade-leaderboard.css"></head><body style="background:#141b23;margin:0"><script type="module">
-import { openFelixArcadeCabinet,closeFelixArcadeCabinet,tickFelixArcadeCabinet,isFelixArcadeOpen } from '../src/felix-arcade-cabinet.mjs';
+import { openFelixArcadeCabinet,closeFelixArcadeCabinet,tickFelixArcadeCabinet,isFelixArcadeOpen,joinFelixArcadeCabinet } from '../src/felix-arcade-cabinet.mjs';
 import {readArcadeSave,readArcadeBest,readArcadeLeaderboard,writeArcadeSave,recordArcadeScore} from '../src/felix-arcade-persistence.mjs';
 const player=(id,device,profileId,name)=>({id,device,profileId,name,hp:100,coins:1000,x:260,y:120,wildLandsRoom:'felix-arcade'});
 const hero=player(1,'keyboard','qa-main','Hero A'),guest=player(2,'pad:1','qa-other','Hero B');
 let world={phase:'play',players:[hero],trainTest:{design:{activeRoom:'felix-arcade',wildLands:true},expeditionRoomActors:{}}};
 const dialog=()=>document.querySelector('#felix-arcade-cabinet');
 const advance=(steps=1)=>{for(let n=0;n<steps;n++)tickFelixArcadeCabinet(world,null,1/60)};
-const click=(cls)=>{dialog().querySelector(cls).click();advance()};
+const click=(cls)=>{if(cls==='.cab-invite-yes'){const d=dialog();const peer=world.players.find(p=>p.device!==d.dataset.ownerDevice);if(!peer||joinFelixArcadeCabinet(world,peer,d.dataset.game)!=='joined')throw Error('Explicit guest join failed');}else dialog().querySelector(cls).click();advance()};
 window.qa={hero,guest,dialog,advance,click,open:(gameId,owner=hero,other=false)=>{world.players=other?[owner,owner===hero?guest:hero]:[owner];return openFelixArcadeCabinet({game:world,playerId:owner.id,gameId,seed:4321});},close:()=>closeFelixArcadeCabinet('qa-exit'),mode:()=>dialog()?.dataset.phase,save:(id,p=hero,slot)=>readArcadeSave(id,p,slot),best:(id,p=hero)=>readArcadeBest(id,p),leaderboard:readArcadeLeaderboard,record:recordArcadeScore,write:writeArcadeSave,isOpen:isFelixArcadeOpen};
 </script></body></html>
