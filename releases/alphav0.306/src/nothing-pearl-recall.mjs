@@ -1,0 +1,3 @@
+// Short original, non-flashing pearl recall swirl; shared native stamp and below pane.
+export const PEARL_RECALL_SECONDS=.58;
+export function paintPearlRecall(c,x,y,size,age){const u=Math.max(0,Math.min(1,age/PEARL_RECALL_SECONDS)),r=Math.max(6,size*(.27+.21*Math.sin(Math.PI*u))),lift=size*.72; c.save();c.globalAlpha*=.48+u*.45;for(let i=0;i<12;i++){const a=i*Math.PI/6+u*4,xx=x+Math.cos(a)*r,yy=y-Math.sin(Math.PI*u)*lift*.35+Math.sin(a)*r*.32-u*lift;const w=i%3===0?3:2;c.fillStyle=i%3===0?'#fff0bc':'#98e7d9';c.fillRect(Math.round(xx-w/2),Math.round(yy-w/2),w,w);if(i%3===0){c.fillStyle='#ffedbd';c.fillRect(Math.round(xx),Math.round(yy)-2,1,5);}}c.strokeStyle='#98e7d9';c.lineWidth=1;c.beginPath();c.ellipse(x,y-2,r,Math.max(3,r*.28),0,0,Math.PI*2);c.stroke();c.restore();}

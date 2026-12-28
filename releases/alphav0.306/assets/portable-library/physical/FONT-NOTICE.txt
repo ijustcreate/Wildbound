@@ -1,0 +1,5 @@
+Alagard (2013) by Hewett Tsoi / Pix3M. Copyright Pix3M.
+Original author release: https://www.deviantart.com/pix3m/art/%5BBitmap-font%5D---Alagard-381110713
+Creative Commons Attribution 3.0 Unported: https://creativecommons.org/licenses/by/3.0/
+The designer's DaFont listing confirms free game-project use with credit: https://www.dafont.com/alagard.font
+Original unmodified alagard.ttf copied from Felix's local Pixel Book installation. Used for book typography; not relicensed as Wildbound source code.
