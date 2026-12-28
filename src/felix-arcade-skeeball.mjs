@@ -6,7 +6,7 @@ import {expeditionRoom,expeditionPlayers} from './expedition-player-layers.mjs';
 import {paidArcadeStart} from './felix-arcade-credit.mjs';
 import {arcadeRecordRun,recordArcadeScore,recordArcadeCompletedRun} from './felix-arcade-persistence.mjs';
 
-export const SKEE_BALL=Object.freeze({width:50,radius:2.4,balls:9,ramp:69,depth:128,targetHeight:8,gravity:185,step:1/180});
+export const SKEE_BALL=Object.freeze({width:50,radius:2.4,balls:8,ramp:69,depth:128,targetHeight:8,gravity:185,step:1/180});
 export const SKEE_BALL_TARGETS=Object.freeze([
  Object.freeze({x:-16,s:116,r:5.6,score:100}),Object.freeze({x:16,s:116,r:5.6,score:100}),
  Object.freeze({x:0,s:110,r:5.2,score:50}),Object.freeze({x:0,s:99,r:6.2,score:40}),
@@ -14,9 +14,36 @@ export const SKEE_BALL_TARGETS=Object.freeze([
  Object.freeze({x:13,s:89,r:5.3,score:20}),
 ]);
 const C=SKEE_BALL,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+export const SKEE_BALL_RACK=Object.freeze({x:-30.5,start:8,spacing:7.6,entry:72,loadTravel:.62,loadStagger:.085,transfer:.25});
+const rack=SKEE_BALL_RACK,loadingDuration=rack.loadTravel+(C.balls-1)*rack.loadStagger;
+// Single native visual inventory. Loading creates exactly eight distinct
+// travelling reserves; a committed roll removes one and slides the rest down.
+export function skeeBallRackView(st){
+ if(!st||st.left<=0)return [];
+ const result=[];
+ for(let i=0;i<st.left;i++){
+  let s=rack.start+i*rack.spacing,spin=0;
+  if(st.mode==='loading'){
+   const age=st.loadAge-i*rack.loadStagger;if(age<0)continue;
+   const u=clamp(age/rack.loadTravel,0,1),t=1-(1-u)**2,from=rack.entry;
+   s=from+(s-from)*t;if(result.length)s=Math.max(s,result.at(-1).s+rack.spacing);
+   if(s>from+.001)continue;spin=(from-s)/C.radius;
+  }else if(st.mode==='launch'){
+   const t=ease(st.ball.age/rack.transfer);s+=rack.spacing*(1-t);spin=rack.spacing*t/C.radius;
+  }
+  result.push({x:rack.x,s,z:0,spin});
+ }
+ return result;
+}
+export function skeeBallLaunchView(st){
+ if(st?.mode!=='launch')return null;
+ const t=ease(st.ball.age/rack.transfer);
+ return {x:rack.x*(1-t),s:rack.start+(5-rack.start)*t+Math.sin(t*Math.PI)*2,z:0,spin:Math.abs(rack.x)*t/C.radius};
+}
 const freshBall=()=>({x:0,s:5,z:0,vx:0,vs:0,vz:0,spin:0,phase:'ready',age:0,bounces:0});
 export function createSkeeBallRound({onSound,onScore,onComplete}={}){
- const state={mode:'ready',score:0,left:C.balls,aim:0,charge:0,charging:false,ball:freshBall(),flash:0,award:null,results:[],time:0};
+ const state={mode:'loading',score:0,left:C.balls,aim:0,charge:0,charging:false,ball:null,flash:0,award:null,results:[],time:0,loadAge:0};
  let accumulator=0,soundAt=-Infinity;
  const emit=id=>{if(id==='hit'&&state.time-soundAt<.09)return;soundAt=state.time;try{onSound?.(id)}catch{}};
  function aimBy(x,dt){if(state.mode==='ready')state.aim=clamp(state.aim+clamp(Number(x)||0,-1,1)*dt*.58,-.42,.42);}
@@ -24,8 +51,8 @@ export function createSkeeBallRound({onSound,onScore,onComplete}={}){
  function roll(power=state.charge){
   if(state.mode!=='ready'||state.left<=0)return false;
   const speed=38+clamp(Number(power)||0,0,1)*120;
-  state.ball={...freshBall(),vx:Math.sin(state.aim)*speed,vs:Math.cos(state.aim)*speed,phase:'rolling'};
-  state.mode='rolling';state.left--;state.charging=false;state.charge=0;state.award=null;emit('launch');return true;
+  state.ball={...freshBall(),vx:Math.sin(state.aim)*speed,vs:Math.cos(state.aim)*speed,phase:'feed'};
+  state.mode='launch';state.left--;state.charging=false;state.charge=0;state.award=null;emit('launch');return true;
  }
  function award(score,target=null){
   if(state.mode==='return'||state.mode==='finished')return;
@@ -40,12 +67,21 @@ export function createSkeeBallRound({onSound,onScore,onComplete}={}){
  function substep(dt){
   const b=state.ball;state.time+=dt;
   state.flash=Math.max(0,state.flash-dt*.85);
+  if(state.mode==='loading'){
+   state.loadAge=Math.min(loadingDuration,state.loadAge+dt);
+   if(state.loadAge>=loadingDuration)state.mode='ready';
+   return;
+  }
   if(state.mode==='ready'||state.mode==='finished')return;
   b.age+=dt;
+  if(state.mode==='launch'){
+   if(b.age>=rack.transfer){state.mode='rolling';b.phase='rolling';b.age=0;}
+   return;
+  }
   if(state.mode==='return'){
    if(b.age>=1.15){
     if(state.left===0){state.mode='finished';state.ball.phase='finished';onComplete?.(state.score);}
-    else{state.mode='ready';state.ball=freshBall();}
+    else{state.mode='ready';state.ball=null;}
    }return;
   }
   if(b.age>7){award(0);return;}
@@ -90,8 +126,9 @@ export const arcadeSkeeBallView=g=>arcadeSkeeBallSession(g)?.round.state||null;
 // physical roll. A presentation proxy never mutates equipment or combat.
 export function arcadeSkeeBallActor(g,p){
  const s=rounds.get(g),b=s?.round.state.ball;
- if(s?.owner!==p||b.phase!=='rolling'||b.age>.35)return p;
- return {...p,animationAction:'interact',interactAnimation:.35-b.age,animationProgress:b.age/.35};
+ if(s?.owner!==p||!b||!['feed','rolling'].includes(b.phase)||b.age>.35)return p;
+ const progress=b.phase==='feed'?b.age/rack.transfer*.48:.48+b.age/.35*.52;
+ return {...p,animationAction:'interact',interactAnimation:Math.max(.01,.35*(1-progress)),animationProgress:progress};
 }
 function sound(g,id,p){g.onSound?.(id==='launch'?'doorClose':id==='score'?'lobbyBell':id==='drain'?'doorClose':'shield',p);}
 function valid(g,session){const p=session?.owner;return !!p&&expeditionPlayers(g).includes(p)&&p.hp>0&&!p.spectator&&!p.lobbyDisconnected&&!p.room&&!p.ui&&expeditionRoom(g,p)===FELIX_ARCADE_ROOM&&p.device===session.device&&Math.hypot(p.x-FELIX_ARCADE_SKEEBALL.x,p.y-(FELIX_ARCADE_SKEEBALL.y+FELIX_ARCADE_SKEEBALL.hy+12))<25;}
@@ -120,6 +157,7 @@ export function arcadeSkeeBallPrompt(g,p){
  if(session.owner!==p)return '';
  const st=session.round.state;
  if(st.mode==='finished')return 'NEW GAME · JUMP EXIT';
+ if(st.mode==='loading')return 'LOADING 8 BALLS / JUMP EXIT';
  if(st.mode==='ready')return 'HOLD TO ROLL · ←→ AIM · JUMP EXIT';
  return 'ROLLING · JUMP EXIT';
 }

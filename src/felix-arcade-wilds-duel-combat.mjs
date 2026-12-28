@@ -38,10 +38,21 @@ export function duelMoveFor(cfg,kind){
  if(id==='golem'){startup+=2;recovery+=3;}
  if(id==='werewolf'&&kind==='throw'){startup=Math.max(3,startup-1);recovery-=2;}
  if(id==='skeleton_wizard'&&kind==='special'){startup+=2;recovery+=1;}
+ // Archetype-specific normal timing, while preserving base input/cancel
+ // windows and hit-box geometry. Faster kicks, deliberate grappler heavies,
+ // and measured zoning normals are distinct without bespoke button schemes.
+ if(id==='skeleton'&&!kick&&['light','medium','heavy'].includes(kind))recovery+=1;
+ if(id==='werewolf'&&['heavy','heavyKick'].includes(kind)){startup+=1;active+=1;}
+ if(id==='skeleton_wizard'&&['light','medium','heavy'].includes(kind)){startup+=1;recovery+=1;}
+
  const body=DUEL_BODIES[id]||DUEL_BODIES.hero;
  const tall=['uppercut','rising','light','medium','heavy','air','airHeavy'].includes(kind),crouch=['crouchJab','crouchCross'].includes(kind);
  const box=tall||crouch?Object.freeze([base.box[0],base.box[1],base.box[2]-(body[crouch?2:1]-DUEL_BODIES.hero[crouch?2:1]),base.box[3]]):base.box;
- const d=Object.freeze({...base,box,startup,activeFrames:active,recovery,start:startup*F,active:active*F,total:(startup+active+recovery)*F});moveCache.set(key,d);return d;
+ // Individual meter specials keep common input but express the role's
+ // particular threat: sweeping low, grappler knockdown, slow zoning orb.
+ const signature=kind==='special'?(id==='skeleton'?{box:Object.freeze([7,46,-17,-1]),level:'low',force:109}:
+ id==='werewolf'?{knockdown:.43,force:126}:id==='skeleton_wizard'?{stun:30*F,force:97}:id==='imp'?{stun:21*F,force:80}:{}):{};
+ const d=Object.freeze({...base,box,startup,activeFrames:active,recovery,start:startup*F,active:active*F,total:(startup+active+recovery)*F,...signature});moveCache.set(key,d);return d;
 }
 export const DUEL_BODIES=Object.freeze({
  hero:[12,77,51],skeleton:[11,78,52],werewolf:[15,85,56],skeleton_wizard:[12,89,58],imp:[10,69,47],golem:[18,102,67]
@@ -62,7 +73,7 @@ export function duelHurtboxes(f){
 export function duelAttackBox(f,a=f.attack){
  if(!a||a.hit||a.t<a.def.start||a.t>a.def.start+a.def.active)return null;
  const [l,r,t,b]=a.def.box;
- const kick=/kick|sweep|roundhouse|low$/i.test(a.kind),reachMod=(f.cfg.reach-33)*.45+(kick&&f.cfg.tag==='KICKS'?3:0);
+ const kick=/kick|sweep|roundhouse|low$/i.test(a.kind)||a.kind==='special'&&f.cfg.id==='skeleton',reachMod=(f.cfg.reach-33)*.45+(kick&&f.cfg.tag==='KICKS'?3:0);
  return duelRect(f.x+a.face*l,f.y+t,f.x+a.face*(r+reachMod),f.y+b);
 }
 export function duelPushbox(f){

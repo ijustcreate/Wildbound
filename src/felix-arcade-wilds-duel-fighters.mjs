@@ -2,6 +2,7 @@
 // profile, outfits and materials at a denser native grid than the micro RPG.
 // Feet anchor remains actor x/y. No imported fighter art or motion.
 import {DUEL_MOVES} from './felix-arcade-wilds-duel-combat.mjs';
+import {duelFighterProfile} from './felix-arcade-wilds-duel-profiles.mjs';
 export const WILDS_DUEL_ART_IDS=Object.freeze(['hero','skeleton','werewolf','skeleton_wizard','imp','golem']);
 const INK='#292431',clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>Math.round(a+(b-a)*t);
 const lerp=(a,b,t)=>a+(b-a)*t,pointMix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t)],smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -43,14 +44,16 @@ function painter(ctx,options){if(!options.down)return surface(ctx,options);
  return surface(shim,{x:0,y:0,face:1,scale:options.scale,down:false,flash:options.flash});
 }
 export function wildsDuelPose(f={},cfg=f.cfg||{}){
- const id=cfg.id||f.fighterId||'hero',p=PALETTES[id]||PALETTES.hero,h=p.h,ratio=h/49;
+ const id=cfg.id||f.fighterId||'hero',p=PALETTES[id]||PALETTES.hero,h=p.h,ratio=h/49,profile=duelFighterProfile(id);
  const k=f.attack?.kind||null,a=f.attack,active=a?.def?.active??.16,start=a?.def?.start??.14,total=a?.def?.total??.5,t=a?.t??a?.elapsed??0;
- const low=f.crouch||['low','sweep','lowRoundhouse'].includes(k)||/^crouch/i.test(k||'');
+ const low=f.crouch||k==='special'&&id==='skeleton'||['low','sweep','lowRoundhouse'].includes(k)||/^crouch/i.test(k||'');
  const air=f.grounded===false||k==='air'||k==='airKick'||/^air/i.test(k||'');
  const down=f.hp===0||Number(f.knockdown)>0||Number(f.down)>0||f.state==='knockdown';
  const hurt=Number(f.stun)>0&&!f.guard&&!a,guard=f.guard&&!a&&!down;
  const walk=!a&&!guard&&!hurt&&!low&&!air&&(f.anim?.state_name==='walk'||Math.abs(f.vx||0)>12);
- const frame=Number(f.anim?.frame_index??f.frame??0),stride=[-1,0,1,0][Math.floor(frame)%4]||0,step=stride*(f.vx&&Math.sign(f.vx)!==(f.face||1)?-1:1);
+ const frame=Number(f.anim?.frame_index??f.frame??0),sub=clamp((Number(f.animClock)||0)/(walk?profile.walk:profile.idle));
+ const phase=(frame+sub)*Math.PI/2,stride=-Math.cos(phase),step=stride*(f.vx&&Math.sign(f.vx)!==(f.face||1)?-1:1);
+ const breath=(1-Math.cos(phase))*profile.breath*.5;
  const startup=a?clamp(t/Math.max(.02,start)):0,recovery=a?clamp((t-start-active)/Math.max(.02,total-start-active)):0;
  const hit=a&&t>=start&&t<start+active?1:0;
  // Each attack has a visible load/chamber, accelerating extension into its
@@ -59,20 +62,26 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
  const wind=a&&t<start?(startup<.36?smooth(startup/.36):1-smooth((startup-.36)/.64)):0;
  const pull=a&&t>=start+active?Math.sin(Math.PI*recovery)*.30:0;
  const upper=/uppercut|rising/i.test(k||'');
- const lift=walk?(Math.abs(step)===1?1:0):0,bob=down?0:upper&&a&&!air?(t<start?(1-ext)*10*ratio:0):low?12*ratio:air?-3:walk?lift:frame%4===1?1:frame%4===3?2:0;
- const lean=hurt?-5:guard?-2:a?(-wind*3+ext*(id==='golem'?.25:1.2)):walk?step:0;
+ const lift=walk?Math.abs(Math.sin(phase))*1.7:0,landing=!down&&!a&&!air?clamp((Number(f.landRecovery)||0)/.065):0;
+ const stance=!a&&!guard&&!hurt&&!low&&!air&&!down&&!walk?profile.stance:[0,0,0];
+ const bob=down?0:upper&&a&&!air?(t<start?(1-ext)*10*ratio:0):low?12*ratio:air?-3:walk?lift:stance[2]+breath+landing*6*ratio;
+ const lean=hurt?-5-Math.min(4,(Number(f.stun)||0)*12):guard?-2:a?(-wind*3*profile.load+ext*(id==='golem'?.25:1.2)*profile.follow):walk?step*1.8:stance[0];
  let center=[lean,-h+bob],hip=[lean,-19*ratio+bob],shoulder=[lean,-36*ratio+bob],neck=[lean,-40*ratio+bob];
- let farK=[-6,-10*ratio],nearK=[6,-10*ratio],farFoot=[-7,0],nearFoot=[8,0];
+ let farK=[-6-stance[1]*.55,-10*ratio+landing*4],nearK=[6+stance[1]*.55,-10*ratio+landing*4],farFoot=[-7-stance[1],0],nearFoot=[8+stance[1],0];
  let farElbow=[-p.w-1,-27*ratio+bob],nearElbow=[8,-27*ratio+bob],farHand=[-p.w+1,-33*ratio+bob],nearHand=[13,-34*ratio+bob];
  if(walk){
   const length=id==='imp'?9:id==='golem'?6:id==='skeleton'?8:7;
-  const crossing=frame%4===1||frame%4===3,liftSide=frame%4===1?1:frame%4===3?-1:0;
-  farFoot=[-5-step*length,liftSide<0?-5:0];nearFoot=[6+step*length,liftSide>0?-5:0];
-  farK=[farFoot[0]*.68+(liftSide<0?3:0),-10*ratio-(liftSide<0?3:0)];nearK=[nearFoot[0]*.67+(liftSide>0?4:0),-10*ratio-(liftSide>0?3:0)];
+  const swing=Math.sin(phase),farLift=Math.max(0,-swing)*(id==='golem'?3:id==='imp'?7:5),nearLift=Math.max(0,swing)*(id==='golem'?3:id==='imp'?7:5);
+  farFoot=[-5-step*length,-farLift];nearFoot=[6+step*length,-nearLift];
+  farK=supportJoint([hip[0]-3,hip[1]],farFoot,2+farLift*.4);nearK=supportJoint([hip[0]+3,hip[1]],nearFoot,2+nearLift*.4);
   farHand=[-p.w+1-step*4,-30*ratio+bob];farElbow=[-p.w-1-step*2,-26*ratio+bob];nearHand=[11+step*4,-32*ratio+bob];nearElbow=[6+step*2,-27*ratio+bob];
  }
  if(low){farK=[-12,-6];nearK=[11,-6];farFoot=[-11,0];nearFoot=[15,0];nearHand=[14,-20*ratio];farHand=[3,-24*ratio];}
- if(air){farK=[-6,-16*ratio];nearK=[11,-17*ratio];farFoot=[-10,-8];nearFoot=[6,-9];farHand=[-5,-30*ratio];nearHand=[14,-34*ratio];}
+ if(air){const tuck=a?1:clamp(.56-(Number(f.vy)||0)/300),rise=id==='imp'?1.2:id==='golem'?.7:1;
+  farFoot=[-10,-8*tuck*rise];nearFoot=[6+5*(1-tuck),-9*tuck*rise];
+  farK=[-6,-10*ratio-6*tuck*rise];nearK=[11,-10*ratio-7*tuck*rise];
+  farHand=[-5,-30*ratio];nearHand=[14,-34*ratio];
+ }
  if(guard){farHand=[10,-42*ratio+bob];nearHand=[12,-34*ratio+bob];farElbow=[-1,-28*ratio+bob];nearElbow=[5,-25*ratio+bob];}
  if(hurt){farHand=[-11,-21*ratio+bob];nearHand=[1,-30*ratio+bob];farElbow=[-8,-25*ratio+bob];nearElbow=[-2,-21*ratio+bob];center[0]-=1;}
  // Class-specific stance, head carriage and near/far guard geometry.
@@ -81,9 +90,29 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
  if(id==='skeleton'&&!a&&!guard&&!low&&!air){nearHand=[11,-35*ratio+bob];farHand=[-2,-37*ratio+bob];nearFoot[0]+=2;}
  if(id==='skeleton_wizard'&&!a&&!guard&&!low&&!air){nearHand=[11,-28*ratio+bob];farHand=[-4,-36*ratio+bob];}
  if(id==='imp'&&!down){center[0]+=2;shoulder[0]+=2;if(!a&&!guard&&!low&&!air){nearHand=[13,-37*ratio+bob];farHand=[0,-34*ratio+bob];farFoot[0]-=1;nearFoot[0]+=1;}}
+ if(stance!==null&&!a&&!guard&&!hurt&&!low&&!air&&!down&&!walk){
+  const liftHand=Math.sin(phase)*profile.breath;
+  nearHand[1]+=liftHand;farHand[1]-=liftHand*.7;
+  if(id==='skeleton'){nearHand[0]-=3;nearHand[1]-=2;farHand[0]+=3;}
+  if(id==='skeleton_wizard'){nearHand[0]+=2;nearHand[1]+=2;farHand[0]-=2;}
+  if(id==='werewolf'){nearHand[0]+=2;farHand[1]+=3;}
+  if(id==='imp'){nearHand[1]-=2;farHand[1]-=2;}
+  if(id==='golem'){nearHand[1]+=3;farHand[1]+=2;}
+  farK=supportJoint([hip[0]-3,hip[1]],farFoot,2+landing*4);nearK=supportJoint([hip[0]+3,hip[1]],nearFoot,3+landing*4);
+ }
+ if(f.victory&&!down&&!a){
+  const wave=Math.sin(phase)*1.5;
+  if(id==='hero'){nearHand=[10,-h-7+wave];nearElbow=[9,-36*ratio];farHand=[-9,-25*ratio];farElbow=[-10,-27*ratio];}
+  else if(id==='skeleton'){nearHand=[13,-42*ratio];nearElbow=[7,-29*ratio];farHand=[-11,-45*ratio];farElbow=[-10,-29*ratio];}
+  else if(id==='werewolf'){nearHand=[17,-h-3+wave];nearElbow=[11,-33*ratio];farHand=[-17,-h+2-wave];farElbow=[-13,-30*ratio];}
+  else if(id==='skeleton_wizard'){nearHand=[15,-41*ratio+wave];nearElbow=[10,-28*ratio];farHand=[-7,-35*ratio];farElbow=[-8,-24*ratio];}
+  else if(id==='imp'){nearHand=[11,-h-9+wave];nearElbow=[12,-29*ratio];farHand=[-9,-h-5-wave];farElbow=[-8,-28*ratio];}
+  else if(id==='golem'){nearHand=[15,-h-2];nearElbow=[12,-33*ratio];farHand=[-15,-h-2];farElbow=[-13,-33*ratio];}
+ }
+  if(down){farFoot=[-6,-2];nearFoot=[11,-3];farK=[-8,-9*ratio];nearK=[10,-9*ratio];farHand=[-12,-20*ratio];nearHand=[13,-24*ratio];farElbow=[-10,-29*ratio];nearElbow=[9,-31*ratio];center[0]-=3;}
  let nearAnkle=null,nearToe=null,strikeSide=null;
  if(a){
-  const kind=String(k),kick=/kick|sweep|roundhouse/i.test(kind)||kind==='low',special=kind==='special'||kind.startsWith('special'),strength=/heavy|roundhouse/i.test(kind)?3:/medium|cross|sweep/i.test(kind)?2:1;
+  const kind=String(k),kick=/kick|sweep|roundhouse/i.test(kind)||kind==='low'||kind==='special'&&id==='skeleton',special=kind==='special'||kind.startsWith('special'),strength=/heavy|roundhouse/i.test(kind)||kind==='special'&&id==='skeleton'?3:/medium|cross|sweep/i.test(kind)?2:1;
   const unit=(cfg.scale||4)/2.52,box=a.def?.box||DUEL_MOVES[kind]?.box||[7,35,-40,-20];
   const [l,r,top,bottom]=box,reachMod=(Number(cfg.reach||33)-33)*.45+(kick&&cfg.tag==='KICKS'?3:0);
   const right=(r+reachMod)/unit;
@@ -93,7 +122,7 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
    // Transfer weight to the back/support foot. Lower sweeps sit over it;
    // high kicks counterbalance at the torso. All contact feet are explicitly
    // ankle-to-toe oriented down the actual striking limb.
-   const high=!low&&(strength===3||air),shift=ext*(high?5:3)+wind*1.5;
+   const high=!low&&(strength===3||air),shift=ext*(high?5:3)*profile.kickLean+wind*1.5*profile.load;
    hip[0]-=shift*.62;shoulder[0]-=shift;neck[0]-=shift;center[0]-=shift;
    const baseFoot=[...nearFoot],baseAnkle=[baseFoot[0],baseFoot[1]-3],baseToe=[baseFoot[0]+4,baseFoot[1]-1];
    const hipJoint=[hip[0]+3,hip[1]],supportHip=[hip[0]-3,hip[1]];
@@ -112,10 +141,10 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
    nearK=pointMix(pointMix(nearK,chamberK,chamber),targetK,ext);
    nearFoot=nearToe;
    farFoot=air?[-9,-7]:[-8-(strength===3?3:0),0];
-   farK=supportJoint(supportHip,farFoot,low?4:2.4);
+   farK=supportJoint(supportHip,farFoot,low?4:2.4+ext*(high?1.4:0));
    const sr=nearShoulder(),fr=farShoulder();
-   nearHand=[sr[0]+6,sr[1]+1];nearElbow=[sr[0]+3,sr[1]+10*ratio];
-   farHand=[fr[0]-3,fr[1]+4];farElbow=[fr[0]-5,fr[1]+10*ratio];
+   nearHand=[sr[0]+6-ext*2,sr[1]+1-ext*3];nearElbow=[sr[0]+3-ext*3,sr[1]+10*ratio];
+   farHand=[fr[0]-3-ext*5,fr[1]+4+ext*3];farElbow=[fr[0]-5-ext*3,fr[1]+10*ratio];
    strikeSide='kick';
   }else if(kind==='throw'){
    nearHand=[mix(4,19,ext),mix(-34*ratio,-28*ratio,ext)];farHand=[mix(-4,18,ext),mix(-31*ratio,-39*ratio,ext)];
@@ -125,14 +154,24 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
    nearHand=[mix(5,reach,ext),-34*ratio+bob];farHand=[mix(-6,reach-5,ext),-29*ratio+bob];
    nearElbow=[mix(3,reach*.55,ext),-27*ratio+bob];farElbow=[mix(-7,reach*.33,ext),-25*ratio+bob];
    if(id==='golem'){nearHand[1]=mix(-41,-18,ext);farHand[1]=mix(-38,-21,ext);}
+   if(id==='hero'){nearHand=[mix(5,reach,ext),mix(-29,-33,ext)*ratio];farHand=[mix(-5,3,ext),mix(-27,-39,ext)*ratio];}
+   if(id==='skeleton_wizard'){nearHand[1]=mix(-26,-35,ext)*ratio;farHand[1]=mix(-40,-28,ext)*ratio;nearElbow[1]-=ext*4;farElbow[1]+=ext*3;}
+   if(id==='imp'){nearHand[1]=mix(-42,-31,ext)*ratio;farHand=[mix(-4,2,ext),-34*ratio];}
+
    if(id==='werewolf'){nearHand[1]=mix(-43,-30,ext);farHand[1]=mix(-29,-35,ext);nearFoot=[mix(8,14,ext),0];}
   }else{
    // A straight punch is a shoulder-to-knuckles chain, not two independent
    // absolute endpoints. The strike height uses the actual box's upper
    // portion so an ordinary punch reads as a deliberate shoulder-level hit.
    const lead=strength===2&&!upper?'far':'near';strikeSide=lead;
+   // Rotate the shoulder girdle into punches while leaving the hand fixed to
+   // real strike geometry. Heavy characters commit their weight more; the
+   // caster stays measured and the imp snaps through with a compact lunge.
+   const drive=(!upper&&!low&&!air?ext*(strength===3?1.8:strength===2?1.4:.65)*profile.follow:0);
+   hip[0]+=drive*.3;shoulder[0]+=drive;neck[0]+=drive*.85;center[0]+=drive*.75;
+
    if(!low&&!air){
-    nearFoot=[mix(8,9+strength,ext),0];farFoot=[-8-(strength===3?2:0),0];
+    nearFoot=[mix(8,9+strength+Math.min(2,drive),ext),0];farFoot=[-8-(strength===3?2:0),0];
     farK=supportJoint([hip[0]-3,hip[1]],farFoot,2.3);nearK=supportJoint([hip[0]+3,hip[1]],nearFoot,2.8);
    }
    const sr=lead==='far'?farShoulder():nearShoulder(),chamber=clamp(wind+pull);
@@ -236,7 +275,7 @@ export function drawWildsDuelFighter(ctx,f,options={}){
  if(id==='imp'){line(hx-4,hy,hx-14,hy-1,INK,3);line(hx-5,hy-1,hx-14,hy-2,p.skin,1);line(hx-14,hy-1,hx-17,hy-8,p.skinLo,3);line(hx-14,hy-2,hx-17,hy-8,p.skin,1);poly([[hx-20,hy-9],[hx-14,hy-11],[hx-17,hy-5]],p.skinHi);}
  if(id==='skeleton_wizard'){poly([[sx-7,sy-5],[sx-13,sy-2],[hx-13,hy+10],[hx-3,hy+13],[hx-6,hy-1]],INK);poly([[sx-6,sy-4],[sx-11,sy-2],[hx-11,hy+9],[hx-5,hy+11],[hx-7,hy-1]],p.bodyLo);}
  if(id==='hero'&&!q.down){
-  const flutter=q.walk?Math.round(q.nearFoot[0]*.24):q.active?-3:0;
+  const flutter=q.walk?Math.round(q.nearFoot[0]*.24):q.active?-3:q.air?-4:q.hurt?2:0;
   poly([[sx-4,sy-3],[sx-9,sy-4],[sx-14,sy-2+flutter],[sx-18,sy+2+flutter],[sx-12,sy+4+flutter],[sx-6,sy+1]],INK);
   poly([[sx-5,sy-2],[sx-9,sy-3],[sx-14,sy-1+flutter],[sx-16,sy+2+flutter],[sx-12,sy+3+flutter],[sx-6,sy]],p.accent);
  }
@@ -257,6 +296,14 @@ export function drawWildsDuelFighter(ctx,f,options={}){
  head(d,q);
  arm(d,[sx+Math.max(3,Math.round(p.w*.45)),sy+1],q.nearElbow,q.nearHand,p,false,id);
  // Class-specific magic follows the actual special timing and hands only.
- if(q.kind==='special'&&q.active&&(id==='hero'||id==='skeleton_wizard'||id==='imp'||id==='skeleton')){const [a,b]=q.nearHand;box(a+2,b-3,6,6,INK);box(a+3,b-2,4,4,p.accent);box(a+4,b-1,2,2,'#fff0c4');}
+ if(q.kind==='special'&&q.active){
+  const [a,b]=q.nearHand;
+  if(id==='hero'){poly([[a+4,b-6],[a+6,b-2],[a+11,b],[a+6,b+2],[a+4,b+6],[a+2,b+2],[a-1,b],[a+2,b-2]],INK);line(a+1,b,a+8,b,p.accent,2);line(a+4,b-4,a+4,b+4,'#fff0c4',2);}
+  else if(id==='skeleton_wizard'){joint(d,[a+6,b],9,INK);joint(d,[a+6,b],7,p.bodyHi);joint(d,[a+6,b],4,p.accent);box(a+5,b-2,2,2,'#fff0c4');line(a+2,b-5,a+8,b-7,p.accent,1);}
+  else if(id==='imp'){poly([[a+1,b-2],[a+9,b-5],[a+7,b-1],[a+12,b],[a+6,b+3],[a+1,b+2]],p.accent);line(a+2,b,a+8,b,'#fff0c4',1);}
+  else if(id==='skeleton'){const [tx,ty]=q.nearToe||q.nearFoot;line(tx-9,ty+2,tx+3,ty+2,p.accent,1);line(tx-3,ty-4,tx+5,ty-1,p.skinHi,1);box(tx+2,ty-1,2,2,'#fff0c4');}
+  else if(id==='werewolf'){for(let i=0;i<3;i++)line(a+3,b-5+i*3,a+10,b-2+i*3,p.skinHi,1);}
+  else if(id==='golem'){for(let i=0;i<3;i++)line(a+i*3,b+2,a+4+i*3,b+5,p.accent,1);}
+ }
  }finally{ctx.restore();}return true;
 }

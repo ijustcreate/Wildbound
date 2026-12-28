@@ -1,7 +1,7 @@
 // Original native-pixel extension to Felix's arcade. Furniture is drawn at
 // expedition scale: 1 world pixel matches the main arcade's cabinet recipes.
 import {FELIX_ARCADE_ANNEX as A,FELIX_ARCADE_DOORWAY as D} from './felix-arcade-layout.mjs';
-import {SKEE_BALL_TARGETS as TARGETS,SKEE_BALL as BALL} from './felix-arcade-skeeball.mjs';
+import {SKEE_BALL_TARGETS as TARGETS,SKEE_BALL as BALL,SKEE_BALL_RACK as RACK,skeeBallRackView,skeeBallLaunchView} from './felix-arcade-skeeball.mjs';
 const px=(c,col,x,y,w=1,h=1)=>{if(w<=0||h<=0)return;c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
 const hash=(x,y)=>(Math.imul(x+31,73856093)^Math.imul(y+37,19349663))>>>0;
 // Pixel scanline polygon. Integer edges, with no antialiased outline or
@@ -84,48 +84,62 @@ export function drawArcadeAnnexGround(c){
  poly(c,'#79647f',[[520,101],[529,101],[529,97],[537,105],[529,113],[529,109],[520,109]]);
  poly(c,'#c89b9b',[[522,103],[531,103],[531,100],[535,105],[531,110],[531,107],[522,107]]);
 }
+// Pinball has a long sloped glass bed, a separately mounted illuminated
+// backbox, and a raised cabinet on four feet. Keep the floor footprint, access
+// and existing physical orientation; far edges project upward, not sideways.
 function pinball(c,o){
- const {x,y}=o,jungle=o.id==='jungle-temple-pinball',r=(col,a,b,w,h)=>px(c,col,x+a,y+Math.round(b*1.24),w,Math.max(1,Math.round(h*1.24)));
- const pg=(col,pts)=>poly(c,col,pts.map(([xx,yy])=>[x+xx,y+Math.round(yy*1.24)]));
- const dark=jungle?'#263a36':'#3c2625',mid=jungle?'#546d4d':'#9f633c',light=jungle?'#a7be78':'#e1ae6e',deck=jungle?'#314d40':'#b0814b',edge=jungle?'#72857a':'#aeb1a7',metal=jungle?'#b6c8b0':'#ddd7b3';
- // Independent cabinet, visible near leg planes and thin feet. Backbox is
- // supported by the rails. Silver edge separates painted sides from glass.
- r('#141923',-22,15,44,13);for(const d of [-1,1]){
-  const xx=d*17-2;r('#263040',xx,12,5,16);r(edge,xx+1,13,2,14);r('#151a24',xx-1,27,7,2);
+ const {x,y}=o,jungle=o.id==='jungle-temple-pinball';
+ const r=(col,a,b,w,h)=>px(c,col,x+a,y+b,w,h),pg=(col,pts)=>poly(c,col,pts.map(([a,b])=>[x+a,y+b]));
+ const dark=jungle?'#203a35':'#4a2d27',mid=jungle?'#3f6952':'#ae7046',light=jungle?'#92b47b':'#e1b77f',deck=jungle?'#335c4c':'#a67445',edge='#849699',metal='#d6dcd0',ink='#181d28',gold=jungle?'#b6d394':'#e8c479';
+ // Separate cast shadow, rear metal legs and actual floor contacts.
+ pg('#1719239b',[[-21,-17],[19,-17],[24,32],[18,35],[-20,35],[-25,32]]);
+ for(const sign of [-1,1]){
+  const a=sign*15;pg(ink,[[a-2,-17],[a+2,-17],[a+3,9],[a-1,9]]);pg('#64767a',[[a-1,-16],[a+1,-16],[a+2,7],[a,7]]);
+  const b=sign*19;pg(ink,[[b-2,14],[b+3,14],[b+sign*2+3,34],[b+sign*2-2,34]]);
+  pg(edge,[[b-1,15],[b+2,15],[b+sign*2+2,32],[b+sign*2,32]]);pg(metal,[[b,16],[b+1,16],[b+sign*2+1,30],[b+sign*2,30]]);r(ink,b+sign*2-4,33,9,2);
  }
- r('#191923',-22,-46,44,20);r(dark,-21,-45,42,19);r(mid,-20,-44,40,16);r(light,-20,-44,40,1);
- r('#29252c',-18,-42,36,13);
- if(jungle){r('#50694c',-15,-40,30,4);r('#839968',-11,-40,22,1);r('#bcad6e',-9,-39,18,2);text(c,'TEMPLE',x,y-43,'#e6d591',1);}
- else{r('#c77c48',-17,-40,34,4);r('#ecd5a0',-14,-39,28,1);text(c,'WILD WEST',x,y-43,'#e8c78e',1);}
- pg('#161b24',[[-18,-26],[18,-26],[22,15],[19,19],[-19,19],[-22,15]]);
- pg(dark,[[-17,-25],[17,-25],[21,16],[-21,16]]);
- r(mid,-20,7,40,9);r(light,-20,8,40,1);r('#151a27',-19,17,38,2);
- pg(edge,[[-17,-25],[17,-25],[21,7],[-21,7]]);pg('#252832',[[-15,-24],[15,-24],[19,5],[-19,5]]);pg(deck,[[-14,-22],[14,-22],[17,5],[-17,5]]);
- // Sloped playfield, ball guides, specific mechanical targets and two
- // flippers. Their contrasting shapes read at 44 native pixels across.
- r(light,-14,-22,28,1);pg(light,[[-14,-21],[-13,-21],[-16,4],[-17,4]]);pg(edge,[[14,-21],[15,-21],[18,4],[17,4]]);
- r('#2e3038',11,-20,3,22);r(metal,13,-18,1,22);
- for(const [bx,by] of [[-8,-13],[4,-15],[-4,-5]]){
-  ellipse(c,dark,x+bx,y+Math.round((by+1)*1.24),4,3);ellipse(c,light,x+bx,y+Math.round(by*1.24),3,2);r(metal,bx-2,by-1,2,1);
- }
+ // A narrow neck supports the tall backbox rather than a full upright trunk.
+ r(ink,-15,-42,30,13);r(dark,-13,-41,26,12);r(edge,-12,-40,1,10);r('#4f5b5c',11,-40,2,10);
+ r(ink,-22,-70,44,29);r(dark,-21,-69,42,27);r(mid,-20,-68,40,24);r(light,-20,-68,40,2);r('#566568',18,-67,2,23);
+ r(ink,-18,-64,36,17);r(jungle?'#3d6050':'#ad754c',-17,-63,34,15);
+ // Backglass is original table-themed picture, not generic marquee lettering.
  if(jungle){
-  // Little stepped idol and mossy stone retaining blocks.
-  r('#35473b',-4,-22,9,8);r('#768d61',-3,-21,7,3);r('#d1bf79',-2,-20,2,1);r('#d1bf79',2,-20,2,1);
-  r('#60785e',-13,-4,4,3);r('#9cac78',-13,-5,5,1);r('#536e58',3,-8,5,3);
+  pg('#25483b',[[-17,-51],[-13,-61],[-9,-61],[-5,-52],[2,-59],[9,-60],[17,-51]]);
+  r('#617e5c',-6,-62,12,12);r('#9da975',-5,-63,10,2);r('#294a40',-4,-59,3,3);r('#294a40',1,-59,3,3);r('#d5dc9b',-3,-59,2,1);r('#d5dc9b',2,-59,2,1);r('#8faa78',-1,-59,2,5);
+  r('#688b60',-16,-62,1,11);r('#688b60',15,-61,1,10);text(c,'TEMPLE',x,y-51,'#eef0be',1);
  }else{
-  // Sheriff-star bumper, tiny saloon roof and bank targets.
-  r('#6c442b',-4,-21,8,5);r('#e2ac68',-6,-22,12,2);r('#282c35',-1,-19,2,3);
-  r('#e5c382',-10,-8,7,1);r('#e5c382',-7,-11,1,7);r('#e9d4a0',-8,-9,3,3);
+  r('#c88957',-17,-62,34,10);pg('#6f4e43',[[-17,-51],[-11,-58],[-6,-58],[-3,-51],[5,-59],[11,-59],[17,-51]]);
+  ellipse(c,'#f1c57d',x+10,y-59,4,4);r('#705138',-13,-59,6,7);r('#d1a669',-15,-60,10,2);r(ink,-11,-56,2,4);
+  text(c,'WILD WEST',x,y-51,'#ffe6ab',1);
  }
- const fp=jungle?'#a3b6a1':'#edc48f';pg(fp,[[-13,-1],[-5,2],[-5,4],[-13,2]]);pg(fp,[[12,-1],[4,2],[4,4],[12,2]]);
- r('#f1c28b',-18,10,3,2);r('#90c5b3',15,10,3,2);r('#232530',-7,12,14,3);r('#d0ac7e',-5,12,10,1);
- r('#eff2de',-15,-23,2,1);pg('#cbdcd7',[[-15,-22],[-14,-22],[-15,-16],[-16,-16]]);r('#667a7c',-13,3,26,1);
- if(jungle){r('#455e49',-17,12,8,4);r('#8eaa73',-16,13,2,1);r('#8eaa73',-14,14,2,1);r('#667d58',12,12,5,3);}
- else{r('#ca8b5d',-16,11,4,1);r('#d8b67d',-15,10,2,4);r('#ca8b5d',12,11,5,1);r('#d8b67d',14,10,1,3);}
+ r(ink,-16,-44,32,7);r('#312b2a',-15,-43,30,5);text(c,'00000',x,y-43,jungle?'#9bdd92':'#e9b56c',1);
+ for(const a of [-18,16]){r('#8e9d97',a,-67,2,2);r('#718280',a,-44,2,2);}
+ // A long stepped tapered bed, pronounced side wall and two slim metal rails.
+ pg(ink,[[-17,-36],[17,-36],[22,15],[22,24],[19,27],[-19,27],[-22,24],[-22,15]]);
+ pg(dark,[[-16,-34],[16,-34],[21,16],[21,24],[-21,24],[-21,16]]);
+ pg(mid,[[-16,-33],[-20,16],[-20,22],[-17,19],[-13,-31]]);pg(jungle?'#27483c':'#855235',[[16,-33],[20,16],[20,22],[17,19],[13,-31]]);
+ pg(edge,[[-17,-35],[17,-35],[21,15],[-21,15]]);pg(ink,[[-15,-33],[15,-33],[19,13],[-19,13]]);pg(deck,[[-14,-32],[14,-32],[17,12],[-17,12]]);
+ // Inlaid table graphic and actual miniature targets: sheriff medallion or moss idol.
+ if(jungle){pg('#4f7c5e',[[0,-29],[11,-17],[7,2],[0,9],[-8,1],[-11,-17]]);pg('#6d9a70',[[0,-25],[7,-17],[5,1],[0,6],[-5,1],[-7,-17]]);r('#263d35',-5,-29,10,8);r('#91ae7f',-4,-30,8,2);r('#cadd9d',-3,-27,2,2);r('#cadd9d',1,-27,2,2);r('#9ead80',-1,-25,2,4);}
+ else{pg('#9f6841',[[0,-29],[11,-17],[8,3],[0,9],[-8,3],[-11,-17]]);ellipse(c,'#b7844e',x,y-7,8,6);pg('#d5ae71',[[0,-14],[2,-9],[7,-9],[3,-6],[5,-2],[0,-4],[-5,-2],[-3,-6],[-7,-9],[-2,-9]]);r('#6c442b',-5,-30,10,6);r('#e2ac68',-7,-31,14,2);r(ink,-1,-28,2,4);}
+ // Rails and channels stay clear of the moving ball. Three physical pop bumpers.
+ pg(metal,[[-16,-34],[-14,-34],[-18,13],[-20,13]]);pg('#9aafa8',[[16,-34],[18,-34],[20,13],[18,13]]);
+ for(const [bx,by] of [[-9,-19],[5,-21],[-3,-9]]){ellipse(c,ink,x+bx,y+by+1,4,3);ellipse(c,light,x+bx,y+by,3,3);ellipse(c,gold,x+bx,y+by-1,2,1);r(metal,bx-1,by-2,1,1);}
+ r(ink,12,-29,3,39);r(edge,13,-27,1,36);r(metal,14,-30,1,40);r(gold,-10,-2,2,2);r(gold,7,-3,2,2);
+ // Two rubber flippers, slingshot lanes and a real central drain.
+ pg(ink,[[-14,0],[-9,3],[-11,7],[-16,6]]);pg(ink,[[14,0],[9,3],[11,7],[16,6]]);pg(light,[[-13,1],[-10,3],[-12,5],[-14,5]]);pg(light,[[13,1],[10,3],[12,5],[14,5]]);
+ pg(gold,[[-12,5],[-4,8],[-4,10],[-12,8]]);pg(gold,[[12,5],[4,8],[4,10],[12,8]]);r(ink,-3,11,6,3);
+ // Glass reflection is thin, stepped and never obscures the tiny ball.
+ pg('#d0ead95c',[[-13,-30],[-11,-30],[-14,-10],[-16,-10]]);r('#edf1d0',-15,-32,4,1);r('#28383c',-19,14,38,1);
+ // Front lock bar, themed side art, coin door, flipper buttons and plunger.
+ r(edge,-21,15,42,3);r(metal,-20,15,40,1);r(mid,-20,18,40,6);r(light,-20,18,40,1);r(ink,-7,19,14,7);r('#4a5252',-6,20,12,5);r('#151c22',-4,21,4,2);r(metal,2,21,2,2);r(gold,-6,25,12,1);
+ if(jungle){r('#80a76f',-17,21,5,2);r('#b0c48b',-16,20,3,1);r('#80a76f',12,21,5,2);}else{r('#d6ae72',-17,20,5,1);r('#d6ae72',-15,19,1,4);r('#d6ae72',12,21,5,1);r('#d6ae72',15,19,1,4);}
+ r(ink,-22,11,3,4);r(gold,-22,12,2,2);r(ink,19,11,3,4);r(gold,20,12,2,2);
+ r(ink,15,18,5,3);r(edge,17,20,2,5);r(metal,16,25,4,2);r('#697b7a',-18,24,4,1);r('#697b7a',14,24,4,1);
 }
 const lanePoint=(o,x,s,z=0)=>({x:o.x+x*(1-s*.001),y:o.y+o.hy-6-s*.88-z*.9});
 function pinballBall(c,o,time){
- const shift=Math.sin(time*.95+o.x)*7,by=(-11+Math.sin(time*1.8)*10)*1.24;
+ const shift=Math.sin(time*.95+o.x)*9,by=-11+Math.sin(time*1.8)*17;
  ellipse(c,'#232a32',o.x+shift,o.y+by+1,1.5,1);px(c,'#f5f1d2',o.x+shift-1,o.y+by-1,2,2);
 }
 function lanePoly(c,o,col,pts){poly(c,col,pts.map(([x,s,z=0])=>{const p=lanePoint(o,x,s,z);return [p.x,p.y]}));}
@@ -164,28 +178,50 @@ function paintSkeeLane(c,o){
   text(c,t.score,p.x,p.y-2,'#fff0c5');
  }
  const gutter=lanePoint(o,0,76,BALL.targetHeight);ellipse(c,'#996c50',gutter.x,gutter.y,6,3);text(c,'10',gutter.x,gutter.y-2,'#fff0bc');
- r('#242936',-28,hy-7,8,6);r('#78928f',-27,hy-6,6,1);
+ // A dedicated, visible eight-ball reserve cradle on the left-hand apron.
+ // It shares the machine's existing side footprint; a separate concealed
+ // spent-ball chute on the right never feeds back into this rack.
+ const sx=RACK.x;
+ lanePoly(c,o,'#28232b',[[sx-5,4],[sx+5,4],[sx+5,75],[sx-5,75]]);
+ lanePoly(c,o,'#565461',[[sx-4,5],[sx+4,5],[sx+4,74],[sx-4,74]]);
+ lanePoly(c,o,'#222d37',[[sx-3,6],[sx+3,6],[sx+3,72],[sx-3,72]]);
+ lanePoly(c,o,'#879b9a',[[sx-4,5],[sx-3,5],[sx-3,74],[sx-4,74]]);
+ lanePoly(c,o,'#a07b62',[[sx+3,6],[sx+4,6],[sx+4,74],[sx+3,74]]);
+ for(let i=0;i<BALL.balls;i++){const p=lanePoint(o,sx,RACK.start+i*RACK.spacing);ellipse(c,'#101b28',p.x,p.y+1,2.6,1.6);}
+ const opening=lanePoint(o,sx,RACK.entry);ellipse(c,'#101620',opening.x,opening.y-2,4,3);
+ px(c,'#ad9b79',opening.x-4,opening.y-5,8,1);
+ const exit=lanePoint(o,sx,5);px(c,'#a98f65',exit.x-3,exit.y+3,7,1);
+ r('#242936',24,hy-7,7,6);r('#78928f',25,hy-6,5,1);
 }
 function drawSkeeDynamics(c,o,time,st){
  const {x,y,hx,hy}=o,r=(col,a,b,w,h)=>px(c,col,x+a,y+b,w,h);
- const score=st?.score??0,left=st?.left??BALL.balls;
+ const score=st?.score??0,left=st?.left??0;
  r('#21252d',-23,-hy-3,46,8);
  text(c,String(score).padStart(4,'0'),x-8,y-hy-2,'#f3b970');text(c,left,x+18,y-hy-2,'#9be0bf');
  if(st?.award?.target&&st.flash>0){const t=st.award.target,p=lanePoint(o,t.x,t.s,BALL.targetHeight);ellipse(c,'#e8ed98',p.x,p.y,t.r+1,t.r*.58+1);ellipse(c,'#20222d',p.x,p.y,t.r,t.r*.61);text(c,t.score,p.x,p.y-2,'#f7f7c6');}
- const ball=st?.ball;let pos=ball&&ball.phase!=='return'&&ball.phase!=='finished'?lanePoint(o,ball.x,ball.s,ball.z):null;
- // Attract mode reserves a ball in the local return track. During a round
- // the projected shadow uses the actual lane/deck surface under the ball.
- if(!st){const s=8+Math.pow((time*.38)%1,2)*100;pos=lanePoint(o,0,s,s>69?8:0);ballSprite(c,pos,pos,time*6);}
- else if(st.mode==='return'){
-  const q=Math.min(1,st.ball.age/1.08),s=st.ball.s*(1-q),p=lanePoint(o,26,s,Math.max(0,(s-54)/15*8));ballSprite(c,p,p,time*8);
+ for(const reserve of skeeBallRackView(st)){
+  const p=lanePoint(o,reserve.x,reserve.s,reserve.z);ballSprite(c,p,p,reserve.spin);
  }
- else if(pos){const floorZ=Math.min(8,Math.max(0,(ball.s-54)/15*8));ballSprite(c,pos,lanePoint(o,ball.x,ball.s,floorZ),ball.spin);}
+ const ball=st?.ball,launch=skeeBallLaunchView(st);
+ if(launch){const p=lanePoint(o,launch.x,launch.s,launch.z);ballSprite(c,p,p,launch.spin);}
+ else if(st?.mode==='return'){
+  const q=Math.min(1,st.ball.age/1.08);
+  if(q<.86){
+   // The spent ball leaves beside the opposite rail and vanishes into the
+   // locked drain; the reserve rack on the left stays depleted.
+   const s=st.ball.s*(1-q),p=lanePoint(o,26,s,Math.max(0,(s-54)/15*8));
+   c.save();c.globalAlpha*=Math.min(1,(.86-q)*8);ballSprite(c,p,p,time*8);c.restore();
+  }
+ }else if(ball&&ball.phase!=='finished'){
+  const pos=lanePoint(o,ball.x,ball.s,ball.z),floorZ=Math.min(8,Math.max(0,(ball.s-54)/15*8));ballSprite(c,pos,lanePoint(o,ball.x,ball.s,floorZ),ball.spin);
+ }
  // Aim guide and strength bar appear only while the real ball is ready.
  if(st?.mode==='ready'){
   for(let n=1;n<=6;n++){const s=8+n*6,p=lanePoint(o,Math.tan(st.aim)*s,s);if(Math.abs(Math.tan(st.aim)*s)<23)px(c,n%2?'#f6f0bd':'#a59e76',p.x,p.y,2,1);}
   r('#3a303d',-22,hy-4,44,5);r('#875c54',-21,hy-3,42,2);r('#f5bd70',-21,hy-3,Math.round(42*st.charge),2);
  }
  if(st?.award&&st.flash>0){const m=st.award.score?('+'+st.award.score):'MISS';text(c,m,x,y-hy-33,st.award.score?'#ffdc83':'#cf8890');}
+ if(st?.mode==='loading'){text(c,'LOAD',x,y-hy-33,'#a8cfc5');}
  if(st?.mode==='finished'){r('#25223c',-24,-8,48,14);r('#ceab83',-24,-8,48,1);text(c,'FINAL',x,y-5,'#f5d393');}
 }
 const fixedArt=new Map();

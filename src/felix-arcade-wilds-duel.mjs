@@ -6,6 +6,7 @@ import {drawDuelRosterBackdrop} from './felix-arcade-title-art.mjs';
 import * as art from './felix-arcade-sprite-art.mjs';
 import {DUEL_MOVES,duelMoveFor,duelOverlap,duelRect,duelAttackBox,duelHurtboxes,resolveDuelPush,recordDuelDirection,duelMotion} from './felix-arcade-wilds-duel-combat.mjs';
 import {drawWildsDuelFighter} from './felix-arcade-wilds-duel-fighters.mjs';
+import {duelFighterProfile} from './felix-arcade-wilds-duel-profiles.mjs';
 import {decideDuelCPU,duelAIInterval,duelAILevel} from './felix-arcade-wilds-duel-ai.mjs';
 export const WILDS_DUEL_WIDTH=384,WILDS_DUEL_HEIGHT=216;
 const W=384,H=216,FLOOR=181,MAX_STEP=1/60,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),round=Math.round;
@@ -176,6 +177,7 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
   f.lastUp=held;
  }
  function move(f,other,v,dt){
+  const profile=duelFighterProfile(f.cfg.id);
   f.flash=Math.max(0,f.flash-dt);f.labelTime=Math.max(0,f.labelTime-dt);f.parry=Math.max(0,f.parry-dt);f.tapTimer=Math.max(0,f.tapTimer-dt);f.dashCd=Math.max(0,f.dashCd-dt);f.dash=Math.max(0,f.dash-dt);
   f.stun=Math.max(0,f.stun-dt);f.blockstun=Math.max(0,f.blockstun-dt);f.landRecovery=Math.max(0,f.landRecovery-dt);f.wakeInv=Math.max(0,f.wakeInv-dt);
   if(f.knockdown>0){f.knockdown=Math.max(0,f.knockdown-dt);if(!f.knockdown){f.wakeInv=.15;f.landRecovery=.11;}}
@@ -195,15 +197,15 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
   f.guardAge=f.guard?(wasGuard?f.guardAge+dt:0):1;
   const actionable=f.stun<=0&&!f.knockdown&&f.landRecovery<=0;
   if(actionable){
-   if(f.jumpBuffer>0&&f.grounded&&!f.attack){f.jumpBuffer=0;f.vy=-240;f.grounded=false;f.crouch=false;f.guard=false;f.dash=0;f.vx=v.x*f.cfg.speed*.88;}
+   if(f.jumpBuffer>0&&f.grounded&&!f.attack){f.jumpBuffer=0;f.vy=-profile.jump;f.grounded=false;f.crouch=false;f.guard=false;f.dash=0;f.vx=v.x*f.cfg.speed*.88;}
    if(direct)request(f,chooseAttack(f,other,direct,v));
    else if(ae)request(f,chooseAttack(f,other,'light',v));
    if(be&&!direct)request(f,!f.grounded?'air':f.crouch?'uppercut':v.x*f.face>.4?'special':'heavy');
    if(f.buffer&&f.bufferTime>0&&(!f.attack||f.attack.hitResult==='hit')){const k=f.buffer;request(f,k);}
    if(!f.attack){
-    const accel=f.grounded?Math.min(1,dt*22):Math.min(1,dt*4),desired=v.x*f.cfg.speed*(f.crouch?.18:f.guard?.58:1);
+    const accel=f.grounded?Math.min(1,dt*profile.accel):Math.min(1,dt*profile.air),desired=v.x*f.cfg.speed*(f.crouch?.18:f.guard?profile.guard:1);
     f.vx+=(desired-f.vx)*accel;
-    if(f.dash>0){f.vx=f.tapDir*f.cfg.speed*2.0;if(f.trail.length<4&&Math.floor(f.dash*60)%3===0)f.trail.push({x:f.x,y:f.y,life:.15});}
+    if(f.dash>0){f.vx=f.tapDir*f.cfg.speed*profile.dash;if(f.trail.length<4&&Math.floor(f.dash*60)%3===0)f.trail.push({x:f.x,y:f.y,life:.15});}
    }else if(f.attack.kind==='special'&&['werewolf','skeleton'].includes(f.cfg.id)&&f.attack.t<.34){f.vx=f.attack.face*(f.cfg.id==='werewolf'?126:75);}
    else if(f.attack.kind==='rising'&&f.attack.t<f.attack.def.start&&f.grounded){f.vy=-165;f.grounded=false;f.vx=f.attack.face*32;}
    else if(f.grounded)f.vx*=Math.pow(.02,dt);
@@ -216,7 +218,7 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
   if(f.attack){f.attack.t+=dt;if(f.attack.t>=f.attack.def.total){f.attack=null;if(f.buffer&&f.bufferTime>0){const k=f.buffer;f.buffer=null;request(f,k);}}}
   f.energy=Math.min(100,f.energy+dt*2.0);
   const clip=f.hp<=0?'death':f.attack?'attack':Math.abs(f.vx)>8&&!f.guard?'walk':'idle';f.animClock+=dt;
-  if(f.animClock>.10||clip!==f.anim.state_name){f.animClock=0;f.anim=nextActorState(ANIM,f.anim,[clip]);}
+  if(f.animClock>(clip==='walk'?profile.walk:clip==='idle'?profile.idle:.10)||clip!==f.anim.state_name){f.animClock=0;f.anim=nextActorState(ANIM,f.anim,[clip]);}
  }
  function resolveAttacks(){
   const active=[];
@@ -305,47 +307,108 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
   text(c,'BACK GUARD / DOWN CROUCH / UP JUMP / MOTION + ATTACK',W/2,204,7,'#d1d7c5','center');
  }
  function drawFighter(c,f){
-  ellipse(c,f.x,FLOOR+2,f.cfg.id==='golem'?24:19,4,'rgba(21,25,29,.55)');
+  const altitude=Math.max(0,FLOOR-f.y),shadowScale=1-Math.min(.5,altitude/180);
+  ellipse(c,f.x,FLOOR+2,(f.cfg.id==='golem'?24:19)*shadowScale,4*shadowScale,'rgba(21,25,29,.47)');
+  if(f.grounded&&f.landRecovery>0&&!f.knockdown){const pulse=Math.min(1,f.landRecovery/.08);c.globalAlpha=pulse*.55;for(let i=0;i<3;i++){rect(c,f.x-8-i*4,FLOOR-1-i,3-i,1,'#d4bfa0');rect(c,f.x+7+i*4,FLOOR-1-i,3-i,1,'#d4bfa0');}c.globalAlpha=1;}
   for(const t of f.trail||[]){c.globalAlpha=t.life*.9;drawWildsDuelFighter(c,{...f,x:t.x,y:t.y,attack:null,anim:{state_name:'walk',frame_index:f.anim.frame_index}},{x:t.x,y:t.y,face:f.face,scale:f.cfg.scale});c.globalAlpha=1;}
   drawWildsDuelFighter(c,f,{x:f.x,y:f.y,face:f.face,scale:f.cfg.scale,flash:f.flash>0});
   if(f.labelTime>0&&f.hitLabel)text(c,f.hitLabel,clamp(f.x,54,W-54),Math.max(48,f.y-106),8,f.parry>0?'#fff3a3':'#b9e4df','center');
   if(f.parry>0){rect(c,f.x+f.face*17,f.y-39,3,2,'#d1f6e4');rect(c,f.x+f.face*20,f.y-43,1,5,'#fff2bc');}
  }
- function hud(c){rect(c,0,0,W,33,'#171e30');let a=fighters[0],b=fighters[1];if(!a||!b)return;const widths=140;
-  text(c,a.cfg.name,9,3,8,a.cfg.color);text(c,b.cfg.name,W-9,3,8,b.cfg.color,'right');text(c,String(Math.ceil(roundTime)).padStart(2,'0'),W/2,4,19,'#fce7b0','center');
-  rect(c,8,14,widths,10,'#713f49');rect(c,8,14,widths*a.hp/a.maxHp,10,'#c9db7f');border(c,8,14,widths,10,'#efe2c9');
-  rect(c,W-148,14,widths,10,'#713f49');rect(c,W-8-widths*b.hp/b.maxHp,14,widths*b.hp/b.maxHp,10,'#c9db7f');border(c,W-148,14,widths,10,'#efe2c9');
-  rect(c,8,27,widths*a.energy/100,3,'#84cdda');rect(c,W-8-widths*b.energy/100,27,widths*b.energy/100,3,'#84cdda');
-  for(let i=0;i<2;i++){rect(c,154+i*8,25,5,5,wins[0]>i?'#f2ce7c':'#515367');rect(c,W-159-i*8,25,5,5,wins[1]>i?'#f2ce7c':'#515367');}
-  text(c,'P1 '+String(score).padStart(5,'0'),8,34,7);text(c,count===2?'P2 '+String(p2Score).padStart(5,'0'):'CPU',W-8,34,7,'#e8d7af','right');text(c,LEVELS[arena],W/2,34,7,'#b8c5c4','center');
+ function portrait(c,f,x,face){
+  rect(c,x,3,24,27,'#0f1825');border(c,x,3,24,27,f.cfg.color);
+  c.save();c.beginPath();c.rect(x+1,4,22,25);c.clip();
+  rect(c,x+1,4,22,25,'#34404b');rect(c,x+1,20,22,9,'#202d39');
+  drawWildsDuelFighter(c,{cfg:f.cfg,hp:f.cfg.hp,grounded:true,anim:{state_name:'idle',frame_index:0}},{x:x+12,y:52,face,scale:2.0});
+  c.restore();
+ }
+ function hudBar(c,x,y,w,h,value,col,mirror=false){
+  rect(c,x,y,w,h,'#422c3a');const amount=Math.round(Math.max(0,Math.min(1,value))*(w-2));
+  if(amount>0){const left=mirror?x+w-1-amount:x+1;rect(c,left,y+1,amount,h-2,col);rect(c,left,y+1,amount,1,'#f8e8b0');}
+  border(c,x,y,w,h,'#c5b28b');
+ }
+ function hud(c){
+  rect(c,0,0,W,33,'#18222f');rect(c,0,31,W,2,'#9a8267');rect(c,0,0,W,1,'#55616b');
+  const [a,b]=fighters;if(!a||!b)return;
+  portrait(c,a,5,1);portrait(c,b,W-29,-1);
+  text(c,a.cfg.name,34,3,8,a.cfg.color);text(c,b.cfg.name,W-34,3,8,b.cfg.color,'right');
+  const color=f=>f.hp/f.maxHp<.25?'#d77e69':f.hp/f.maxHp<.5?'#e5b66b':'#a8cb7a';
+  hudBar(c,34,13,119,11,a.hp/a.maxHp,color(a));
+  hudBar(c,W-153,13,119,11,b.hp/b.maxHp,color(b),true);
+  // Numbers remain readable within dark outlined bars, including zero HP.
+  text(c,String(Math.ceil(a.hp)),39,15,7,'#fff4c9');
+  text(c,String(Math.ceil(b.hp)),W-39,15,7,'#fff4c9','right');
+  hudBar(c,34,26,96,4,a.energy/100,a.energy>=30?'#80d6cc':'#7293ab');
+  hudBar(c,W-130,26,96,4,b.energy/100,b.energy>=30?'#80d6cc':'#7293ab',true);
+  for(let i=0;i<2;i++){rect(c,136+i*8,26,6,4,wins[0]>i?'#f1cc79':'#4b4c59');rect(c,W-142-i*8,26,6,4,wins[1]>i?'#f1cc79':'#4b4c59');}
+  rect(c,162,2,60,27,'#111b28');border(c,162,2,60,27,'#af9270');
+  text(c,String(Math.ceil(roundTime)).padStart(2,'0'),W/2,2,17,roundTime<=10?'#f28e70':'#fff0c3','center');text(c,'ROUND '+round,W/2,20,7,'#b9c5c5','center');
+  text(c,'P1 '+String(score).padStart(5,'0'),8,34,7,'#f5dbad');text(c,count===2?'P2 '+String(p2Score).padStart(5,'0'):'CPU',W-8,34,7,'#e8d7af','right');text(c,LEVELS[arena],W/2,34,7,'#d3d8c1','center');
+ }
+ function rosterCard(c,cfg,i,x,y){
+  const p1=selected[0]===i,p2=selected[1]===i,profile=duelFighterProfile(cfg.id),edge=p1?'#f2c487':p2?'#87d8da':'#61747f';
+  rect(c,x+2,y+2,104,60,p1?'#3e4142':p2?'#344753':'#28343e');border(c,x+2,y+2,104,60,edge);
+  rect(c,x+3,y+3,37,58,'#172630');rect(c,x+3,y+3,37,2,cfg.color);
+  ellipse(c,x+21,y+54,15,3,'#15212a');
+  drawWildsDuelFighter(c,{cfg,grounded:true,hp:cfg.hp,animClock:attract%profile.idle,anim:{state_name:'idle',frame_index:Math.floor(attract/profile.idle)%4}},{x:x+20,y:y+54,face:1,scale:2.05});
+  text(c,cfg.name,x+72,y+8,8,cfg.color,'center');
+  text(c,profile.style,x+72,y+19,7,'#e3d5b3','center');
+  text(c,'LB '+cfg.special,x+72,y+30,6,'#e1cc9a','center');
+  // Small power and mobility gauges are honest reflections of actual stats.
+  for(const [j,val,col] of [[0,cfg.speed/117,'#82cdd0'],[1,cfg.heavy/25,'#e4ac79']]){
+   rect(c,x+46+j*29,y+42,23,3,'#171f29');rect(c,x+46+j*29,y+42,Math.round(val*23),3,col);
+  }
+  if(p1){rect(c,x+43,y+51,22,9,'#8f643c');text(c,'P1',x+54,y+52,7,'#ffe4a8','center');}
+  if(p2){rect(c,x+76,y+51,27,9,'#3f777e');text(c,count===2?'P2':'CPU',x+89,y+52,7,'#d5ffff','center');}
+  if(p1&&p2){rect(c,x+105,y+3,1,58,'#87d8da');rect(c,x+103,y+4,2,56,'#87d8da');}
+ }
+ function roundBanner(c,title,sub,col='#f7dba0'){
+  rect(c,121,74,142,44,'#13202bf2');rect(c,128,72,128,2,'#948064');rect(c,128,118,128,2,'#948064');
+  rect(c,121,79,2,34,col);rect(c,261,79,2,34,col);
+  text(c,title,W/2,76,21,col,'center');if(sub)text(c,sub,W/2,104,9,'#c9ddd1','center');
  }
  function panel(c,x,y,w,h){rect(c,x,y,w,h,'#202435');border(c,x,y,w,h,'#a89c86');}
  function draw(){if(disposed||!ctx)return false;const c=ctx;c.imageSmoothingEnabled=false;background(c);
   if(mode==='title'){drawDuelRosterBackdrop(c);text(c,count===2?'TWO PLAYER VERSUS':'SINGLE PLAYER VS CPU',W/2,39,8,'#aad3c7','center');
-   for(let i=0;i<6;i++){const col=i%3,row=Math.floor(i/3),x=30+col*108,y=47+row*64,cfg=WILDS_DUEL_FIGHTERS[i],p1=selected[0]===i,p2=selected[1]===i;
-    rect(c,x+2,y+2,104,60,'#2d3343');border(c,x+2,y+2,104,60,p1?'#f0b67e':p2?'#82d3d8':'#556579');
-    drawWildsDuelFighter(c,{cfg,anim:{state_name:'idle',frame_index:Math.floor(attract*7)%4}},{x:x+22,y:y+50,face:1,scale:1.65});
-    text(c,cfg.name,x+67,y+10,7,cfg.color,'center');text(c,cfg.tag,x+68,y+23,7,'#c1c1c9','center');
-    if(p1)text(c,'P1',x+48,y+40,8,'#ffd4a2');if(p2)text(c,count===2?'P2':'CPU',x+75,y+40,8,'#9ce1e7');
-   }
-   text(c,'STAGE: '+(stageSelection<0?'RANDOM':LEVELS[stageSelection]),W/2,178,9,'#b9e3de','center');text(c,'X STAGE / A START / LB PICK SIDE',W/2,191,8,'#f5dc9d','center');return true;}
+   for(let i=0;i<6;i++){const col=i%3,row=Math.floor(i/3),x=30+col*108,y=47+row*64;rosterCard(c,WILDS_DUEL_FIGHTERS[i],i,x,y);}
+   rect(c,31,176,322,28,'#172632');border(c,31,176,322,28,'#786f5f');text(c,'STAGE: '+(stageSelection<0?'RANDOM':LEVELS[stageSelection]),W/2,179,9,'#b9e3de','center');text(c,'X STAGE    A START    LB PICK SIDE',W/2,191,8,'#f5dc9d','center');return true;}
   c.save();if(shake)c.translate(Math.sin(time*80)*shake,0);for(const f of [...fighters].sort((a,b)=>a.y-b.y))drawFighter(c,f);
-  for(const s of shots){const r=s.r||7;if(s.style==='wave'){for(let i=0;i<4;i++)rect(c,s.x-i*3*Math.sign(s.vx),s.y-3+i,5,4,s.col);rect(c,s.x-2,s.y-5,4,5,'#e3e7bc');}else{ellipse(c,s.x,s.y,r,r*.66,s.col);rect(c,s.x-r*.46,s.y-2,Math.max(3,r*.9),4,'#fff1bc');}}
-  for(const e of effects){c.globalAlpha=Math.min(1,e.t/e.max*2);rect(c,e.x,e.y,2,2,e.col)}c.globalAlpha=1;c.restore();hud(c);
+  for(const s of shots){const r=s.r||7,dir=Math.sign(s.vx)||1,x=s.x,y=s.y;
+   if(s.style==='wave'){for(let i=4;i>=0;i--){const xx=x-dir*i*3,peak=Math.max(2,8-i*2);rect(c,xx-2,y+2-peak,5,peak,'#586955');rect(c,xx-1,y+1-peak,3,peak-1,s.col);}rect(c,x-2,y-5,4,2,'#e3e7bc');}
+   else if(s.style==='orb'){ellipse(c,x,y,r,r*.8,'#503d70');ellipse(c,x,y,r-2,(r-2)*.72,s.col);ellipse(c,x,y,r*.43,r*.39,'#f1ddfa');const a=time*7;rect(c,x+Math.cos(a)*r-1,y+Math.sin(a)*r*.8-1,3,3,'#e9b1e5');}
+   else if(s.style==='spark'){polygon(c,[[x+dir*r,y],[x-dir*r,y-r],[x-dir*r*.4,y-2],[x-dir*(r+6),y],[x-dir*r*.4,y+2],[x-dir*r,y+r]],'#ab4e40');polygon(c,[[x+dir*r,y],[x-dir*r,y-3],[x-dir*(r+2),y],[x-dir*r,y+3]],'#f49b56');rect(c,x-1,y-1,3,3,'#ffefb1');}
+   else{polygon(c,[[x+dir*r,y],[x+dir*3,y-r],[x-dir*3,y-r+2],[x-dir*r,y],[x-dir*3,y+r-2],[x+dir*3,y+r]],'#718c58');polygon(c,[[x+dir*(r-1),y],[x+dir*2,y-r+2],[x-dir*r+2,y],[x+dir*2,y+r-2]],s.col);rect(c,x-2,y-2,4,4,'#fff1bc');}
+  }
+  for(const e of effects){const strength=Math.min(1,e.t/e.max*2);c.globalAlpha=strength*.42;
+   const mag=Math.hypot(e.vx,e.vy)||1,dx=e.vx/mag,dy=e.vy/mag;
+   for(let j=1;j<=3;j++)rect(c,e.x-dx*j,e.y-dy*j,1,1,e.col);
+   c.globalAlpha=strength;rect(c,e.x,e.y,2,2,e.col);
+   if(strength>.7){c.globalAlpha=strength*.65;rect(c,e.x,e.y,1,1,'#fff0c4');}
+  }c.globalAlpha=1;c.restore();hud(c);
   if(mode==='paused'){panel(c,64,66,256,76);text(c,'PAUSED',W/2,79,16,'#f5d99f','center');text(c,'START TO RESUME',W/2,114,9,'#bdded5','center');}
   else if(mode==='won'||mode==='lost'){
    const champ=fighters[winner],win=winner===0||count===2;rect(c,0,0,W,H,'#151b2b');panel(c,11,9,362,198);
    border(c,15,13,354,190,win?'#bf9e68':'#a27673');rect(c,19,17,346,33,win?'#475247':'#513c48');
    text(c,count===2?'PLAYER '+(winner+1)+' WINS':winner===0?'VICTORY':'DEFEAT',W/2,21,21,win?'#f7d99a':'#efb996','center');
-   if(champ){drawWildsDuelFighter(c,{...champ,guard:false,crouch:false,knockdown:0,stun:0,attack:null,anim:{state_name:'idle',frame_index:0}},{x:90,y:173,face:1,scale:champ.cfg.scale*.85});}
-   text(c,champ?.cfg.name||'CHAMPION',236,65,13,champ?.cfg.color||'#e7d6af','center');
-   text(c,'MATCH RESULT',236,87,9,'#c1ccd1','center');text(c,wins[0]+'  -  '+wins[1],236,103,22,'#f5dc9b','center');
-   text(c,'P1 SCORE '+score,236,137,9,'#e7d6af','center');if(count===2)text(c,'P2 SCORE '+p2Score,236,151,9,'#e7d6af','center');
-   rect(c,116,176,240,23,'#34414b');border(c,116,176,240,23,'#ac9b7b');text(c,'A / START  FIGHTER SELECT',236,182,10,'#dbe4d7','center');
+   if(champ){
+    // Portrait stage: native winner silhouette on a tournament medallion,
+    // with a fighter-specific celebration instead of the same idle grip.
+    rect(c,26,54,126,111,'#1a2a34');border(c,26,54,126,111,'#6b7e78');
+    ellipse(c,89,106,45,45,'#273b43');ellipse(c,89,106,36,36,'#30454b');
+    for(let i=0;i<6;i++){const a=i*Math.PI/3;rect(c,89+Math.cos(a)*48-1,106+Math.sin(a)*48-1,3,3,'#b69e72');}
+    rect(c,39,166,101,7,'#394851');rect(c,44,164,91,2,'#ae9c76');
+    drawWildsDuelFighter(c,{...champ,hp:champ.maxHp,grounded:true,guard:false,crouch:false,knockdown:0,stun:0,landRecovery:0,attack:null,victory:true,anim:{state_name:'idle',frame_index:0}},{x:90,y:166,face:1,scale:champ.cfg.scale*1.08});
+   }
+   rect(c,161,55,197,116,'#172730');border(c,161,55,197,116,'#6d7d7d');
+   text(c,champ?.cfg.name||'CHAMPION',259,61,13,champ?.cfg.color||'#e7d6af','center');if(champ)text(c,duelFighterProfile(champ.cfg.id).style,259,77,7,'#bbcfc8','center');
+   rect(c,177,88,165,1,'#6d7d7d');text(c,'MATCH RESULT',259,93,8,'#c1ccd1','center');
+   text(c,wins[0]+'   -   '+wins[1],259,103,22,'#f5dc9b','center');
+   text(c,'P1 SCORE '+score,259,136,9,'#e7d6af','center');if(count===2)text(c,'P2 SCORE '+p2Score,259,150,9,'#e7d6af','center');
+   rect(c,28,176,328,23,'#34414b');border(c,28,176,328,23,'#ac9b7b');text(c,'A / START  FIGHTER SELECT',192,182,10,'#dbe4d7','center');
   }
-  else if(phase==='ready'){text(c,'ROUND '+round,W/2,75,21,'#f5db9b','center');text(c,phaseTime<.45?'FIGHT!':'GET READY',W/2,104,13,'#e6b8a1','center');}
-  else if(phase==='ko'){text(c,'K.O.',W/2,67,21,'#f5d99f','center');}
-  else if(phase==='result'){text(c,roundWinner===null?'DRAW':roundTime<=0?'TIME UP':'K.O.',W/2,75,24,'#f5d99f','center');text(c,roundWinner===null?'REPLAY ROUND':roundWinner===0?'PLAYER ONE TAKES ROUND':count===2?'PLAYER TWO TAKES ROUND':'CPU TAKES ROUND',W/2,108,10,'#bdded5','center');}
+  else if(phase==='ready'){roundBanner(c,phaseTime<.45?'FIGHT!':'ROUND '+round,phaseTime<.45?'':'GET READY');}
+  else if(phase==='ko'){roundBanner(c,'K.O.','','#f5b07f');}
+  else if(phase==='result'){roundBanner(c,roundWinner===null?'DRAW':roundTime<=0?'TIME UP':'K.O.',roundWinner===null?'REPLAY ROUND':roundWinner===0?'PLAYER ONE TAKES ROUND':count===2?'PLAYER TWO TAKES ROUND':'CPU TAKES ROUND');}
   else if(fighters[0]?.hitChain>1)text(c,fighters[0].hitChain+' HIT COMBO!',22,55,10,'#f4d698');
   return true;
  }
