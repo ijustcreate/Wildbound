@@ -452,37 +452,44 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    return {x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u),heading};
  }
  function scheduleFlights(groups,start=.62){
-   let next=start;
+   let next=start;const scheduled=[];
    // Check actual visible-flight separation when allocating each delay.
    // Deterministic per-flight schedule, no per-frame steering or randomness.
    function flightClear(e,delay,prior){
     for(const other of prior){
       const begin=Math.max(delay,other.delay),end=Math.min(delay+e.entryTime,other.delay+other.entryTime);
-      for(let t=begin;t<end;t+=1/30){
+      for(let t=Math.ceil(begin*60)/60;t<end;t+=1/60){
         const a=entryFlight(e,t-delay),b=entryFlight(other,t-other.delay);
         if(a.x<4||a.x>W-4||a.y<TOP+2||a.y>H-15||b.x<4||b.x>W-4||b.y<TOP+2||b.y>H-15)continue;
-        if(Math.hypot(a.x-b.x,a.y-b.y)<14)return false;
+        if(Math.hypot(a.x-b.x,a.y-b.y)<14.5)return false;
       }
     }return true;
    }
    for(const [index,group]of groups.entries()){
     if(!group.length)continue;let prior=[];const isCommand=group.every(command),launch=next;
     for(const [i,e]of group.entries()){
-     e.entryGroup=index;e.entryPattern=isCommand?0:(index-1+Math.floor((stage-1)/6))%3;
+     e.entryGroup=index;e.entryPattern=isCommand?0:((index-1+Math.floor((stage-1)/6))%3+3)%3;
      e.entrySide=isCommand?(i%2===0?-1:1):(slot(group[0]).x<W/2?-1:1);
      prepareEntry(e);let delay=prior.length?prior.at(-1).delay+(isCommand?.22:.16):launch;
-     let attempt=0;while(!flightClear(e,delay,prior)&&attempt++<32)delay+=.045;
-     if(attempt>32)delay=Math.max(...prior.map(q=>q.delay+q.entryTime))+.08;
-     e.delay=delay;prior.push(e);
+     let attempt=0;while(!flightClear(e,delay,scheduled)&&attempt++<48)delay+=.045;
+     if(attempt>48)delay=Math.max(...scheduled.map(q=>q.delay+q.entryTime))+.08;
+     e.delay=delay;prior.push(e);scheduled.push(e);
     }
     // Opposite streams overlap while one is still completing its loop.
     // Keep launches staggered instead of waiting for every ship to dock.
     next=Math.max(launch+(isCommand?1.50:1.46),prior.at(-1).delay+.24);
    }return next;
  }
+ function groupEntryFlights(units){
+   const normal=units.filter(e=>!command(e)),groups=[units.filter(command)];
+   const sides=[normal.filter(e=>slot(e).x<W/2),normal.filter(e=>slot(e).x>=W/2)];
+   for(const side of sides)side.sort((a,b)=>a.row-b.row||Math.abs(slot(a).x-W/2)-Math.abs(slot(b).x-W/2)||a.uid-b.uid);
+   for(let i=0;i<Math.max(...sides.map(v=>v.length));i+=entryFlightGroups)for(const side of sides)if(side[i])groups.push(side.slice(i,i+entryFlightGroups));
+   return groups;
+ }
  function migrateLegacyEntries(){const pending=enemies.filter(e=>['entry','boss-entry'].includes(e.phase)&&e.entryV!==ENTRY_REV);if(!pending.length)return;
    const active=pending.filter(e=>e.age>=e.delay),queued=pending.filter(e=>e.age<e.delay).sort((a,b)=>a.delay-b.delay);let next=.15;for(const e of active){prepareEntry(e,{x:e.x,y:e.y},e.heading||0);e.age=0;e.delay=0;next=Math.max(next,e.entryTime+.18);}
-   const groups=[];let group=[];for(const e of queued){if(group.length&&(e.delay-group.at(-1).delay>.13||group.length>=entryFlightGroups)){groups.push(group);group=[];}group.push(e);}if(group.length)groups.push(group);for(const e of queued)e.age=0;scheduleFlights(groups,next);
+   const groups=groupEntryFlights(queued);for(const e of queued)e.age=0;scheduleFlights(groups,next);
  }
  function beginStage(n){
   stage=n;stageAge=0;phase='entry';phaseTimer=1.15;diveClock=2.5;shotClock=2.8;bonusEscaped=stageKills=stageShots=stageHits=stageClearBonus=chain=0;chainTimer=0;hostiles=[];bolts=[];enemies=[];const cfg=STAGES[n-1];
@@ -496,11 +503,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
   if(!cfg.bonus){
    // Upper ranks arrive first, then fill the lower ranks. Alternate
    // mirrored squads, rather than independently launching from every slot.
-   const normal=enemies.filter(e=>!command(e)),groups=[enemies.filter(command)];
-   const sides=[normal.filter(e=>slot(e).x<W/2),normal.filter(e=>slot(e).x>=W/2)];
-   for(const side of sides)side.sort((a,b)=>a.row-b.row||Math.abs(slot(a).x-W/2)-Math.abs(slot(b).x-W/2)||a.uid-b.uid);
-   for(let i=0;i<Math.max(...sides.map(v=>v.length));i+=entryFlightGroups)for(const side of sides)if(side[i])groups.push(side.slice(i,i+entryFlightGroups));
-   scheduleFlights(groups);
+   scheduleFlights(groupEntryFlights(enemies));
   }
   if(p){p.inv=Math.max(p.inv,1);p.reload=0;p.capture=null;p.rescue=null;p.bonusGroupKills=Array(5).fill(0);p.bonusTarget=cfg.bonus?cfg.rows*cfg.cols:0;}
   emit(cfg.bonus?'star-bonus-start':waveOf(n)===6?'star-boss-entry':'star-stage');

@@ -49,18 +49,23 @@ test('rescue centers player, pauses exact wave, links preserved paired fighter w
  const restore=createStarRunnerGame({onSound:id=>cues.push(id)});assert(restore.importSave(halfway));while(restore.getState().sequence)tick(restore,1,{x:-1,fire:true});
  const after=restore.exportSave();frozen(initial,after);assert.equal(after.p.x,192);assert.equal(after.p.dual,true);assert.equal(after.lives,initial.lives);assert.deepEqual(cues,['star-hit','star-explosion','star-rescue','star-link']);assert(!after.fx.some(f=>f.sequence),'rescue explosion completes during presentation');
 });
-test('all nonbonus stages schedule small settled flights; bonus formations remain unchanged',()=>{
+test('all nonbonus stages schedule distinct staggered cohorts, commander first, alternating approach edges, bonus formations unchanged',()=>{
  let maxEnd=0;const g=createStarRunnerGame();g.start();
  for(let stage=1;stage<=STAR_RUNNER_STAGES;stage++){
   if(stage>1){const d=g.exportSave();d.stage=stage-1;d.phase='clear';d.phaseTimer=.001;d.enemies=[];d.p.inv=999;assert(g.importSave(d));tick(g);}
-  const d=g.exportSave();assert.equal(d.stage,stage);if(g.getState().bonus){assert.equal(d.enemies.length,40);continue;}
-  const sorted=d.enemies.slice().sort((a,b)=>a.delay-b.delay);let groups=[],group=[];
-  for(const e of sorted){if(group.length&&e.delay-group.at(-1).delay>.13){groups.push(group);group=[];}group.push(e);}if(group.length)groups.push(group);
-  assert(groups.length>1);assert(groups[0].every(e=>e.id==='captor'||e.id==='crown'));for(const a of groups)assert(a.length<=7);
-  for(let j=1;j<groups.length;j++){const prior=Math.max(...groups[j-1].map(e=>e.delay+e.entryTime));assert(groups[j][0].delay>prior,'next launch waits for actual previous landing');}
-  maxEnd=Math.max(maxEnd,...sorted.map(e=>e.delay+e.entryTime));
+  const d=g.exportSave();assert.equal(d.stage,stage);if(g.getState().bonus){assert.equal(d.enemies.length,40);for(let i=0;i<5;i++)assert.equal(d.enemies.filter(e=>e.row===i).length,8);continue;}
+  const groups=new Map();for(const e of d.enemies){assert.equal(e.entryV,4);assert(Number.isInteger(e.entryGroup));const a=groups.get(e.entryGroup)||[];a.push(e);groups.set(e.entryGroup,a);}
+  const ordered=[...groups.entries()].sort((a,b)=>a[0]-b[0]).map(([,a])=>a.sort((x,y)=>x.delay-y.delay));assert(ordered.length>1);assert(ordered[0].every(e=>e.id==='captor'||e.id==='crown'));
+  let overlaps=0,previousSide=0;
+  for(const [i,a] of ordered.entries()){
+   assert(a.length<=8);assert(a.every(e=>[-1,1].includes(e.entrySide)&&e.entryPattern>=0&&e.entryPattern<=2));
+   for(let j=1;j<a.length;j++)assert(a[j].delay-a[j-1].delay>=.159);
+   if(i){assert(a.every(e=>e.entrySide===a[0].entrySide));if(previousSide===a[0].entrySide)assert(ordered.slice(i+1).every(q=>q[0].entrySide===previousSide),'alternation stops only once the opposite side is fully dispatched');previousSide=a[0].entrySide;
+    const prior=ordered[i-1];assert(a[0].delay>=prior.at(-1).delay+.23);if(a[0].delay<Math.max(...prior.map(e=>e.delay+e.entryTime)))overlaps++;}
+  }
+  assert(overlaps>0);maxEnd=Math.max(maxEnd,...d.enemies.map(e=>e.delay+e.entryTime));
  }
- assert(maxEnd<14.5,'largest introduction should remain compact: '+maxEnd);
+ assert(maxEnd<12.5,'largest convoy remains compact '+maxEnd);
 });
 test('all original sci-fi foley buffers are bounded, distinct, non-silent and respect event isolation',()=>{
  const hashes=new Set();for(const rate of [44100,48000])for(const id of STAR_SOUND_IDS){

@@ -7,27 +7,29 @@ function stageGame(stage){
  if(stage>1){const save=game.exportSave();save.stage=stage-1;save.phase='clear';save.phaseTimer=.001;assert(game.importSave(save));game.update(dt,{});}
  const save=game.exportSave();save.p.inv=999;save.diveClock=save.shotClock=999;assert(game.importSave(save));return game;
 }
-test('normal convoy approach is deliberately paced, with smooth banks, monotonic altitude and no landing jump across the campaign',()=>{
- for(const stage of [1,2,3,5,6,13,30,43,59,60]){
-  const g=stageGame(stage),expected=g.inspect().enemies.length,last=new Map(),landed=new Map(),turns=[],speeds=[];
-  let frames=0,activeMax=0;
+test('all sixty-stage Galaga-inspired entrances have clear overlapping flights, deep curved approaches and exact settled slots',()=>{
+ for(let stage=1;stage<=60;stage++){
+  const g=stageGame(stage);if(g.getState().bonus)continue;
+  const expected=g.inspect().enemies.length,last=new Map(),landed=new Map(),descended=new Set(),turnedBack=new Set();let frames=0,activeMax=0,overlapFrames=0,visibleMin=Infinity,deepest=0;
   while(g.getState().stagePhase==='entry'&&frames<60*19){
    g.update(dt,{});frames++;
-   const enemies=g.inspect().enemies;activeMax=Math.max(activeMax,enemies.filter(e=>e.phase==='entry'&&e.age>=e.delay).length);
+   const view=g.inspect(),enemies=view.enemies,active=enemies.filter(e=>e.phase==='entry'&&e.age>=e.delay);
+   assert.equal(view.hostiles.length,0,'no attacks during entry '+stage);activeMax=Math.max(activeMax,active.length);
+   if(new Set(active.map(e=>e.entryGroup)).size>1)overlapFrames++;
+   const visible=active.filter(e=>e.x>=4&&e.x<=380&&e.y>=24&&e.y<=201);
+   for(let i=0;i<visible.length;i++)for(let j=i+1;j<visible.length;j++){const a=visible[i],b=visible[j];visibleMin=Math.min(visibleMin,Math.hypot(a.x-b.x,a.y-b.y));}
    for(const e of enemies){
     const a=last.get(e.uid);last.set(e.uid,e);
     if(a?.phase==='entry'&&a.age>=a.delay){
-     const velocity=Math.hypot(e.x-a.x,e.y-a.y)/dt;
-     assert(velocity<124,'Arrival exceeds its cruise band on stage '+stage);
-     assert(e.y>=a.y-1e-6,'Arrival reversed altitude');
-     assert(Math.abs(e.heading-a.heading)<.04,'Abrupt heading flip');
-     if(e.phase==='entry'){turns.push(Math.abs(e.heading-a.heading));speeds.push(velocity);}
-     else{assert(velocity<3,'Ship did not brake before joining formation');assert.equal(e.heading,0);landed.set(e.uid,[e.x,e.y]);}
+     if(e.phase==='entry'){if(e.y>a.y+.1)descended.add(e.uid);if(descended.has(e.uid)&&e.y<a.y-.1)turnedBack.add(e.uid);deepest=Math.max(deepest,e.y);}
+     else{assert.equal(e.heading,0);landed.set(e.uid,[e.x,e.y]);}
     }else if(a?.phase==='formation')assert.deepEqual([e.x,e.y],landed.get(e.uid));
    }
   }
-  assert.equal(g.getState().stagePhase,'fleet');assert.equal(landed.size,expected);assert(activeMax<=7);
-  assert(speeds.some(v=>v>90));assert(turns.some(v=>v>.003));
+  assert.equal(g.getState().stagePhase,'fleet');assert.equal(landed.size,expected);assert(activeMax<=16);
+  assert(overlapFrames>=120,'staggered cohorts must overlap in time '+stage);
+  assert(visibleMin>=14.4,'physical overlap stage '+stage+' '+visibleMin);
+  assert(deepest>=145&&turnedBack.size>=expected-2,'approach should descend then peel upward '+stage);
   assert.equal(new Set([...landed.values()].map(p=>p.join(','))).size,expected,'ships must occupy distinct slots');
  }
 });
@@ -43,7 +45,7 @@ test('existing v2 entry checkpoint migrates active ships in place and queues ret
  const active=save.enemies.filter(e=>e.phase==='entry'&&e.age>=e.delay);
  assert(active.length>0);
  const h=createStarRunnerGame();assert(h.importSave(save));
- for(const e of active){const v=h.inspect().enemies.find(v=>v.uid===e.uid);assert.deepEqual([v.x,v.y],[e.x,e.y]);assert.equal(v.entryV,3);}
+ for(const e of active){const v=h.inspect().enemies.find(v=>v.uid===e.uid);assert.deepEqual([v.x,v.y],[e.x,e.y]);assert.equal(v.entryV,4);}
  h.update(dt,{});
  for(const e of active){const v=h.inspect().enemies.find(v=>v.uid===e.uid);assert(Math.hypot(v.x-e.x,v.y-e.y)<2);}
  for(let i=0;i<1000&&h.getState().stagePhase==='entry';i++)h.update(dt,{});
