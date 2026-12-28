@@ -29,6 +29,9 @@ const RESPAWN_SECONDS=360,RELEASE_LIMIT=12;
 const outdoors=g=>g.trainTest?.design?.wildLands&&!g.trainTest.design.activeRoom;
 const yard=g=>outdoors(g)&&g.house?.name==='The Garden Villa';
 const active=g=>g.trainTest?.design?.activeRoom==='diagon'||outdoors(g);
+// The living-world Jeweled Scarab's monarch is a treasure clue, not a
+// Twilight inhabitant. Hide only this patrol, keeping its own state intact.
+const hiddenPyramidMonarch=(g,siteId)=>!!g.trainTest?.activeTwilightReality&&siteId==='buried-jeweled-scarab';
 const playable=(g,p)=>active(g)&&['play','won'].includes(g.phase)&&!g.paused&&p.hp>0&&!p.room&&!p.trainRide&&!p.vehicleId;
 const equipNet=p=>[p.equipment?.hand1,p.equipment?.hand2].includes('critter_net');
 const stateFor=g=>g.trainTest.diagonCritterState??={caughtUntil:{},released:[],serial:0};
@@ -54,6 +57,7 @@ function nearPatrol(players,site){
 }
 function wakePatrols(g,field,blocked,visible){
  for(const {id,site,phase} of field.pending.values()){
+  if(hiddenPyramidMonarch(g,site.id))continue;
   if(g.trainTest.digging?.found?.[site.id]){field.pending.delete(id);continue;}
   if(visible?!visible(site,40+patrolPad):!nearPatrol(g.players,site))continue;
   field.pending.delete(id);
@@ -87,6 +91,7 @@ function population(g,blocked){
    if(t.digging?.found?.[site.id])continue;
    const id=site.id==='garden-oaks'?'villa-monarch':'monarch-'+site.id;
    const phase=index++*.93+1;
+   if(hiddenPyramidMonarch(g,site.id))continue;
    if((s.caughtUntil[id]||0)>t.time)continue;
    delete s.caughtUntil[id];
    // Digging at another site must not change a sleeping monarch's wing phase.
@@ -121,7 +126,7 @@ export function visitDiagonCritters(g,visit,visible=()=>true){
  if(!field)return;
  // A zoomed-out or independent camera may see beyond either player's reach.
  if(field.pending.size&&outdoors(g))wakePatrols(g,field,(x,y,r)=>terrain(g,x,y,r),visible);
- for(const animal of field.animals.values())visit(animal);
+ for(const animal of field.animals.values())if(!hiddenPyramidMonarch(g,animal.siteId))visit(animal);
 }
 
 function advance(a,g,dt,blocked){
@@ -171,6 +176,7 @@ export function tickDiagonCritters(g,dt,blocked=(x,y,r)=>terrain(g,x,y,r),hunt){
   g.persist?.();
  });
  for(const a of field.animals.values()){
+  if(hiddenPyramidMonarch(g,a.siteId))continue;
   if(a.siteId&&g.trainTest.digging?.found?.[a.siteId]){
    // Take off from the current wing position, banking as the climb accelerates.
    a.departure??={x:a.x,y:a.y,lift:a.altitude,dir:a.faceX<0?-1:1,time:0};
@@ -189,7 +195,7 @@ function netTarget(g,p,field){
  if(!playable(g,p)||p.ui||!equipNet(p))return null;
  let best=null,max=54;
  for(const a of field?.animals.values()||[]){
-  if(a.departure)continue;
+  if(a.departure||hiddenPyramidMonarch(g,a.siteId))continue;
   const dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);
   if(d>=max||dx*(p.faceX||0)+dy*(p.faceY||0)<-8||Math.abs((a.altitude||0)-(p.jumpHeight||0))>31)continue;
   if(terrain(g,p.x+dx*.36,p.y+dy*.36,2)||terrain(g,p.x+dx*.71,p.y+dy*.71,2))continue;

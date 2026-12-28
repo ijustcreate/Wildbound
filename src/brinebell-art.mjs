@@ -15,7 +15,8 @@ import {BRINEBELL_FIELD_FENCES,BRINEBELL_DOCKS,OWNED_PIER,BRINEBELL_ROADS,brineb
 import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
 import {chimneySmoke,yardPlanting,harborGardenSubjects} from './brinebell-gardens.mjs';
 import {drawHarborBuilding} from './brinebell-buildings-art.mjs';
-import {drawHarborGround,drawHarborTree,harborWoodland} from './brinebell-ground-art.mjs';
+import {brinebellLampStrength,drawBrinebellFacadeLight} from './brinebell-lighting.mjs';
+import {drawHarborGround,drawHarborTree,harborWoodland,harborCrownOccludes} from './brinebell-ground-art.mjs';
 import {drawBrinebellFixture} from './brinebell-fixture-art.mjs';
 import {timeOfDay} from './night-cycle.mjs';
 import {brinebellActors,brinebellSheep} from './brinebell.mjs';
@@ -94,12 +95,18 @@ function iriSubjects(g,bounds,animator,owners){
  for(const a of iriDreamActors(g,geom))result.push({depth:a.y,brinebellPaint:c=>animator.draw(c,a,g.time,48*(a.brinebellSpec.scale||1))});
  return result;
 }
-export function brinebellSubjects(g,bounds,animator,owners){
+export function brinebellSubjects(g,bounds,animator,owners,treeOpacity=()=>1){
  if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return [];
  const twilight=!!g.trainTest.activeTwilightReality;
- const result=harborWoodland(bounds).map(tree=>({depth:tree.rootY,brinebellPaint:c=>drawHarborTree(c,tree,g)}));
+ const treePaint=(c,tree,apple=false)=>{
+  const alpha=treeOpacity(tree,harborCrownOccludes);
+  if(alpha===1){drawHarborTree(c,tree,g,apple);return;}
+  c.save();c.globalAlpha*=alpha;drawHarborTree(c,tree,g,apple);c.restore();
+ };
+ const result=harborWoodland(bounds).map(tree=>({depth:tree.rootY,brinebellPaint:c=>treePaint(c,tree)}));
  result.push(...harborGardenSubjects(bounds,g.time||0),...iriSubjects(g,bounds,animator,owners));
  const night=timeOfDay(g)==='night';
+ const lampStrength=brinebellLampStrength(g);
  const clock=g.time||0;
  for(const [i,[u,v]] of [[210,520],[431,533],[720,456],[291,491]].entries()){
   const q=surveyPoint(u,v),phase=clock*.21+i*1.8,x=q.x+Math.sin(phase)*62,y=q.y+Math.cos(phase)*17;
@@ -117,14 +124,14 @@ export function brinebellSubjects(g,bounds,animator,owners){
  for(const h of brinebellBuildings(g.trainTest.design)){
   const f=h.floors[0],bottom=Math.max(...h.floors.map(f=>f.y+f.h)),lit=night||twilight&&h.key==='herbs';
   if(visible(bounds,f.x+f.w/2,(f.y+bottom)/2,Math.max(f.w,bottom-f.y)/2+85)&&!occupied(h,g))
-   result.push({depth:bottom,brinebellPaint:c=>{drawHarborBuilding(c,h,lit);if(!twilight)chimneySmoke(c,h,g.time||0);}});
+   result.push({depth:bottom,brinebellPaint:c=>{drawHarborBuilding(c,h,lit);drawBrinebellFacadeLight(c,h,lampStrength);if(!twilight)chimneySmoke(c,h,g.time||0);}});
   if(overlaps(bounds,h.base)&&occupied(h,g)){
    for(const a of h.walls)if(a.kind==='window'&&!a.destroyed)result.push({
     depth:a.y+a.h+1,brinebellPaint:c=>dressWindow(c,a,h.key,lit)
    });
   }
   for(const tree of h.trees)if(!tree.depleted&&visible(bounds,tree.x,tree.y,190)){
-   result.push({depth:tree.rootY,brinebellPaint:c=>tree.harborPlant?drawHarborPlant(c,tree,g):tree.kind==='bush'?drawBush(c,tree,g.time):drawHarborTree(c,tree,g,tree.id.startsWith('apple-'))});
+   result.push({depth:tree.rootY,brinebellPaint:c=>tree.harborPlant?drawHarborPlant(c,tree,g):tree.kind==='bush'?drawBush(c,tree,g.time):treePaint(c,tree,tree.id.startsWith('apple-'))});
   }
  }
  for(const fence of BRINEBELL_FIELD_FENCES)if(visible(bounds,fence.x,fence.y,550)){

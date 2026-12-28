@@ -11,9 +11,11 @@ import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 import {drawTwilightMinimapFrame,twilightMapColors} from './twilight-minimap-style.mjs';
-import {TWILIGHT_PYRAMID_EXIT,TWILIGHT_PYRAMID_ROOM,voidPyramidChamberBlocked} from './twilight-pyramid-layout.mjs';
+import {TWILIGHT_PYRAMID_CHAMBER,TWILIGHT_PYRAMID_EXIT,TWILIGHT_PYRAMID_ROOM,voidPyramidChamberBlocked} from './twilight-pyramid-layout.mjs';
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {drawVoidPyramidChamber,drawVoidPyramidChamberMap,voidPyramidChamberMapBounds} from './void-pyramid-chamber-art.mjs';
+import {drawVoidPrism,drawVoidPrismGround} from './void-pyramid-prism-art.mjs';
+import {dreamRealmSources} from './iri-dream.mjs';
 import {drawCastlePrompts,drawRailwayRoomNotice} from './wild-castle-scene.mjs';
 
 export function drawVoidPyramidRoomMap(renderer,g,w,h){
@@ -40,13 +42,13 @@ export function drawVoidPyramidRoomScene(renderer,g,w,h,bounds,party,followers,p
  t.streamCoverage={groundReady:true,groundPending:0};
  g.scenery=[];
  const temple=trialRoom(t.design.activeRoom);
- const props=temple?drawTrialGround(c,g,bounds):[];
- if(!temple)drawVoidPyramidChamber(c,g,bounds);
+ const props=temple?drawTrialGround(c,g,bounds):[],dreamLights=temple?[]:dreamRealmSources(g,party);
+ if(!temple){drawVoidPyramidChamber(c,g,bounds);drawVoidPrismGround(c,g.time,dreamLights);}
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
  const actors=[...party,...followers,...renderedEnemyActors(g),...g.ghosts].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g).map(subject=>({...subject,companion:true}));
- const subjects=[...actors.map(actor=>({actor,depth:actor.y})),...companions,...props].sort((a,b)=>a.depth-b.depth);
+ const subjects=[...actors.map(actor=>({actor,depth:actor.y})),...companions,...props,...(temple?[]:[{depth:TWILIGHT_PYRAMID_CHAMBER.y,paint:()=>drawVoidPrism(c,g.time,dreamLights)}])].sort((a,b)=>a.depth-b.depth);
  for(const subject of subjects){
   if(subject.paint){subject.paint();continue;}
   if(subject.companion){drawExpeditionCompanion(c,subject,g.time);continue;}

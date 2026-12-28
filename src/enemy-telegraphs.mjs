@@ -1,3 +1,4 @@
+import {waterVoid,waterDreamSources,paintWaterRealities} from './water-reality-visual.mjs';
 // One restrained footprint per committed attack. No runes, nested rings,
 // distance ticks or decorative ground particles.
 export function enemyTelegraph(e){
@@ -62,8 +63,21 @@ export function telegraphFillLayers(a){
   return {contours,color:colors[i]};
  });
 }
-export function drawEnemyTelegraph(c,e){
- const a=enemyTelegraph(e);if(a)drawAttackFootprint(c,a);
+export function drawEnemyTelegraph(c,e,g,owners){
+ const a=enemyTelegraph(e);if(!a)return;
+ if(!(e.kind==='water_elemental'&&e.speciesCombat?.channel))return drawAttackFootprint(c,a);
+ const r=a.range+20;
+ paintWaterRealities(c,waterVoid(g,e),waterDreamSources(g,owners),[a.x-r,a.y-r,r*2,r*2],twilight=>{
+  c.save();
+  const tipX=a.x+Math.cos(a.angle)*Math.max(1,a.range),tipY=a.y+Math.sin(a.angle)*Math.max(1,a.range);
+  const tint=twilight?'164,125,211':'94,179,210';
+  for(const [i,{contours}] of telegraphFillLayers(a).entries()){
+   const grad=c.createLinearGradient(a.x,a.y,tipX,tipY),alpha=[.055,.07,.085,.10][i]||.06;
+   grad.addColorStop(0,'rgba('+tint+','+alpha+')');grad.addColorStop(.55,'rgba('+tint+','+(alpha*.57)+')');grad.addColorStop(1,'rgba('+tint+','+(alpha*.12)+')');
+   c.beginPath();for(const points of contours){points.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));c.closePath();}
+   c.fillStyle=grad;c.fill('evenodd');
+  }c.restore();
+ });
 }
 export function drawAttackFootprint(c,a){
  c.save();

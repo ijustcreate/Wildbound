@@ -32,7 +32,7 @@ export function twilightActorView(renderer, game) {
   if (!party.some(player => inTwilightReality(game, player))) return null;
   const monsters = new Set((game.enemies || []).filter(actor =>
     !actor.unattackable && actor.faction !== 'ally' && actor.faction !== 'neutral').map(actor => actor.id));
-  return {canvas: renderer.ctx.canvas, monsters, players: new Set(party.map(player => player.id)),footLights:new Map(),dreamLights:dreamRealmSources(game,party)};
+  return {canvas: renderer.ctx.canvas, monsters, players: new Set(party.map(player => player.id)),footLights:new Map(),prepaintedFootLights:new Set(),dreamLights:dreamRealmSources(game,party)};
 }
 
 export function twilightActorRole(view, context, actor) {
@@ -73,12 +73,12 @@ function paintTwilightFootGlow(animator,c,actor,time,size,monster){
     twilightFootGlow=railwayRaster(64,32,'twilight-foot-glow').canvas;
     const p=twilightFootGlow.getContext('2d');p.save();p.scale(1,.5);
     const glow=p.createRadialGradient(32,32,1,32,32,32);
-    glow.addColorStop(0,'#db8be7b0');glow.addColorStop(.24,'#ae60d190');glow.addColorStop(.62,'#7c399b38');glow.addColorStop(1,'#6c2b9700');
+    glow.addColorStop(0,'#f1d3fbe8');glow.addColorStop(.24,'#d495e9c4');glow.addColorStop(.62,'#9454b84c');glow.addColorStop(1,'#6c2b9700');
     p.fillStyle=glow;p.fillRect(0,0,64,64);p.restore();
   }
   const lift=actor.jumpHeight||0,w=Math.max(18,Math.min(70,size*.94)),h=w*.40;
   const pulse=.91+Math.sin(time*2.1+actor.x*.011+actor.y*.007)*.09;
-  const strength=pulse*(monster?.74:.57)*Math.max(.3,1-lift/80),baseAlpha=c.globalAlpha;
+  const strength=pulse*(monster?.95:.75)*Math.max(.3,1-lift/80),baseAlpha=c.globalAlpha;
   const x=actor.x-w/2,y=actor.y+lift-h*.4;
   c.save();c.globalCompositeOperation='screen';c.globalAlpha*=strength;
   c.drawImage(twilightFootGlow,Math.round(x),Math.round(y),Math.round(w),Math.round(h));c.restore();
@@ -86,9 +86,20 @@ function paintTwilightFootGlow(animator,c,actor,time,size,monster){
   if(lights&&lights.size<128)lights.set(actor.id,{x,y,w,h,strength:baseAlpha*strength});
 }
 
+// Paint the ordinary grounded monster pools before any depth-sorted rigs.
+// Special posed/raised actors keep their own under-rig fallback.
+export function paintTwilightGroundPool(animator,c,actor,time,size){
+  const view=animator.twilightReality;
+  if(!actor||actor.hp<=0||actor.swimming||actor.carriedBy||actor.groundHeight>0||actor.jumpHeight>0||
+     actor.enemySand||actor.sandLost||actor.wildSlimeRole==='boss'||actor.tickTockCrocodile||actor.rainwright||
+     actor.hunterPet||actor.reedwatchFighter||actor.kind==='imp'||actor.kind==='bat'||actor.kind==='succubus'||
+     twilightActorRole(view,c,actor)!=='monster'||view.prepaintedFootLights.has(actor.id))return;
+  paintTwilightFootGlow(animator,c,actor,time,size,true);
+  view.prepaintedFootLights.add(actor.id);
+}
 export function paintTwilightActor(animator, context, actor, time, size, role, paint) {
   const monster = role === 'monster';
-  if(role&&role!=='explorer')paintTwilightFootGlow(animator,context,actor,time,size,monster);
+  if(role&&role!=='explorer'&&!animator.twilightReality?.prepaintedFootLights?.has(actor.id))paintTwilightFootGlow(animator,context,actor,time,size,monster);
   if (role === 'resident' || !Number.isFinite(actor.x + actor.y)) {
     const result = paint(context);
     if (role && Number.isFinite(actor.x + actor.y)) actorMotes(context, actor, time, size, false);
@@ -396,17 +407,8 @@ export function drawTwilightWorld(renderer, game, w, h) {
       c.drawImage(highlights, 0, 0, w, h);
       c.restore();
     }
-    // Restore the small floor pools of only actually drawn, camera-visible actors.
-    // Their cached ellipse has no full-screen readback and leaves silhouettes above its centre.
-    if(twilightFootGlow){
-      const camera=renderer.camera,z=camera.zoom,lights=renderer.animator?.twilightReality?.footLights;
-      if(lights?.size){c.save();c.globalCompositeOperation='screen';
-        for(const light of lights.values()){
-          const x=w/2+(light.x-camera.x)*z,y=h/2+(light.y-camera.y)*z;
-          c.globalAlpha=grade*light.strength*.72;
-          c.drawImage(twilightFootGlow,Math.round(x),Math.round(y),Math.round(light.w*z),Math.round(light.h*z));
-        }c.restore();}
-    }
+    // Foot pools are already part of the depth-ordered scene. Screening
+    // them here would wash out rig silhouettes and unrelated foreground art.
     paintVoidTorchCore(c,renderer.camera,w,h,grade,time,party,game);
     paintFloorMist(c, renderer.camera, time, w, h, grade);
     paintMotes(c, renderer.camera, time, w, h, grade);

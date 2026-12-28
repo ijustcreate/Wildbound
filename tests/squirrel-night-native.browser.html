@@ -1,0 +1,22 @@
+<!doctype html><body style="margin:0;background:#25372e"><canvas id="c" width="630" height="330"></canvas><script type="module">
+import {tickSquirrelTree,startSquirrelTreeHitEscape,squirrelRefugeTree} from '../src/squirrel-canopy.mjs';
+import {drawSquirrelCanopyOverlap,paintSquirrelHostGroup} from '../src/squirrel-canopy-art.mjs';
+import {drawForestTree} from '../src/forest-tree-art.mjs';
+import {defaultSquirrelMouseMotion,drawSquirrelMouse} from '../src/squirrel-mouse-motion.mjs';
+const c=document.querySelector('canvas').getContext('2d'),cases=[],check=(name,ok,detail)=>cases.push({name,ok:!!ok,detail});
+const tree={id:'oak',x:105,y:140,rootY:175,size:100,kind:'tree',treeType:'oak',procedural:true,seed:123};
+const model=defaultSquirrelMouseMotion();
+const a={id:1,kind:'squirrel',hp:22,x:105,y:225,homeX:105,homeY:225,speed:112,faceX:1,faceY:0,state:'idle',squirrelVariant:'red'};
+const g={scenery:[tree],time:1,sky:{elapsed:305},players:[],enemies:[a],blocked:()=>false,moveActor(e,dx,dy){e.x+=dx;e.y+=dy;return Math.hypot(dx,dy);}};
+function tick(n){for(let i=0;i<n;i++){g.time+=.05;g.sky.elapsed+=.05;tickSquirrelTree(g,a,.05,g.players);}}
+function panel(col,title){
+ c.save();c.translate(col*210,18);drawForestTree(c,tree,g.time,g);
+ paintSquirrelHostGroup(c,g,a,()=>1,ctx=>{ctx.save();ctx.translate(a.x,a.y-(a.groundHeight||0));drawSquirrelMouse(ctx,a,g.time,model);ctx.restore();drawSquirrelCanopyOverlap(ctx,g,a,43,g.time);});
+ c.fillStyle='#f1e6bf';c.font='12px monospace';c.fillText(title,10,12);c.strokeStyle='#71846b';c.strokeRect(.5,.5,209,300);c.restore();
+}
+tick(180);check('clock night roost in real canopy',a.squirrelTree.phase==='sleep'&&squirrelRefugeTree(g,a)===tree,a.squirrelTree.phase);panel(0,'NIGHT: ASLEEP');
+startSquirrelTreeHitEscape(g,tree,{x:a.x-20,y:a.y});tick(4);check('nonlethal tree hit launches visible leap',a.animationAction==='leap'&&a.squirrelTree.phase==='drop',a.groundHeight);panel(1,'HIT: ESCAPE');
+tick(300);check('returns to sleep once safe',a.squirrelTree.phase==='sleep',a.squirrelTree.phase);
+g.sky.elapsed=450;tick(100);check('dawn dismount reaches ground',a.groundHeight===0&&a.animationAction!=='sleep',a.squirrelTree.phase);panel(2,'DAWN: AWAKE');
+window.qa={cases};
+</script>

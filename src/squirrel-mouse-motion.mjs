@@ -72,13 +72,27 @@ export function fitCoastalSquirrelPose(pose,actor){
  for(const k of tailBones.slice(1))if(pose[k])copy[k]=pose[k].map((v,i)=>root[i]+(v-root[i])*.83);
  return copy;
 }
+// Native rig, curled and lowered rather than replacing the squirrel with a
+// static icon. Feet tuck on the branch; only breathing subtly moves the torso.
+export function squirrelSleepPose(model,time,actor){
+ const p=poseAt(model,'idle',0),breath=.18*Math.sin(time*2.1+(actor.id||0)*.9);
+ for(const [name,j] of Object.entries(p)){
+  const head=/^(head|muzzle|nose|ear|eye|jaw|hat|neck)/.test(name),tail=/^tail(?!Base)/.test(name);
+  if(tail){const root=p.tailBase; p[name]=[j[0],root[1]+(j[1]-root[1])*.92,root[2]+(j[2]-root[2])*.65];}
+  else if(/^(frontPaw|rearPaw|forefoot|hock)/.test(name))p[name]=[j[0]*.8,j[1]*.70,j[2]*.65];
+  else p[name]=[j[0],j[1]*(head?.76:.92),Math.max(.6,j[2]*(head?.45:.73)+breath)];
+ }
+ return fitCoastalSquirrelPose(p,actor);
+}
 export function drawSquirrelMouse(c,actor,time,model,supplied=null){
  model=squirrelHabitatModel(model,actor);
  // Keep all existing creature-pack actor states and alias names. Do not
  // reclassify the squirrel or let a copied mouse's cosmetic hat follow it.
  const explicit=actor.animationAction||actor.state;
  const action=actor.hp<=0||actor.dead?'death':actor.hit>0||actor.flash>0?'hurt':model.clips[explicit]?explicit:actor.jumpHeight>0?'leap':actor.moving?(actor.walking?'walk':'scamper'):'idle';
- const climb=squirrelClimbAngle(actor),visual={...actor,animationAction:action,wizardMouseHat:false,equipment:undefined};
+ const climb=squirrelClimbAngle(actor),sleeping=!supplied&&explicit==='sleep'&&actor.hp>0&&!actor.hit&&!actor.flash,
+ visual={...actor,animationAction:action,wizardMouseHat:false,equipment:undefined,squirrelSleeping:sleeping};
+ if(sleeping)return drawWizardMouse(c,visual,time,model,squirrelSleepPose(model,time,actor));
  // The cosmetic acorn is drawn in the native projected bone space, not
  // spawned as inventory loot. A rear view occludes it behind the paws/head.
  const forage=!supplied&&!climb&&actor.hp>0&&!actor.hit&&!actor.flash?fitCoastalSquirrelPose(squirrelForagePose(actor,time,model),actor):null;

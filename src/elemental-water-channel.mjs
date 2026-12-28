@@ -1,11 +1,12 @@
 // Water jet: a readable windup, bounded sweep, and first-contact collision shared by the ribbon and damage.
 import {elementalVariant} from './elemental-spirit-motion.mjs';
 import {wetWeatherState,WET_ACTOR_SECONDS} from './wet-weather.mjs';
+import {waterVoid,waterDreamSources,paintWaterRealities} from './water-reality-visual.mjs';
 export const isWaterChannel=e=>e.kind==='water_elemental'&&elementalVariant(e,e.kind)==='water_elemental';
 export const WATER_CHANNEL={range:285,width:30,active:1.05,windup:1.0,turnRate:1.45,pushSpeed:24,burstRatio:.52,dotRatio:.20,tick:.38};
 const NORMAL_WATER=Object.freeze({ribbon:['#397d9c','#66c5cc','#d5f9eb'],impact:['#e1faf1','#a4e3e1'],end:['#519eb8','#a0e3dd'],drip:null});
 const VOID_WATER=Object.freeze({ribbon:['#604478','#a477cd','#e9d6ff'],impact:['#f0ddff','#c391e7'],end:['#8660b6','#d2abf7'],drip:'#c9a0f0'});
-export const waterChannelPalette=(g,e)=>g.trainTest?.activeTwilightReality===true||e.twilightReality===true?VOID_WATER:NORMAL_WATER;
+export const waterChannelPalette=(g,e)=>waterVoid(g,e)?VOID_WATER:NORMAL_WATER;
 
 export function wetElementalTrail(g,e){
  if(!isWaterChannel(e)||g.time<(e.speciesWetAt||0))return;
@@ -54,7 +55,9 @@ function firstTarget(g,e,s,targets,wallReach){
 function splash(g,s,wet,x,y,kind,palette){
  if(s.splashClock>0)return;
  s.splashClock=.12;s.impact={x,y,at:g.time,kind};
- for(let n=0;n<5;n++)wet.drops.push({x:x+(n-2)*3,y:y-10,z:0,vy:-22-n*3,life:.36,room:null,...(palette.drip?{color:palette.drip}:{})});
+ s.splashes=(s.splashes||[]).filter(v=>g.time-v.at<.42).slice(-3);s.splashes.push(s.impact);
+ if((s.splashSoundAt??-Infinity)<=g.time){g.onSound?.('waterJetImpact',{x,y});s.splashSoundAt=g.time+.38;}
+ for(let n=0;n<5;n++)wet.drops.push({x:x+(n-2)*3,y:y-10,z:0,vy:-22-n*3,life:.36,room:null,waterJet:true,...(palette.drip?{color:palette.drip}:{})});
  if(wet.drops.length>240)wet.drops.splice(0,wet.drops.length-240);
 }
 function pushIdle(g,q,s,dt){
@@ -88,27 +91,54 @@ export function waterChannelTick(g,e,s,dt,targets){
  splash(g,s,wet,e.x+s.dx*s.reach,e.y+s.dy*s.reach,'body',palette);
  pushIdle(g,q,s,dt);
 }
-export function drawWaterElementalChannels(c,g,visible=()=>true){
+// Refracted streams, travelling curls, and a local fan of foam on contact.
+// Rectangular pixel clusters are intentionally sampled every 2 world pixels.
+function drawJet(c,g,e,s,reach,palette){
+ const t=g.time||0,phase=t*22,bodyContact=s.impact?.kind==='body'&&t-s.impact.at<.16,tipLift=bodyContact?13:4;
+ for(let layer=0;layer<4;layer++)for(let r=8;r<reach;r+=2){
+  const u=r/Math.max(1,reach),x=e.x+s.dx*r,y=e.y+s.dy*r-(24*(1-u)+tipLift*u);
+  const wave=r*.105-phase,wobble=Math.sin(wave)*(2.0+u*2.5)+Math.sin(wave*.53+1.2)*(1+u*1.5);
+  const width=(3.2+u*2.8)*(1+.18*Math.sin(wave*1.37))*Math.min(1,.63+(reach-r)/11);
+  const curl=Math.sin(wave+layer*1.8)*(width*.55),offset=wobble+(layer===2?curl:layer===3?-curl*.75:0);
+  const spread=layer===0?width:layer===1?width*.76:layer===2?1.35:1;
+  if(layer>=2&&Math.sin(wave*.7+layer*2.1)<(layer===2?-.15:.45))continue;
+  c.fillStyle=palette.ribbon[layer===3?1:layer];
+  c.fillRect(Math.round(x-s.dy*offset-spread),Math.round(y+s.dx*offset-spread),Math.ceil(spread*2),Math.ceil(spread*2));
+ }
+ const impactList=s.splashes?.length?s.splashes:s.impact?[s.impact]:[];
+ for(const hit of impactList){
+  const age=t-hit.at;if(age<0||age>=.42)continue;
+  const f=age/.42,dx=s.dx,dy=s.dy;
+  c.save();c.globalAlpha=(1-f)*.85;
+  // Splash crown and diverging sheet, followed by falling droplets and broken rings.
+  for(let n=0;n<15;n++){
+   const a=n*2.39996323,fan=Math.sin(a),speed=12+(n%5)*4;
+   const rx=hit.x+(-dx*.24+Math.cos(a))*speed*f,ry=hit.y-12+(-dy*.24+fan*.55)*speed*f-(4+(n%4)*3)*Math.sin(f*Math.PI);
+   c.fillStyle=palette.impact[n%2];c.fillRect(Math.round(rx),Math.round(ry),n%3===0?3:2,n%4===0?3:2);
+  }
+  c.globalAlpha=(1-f)*.62;
+  for(let n=0;n<22;n++){
+   const a=n*Math.PI/11;if((n+Math.floor(hit.at*30))%5===0)continue;
+   const r=4+f*18;c.fillStyle=palette.end[n%2];
+   c.fillRect(Math.round(hit.x+Math.cos(a)*r),Math.round(hit.y+Math.sin(a)*r*.42),2,1);
+  }
+  c.restore();
+ }
+ const x=e.x+s.dx*reach,y=e.y+s.dy*reach-tipLift;
+ for(let n=0;n<8;n++){
+  const f=(phase*.14+n*.125)%1,a=n*2.39;c.fillStyle=palette.end[n%2];
+  c.fillRect(Math.round(x+Math.cos(a)*f*10),Math.round(y+Math.sin(a)*f*6-6*Math.sin(f*Math.PI)),2,2);
+ }
+}
+export function drawWaterElementalChannels(c,g,visible=()=>true,owners){
+ let sources;
  for(const e of g.enemies||[]){
   const s=e.speciesCombat;if(e.hp<=0||!isWaterChannel(e)||s?.phase!=='active'||!s.channel||!visible(e,320))continue;
-  const reach=s.reach||0,phase=(g.time||0)*160,palette=waterChannelPalette(g,e);
-  c.save();
-  // The pixel ribbon reaches the same ground footprint as the hit test.
-  // Separate passes keep the flowing jet contiguous rather than a string of outlined beads.
-  for(let layer=0;layer<3;layer++)for(let r=8;r<reach;r+=2){
-   const u=r/reach,x=e.x+s.dx*r,y=e.y+s.dy*r-24*(1-u);
-   const wobble=Math.sin(r*.13-phase*.09)*Math.min(3,1+u*2),spread=layer===0?3+u*3:layer===1?2+u*2:1;
-   if(layer===2&&(Math.floor((r+phase)/13)%4)>1)continue;
-   c.fillStyle=palette.ribbon[layer];
-   c.fillRect(Math.round(x-s.dy*wobble-spread),Math.round(y+s.dx*wobble-spread),Math.ceil(spread*2),Math.ceil(spread*2));
-  }
-  const hit=s.impact,age=hit?(g.time-hit.at):1;
-  if(age>=0&&age<.35)for(let n=0;n<10;n++){
-   const a=n*2.39,f=age/.35,rx=hit.x+Math.cos(a)*f*19,ry=hit.y-15+Math.sin(a)*f*10-Math.sin(f*Math.PI)*12;
-   c.fillStyle=palette.impact[n%2];c.fillRect(Math.round(rx),Math.round(ry),2+(n%3===0),2);
-  }
-  const x=e.x+s.dx*reach,y=e.y+s.dy*reach;
-  for(let n=0;n<6;n++){const f=(phase*.02+n*.17)%1,a=n*2.39; c.fillStyle=palette.end[n%2];c.fillRect(Math.round(x+Math.cos(a)*f*12),Math.round(y+Math.sin(a)*f*7-6*Math.sin(f*Math.PI)),2,2);}
-  c.restore();
+  const reach=s.reach||0,voidRealm=waterVoid(g,e),tipX=e.x+s.dx*reach,tipY=e.y+s.dy*reach;
+  if(voidRealm)sources??=waterDreamSources(g,owners);
+  const hits=(s.splashes||[]).filter(hit=>g.time-hit.at<.42),xs=[e.x,tipX,...hits.map(hit=>hit.x)],ys=[e.y,tipY,...hits.map(hit=>hit.y)];
+  const left=Math.min(...xs)-42,top=Math.min(...ys)-60;
+  const bounds=[left,top,Math.max(...xs)+42-left,Math.max(...ys)+40-top];
+  c.save();paintWaterRealities(c,voidRealm,sources,bounds,twilight=>drawJet(c,g,e,s,reach,twilight?VOID_WATER:NORMAL_WATER));c.restore();
  }
 }

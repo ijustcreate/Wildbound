@@ -1,0 +1,13 @@
+# December 27 evening Brinebell and Twilight playtest
+
+Exact desktop Alpha 294 base bc7cde21531dbc1cf1cf3cfe0adc7e58d82c217e. First evening release includes tested smaller art, ecology and rendering fixes. The new multi-screen procedural Void Maze, sister chamber and remote train-audio request are separate, not included in this source.
+
+- Brinebell authored orchard/woodland/garden trees use the standard canopy fade with additional crown coverage. Native apple crowns carry larger apples in the same sway transform (67 vs 75 visual fruit; harvest/economy unchanged).
+- Actual village lamps emit wider warm local pools, facade spill and ground illumination at night while preserving ordinary day and Twilight refuge rendering. Night timing varied under simultaneous workload, not a sustained FPS guarantee.
+- Squirrels seek trees at night, assume visible curled sleeping poses, wake and leap after a nonlethal hit or tree cut, settle after safety cooldown and descend at dawn. Clock logic moved to a leaf module to avoid a new import cycle. Targeted rerun 29/29 cleared all three earlier initialization failures.
+- Upgraded Dreamember alone has animated asymmetric refracted rainbow arcs; ordinary lantern simply gains subtle edge flicker. Normal-world interior visuals and game behavior preserved.
+- Water elemental channel uses wiggling blue water within Dreamember radius and violet elsewhere in Twilight, with tapered liquid spray, original synthesized pshh, and a cool warning faded toward its far end. Unchanged HP loss, reach, collision and timing.
+- Twilight ground pools render before creature bodies, not twice. Ordinary-world treasure monarch at the northern rotating pyramid is hidden only in Twilight and returns to its exact patrol afterward.
+- The Void Pyramid chamber's centered eight-facing purple levitating prism and three atom-like wisps are cosmetic. Dreamember reveals gold with spatial feather, and the floor stays walkable.
+
+Combined 29/29 targeted import rerun, 17/17 water/Brinebell/monarch, 33/33 final Iri/Twilight/pyramid suite. Actual merged native checks: eight simultaneous creatures/eight pools (no late overlay), same 165 reach/989.6 HP across water modes, normal-blue inside plus purple outside Dreamember, warnings 61 near/16 far, no renderer errors. Prism eight key facings/32 poses, 3 front/back orbits; pure purple outside, gold inside with feathered boundary, walkable floor, no errors. Independent native orchard, night lamp, squirrel and lens tests also passed. Physical FPS/phone not guaranteed. Preserve earlier packages and saves; no public release yet.

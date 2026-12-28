@@ -6,6 +6,7 @@ import {frostmereFrozenLakeDepthAt} from './frostmere-lake-layout.mjs';
 import {WILDS_OVERLOOK,inOverlookNorthApron} from './overlook-maze-layout.mjs';
 import {tickSquirrelForage,cancelSquirrelForage,squirrelForageCheckpoint} from './squirrel-foraging.mjs';
 import {foxThreatForSquirrel} from './fox-squirrel-chase.mjs';
+import {timeOfDay} from './day-clock-phase.mjs';
 import {coastalRockPerch} from './beach-rock-perch.mjs';
 import {FOSSIL_SQUIRREL_SLOTS,fossilWildlifeSurface,fossilSquirrelState,tickFossilSquirrel,fossilSquirrelDepth,fossilSquirrelAngle} from './fossil-hollow-wildlife.mjs';
 
@@ -191,10 +192,16 @@ function validAnchor(g,anchor){
  return Math.hypot(legacy.x-anchor.x,legacy.lift-anchor.lift)<8?p:null;
 }
 function nearestTarget(a,targets,radius=THREAT_ENTER){let best=null,d=radius**2;for(const p of targets||[]){if(!validPlayer(p))continue;const n=sq(a,p);if(n<d){best=p;d=n;}}return best;}
-function chooseAnchor(g,a,threat,treeOnly=false){
+function dryApproach(g,a,b){
+ const steps=Math.max(1,Math.ceil(Math.sqrt(sq(a,b))/8));
+ for(let i=1;i<=steps;i++){const x=mix(a.x,b.x,i/steps),y=mix(a.y,b.y,i/steps);
+  if(!squirrelDryGround(g,x,y)||g.blocked?.(x,y,8,false,false,false,0,0,false,a))return false;
+ }return true;
+}
+function chooseAnchor(g,a,threat,treeOnly=false,nightRoost=false){
  let best=null;const s=stateFor(a);
- for(const p of nearbySquirrelTrees(g,a.x,a.y,SQUIRREL_TREE_LIMITS.approachRadius).sort((p,q)=>sq(treeBase(p),a)-sq(treeBase(q),a)).slice(0,8)){
-  const ground=approachPoint(g,p,a);if(!ground)continue;
+ for(const p of nearbySquirrelTrees(g,a.x,a.y,nightRoost?315:SQUIRREL_TREE_LIMITS.approachRadius).sort((p,q)=>sq(treeBase(p),a)-sq(treeBase(q),a)).slice(0,8)){
+  const ground=approachPoint(g,p,a);if(!ground||nightRoost&&!dryApproach(g,a,ground))continue;
   const anchors=squirrelTreeAnchors(p).filter(anchor=>!snowPath(g,ground,anchor.stem)&&!snowPath(g,anchor.stem,anchor));if(!anchors.length)continue;
   const anchor=anchors[Math.floor(hash(a.id+':'+s.serial+':'+treeKey(p))*anchors.length)];
   const d=Math.sqrt(sq(a,ground)),preference=threat?Math.max(0,Math.sqrt(sq(a,threat))-Math.sqrt(sq(ground,threat)))*1.4:0;
@@ -277,8 +284,9 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
   if(a.hp<=0&&a.squirrelHomeKey){const records=populationRecords(g);if(records&&records[a.squirrelHomeKey]?.defeatedAt==null)records[a.squirrelHomeKey]={home:{x:a.homeX,y:a.homeY},defeatedAt:g.trainTest?.time??g.time??0};}
   clearSquirrelCanopy(g,a);return false;
  }
- const s=stateFor(a),fox=foxThreatForSquirrel(g,a),threat=nearestTarget(a,targets)||fox,alert=nearestTarget(a,targets,THREAT_EXIT)||fox;
- if(isNaturalSquirrel(a)&&tickFossilSquirrel(g,a,dt,{threat,alert,
+ const s=stateFor(a),fox=foxThreatForSquirrel(g,a),threat=nearestTarget(a,targets)||fox,alert=nearestTarget(a,targets,THREAT_EXIT)||fox,
+ night=isNaturalSquirrel(a)&&timeOfDay(g)==='night';
+ if(isNaturalSquirrel(a)&&(!night||fossilSquirrelState(s))&&tickFossilSquirrel(g,a,dt,{threat,alert,
   safePoint:(x,y)=>squirrelDryGround(g,x,y)&&!g.blocked?.(x,y,8,false,false,false,0,0,false,a),
   dryGround:squirrelDryGround,groundStep:squirrelGroundStep,cancelForage:cancelSquirrelForage}))return true;
  // A failed/deselected fossil episode is returned to safe ground before the
@@ -306,11 +314,22 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
    return {habitat:trees.length>0,point};
   };
   const decrementTimers=()=>{for(const key of ['frozen','stun','rooted','hit','flash','cooldown','invuln'])a[key]=Math.max(0,(a[key]||0)-dt);};
-  if(isNaturalSquirrel(a)&&tickSquirrelForage(g,a,dt,{threat:!!alert,allowed:s.wait<=0&&s.retry<=0,chooseTree,safePoint,decrementTimers}))return true;
+  if(night&&!alert&&!a.hit&&!a.flash&&!a.frozen&&!a.stun&&!a.rooted&&!a.attack&&!a.swimming&&!a.jumpHeight&&safePoint(a.x,a.y)){
+   cancelSquirrelForage(a);
+   if(s.wait<=0&&s.retry<=0){
+    s.serial++;const choice=chooseAnchor(g,a,null,true,true);
+    if(choice){Object.assign(s,choice);s.nightRoost=true;s.rockCasual=false;s.hops=0;s.stuck=0;s.safeFor=0;setPhase(s,'approach',6);decrementTimers();return true;}
+    s.retry=3+hash(a.id+':roost:'+s.serial)*3;
+   }
+   // On an isolated dry patch, rest without crossing a shore or collision.
+   if(s.wait<=0){pose(a,'sleep',false);decrementTimers();return true;}
+  }
+  if(a.animationAction==='sleep')a.animationAction=null;
+  if(!night&&isNaturalSquirrel(a)&&tickSquirrelForage(g,a,dt,{threat:!!alert,allowed:s.wait<=0&&s.retry<=0,chooseTree,safePoint,decrementTimers}))return true;
   // Calm rock perches are rarer than normal woodland wandering. This never
   // competes with an active nut episode or causes repeated tree climbs.
   s.rockWait=Math.max(0,(s.rockWait??(38+hash(a.id+':rock')*47))-dt);
-  if(!alert&&s.wait<=0&&s.retry<=0&&s.rockWait<=0&&isNaturalSquirrel(a)&&!a.hit&&!a.flash&&!a.frozen&&!a.stun&&!a.rooted&&!a.attack&&!a.swimming&&!a.jumpHeight){
+  if(!night&&!alert&&s.wait<=0&&s.retry<=0&&s.rockWait<=0&&isNaturalSquirrel(a)&&!a.hit&&!a.flash&&!a.frozen&&!a.stun&&!a.rooted&&!a.attack&&!a.swimming&&!a.jumpHeight){
    const rock=chooseRock(g,a,null,100);s.rockWait=55+hash(a.id+':rock:'+s.serial)*45;
    if(rock){Object.assign(s,rock);s.rockCasual=true;s.serial++;s.hops=0;s.safeFor=0;s.stuck=0;setPhase(s,'approach',4);return true;}
   }
@@ -324,7 +343,7 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
  }
  if(s.phase==='ground'){
 
-  s.serial++;s.hops=0;s.safeFor=0;s.rockCasual=false;
+  s.serial++;s.hops=0;s.safeFor=0;s.rockCasual=false;s.nightRoost=false;
   const choice=chooseAnchor(g,a,threat,!!fox);
   if(!choice){if(fox){a.squirrelTree={phase:'escape',elapsed:0,duration:1.45,escapeAngle:Math.atan2(a.y-fox.y,a.x-fox.x),serial:s.serial};pose(a,'scamper',true);return true;}s.retry=2.5;return false;}
   Object.assign(s,choice);setPhase(s,'approach',5);s.stuck=0;return true;
@@ -362,12 +381,12 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
    }
   }
  }
- s.elapsed+=dt;const u=clamp(s.elapsed/s.duration,0,1),anchor=s.anchor;
+ s.elapsed=s.phase==='sleep'?Math.min(1,(s.elapsed||0)+dt):s.elapsed+dt;const u=clamp(s.elapsed/s.duration,0,1),anchor=s.anchor;
  if(s.phase==='approach'){
-  if(!alert&&!s.rockCasual){setPhase(s,'ground',.1);s.wait=.4;return false;}
+  if(!alert&&!s.rockCasual&&!(night&&s.nightRoost)){setPhase(s,'ground',.1);s.wait=.4;return false;}
   const dx=s.ground.x-a.x,dy=s.ground.y-a.y,d=Math.hypot(dx,dy),step=Math.min(d,(a.speed||112)*dt*(threat?1.2:.65));
   if(d<3){beginClimb(a,s);return true;}
-  if(!squirrelGroundStep(g,a,a.x+dx/d*step,a.y+dy/d*step,!!threat)){setPhase(s,'ground',.1);s.retry=2.5;return false;}
+  if(!squirrelGroundStep(g,a,a.x+dx/d*step,a.y+dy/d*step,!!threat)){setPhase(s,'ground',.1);s.retry=2.5;s.lastTree=anchor.tree;return false;}
   const moved=g.moveActor?.(a,dx/d*step,dy/d*step)||0;
   if(moved<step*.15){s.stuck+=dt;if(s.stuck>.4||u===1){setPhase(s,'ground',.1);s.retry=2;s.lastTree=anchor.tree;return false;}}else s.stuck=0;
   face(a,dx,dy);pose(a,'scamper',moved>0);return true;
@@ -390,7 +409,16 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
   if(u===1){setPhase(s,'perch',1.8+hash(a.id+':'+s.serial)*3.1);s.serial++;}
   return true;
  }
+ if(s.phase==='sleep'){
+  if(!night||alert){setPhase(s,'perch',2);s.nightRoost=false;s.safeFor=0;
+   if(!night&&!alert){s.lastTree=anchor.tree;setPhase(s,'return',.3);pose(a,'walk',true);}
+   else pose(a,'freeze',false);
+   return true;
+  }
+  plant(a,anchor.x,anchor.y,anchor.lift);pose(a,'sleep',false);return true;
+ }
  if(s.phase==='perch'){
+  if(night&&!alert&&anchor.kind!=='rock'){s.nightRoost=true;setPhase(s,'sleep',1);plant(a,anchor.x,anchor.y,anchor.lift);pose(a,'sleep',false);return true;}
   plant(a,anchor.x,anchor.y,anchor.lift);pose(a,u>.42&&u<.85?'idle_groom':'freeze',false);
   s.safeFor=alert?0:(s.safeFor||0)+dt;
   if(s.safeFor>=5+hash(a.id+':calm:'+s.serial)*4){s.lastTree=anchor.tree;if(anchor.kind==='rock')beginDescend(a,s);else setPhase(s,'return',.3);return true;}
@@ -440,7 +468,7 @@ export function squirrelRefugeTree(g,a){
  if(s.phase==='hop'){
   const u=clamp((s.elapsed||0)/Math.max(.1,s.duration||.1),0,1);
   if(u>.80)anchor=s.next;else if(u>.20)return null;
- }else if(!['branch','perch','return'].includes(s.phase))return null;
+ }else if(!['branch','perch','sleep','return'].includes(s.phase))return null;
  if(!anchor||anchor.kind==='rock')return null;
  const p=anchorTrees.has(anchor)?anchorTrees.get(anchor):findTree(g,anchor);
  return liveTree(p)?p:null;

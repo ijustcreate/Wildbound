@@ -42,7 +42,7 @@ import {beginHeadwearFrame} from './live-edit-headwear.mjs';
 import {drawSwordCombatEffect} from './sword-charge-art.mjs';
 import {paintSwordAfterimages} from './sword-charge-state.mjs';
 import {snapPortalCamera,drawPortalFlash} from './portal-transition.mjs';
-import {drawTwilightWorld,twilightActorView} from './twilight-reality-art.mjs';
+import {drawTwilightWorld,twilightActorView,paintTwilightGroundPool} from './twilight-reality-art.mjs';
 import {drawSnowyOwl} from './snowy-owl-art.mjs';
 import {houseRoofSubjects,drawHouseRoofGeometry,drawHouseRoofLightGeometry} from './house-roof.mjs';
 import {drawRoofFragments} from './house-roof-damage.mjs';
@@ -386,7 +386,7 @@ export class Renderer {
   drawCombatTelegraphs(game,w,h){const ctx=this.ctx;
     if(!game.trainTest)drawDepartedHeroes(ctx,game,this.animator);
     for(const fx of game.effects||[])if(!fx.room&&fx.trainCar==null&&fx.swordPolish&&fx.swordPolish!=='impact')drawSwordCombatEffect(ctx,fx);
-    if(game.liveEditView?.enemies!==false)for(const e of game.enemies){drawEnemyTelegraph(ctx,e);if(e.kind==='flame_skull')drawSkullTells(ctx,e);}
+    if(game.liveEditView?.enemies!==false)for(const e of game.enemies){drawEnemyTelegraph(ctx,e,game,this.cameraOwnerIds);if(e.kind==='flame_skull')drawSkullTells(ctx,e);}
     drawImpGround(ctx,game);
     drawWildFaunaTells(ctx,game,p=>canSee(game,p)&&this.visible(p,w,h,90));
   }
@@ -611,7 +611,7 @@ export class Renderer {
     }
   }
   drawCombatEffects(game){const ctx=this.ctx;
-    const {w,h}=this.viewport;drawWaterElementalChannels(ctx,game,(e,m)=>this.visible(e,w,h,m));
+    const {w,h}=this.viewport;drawWaterElementalChannels(ctx,game,(e,m)=>this.visible(e,w,h,m),this.cameraOwnerIds);
     for (const fx of game.effects) {
       if(fx.room||waterEntrySplashFx(fx)||fx.swordPolish&&fx.swordPolish!=='impact')continue;
       if(fx.zonkoFirework){
@@ -1019,6 +1019,9 @@ export class Renderer {
       const blend=1-Math.exp(-dt*9);alpha.lower+=((lower?.28:1)-alpha.lower)*blend;alpha.upper+=((upper?.28:1)-alpha.upper)*blend;
       this.treeTierAlpha.set(tree,alpha);frameTierFade.set(tree,alpha);return alpha;
     };
+    // Draw the ground-only Twilight glow ahead of the depth-sorted subjects.
+    if(this.animator.twilightReality)for(const a of actors)
+      if(!a.isPlayer&&!a.isScenery&&!a.isAnacondaSegment)paintTwilightGroundPool(this.animator,ctx,a,game.time,actorRenderSize(a));
     for (const a of actors) {
       if(a.lootScavengerRat){drawLootScavengerRat(ctx,a.lootScavengerRat,game.time);continue;}
       if(a.waterEntrySplash){drawWaterEntrySplash(ctx,game,a.waterEntrySplash);continue;}
@@ -1428,7 +1431,7 @@ export class Renderer {
     this.drawCombatEffects(game);
     drawGameplayAtmosphere(ctx,game,this.camera,w,h,(a,margin)=>this.visible(a,w,h,margin));
     if(game.liveEditView?.weather!==false)drawRain(ctx, game, this.camera, w, h,false,'air');
-    if(game.liveEditView?.weather!==false)drawWetDrips(ctx,game);
+    if(game.liveEditView?.weather!==false)drawWetDrips(ctx,game,null,this.cameraOwnerIds);
     drawFlocks(ctx,game,true,this.animator.lighting);
     drawFallingLeaves(ctx,game,p=>this.visible(p,w,h,160));
     drawBiomeAir(ctx,game,p=>this.visible(p,w,h,30),{left:Math.max(0,this.camera.x-w/this.camera.zoom/2),top:Math.max(0,this.camera.y-h/this.camera.zoom/2),right:Math.min(WORLD,this.camera.x+w/this.camera.zoom/2),bottom:Math.min(WORLD,this.camera.y+h/this.camera.zoom/2)},this.lod);

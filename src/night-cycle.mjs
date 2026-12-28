@@ -23,16 +23,12 @@ import {moonveilLightSources} from './wild-runic-sanctuary-art.mjs';
 const sourceFrames=new WeakMap();
 let nightMask;
 
-// Eight minutes of simulation time. Menus/pause never advance the sky.
-export const DAY_LENGTH = 480;
+import {DAY_LENGTH,timeOfDay} from './day-clock-phase.mjs';
+export {DAY_LENGTH,timeOfDay};
 export function ensureNightCycle(g) {
   g.sky ||= { elapsed: 0, days: 0, phase: 'day' };
   g.noises ||= [];
   return g.sky;
-}
-export function timeOfDay(g) {
-  const t = ((g.sky?.elapsed || 0) % DAY_LENGTH + DAY_LENGTH) % DAY_LENGTH;
-  return t < 240 ? 'day' : t < 300 ? 'dusk' : t < 450 ? 'night' : 'dawn';
 }
 export function daylight(g) {
   if(g.generatedEnvironment==='caverns')return .4;
@@ -60,6 +56,14 @@ export function sightRadius(g, p, base = 280) {
   const ambient = base * (0.52 + daylight(g) * 0.48);
   return Math.max(ambient, carriedLight(p)?.radius || 0) * (g.weather?.type === 'monsoon' ? 0.8 : 1);
 }
+// Render-only edge breathing; never changes a source radius for visibility,
+// ray casting, interactions, damage or the fixed Dreamember clear radius.
+export function carriedLanternEdge(p,time){
+  const held=['lantern','dreamember_lantern'].includes(p.equipment?.hand1)||['lantern','dreamember_lantern'].includes(p.equipment?.hand2);
+  if(!held||submergedEquipment(p))return {};
+  const clock=(time||0)*7.35+(Number(p.id)||0)*1.9;
+  return {radiusFlicker:1+Math.sin(clock)*.022+Math.sin(clock*2.41+.6)*.011,flicker:.96+Math.sin(clock*.82)*.025+Math.sin(clock*2.1)*.015};
+ }
 export function lightSources(g,room=null) {
   const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,!!p.nothingDesktop,expeditionReality(g,p),p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern','dreamember_lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
   const fireKey=[...(g.spells||[]).filter(b=>b.fire&&b.life>0),...(g.fireballs||[]).filter(b=>!b.ice&&!b.water&&b.life>0),...(g.effects||[]).filter(f=>f.particle==='cinder-trail'&&f.life>0)].map(f=>[f.x,f.y,f.life].join(',')).join(';');
@@ -69,14 +73,14 @@ export function lightSources(g,room=null) {
   const sources = (g.players || []).filter(p => p.hp > 0 && !p.nothingDesktop && (p.room||null)===room).flatMap(p => {
     const light = carriedLight(p,packedIntensity);
     if(light&&expeditionReality(g,p)&&hasHeldTorch(p))light.color='#d68cff';
-    return light ? [{ x: room?p.roomX:p.x, y: room?p.roomY:p.y, ...light, owner:`actor:${p.id}`, room, height:30+(p.jumpHeight||0)+(p.groundHeight||0) }] : [];
+    return light ? [{ x: room?p.roomX:p.x, y: room?p.roomY:p.y, ...light, ...carriedLanternEdge(p,g.time), owner:`actor:${p.id}`, room, height:30+(p.jumpHeight||0)+(p.groundHeight||0) }] : [];
   });
   sources.push(...encounterLightSources(g,room),...elementalLightSources(g,room));
   // When the hero is controlling a companion, the active source follows that
   // companion while this second source stays on the displaced hero.
   if(!room)for(const p of g.players||[])if(p.hp>0&&p.controlMainLoadout&&p.controlPetPosition){
     const hero={...p,...p.controlMainLoadout,...p.controlPetPosition,equipment:p.controlMainLoadout.equipment,inventory:p.controlMainLoadout.inventory};
-    const light=carriedLight(hero,packedIntensity);if(light&&expeditionReality(g,p)&&hasHeldTorch(hero))light.color='#d68cff';if(light)sources.push({x:p.controlPetPosition.x,y:p.controlPetPosition.y,...light,owner:`actor:${p.id}:hero`,room:null,height:30+(p.controlPetPosition.jumpHeight||0)});
+    const light=carriedLight(hero,packedIntensity);if(light&&expeditionReality(g,p)&&hasHeldTorch(hero))light.color='#d68cff';if(light)sources.push({x:p.controlPetPosition.x,y:p.controlPetPosition.y,...light,...carriedLanternEdge(hero,g.time),owner:`actor:${p.id}:hero`,room:null,height:30+(p.controlPetPosition.jumpHeight||0)});
   }
   if(room){
     const portal=g.portals?.find(d=>d.id===room);
@@ -236,11 +240,11 @@ export function drawNightLight(c, g, camera, w, h,room=null,{occluded=false}={})
   for (const [index,s] of lightSources(g,room).entries()) {
     const x = w / 2 + (s.x - camera.x) * camera.zoom, y = h / 2 + (s.y - (s.height||0) - camera.y) * camera.zoom;
     const clock=(g.sky?.elapsed||g.time||0)*9+index*4.7;
-    const flicker=s.inventoryLight?1+Math.sin(clock)*.025+Math.sin(clock*2.37)*.015:1;
+    const flicker=s.radiusFlicker??(s.inventoryLight?1+Math.sin(clock)*.025+Math.sin(clock*2.37)*.015:1);
     const radius = s.radius * camera.zoom * flicker;
     if (x + radius < 0 || y + radius < 0 || x - radius > w || y - radius > h) continue;
     const gradient = c.createRadialGradient(x, y, 0, x, y, radius);
-    const glow=s.inventoryLight?Math.max(.88,Math.min(1.12,flicker)):1;
+    const glow=s.flicker??(s.inventoryLight?Math.max(.88,Math.min(1.12,flicker)):1);
     for(const [stop,color]of lanternGlowStops(s,glow))gradient.addColorStop(stop,color);
     c.fillStyle = gradient; c.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }

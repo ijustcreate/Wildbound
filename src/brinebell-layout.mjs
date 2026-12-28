@@ -363,7 +363,7 @@ export function brinebellBuildings(design){
    if(!brinebellPlacementClear(p.x,p.y,pad)||placed.some(a=>Math.hypot(p.x-a.x,p.y-a.y)<20))continue;
    if(houses.some(h=>Math.hypot(h.x-p.x,h.y+20-p.y)<65||h.furniture.some(f=>!f.brinebellHouse&&inRect(f,p.x,p.y,pad))))continue;
    const h=houses.reduce((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)<Math.hypot(b.x-p.x,b.y-p.y)?a:b);
-   h.trees.push({id:'garden-'+i+'-'+j,kind:shrub?'bush':'tree',treeType:i%4?'oak':'maple',seed:5303+i*17+j,size:shrub?43+i%3*6:82+i%4*9,...p,rootY:p.y});
+   h.trees.push({id:'garden-'+i+'-'+j,kind:shrub?'bush':'tree',procedural:!shrub,treeType:i%4?'oak':'maple',seed:5303+i*17+j,size:shrub?43+i%3*6:82+i%4*9,...p,rootY:p.y});
    placed.push(p);
   }
  }

@@ -130,7 +130,7 @@ export function drawWizardMouse(c,actor,time,model=wizardMouseMotion,supplied=nu
    if(d===0)pixel(c,p.nose.x+2,p.nose.y+.5,pal.bellyShade);}
   },p.head.depth+1.2);
   for(const side of d===2?['L']:d===6?['R']:['L','R']){const e='eye'+side,near=p[e].depth>=p['eye'+(side==='L'?'R':'L')].depth;
-   l('Mouse eye '+side,e,[e,'head'],()=>{pixel(c,p[e].x,p[e].y,pal.eye,near?2:1,1);if(Math.floor(time*4)%19!==18&&near)pixel(c,p[e].x,p[e].y-1,'#eadfd4');},p.head.depth+1.5);
+   l('Mouse eye '+side,e,[e,'head'],()=>{pixel(c,p[e].x,p[e].y,pal.eye,near?2:1,1);if(!actor.squirrelSleeping&&Math.floor(time*4)%19!==18&&near)pixel(c,p[e].x,p[e].y-1,'#eadfd4');},p.head.depth+1.5);
   }
  }
  if(!squirrel&&(actor.equipment?.head==='witch_hat_slate'||actor.wizardMouseHat))

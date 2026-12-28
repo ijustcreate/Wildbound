@@ -67,3 +67,12 @@ test('void channel has violet ribbon, endpoint and actual droplet color, normal 
  const normal=run(false),violet=run(true);assert.equal(normal.p.hp,violet.p.hp);assert.equal(normal.e.speciesCombat.reach,violet.e.speciesCombat.reach);
  for(const key of ['#397d9c','#66c5cc','#d5f9eb'])assert.ok(normal.colors.has(key)&&!violet.colors.has(key));for(const key of ['#604478','#a477cd','#e9d6ff','#c391e7'])assert.ok(violet.colors.has(key));assert.ok(normal.drops.every(d=>!d.color));assert.ok(violet.drops.every(d=>d.color===waterChannelPalette(violet.g,violet.e).drip));
 });
+
+test('water impact produces original rate-limited splash sound, bounded crown history, and unchanged contact damage',async()=>{
+ const {waterJetImpactSound}=await import('../src/audio.mjs'),{CUES}=await import('../src/sound-bank.mjs');
+ const ctx={sampleRate:12000,createBuffer(n,length){const data=new Float32Array(length);return {getChannelData(){return data}}}},data=waterJetImpactSound(ctx).getChannelData(0);
+ assert.equal(data.length,4320);assert.ok(data.every(Number.isFinite));assert.ok(data.some(v=>Math.abs(v)>.08));assert.ok(Math.abs(data.at(-1))<.01);assert.equal(CUES.waterJetImpact.synthesis,'water-jet-impact');
+ const e={id:1,kind:'water_elemental',x:100,y:100,hp:100,damage:30},p={id:2,x:220,y:100,hp:100},s={dx:1,dy:0,targetId:p.id},sounds=[],g={time:1,seed:1,projectileBlocked:()=>false,hurt(q,n){q.hp-=n},onSound(key,source){sounds.push({key,source,at:this.time})}};
+ for(let i=0;i<52;i++){waterChannelTick(g,e,s,.02,[p]);g.time+=.02;}
+ assert.equal(p.hp,72);assert.ok(s.splashes.length<=4);assert.ok(sounds.length>=2&&sounds.length<=3);assert.ok(sounds.every(v=>v.key==='waterJetImpact'&&v.source.x===205));assert.ok(sounds.slice(1).every((v,i)=>v.at-sounds[i].at>=.38-1e-9));
+});

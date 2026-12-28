@@ -124,7 +124,7 @@ import {inDiagonArena} from './diagon-arena-layout.mjs';
 import {drawDiagonArena} from './diagon-arena-art.mjs';
 import {drawSnowyOwl} from './snowy-owl-art.mjs';
 import {snapPortalCamera,drawPortalFlash} from './portal-transition.mjs';
-import {drawTwilightWorld} from './twilight-reality-art.mjs';
+import {drawTwilightWorld,paintTwilightGroundPool} from './twilight-reality-art.mjs';
 import {drawStoragePortals,privateStoragePortal} from './storage-portals.mjs';
 import {drawBowAim} from './bow-aim.mjs';
 import {beginParticleFrame} from './particles.mjs';
@@ -144,6 +144,7 @@ import {castleApproachReveal,castleLandscapeSubjects,drawCastleLandscapeGround} 
 import {castleBridgeProgress,castleBridgeSupport,castleStory} from './wild-castle.mjs';
 import {greyhavenCastSubjects} from './greyhaven-cast.mjs';
 import {drawBrinebellGround,drawBrinebellStoneBridge,brinebellSubjects} from './brinebell-art.mjs';
+import {brinebellLampFrame,isBrinebellLamp,drawBrinebellLampCores} from './brinebell-lighting.mjs';
 import {drawReedwatchGround,drawReedwatchLights,drawReedwatchActor,drawVentressTells,reedwatchSubjects} from './reedwatch-art.mjs';
 import {greyhavenDuelDeckAt,greyhavenOutlawActor} from './greyhaven-outlaws.mjs';
 import {drawGreyhavenRider} from './greyhaven-stables.mjs';
@@ -1297,6 +1298,14 @@ function drawTrainScene(renderer,g,dt){
  const cemeteryView=visibleGrounding&&!d.activeRoom&&detailZoom>=.42&&lightProps.some(p=>p.graveyard);
  const extraLights=cottage?cottageLightSources(g):cemeteryView?cemeteryLights(lightProps,cemeteryMist,dark,t.time):[];
  extraLights.push(...lighthouseBeamLights(g),...iriDreamCandleLights(g,worldParty));
+ // Brinebell's visible lamps share the ground light and night-veil field;
+ // generation and shadow casters remain local to the current camera.
+ const harborLamps=visibleGrounding&&dark>0?brinebellLampFrame(g,visible):null;
+ if(harborLamps?.sources.length){
+  extraLights.push(...harborLamps.sources);
+  lightProps.push(...harborLamps.blockers);
+ }
+
  if(den)extraLights.push({x:8030,y:3660,height:270,radius:500,intensity:1.05,color:'#ccdcff',owner:'silkfall-ceiling'});
  const residents=cottage?cottageCompany(t):d.wildLands&&!d.activeRoom&&!starting&&!t.wildLandsOverview&&detailZoom>=.3&&
   bounds.right>1900&&bounds.left<4500&&bounds.bottom>5000&&bounds.top<7000
@@ -1617,7 +1626,7 @@ function drawTrainScene(renderer,g,dt){
   if(skullRockIntersects(bounds.left,bounds.top,bounds.right,bounds.bottom))eastern.push({skullRock:true,depth:SKULL_ROCK.y-100});
   eastern.push(...redwoodSceneSubjects(g,worldParty,renderer.cameraOwnerIds,bounds,1-dark,camera.zoom,renderer,dt));
  }
- if(showCoastalSites)eastern.push(...brinebellSubjects(g,bounds,renderer.animator,renderer.cameraOwnerIds),...reedwatchSubjects(g,bounds,renderer.animator));
+ if(showCoastalSites)eastern.push(...brinebellSubjects(g,bounds,renderer.animator,renderer.cameraOwnerIds,(tree,crownOccludes)=>worldParty.some(p=>!p.room&&p.hp>0&&(!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id))&&(isOccluded(tree,g.spriteLibrary?.[tree.kind],p)||crownOccludes(tree,p)))?.4:1),...reedwatchSubjects(g,bounds,renderer.animator));
  eastern.push(...moonveilSubjects(t,visible));
  const mistDepth=northernMistDepth(t,bounds);
  if(mistDepth!==null)eastern.push({northMist:true,depth:mistDepth});
@@ -1712,6 +1721,9 @@ if(d.activeRoom==='shadow'){
   ctx.restore();
  }
  if(arrivals)paintArrivalSteam(true);
+ // Grounded Twilight pools sit beneath all depth-sorted bodies, including crowds.
+ if(renderer.animator.twilightReality)for(const o of focusPass)
+  if(o?.enemy&&!o.lift)paintTwilightGroundPool(renderer.animator,ctx,o.enemy,g.time,expeditionCreatureRenderSize(o.enemy));
  for(const o of focusPass){
   timing?.subject(o);
  if(!o){
@@ -2024,11 +2036,11 @@ if(d.activeRoom==='shadow'){
  timing?.switchTo(null);
  if(editView?.enemies!==false)drawNightEnemyEffects(ctx,g);
  if(editView?.enemies!==false)for(const enemy of g.enemies){
-  if((enemy.reedPounce||enemy.speciesCombat?.channel)&&enemy.state==='windup'&&visible(enemy,300))drawEnemyTelegraph(ctx,enemy);
+  if((enemy.reedPounce||enemy.speciesCombat?.channel)&&enemy.state==='windup'&&visible(enemy,300))drawEnemyTelegraph(ctx,enemy,g,renderer.cameraOwnerIds);
  }
 
  drawKnownHearthRunes(ctx,g,RUNE_SHOP,renderer.cameraOwnerIds);
- mark('subjects');if(!neighborhood&&showRailway)drawTrainBridgeWater(ctx,t,visible);drawNightEquipment(ctx,g);renderer.drawCombatProjectiles(g,w,h,shot=>!shot.pirateRide||showShip&&visibleShipLevel(shot,shipView));drawBoardBananas(ctx,g,visible);drawImpBombs(ctx,g);renderer.drawCombatEffects(g);if(d.wildLands&&!d.activeRoom&&!t.wildLandsOverview){drawElementalFireballs(ctx,g);drawWetDrips(ctx,g);}drawDestruction(ctx,g,p=>visible(p,100),{airOnly:true});
+ mark('subjects');if(!neighborhood&&showRailway)drawTrainBridgeWater(ctx,t,visible);drawNightEquipment(ctx,g);renderer.drawCombatProjectiles(g,w,h,shot=>!shot.pirateRide||showShip&&visibleShipLevel(shot,shipView));drawBoardBananas(ctx,g,visible);drawImpBombs(ctx,g);renderer.drawCombatEffects(g);if(d.wildLands&&!d.activeRoom&&!t.wildLandsOverview){drawElementalFireballs(ctx,g);drawWetDrips(ctx,g,null,renderer.cameraOwnerIds);}drawDestruction(ctx,g,p=>visible(p,100),{airOnly:true});
  if(!neighborhood&&d.wildLands&&!d.activeRoom&&!starting&&!t.wildLandsOverview)drawTwilightForeground(ctx,bounds,t.time);
  if(d.wildLands&&!d.activeRoom&&!starting&&detailZoom>=.6)drawFallingLeaves(ctx,g,p=>visible(p,30),forest);
  if(!hollow&&detailZoom>=.3)drawWildHomesteadDetails(ctx,g,visible);
@@ -2058,8 +2070,17 @@ if(d.activeRoom==='shadow'){
   ctx.restore();
  }
  timing?.switchTo('lightsMs');
+ // The same cached pools add warm reflected color to low scenery and
+ // characters, not just the terrain underneath them. Keep shadows and
+ // the night-veil mask in the shared native light pipeline.
+ if(harborLamps?.sources.length&&playerLighting&&editView?.shadows!==false)preserveDiagnosticLighting(ctx,()=>{
+  ctx.save();ctx.globalAlpha*=.44;
+  renderer.worldLights.drawGround(ctx,playerLighting,isBrinebellLamp);
+  ctx.restore();
+ });
  if(cottage&&dark>0)preserveDiagnosticLighting(ctx,()=>renderer.worldLights.drawNightVeil(ctx,playerLighting,bounds,w,h,dark*.72));
  else if(!den&&!hollow&&!caverns&&dark>0)preserveDiagnosticLighting(ctx,()=>renderer.worldLights.drawNightVeil(ctx,d.activeRoom?null:playerLighting,bounds,w,h,dark,forestShade,forestWispHalos));
+ if(harborLamps?.sources.length)preserveDiagnosticLighting(ctx,()=>drawBrinebellLampCores(ctx,harborLamps.sources));
  if(arrivals)paintArrivalSteam(false);
  drawCemeteryDust(ctx,cemeteryMist,bounds,t.time);
  if(hollow||d.wildLands&&!d.activeRoom)preserveDiagnosticLighting(ctx,()=>drawMountainLights(ctx,bounds,t.time,hollow,dark));

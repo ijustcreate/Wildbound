@@ -21,7 +21,7 @@ export function drawSquirrelCanopyOverlap(c,g,a,size=43,time=g?.time||0){
  if(!tree||tree.kind==='leafless_tree'||treeSeason(tree,g)==='winter'&&leafHabit(tree)==='deciduous')return false;
  const foot=a.y-(a.groundHeight||0)-(a.jumpHeight||0);
  const base=treeBase(tree),scale=tree.size/64,shape=treeStructure(tree);
- const u=Math.max(.65,Math.min(1.3,size/43)),x=Math.round(a.x),y=Math.round(foot);
+ const u=Math.max(.65,Math.min(1.3,size/43)),x=Math.round(a.x),y=Math.round(foot)+(a.squirrelTree?.phase==='sleep'?Math.round(4*u):0);
  // Low scalloped leaf edge across paws/belly. The upper cheek and feathered
  // plume sit above it even through the mouse-derived walk/groom cycle.
  const w=15*u,points=[[-w,-2*u],[-w*.66,-4*u],[-w*.38,-4*u],[-w*.38,-7*u],[-w*.12,-7*u],[-w*.12,-6*u],[w*.23,-6*u],[w*.23,-7*u],[w*.46,-7*u],[w*.46,-4*u],[w*.72,-4*u],[w*.72,-2*u],[w,-2*u],[w,4*u],[-w,4*u]];

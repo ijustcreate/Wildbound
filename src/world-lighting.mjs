@@ -140,6 +140,9 @@ const groundLightSlot=({owner,x,y})=>owner&&!String(owner).startsWith('prop:')?o
 
 function paintGroundLight(ctx,source,canvas,radius,opacity){
  ctx.save();ctx.imageSmoothingEnabled=true;ctx.globalAlpha*=opacity*clamp(source.flicker??1);
+ // Scale the already cached soft envelope, not the radius used for
+ // occlusion or gameplay. Held lanterns alone get this slight breathing.
+ radius*=source.radiusFlicker??1;
  ctx.drawImage(canvas,source.x-radius,source.y-(source.groundLift||0)-radius,radius*2,radius*2);
  ctx.restore();
 }

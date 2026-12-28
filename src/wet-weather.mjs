@@ -1,5 +1,6 @@
 import {waterAt} from './environment.mjs';
 import {terrainHash} from './world.mjs';
+import {waterDreamSources,waterSourceContains} from './water-reality-visual.mjs';
 const states=new WeakMap();
 export const WET_ACTOR_SECONDS=4;
 export function clearWetWeather(g){states.delete(g);}
@@ -51,4 +52,4 @@ export function tickWetWeather(g,dt){
 }
 function addPuddle(s,x,y){const key=Math.floor(x/40)+':'+Math.floor(y/40);if(s.puddles.some(p=>p.key===key))return;if(s.puddles.length>=160)return;s.puddles.push({key,x,y,radius:7+terrainHash(x,y)*9,life:60});}
 export function drawPuddles(c,g){const s=wetWeatherState(g);c.save();for(const p of s.puddles){const fade=Math.min(1,p.life/15);c.globalAlpha=fade*.55;c.fillStyle='#558f95';c.beginPath();c.ellipse(p.x,p.y,p.radius*fade,p.radius*.43*fade,0,0,Math.PI*2);c.fill();c.fillStyle='#badcda';c.fillRect(p.x-p.radius*.4,p.y-1,p.radius*.5*fade,1);}c.restore();}
-export function drawWetDrips(c,g,room=null){c.save();c.fillStyle='#b1e0dc';for(const d of wetWeatherState(g).drops){if((d.room||null)!==room)continue;c.globalAlpha=Math.min(.8,d.life*3);c.fillStyle=d.color||'#b1e0dc';c.fillRect(Math.round(d.x),Math.round(d.y),1,2);}c.restore();}
+export function drawWetDrips(c,g,room=null,owners){c.save();let lights;for(const d of wetWeatherState(g).drops){if((d.room||null)!==room)continue;c.globalAlpha=Math.min(.8,d.life*3);if(d.waterJet&&d.color)lights??=waterDreamSources(g,owners);c.fillStyle=d.waterJet&&lights?.some(s=>waterSourceContains(s,d.x,d.y))?'#b1e0dc':d.color||'#b1e0dc';c.fillRect(Math.round(d.x),Math.round(d.y),1,2);}c.restore();}

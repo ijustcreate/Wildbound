@@ -94,6 +94,7 @@ export const CUES={
  graveyard_ambient:{files:['assets/sfx/ambience/horror-wind-whisper-38.wav'],bus:'ambience',gain:.055,maxDuration:6},
  shadow_ambient:{files:['assets/sfx/ambience/night-ambience-01.wav'],bus:'ambience',gain:.07},
  jump:rpg('cloth1,cloth2',.13),land:impact('impactSoft_medium',.21),splash:{...recordedSteps('water',.26),rate:.84,group:'movement',priority:40,cooldown:200,distance:420,maxDuration:.55},
+ waterJetImpact:{synthesis:'water-jet-impact',gain:.34,group:'water-impact',priority:48,polyphony:3,cooldown:350,distance:450,maxDuration:.4},
  dig:{synthesis:'dig',gain:.38,group:'movement',priority:48,polyphony:3,cooldown:130,distance:300,maxDuration:.4},
  poolBoardBoing:{synthesis:'pool-springboard',gain:.25,group:'movement',priority:44,polyphony:3,cooldown:195,distance:390,maxDuration:.42},
  poolDiveSplash:{...recordedSteps('water',.39),rate:.68,group:'movement',priority:47,cooldown:200,distance:500,maxDuration:.72},

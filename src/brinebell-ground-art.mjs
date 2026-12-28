@@ -3,7 +3,7 @@ import {shore} from './brinebell-survey.mjs';
 import {northernCoastMargin} from './wild-north-geography.mjs';
 import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
 import {raster,workshop,noise,stone,timber,leaf} from './brinebell-pixel-workshop.mjs';
-import {drawForestTree,forestTreeForm,treeStructure} from './forest-tree-art.mjs';
+import {drawForestTree,forestTreeForm,treeStructure,treeBase} from './forest-tree-art.mjs';
 
 const size=208,pixel=2,chunks=new Map();
 const coastline=shore.map(([u,v])=>surveyPoint(u,v));
@@ -140,17 +140,24 @@ for(let j=0;j<4;j++)for(let i=0;i<38;i++){
   if(i===28&&j===2)continue;
   if(northernCoastMargin(p.x,p.y)<30||woodland.some(close)||shoreGardens.some(close))continue;
  }
- woodland.push({...p,rootY:p.y,size:80+noise(i,j,21)*38,seed:1409+i*17+j,treeType:i%5?'oak':'maple',kind:'tree'});
+ woodland.push({...p,rootY:p.y,size:80+noise(i,j,21)*38,seed:1409+i*17+j,treeType:i%5?'oak':'maple',kind:'tree',procedural:true});
+}
+// The usual Wild Lands footprint test catches a hero near the trunk; a
+// broad neighboring crown may still cover their legs or head beyond it.
+// Test those actual seeded native canopy ellipses as well.
+export function harborCrownOccludes(tree,player){
+ if(tree.fallen||tree.falling||!tree.size||player.room||player.hp<=0)return false;
+ const base=treeBase(tree),scale=tree.size/64;
+ if(player.y>=base.y||Math.abs(player.x-base.x)>tree.size*1.4||player.y<base.y-tree.size*2.1)return false;
+ const shape=treeStructure(tree),foot=(player.y-(player.jumpHeight||0)-(player.groundHeight||0)-base.y)/(scale*shape.height);
+ const head=foot-32/(scale*shape.height),half=8/(scale*shape.width);
+ return forestTreeForm(tree,shape).crowns.some(([cx,cy,rx,ry])=>{
+  const y=Math.max(head,Math.min(foot,cy)),x=((player.x-base.x)/scale-shape.lean*y)/shape.width;
+  const dx=Math.max(0,Math.abs(x-cx)-half);
+  return (dx/(rx+3))**2+((y-cy)/(ry+3))**2<1;
+ });
 }
 export function drawHarborTree(c,p,g,apple=false){
- drawForestTree(c,p,g.time||0,g);
- if(apple){
-  const b=workshop(c),shape=treeStructure(p),scale=p.size/64;
-  for(const [j,[cx,cy,rx,ry]] of forestTreeForm(p,shape).crowns.entries())for(let i=0;i<3;i++){
-   const u=cx+(noise(j,i,p.seed)-.5)*rx,v=cy+(noise(i,j,p.seed+1)-.35)*ry;
-   const x=Math.round(p.x+(u*shape.width+v*shape.lean)*scale),y=Math.round(p.rootY+v*shape.height*scale);
-   b.r(x,y-3,1,2,'#513a2c');b.oval(x,y,2,2,'#8b372b');b.r(x-1,y-1,2,2,'#c95639');b.r(x-1,y-1,1,1,'#e58c56');
-  }
- }
+ drawForestTree(c,p,g.time||0,g,undefined,apple);
 }
 export function harborWoodland(bounds){return woodland.filter(p=>p.x+100>bounds.left&&p.x-100<bounds.right&&p.y>bounds.top&&p.y-245<bounds.bottom);}

@@ -134,6 +134,20 @@ function lavenderBeeBuzz(ctx){
  const duration=1.7,b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate),a=b.getChannelData(0);let phase=0;
  for(let i=0;i<a.length;i++){const t=i/ctx.sampleRate,fade=Math.min(1,t/.16,(duration-t)/.18);phase+=2*Math.PI*(168+8*Math.sin(t*7)+3*Math.sin(t*19))/ctx.sampleRate;a[i]=fade*(.62*Math.sin(phase)+.22*Math.sin(phase*2)+.08*Math.sin(phase*3));}return b;
 }
+// Original water foley: shaped broadband spray, a dull water slap, and a
+// fast decay with a handful of tiny droplet impulses. No recorded/music asset.
+export function waterJetImpactSound(ctx){
+ const length=.36,buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*length),ctx.sampleRate),out=buffer.getChannelData(0);
+ let low=0,previous=0,seed=879311;
+ for(let i=0;i<out.length;i++){
+  const t=i/ctx.sampleRate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;const n=seed/2147483648-1;
+  low=.94*low+.06*n;const spray=n-low,edge=(n-previous)*.38;previous=n;
+  const attack=Math.min(1,t/.009),tail=(1-t/length)*Math.exp(-11*t);
+  const slap=.12*Math.sin(2*Math.PI*(180*t-155*t*t))*Math.exp(-55*t);
+  const drops=.11*Math.sin(2*Math.PI*(820*t-550*t*t))*Math.pow(Math.max(0,Math.sin(t*130)),8)*Math.exp(-15*t);
+  out[i]=Math.max(-1,Math.min(1,attack*(spray*.38+edge*.18+low*.64)*tail+slap+drops));
+ }return buffer;
+}
 export function digSound(ctx){
  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.4),ctx.sampleRate),out=buffer.getChannelData(0);
  let soil=0;
@@ -405,6 +419,7 @@ export class GameAudio {
     else if(cue.synthesis==='holiday-carol')buffer=synthesizeHolidayCarol(this.ctx);
     else if(cue.synthesis==='lobby-bell')buffer=synthesizeLobbyBell(this.ctx);
     else if(cue.synthesis==='lavender-bee-buzz')buffer=lavenderBeeBuzz(this.ctx);
+    else if(cue.synthesis==='water-jet-impact')buffer=waterJetImpactSound(this.ctx);
     else if(cue.synthesis==='dig')buffer=digSound(this.ctx);else if(cue.synthesis==='torch-crackle')buffer=synthesizeTorchCrackle(this.ctx);
     else if(cue.synthesis.startsWith('chess-'))buffer=synthesizeChess(this.ctx,cue.synthesis);
     else if(cue.synthesis==='pool-springboard')buffer=synthesizePoolBoard(this.ctx);

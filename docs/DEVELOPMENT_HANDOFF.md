@@ -1,3 +1,7 @@
+# December 27 evening Brinebell and Twilight refinements
+
+Canopy/fruit, lamps, squirrel sleep, Dreamember lens/water, Twilight glow, pyramid monarch and crystal. [Handoff](history/2026-12-27-evening-brinebell-twilight.md).
+
 # December 27 chess ambient depth and readability
 
 Board AO, desktop rank spacing, midday shadows, and overlap-only separation. [Handoff](history/2026-12-27-chess-ambient-readability.md).

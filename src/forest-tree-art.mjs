@@ -1,6 +1,7 @@
 import {beatFrame,beatTime,beats,plantGroup} from './pixel-beats.mjs';
 // Shared tree art has no world/catalog imports, so it can also paint editor sprites.
 import {forestSettings} from './forest-settings.mjs';
+import {paintOrchardApples} from './orchard-apple-art.mjs';
 import {applyTreeFall,treeFractureProfile,clipTreeFracture,paintTreeFracture} from './tree-fall.mjs';
 import {vegetationWindStrength,leafClusterMotion} from './vegetation-motion.mjs';
 import {MAPLE_BARK,mapleFoliageColors,paintMapleFoliageCluster} from './forest-maple-art.mjs';
@@ -215,12 +216,12 @@ function leafTextureFrame(layer,phase){
  for(const [x,y,w,h,to] of patches)pen.drawImage(source,x,y,w,h,to,y,w,h);
  pen.globalCompositeOperation='destination-in';pen.drawImage(source,0,0);layer.frames[phase]=canvas;return canvas;
 }
-export function drawTreeFoliage(c,p,time,g={},tier){
+export function drawTreeFoliage(c,p,time,g={},tier,orchard=false){
  if(p.kind==='leafless_tree')return;
  const type=treeType(p),season=treeSeason(p,g),habit=leafHabit(p);
  if(season==='winter'&&habit==='deciduous')return;
  if(typeof document==='undefined'&&typeof OffscreenCanvas==='undefined'){paintTreeFoliage(c,p,time,g,null,tier);return;}
- const shape=treeStructure(p),key=[type,p.treeVariant,season,habit,p.artSourceX??p.x,p.artSourceY??p.y,shape.seed,shape.branchSpread,p.realmPalette,p.hangingMoss].join(':');
+ const shape=treeStructure(p),key=[type,p.treeVariant,season,habit,p.artSourceX??p.x,p.artSourceY??p.y,shape.seed,shape.branchSpread,p.realmPalette,p.hangingMoss,orchard].join(':');
  let layers=foliageCache.get(key);
  if(!layers){
   const {crowns}=forestTreeForm(p,shape),style=treeFoliageStyle(p,type,season,habit,shape);
@@ -229,7 +230,10 @@ export function drawTreeFoliage(c,p,time,g={},tier){
    const margin=9+Math.ceil(rx*.18),x=Math.floor(cx-rx-margin),y=Math.floor(cy-ry-10);
    const canvas=treeRaster(Math.ceil(rx*2+margin*2+1),Math.ceil(ry*2+22+(style.hangingMoss?9:0)));
    const ctx=canvas.getContext('2d');ctx.translate(-x,-y);paintTreeCluster(ctx,crowns,i,style);
-   return {canvas,x,y};
+   // Fruit shares the foliage layer's exact local transform and branch sway.
+   const fruit=orchard?treeRaster(canvas.width,canvas.height):null;
+   if(fruit){const pen=fruit.getContext('2d');pen.translate(-x,-y);paintOrchardApples(pen,crowns,i,p.seed??shape.seed);}
+   return {canvas,x,y,fruit};
   });
   if(foliageCache.size>=128)foliageCache.delete(foliageCache.keys().next().value);
   foliageCache.set(key,layers);
@@ -248,10 +252,11 @@ export function drawTreeFoliage(c,p,time,g={},tier){
    layer.branch=branch;layer.strength=strength;
   }
   const phase=((leaf+i+Math.floor(shape.seed||0))%4+4)%4;
-  c.drawImage(leafTextureFrame(layer,phase),
-   layer.x+Math.round(layer.motion.x*forestSettings.canopySway),
-   layer.y+Math.round(layer.motion.y*forestSettings.canopySway));
+  layer.drawX=layer.x+Math.round(layer.motion.x*forestSettings.canopySway);
+  layer.drawY=layer.y+Math.round(layer.motion.y*forestSettings.canopySway);
+  c.drawImage(leafTextureFrame(layer,phase),layer.drawX,layer.drawY);
  });
+ if(orchard)layers.forEach((layer,i)=>{if(layer.fruit&&inTreeTier(i,tier))c.drawImage(layer.fruit,layer.drawX,layer.drawY);});
  c.restore();
 }
 function treeFoliageStyle(p,type,season,habit,shape){
@@ -345,7 +350,7 @@ function drawTallTreeTier(c,p,time,g,tier){
  pen.translate(x,y);paint(pen);c.drawImage(treeTierSurface,-x,-y);
 }
 
-export function drawForestTree(c,p,time,g={},tier){
+export function drawForestTree(c,p,time,g={},tier,orchard=false){
  // This also runs inside OffscreenCanvas prop rasters. Snap the wood to the
  // same native sampling as the leaves before compositing either layer.
  const b=treeBase(p),s=p.size/64;c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(b.x),Math.round(b.y));c.scale(s,s);
@@ -360,7 +365,7 @@ export function drawForestTree(c,p,time,g={},tier){
    if(!tier||tier==='upper')drawTallTreeTier(c,p,time,g,'upper');
    if(!tier||tier==='roots')drawTreeWood(c,p,'roots');
   }
- }else drawSplitTree(c,p,()=>drawTreeWood(c,p,'trunk'),()=>{drawTreeWood(c,p,'branches');drawTreeFoliage(c,p,time,g);});
+ }else drawSplitTree(c,p,()=>drawTreeWood(c,p,'trunk'),()=>{drawTreeWood(c,p,'branches');drawTreeFoliage(c,p,time,g,undefined,orchard);});
  c.restore();
 }
 
