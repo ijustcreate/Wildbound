@@ -44,20 +44,20 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
  function tPush(v){d.effects.push(v)}
  function fire(p,dx,dy){const w=EMBER_WEAPONS[p.weapon]||EMBER_WEAPONS.pulse,ang=Math.atan2(dy,dx);
   for(const delta of w.spread){if(d.shots.length>95)break;const a=ang+delta;d.shots.push({x:p.x+Math.cos(a)*13,y:p.y-(p.crouch?5:10)+Math.sin(a)*10,vx:Math.cos(a)*w.speed,vy:Math.sin(a)*w.speed,kind:p.weapon,damage:w.damage,t:1.5,...(d.layoutVersion===2&&p.weapon==='beam'?{pierce:1,hitIds:[]}:{} )});}
-  p.cool=w.rate;p.shotFlash=.075;sound('fire');
+  p.cool=w.rate;p.shotFlash=.075;sound('fire'+(EMBER_WEAPONS[p.weapon]?p.weapon[0].toUpperCase()+p.weapon.slice(1):'Pulse'));
  }
  function hostile(x,y,p,spread=0,speed=82,style='basic'){if(d.hostiles.length>=95)return;const a=Math.atan2(p.y-12-y,p.x-x)+spread;d.hostiles.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,t:4,style});}
  function drop(x,y,type){d.loot.push({x,y,vy:-35,type,t:12,bob:0});}
- function damage(force=false){const p=d.player;if(p.inv>0&&!force)return;if(p.shield&&!force){p.shield=0;p.inv=1.1;spark(p.x,p.y-10,'#8ae2ec',12);sound('hit');return;}
-  spark(p.x,p.y-10,'#f09182',10);p.hp-=force?3:1;p.inv=1.7;sound('hit');if(p.hp>0)return;
-  d.lives--;if(d.lives<=0){d.mode='lost';d.boss=null;sound('stop');notify(true);return;}
+ function damage(force=false){const p=d.player;if(p.inv>0&&!force)return;if(p.shield&&!force){p.shield=0;p.inv=1.1;spark(p.x,p.y-10,'#8ae2ec',12);sound('shield');return;}
+  spark(p.x,p.y-10,'#f09182',10);p.hp-=force?3:1;p.inv=1.7;sound('hurt');if(p.hp>0)return;
+  d.lives--;if(d.lives<=0){d.mode='lost';d.boss=null;sound('lost');notify(true);return;}
   const fresh=player(d.checkpointX,d.checkpointY);fresh.inv=3;d.player=fresh;d.hostiles=[];d.shots=[];d.warnings=[];if(level.mode==='climb')d.camY=climbCameraY(level,fresh.y);else d.camX=Math.max(0,fresh.x-90);sound('entry');
  }
  // Directional one-way platform crossing uses the same feet anchor and
  // downward overlap rule as Epoch Strike, adapted to hand-authored ledges.
  function feet(p,dt){const prev=p.y;p.vy=Math.min(335,p.vy+500*dt);p.y+=p.vy*dt;p.grounded=false;
   if(p.vy>=0&&p.drop<=0){let landing=null;for(const a of level.platforms){if(p.x+5>a.x&&p.x-5<a.x+a.w&&prev<=a.y+.02&&p.y>=a.y&&(!landing||a.y<landing.y))landing=a;}
-   if(landing){p.y=landing.y;p.vy=0;p.grounded=true;}
+   if(landing){if(p.vy>96)sound('land');p.y=landing.y;p.vy=0;p.grounded=true;}
   }p.drop=Math.max(0,p.drop-dt);
  }
  function bossStart(corridor=false){if(d.boss)return;const x=corridor?192:level.mode==='climb'?265:level.len-60,y=corridor?75:level.mode==='climb'?132:level.floor;
@@ -83,7 +83,7 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
  }
  const ops=(p)=>({fire:hostile,spark,sound,damage:()=>damage(),hazard:h=>{if((d.warnings||=[]).length<8)d.warnings.push({...h,age:0});},summon:b=>{if(d.enemies.filter(e=>e.summoned).length<2)d.enemies.push({...actor({id:'ghost',x:b.x-25,y:b.y-25},d.uid++,d.stage),summoned:true});}});
  function killBoss(){const b=d.boss;if(!b)return;spark(b.x,b.y-b.h/2,'#f7cb83',30);d.boss=null;d.enemies=[];d.hostiles=[];d.shots=[];d.warnings=[];d.cleared++;d.lives=Math.min(6,d.lives+1);award(1500+d.stage*400);d.phase='clear';d.transition=1.4;sound('clear');}
- function progress(dt){if(d.phase==='clear'){d.transition-=dt;if(d.transition<=0){if(d.stage>=8){d.mode='won';sound('stop');}else setup(d.stage+1,true);}return true}return false}
+ function progress(dt){if(d.phase==='clear'){d.transition-=dt;if(d.transition<=0){if(d.stage>=8){d.mode='won';sound('won');}else setup(d.stage+1,true);}return true}return false}
  function step(dt,input){
   if(d.mode!=='playing')return;d.time+=dt;d.stageTime+=dt;if(progress(dt))return;const p=d.player,ix=clamp(Number(input.x)||0,-1,1),iy=clamp(Number(input.y)||0,-1,1),left=Math.abs(ix)>.23,vertical=Math.abs(iy)>.23;
   p.inv=Math.max(0,p.inv-dt);p.cool=Math.max(0,p.cool-dt);p.shotFlash=Math.max(0,p.shotFlash-dt);
@@ -104,7 +104,7 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
   p.jumpEdge=jump;
   if(level.mode==='corridor'){
    p.vx+=(ix*104-p.vx)*Math.min(1,dt*15);p.x=clamp(p.x+p.vx*dt,32,352);
-   if(p.vy<0||p.y<190){p.vy+=610*dt;p.y+=p.vy*dt;if(p.y>=190){p.y=190;p.vy=0;p.grounded=true;}}
+   if(p.vy<0||p.y<190){p.vy+=610*dt;p.y+=p.vy*dt;if(p.y>=190){if(p.vy>96)sound('land');p.y=190;p.vy=0;p.grounded=true;}}
    else{p.y=190;p.grounded=true;}
    // Clearing seals opens the next chamber; forward commits the advance.
    if(!d.boss&&!d.enemies.length){d.phase='gate';if(iy<-.45){d.room++;d.phase='chamber';roomSetup();sound('entry');}}
@@ -150,17 +150,17 @@ export function createEmberVanguardGame({canvas=null,seed=4367,highScore=0,onSta
   }
   if(d.boss){if(d.layoutVersion===2)tickEmberBoss(d.boss,p,level,d.stage,dt,attackOps);else legacyBossTick(d.boss,dt);if(d.player!==p||d.mode!=='playing')return;}
   for(const e of d.pods){e.bob=Math.sin(d.time*3+e.uid)*4;if(!view(e))continue;}
-  const hitEnemy=(enemy,amount,b)=>{if(enemy.hp<=0)return;enemy.hp-=amount;enemy.flash=.12;spark(b.x,b.y,'#ffdba4',3);if(enemy.hp<=0){d.kills++;award(enemy.seal?180:100);if(!enemy.seal&&(d.kills%4===0||enemy.summoned))drop(enemy.x,enemy.y-14,EMBER_DROPS[(d.kills+d.stage)%EMBER_DROPS.length]);spark(enemy.x,enemy.y-12,'#b2e4b8',8);sound('enemyDown');}};
+  const hitEnemy=(enemy,amount,b)=>{if(enemy.hp<=0)return;enemy.hp-=amount;enemy.flash=.12;spark(b.x,b.y,'#ffdba4',3);if(enemy.hp>0)sound('hit');if(enemy.hp<=0){d.kills++;award(enemy.seal?180:100);if(!enemy.seal&&(d.kills%4===0||enemy.summoned))drop(enemy.x,enemy.y-14,EMBER_DROPS[(d.kills+d.stage)%EMBER_DROPS.length]);spark(enemy.x,enemy.y-12,'#b2e4b8',8);sound('enemyDown');}};
   for(const b of d.shots){b.t-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
    if(b.t<=0)continue;const pod=d.pods.find(e=>e.hp>0&&Math.abs(b.x-e.x)<8&&Math.abs(b.y-e.y-e.bob)<8);
-   if(pod){pod.hp=0;drop(pod.x,pod.y,pod.type);spark(pod.x,pod.y, '#9fe3b5');award(50);b.t=0;continue;}
+   if(pod){pod.hp=0;sound('break');drop(pod.x,pod.y,pod.type);spark(pod.x,pod.y, '#9fe3b5');award(50);b.t=0;continue;}
    const enemy=d.enemies.find(e=>e.hp>0&&view(e)&&!b.hitIds?.includes(e.uid)&&shootable(b.x,b.y,e,3));
    if(enemy){hitEnemy(enemy,b.damage,b);
     if(d.layoutVersion===2&&b.kind==='flare'){spark(b.x,b.y,'#f39768',10);for(const other of d.enemies)if(other!==enemy&&other.hp>0&&Math.hypot(other.x-b.x,other.y-10-b.y)<23)hitEnemy(other,1,b);}
     if(b.pierce>0){b.pierce--;b.hitIds.push(enemy.uid);}else b.t=0;
     continue;}
-   if(d.boss&&shootable(b.x,b.y,d.boss,4)){const shielded=level.mode==='corridor'&&d.enemies.some(e=>e.hp>0);b.t=0;if(shielded){spark(b.x,b.y,'#82b9db',3);continue;}
-    d.boss.hp-=b.damage;d.boss.flash=.1;spark(b.x,b.y,'#ffe0a0',3);if(d.boss.hp<=0)killBoss();}
+   if(d.boss&&shootable(b.x,b.y,d.boss,4)){const shielded=level.mode==='corridor'&&d.enemies.some(e=>e.hp>0);b.t=0;if(shielded){spark(b.x,b.y,'#82b9db',3);sound('shield');continue;}
+    d.boss.hp-=b.damage;d.boss.flash=.1;spark(b.x,b.y,'#ffe0a0',3);if(d.boss.hp<=0)killBoss();else sound('hit');}
   }
   d.shots=d.shots.filter(b=>b.t>0);d.enemies=d.enemies.filter(e=>e.hp>0);d.pods=d.pods.filter(e=>e.hp>0);
   for(const b of d.hostiles){b.t-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(shootable(b.x,b.y,{x:p.x,y:p.y,h:p.crouch?9:23,w:11},2)){b.t=0;damage();if(d.player!==p||d.mode!=='playing')return;}}

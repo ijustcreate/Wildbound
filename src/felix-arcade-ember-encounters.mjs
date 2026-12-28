@@ -25,7 +25,7 @@ function emit(e,p,role,stage,ops,seal=false){
  const spreads=seal&&e.id==='beholder'?[-.16,.16]:e.id==='skeleton_wizard'?[-.07,.07]:e.id==='golem'?[-.19,0,.19]:[0];
  const speed=(role.shot==='stone'?52:role.shot==='ward'?74:role.shot==='eye'?69:62)+stage*3;
  for(const spread of spreads)ops.fire(e.x+(e.dir||1)*(role.mount?11:0),e.y-12,e.aim||targetOf(p),spread,speed,role.shot||'seal');
- ops.spark(e.x,e.y-12,'#ecd4b0',3);ops.sound('enemy');
+ ops.spark(e.x,e.y-12,'#ecd4b0',3);ops.sound(role.mount?'ward':'enemy');
 }
 export function tickEmberEnemy(e,p,level,stage,dt,ops){
  const role=roles[e.id]||roles.skeleton,ePhase=e.intent||'patrol';
@@ -83,12 +83,12 @@ function bossMotion(b,level,dt){
 export function tickEmberBoss(b,p,level,stage,dt,ops){
  b.clock+=dt;b.flash=Math.max(0,b.flash-dt);b.shot=Math.max(0,b.shot-dt);b.intentTimer=Math.max(0,(b.intentTimer||0)-dt);
  const phase=b.hp<=b.maxHp*.5?2:1;
- if(b.combatPhase!==phase){b.combatPhase=phase;if(phase===2){ops.spark(b.x,b.y-22,'#fbcd92',12);ops.sound('boss');}}
+ if(b.combatPhase!==phase){b.combatPhase=phase;if(phase===2){ops.spark(b.x,b.y-22,'#fbcd92',12);ops.sound('phase');}}
  const phaseName=b.intent||'patrol';
  if(phaseName==='patrol'||phaseName==='recover')bossMotion(b,level,dt);
  if(phaseName==='patrol'&&b.shot<=0){
   const attacks=bossPatterns[b.pattern],index=b.attackIndex??0;
-  b.attackType=attacks[index%attacks.length];b.attackIndex=index+1;b.aim=targetOf(p);b.intent='windup';b.intentTimer=b.warmup=phase===2?.52:.7;
+  b.attackType=attacks[index%attacks.length];b.attackIndex=index+1;b.aim=targetOf(p);b.intent='windup';b.intentTimer=b.warmup=phase===2?.52:.7;ops.sound('warning');
   if(floorAttacks.has(b.attackType)){
    const lo=level.len-365,hi=level.len-24;ops.hazard({kind:b.attackType,x:clamp(p.x,lo,hi),y:level.floor,w:b.attackType==='seed'?17:19,warning:b.warmup,active:.48});
   }

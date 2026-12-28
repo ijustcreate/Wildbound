@@ -1,3 +1,4 @@
+import {createArcadeFoley,ARCADE_FOLEY_GAMES} from './felix-arcade-audio.mjs';
 import {createEmberEffects} from './felix-arcade-ember-audio.mjs';
 import {makeHuntUpgradeHitTarget,setHuntUpgradeSelection} from './felix-arcade-survivor-upgrade-ui.mjs';
 import {displayArcadeSlot,beginArcadeRecordRun,restoreArcadeRecordRun,arcadeRecordRun,recordArcadeCompletedRun,arcadeContinuationSlots,freshArcadeSaveSlot,rememberArcadeInitials,arcadeResumable,arcadeDisplayedSaveCode} from './felix-arcade-persistence.mjs';
@@ -124,7 +125,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
   deck.append(btn('cab-party-pause','Ⅱ',()=>pause(r)),btn('cab-party-leave','B',()=>leave(r.player.id)));
   panel.append(header,bezel,deck);stage.append(panel);r.panel=panel;
   if(config.canvasPointer||config.titleSelect)r.canvas.addEventListener('click',e=>{const b=r.canvas.getBoundingClientRect(),model=r.engine.getState();if(model.mode==='map'&&r.engine.mapAt){if(r.engine.mapAt((e.clientX-b.x)*384/b.width,(e.clientY-b.y)*216/b.height))checkpoint(r);}else if(model.mode==='title'&&model.heroChoosing&&r.engine.selectHeroAt){r.engine.selectHeroAt((e.clientX-b.x)*384/b.width,(e.clientY-b.y)*216/b.height);sync(r);}else if(config.canvasPointer)r.pointerTap={pointerX:(e.clientX-b.x)*384/b.width,pointerY:(e.clientY-b.y)*216/b.height,pointerTap:true};});
-  r.engine=config.factory({canvas:r.canvas,seed,highScore:readScore(r.player),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='sky-squadron'?{onSound:createSkyEffects()}:gameId==='ember-vanguard'?{onSound:createEmberEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:{}),onStateChange:()=>sync(r)});
+  r.engine=config.factory({canvas:r.canvas,seed,highScore:readScore(r.player),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='sky-squadron'?{onSound:createSkyEffects()}:gameId==='ember-vanguard'?{onSound:createEmberEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:ARCADE_FOLEY_GAMES.includes(gameId)?{onSound:createArcadeFoley(gameId)}:{}),onStateChange:()=>sync(r)});
   r.engine.setControlLayout?.(r.device);
   r.profileSlot='legacy';r.profileEditing=false;sync(r);r.engine.draw();
  }

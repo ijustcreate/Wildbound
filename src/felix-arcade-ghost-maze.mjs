@@ -5,6 +5,7 @@ import {drawArcadeTitleArt} from './felix-arcade-title-art.mjs';
 import {drawArcadeSprite,loadArcadeSpriteAtlas} from './felix-arcade-sprite-art.mjs';
 import {createGhostOpeningMaze} from './felix-arcade-ghost-opening-map.mjs';
 import {drawGhostGardenTerrain,ghostHedgeCaps,ghostHedgeRustle,drawGhostHedgeCap,drawGhostHedgeCapLight,GHOST_HEDGE_CAP_MARGIN} from './felix-arcade-ghost-garden-art.mjs';
+import {ghostLocalLightColor,prepareGhostGardenLights,drawGhostGardenTerrainLights,drawGhostGardenCapLights} from './felix-arcade-ghost-local-light.mjs';
 import {drawMazeGoldAxe,mazeAxePose,drawMazeSwingAxe} from './felix-arcade-ghost-axe-art.mjs';
 export const GHOST_MAZE_WIDTH=384,GHOST_MAZE_HEIGHT=216,MAZE_COLS=27,MAZE_ROWS=21;
 const W=MAZE_COLS,H=MAZE_ROWS,T=10,OX=57,OY=3,N=W*H,HOME=10*W+13,GATE=8*W+13,EXIT=7*W+13,START=15*W+13,TUNNEL_Y=9;
@@ -282,20 +283,17 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
   rect(x+4,y+1,2,1,'#8666ac');
  }
  function drawGhostLights(){
-  // Four small, local stepped halos and adjacent hedge leaf light; no
-  // gradients or moving wall geometry. Returning eyes emit no glow.
-  for(const g of ghosts){if(g.mode==='return'||g.mode==='pen')continue;const q=position(g),at=screenPos(g),col=g.mode==='frightened'?'#9abff1':GHOST_PROFILES[g.index].color;
-   c.save();c.globalAlpha=.065;rect(at.x-8,at.y-9,17,15,col);c.globalAlpha=.105;rect(at.x-5,at.y-7,11,10,col);
-   for(let y=Math.max(0,Math.floor(q.y)-1);y<=Math.min(H-1,Math.ceil(q.y)+1);y++)for(let x=Math.max(0,Math.floor(q.x)-1);x<=Math.min(W-1,Math.ceil(q.x)+1);x++){
-    if(maze.cells[idx(x,y)]!=='#')continue;const distance=Math.hypot(x-q.x,y-q.y);if(distance>1.55)continue;
-    const xx=OX+x*T,yy=OY+y*T,px=clamp(Math.round(at.x-xx),1,T-3),py=clamp(Math.round(at.y-yy),1,T-3);
-    c.globalAlpha=.23*(1-distance/1.65);rect(xx+Math.max(0,px-2),yy+Math.max(0,py-2),Math.min(T-px+1,5),Math.min(T-py+1,5),col);
-    c.globalAlpha=.13*(1-distance/1.7);rect(xx+px,yy+py,2,2,col);
-   }c.restore();
-  }
+  // Ghost light is a bounded material pass, not a translucent square over
+  // the board and not a filter on the spirit sprite. Frightened color and
+  // near-expiry flashing agree with the actor's existing visual state.
+  const lights=prepareGhostGardenLights(maze,{W,H,T,OX,OY},ghosts.map(g=>{
+   const at=screenPos(g),flashing=g.mode==='frightened'&&fright<2&&Math.floor(totalTime*7)%2===0;
+   return {x:at.x,y:at.y+1,color:ghostLocalLightColor(GHOST_PROFILES[g.index].color,g.mode,flashing),strength:.94+.06*Math.sin(totalTime*4+g.index*2)};
+  }));
+  drawGhostGardenTerrainLights(c,lights,{W,H,T,OX,OY});return lights;
  }
  function drawPortalFx(){const y=OY+TUNNEL_Y*T+T/2;for(const f of portalFx){const q=1-f.t/.46;c.save();c.globalAlpha=Math.min(1,f.t/.28);for(const side of ['left','right']){const edge=side==='left'?OX:OX+W*T-1,sign=side==='left'?1:-1,entry=side===f.side;const span=Math.round(2+q*6),offset=Math.round(1+q*7);rect(edge+sign*offset-1,y-span,2,span*2+1,entry?'#9f75d7':'#c49af0');for(let i=0;i<5;i++){const k=(i-2),x=edge+sign*Math.round(2+q*(6+i%2*3));rect(x,y+Math.round(k*(1+q*2)),1,1,i%2?'#ad77e4':'#e4c9f6');}}c.restore();}}
- function drawHedgeForeground(){
+ function drawHedgeForeground(ghostLights){
   if(!tallHedges)return;
   const caps=ghostHedgeCaps(maze,{W,H,T,OX,OY});
   if(hedgeRasterId!==maze.id){hedgeRasterId=maze.id;hedgeRaster=null;try{const stage=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(384,216):canvas?.ownerDocument?.createElement('canvas');if(stage){stage.width=384;stage.height=216;const pen=stage.getContext('2d');if(pen){for(const cap of caps)drawGhostHedgeCap(pen,cap);hedgeRaster=stage;}}}catch{}}
@@ -303,15 +301,19 @@ export function createGhostMazeGame({canvas=null,seed=0x46a913,highScore=0,onSta
   if(!hedgeRaster){for(const cap of caps)drawGhostHedgeCap(c,cap,ghostHedgeRustle(cap,here,totalTime,p.next>=0));}
   else if(active.length){c.save();c.beginPath();c.rect(OX,OY,W*T,H*T);for(const {cap} of active)c.rect(cap.xx,cap.yy-GHOST_HEDGE_CAP_MARGIN.top,T,GHOST_HEDGE_CAP_MARGIN.top+GHOST_HEDGE_CAP_MARGIN.bottom);c.clip('evenodd');c.drawImage(hedgeRaster,0,0);c.restore();for(const {cap,shift} of active)drawGhostHedgeCap(c,cap,shift);}
   else c.drawImage(hedgeRaster,0,0);
-  const lights=ghosts.filter(g=>!['return','pen'].includes(g.mode)).map(g=>({...screenPos(g),color:g.mode==='frightened'?'#9abff1':GHOST_PROFILES[g.index].color,strength:.15}));
-  if(!fright&&transition!=='death'){const at=screenPos(p);lights.push({...lanternAnchor(p.dir,at.x,at.y+1),color:'#f3ca78',strength:.13*(.88+.12*Math.sin(totalTime*3.6))});}
-  for(const cap of caps)for(const light of lights){const d=Math.hypot(cap.xx+T/2-light.x,cap.yy-light.y);if(d<13)drawGhostHedgeCapLight(c,cap,light.x,light.y,light.color,light.strength*(1-d/14));}
+  // Reapply the same light on the actual raised leaf lip after it covers
+  // actors. Preserve the ordinary lantern's independent little leaf accent.
+  drawGhostGardenCapLights(c,ghostLights,caps,active,{W,H,T,OX,OY});
+  if(!fright&&transition!=='death'){
+   const at=screenPos(p),light={...lanternAnchor(p.dir,at.x,at.y+1),color:'#f3ca78',strength:.13*(.88+.12*Math.sin(totalTime*3.6))};
+   for(const cap of caps){const d=Math.hypot(cap.xx+T/2-light.x,cap.yy-light.y);if(d<13)drawGhostHedgeCapLight(c,cap,light.x,light.y,light.color,light.strength*(1-d/14));}
+  }
  }
  function draw(){
   if(disposed||!c)return false;c.imageSmoothingEnabled=false;if(mode==='title'){drawArcadeTitleArt(c,'ghost-maze',titleTime,atlas);return true;}board();
   c.save();c.beginPath();c.rect(OX,OY,W*T,H*T);c.clip();
-  drawFootprints();drawPortalAmbient();drawGhostGate();drawGhostLights();drawPlayerLanternLight();for(const g of ghosts)ghostDraw(g);
-  drawPortalFx();playerDraw();drawHedgeForeground();
+  drawFootprints();drawPortalAmbient();drawGhostGate();const ghostLights=drawGhostLights();drawPlayerLanternLight();for(const g of ghosts)ghostDraw(g);
+  drawPortalFx();playerDraw();drawHedgeForeground(ghostLights);
   for(const f of popups){const q=coord(f.cell);text('+'+f.value,OX+q.x*T+4,OY+q.y*T-4-(1-f.t)*8,'#f6da91',8,'center');}
   c.restore();drawHUD();
   if(transition&&transition!=='death'&&mode==='playing'){box(124,101,136,22,'#182b32','#b49a78');text(state().notice,192,108,'#f3d9a0',9,'center');}

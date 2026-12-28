@@ -1,3 +1,4 @@
+import {createArcadeFoley,ARCADE_FOLEY_GAMES} from './felix-arcade-audio.mjs';
 import {applyCelShading} from './cel-shading.mjs';
 import {mapCabinetPlayInput,cabinetPlayVector,cabinetActionLabel,cabinetSecondaryLabel,reversedPinballPad} from './felix-arcade-cabinet-input.mjs';
 import {closeFelixAirHockey,isFelixAirHockeyOpen,felixAirHockeyOwnsPad,felixAirHockeyPartnerCanMove,felixAirHockeyWorldCanSleep,tickFelixAirHockey} from './felix-arcade-air-hockey.mjs';
@@ -666,7 +667,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   dialog.addEventListener('close',()=>{state.finish('native-close');dialog.remove();},{once:true});
   try{
     const gameSeed=seed??Math.floor(Math.random()*0x7fffffff);
-    state.engine=config.factory({canvas,seed:gameSeed,highScore:state.best,...(config.single?{game,hero}:{}),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect,onAmbience:updateFrogAmbience}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='sky-squadron'?{onSound:createSkyEffects()}:gameId==='ember-vanguard'?{onSound:createEmberEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:{}),onStateChange:()=>state.sync()});
+    state.engine=config.factory({canvas,seed:gameSeed,highScore:state.best,...(config.single?{game,hero}:{}),...(gameId==='midnight-hunt'?{onSound:playMidnightEffect}:gameId==='frog-crossing'?{onSound:playFrogEffect,onAmbience:updateFrogAmbience}:gameId==='wilds-duel'?{onSound:playDuelEffect}:gameId==='ghost-maze'?{onSound:createGhostEffects()}:gameId==='sky-squadron'?{onSound:createSkyEffects()}:gameId==='ember-vanguard'?{onSound:createEmberEffects()}:gameId==='star-runner'?{onSound:playStarEffect}:gameId==='burrow-blitz'?{onSound:playBurrowEffect}:ARCADE_FOLEY_GAMES.includes(gameId)?{onSound:createArcadeFoley(gameId)}:{}),onStateChange:()=>state.sync()});
     state.engine.setControlLayout?.(ownerDevice);
     // Opening a cabinet never imports a prior game until an explicit code
     // selection. Prize Claw's stock/claim ledger is owned by the expedition.

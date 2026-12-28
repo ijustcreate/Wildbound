@@ -59,8 +59,8 @@ const pal=[
 const P=(x1,x2,y)=>({x:x1,w:x2-x1,y});
 const E=(id,x,y,dir=1)=>({id,x,y,dir});
 const rawLevels=[
- {name:'MOSSY ENTRY',platforms:[P(17,154,199),P(176,367,199),P(46,150,163),P(231,337,163),P(126,258,125),P(37,136,87),P(248,347,87),P(136,246,54)],enemies:[E('slime',98,199,1),E('skeleton',283,199,-1),E('slime',270,163,-1)]},
- {name:'LANTERN STAIRS',platforms:[P(17,166,199),P(195,367,199),P(78,223,162),P(247,367,148),P(18,104,123),P(142,282,108),P(247,360,67),P(54,161,72)],enemies:[E('skeleton',291,199,-1),E('slime',133,162,1),E('spider',297,148,-1),E('bat',92,97,1)]},
+ {name:'MOSSY ENTRY',platforms:[P(17,154,199),P(176,367,199),P(46,150,163),P(231,337,163),P(126,258,125),P(37,136,87),P(248,347,87),P(136,246,54)],enemies:[E('skeleton',98,199,-1),E('skeleton',263,199,-1),E('skeleton',270,163,-1)]},
+ {name:'LANTERN STAIRS',platforms:[P(17,166,199),P(195,367,199),P(78,223,162),P(247,367,148),P(18,104,123),P(142,282,108),P(247,360,67),P(54,161,72)],enemies:[E('skeleton',291,199,-1),E('slime',133,162,1),E('skeleton',297,148,-1),E('slime',92,72,1)]},
  {name:'ROOT BRIDGES',platforms:[P(17,145,199),P(175,367,199),P(48,133,159),P(162,260,168),P(290,367,153),P(17,103,120),P(117,232,121),P(253,347,106),P(58,157,70),P(199,310,65)],enemies:[E('slime',94,199,1),E('spider',308,199,-1),E('skeleton',210,168,-1),E('bat',100,112,1),E('slime',287,106,1)]},
  {name:'EMBER DEN',platforms:[P(17,173,199),P(210,367,199),P(17,106,157),P(132,251,165),P(272,367,157),P(72,179,119),P(204,313,119),P(17,91,79),P(135,247,77),P(293,367,77)],enemies:[E('imp',298,105,-1),E('spider',158,165,1),E('skeleton',302,199,-1),E('slime',56,157,1),E('bat',113,81,1)]},
  {name:'FROST GALLERY',platforms:[P(17,143,199),P(171,367,199),P(54,149,164),P(209,310,162),P(17,92,126),P(118,245,124),P(269,367,119),P(55,154,84),P(181,285,81),P(301,367,53)],enemies:[E('golem',255,199,-1),E('skeleton',78,164,1),E('spider',267,162,-1),E('bat',324,88,-1),E('imp',129,93,1),E('slime',285,119,1)]},
@@ -74,7 +74,7 @@ const levels=rawLevels.map(l=>({...l,platforms:l.platforms.flatMap(p=>{
  return out;
 })}));
 export const BUBBLE_BURROW_LEVELS=Object.freeze(levels.map(l=>Object.freeze({name:l.name,platforms:l.platforms.map(p=>Object.freeze({...p})),enemies:l.enemies.map(e=>Object.freeze({...e}))})));
-const specs={slime:{speed:26,jump:-184,h:11,hw:6},skeleton:{speed:33,jump:-215,h:17,hw:7},spider:{speed:45,jump:-216,h:9,hw:8},bat:{speed:39,fly:true,h:11,hw:7},imp:{speed:43,fly:true,h:15,hw:7},golem:{speed:29,jump:-195,h:19,hw:8,armor:2},beholder:{speed:35,fly:true,h:20,hw:11,armor:4,boss:true}};
+const specs={slime:{speed:26,jump:-184,h:11,hw:6},skeleton:{speed:33,jump:-215,h:17,hw:7},spider:{speed:45,jump:-216,h:9,hw:8},bat:{speed:39,fly:true,h:11,hw:7},imp:{speed:43,fly:true,h:15,hw:7},golem:{speed:22,jump:-195,h:24,hw:10,armor:2},beholder:{speed:35,fly:true,h:20,hw:11,armor:4,boss:true}};
 const STAGE_CURRENT=[0,-4,7,-8,3,7];
 const STAGE_HINT=['STOMP CAPTIVE BUBBLES','BUBBLES DRIFT WEST','BUBBLES DRIFT EAST','HOT AIR RISES FAST','SLOW COLD BUBBLES','BREAK FOUR WARDS'];
 const fruitColors=['#ffc47f','#ef8fbc','#8bdcc2','#dba3ff','#fff0a7'];
@@ -142,7 +142,7 @@ function platformArt(c,terrain,t,p){
   else{rect(c,x+2,p.y+5,7,1,t.wall);rect(c,x+8,p.y+5,1,3,t.deep);}
  }
 }
-export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,onStateChange=null,assets=null,rules={}}={}){
+export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,onStateChange=null,onSound=null,assets=null,rules={}}={}){
  const initialSeed=finite(seed)>>>0;
  const limit=clamp(Math.floor(finite(rules.stageLimit)||levels.length),1,levels.length);
  let ctx=canvas?.getContext?.('2d')||null,atlas=assets?.atlas||null,terrain=assets?.terrain||null,disposed=false;
@@ -151,8 +151,9 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  if(canvas&&!atlas)pending.push(loadArcadeSpriteAtlas().then(a=>{if(!disposed)atlas=a}).catch(()=>{}));
  if(canvas&&!terrain)pending.push(loadArcadeTerrainAtlas().then(a=>{if(!disposed)terrain=a}).catch(()=>{}));
  const assetsReady=Promise.allSettled(pending);
+ const emit=id=>{try{onSound?.(id)}catch{}};
  let high=Math.max(0,Math.floor(finite(highScore))),random=rng(initialSeed),mode='title',stage=1,score=0,lives=4,clock=0,elapsed=0,stageTime=0,combo=0,bestCombo=0,comboTime=0,cleared=0,bounces=0,extraAt=5000,timeLeft=burrowTimeLimit(1),relicMask=0,foesCleared=false;
- let player=null,enemies=[],bubbles=[],fruits=[],fx=[],uid=0,roundClear=0,shotCooldown=0,prevJump=false,sig='',banner='',bannerTime=0;
+ let player=null,enemies=[],bubbles=[],fruits=[],fireballs=[],fx=[],uid=0,roundClear=0,shotCooldown=0,prevJump=false,sig='',banner='',bannerTime=0;
  let platformList=levels[0].platforms;
  const alive=()=>enemies.filter(e=>e.status!=='dead');
  function getState(){return {title:'BUBBLE BURROW',mode,score,highScore:high,lives,stage,level:stage,totalStages:limit,stageName:levels[stage-1]?.name||levels[0].name,
@@ -178,31 +179,31 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  }
  function spawnEnemy(desc){const def=specs[desc.id],ground=desc.y===199&&!def.fly?platformList.filter(p=>p.y===199).map(p=>clamp(desc.x,p.x+def.hw,p.x+p.w-def.hw)).sort((a,b)=>Math.abs(a-desc.x)-Math.abs(b-desc.x))[0]:desc.x;return {...desc,x:ground??desc.x,uid:++uid,status:'active',h:def.h,hw:def.hw,vy:0,vx:0,grounded:!def.fly,move:0,angry:false,armor:def.armor||1,flash:0,stun:0,jumpWait:1+random()*.9,phase:random()*TAU};}
  function startStage(n){
-  stage=n;timeLeft=burrowTimeLimit(n);relicMask=0;foesCleared=false;stageTime=roundClear=combo=comboTime=0;bubbles=[];fruits=[];fx=[];platformList=levels[n-1].platforms;
-  enemies=levels[n-1].enemies.map(spawnEnemy);initPlayer(1.9);banner=levels[n-1].name;bannerTime=1.35;prevJump=false;notify(true);
+  stage=n;timeLeft=burrowTimeLimit(n);relicMask=0;foesCleared=false;stageTime=roundClear=combo=comboTime=0;bubbles=[];fruits=[];fireballs=[];fx=[];platformList=levels[n-1].platforms;
+  enemies=levels[n-1].enemies.map(spawnEnemy);initPlayer(1.9);banner=levels[n-1].name;bannerTime=1.35;prevJump=false;emit('start');notify(true);
  }
  function start(newSeed=initialSeed){if(disposed)return false;random=rng(finite(newSeed)>>>0);mode='playing';elapsed=score=cleared=bestCombo=bounces=0;lives=4;uid=0;extraAt=5000,timeLeft=burrowTimeLimit(1),relicMask=0,foesCleared=false;sig='';startStage(1);return true;}
  function restart(){return start();}
- function setPaused(value=true){if(disposed)return false;if(value&&mode==='playing'){mode='paused';notify(true);return true;}if(!value&&mode==='paused'){mode='playing';notify(true);return true;}return false;}
+ function setPaused(value=true){if(disposed)return false;if(value&&mode==='playing'){mode='paused';emit('stop');notify(true);return true;}if(!value&&mode==='paused'){mode='playing';notify(true);return true;}return false;}
  function spark(x,y,color,count=8){
   for(let i=0;i<count&&fx.length<100;i++){const angle=TAU*i/count;fx.push({x,y,vx:Math.cos(angle)*(22+i*2),vy:Math.sin(angle)*(22+i*2),t:.3+(i%3)*.06,color});}
  }
  function show(s,t=.9){banner=s;bannerTime=t;}
  function takeHit(){
   if(player.inv>0||roundClear>0||mode!=='playing')return;
-  lives--;combo=comboTime=0;spark(player.x,player.y-9,'#ee9aab',14);
-  if(lives<=0){mode='lost';show('OUT OF LIVES',2);notify(true);return;}
+  lives--;emit('hit');combo=comboTime=0;spark(player.x,player.y-9,'#ee9aab',14);
+  if(lives<=0){mode='lost';emit('lose');show('OUT OF LIVES',2);notify(true);return;}
   initPlayer(2.2,true);show('TRY AGAIN',.8);notify(true);
  }
  function stageTimeout(){
   if(roundClear>0||mode!=='playing')return;
-  lives--;combo=comboTime=0;spark(player.x,player.y-9,'#efb68d',14);
-  if(lives<=0){mode='lost';show('TIME UP!',2);notify(true);return;}
+  lives--;emit('timeout');combo=comboTime=0;spark(player.x,player.y-9,'#efb68d',14);
+  if(lives<=0){mode='lost';emit('lose');show('TIME UP!',2);notify(true);return;}
   timeLeft=burrowTimeLimit(stage);initPlayer(2.2,true);show('TIME UP -1 LIFE',1.35);notify(true);
  }
  function collectRelics(){
   for(const r of burrowRelics(stage))if(!(relicMask&(1<<r.id))&&overlaps(player,r,2)){
-   relicMask|=1<<r.id;addScore(r.value);timeLeft=Math.min(burrowTimeLimit(stage),timeLeft+r.seconds);spark(r.x,r.y-6,r.colors[2],10);
+   emit('relic');relicMask|=1<<r.id;addScore(r.value);timeLeft=Math.min(burrowTimeLimit(stage),timeLeft+r.seconds);spark(r.x,r.y-6,r.colors[2],10);
    show('RELIC +'+r.value+' / +'+r.seconds+'S',.95);
    if(relicMask===7){addScore(500);timeLeft=Math.min(burrowTimeLimit(stage),timeLeft+6);show('ALL RELICS +500',1.5);}
    notify(true);
@@ -212,20 +213,20 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   if(bubbles.length>=MAX_BUBBLES||roundClear>0)return;
   const aim=bubbleBurrowAim(input,player.dir),dx=aim.x,dy=aim.y;
   const b={uid:++uid,x:player.x+dx*6,y:player.y-9+dy*6,vx:dx*SHOT_SPEED,vy:dy*SHOT_SPEED,r:5,life:SHOT_LENGTH,grace:GRACE,phase:'shot',side:player.dir,enemy:null,dead:false};
-  bubbles.push(b);player.attack=.15;shotCooldown=.20;
+  bubbles.push(b);emit('shot');player.attack=.15;shotCooldown=.20;
   // A point-blank puff can catch a foe before body damage is resolved.
   for(const e of enemies)if(e.status==='active'&&Math.abs(e.x-b.x)<e.hw+b.r+2&&b.y>e.y-e.h-b.r&&b.y<e.y+b.r){if(trap(b,e))break;}
  }
  function intoBubble(b,e=null){
   // Rogue Rogue small-bubble projectile becomes a large bubble on hit,
   // wall or lifetime expiry; new large bubble starts buoyant/invulnerable.
-  b.phase='float';b.r=e?.id==='beholder'?13:9;b.life=e?BUBBLE_TIMER:EMPTY_BUBBLE_TIMER;b.vx=0;b.vy=-24;b.grace=GRACE;b.enemy=e;b.side=random()<.5?-1:1;
-  if(e){e.status='trapped';e.x=b.x;e.y=b.y+e.h*.5;show('TRAPPED!',.45);}
+  b.phase='float';b.r=e?.id==='beholder'?13:e?.id==='golem'?12:9;b.life=e?BUBBLE_TIMER:EMPTY_BUBBLE_TIMER;b.vx=0;b.vy=-24;b.grace=GRACE;b.enemy=e;b.side=random()<.5?-1:1;
+  if(e){emit('trap');e.fireTell=false;e.status='trapped';e.x=b.x;e.y=b.y+e.h*.5;show('TRAPPED!',.45);}
  }
  function trap(b,e){
   if(e.status!=='active'||e.flash>0)return false;
   // Shield-bearing foes need successive real hits before entrapment.
-  if(e.armor>1){e.armor--;e.flash=.28;e.stun=.32;e.vy=-65;spark(e.x,e.y-e.h/2,'#f0cf8c',7);intoBubble(b);return true;}
+  if(e.armor>1){emit('armor');e.armor--;e.flash=.28;e.stun=.32;e.weak=true;spark(e.x,e.y-e.h/2,'#f0cf8c',14);show(e.id==='golem'?'ARMOR CRACKED!':'WARD BROKEN!',.85);intoBubble(b);return true;}
   intoBubble(b,e);return true;
  }
  function planEscapeLanding(e){
@@ -241,11 +242,11 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  }
  function release(b){
   if(b.enemy){
-   const e=b.enemy;e.status='active';e.angry=true;e.x=b.x;
+   const e=b.enemy;emit('escape');e.status='active';e.angry=true;e.x=b.x;
    // Release at the captive's visible location, not its original spawn.
    // Land on an actual ledge; if above a floor gap, steer toward its edge.
    e.y=Math.min(198.9,b.y+e.h*.45);e.vy=30;e.flash=.22;e.stun=.24;e.grounded=false;
-   e.escapeFall=true;e.escapeLanding=planEscapeLanding(e);show('BURST - ESCAPED!',1);
+   e.crawl=null;e.crawlAngle=0;e.escapeFall=true;e.escapeLanding=planEscapeLanding(e);show('BURST - ESCAPED!',1);
    spark(b.x,b.y,'#e7ae78',13);spark(b.x,b.y,'#b9d8e2',8);
   }else spark(b.x,b.y,'#a8d6f2',5);
   b.dead=true;
@@ -262,7 +263,7 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  }
  function pop(b,allowChain=true){
   if(b.dead||b.phase!=='float'||b.grace>0)return false;
-  b.dead=true;spark(b.x,b.y,b.enemy?'#9fe6ba':'#b8ecf7',b.enemy?12:5);
+  b.dead=true;emit('pop');spark(b.x,b.y,b.enemy?'#9fe6ba':'#b8ecf7',b.enemy?12:5);
   if(b.enemy&&b.enemy.status==='trapped'){
    const e=b.enemy;e.status='dead';combo=comboTime>0?combo+1:1;comboTime=1.6;player.inv=Math.max(player.inv,.20);bestCombo=Math.max(bestCombo,combo);
    const n=(e.id==='beholder'?1300:e.id==='golem'?350:150)*Math.min(5,combo);addScore(n);
@@ -277,13 +278,13 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
  function movePlayer(dt,input,jumpEdge,jumpHeld){
   const p=player,x=finite(input.x);p.inv=Math.max(0,p.inv-dt);p.attack=Math.max(0,p.attack-dt);p.jumpBuffer=Math.max(0,p.jumpBuffer-dt);p.coyote=Math.max(0,p.coyote-dt);
   p.vx=Math.abs(x)>.18?clamp(x,-1,1)*SPEED:0;if(Math.abs(p.vx)>1)p.dir=sign(p.vx,p.dir);
-  p.x+=p.vx*dt;p.walk+=Math.abs(p.vx)*dt*.12;
+  p.x+=p.vx*dt;const walkBefore=p.walk;p.walk+=Math.abs(p.vx)*dt*.12;if(p.grounded&&Math.floor(walkBefore/4)!==Math.floor(p.walk/4))emit('step');
   if(p.grounded)p.coyote=.105;
   if(jumpEdge)p.jumpBuffer=.12;
   if(jumpEdge&&jumping(input)&&finite(input.y)>.55&&p.grounded&&p.y<198){
-   p.dropY=p.y;p.y+=1;p.vy=64;p.grounded=false;p.coyote=p.jumpBuffer=0;show('DROP THROUGH',.55);spark(p.x,p.y,'#9bc9ba',5);
+   emit('drop');p.dropY=p.y;p.y+=1;p.vy=64;p.grounded=false;p.coyote=p.jumpBuffer=0;show('DROP THROUGH',.55);spark(p.x,p.y,'#9bc9ba',5);
   }
-  if(p.jumpBuffer>0&&p.coyote>0){p.vy=JUMP;p.grounded=false;p.coyote=p.jumpBuffer=0;}
+  if(p.jumpBuffer>0&&p.coyote>0){emit('jump');p.vy=JUMP;p.grounded=false;p.coyote=p.jumpBuffer=0;}
   // Every jump edge completes a full arc even when the cabinet deck emits a
   // brief touch pulse. Holding the button is only needed for a bubble bounce.
   const oldY=p.y;footMove(p,dt,platformList);
@@ -291,10 +292,78 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
    // Rogue Rogue large bubble contact: held jump on a bottom collision lets
    // the hero jump over it instead of popping it. All other contact pops.
    if(jumpHeld&&p.vy>=0&&oldY<=b.y-b.r+2&&p.y>=b.y-b.r&&Math.abs(p.x-b.x)<p.hw+b.r*.72){
-    p.y=b.y-b.r;p.vy=JUMP*.78;p.coyote=0;b.grace=.12;bounces++;
+    p.y=b.y-b.r;p.vy=JUMP*.78;p.coyote=0;b.grace=.12;bounces++;emit('bounce');
    }else if(nearBubble(p,b)&&!(jumpHeld&&p.vy<0))pop(b);
   }
   shotCooldown=Math.max(0,shotCooldown-dt);if(shooting(input)&&shotCooldown<=0)shot(input);
+ }
+ // Ground enemies patrol real ledge endpoints, not the player center.
+ function support(e){return platformList.find(q=>Math.abs(e.y-q.y)<.6&&e.x>=q.x-e.hw&&e.x<=q.x+q.w+e.hw);}
+ function patrol(e,dt,speed){
+  const ledge=e.grounded?support(e):null;
+  if(ledge){
+   const margin=Math.min(e.hw,ledge.w/2),lo=ledge.x+margin,hi=ledge.x+ledge.w-margin;
+   const next=e.x+e.dir*speed*dt;
+   if(next<lo||next>hi){
+    if(e.id==='slime'&&e.jumpWait<=0&&!(next<lo&&ledge.x<=LEFT||next>hi&&ledge.x+ledge.w>=RIGHT)){
+     e.vy=-80;e.grounded=false;e.dropY=ledge.y;e.x+=e.dir*speed*dt;e.jumpWait=2+random()*2;
+    }else{e.x=clamp(next,lo,hi);e.dir=-e.dir;}
+   }else e.x=next;
+  }else e.x+=e.dir*speed*dt;
+  footMove(e,dt,platformList);
+ }
+ // Crawl the full rectangular platform perimeter. The feet remain attached
+ // as the local sprite rotates from upright to sideways and upside-down.
+ function crawlSpider(e,dt,speed){
+  if(e.spiderDrop){
+   const was=e.y;e.vy=Math.min(245,e.vy+GRAVITY*dt);e.y+=e.vy*dt;
+   const y=bottomSurface(e.x,e.hw,was,e.y,platformList,e.dropY??null);
+   if(y!==null){e.y=y;e.vy=0;e.grounded=true;e.spiderDrop=null;e.dropY=null;e.crawl=null;}
+   else if(e.y>BOTTOM+13){addWrap(e);e.spiderDrop=null;e.crawl=null;e.dropY=null;e.grounded=false;}
+   return;
+  }
+  if(!e.crawl||!platformList[e.crawl.index]){
+   const q=support(e);
+   if(!q){footMove(e,dt,platformList);return;}
+   e.crawl={index:platformList.indexOf(q),s:clamp(e.x-q.x,0,q.w)};
+  }
+  const q=platformList[e.crawl.index],d=10,total=2*(q.w+d),r=Math.max(4,e.h*.5);
+  let t=e.crawl.s=((e.crawl.s+speed*dt*e.dir)%total+total)%total;
+  let fx,fy,angle;
+  if(t<=q.w){fx=q.x+t;fy=q.y;angle=0;}
+  else if(t<=q.w+d){fx=q.x+q.w;fy=q.y+t-q.w;angle=Math.PI/2;}
+  else if(t<=2*q.w+d){fx=q.x+q.w-(t-q.w-d);fy=q.y+d;angle=Math.PI;}
+  else{fx=q.x;fy=q.y+d-(t-2*q.w-d);angle=-Math.PI/2;}
+  // Ease the foot-normal through corners over a few native pixels.
+  let eased=angle;
+  for(const [corner,before] of [[0,-Math.PI/2],[q.w,0],[q.w+d,Math.PI/2],[2*q.w+d,Math.PI]]) {
+   const delta=((t-corner+total*.5)%total+total)%total-total*.5;
+   if(Math.abs(delta)<3){eased=before+(delta+3)/6*Math.PI/2;break;}
+  }
+  e.x=fx+Math.sin(eased)*r;e.y=fy-Math.cos(eased)*r+r;
+  e.crawlAngle=eased;e.grounded=angle===0;e.vy=0;
+  if(angle===Math.PI&&Math.abs(player.x-e.x)<15&&player.y-player.h>e.y+2&&player.y-e.y<90){
+   e.spiderDrop={x:fx,y:fy};e.crawl=null;e.crawlAngle=0;e.dropY=q.y;e.grounded=false;e.vy=36;
+  }
+ }
+ function shootImp(e){
+  if(fireballs.length>=12)return;
+  const x=e.x+e.dir*7,y=e.y-e.h*.55,dx=player.x-x,dy=player.y-player.h*.5-y,d=Math.hypot(dx,dy)||1;
+  fireballs.push({x,y,vx:dx/d*88,vy:dy/d*88,life:2.8});emit('fireball');
+  spark(x,y,'#ffc47e',5);
+ }
+ function moveFireballs(dt){
+  for(const f of fireballs){
+   f.life-=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;
+   if(f.x<LEFT||f.x>RIGHT||f.y<TOP||f.y>BOTTOM||platformList.some(q=>f.x>=q.x&&f.x<=q.x+q.w&&f.y>=q.y&&f.y<=q.y+10)){f.life=0;}
+   else{
+    // A well-aimed bubble can extinguish a fireball.
+    const b=bubbles.find(b=>!b.dead&&!b.enemy&&Math.hypot(b.x-f.x,b.y-f.y)<b.r+3);
+    if(b){b.dead=true;f.life=0;spark(f.x,f.y,'#a6e4ef',5);}
+    else if(f.life>0&&Math.abs(player.x-f.x)<player.hw+3&&f.y>player.y-player.h-3&&f.y<player.y+3){f.life=0;takeHit();}
+   }
+  }
+  fireballs=fireballs.filter(f=>f.life>0);
  }
  function moveEnemy(e,dt){
   if(e.status!=='active')return;const def=specs[e.id],p=player;e.tell=e.charge=false;
@@ -302,26 +371,26 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   if(stageTime>42)e.angry=true;
   if(e.escapeFall){fallEscaped(e,dt);return;}
   if(e.stun<=0){
-   let delta=p.x-e.x;
-   if(Math.abs(delta)>((RIGHT-LEFT)/2))delta-=sign(delta)*(RIGHT-LEFT+13);
-   if(Math.abs(delta)>5)e.dir=sign(delta,e.dir);
-   // The Pearlkeeper alternates a visible charging tell with a short
-   // pursuit lunge. Its armor and bubble capture remain the win conditions.
    const cycle=def.boss?(stageTime+1.35)%5:0;
    const telegraph=def.boss&&cycle>3.6&&cycle<4.2,charge=def.boss&&cycle>=4.2;
    e.tell=!!telegraph;e.charge=!!charge;
    const speed=def.speed*ENEMY_SPEED*(e.angry?1.56:1)*(telegraph?.35:charge?1.25:1);
-   e.x+=e.dir*speed*dt;
    if(def.fly){
+    let delta=p.x-e.x;
+    if(Math.abs(delta)>((RIGHT-LEFT)/2))delta-=sign(delta)*(RIGHT-LEFT+13);
+    if(Math.abs(delta)>5)e.dir=sign(delta,e.dir);
+    e.x+=e.dir*speed*dt;
     const targetY=clamp(p.y-e.h*.15,TOP+20,BOTTOM-17);e.phase+=dt*3.2;
     e.y+=clamp((targetY-e.y)*1.45,-speed*.76,speed*.76)*dt+Math.sin(e.phase)*11*ENEMY_SPEED*dt;
     e.grounded=false;addWrap(e);
-   }else{
-    if(e.grounded&&e.jumpWait<=0&&(p.y<e.y-11||Math.abs(delta)<30)){e.vy=def.jump;e.grounded=false;e.jumpWait=.9+random()*1.1;}
-    else if(e.jumpWait<=0)e.jumpWait=.5+random()*.8;
-    footMove(e,dt,platformList);
-   }
-  }else if(!def.fly)footMove(e,dt,platformList);
+    if(e.id==='imp'){
+     e.fireWait=(e.fireWait??(1.2+(e.uid%3)*.35))-dt;
+     if(e.fireWait<=0){shootImp(e);e.fireWait=2.4+random()*1.1;}
+     e.fireTell=e.fireWait<.45;
+    }
+   }else if(e.id==='spider')crawlSpider(e,dt,speed);
+   else patrol(e,dt,speed);
+  }else if(!def.fly&&e.id!=='spider')footMove(e,dt,platformList);
   e.move+=dt*5*(e.angry?1.4:1);
  }
  function moveBubble(b,dt){
@@ -351,21 +420,22 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   movePlayer(dt,input,jumpEdge,jumpHeld);
   if(!roundClear)for(const e of enemies)moveEnemy(e,dt);
   for(const b of bubbles)moveBubble(b,dt);
+  if(!roundClear)moveFireballs(dt);else fireballs=[];
   if(!roundClear)for(const e of enemies)if(e.status==='active'&&!e.escapeFall&&e.stun<=0&&overlaps(player,e,-2))takeHit();
   if(mode!=='playing')return;
   // Re-check after motion; projectile capture grace prevents immediate pops.
   for(const b of bubbles)if(!b.dead&&b.phase==='float'&&!jumpHeld&&b.grace<=0&&nearBubble(player,b))pop(b);
   bubbles=bubbles.filter(b=>!b.dead);
-  for(const f of fruits){f.t-=dt;footMove(f,dt,platformList);if(overlaps(player,f,2)){addScore(f.value);spark(f.x,f.y-3,'#ffe1a4',7);f.t=0;}}
+  for(const f of fruits){f.t-=dt;footMove(f,dt,platformList);if(overlaps(player,f,2)){emit('fruit');addScore(f.value);spark(f.x,f.y-3,'#ffe1a4',7);f.t=0;}}
   fruits=fruits.filter(f=>f.t>0);collectRelics();
   if(!foesCleared&&alive().length===0){foesCleared=true;
    if(relicMask!==7){timeLeft=Math.max(timeLeft,30);show('FIND ALL RELICS!',1.6);notify(true);}
   }
-  if(!roundClear&&foesCleared&&relicMask===7){roundClear=2.0;cleared++;addScore(400*stage);show('BURROW CLEARED!',2);notify(true);}
+  if(!roundClear&&foesCleared&&relicMask===7){roundClear=2.0;emit('stage-clear');cleared++;addScore(400*stage);show('BURROW CLEARED!',2);notify(true);}
   else if(roundClear>0){
    roundClear-=dt;if(roundClear<=0){
     roundClear=0;
-    if(stage===limit){mode='won';addScore(lives*700);show('PEARL RECOVERED!',2.5);notify(true);}
+    if(stage===limit){mode='won';emit('win');addScore(lives*700);show('PEARL RECOVERED!',2.5);notify(true);}
     else startStage(stage+1);
    }
   }
@@ -427,9 +497,14 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
    if(e.angry){rect(ctx,e.x-8,e.y-e.h-4,3,1,'#ec8b96');rect(ctx,e.x+5,e.y-e.h-4,3,1,'#ec8b96');}
    if(e.tell){const x=e.x,y=e.y-e.h*.6;rect(ctx,x-12,y-5,2,11,'#eac18c');rect(ctx,x+10,y-5,2,11,'#eac18c');rect(ctx,x-8,y-13,16,1,'#eac18c');}
    if(e.charge){const q=e.dir>0?-1:1;for(let i=0;i<3;i++)rect(ctx,e.x+q*(13+i*5),e.y-7+i%2*3,3,1,'#b8a2d0');}
+   if(e.fireTell){rect(ctx,e.x+e.dir*8-2,e.y-10,4,3,'#ffb36a');}
+   if(e.spiderDrop){rect(ctx,e.spiderDrop.x,e.spiderDrop.y,1,Math.max(1,e.y-e.h-e.spiderDrop.y),'#90a4a8');}
    if(e.armor>1){for(let i=0;i<e.armor;i++)rect(ctx,e.x-(e.armor*3)/2+i*3,e.y-e.h-2,2,1,'#f5d78f');}
-   const drawn=drawArcadeSprite(ctx,atlas,{id:e.id,x:e.x,y:e.y,direction:e.dir>0?6:2,action:e.stun>0?'idle':'walk',frame:Math.floor(e.move),scale:e.id==='beholder'?1.18:1,flash:e.flash>0});if(!drawn)fallback(ctx,e);
+   ctx.save();if(e.crawlAngle){ctx.translate(Math.round(e.x),Math.round(e.y-e.h*.5));ctx.rotate(e.crawlAngle);ctx.translate(-Math.round(e.x),-Math.round(e.y-e.h*.5));}
+   const drawn=drawArcadeSprite(ctx,atlas,{id:e.id,x:e.x,y:e.y,direction:e.dir>0?6:2,action:e.stun>0?'idle':'walk',frame:Math.floor(e.move),scale:e.id==='beholder'?1.18:e.id==='golem'?1.25:1,flash:e.flash>0});if(!drawn)fallback(ctx,e);ctx.restore();
+   if(e.weak&&e.id==='golem'){rect(ctx,e.x-3,e.y-e.h-2,7,1,'#7b635f');rect(ctx,e.x-1,e.y-e.h-2,3,1,'#f5d78f');rect(ctx,e.x+e.dir*4,e.y-16,1,4,'#70555d');rect(ctx,e.x+e.dir*3,e.y-14,3,1,'#b77e5e');}
   }
+  for(const f of fireballs){rect(ctx,f.x-2-Math.sign(f.vx)*3,f.y-1,5,2,'#b74853');rect(ctx,f.x-2,f.y-2,5,5,'#ef794f');rect(ctx,f.x-1,f.y-1,3,3,'#ffe3a0');}
   for(const b of bubbles)bubbleSprite(ctx,b,clock,atlas);
   if(player){
    const p=player;const action=p.attack>0?'attack':Math.abs(p.vx)>2?'walk':'idle',frame=p.attack>0?1:Math.floor(p.walk);
@@ -499,12 +574,13 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   return true;
  }
  function exportSave(){
-  return JSON.parse(JSON.stringify({version:1,game:'bubble-burrow',mode,stage,score,lives,high,clock,elapsed,stageTime,timeLeft,relicMask,foesCleared,relicObjectiveVersion:2,combo,bestCombo,comboTime,cleared,bounces,extraAt,uid,roundClear,shotCooldown,banner,bannerTime,rng:random.state(),player,enemies,bubbles:bubbles.map(({enemy,...b})=>({...b,enemyUid:enemy?.uid??null})),fruits}));
+  return JSON.parse(JSON.stringify({version:1,game:'bubble-burrow',mode,stage,score,lives,high,clock,elapsed,stageTime,timeLeft,relicMask,foesCleared,relicObjectiveVersion:2,combo,bestCombo,comboTime,cleared,bounces,extraAt,uid,roundClear,shotCooldown,banner,bannerTime,rng:random.state(),player,enemies,bubbles:bubbles.map(({enemy,...b})=>({...b,enemyUid:enemy?.uid??null})),fruits,fireballs}));
  }
  function validateSave(v){
   const nums=['stage','score','lives','high','clock','elapsed','stageTime','combo','bestCombo','comboTime','cleared','bounces','extraAt','uid','roundClear','shotCooldown','bannerTime','rng'];
   const vec=(o,keys)=>o&&keys.every(k=>Number.isFinite(o[k]));
   if(disposed||!v||v.version!==1||v.game!=='bubble-burrow'||!['playing','paused','won','lost'].includes(v.mode)||nums.some(k=>!Number.isFinite(v[k]))||!Number.isInteger(v.stage)||v.stage<1||v.stage>limit||v.lives<0||v.lives>5||v.extraAt<5000||!vec(v.player,['x','y','hw','h','vx','vy','dir','inv','coyote','jumpBuffer','attack','walk'])||!Array.isArray(v.enemies)||v.enemies.length>8||!v.enemies.every(e=>vec(e,['x','y','uid','hw','h','vx','vy','dir','armor','flash','stun','jumpWait','phase','move'])&&Object.hasOwn(specs,e.id)&&['active','trapped','dead'].includes(e.status))||new Set(v.enemies.map(e=>e.uid)).size!==v.enemies.length||!Array.isArray(v.bubbles)||v.bubbles.length>MAX_BUBBLES||!v.bubbles.every(b=>vec(b,['uid','x','y','vx','vy','r','life','grace','side'])&&['shot','float'].includes(b.phase)&&(b.enemyUid===null||v.enemies.some(e=>e.uid===b.enemyUid)))||!Array.isArray(v.fruits)||v.fruits.length>20||!v.fruits.every(f=>vec(f,['x','y','vy','hw','h','t','value'])))return false;
+  if(v.fireballs!==undefined&&(!Array.isArray(v.fireballs)||v.fireballs.length>12||!v.fireballs.every(f=>vec(f,['x','y','vx','vy','life']))))return false;
   if(v.timeLeft!==undefined&&(!Number.isFinite(v.timeLeft)||v.timeLeft<0||v.timeLeft>burrowTimeLimit(v.stage)))return false;
   if(v.relicObjectiveVersion!==undefined&&![2].includes(v.relicObjectiveVersion))return false;
   if(v.foesCleared!==undefined&&typeof v.foesCleared!=='boolean')return false;
@@ -517,11 +593,11 @@ export function createBubbleBurrowGame({canvas=null,seed=0x373cd31,highScore=0,o
   timeLeft=v.timeLeft??Math.max(15,burrowTimeLimit(stage)-Math.max(0,stageTime));foesCleared=enemies.every(e=>e.status==='dead')&&(v.relicObjectiveVersion!==2||v.foesCleared!==false);relicMask=v.relicMask??0;
   // Old enemy-only clears or in-flight clear interludes are already earned.
   if(v.relicObjectiveVersion!==2&&(foesCleared||roundClear>0||mode==='won'))relicMask=7;
-  high=Math.max(high,score,v.high);random=rng(v.rng);platformList=levels[stage-1].platforms;banner=typeof v.banner==='string'?v.banner.slice(0,40):'';
-  bubbles=copy.bubbles.map(({enemyUid,...b})=>({...b,life:b.phase==='float'?Math.min(b.life,enemyUid===null?EMPTY_BUBBLE_TIMER:BUBBLE_TIMER):b.life,enemy:enemyUid===null?null:enemies.find(e=>e.uid===enemyUid)}));for(const e of enemies)if(e.escapeFall&&(!e.escapeLanding||!Number.isFinite(e.escapeLanding.x)||!Number.isFinite(e.escapeLanding.y)))e.escapeLanding=planEscapeLanding(e);fx=[];prevJump=false;notify(true);return true;
+  fireballs=copy.fireballs||[];high=Math.max(high,score,v.high);random=rng(v.rng);platformList=levels[stage-1].platforms;banner=typeof v.banner==='string'?v.banner.slice(0,40):'';
+  bubbles=copy.bubbles.map(({enemyUid,...b})=>({...b,life:b.phase==='float'?Math.min(b.life,enemyUid===null?EMPTY_BUBBLE_TIMER:BUBBLE_TIMER):b.life,enemy:enemyUid===null?null:enemies.find(e=>e.uid===enemyUid)}));for(const e of enemies){if(e.id==='golem'){e.h=specs.golem.h;e.hw=specs.golem.hw;e.weak=e.armor===1;}if(e.crawl&&(!Number.isInteger(e.crawl.index)||!platformList[e.crawl.index]||!Number.isFinite(e.crawl.s)))delete e.crawl;}for(const e of enemies)if(e.escapeFall&&(!e.escapeLanding||!Number.isFinite(e.escapeLanding.x)||!Number.isFinite(e.escapeLanding.y)))e.escapeLanding=planEscapeLanding(e);fx=[];prevJump=false;notify(true);return true;
  }
- function inspect(){return {state:getState(),player:player?{...player}:null,platforms:platformList.map(p=>({...p})),enemies:enemies.map(e=>({...e})),bubbles:bubbles.map(b=>({...b,enemy:b.enemy?{...b.enemy}:null})),fruits:fruits.map(f=>({...f})),relics:burrowRelics(stage).filter(r=>!(relicMask&(1<<r.id))),disposed,assets:{sprites:!!atlas,terrain:!!terrain}};}
- function dispose(){if(disposed)return false;disposed=true;ctx=atlas=terrain=null;player=null;enemies=bubbles=fruits=fx=[];return true;}
+ function inspect(){return {state:getState(),player:player?{...player}:null,platforms:platformList.map(p=>({...p})),enemies:enemies.map(e=>({...e})),bubbles:bubbles.map(b=>({...b,enemy:b.enemy?{...b.enemy}:null})),fruits:fruits.map(f=>({...f})),fireballs:fireballs.map(f=>({...f})),relics:burrowRelics(stage).filter(r=>!(relicMask&(1<<r.id))),disposed,assets:{sprites:!!atlas,terrain:!!terrain}};}
+ function dispose(){if(disposed)return false;emit('stop');disposed=true;ctx=atlas=terrain=null;player=null;enemies=bubbles=fruits=fireballs=fx=[];return true;}
  notify(true);return Object.freeze({getState,start,restart,setPaused,update,draw,dispose,inspect,assetsReady,exportSave,importSave,validateSave});
 }
 

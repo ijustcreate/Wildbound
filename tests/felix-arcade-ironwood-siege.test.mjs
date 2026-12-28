@@ -42,8 +42,8 @@ function play(g,maxFrames=60*1500,stopAtMap=false){
  return {frame,bossSeen,bossNames,rageSeen,finalPhaseSeen,damaged,stageSeen,gates,hitstopSeen};
 }
 test('complete 25-stage campaign follows the actual route through all waves, boss rage and win',()=>{
- let callback=null;const g=createIronwoodSiegeGame({seed:42,highScore:100,onHighScore:s=>callback=s});g.start();
- const r=play(g);assert.equal(g.getState().mode,'won',JSON.stringify({r,state:g.getState()}));assert.equal(g.getState().kills,IRONWOOD_STAGES.flatMap(s=>s.waves.flat()).length);assert.equal(r.stageSeen.size,25);assert.equal(r.gates,24);assert.equal(g.getState().completedStages.length,25);assert.deepEqual([...r.bossNames],['MOONFANG ALPHA','ASH MAGUS','THORN ANCIENT','GATEKEEPER','IRONWOOD KING']);assert.ok(r.bossSeen&&r.rageSeen&&r.finalPhaseSeen&&r.hitstopSeen&&r.damaged);assert.ok(callback?.won&&g.getState().highScore===g.getState().score);assert.ok(g.getState().score>1000);
+ let callback=null;const cues=[];const g=createIronwoodSiegeGame({seed:42,highScore:100,onHighScore:s=>callback=s,onSound:id=>cues.push(id)});g.start();
+ const r=play(g);assert.equal(g.getState().mode,'won',JSON.stringify({r,state:g.getState()}));assert.equal(g.getState().kills,IRONWOOD_STAGES.flatMap(s=>s.waves.flat()).length);assert.equal(r.stageSeen.size,25);assert.equal(r.gates,24);assert.equal(g.getState().completedStages.length,25);assert.deepEqual([...r.bossNames],['MOONFANG ALPHA','ASH MAGUS','THORN ANCIENT','GATEKEEPER','IRONWOOD KING']);assert.ok(r.bossSeen&&r.rageSeen&&r.finalPhaseSeen&&r.hitstopSeen&&r.damaged);assert.ok(callback?.won&&g.getState().highScore===g.getState().score);assert.ok(g.getState().score>1000);for(const id of ['entry','wave','attack','hit','hurt','enemy','enemyDown','pickup','clear','boss','won'])assert.ok(cues.includes(id),id);
 });
 test('idle player eventually loses, high score retained across restart',()=>{
  const g=createIronwoodSiegeGame({highScore:4321});g.start();tick(g,60*180);
@@ -90,4 +90,22 @@ test('legacy four and six stage saves preserve class, active wave and local coor
   const h=createIronwoodSiegeGame();assert(h.importSave(s));assert.equal(h.getState().stage,expected+1);assert.equal(h.getState().mapUnlocked,expected);assert.equal(h.getState().completedStages.length,expected);assert.equal(h.getState().heroClass,'archer');assert.equal(h.getState().hp,49);assert.equal(h.getState().mana,37);assert.equal(h.getState().score,1234);assert.equal(h.snapshot().player.x,expected*IRONWOOD_ARENA_WIDTH+77);
   const current=h.exportSave();assert.equal(current.routeVersion,2);assert.equal(current.stageId,IRONWOOD_STAGES[expected].id);
  }
+});
+
+test('Ironwood event-driven class foley, pause, cache, loss and deterministic simulation',()=>{
+ for(const [hero,cue] of [['barbarian','attack'],['archer','arrow'],['wizard','magic']]){
+  const cues=[],a=createIronwoodSiegeGame({seed:42,onSound:id=>cues.push(id)}),b=createIronwoodSiegeGame({seed:42,onSound:()=>{throw Error('audio unavailable')}});
+  a.start(42,hero);b.start(42,hero);assert.deepEqual(cues,['entry','wave']);
+  const input=v=>{a.update(1/60,v);b.update(1/60,v)};
+  for(let j=0;j<30;j++)input({fire:true});assert.ok(cues.includes(cue),hero+':'+cues);
+  for(let j=0;j<180;j++)input({});
+  input({secondary:true});assert.ok(cues.includes('spell'),hero);
+  for(let j=0;j<180;j++)input({});
+  input({secondary:true,x:-1});assert.ok(cues.includes('dodge'),hero);
+  assert.deepEqual(a.snapshot(),b.snapshot());
+  a.setPaused(true);const n=cues.length;tick(a,60,{fire:true});assert.equal(cues.length,n);assert.equal(cues.at(-1),'stop');
+  a.dispose();const k=cues.length;a.dispose();assert.equal(cues.length,k);
+ }
+ const cues=[],a=createIronwoodSiegeGame({seed:42,onSound:id=>cues.push(id)});a.start();tick(a,33,{x:1,y:1});tick(a,26,{fire:true});assert.ok(cues.includes('break'));
+ tick(a,60*180);assert.ok(cues.includes('lost'));assert.equal(a.getState().mode,'lost');
 });

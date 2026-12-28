@@ -1,8 +1,10 @@
+import {ARCADE_FOLEY_GAMES,ARCADE_FOLEY_CUES,ARCADE_FOLEY_RATE} from './felix-arcade-foley.mjs';
 // Process the local Wildbound soundtrack and original Air Hockey groove.
 // No third-party samples or network sources are used by this module.
 import {musicTrack} from './music.mjs';
 import {HockeySlide} from './felix-arcade-hockey-audio.mjs';
 import {GHOST_CUES,GHOST_SOUND_IDS,ghostSoundBuffer} from './felix-arcade-ghost-audio.mjs';
+export {ARCADE_FOLEY_GAMES,ARCADE_FOLEY_CUES};
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,Number(x)||0));
 const safe=f=>{try{return f()}catch{return null}};
 const disconnect=n=>safe(()=>n?.disconnect?.());
@@ -170,6 +172,7 @@ const PINBALL_CUES=Object.freeze({
  'pinball-multiball-end':[.16,640,170,.30,.09],
 });
 const CUES=Object.freeze({
+ ...ARCADE_FOLEY_CUES,
  ...PINBALL_CUES,
  ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,...SKY_CUES,...BURROW_CUES,
  'hockey-dash':[.15,210,75,.64,.105],'hockey-dash-hit':[.12,790,230,.51,.14],
@@ -183,11 +186,11 @@ const CUES=Object.freeze({
  'dash':[.20,320,65,.55,.10], 'sigil':[.42,570,1300,.08,.15], 'treasure':[.35,350,1100,.10,.15],
  'wave':[.27,125,285,.16,.12], 'win':[.52,260,700,.10,.16], 'lose':[.52,220,40,.25,.16],
  'start':[.17,230,740,.10,.14], 'menu':[.07,370,410,.10,.09], 'water':[.15,185,70,.8,.09],
- 'car-near':[.20,110,65,.22,.085], 'splash':[.34,0,0,1,.15], 'home-arrive':[.25,420,980,.09,.14], 'frog-win':[.52,300,1260,.08,.17], 'frog-loss':[.27,230,62,.32,.13],
+ 'frog-start':[.16,220,650,.22,.09],'frog-hop':[.115,190,380,.48,.055],'frog-land':[.105,100,50,.92,.035],'frog-tongue':[.14,650,110,.73,.095],'frog-bug':[.14,580,1120,.21,.10],'frog-friend':[.175,450,870,.24,.10],'frog-car-hit':[.20,150,35,.88,.125],'frog-timeout':[.17,350,105,.52,.095],'frog-stage':[.24,410,970,.24,.11],'car-near':[.20,110,65,.22,.085], 'splash':[.34,0,0,1,.15], 'home-arrive':[.25,420,980,.09,.14], 'frog-win':[.52,300,1260,.08,.17], 'frog-loss':[.27,230,62,.32,.13],
  'interact':[.12,330,180,.28,.10], 'key-pickup':[.18,650,1010,.09,.13], 'chest-open':[.24,430,750,.26,.15], 'chest-locked':[.10,110,74,.52,.09],
 });
-export const FROG_SOUND_IDS=Object.freeze(['car-near','splash','home-arrive','frog-win','frog-loss']);
-export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)&&!SKY_SOUND_IDS.includes(id)&&!Object.hasOwn(PINBALL_CUES,id)));
+export const FROG_SOUND_IDS=Object.freeze(['car-near','splash','home-arrive','frog-win','frog-loss','frog-start','frog-hop','frog-land','frog-tongue','frog-bug','frog-friend','frog-car-hit','frog-timeout','frog-stage']);
+export const MIDNIGHT_SOUND_IDS=Object.freeze(Object.keys(CUES).filter(id=>!FROG_SOUND_IDS.includes(id)&&!DUEL_SOUND_IDS.includes(id)&&!STAR_SOUND_IDS.includes(id)&&!BURROW_SOUND_IDS.includes(id)&&!GHOST_SOUND_IDS.includes(id)&&!SKY_SOUND_IDS.includes(id)&&!Object.hasOwn(PINBALL_CUES,id)&&!Object.hasOwn(ARCADE_FOLEY_CUES,id)));
 // Original nonmusical water foley: noisy initial water sheet, then irregular
 // small splatter impacts and a gently thinning runoff tail. No oscillators or
 // pitched drum envelope, no external recordings, no runtime audio graph cost.
@@ -297,7 +300,7 @@ export class MidnightSfx{
   const a=this.audio,c=a?.ctx;if(!CUES[id]||!a?.enabled||a.pageActive===false||!a.settings?.master||!a.settings?.sfx||!c||c.state!=='running'||!a.buses?.sfx)return false;
   if(c!==this.context){this.stop();this.cache.clear();this.last.clear();this.context=c;}
   const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:id.startsWith('maze-dot')?.10:id==='star-fire'?.10:id==='star-enemy-fire'?.11:id==='star-explosion'?.075:id==='star-dive'?.16:id==='star-warning'?.20:.09;
-  if(now-prior<throttle)return false;
+  if(now-prior<(ARCADE_FOLEY_RATE[id]??throttle))return false;
   if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear|burrow-(?:oof|clear|respawn|win|treasure)|star-(?:player-hit|loss|stage-clear|bonus-clear|capture|rescue|link|reserve|extra-life)/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
   let source,gain,v;
   try{if(!this.cache.has(id))this.cache.set(id,midnightSoundBuffer(c,id));
@@ -369,3 +372,8 @@ export function updateHockeySlide(state){hockeySlide?.update(state);}
 
 export function playHockeyEffect(id){return typeof id==='string'&&id.startsWith('hockey-')&&CUES[id]&&hockeySfx?.play(id)||false;}
 export function stopHockeyEffects(){hockeySfx?.stop();}
+
+// Each cabinet/party seat owns its voices and can stop them independently.
+export function createArcadeFoley(gameId){const effects=new MidnightSfx(mixer);return id=>id==='stop'?(effects.stop(),true):ARCADE_FOLEY_GAMES.includes(gameId)&&Object.hasOwn(ARCADE_FOLEY_CUES,gameId+':'+id)&&effects.play(gameId+':'+id);}
+
+export const getArcadeEffectsMixer=()=>mixer;

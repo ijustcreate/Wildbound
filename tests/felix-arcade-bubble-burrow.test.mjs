@@ -52,9 +52,9 @@ test('trapped enemy expires, returns angry rather than silently disappearing',()
  const s=g.inspect();assert.equal(s.state.mode,'playing');assert.equal(s.state.remaining,3);assert.equal(s.state.trapped,0);
  assert.ok(s.enemies.some(e=>e.status==='active'&&e.angry));
 });
-test('bolted body contact consumes a life and standing idle loses, restart restores lives',()=>{
+test('patrol body contact consumes a life and idle timeouts still lose, restart restores lives',()=>{
  const g=game({seed:12});g.start();
- for(let i=0;i<60*30&&g.getState().mode==='playing';i++)g.update(1/60,{});
+ for(let i=0;i<60*400&&g.getState().mode==='playing';i++)g.update(1/60,{});
  assert.equal(g.getState().mode,'lost');assert.equal(g.getState().lives,0);assert.ok(g.restart());assert.equal(g.getState().mode,'playing');assert.equal(g.getState().lives,4);
 });
 test('pause freezes time, movement, bubbles and lives; safe defensive state and dispose',()=>{

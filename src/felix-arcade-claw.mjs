@@ -33,7 +33,7 @@ export function clawGripTarget(prizes,x,z){
 function safeCount(record,kind){return record?.entries?.filter(p=>p.status===kind).length||0}
 function settledBody(p){return {...p,...clawFloorPosition(p.x,p.z,clawPrizeDef(p.type).radius),vx:0,vz:0,h:0,vh:0}}
 function iconName(type){return ITEMS[type]?.name||type}
-export function createClawGame({canvas=null,game=null,hero=null,playerId=null,seed,highScore=0,onStateChange=null,onHighScore=null}={}){
+export function createClawGame({canvas=null,game=null,hero=null,playerId=null,seed,highScore=0,onStateChange=null,onHighScore=null,onSound=null}={}){
  const owner=hero||game?.players?.find(p=>p.id===playerId),record=game&&owner?ensureClawStock(game,{seed}):null;
  let ctx=canvas?.getContext?.('2d')||null;if(canvas){canvas.width=384;canvas.height=216;if(ctx)ctx.imageSmoothingEnabled=false}
  let disposed=false,mode='title',phase='aim',pausedFrom='playing',score=0,best=Math.max(0,Math.floor(Number(highScore)||0)),time=0,elapsed=0,acc=0;
@@ -48,6 +48,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  const ownedScore=()=>ownerClaims().reduce((n,p)=>n+valueOf(p),0);
  score=ownedScore();best=Math.max(best,score);
  const stillHere=()=>!disposed&&!!record&&game?.trainTest?.felixArcadeClaw===record;
+ const sound=id=>{try{onSound?.(id)}catch{}};let lastAimSound=-Infinity;
  function state(){
   const h=hook(),aim=clawGripTarget(live(),h.x,h.z);
   return {title:'PRIZE CLAW',mode,score,highScore:best,time,phase,notice,noticeTime,precision,holdLabel:held().length?'CLAIM PRIZE':'FINE AIM',attempts,slip:slip?lastResult?.reason||'grip':null,carried:picked?{id:picked.id,wiggle,...gripPose(),vx:carryMotion.vx,vz:carryMotion.vz,vh:carryMotion.vh}:null,personalClaims:ownerClaims().length,remaining:safeCount(record,'stock'),reserved:held().length,collection:held().map(p=>({id:p.id,type:p.type,qty:p.qty})),claimed:safeCount(record,'claimed'),claw:{x,z,hookX:h.x,hookZ:h.z,swayX:dropSwing.x,swayZ:dropSwing.z,descent,closed:close,shadow:project(h.x,h.z,0)},selected:aim?{type:aim.p.type,name:iconName(aim.p.type),alignment:Math.max(0,1-aim.error),kind:aim.def.kind,mass:aim.def.mass,grip:aim.reach}:null,result:lastResult?{...lastResult}:null,prizes:live().map(p=>({id:p.id,type:p.type,qty:p.qty,x:p.x,z:p.z,h:p.h,screen:project(p.x,p.z,10+p.h),vx:p.vx,vz:p.vz,vh:p.vh})),choices:[]}
@@ -61,12 +62,12 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  }
  function applyResult(result){
   lastResult=result.ok?{type:result.item.type,qty:result.item.qty,ok:true}:{ok:false,reason:result.reason,type:result.item?.type};
-  if(result.ok){score=ownedScore();best=Math.max(score,best);onHighScore?.({score,highScore:best,claimed:ownerClaims().length});note('WON '+iconName(result.item.type)+' ×'+result.item.qty,5)}
-  else if(result.reason==='full')note('PACK FULL - PRIZE STAYS IN TRAY',6);
+  if(result.ok){sound('claim');score=ownedScore();best=Math.max(score,best);onHighScore?.({score,highScore:best,claimed:ownerClaims().length});note('WON '+iconName(result.item.type)+' ×'+result.item.qty,5)}
+  else if(result.reason==='full'){sound('tray');note('PACK FULL - PRIZE STAYS IN TRAY',6);}
   else if(result.reason==='none')note('NO RESERVED PRIZE',2);
   else note('PRIZE NOT TRANSFERRED',3)
  }
- function retryHeld(){if(!held().length){note('NO PRIZE IN TRAY',2);return false}const result=claimHeldClawPrize(game,owner,record);applyResult(result);if(result.ok&&!live().length&&!held().length){mode='won';note('EMPTY - NEW ADVENTURE RESTOCKS',8)}return result.ok}
+ function retryHeld(){if(!held().length){note('NO PRIZE IN TRAY',2);return false}const result=claimHeldClawPrize(game,owner,record);applyResult(result);if(result.ok&&!live().length&&!held().length){mode='won';sound('win');note('EMPTY - NEW ADVENTURE RESTOCKS',8)}return result.ok}
  // One load-bearing pendulum moves cable, head and prize together. A
  // compliant grip slides slightly; this same projected pose feeds release.
  function resetCarry(){Object.assign(carryMotion,{pose:null,vx:0,vz:0,vh:0})}
@@ -101,26 +102,26 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  function resetMechanism(){resetDropSwing();phase='aim';elapsed=0;descent=0;close=0;picked=null;pickInfo=null;travelFrom=null;fallProgress=0;releaseClose=1;slip=false;slipOutcome=null;wiggle=0;target=null;heldAnim=null;settleClock=0;x=home.x;z=home.z;wasAction=wasSpecial=wasTap=false;acc=0;resetCarry()}
  function start(){if(!stillHere()){mode='lost';note('ENTER AN ACTIVE WILDBOUND EXPEDITION');notify(true);return false}
   // Reset only the controls/animation. Stock and score are not rerolled.
-  synchronize(true);bodies=record.entries.filter(p=>p.status==='stock').map(settledBody);score=ownedScore();best=Math.max(best,score);resetMechanism();mode='playing';
+  synchronize(true);bodies=record.entries.filter(p=>p.status==='stock').map(settledBody);score=ownedScore();best=Math.max(best,score);resetMechanism();mode='playing';sound('start');
   if(held().length)note('PRIZE IN TRAY - CLAIM WITH X',5);
   if(!live().length){note(held().length?'PRIZE IN TRAY - X TO CLAIM':'EMPTY • NEW ADVENTURE RESTOCKS',8);if(!held().length)mode='won'}
   else if(!lastResult&&!held().length)note('AIM THE SHADOW',5);
   notify(true);return true
  }
  function restart(){return start()}
- function setPaused(value=true){if(disposed)return false;if(value&&mode==='playing'){pausedFrom=mode;mode='paused';notify(true);return true}if(!value&&mode==='paused'){mode=pausedFrom;notify(true);return true}return false}
- function prepDrop(){if(phase!=='aim'||!live().length)return false;if(clawChuteContains(x,z)){note('MOVE OVER THE PRIZE BED',2);return false;}return paidArcadeStart(game,owner,()=>{attempts++;record.dropSerial=((record.dropSerial||0)+1)>>>0;slipOutcome=clawSlipOutcome(record.seed,record.dropSerial);wiggle=0;lastAim={x,z};target=null;picked=null;pickInfo=null;slip=false;phase='lowering';elapsed=0;descent=0;close=0;lastResult=null;note('CLAW DESCENDING',2);return true},{onDenied:()=>note('NEED 1 GOLD PER DROP',4)})}
+ function setPaused(value=true){if(disposed)return false;if(value&&mode==='playing'){pausedFrom=mode;mode='paused';sound('stop');notify(true);return true}if(!value&&mode==='paused'){mode=pausedFrom;notify(true);return true}return false}
+ function prepDrop(){if(phase!=='aim'||!live().length)return false;if(clawChuteContains(x,z)){sound('deny');note('MOVE OVER THE PRIZE BED',2);return false;}return paidArcadeStart(game,owner,()=>{attempts++;record.dropSerial=((record.dropSerial||0)+1)>>>0;slipOutcome=clawSlipOutcome(record.seed,record.dropSerial);wiggle=0;lastAim={x,z};target=null;picked=null;pickInfo=null;slip=false;phase='lowering';elapsed=0;descent=0;close=0;lastResult=null;sound('lower');note('CLAW DESCENDING',2);return true},{onDenied:()=>{sound('deny');note('NEED 1 GOLD PER DROP',4)}})}
  function chooseOnClose(){
   const h=hook(),pickedInfo=clawGripTarget(live(),h.x,h.z);
   if(pickedInfo){picked=pickedInfo.p;
    const dx=picked.x-h.x,dz=picked.z-h.z,side=Math.sign(dx)||Math.sign(chute.x-h.x)||1;
    pickInfo={...pickedInfo,offX:dx,offZ:dz,baseH:picked.h,centering:0,loosen:0,slipX:side*(1.1+pickedInfo.def.mass*.45),slipZ:Math.sign(dz||chute.z-h.z)*.40};
-   resetCarry();carryMotion.pose=gripPose();note('GRIPPED '+iconName(picked.type),2.5)}
+   resetCarry();carryMotion.pose=gripPose();sound('grip');note('GRIPPED '+iconName(picked.type),2.5)}
   else{
    // A near miss gently shifts a nearby object rather than teleporting it.
    let nearest=null,d=Infinity;for(const p of live()){const di=footprint(p,h.x,h.z);if(di<d){nearest=p;d=di}}
    if(nearest&&d<9){const dx=nearest.x-h.x,dz=nearest.z-h.z,n=Math.max(.5,Math.hypot(dx,dz));nearest.vx+=dx/n*15;nearest.vz+=dz/n*12;dirtyPositions=true}
-   note('MISSED • LINE UP THE SHADOW',3)
+   sound('miss');note('MISSED • LINE UP THE SHADOW',3)
   }
  }
  function releaseFall(p,reason='grip'){
@@ -128,12 +129,12 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   // The rigid body starts from the actual last rendered grip and velocity.
   p.x=pose.x;p.z=pose.z;p.h=pose.h;p.vx=clamp(carryMotion.vx,-72,72);p.vz=clamp(carryMotion.vz,-52,52);p.vh=clamp(carryMotion.vh,-45,45);
   dirtyPositions=true;picked=null;pickInfo=null;resetCarry();wiggle=0;slip=true;lastResult={ok:false,reason,type:p.type};
-  note(reason==='top'?'GRIP SHOOK LOOSE AT THE TOP':reason==='travel'?'SLIPPED BEFORE THE CHUTE':'SLIPPED - AIM CLOSER TO CENTRE',4)
+  sound('slip');note(reason==='top'?'GRIP SHOOK LOOSE AT THE TOP':reason==='travel'?'SLIPPED BEFORE THE CHUTE':'SLIPPED - AIM CLOSER TO CENTRE',4)
  }
  function settle(dt){
   const movable=live().filter(p=>p!==picked&&p!==heldAnim?.p);
   for(const p of movable){
-   if(p.h>0||Math.abs(p.vh)>.1){p.vh-=dt*112;p.h+=p.vh*dt;if(p.h<=0){p.h=0;const impact=Math.abs(p.vh);p.vh=impact>8?-p.vh*.19:0;p.vx*=.58;p.vz*=.58;if(impact>18){for(const b of movable){if(p===b||b.h>2)continue;const dx=b.x-p.x,dz=b.z-p.z,n=Math.max(.8,Math.hypot(dx,dz)),reach=clawPrizeDef(p.type).radius+clawPrizeDef(b.type).radius+2;if(n<reach){const force=Math.min(18,impact*.25)*(1-n/reach);b.vx+=dx/n*force;b.vz+=dz/n*force;}}}dirtyPositions=true}}
+   if(p.h>0||Math.abs(p.vh)>.1){p.vh-=dt*112;p.h+=p.vh*dt;if(p.h<=0){p.h=0;const impact=Math.abs(p.vh);p.vh=impact>8?-p.vh*.19:0;p.vx*=.58;p.vz*=.58;if(impact>18){sound('impact');for(const b of movable){if(p===b||b.h>2)continue;const dx=b.x-p.x,dz=b.z-p.z,n=Math.max(.8,Math.hypot(dx,dz)),reach=clawPrizeDef(p.type).radius+clawPrizeDef(b.type).radius+2;if(n<reach){const force=Math.min(18,impact*.25)*(1-n/reach);b.vx+=dx/n*force;b.vz+=dz/n*force;}}}dirtyPositions=true}}
    if(Math.abs(p.vx)+Math.abs(p.vz)>.08){p.x+=p.vx*dt;p.z+=p.vz*dt;const drag=Math.pow(p.h>1?.92:.14,dt);p.vx*=drag;p.vz*=drag;dirtyPositions=true}
    const at=p.h>1?{x:clamp(p.x,7,93),z:clamp(p.z,6,58)}:clawFloorPosition(p.x,p.z,clawPrizeDef(p.type).radius);if(at.x!==p.x)p.vx*=-.38;if(at.z!==p.z)p.vz*=-.38;Object.assign(p,at);
   }
@@ -174,12 +175,12 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
    const beforeX=x,beforeZ=z,dx=Number(input.x)||0,dz=Number(input.y)||0,mag=Math.hypot(dx,dz);
    if(mag>.13){target=null;const s=(precision?.32:1)/Math.max(1,mag);x=clamp(x+dx*s*34*dt,7,93);z=clamp(z+dz*s*29*dt,6,58)}
    else if(target){const ax=target.x-x,az=target.z-z,d=Math.hypot(ax,az);if(d<.05){x=target.x;z=target.z;target=null}else{const k=Math.min(1,40*dt/d);x+=ax*k;z+=az*k}}
-   aimVx=(x-beforeX)/dt;aimVz=(z-beforeZ)/dt;pendulum(dt,aimVx,aimVz);if(Math.hypot(aimVx,aimVz)<.001){aimQuiet+=dt;if(aimQuiet>=.85)resetDropSwing();}else aimQuiet=0;lastAim={x,z};if(dirtyPositions&&live().every(still)&&((settleClock+=dt)>.3)){synchronize(true);settleClock=0}
+   aimVx=(x-beforeX)/dt;aimVz=(z-beforeZ)/dt;if(Math.hypot(aimVx,aimVz)>3&&time-lastAimSound>.28){lastAimSound=time;sound('aim');}pendulum(dt,aimVx,aimVz);if(Math.hypot(aimVx,aimVz)<.001){aimQuiet+=dt;if(aimQuiet>=.85)resetDropSwing();}else aimQuiet=0;lastAim={x,z};if(dirtyPositions&&live().every(still)&&((settleClock+=dt)>.3)){synchronize(true);settleClock=0}
    return
   }
   elapsed+=dt;
-  if(phase==='lowering'){const beforeX=x,beforeZ=z;if(elapsed<=.25){const dx=Number(input.x)||0,dz=Number(input.y)||0,mag=Math.hypot(dx,dz);if(mag>.13){const speed=(precision?.32:1)/Math.max(1,mag);x=clamp(x+dx*34*speed*dt,7,93);z=clamp(z+dz*29*speed*dt,6,58);}}pendulum(dt,(x-beforeX)/dt,(z-beforeZ)/dt);descent=smooth(clamp(elapsed/.98,0,1));nudgeClaw(dt,.7);if(elapsed>=.98){descent=1;phase='closing';elapsed=0}}
-  else if(phase==='closing'){pendulum(dt);const t=clamp(elapsed/.36,0,1);close=t<.55?smooth(t/.55)*.82:t<.75?.82:.82+smooth((t-.75)/.25)*.18;nudgeClaw(dt,1.1);if(elapsed>=.36){close=1;chooseOnClose();phase='lifting';elapsed=0}}
+  if(phase==='lowering'){const beforeX=x,beforeZ=z;if(elapsed<=.25){const dx=Number(input.x)||0,dz=Number(input.y)||0,mag=Math.hypot(dx,dz);if(mag>.13){const speed=(precision?.32:1)/Math.max(1,mag);x=clamp(x+dx*34*speed*dt,7,93);z=clamp(z+dz*29*speed*dt,6,58);}}pendulum(dt,(x-beforeX)/dt,(z-beforeZ)/dt);descent=smooth(clamp(elapsed/.98,0,1));nudgeClaw(dt,.7);if(elapsed>=.98){descent=1;phase='closing';elapsed=0;sound('close')}}
+  else if(phase==='closing'){pendulum(dt);const t=clamp(elapsed/.36,0,1);close=t<.55?smooth(t/.55)*.82:t<.75?.82:.82+smooth((t-.75)/.25)*.18;nudgeClaw(dt,1.1);if(elapsed>=.36){close=1;chooseOnClose();phase='lifting';elapsed=0;sound('lift')}}
   else if(phase==='lifting'){
    pendulum(dt);const t=clamp(elapsed/.8,0,1);descent=1-smooth(t);
    if(pickInfo)pickInfo.centering=smooth(Math.min(1,t*2));
@@ -194,7 +195,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
    pendulum(dt);const t=clamp(elapsed/TOP_SETTLE,0,1);
    if(picked&&slipOutcome==='top')softenGrip(.31+.69*t);
    sampleCarry(dt);
-   if(elapsed>=TOP_SETTLE){if(picked&&slipOutcome==='top')releaseFall(picked,'top');phase='travel';elapsed=0;travelFrom={x,z};}
+   if(elapsed>=TOP_SETTLE){if(picked&&slipOutcome==='top')releaseFall(picked,'top');phase='travel';elapsed=0;sound('travel');travelFrom={x,z};}
   }else if(phase==='travel'){
    const t=clamp(elapsed/1.2,0,1),tx=clamp(t/.84,0,1),tz=clamp((t-.16)/.84,0,1),oldX=x,oldZ=z;
    x=lerp(travelFrom.x,chute.x,smooth(tx));z=lerp(travelFrom.z,chute.z,smooth(tz));pendulum(dt,(x-oldX)/dt,(z-oldZ)/dt);
@@ -208,14 +209,14 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
    sampleCarry(dt);
    if(picked&&slipOutcome==='travel'&&t>=.52)releaseFall(picked,'travel');
    else if(picked&&!slipOutcome&&pickInfo?.weakening>=.18)releaseFall(picked);
-   if(elapsed>=1.2){phase='release';elapsed=0;releaseClose=close;openAt();}
+   if(elapsed>=1.2){phase='release';elapsed=0;sound('release');releaseClose=close;openAt();}
   }else if(phase==='release'){
    pendulum(dt);close=lerp(releaseClose,0,smooth(clamp(elapsed/.27,0,1)));fallProgress=clamp(elapsed/.82,0,1);
    if(elapsed>=.82){
     if(heldAnim){
      const win=heldAnim.p;heldAnim=null;
      if(stillHere()){
-      const result=reserveClawPrize(game,owner,record,win.id);if(result.ok){lastResult={type:win.type,qty:win.qty,ok:true,reserved:true};note('PRIZE ARRIVED - X TO CLAIM',5)}else note('PRIZE RETURNED TO BED',3);
+      const result=reserveClawPrize(game,owner,record,win.id);if(result.ok){sound('tray');lastResult={type:win.type,qty:win.qty,ok:true,reserved:true};note('PRIZE ARRIVED - X TO CLAIM',5)}else note('PRIZE RETURNED TO BED',3);
       // If owner cannot collect (dead/left/stale), keep the physical prize.
       const q=record.entries.find(p=>p.id===win.id);if(q?.status!=='stock'){win.status=q?.status||'claimed';bodies=bodies.filter(p=>p!==win)}
       else {Object.assign(win,clawFloorPosition(29,52,clawPrizeDef(win.type).radius));win.h=0;win.vx=2;dirtyPositions=true}
@@ -225,7 +226,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
    }
   }else if(phase==='home'){
    const t=smooth(clamp(elapsed/.30,0,1)),ox=x,oz=z;x=lerp(travelFrom.x,home.x,t);z=lerp(travelFrom.z,home.z,t);pendulum(dt,(x-ox)/dt,(z-oz)/dt);
-   if(elapsed>=.30){x=home.x;z=home.z;phase='aim';elapsed=0;descent=close=0;settleClock=0;synchronize(true);if(!live().length){if(held().length)note('PRIZE IN TRAY - X TO CLAIM',8);else{mode='won';note('EMPTY • NEW ADVENTURE RESTOCKS',8)}}else if(!lastResult&&!slip)note('AIM THE SHADOW',3)}
+   if(elapsed>=.30){x=home.x;z=home.z;phase='aim';elapsed=0;sound('home');descent=close=0;settleClock=0;synchronize(true);if(!live().length){if(held().length)note('PRIZE IN TRAY - X TO CLAIM',8);else{mode='won';sound('win');note('EMPTY • NEW ADVENTURE RESTOCKS',8)}}else if(!lastResult&&!slip)note('AIM THE SHADOW',3)}
   }
  }
  function openAt(){if(picked){const pose=gripPose();heldAnim={p:picked,from:pose.screen,size:Math.round(clawPrizeDef(picked.type).size*(.93+pose.z/200))};picked=null;pickInfo=null;resetCarry();fallProgress=0}}
@@ -235,7 +236,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   if(disposed||!validMode.has(mode)||mode!=='playing')return state();
   if(!stillHere()){mode='lost';note('ADVENTURE CLOSED');notify(true);return state()}
   const act=!!(input.action||input.fire),special=!!input.secondary,tap=!!input.pointerTap;
-  if(phase==='aim'){if(tap&&!wasTap)setTarget(Number(input.pointerX),Number(input.pointerY));if(special&&!wasSpecial){if(held().length)retryHeld();else{precision=!precision;note(precision?'PRECISION AIM ON • STEADY THE SHADOW':'PRECISION AIM OFF • NORMAL SPEED',3)}}if(act&&!wasAction)prepDrop()}
+  if(phase==='aim'){if(tap&&!wasTap)setTarget(Number(input.pointerX),Number(input.pointerY));if(special&&!wasSpecial){if(held().length)retryHeld();else{precision=!precision;sound('mode');note(precision?'PRECISION AIM ON • STEADY THE SHADOW':'PRECISION AIM OFF • NORMAL SPEED',3)}}if(act&&!wasAction)prepDrop()}
   wasAction=act;wasSpecial=special;wasTap=tap;
   acc+=clamp(Number(dt)||0,0,.25);while(acc>=1/60&&mode==='playing'){tick(1/60,input);acc-=1/60}
   notify();return state()
@@ -431,7 +432,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
   return true
  }
  function dispose(){
-  if(disposed)return; // No payout during close, cancellation, reload or paused carry.
+  if(disposed)return;sound('stop'); // No payout during close, cancellation, reload or paused carry.
   // Only settle loose bodies. Any in-flight held prize remains in its last saved stock slot.
   const savedPicked=picked;const savedHeld=heldAnim?.p;
   if(savedHeld)savedHeld.status='stock';

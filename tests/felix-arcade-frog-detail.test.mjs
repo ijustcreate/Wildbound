@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createFrogCrossingGame,CROSSING_STAGES,CROSSING_LANES,crossingLaneObjects} from '../src/felix-arcade-frog-crossing.mjs';
+import {createFrogCrossingGame,CROSSING_STAGES,CROSSING_LANES,CROSSING_NESTS,crossingLaneObjects} from '../src/felix-arcade-frog-crossing.mjs';
 import {crossingBugs,crossingBugPosition,crossingTireTracks} from '../src/felix-arcade-frog-detail.mjs';
 import {CROSSING_CARS} from '../src/felix-arcade-frog-car-art.mjs';
 import {frogRoute,frogMove,reachCompanion} from './frog-companion-route.mjs';
@@ -21,6 +21,6 @@ test('insect placement varies across seeds, stays bounded, has distinct motion a
  for(const insect of a)for(let t=0;t<10;t+=.5){const p=crossingBugPosition(insect,t);assert(p.x>=8&&p.x<=330);assert(Math.abs(p.y-insect.row*17-5.5)<4);}
 });
 test('mid-stage scroll is saved, resumes progress, and clock is stationary while new street advances',()=>{
- const g=createFrogCrossingGame({seed:99});g.start();for(const n of [6,3,9,0,12]){const path=frogRoute(g,n);assert(path);for(const m of path)frogMove(g,m);if(n!==12)for(let i=0;i<30;i++)g.update(.025,{});}
+ const g=createFrogCrossingGame({seed:99});g.start();for(const n of [CROSSING_NESTS[2],CROSSING_NESTS[1],CROSSING_NESTS[3],CROSSING_NESTS[0],CROSSING_NESTS[4]]){const path=frogRoute(g,n);assert(path);for(const m of path)frogMove(g,m);if(n!==CROSSING_NESTS[4])for(let i=0;i<30;i++)g.update(.025,{});}
  assert.equal(g.getState().stage,2);assert(g.inspect().stageTransition.t>0);const s=g.exportSave(),h=createFrogCrossingGame({seed:99});assert(h.importSave(s));assert.equal(h.inspect().stageTransition.t,g.inspect().stageTransition.t);let clock=h.getState().clock;h.update(.10,{});assert.equal(h.getState().clock,clock);for(let i=0;i<30;i++)h.update(.025,{});assert.equal(h.inspect().stageTransition,null);assert.equal(h.inspect().row,10);assert.equal(h.getState().lives,3);
 });

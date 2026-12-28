@@ -1,84 +1,205 @@
-// Original Wildbound pixel-recipe dragons for Sky Squadron's optional theme.
-// A dorsal flight pose is authored around the exact aircraft pivot. The wings
-// rotate around the spine, not as a flat screen sprite; height also modifies
-// the screen y projection. Keep the long dragon anatomy through edge-on rolls.
+// Original dorsal-flight pixel recipes for Dragon Riders. Anchored at the
+// unchanged aircraft hitbox. Wing bones and membranes articulate together;
+// the dragon body, bridle, rider and tapering tail survive a full 3D bank.
 import {compilePixelRecipe} from './pixel-recipe.mjs';
 import {drawPixelRecipe} from './pixel-recipe-canvas.mjs';
 const TYPES=Object.freeze({
- player:{span:18,length:16,body:3.2,colors:['#254b59','#397d79','#77bca3','#c6e6bd','#9f755e','#d3ba85','#e6cf9f'],rider:true},
- scout:{span:11,length:12,body:2.4,colors:['#61383b','#a65345','#d88d66','#f5ce9b','#713b49','#c07667','#f4a177']},
- wing:{span:16,length:13,body:3,colors:['#3f5143','#78915c','#b6ca77','#e0dca1','#535b34','#a9a65d','#ddd9a2']},
- interceptor:{span:15,length:15,body:2.4,colors:['#50384f','#975c82','#cb88a5','#e9c5bd','#64445d','#bf7d8c','#e8ac9e']},
- bomber:{span:20,length:16,body:4.2,colors:['#574236','#98694a','#d6a466','#f1d4a1','#705243','#ba8459','#e8b775']},
- ace:{span:18,length:15,body:3.3,colors:['#253e64','#466eaa','#83a8db','#cce6ec','#414b77','#8a9cb7','#cad0e3'],rider:true},
- boss:{span:26,length:22,body:5.2,colors:['#362d4b','#5d4b80','#987db0','#d6bce6','#493b59','#90688e','#c5a0c3'],rider:true}
+ player:{span:20,length:15,body:3.5,lead:-.7,chord:1,tip:'spade',colors:['#254b59','#397d79','#77bca3','#c6e6bd','#795450','#bd9369','#e6cf9f'],rider:true},
+ scout:{span:12,length:11,body:2.6,lead:1.2,chord:.85,tip:'barb',colors:['#61383b','#a65345','#d88d66','#f5ce9b','#713b49','#bf6e61','#f4a177']},
+ wing:{span:17,length:13,body:3.2,lead:-1.3,chord:1.08,tip:'leaf',colors:['#3f5143','#78915c','#b6ca77','#e0dca1','#535b34','#a9a65d','#ddd9a2']},
+ interceptor:{span:17,length:14,body:2.7,lead:2.4,chord:.8,tip:'fork',colors:['#50384f','#975c82','#cb88a5','#e9c5bd','#64445d','#bf7d8c','#e8ac9e']},
+ bomber:{span:22,length:16,body:4.4,lead:-2,chord:1.18,tip:'club',colors:['#574236','#98694a','#d6a466','#f1d4a1','#705243','#ba8459','#e8b775']},
+ ace:{span:20,length:15,body:3.5,lead:0,chord:.94,tip:'blade',colors:['#253e64','#466eaa','#83a8db','#cce6ec','#414b77','#8a9cb7','#cad0e3'],rider:true},
+ boss:{span:28,length:21,body:5.5,lead:-2.7,chord:1.35,tip:'crown',colors:['#362d4b','#5d4b80','#987db0','#d6bce6','#493b59','#90688e','#c5a0c3'],rider:true}
 });
-const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),cache=new Map();
-function buildPose(type,angle,face,flap,flash,res,spanPose){
- const spec=TYPES[type]||TYPES.scout,{length:l,body:b}=spec;
- const w=spec.span*(1+spanPose*.14-[0,.035,.09,.04][flap]);
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),TAU=Math.PI*2,cache=new Map();
+const beatAngles=[0,.34,.70,.88,.34,-.50,-.77,-.31,.12];
+const lagAngles=[0,.05,.28,.57,.72,.02,-.45,-.58,-.16];
+
+function buildPose(type,angle,face,flap,flash,res,spanPose,tailPose,tailLag,mouth,roll){
+ const spec=TYPES[type]||TYPES.scout,{length:l,body:b}=spec,co=Math.cos(angle),si=Math.sin(angle),bottom=co<0;
+ const w=spec.span*(1+spanPose*.19)*(roll?.83+.17*Math.abs(co):1),stroke=beatAngles[flap],lag=lagAngles[flap];
  const [dark,mid,light,crest,wingDark,wingMid,wingLight]=spec.colors;
- const palate={i:'#192b35',d:dark,m:mid,h:light,c:crest,n:wingDark,v:wingMid,w:wingLight,e:'#fbecac',s:'#563e38',t:'#ab7950',g:'#d7bc77',k:'#2c4255',j:'#b5c8a2',q:'#ede1b8',r:'#a85645'};
- if(flash){for(const k of ['d','m','h','c','n','v','w'])palate[k]=k==='d'||k==='n'?'#b8a9a0':'#f5d6b0';}
- const grid=64*res,rows=Array.from({length:grid},()=>Array(grid).fill('.'));
- const co=Math.cos(angle),si=Math.sin(angle),bottom=co<0;
- const project=([x,y,z=0])=>[(32+x*co-z*si)*res,(32+face*(y+(x*si+z*co)*.36))*res];
- function poly(points,color){const pts=points.map(project);for(let y=Math.max(0,Math.floor(Math.min(...pts.map(p=>p[1]))));y<Math.min(grid,Math.ceil(Math.max(...pts.map(p=>p[1]))));y++){const hits=[];for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [x0,y0]=pts[j],[x1,y1]=pts[i];if((y0>y+.5)===(y1>y+.5))continue;hits.push(x0+(y+.5-y0)*(x1-x0)/(y1-y0));}hits.sort((a,b)=>a-b);for(let i=0;i+1<hits.length;i+=2){for(let x=Math.max(0,Math.floor(hits[i]));x<=Math.min(grid-1,Math.floor(hits[i+1]));x++)rows[y][x]=color;}}}
- function line(a,b,color,weight=.7){const [x,y,z=0]=a,[xx,yy,zz=0]=b;const d=Math.hypot(xx-x,yy-y)||1,dx=(yy-y)/d*weight/2,dy=(x-xx)/d*weight/2;poly([[x+dx,y+dy,z],[xx+dx,yy+dy,zz],[xx-dx,yy-dy,zz],[x-dx,y-dy,z]],color);}
- const f=[0,.10,.19,.09][flap],wingPoint=(side,x,y)=>[side*x,y,(x-b)*f],wing=(side,pts,color)=>poly(pts.map(([x,y])=>wingPoint(side,x,y)),color);
- // Each leading spar and three fingers joins an intentional scalloped membrane.
- // A bank affects the two sides independently, including highlights and width.
- for(const side of si*face>=0?[-1,1]:[1,-1]){
-  const root=b*.8, fore=type==='interceptor'?-9.1:-6.4, long=type==='boss'?1.2:1;
-  const top=[ [root,-6],[w*.42,fore],[w*.79,fore*long+1],[w,-3],[w*.97,1],[w*.88,7*long],[w*.72,3],[w*.62,8*long],[w*.47,4],[w*.35,8],[root,4] ];
-  wing(side,top,'i');const inset=top.map(([x,y],i)=>[root+(x-root)*.94,y*.88]);
-  const raised=side*si>.15;wing(side,inset,bottom?'n':raised?'w':'v');
-  wing(side,[[root,-5],[w*.42,fore+.8],[w*.8,fore*long+2],[w*.96,-2],[w*.73,2],[w*.42,0],[root,0]],bottom?'v':raised?'w':'v');
-  wing(side,[[root,0],[w*.42,0],[w*.72,3],[w*.62,7],[w*.47,4],[w*.35,7],[root,3]],bottom?'n':'v');
-  // Long tapered dorsal fingers follow different trajectories, not stripes.
-  for(const p of [[w*.88,6.5*long],[w*.62,7.5*long],[w*.35,7.4]])line(wingPoint(side,root,-3.5),wingPoint(side,...p),bottom?'d':'n',.78);
-  line(wingPoint(side,root,-5.2),wingPoint(side,w*.42,fore),bottom?'m':'h',1.3);line(wingPoint(side,w*.42,fore),wingPoint(side,w*.79,fore*long+1),bottom?'m':'h',1.1);line(wingPoint(side,w*.79,fore*long+1),wingPoint(side,w,-3),'c',.8);
-  // Clawed fore/hind legs fold against the fuselage, aerodynamic in flight.
-  for(const [yy,direction] of [[-4,-1],[4,1]]){poly([[side*b*.62,yy,1],[side*(b+2),yy+.8,0],[side*(b+2.6),yy+direction*3,0],[side*(b+.9),yy+direction*2,0]],'i');line([side*b*.65,yy,1],[side*(b+1.7),yy+direction*1.65,0],'m',1.15);}
+ const palette={i:'#172630',d:dark,m:mid,h:light,c:crest,n:wingDark,v:wingMid,w:wingLight,e:'#f5dcaa',s:'#50363b',t:'#b37d57',g:'#d7b77e',k:'#29465c',j:'#a9c1ad',q:'#e1c39a',r:'#a34b48',a:'#512a35',f:'#ed824b',u:'#fff3ba',o:'#9a513e',z:'#29404b'};
+ if(flash)for(const k of ['d','m','h','c','n','v','w'])palette[k]=k==='d'||k==='n'?'#b6a8a6':'#f4d7bd';
+ const half=res>=2?32:36,grid=half*2*res,rows=Array.from({length:grid},()=>Array(grid).fill('.'));
+ const project=([x,y,z=0])=>[(half+x*co-z*si)*res,(half+face*(y+(x*si+z*co)*.38))*res];
+ function poly(points,color){
+  const pts=points.map(project),lo=Math.max(0,Math.floor(Math.min(...pts.map(p=>p[1])))),hi=Math.min(grid,Math.ceil(Math.max(...pts.map(p=>p[1]))));
+  for(let y=lo;y<hi;y++){const hits=[];for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [x0,y0]=pts[j],[x1,y1]=pts[i];if((y0>y+.5)===(y1>y+.5))continue;hits.push(x0+(y+.5-y0)*(x1-x0)/(y1-y0));}hits.sort((a,b)=>a-b);
+   for(let i=0;i+1<hits.length;i+=2)for(let x=Math.max(0,Math.ceil(hits[i]-.5));x<=Math.min(grid-1,Math.floor(hits[i+1]-.5));x++)rows[y][x]=color;
+  }
  }
- // Tail is a tapering S-curve with paired fins, not an aircraft stabilizer.
- const tailBend=type==='interceptor'?2.5:type==='scout'?-1.5:1.4;
- poly([[-b*.6,3],[b*.6,3],[b*.45,l*.57],[tailBend,l*.84],[tailBend*.5,l],[-.35,l+.6],[tailBend-1.75,l*.79],[-b*.55,l*.55]],'i');
- poly([[-b*.35,4],[b*.35,4],[b*.28,l*.56],[tailBend-.4,l*.83],[tailBend*.5,l],[tailBend-1,l*.79],[-b*.38,l*.56]],bottom?'d':'m');
- for(let i=0;i<3;i++){const y=l*.56+i*2.25;poly([[-.8,y],[-2.1,y+2.8],[.7,y+1.0],[1.7,y+2.2],[.8,y-.4]],bottom?'d':'h');}
- // Raised shoulder girdle, tapered neck and horned head. Add a side plane so
- // neither the face nor the body flattens into nothing at the roll quarter.
- poly([[-b,-4],[-b*.8,-7],[-b*.55,-10],[-b*.6,-l+2],[-1.2,-l],[1.2,-l],[b*.6,-l+2],[b*.55,-10],[b*.8,-7],[b,-4],[b,2],[b*.55,7],[-b*.55,7],[-b,2]],'i');
- poly([[-b+.7,-4,1],[-b*.65,-7,1],[-b*.35,-10,1],[-b*.42,-l+2,1],[0,-l+.65,1],[b*.42,-l+2,1],[b*.35,-10,1],[b*.65,-7,1],[b-.7,-4,1],[b-.7,2,1],[b*.35,6,1],[-b*.35,6,1],[-b+.7,2,1]],bottom?'d':'m');
- poly([[-b*.45,-6,2],[-b*.2,-11,2],[0,-l+1,2],[b*.23,-11,2],[b*.45,-6,2],[b*.55,1,2],[0,5,2],[-b*.55,1,2]],bottom?'m':'h');
- // The muzzle is broad at the nostrils and the jaw tapers into the
- // neck. Its pale eyes sit below the horns rather than inside the neck.
- const h=b*.73+1.0;
- poly([[-h*.62,-l-.4,1.5],[h*.62,-l-.4,1.5],[h,-l+1.8,1.5],[h*.82,-l+3.7,1.5],[0,-l+4.7,1.5],[-h*.82,-l+3.7,1.5],[-h,-l+1.8,1.5]],'i');
- poly([[-h*.40,-l+.25,2],[h*.40,-l+.25,2],[h*.73,-l+1.8,2],[h*.56,-l+3,2],[0,-l+4,2],[-h*.56,-l+3,2],[-h*.73,-l+1.8,2]],bottom?'m':'h');
- line([0,-l+.5,2.2],[0,-l+2,2.2],bottom?'m':'c',.9);
- for(const side of [-1,1]){line([side*h*.56,-l+1.3,2.1],[side*h*.52,-l+2.1,2.1],'d',1);line([side*h*.60,-l+2.7,2.5],[side*h*.45,-l+3.1,2.5],'e',.8);}
- for(const side of [-1,1]){poly([[side*b*.43,-l+3,1],[side*(b*.67+1.3),-l+1,1.5],[side*(b*.64+.6),-l+5,1]],'c');poly([[side*b*.34,-l+3,1.6],[side*b*.56,-l+2,1.6],[side*b*.4,-l+1.6,1.6]],'e');}
- for(let i=0;i<3;i++)poly([[-.75,-6+i*4,2.2],[0,-8+i*4,3],[.75,-6+i*4,2.2],[0,-5+i*4,2.2]],bottom?'d':'c');
- if(spec.rider&&!bottom){
-  // Saddle pad, seated rider with legs on either side and cap/helm. The high
-  // title artwork compiles a second native detail grid, not an enlarged icon.
-  poly([[-b*.75,-1,2.1],[b*.75,-1,2.1],[b*.82,3.2,2.1],[-b*.82,3.2,2.1]],'s');
-  poly([[-b*.67,-.4,2.3],[b*.67,-.4,2.3],[b*.7,2.8,2.3],[-b*.7,2.8,2.3]],'g');
-  for(const side of [-1,1]){line([side*.85,1.3,4.2],[side*b*.84,2.5,2.2],'k',1.2);line([side*.8,-.9,4],[side*b*.68,-4.1,2.5],'t',.7);}
-  poly([[-1.7,.6,4.3],[-1.4,-1.8,4.3],[1.4,-1.8,4.3],[1.7,.6,4.3],[1.15,2.2,4.3],[-1.15,2.2,4.3]],'i');poly([[-1.1,.4,5],[-1,-1.8,5],[1,-1.8,5],[1.1,.5,5],[.7,1.7,5],[-.7,1.7,5]],type==='player'?'k':'r');
-  poly([[-1.65,-2,5.4],[-1.4,-4.2,5.4],[1.4,-4.2,5.4],[1.62,-2,5.4],[.85,-1.2,5.4],[-.85,-1.2,5.4]],'i');poly([[-1.15,-2.2,5.9],[-.9,-3.65,5.9],[.9,-3.65,5.9],[1.15,-2.1,5.9]],'q');line([-.9,-3.6,6.1],[.9,-3.6,6.1],'j',.8);line([-.75,-1,4.9],[.75,-1,4.9],'t',.6);line([-1.5,-.25,5.3],[-2.6,3.4,3.4],type==='player'?'j':'r',1.1);
+ // Projected fine strokes stay connected through edge-on roll, unlike
+ // independently flattened 3D lines with no visible thickness.
+ function line(a,b,color,weight=.8){
+  const [x,y]=project(a),[xx,yy]=project(b),steps=Math.max(1,Math.ceil(Math.hypot(xx-x,yy-y))),r=Math.max(.42,weight*res*.5);
+  for(let k=0;k<=steps;k++){const t=k/steps,px=x+(xx-x)*t,py=y+(yy-y)*t;
+   for(let iy=Math.max(0,Math.floor(py-r));iy<=Math.min(grid-1,Math.floor(py+r));iy++)for(let ix=Math.max(0,Math.floor(px-r));ix<=Math.min(grid-1,Math.floor(px+r));ix++)if(Math.hypot(ix+.5-px,iy+.5-py)<=r+.35)rows[iy][ix]=color;
+  }
  }
- return compilePixelRecipe({width:grid,height:grid,x:-32*res,y:-32*res,palette:palate,rows:rows.map(r=>r.join(''))});
+ const torsoZ=1.4,boneRoot=b*.83;
+ // Articulated shoulder-to-wrist deformation. The distal membrane follows
+ // the wrist's delayed stroke, with a little trailing-edge camber; forward
+ // input folds the wings backward, backward opens their full sail.
+ const wp=(side,x,y)=>{
+  const u=clamp((x-boneRoot)/Math.max(1,w-boneRoot),0,1),d=Math.max(0,x-boneRoot),hinge=stroke*(1-u*.25)+lag*u*.36;
+  const lateral=boneRoot+d*Math.cos(hinge),z=.8+d*Math.sin(hinge)+(y>2?u*stroke*.9:0);
+  return [side*lateral,y+(1-spanPose)*u*1.6+lag*u*u*1.9,z];
+ };
+ const wing=(side,pts,col)=>poly(pts.map(([x,y])=>wp(side,x,y)),col);
+ function drawWing(side){
+  const root=boneRoot,lead=spec.lead,depth=spec.chord;
+  // Arm, elbow, hooked wrist, long tapered distal finger and three
+  // scalloped trailing fingers, each separated by a deliberate curved notch.
+  const shoulder=[root,-5],elbow=[w*.33,-8+lead*.65],wrist=[w*.61,-11+lead],tip=[w,-5+lead],
+   outer=[w*.86,8.8*depth],notch1=[w*.735,4.7*depth],middle=[w*.60,11.2*depth],
+   notch2=[w*.475,6.8*depth],inner=[w*.34,9.6*depth],base=[root,5];
+  const contour=[shoulder,elbow,wrist,[w*.66,-12+lead],tip,[w*.97,-.2+lead*.4],outer,[w*.80,6.3*depth],notch1,[w*.67,6.0*depth],middle,[w*.54,8.2*depth],notch2,[w*.40,7.8*depth],inner,[w*.23,7.2*depth],base];
+  wing(side,contour,'i');
+  const inset=contour.map(([x,y])=>[root+(x-root)*.945,y*.91]);
+  const nearer=side*si>.18,mem=bottom?'n':nearer?'v':'w';
+  wing(side,inset,mem);
+  const wd=bottom?'d':'n',wm=bottom?'n':'v',wl=bottom?'v':'w';
+  wing(side,[shoulder,elbow,wrist,tip,[w*.72,-2],notch1,[w*.42,0],base],wm);
+  wing(side,[wrist,tip,[w*.94,.5],outer,[w*.80,6.3*depth],notch1],wl);
+  wing(side,[wrist,notch1,[w*.67,6.0*depth],middle,[w*.54,8.2*depth],notch2,[w*.43,1]],bottom?'n':'v');
+  wing(side,[wrist,[w*.43,1],notch2,inner,[w*.23,7.2*depth],base],bottom?'d':'n');
+  wing(side,[[root,-2],[w*.34,-5],[w*.48,-2],[w*.34,2],[root,3]],bottom?'m':'w');
+  // Actual membrane rays connect wrist to fingers. Fine inner shadow
+  // leaves open triangular sail planes, not a stack of decorative stripes.
+  for(const target of [outer,middle,inner])line(wp(side,...wrist),wp(side,...target),wd,.58);
+  line(wp(side,...shoulder),wp(side,...elbow),'i',1.8);
+  line(wp(side,...shoulder),wp(side,...elbow),bottom?'m':'h',1.05);
+  line(wp(side,...elbow),wp(side,...wrist),'i',1.7);
+  line(wp(side,...elbow),wp(side,...wrist),bottom?'m':'h',.95);
+  line(wp(side,...wrist),wp(side,...tip),bottom?'m':'c',.75);
+  const thumb=wp(side,w*.65,-12+lead);line(wp(side,...wrist),thumb,'e',.7);
+ }
+ // Tail ribbon is a connected tapered solid, not detached decorative fins.
+ // Base and tip react at different phases; a bank leaves the bulb and
+ // flexible tip slightly behind the dragon before they catch up.
+ const L=Math.min(l+10-(type==='scout'?2:0),27.2),tailNodes=[];
+ for(let i=0;i<=8;i++){
+  const u=i/8,y=4+(L-4)*u,turn=-si*.9*u*u;
+  const x=(tailPose*.95*Math.sin(u*Math.PI*.85)+tailLag*1.35*u*u+turn*2.4)*u;
+  tailNodes.push({x,y,z:.7*Math.sin(u*Math.PI),w:Math.max(.50,b*.65*(1-u)**.92+.32)});
+ }
+ function ribbon(nodes,shrink=0){const a=nodes.map((p,i)=>{const prev=nodes[Math.max(0,i-1)],next=nodes[Math.min(nodes.length-1,i+1)],len=Math.hypot(next.x-prev.x,next.y-prev.y)||1;return [p.x+(next.y-prev.y)/len*Math.max(.18,p.w-shrink),p.y-(next.x-prev.x)/len*Math.max(.18,p.w-shrink),p.z];});const d=nodes.map((p,i)=>{const prev=nodes[Math.max(0,i-1)],next=nodes[Math.min(nodes.length-1,i+1)],len=Math.hypot(next.x-prev.x,next.y-prev.y)||1;return [p.x-(next.y-prev.y)/len*Math.max(.18,p.w-shrink),p.y+(next.x-prev.x)/len*Math.max(.18,p.w-shrink),p.z];});return a.concat(d.reverse());}
+ function drawTail(){
+  poly(ribbon(tailNodes),'i');poly(ribbon(tailNodes,.55),bottom?'d':'m');
+  for(let i=1;i<tailNodes.length;i++){const p=tailNodes[i-1],q=tailNodes[i];line([p.x-p.w*.30,p.y,p.z+.5],[q.x-q.w*.30,q.y,q.z+.5],bottom?'m':'h',.64);}
+  for(const i of [2,4,6]){const p=tailNodes[i];if(type==='boss'||type==='bomber')poly([[p.x-.7,p.y,p.z+.4],[p.x+.25,p.y-1.5,p.z+2.2],[p.x+1,p.y+1.3,p.z+.4]],'c');else line([p.x-p.w*.55,p.y,p.z+.5],[p.x+p.w*.6,p.y+.4,p.z+.5],bottom?'d':'h',.58);}
+  const p=tailNodes.at(-1),w=type==='boss'?3.4:type==='bomber'?2.8:2.1;
+  const at=(x,y,z=0)=>[p.x+x,p.y+y,p.z+z],tip=spec.tip;
+  const tipPoly=pts=>poly(pts.map(q=>at(...q)),'i');
+  const inset=pts=>poly(pts.map(q=>at(...q)),bottom?'d':'h');
+  if(tip==='fork'){tipPoly([[-1,-1],[-w,2],[-w,4],[0,2],[w,4],[w,2],[1,-1]]);inset([[-.6,0],[-w*.6,2.7],[0,1.7],[w*.6,2.7],[.6,0]]);}
+  else if(tip==='club'){tipPoly([[-1,-1],[-w,0],[-w-.6,2],[-w*.65,3.3],[0,4.4],[w,2.7],[w,0],[1,-1]]);inset([[-.8,0],[-w*.65,.6],[-w*.65,2],[0,3.2],[w*.65,1.7],[w*.5,.2]]);line(at(-w*.45,.4),at(-w-1,-.6),'e',.65);line(at(w*.55,1.3),at(w+1,2.5),'e',.65);}
+  else if(tip==='crown'){tipPoly([[-1,-1],[-w,0],[-w,2],[-w*.46,1.8],[0,4],[w*.45,1.8],[w,2],[w,0],[1,-1]]);inset([[-w*.64,.4],[0,0],[w*.64,.4],[0,3]]);}
+  else if(tip==='barb'){tipPoly([[-.8,-1],[-w*.6,1],[0,3],[w*.65,1],[.8,-1]]);line(at(0,0),at(0,2),'c',.65);}
+  else if(tip==='blade'){tipPoly([[-1,-1],[-w,1],[-w*.3,3],[0,4],[w*.3,3],[w,1],[1,-1]]);inset([[-w*.5,1],[0,0],[w*.5,1],[0,3]]);}
+  else {tipPoly([[-.8,-1],[-w,0],[-w*.82,2],[0,4],[w*.82,2],[w,0],[.8,-1]]);inset([[-w*.62,.6],[0,-.1],[w*.62,.6],[0,3]]);}
+ }
+ const far=si>=0?-1:1,near=-far;
+ drawWing(far);drawTail();
+ // Far legs folded along ribs; broad shoulders and hip volume make a real
+ // animal body even when seen edge-on, instead of a flat aircraft fuselage.
+ function leg(side){
+  for(const [y,dy]of [[-3,-1],[4,1]]){
+   const a=[side*b*.62,y,.4],k=[side*(b+1.3),y+dy*1.1,-.4],foot=[side*(b+1.75),y+dy*3,-.7];
+   line(a,k,'i',1.9);line(k,foot,'i',1.5);line(a,k,bottom?'m':'h',1.05);line(k,foot,bottom?'m':'d',.9);
+   for(const t of [-.38,.38])line([foot[0]+side*t,foot[1],foot[2]],[foot[0]+side*t,foot[1]+dy*.9,foot[2]],'e',.55);
+  }
+ }
+ leg(far);
+ // Volumetric side/underside profiles. The depth of neck and belly remains
+ // visible during a quarter roll. Distinct dorsal and ventral palettes.
+ const side=near*b*.61;
+ poly([[side,-7,1.5],[side,-10,1.2],[side,-l+3,1],[side,-l+1,.1],[side,-l+4,-1.8],[side,-8,-2.5],[side,0,-3.0],[side,7,-.8],[side,5,1.7]],'i');
+ poly([[side,-6,1.5],[side,-l+4,.8],[side,-l+3,-.4],[side,-7,-1.65],[side,0,-2.15],[side,5,-.6],[side,4,1.4]],bottom?'m':'d');
+ const top=[[-b*.56,-l+4],[-b*.34,-l+1],[b*.34,-l+1],[b*.56,-l+4],[b*.72,-8],[b*1.04,-4],[b*1.04,1],[b*.74,5],[b*.37,7],[-b*.37,7],[-b*.74,5],[-b*1.04,1],[-b*1.04,-4],[-b*.72,-8]];
+ const bodyLayer=bottom?-1.25:torsoZ;
+ poly(top.map(([x,y])=>[x,y,bodyLayer]),'i');
+ poly(top.map(([x,y])=>[x*.78,y*.94,bodyLayer+.35]),bottom?'m':'m');
+ poly([[-b*.34,-l+4,bodyLayer+.7],[-b*.21,-9,bodyLayer+.9],[-b*.57,-4,bodyLayer+1],[-b*.45,1,bodyLayer+.7],[0,5,bodyLayer+.4],[b*.42,1,bodyLayer+.7],[b*.44,-4,bodyLayer+1],[b*.23,-9,bodyLayer+.9],[0,-l+4,bodyLayer+.7]],bottom?'v':'h');
+ // Dorsal plates and neck scales are clustered pixels, not a noisy texture.
+ for(const y of [-8,-5,0,4]){const q=b*(y<-5?.39:.54);line([-q,y,bodyLayer+.5],[q,y+.3,bodyLayer+.5],bottom?'h':'m',.65);}
+ if(!bottom)for(const y of [-7,-3,1,5])poly([[-.55,y+.6,bodyLayer+1],[0,y-1.5,bodyLayer+2.2],[.65,y+.6,bodyLayer+1],[0,y+1.2,bodyLayer+1]],'c');
+ leg(near);
+ // Horned jaw, brow and muzzle. The lower jaw splays forward/down while
+ // emitting a real shot, exposing dark cavity, teeth, and ember light.
+ const h=b*.72+1.05,headZ=bottom?-.7:1.6,open=[0,1,.48][mouth]||0;
+ const head=[[-h*.80,-l+2],[-h*.68,-l],[-h*.47,-l-1.2],[h*.47,-l-1.2],[h*.68,-l],[h*.80,-l+2],[h*.53,-l+4],[0,-l+4.7],[-h*.53,-l+4]];
+ if(open>0){
+  poly([[-h*.68,-l+.6,headZ-.4],[-h*.56,-l-2-open*2.4,headZ-1.2-open],[0,-l-3-open*2.7,headZ-1.6],[h*.56,-l-2-open*2.4,headZ-1.2-open],[h*.68,-l+.6,headZ-.4]],'i');
+  poly([[-h*.46,-l-.5,headZ-.3],[-h*.36,-l-2-open*1.75,headZ-1.4],[0,-l-2.6-open*1.6,headZ-1.3],[h*.36,-l-2-open*1.75,headZ-1.4],[h*.46,-l-.5,headZ-.3]],'a');
+  line([-h*.45,-l-1.4,headZ],[0,-l-2.2-open*1.2,headZ-.4],'f',.7);line([0,-l-1.4,headZ],[0,-l-2.35-open*1.1,headZ-.4],'u',.9);
+  for(const k of [-1,1])line([k*h*.40,-l-1.3,headZ],[k*h*.31,-l-2-open*.9,headZ-.55],'e',.60);
+ }
+ poly(head.map(([x,y])=>[x,y,headZ+1]),'i');
+ poly(head.map(([x,y])=>[x*.72,-l+(y+l)*.76,headZ+1.4]),bottom?'m':'h');
+ line([-h*.35,-l-.35,headZ+1.5],[h*.35,-l-.35,headZ+1.5],'c',.75);
+ for(const side of [-1,1]){
+  const hornBase=[side*h*.56,-l+2.5,headZ+1.2],hornTip=[side*(h*.95+1),-l+1,headZ+2.0];
+  poly([hornBase,hornTip,[side*h*.80,-l+4,headZ+1.0]],'i');line(hornBase,hornTip,'e',.75);
+  line([side*h*.52,-l+.4,headZ+1.5],[side*h*.44,-l+1.35,headZ+1.5],'d',.8);
+  line([side*h*.57,-l+2,headZ+1.6],[side*h*.43,-l+2.2,headZ+1.6],'e',.8);
+ }
+ // Splayed near wing covers its own shoulder at strong roll only. A normal
+ // soaring dragon keeps the clean rider/neck silhouette above both wings.
+ drawWing(near);
+ // Repaint the near shoulder root subtly over the arm attachment.
+ line([near*b*.62,-4,bodyLayer+.55],[near*b*.50,0,bodyLayer+.55],bottom?'m':'h',1.2);
+ if(spec.rider&&co>-.18){
+  const lean=clamp(-si*1.6+tailPose*.10,-1.8,1.8),seatZ=2.2,headR=type==='boss'?1.5:1.25;
+  // Bridle encircles the muzzle base. Two separate reins lead from the
+  // rider's clenched hands; head, shoulders and arms lean as one assembly.
+  line([-h*.45,-l+2.9,headZ+1.65],[h*.45,-l+2.9,headZ+1.65],'s',.85);
+  for(const k of [-1,1]){
+   const hand=[lean*.63+k*.95,-3.35,4.5],bit=[k*h*.46,-l+3,headZ+1.65],elbow=[lean+k*1.9,-1.2,4.7];
+   line(bit,hand,'s',.68);line(bit,hand,'t',.35);
+   line([lean+k*.86,.3,4.6],elbow,'i',1.65);line(elbow,hand,'k',1.15);line(hand,[hand[0]*.95,hand[1]-.4,hand[2]],'q',.8);
+  }
+  poly([[-b*.73,-.3,seatZ],[b*.73,-.3,seatZ],[b*.82,4.6,seatZ],[-b*.82,4.6,seatZ]],'s');
+  poly([[-b*.64,.15,seatZ+.3],[b*.64,.15,seatZ+.3],[b*.7,4.1,seatZ+.3],[-b*.7,4.1,seatZ+.3]],'g');
+  for(const k of [-1,1]){
+   const knee=[lean*.45+k*(b*.73),2.25,2.45],foot=[lean*.35+k*(b*.87),4.35,1.5];
+   line([lean+k*.88,.75,4.0],knee,'i',1.65);line([lean+k*.88,.75,4.0],knee,'k',1);line(knee,foot,'s',1.3);line(foot,[foot[0]-k*.3,foot[1]+.65,foot[2]],'t',.8);
+  }
+  const torso=[[lean-1.6,-1.6,4.5],[lean+1.6,-1.6,4.5],[lean+1.25,1.1,4.5],[lean+.8,2,4.3],[lean-.8,2,4.3],[lean-1.25,1.1,4.5]];
+  poly(torso,'i');poly(torso.map(([x,y,z])=>[lean+(x-lean)*.65,y*.8,z+.45]),type==='player'?'k':'r');
+  line([lean-.8,-1.4,5.1],[lean+.7,-1.1,5.1],'j',.78);
+  const cx=lean*1.15,cy=-3.1+(spanPose<0?-.35:.1),z=6;
+  poly([[cx-headR,cy-.65,z],[cx-.9,cy-1.65,z],[cx+.9,cy-1.65,z],[cx+headR,cy-.65,z],[cx+.84,cy+.9,z],[cx-.84,cy+.9,z]],'i');
+  poly([[cx-.85,cy-.5,z+.5],[cx-.55,cy-1.1,z+.5],[cx+.55,cy-1.1,z+.5],[cx+.85,cy-.5,z+.5],[cx+.62,cy+.45,z+.5],[cx-.62,cy+.45,z+.5]],'q');
+  line([cx-headR*.61,cy-.9,z+.7],[cx+headR*.61,cy-.9,z+.7],type==='player'?'j':'g',.8);
+  line([cx-.5,cy+.3,z+.7],[cx+.5,cy+.3,z+.7],'s',.55);
+ }
+ return compilePixelRecipe({width:grid,height:grid,x:-half*res,y:-half*res,palette,rows:rows.map(r=>r.join(''))});
 }
-export function skyDragonRecipe(type,bank=0,roll=false,dir=1,progress=0,face=-1,flap=0,flash=false,res=1,span=0){
- const angle=roll?Math.round(progress*24)*Math.PI/12*Math.sign(dir||1):Math.round(clamp(bank,-1,1)*5)*Math.PI/35;
- const spanPose=Math.round(clamp(span,-1,1)*2)/2;
- const key=[type,Math.round(angle*1000),face,flap,Number(flash),res,spanPose].join(':');
- if(!cache.has(key)){if(cache.size>=220)cache.delete(cache.keys().next().value);cache.set(key,buildPose(type,angle,face,clamp(flap|0,0,3),flash,res,spanPose));}
- return cache.get(key);
+
+export function skyDragonRecipe(type,bank=0,roll=false,dir=1,progress=0,face=-1,flap=0,flash=false,res=1,span=0,tailPose=0,tailLag=0,mouth=0){
+ const p=clamp(progress,0,1),eased=p*.68+p*p*(3-2*p)*.32;
+ const angle=roll?Math.round(eased*32)*Math.PI/16*Math.sign(dir||1):Math.round(clamp(bank,-1,1)*6)*Math.PI/33;
+ const spanPose=Math.round(clamp(span,-1,1)*2)/2,f=clamp(flap|0,0,beatAngles.length-1),tail=clamp(Math.round(tailPose),-2,2),lag=clamp(Math.round(tailLag),-2,2),jaw=clamp(mouth|0,0,2);
+ const key=[type,Math.round(angle*1000),face,f,Number(flash),res,spanPose,tail,lag,jaw,Number(roll)].join(':');
+ let recipe=cache.get(key);
+ if(!recipe){if(cache.size>=400)cache.delete(cache.keys().next().value);recipe=buildPose(type,angle,face,f,flash,res,spanPose,tail,lag,jaw,roll);cache.set(key,recipe);}
+ else{cache.delete(key);cache.set(key,recipe);}
+ return recipe;
 }
-export function paintNativeSkyDragon(c,type,x,y,t,flash=false,roll=false,dir=1,scale=1,bank=0,progress=0,span=0){
- const face=type==='player'?1:-1,res=scale>=2?2:1,phase=((t+(type==='boss'?.7:0))%3.4+3.4)%3.4,flap=phase<.58?Math.min(3,Math.floor(phase/.145)):0;
- const recipe=skyDragonRecipe(type,bank,roll,dir,progress,face,flap,flash,res,span);c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale/res,scale/res);drawPixelRecipe(c,recipe,0,0,0);c.restore();
+export function skyDragonMotion(type,t,bank=0,roll=false,progress=0,breathAge=-1){
+ const period=type==='boss'?3.9:type==='scout'?2.8:type==='interceptor'?2.9:3.4;
+ const phase=((t+(type==='boss'?.5:0))%period+period)%period;
+ const stroke=phase<.78?Math.min(8,Math.floor(phase/.087)):0;
+ const tail=clamp(Math.round(Math.sin(t*2.1)*1.6-bank*.6),-2,2);
+ const lag=clamp(Math.round(Math.sin(t*2.1-.8)*1.7-bank*.85+(roll?Math.sin(progress*TAU-1.1)*1.1:0)),-2,2);
+ const opening=type==='player'?.075:.11,closing=type==='player'?.117:.19;
+ const mouth=breathAge>=0&&breathAge<opening?1:breathAge>=opening&&breathAge<closing?2:0;
+ return {stroke,tail,lag,mouth};
+}
+export function paintNativeSkyDragon(c,type,x,y,t,flash=false,roll=false,dir=1,scale=1,bank=0,progress=0,span=0,breathAge=-1){
+ const face=type==='player'?1:-1,res=scale>=2?2:1,motion=skyDragonMotion(type,t,bank,roll,progress,breathAge);
+ const recipe=skyDragonRecipe(type,bank,roll,dir,progress,face,motion.stroke,flash,res,span,motion.tail,motion.lag,motion.mouth);c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale/res,scale/res);drawPixelRecipe(c,recipe,0,0,0);c.restore();
 }

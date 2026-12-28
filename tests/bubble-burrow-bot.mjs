@@ -12,7 +12,7 @@ export function makeBurrowBot(){
   const es=s.enemies.filter(e=>e.status==='active').map(e=>({...e,d:Math.abs(e.x-p.x)+Math.abs(e.y-p.y)*1.2+8}));
   const near=es.filter(e=>Math.abs(e.y-p.y)<17).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
   const t=bs.concat(es).sort((a,b)=>a.d-b.d)[0];
-  let dx=0,needJump=false;
+  let dx=0,needJump=false,drop=false;
   if(t){
    dx=t.x-p.x;const dy=t.y-p.y;
    if(t.bubble){needJump=dy<-8&&Math.abs(dx)<100;if(Math.abs(dx)<3)dx=0;}
@@ -21,7 +21,8 @@ export function makeBurrowBot(){
     if(Math.abs(dx)>19&&Math.abs(dx)<50&&Math.abs(dy)<12){dx=p.dir===Math.sign(dx)?0:Math.sign(dx)*7;}
     if(Math.abs(dx)<17&&Math.abs(dy)<18&&p.inv<=0){retreat=12;retreatDir=-Math.sign(dx||p.dir);needJump=true;}
    }
-   if(dy>10&&p.grounded&&Math.abs(dx)<22){
+   if(dy>16&&p.grounded&&p.y<198&&Math.abs(dx)<40){drop=true;needJump=true;}
+   if(dy>10&&p.grounded&&p.y>=198&&Math.abs(dx)<22){
     const pl=s.platforms.find(l=>Math.abs(l.y-p.y)<1&&p.x>=l.x&&p.x<=l.x+l.w);
     if(pl){const l=pl.x-12-p.x,r=pl.x+pl.w+12-p.x;dx=Math.abs(l)<Math.abs(r)?l:r;}
    }
@@ -30,6 +31,6 @@ export function makeBurrowBot(){
   if(retreat>0){retreat--;dx=retreatDir*50;}
   const jump=needJump&&(p.grounded||p.coyote>0)&&!prevJump;prevJump=jump;
   const aim=t&&!t.bubble&&Math.abs(t.x-p.x)<12&&Math.abs(t.y-p.y)>14?Math.sign(t.y-p.y):0;
-  return {x:Math.abs(dx)<3?0:Math.sign(dx),y:aim,secondary:jump,action:true};
+  return {x:Math.abs(dx)<3?0:Math.sign(dx),y:drop?1:aim,secondary:jump,action:true};
  };
 }
