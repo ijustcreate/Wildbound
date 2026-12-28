@@ -14,6 +14,7 @@ export const MUSIC_TRACKS = [
   { id: "tiptoe-through-the-canopy", name: "Tiptoe Through the Canopy", file: "assets/music/tiptoe-through-the-canopy.mp3" },
   { id: "the-altar-of-bone", name: "The Altar of Bone", file: "assets/music/the-altar-of-bone.mp3" },
 ];
+export const FELIX_ARCADE_MUSIC=Object.freeze({id:'felix-arcade-after-hours',name:'Pixel After Hours',file:'assets/music/felix-arcade-after-hours.wav'});
 export const musicTrack = id => MUSIC_TRACKS.find(track => track.id === id) || MUSIC_TRACKS[0];
 
 // Provisional title-based companions, not stems or verified matched arrangements.
@@ -42,6 +43,7 @@ const HOGWARTS_MUSIC_PAIRS = {
 export function expeditionMusicLevel(game, previous){
   const fallback=game.generatedEnvironment||game.environment||'forest';
   const design=game.trainTest?.design;
+  if(design?.activeRoom==='felix-arcade')return 'felix-arcade';
   if(design?.activeRoom==='holiday-thanksgiving')return 'holiday-thanksgiving';
   if(design?.activeRoom===HOGWARTS_TUNNEL_ROOM||['hogwarts-b1','hogwarts-b2'].includes(design?.activeRoom))return 'hogwarts-underground';
   if(hogwartsMap(design?.activeRoom))return 'hogwarts-castle';
@@ -53,6 +55,7 @@ export function expeditionMusicLevel(game, previous){
 }
 
 export function levelMusicPair(level='lobby',choice='adaptive',random=Math.random){
+  if(level==='felix-arcade'&&choice==='adaptive')return {calm:FELIX_ARCADE_MUSIC,combat:FELIX_ARCADE_MUSIC,approximate:false};
   const assigned=(level==='holiday-thanksgiving'?THANKSGIVING_TRACKS:HOGWARTS_MUSIC_PAIRS[level])||LEVEL_MUSIC_PAIRS[level]||LEVEL_MUSIC_PAIRS.forest;
   const calm=choice==='random'?MUSIC_TRACKS[Math.floor(random()*MUSIC_TRACKS.length)%MUSIC_TRACKS.length]
     :choice==='adaptive'?musicTrack(assigned.calm):musicTrack(choice);

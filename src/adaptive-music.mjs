@@ -45,7 +45,8 @@ export class AdaptiveMusic {
     this.mix+=(clamp(intensity)-this.mix)*(1-Math.exp(-dt/(intensity>.5?.65:2.4)));
     const total=this.volume*clamp(duck);
     for(const v of this.voices){
-      const share=v.retiring?0:v.track.id===this.pair?.combat.id?this.mix:1-this.mix;
+      const single=this.pair?.calm.id===this.pair?.combat.id;
+      const share=v.retiring?0:single?1:v.track.id===this.pair?.combat.id?this.mix:1-this.mix;
       const target=total*share;
       v.gain+=(target-v.gain)*(1-Math.exp(-dt/(v.retiring?.65:.28)));
       // A preview is a replacement soundtrack, not another layer. Keep the

@@ -70,6 +70,7 @@ import {REALM_EVENTS,startRealmEvent,seedRealmLife} from './realm-life.mjs';
 import {SHORE_GOBLIN_EVENT,tickShoreGoblin} from './shore-goblin-ai.mjs';
 import {tickMurlocFireEscape} from './shore-fire-escape.mjs';
 import {tickGhost,interruptGhost} from './ghost-ai.mjs';
+import {tickOverlookGhostPopulation,overlookGhostTargets,tickOverlookGhostIdle} from './overlook-ghosts.mjs';
 import {interruptShoreGoblin} from './shore-goblin-state.mjs';
 import {encounterCue} from './encounter-cues.mjs';
 import {weaponHitContext} from './dark-essence.mjs';
@@ -1912,6 +1913,7 @@ export class Game {
   }
   tickCombatActors(dt){
     tickSquirrelPopulation(this,dt);
+    tickOverlookGhostPopulation(this);
     const tick=()=>withStructureCollisionQueries(this,()=>{
       if(this.trainTest)prepareSiege(this);
       return duringCrowd(this,this.enemies,spacingRadius,grid=>this.updateCombatActors(dt,grid));
@@ -1961,6 +1963,7 @@ export class Game {
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
       let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p)&&(e.kind==='succubus'||!isCharmed(p))));
+      alive=overlookGhostTargets(this,e,alive);
       observeEnemyAggro(this,e,alive,creatures[e.kind]?.stats?.detection);
       if(e.trialRole==='shadow'||e.trialRole==='spirit'||e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}
       if(e.wildSlimeRole){
@@ -2049,7 +2052,7 @@ export class Game {
       if(e.kind==='dreadmane_lion'){tickDreadmaneLion(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(e.kind==='zombie'){tickZombie(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(unitStartingArea(e.kind)==='any'){const safe=realmSafeSpawn(this,e);if(!safe)continue;Object.assign(e,safe);}
-      if(e.kind==='ghost'){if(e.happinessDevourer){e.coldPulse=(e.coldPulse||0)+dt;if(e.coldPulse>=.4){e.coldPulse=0;for(const target of alive)if(distance(e,target)<92)target.slowUntil=Math.max(target.slowUntil||0,this.time+.55);this.effects.push({x:e.x,y:e.y-14,particle:'cold-mist',color:'#9ddfff',life:.5});}}tickGhost(this,e,alive,dt,cfg?.stats,beh);continue;}
+      if(e.kind==='ghost'){if(!alive.length&&tickOverlookGhostIdle(this,e,dt))continue;if(e.happinessDevourer){e.coldPulse=(e.coldPulse||0)+dt;if(e.coldPulse>=.4){e.coldPulse=0;for(const target of alive)if(distance(e,target)<92)target.slowUntil=Math.max(target.slowUntil||0,this.time+.55);this.effects.push({x:e.x,y:e.y-14,particle:'cold-mist',color:'#9ddfff',life:.5});}}tickGhost(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(e.kind==='anaconda'){tickAnaconda(this,e,alive,dt,cfg?.stats,cfg?.behaviors);continue;}
       if(e.kind === "wolf"){tickWolf(this,e,alive,dt);continue;}
       const nearest = chooseEnemyTarget(this,e,alive);
