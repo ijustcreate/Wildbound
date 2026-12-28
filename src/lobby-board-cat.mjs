@@ -1,5 +1,5 @@
 import {LOBBY_BOARD} from './lobby-board.mjs';
-import {drawHoneyCat,honeyCatMotion} from './honey-cat.mjs';
+import {drawHoneyCat,drawCatTreatHearts,honeyCatMotion} from './honey-cat.mjs';
 import {take} from './items.mjs';
 import {poseAt} from './player-motion.mjs';
 import {knownClassicAreas,characterWildsUnlocked} from './classic-discovery.mjs';
@@ -181,22 +181,72 @@ export function frodoView(p,topic='hello',s=null){
  return {text:lines[topic]||lines.hello,choices};
 }
 const actor=s=>({...s,hp:1,catCoat:'frodo-tabby',treatHearts:s.hearts,moving:s.moving,idle:s.perchPose==='drape'||s.perchPose==='sleep'||s.friendPose==='sleep'?'sleep':s.moving?'walk':'sit',...(Number.isFinite(s.ballPaw)?{animationAction:'attack',playerFrame:s.ballPaw*(honeyCatMotion.clips.attack.length-1)}:{})});
-export function drawFrodo(c,s,time,talking=false){
- if(!frodoVisible(s))return;
- c.save();c.imageSmoothingEnabled=false;c.fillStyle='#312b2780';c.fillRect(Math.round(s.x)-6,Math.round(s.y-(s.depthFloor?s.furniturePlay?.support?.surfaceHeight||0:0))+1,13,3);
- c.translate(Math.round(s.x),Math.round(s.y-(s.elevation||0)));
-  const a=actor(s);
- if(s.perchPose==='drape'||s.perchPose==='sleep'||s.friendPose==='sleep'){
-  const pose=poseAt(honeyCatMotion,'sleep',honeyCatMotion.clips.sleep.length-1);
-  if(s.perchPose==='drape'){
-   // Head and body retain their native sleep pose, with the nearer forepaw
-   // softly dangling just beyond the perch and the hinged tail tip swaying.
-   pose.frontPawL[1]+=1.8;pose.frontPawL[2]-=3.7;pose.elbowL[2]-=1.6;
-   const flick=Math.sin((s.tailFlick||0)*Math.PI*2);pose.tailMid[0]+=flick;pose.tailTip[0]+=2.5*flick;pose.tailTip[2]+=1.3*Math.abs(flick);
-  }
-  drawHoneyCat(c,a,time,honeyCatMotion,pose);
- }else drawHoneyCat(c,a,time);
+export const FRODO_WORLD_SCALE=1.07;
+const SPRITE_SIZE=64,SPRITE_X=32,SPRITE_Y=46;
+let sprite,mask,drawn,drawnTime,drawnKey,points;
+function frodoPose(s){
+ if(s.perchPose!=='drape'&&s.perchPose!=='sleep'&&s.friendPose!=='sleep')return null;
+ const pose=poseAt(honeyCatMotion,'sleep',honeyCatMotion.clips.sleep.length-1);
+ if(s.perchPose==='drape'){
+  pose.frontPawL[1]+=1.8;pose.frontPawL[2]-=3.7;pose.elbowL[2]-=1.6;
+  const flick=Math.sin((s.tailFlick||0)*Math.PI*2);pose.tailMid[0]+=flick;pose.tailTip[0]+=2.5*flick;pose.tailTip[2]+=1.3*Math.abs(flick);
+ }
+ return pose;
+}
+function frodoSprite(s,time){
+ const key=[s.faceX,s.faceY,s.moving,s.perchPose,s.friendPose,s.tailFlick,s.ballPaw].join('|');
+ if(sprite&&drawn===s&&drawnTime===time&&drawnKey===key)return;
+ if(!sprite){
+  sprite=document.createElement('canvas');mask=document.createElement('canvas');
+  for(const surface of [sprite,mask]){surface.width=SPRITE_SIZE;surface.height=SPRITE_SIZE;}
+ }
+ const sc=sprite.getContext('2d');sc.clearRect(0,0,SPRITE_SIZE,SPRITE_SIZE);sc.save();
+ sc.imageSmoothingEnabled=false;sc.translate(SPRITE_X,SPRITE_Y);
+ points=drawHoneyCat(sc,{...actor(s),treatHearts:0},time,honeyCatMotion,frodoPose(s));sc.restore();
+ const mc=mask.getContext('2d');mc.globalCompositeOperation='source-over';mc.clearRect(0,0,SPRITE_SIZE,SPRITE_SIZE);
+ mc.drawImage(sprite,0,0);mc.globalCompositeOperation='source-in';mc.fillStyle='#282321';mc.fillRect(0,0,SPRITE_SIZE,SPRITE_SIZE);mc.globalCompositeOperation='source-over';
+ drawn=s;drawnTime=time;drawnKey=key;
+}
+function frodoSupport(s){
+ const f=s.furniturePlay?.support;
+ return f&&s.depthFloor!=null&&Math.abs((s.elevation||0)-(f.surfaceHeight||0))<.1?f:null;
+}
+// The animated silhouette itself casts the shadow, not a fixed rectangle.
+// Ground projection precedes furniture; perched projection is clipped to
+// the actual support and is painted immediately before the cat.
+export function drawFrodoShadow(c,s,time,lighting,perched=false){
+ if(!frodoVisible(s)||typeof document==='undefined')return;
+ const support=frodoSupport(s);if(!!support!==perched)return;
+ const surface=support?.surfaceHeight||0,lift=Math.max(0,(s.elevation||0)-surface);
+ frodoSprite(s,time);
+ const source=(lighting?.sources||[]).map(l=>{
+  const h=l.height??36,dx=s.x-l.x,dy=s.y-l.y,d=Math.hypot(dx,dy,(s.elevation||0)+8-h);
+  return {dx,dy,strength:Math.max(0,1-d/(l.radius||1))**2*(l.intensity??1)*(l.flicker??1)};
+ }).sort((a,b)=>b.strength-a.strength)[0];
+ const weight=Math.min(1,(source?.strength||0)*3),len=Math.hypot(source?.dx||0,source?.dy||0)||1;
+ const dx=.7*(1-weight)+(source?.dx||0)/len*weight,dy=.55*(1-weight)+(source?.dy||0)/len*weight;
+ c.save();c.imageSmoothingEnabled=false;
+ if(support){c.beginPath();c.rect(support.x,support.y-surface,support.w,support.h);c.clip();}
+ c.translate(Math.round(s.x+dx*(lift*.32+2)),Math.round(s.y-surface+dy*(lift*.32+2)+1));
+ c.globalAlpha*=Math.max(.12,.28-lift*.0015);
+ c.transform(FRODO_WORLD_SCALE,0,-dx*.52,-.22-dy*.24,0,0);
+ c.drawImage(mask,-SPRITE_X,-SPRITE_Y);
  c.restore();
+}
+export function drawFrodo(c,s,time,talking=false,lighting=null){
+ if(!frodoVisible(s))return;
+ drawFrodoShadow(c,s,time,lighting,true);
+ c.save();c.imageSmoothingEnabled=false;
+ c.translate(Math.round(s.x),Math.round(s.y-(s.elevation||0)));
+ c.scale(FRODO_WORLD_SCALE,FRODO_WORLD_SCALE);
+ if(typeof document==='undefined'){drawHoneyCat(c,actor(s),time,honeyCatMotion,frodoPose(s));c.restore();return;}
+ frodoSprite(s,time);
+ // A one-pixel, partially translucent neutral edge, with no halo around
+ // emotes or hearts. Paint the cached sprite over its four contour offsets.
+ c.save();c.globalAlpha*=.48;
+ for(const [x,y] of [[-1,0],[1,0],[0,-1],[0,1]])c.drawImage(mask,x-SPRITE_X,y-SPRITE_Y);
+ c.restore();c.drawImage(sprite,-SPRITE_X,-SPRITE_Y);
+ drawCatTreatHearts(c,actor(s),points);c.restore();
 }
 export function drawFrodoPortrait(c,speaking=false,t=0){
  c.save();c.imageSmoothingEnabled=false;c.translate(10,28);

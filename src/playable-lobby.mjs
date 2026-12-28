@@ -13,7 +13,7 @@ import {FLOO_WITCH,witchView,witchAction} from './lobby-floo-witch.mjs';
 import {tickFrodoBall} from './lobby-frodo-ball.mjs';
 import {tickLobbyFriendship} from './lobby-frodo-friendship.mjs';
 import {tickFrodoFurniture,interruptFrodoFurniture} from './lobby-frodo-furniture.mjs';
-import {FRODO,newFrodo,tickFrodo,frodoVisible,frodoVisiting,frodoInteraction,frodoCanSpeak,frodoEmote,frodoView,offerFrodoTreat,drawFrodo,makeFrodoPortrait,tickFrodoPortrait} from './lobby-board-cat.mjs';
+import {FRODO,newFrodo,tickFrodo,frodoVisible,frodoVisiting,frodoInteraction,frodoCanSpeak,frodoEmote,frodoView,offerFrodoTreat,drawFrodo,drawFrodoShadow,makeFrodoPortrait,tickFrodoPortrait} from './lobby-board-cat.mjs';
 import {newFlooMouse,tickFlooMouse,flooMouseVisible,flooMouseInteraction,drawFlooMouse,drawFlooMouseHole,setMouseEmote} from './lobby-floo-mouse.mjs';
 import {discoverFloo,knowsFloo,drawFlooRune} from './floo-knowledge.mjs';
 import {getGamepads} from './gamepads.mjs';
@@ -1378,6 +1378,7 @@ export class PlayableLobby {
       }
       return {actor,shadowSeat,depth:lobbyActorDepth(actor,furniture,LOBBY_SCENE_PROPS)};
     });
+    drawFrodoShadow(c,this.state.frodo,this.practice.time,this.animator.lighting);
     const scene=[
       ...LOBBY_SCENE_PROPS.map(o=>({depth:lobbyPropDepth(o),object:o})),
       ...(this.getGame().lobbyVictoryChest?[{depth:LOBBY_VICTORY_CHEST.depth,object:LOBBY_VICTORY_CHEST}]:[]),
@@ -1396,7 +1397,7 @@ export class PlayableLobby {
         c.restore();continue;
       }
       if(entry.ball){drawLobbyPlayBall(c,entry.ball);continue;}
-      if(entry.frodo){const cat=this.state.frodo,talking=[...this.state.members.values()].some(p=>p.spawned&&p.panel==='board-cat');drawFrodo(c,cat,this.practice.time,talking);continue;}
+      if(entry.frodo){const cat=this.state.frodo,talking=[...this.state.members.values()].some(p=>p.spawned&&p.panel==='board-cat');drawFrodo(c,cat,this.practice.time,talking,this.animator.lighting);continue;}
       if(entry.witch){const mouse=this.state.flooMouse,talking=[...this.state.members.values()].some(p=>p.spawned&&p.panel==='floo-witch');drawFlooMouse(c,mouse,this.practice.time,talking);continue;}
       if(entry.actor){
         const actor=entry.actor,slot=this.television.players.get(actor.id)?.slot;

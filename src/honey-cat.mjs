@@ -85,6 +85,10 @@ export function drawHoneyCat(c,a,time=0,model=honeyCatMotion,supplied=null){
   if((a.forceEyesOpen||chosen!=='sleep')&&!(runebound&&chosen==='death')){c.fillStyle=coat?.eye||pal.eye;c.fillRect(Math.round(e.x)-1,Math.round(e.y),2,1);}
  },p.head.depth+.8);
  paintLayers(q,model,d,c,p);
+ drawCatTreatHearts(c,a,p);
+ return p;
+}
+export function drawCatTreatHearts(c,a,p){
  if(a.treatHearts>0){
   const age=3.2-a.treatHearts;
   for(let n=0;n<2;n++){
