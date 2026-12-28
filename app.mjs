@@ -2532,9 +2532,11 @@ function inputFrame() {
   }
   if(chessWasOpen||arcadeWasOpen)for(const pad of pads){
     chessExitHeld.set(pad.index,new Set(Array.from(pad.buttons).flatMap((b,i)=>b.pressed?[i]:[])));
-    // Chess and the visiting explorer retain movement. Only cabinet owner's
-    // stick must return to neutral before gameplay can resume underneath.
-    if(chessWasOpen||arcadeWasOpen.dataset.game!=='air-hockey'&&!felixArcadeOwnsPad(pad.index))modalControllerHeld.delete(pad.index);
+    // Midnight Hunt is played with continuous stick movement. Like chess,
+    // let the analog direction return to the explorer when the cabinet closes;
+    // the held-button snapshot still suppresses B, A, shoulders and D-pad
+    // actions until individually released. Other cabinets retain their policy.
+    if(chessWasOpen||arcadeWasOpen.dataset.game==='midnight-hunt'||arcadeWasOpen.dataset.game!=='air-hockey'&&!felixArcadeOwnsPad(pad.index))modalControllerHeld.delete(pad.index);
   }
   for (const rawPad of pads) {
     let pad=rawPad;
@@ -2606,6 +2608,7 @@ function inputFrame() {
     if(lobbyLanding?.waitingForRelease(pad)){inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
     if(lobbyLanding?.active&&!modal&&(active||pendingControllerJoins.has(claimKey))&&lobbyLanding.activate(device,pad)){pendingControllerJoins.delete(claimKey);pendingControllerSettings.delete(claimKey);inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
     if(modal&&openDialog.id!=='wildbound-chess'&&
+      !(openDialog.id==='felix-arcade-cabinet'&&openDialog.dataset.game==='midnight-hunt')&&
       (openDialog.id!=='felix-arcade-cabinet'||openDialog.dataset.game==='air-hockey'||felixArcadeOwnsPad(pad.index)))modalControllerHeld.add(pad.index);
     if(!modal&&modalControllerHeld.has(pad.index)){
       if(pad.buttons.some(b=>b.pressed)||pad.axes.some(v=>Math.abs(v)>.35)){inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;}
