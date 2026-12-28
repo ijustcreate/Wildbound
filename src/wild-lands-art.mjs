@@ -40,7 +40,7 @@ import {drawCastleMapMark} from './wild-castle-exterior.mjs';
 import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {coastalSiteIntersects} from './wild-coastal-sites.mjs';
-import {beaconDeck,stoneBridgeDeck,brinebellSurface,brinebellRoadAt,brinebellClearing,outlyingPierAt} from './brinebell-layout.mjs';
+import {beaconDeck,stoneBridgeDeck,BRINEBELL_WOOD_PIERS,brinebellSurface,brinebellRoadAt,brinebellClearing,outlyingPierAt} from './brinebell-layout.mjs';
 import {inReedwatchBasin} from './reedwatch-layout.mjs';
 import {drawMermaidLagoonMap,mermaidLagoonGroundTone,mermaidLagoonWaterOpacity,mermaidLagoonWaterTone} from './wild-mermaid-lagoon.mjs';
 import {drawSkullRockMap,skullRockGround} from './wild-skull-rock.mjs';
@@ -133,8 +133,8 @@ export function nativeWaterBlock(d,left,top){
 const material=[null,'grass','water','shallow'];
 const code=kind=>kind==='grass'?1:kind==='shallow'?3:2;
 export function nativeWaterRuns(d,x,y,surface){
- if(!d.activeRoom&&[beaconDeck,stoneBridgeDeck].some(deck=>x+36>deck.x&&x-4<deck.x+deck.w&&y+36>deck.y&&y-4<deck.y+deck.h))
-  return waterRunsAt(x,y,(u,v)=>brinebellSurface(u,v,true));
+ if(!d.activeRoom&&[beaconDeck,stoneBridgeDeck,...BRINEBELL_WOOD_PIERS].some(deck=>x+36>deck.x&&x-4<deck.x+deck.w&&y+36>deck.y&&y-4<deck.y+deck.h))
+  return waterRunsAt(x,y,(u,v)=>brinebellSurface(u,v,true)??sketchSurfaceAt(u,v));
  // Decks are walkable but the surf follows the natural bank underneath.
  if(!d.activeRoom&&outlyingPierAt(x+16,y+16,29))return waterRunsAt(x,y,sketchSurfaceAt);
  const paved=stationWaterBlocker(d,x,y);

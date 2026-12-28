@@ -1,3 +1,4 @@
+import {resetTwilightFireCoverage,noteTwilightFireCoverage,isOrdinaryFireParticle} from './twilight-fire-coverage.mjs';
 import {beats,beatTime} from './pixel-beats.mjs';
 import {CARTOON_EFFECTS,FX_STYLES} from './cartoon-fx-presets.mjs';
 import {drawCartoonFX} from './cartoon-fx-render.mjs';
@@ -82,6 +83,7 @@ export function portalParticleSamples(effect,time,seed=0){
 }
 const frames=new WeakMap(),palettes=new WeakMap();
 export function beginParticleFrame(c,{budget=768,maxEmitters=48,maxPixelFx=12,quality=1,reducedMotion=false}={}){
+ resetTwilightFireCoverage(c);
  const state={budget:Math.max(0,Math.min(2000,budget|0)),maxEmitters:Math.max(0,Math.min(100,maxEmitters|0)),quality:Math.max(.2,Math.min(1,quality)),reducedMotion:!!reducedMotion,maxPixelFx:Math.max(0,Math.min(24,maxPixelFx|0)),pixelFxEmitters:0,draws:0,emitters:0,culled:0};frames.set(c,state);return state;
 }
 export const particleFrameStats=c=>({...frames.get(c)});
@@ -94,6 +96,13 @@ export function drawParticleEffect(c,id,x,y,time,seed=0,context){
  if(c.getTransform&&c.canvas){const m=c.getTransform(),sx=m.a*x+m.c*y+m.e,sy=m.b*x+m.d*y+m.f,extent=(effect.pixelfx?pixelFxExtent(effect):effect.spread+effect.orbit+Math.abs(effect.speedY)*effect.life+Math.abs(effect.gravity)*effect.life**2+180)*Math.max(Math.hypot(m.a,m.b),Math.hypot(m.c,m.d));if(sx+extent<0||sy+extent<0||sx-extent>c.canvas.width||sy-extent>c.canvas.height){if(frame)frame.culled++;return;}}
  if(effect.pixelfx&&frame&&frame.pixelFxEmitters>=frame.maxPixelFx)return;
  if(frame)frame.emitters++;
+ // These are the actual accepted visible fire particle draws, including
+ // authored torch/campfire presets from any scene, rather than a global
+ // recolor of unrelated gold sparkles.
+ if(isOrdinaryFireParticle(id,effect)){
+  const extent=effect.pixelfx?pixelFxExtent(effect):effect.spread+effect.orbit+Math.abs(effect.speedY)*effect.life+Math.abs(effect.gravity)*effect.life**2+effect.size*4;
+  noteTwilightFireCoverage(c,x,y,Math.max(8,extent*.75),Math.max(12,extent));
+ }
  if(effect.pixelfx){if(frame){frame.draws++;frame.pixelFxEmitters++;}c.save();c.translate(x,y);c.globalCompositeOperation=effect.blend;if(frame?.reducedMotion){c.globalAlpha*=.55;time=effect.life*.45;}drawPixelFx(c,effect,time,seed,frame?.quality??1,context);c.restore();return;}
  const alpha=c.globalAlpha??1;c.save();c.translate(x,y);c.globalCompositeOperation=frame?.reducedMotion?'source-over':effect.blend;
  const spend=()=>{if(frame){if(frame.draws>=frame.budget)return false;frame.draws++;}return true;};

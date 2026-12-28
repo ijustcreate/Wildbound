@@ -1,3 +1,4 @@
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {requestEnemyGroupTurn,enemyGroupBusy,enemyGroupPosition} from './enemy-group-combat.mjs';
 import {navigateCreature as navigateEnemy} from './creature-navigation.mjs';
 // Geometry and clocks shared by the eldritch rigs; each attack has a different
@@ -22,7 +23,7 @@ function hit(g,e,q,s){
  const hp=q.hp;g.hurt?.(q,e.damage??e.stats?.damage??10,e);
  if(!(q.hp<hp))return;
  if(s.root)q.rooted=Math.max(q.rooted||0,s.root);
- if(s.burn)q.burning=Math.max(q.burning||0,s.burn);
+ if(s.burn){q.burning=Math.max(q.burning||0,s.burn);q.burnEnemyDamageScene=hostileDamageScene(g,e);}
  if(s.poison)q.poisoned=Math.max(q.poisoned||0,s.poison);
 }
 function footprint(e,q,s,aim){

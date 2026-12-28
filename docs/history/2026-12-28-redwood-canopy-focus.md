@@ -1,0 +1,9 @@
+# Redwood canopy navigation, focus and elevated lanterns
+
+Make the final climb from the village to the crown an obvious ladder and marked deck threshold: its actual lower interaction point now sits in the clear central walkway ahead of both houses, outside both NPC talk radii. All platform/bridge footprints and tier heights are unchanged; old routes, falling and return physics still work. Bridge docking edges have contrasting timber caps and return paths get their own wayfinding badge. The squirrel guide extends to the new final approach. Wrenwood is visibly perched at the roost opening and slightly larger, while the interaction remains on the existing accessible deck.
+
+At elevation the renderer completes the low-world pass (terrain, shore, grass, waves, lower animals and lower architecture) before a single bounded downsample of that image. The native high canopy pass remains sharp and retains depth-sorted geometry; split cameras use their local focus tier. Ground viewing skips the softening completely. Existing per-tree depth slices remain active for trunks and crowns.
+
+The ordinary lantern source incorporates the real Redwood tier, elevates the light origin and renders its pool on the clipped physical deck/bridge (not the surface below). The night veil reuses that elevated pool; the Dreamember source projects its ordinary reveal to the same actual canopy elevation. Model-space coordinates and normal ground source radius are unchanged. In the combined mushroom update, preserve both the growth multiplier and this independent elevation offset.
+
+Eleven Redwood/Iri regression checks and two new tests pass: all existing routes/quests, real final approach, no collision changes, correct source projection across all five tiers, ordinary source baseline, and foreground/background classification. Muted native route and screenshot report follows. No package or player saves changed in this worktree.

@@ -1,5 +1,6 @@
 import {inTwilightReality} from './twilight-reality.mjs';
 import {TWILIGHT_MUMBLE} from './pixel-chat.mjs';
+import {beginDreamNpcConversation,dreamNpcConversationView} from './twilight-lucidity.mjs';
 
 const serviceSpeakers = {
   'HOGWARTS ROBES': 'The tailor',
@@ -35,13 +36,15 @@ export function twilightSpeaker(game, player, prompt = '') {
 export function openTwilightMumble(game, player, speaker) {
   if (!speaker || player.ui || player.hp <= 0 || !inTwilightReality(game, player)) return false;
   const {name = 'A familiar voice', appearance, equipment, sprite = 'player'} = speaker;
-  player.ui = {shop:'npc-dialogue', ownerDevice:player.device, twilightMumble:{name,appearance,equipment,sprite}, index:0};
+  player.ui = {shop:'npc-dialogue', ownerDevice:player.device, twilightMumble:{name,appearance,equipment,sprite,...(speaker.id!=null?{id:speaker.id}:{}),...(Number.isFinite(speaker.x+speaker.y)?{x:speaker.x,y:speaker.y}:{})}, index:0};
   Object.assign(player,{consumeInput:true,interactUsed:true,charge:0,moving:false,menuRepeat:0});
+  beginDreamNpcConversation(game,player,speaker);
   game.onSound?.('ui',player);
   return true;
 }
 
-export function twilightMumbleView(player, speaker) {
+export function twilightMumbleView(player, speaker, game, ordinaryView) {
+  if(game){const lucid=dreamNpcConversationView(game,player,player.ui.twilightMumble||speaker,ordinaryView);if(lucid)return lucid;}
   return {npc:player.ui.twilightMumble || speaker || {name:'A familiar voice'}, title:'Twilight echo', text:TWILIGHT_MUMBLE,
     choices:[{label:'Step away', action:'close'}], twilightMumble:true};
 }

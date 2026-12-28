@@ -13,6 +13,7 @@ export function drawZonkoFirework(c,fx){
  drawPixelFx(c,rocket,Math.max(0,fx.duration-fx.life),fx.seed,.8);c.restore();
 }
 
+import {noteTwilightFireCoverage} from './twilight-fire-coverage.mjs';
 export function drawFlamingFootprints(c,g,visible){
  const {flames,scorch}=zonkoGroundMarks(g);
  for(const mark of scorch)if(visible(mark,15))drawEnergyScorch(c,mark,g.time,.44);
@@ -21,6 +22,7 @@ export function drawFlamingFootprints(c,g,visible){
  for(const mark of flames){
   if(!visible(mark,24))continue;
   const age=g.time-mark.born,alpha=Math.min(1,(mark.expires-g.time)*1.8),height=5+(Math.floor(age*18+mark.x+mark.y)%4);
+  noteTwilightFireCoverage(c,mark.x,mark.y-4,8,12);
   const x=mark.x,y=mark.y,bend=(Math.floor(age*12+mark.x)%3)-1;
   c.globalAlpha=alpha*.48;c.fillStyle='#883c27';c.fillRect(x-4,y-1,8,3);
   c.globalAlpha=alpha;c.fillStyle='#be502f';c.fillRect(x-3,y-height+3,7,height-3);c.fillRect(x+bend-1,y-height,3,4);

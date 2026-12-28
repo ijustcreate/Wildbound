@@ -1,3 +1,4 @@
+import {applyCelShading} from './cel-shading.mjs';
 import {mapCabinetPlayInput,cabinetPlayVector,cabinetActionLabel,cabinetSecondaryLabel,reversedPinballPad} from './felix-arcade-cabinet-input.mjs';
 import {closeFelixAirHockey,isFelixAirHockeyOpen,felixAirHockeyOwnsPad,felixAirHockeyPartnerCanMove,felixAirHockeyWorldCanSleep,tickFelixAirHockey} from './felix-arcade-air-hockey.mjs';
 import {showArcadeProfileEditor} from './felix-arcade-profile.mjs';
@@ -166,7 +167,7 @@ function supportsCheckpoint(state){return !state.config.single&&typeof state.eng
 function continuationSlots(state){if(state.config.single||state.config.versus&&(state.party?.count()||state.party?.pendingCount()))return [];if(!supportsCheckpoint(state))return [];return arcadeContinuationSlots(state.gameId,state.hero,state.engine.validateSave);}
 function prepareFreshSlot(state){if(!supportsCheckpoint(state)){state.profileSlot='legacy';state.noCheckpoint=false;return;}state.profileSlot=freshArcadeSaveSlot(state.gameId,state.hero,{preferLegacy:!state.config.localProfiles});state.noCheckpoint=state.profileSlot==null;state.pendingSoloSave=null;}
 function saveNotice(state){return !supportsCheckpoint(state)?'BEST · LOCAL':state.noCheckpoint?'SAVE SLOTS FULL · PLAYING UNSAVED':state.profileSlot?'SAVE · '+arcadeDisplayedSaveCode(state.gameId,state.hero,state.profileSlot):'SAVE · LOCAL';}
-function drawState(state){if(frontTitle(state)&&state.config.duel)drawDuelAttract(state.canvas.getContext('2d'),state.titleTime||0);else state.engine.draw();}
+function drawState(state){if(frontTitle(state)&&state.config.duel)drawDuelAttract(state.canvas.getContext('2d'),state.titleTime||0);else state.engine.draw();applyCelShading(state.canvas.getContext('2d'));}
 function selectedButton(state){return state.choiceButtons[state.selection];}
 function navigateMenu(state,direction,vector){
   if(state.profileEditor&&state.engine?.getState()?.mode==='title'){state.profileEditor.navigate(direction,vector);return;}

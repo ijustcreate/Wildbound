@@ -153,10 +153,12 @@ const shoreline=peninsula.slice(1,-1);
 export const eastShore=eastBank.slice(2);
 const waterEdges=[shoreline,beaconIslet,eastShore];
 export const COTTAGE_JETTY=[-26,608,14,41];
-const jetty=rect(COTTAGE_JETTY);
+// Footprints shared by travel, terrain water mask and the raised timber art.
+export const BRINEBELL_WOOD_PIERS=Object.freeze([[191,482,38,80],[419,484,46,87],COTTAGE_JETTY].map((r,i)=>Object.freeze({...rect(r),id:["boatworks","harbor-forge","arlo-jetty"][i],height:10})));
+export const brinebellWoodPierAt=(x,y,pad=0)=>BRINEBELL_WOOD_PIERS.find(r=>inRect(r,x,y,pad))||null;
 // The stone arch retains its walkable deck independently of the tidal bed.
-const decks=[[187,481,42,82],[416,483,53,92],[740,417,72,27],[819,116,79,24]].map(rect);
-export const stoneBridgeDeck=decks[3];
+const decks=[[740,417,72,27],[819,116,79,24]].map(rect);
+export const stoneBridgeDeck=decks[1];
 export const brinebellStoneDeckAt=(x,y)=>inRect(stoneBridgeDeck,x,y)?10:0;
 // The two surveyed banks formerly pinched into one another under the arch.
 // A narrow deeper channel and a stepped shallow margin keep the water continuous.
@@ -197,12 +199,15 @@ export function outlyingPierAt(x,y,pad=0){
  }
  return false;
 }
-export const beaconDeck=decks[2];
+export const beaconDeck=decks[0];
 export function brinebellSurface(x,y,underDeck=false){
- if(x<14100||x>18400||y<fieldLand.y||y>frame.y+frame.h+25)return outlyingPierAt(x,y)?'grass':null;
- if(inRect(fieldLand,x,y)||inRect(marshLand,x,y)||inRect(jetty,x,y))return 'grass';
+ if(!underDeck&&brinebellWoodPierAt(x,y))return 'grass';
  const islandMargin=Math.hypot((x-island.x)*.8,y-island.y);
  if(islandMargin<134)return 'grass';if(islandMargin<166)return 'shallow';
+ // The tiny cottage's true outer shelf continues past the survey boundary.
+ if(islandMargin<240)return 'water';
+ if(x<14100||x>18400||y<fieldLand.y||y>frame.y+frame.h+25)return outlyingPierAt(x,y)?'grass':null;
+ if(inRect(fieldLand,x,y)||inRect(marshLand,x,y))return 'grass';
  if(!brinebellAt(x,y))return null;
  if(!underDeck&&decks.some(f=>inRect(f,x,y)))return 'grass';
  // The estuary is the gap between the two banks. Follow the surrounding
@@ -237,6 +242,8 @@ function walls(h){
 const witchFire=surveyPoint(690,75);
 export const SEDGE_HEARTH={id:'brinebell-sedge-salve',room:null,name:'Brinebell · Sedge & Salve',...witchFire,
  approach:{x:witchFire.x,y:witchFire.y+11},landing:{x:witchFire.x,y:witchFire.y+32}};
+export const IRI_TWILIGHT_HEARTH_ID='brinebell-sedge-salve-twilight';
+export function iriTwilightHearth(design){return {...brinebellHearth(design),id:IRI_TWILIGHT_HEARTH_ID,name:'Twilight Realm · Iri’s Refuge',twilight:true};}
 export function brinebellHearth(design){
  const item=design?.wildLands&&!design.activeRoom&&brinebellBuildings(design).find(h=>h.key==='herbs')?.furniture.find(f=>f.brinebellPart==='witchHearth');
  if(!item)return SEDGE_HEARTH;

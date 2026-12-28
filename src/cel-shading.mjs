@@ -2,8 +2,8 @@
 const KEY = 'wildbound-cel-shading';
 let enabled = false;
 try { enabled = globalThis.localStorage?.getItem(KEY) === 'on'; } catch {}
-let renderer = null;
-let unavailable = false;
+const renderers = new Map();
+const unavailable = new Set();
 export const celShadingEnabled = () => enabled;
 export function setCelShading(value) {
   enabled = !!value;
@@ -14,42 +14,44 @@ export function setCelShading(value) {
 const vertex = `attribute vec2 position;
 varying vec2 uv;
 void main(){uv=position*.5+.5;gl_Position=vec4(position,0.,1.);}`;
+// Five texture taps, with tone grouping rather than the old nine-tap FXAA
+// blur. Preserve the scene hue, transparency, small details and material ramps.
 const fragment = `precision mediump float;
 uniform sampler2D scene;
 uniform vec2 texel;
 varying vec2 uv;
 float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+float matchTone(vec4 a,vec4 b){
+ return (1.-smoothstep(.035,.145,length(a.rgb-b.rgb)))*step(.82,b.a)*step(.82,a.a);
+}
 void main(){
-  vec3 c=texture2D(scene,uv).rgb;
-  vec3 nw=texture2D(scene,uv+vec2(-1.,-1.)*texel).rgb;
-  vec3 ne=texture2D(scene,uv+vec2(1.,-1.)*texel).rgb;
-  vec3 sw=texture2D(scene,uv+vec2(-1.,1.)*texel).rgb;
-  vec3 se=texture2D(scene,uv+vec2(1.,1.)*texel).rgb;
-  float m=luma(c),a=luma(nw),b=luma(ne),d=luma(sw),e=luma(se);
-  float lo=min(m,min(min(a,b),min(d,e)));
-  float hi=max(m,max(max(a,b),max(d,e)));
-  // Estimate the edge tangent; integrate along it instead of blurring across it.
-  vec2 direction=vec2(-((a+b)-(d+e)),(a+d)-(b+e));
-  float reduction=max((a+b+d+e)*.03125,.0078125);
-  direction=clamp(direction/(min(abs(direction.x),abs(direction.y))+reduction),-4.,4.)*texel;
-  vec3 inner=.5*(texture2D(scene,uv-direction/6.).rgb+texture2D(scene,uv+direction/6.).rgb);
-  vec3 outer=inner*.5+.25*(texture2D(scene,uv-direction*.5).rgb+texture2D(scene,uv+direction*.5).rgb);
-  float ol=luma(outer);
-  vec3 edge=(ol<lo||ol>hi)?inner:outer;
-  c=mix(c,edge,smoothstep(.025,.10,hi-lo));
-  // Native cutout surfaces already own their shape boundaries. This final
-  // presentation pass only antialiases; it must not recolor their artwork.
-  gl_FragColor=vec4(clamp(c,0.,1.),1.);
+ vec4 c=texture2D(scene,uv);
+ vec4 nw=texture2D(scene,uv+vec2(-1.,-1.)*texel);
+ vec4 ne=texture2D(scene,uv+vec2(1.,-1.)*texel);
+ vec4 sw=texture2D(scene,uv+vec2(-1.,1.)*texel);
+ vec4 se=texture2D(scene,uv+vec2(1.,1.)*texel);
+ float a=matchTone(c,nw),b=matchTone(c,ne),d=matchTone(c,sw),e=matchTone(c,se);
+ // Average only similar nearby pigments; never blur across a silhouette.
+ vec3 pigment=(c.rgb*2.+nw.rgb*a+ne.rgb*b+sw.rgb*d+se.rgb*e)/(2.+a+b+d+e);
+ float m=luma(pigment),value=m*8.;
+ float band=(floor(value)+smoothstep(.31,.69,fract(value)))/8.;
+ float toned=mix(m,band,.94);
+ // Bright saturated fire, cloth and tiny details keep their original hue.
+ vec3 ink=pigment+(toned-m)*vec3(1.);
+ float high=max(luma(nw.rgb),max(luma(ne.rgb),max(luma(sw.rgb),luma(se.rgb))));
+ float darkEdge=smoothstep(.065,.26,high-luma(c.rgb))*step(.83,c.a);
+ ink*=1.-.20*darkEdge;
+ gl_FragColor=vec4(clamp(ink,0.,1.),c.a);
 }`;
 
-function createRenderer() {
+function createRenderer(bucket) {
   const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl', {alpha:false, antialias:false, depth:false, stencil:false});
+  const gl = canvas.getContext('webgl', {alpha:true, premultipliedAlpha:false, antialias:false, depth:false, stencil:false});
   if (!gl) throw Error('WebGL unavailable');
   canvas.addEventListener('webglcontextlost', event => {
-    event.preventDefault(); unavailable = true;
+    event.preventDefault(); unavailable.add(bucket);
   });
-  canvas.addEventListener('webglcontextrestored', () => { renderer = null; unavailable = false; });
+  canvas.addEventListener('webglcontextrestored', () => { renderers.delete(bucket); unavailable.delete(bucket); });
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
     const shader = gl.createShader(type);
@@ -73,10 +75,13 @@ function createRenderer() {
 }
 
 export function applyCelShading(ctx) {
-  if (!enabled || unavailable) return false;
+  if (!enabled || !ctx?.canvas?.width || !ctx.canvas.height) return false;
+  // At most two reusable contexts: small arcade/chess panes and large world.
+  const bucket=ctx.canvas.width*ctx.canvas.height<=512*512?'small':'world';
+  if(unavailable.has(bucket))return false;
   try {
-    renderer ||= createRenderer();
-    const r=renderer, gl=r.gl, source=ctx.canvas;
+    if(!renderers.has(bucket))renderers.set(bucket,createRenderer(bucket));
+    const r=renderers.get(bucket), gl=r.gl, source=ctx.canvas;
     // Cap shader work at 1080p; the existing scene retains its normal resolution.
     const scale=Math.min(1,1920/source.width,1080/source.height);
     const width=Math.max(1,Math.round(source.width*scale)),height=Math.max(1,Math.round(source.height*scale));
@@ -86,7 +91,7 @@ export function applyCelShading(ctx) {
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
       r.width=source.width;r.height=source.height;
     } else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
-    gl.uniform2f(r.texel,1.5/source.width,1.5/source.height);
+    gl.uniform2f(r.texel,1.0/source.width,1.0/source.height);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     ctx.save();
     ctx.resetTransform(); ctx.globalAlpha=1; ctx.globalCompositeOperation='copy';
@@ -95,7 +100,7 @@ export function applyCelShading(ctx) {
     ctx.restore();
     return true;
   } catch (error) {
-    unavailable=true;
+    unavailable.add(bucket);
     console.warn('Cel shading unavailable; keeping the original renderer.',error);
     return false;
   }

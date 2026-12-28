@@ -1,19 +1,19 @@
 import {togetherParty} from './party-travel.mjs';
 import {FELIX_ARCADE_HEARTH,FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
-import {beginDigitalFlooScan,digitalFlooTrip,digitalFlooAccessHint,flooDigitalAccessBlocked,flooFireTint,hasRealWorldPixels,DIGITAL_FLOO_EFFECT} from './digital-floo.mjs';
+import {beginDigitalFlooScan,digitalFlooTrip,digitalFlooAccessHint,flooDigitalAccessBlocked,flooFireTint,canTuneDigitalFloo,DIGITAL_FLOO_EFFECT} from './digital-floo.mjs';
 import {spellTransition} from './portal-transition.mjs';
 export {flooFireTint};
 import {WHALE_HEARTH,inWhale,enterWhale} from './whale.mjs';
 import {discoverFloo,knowsFloo,drawFlooRune} from './floo-knowledge.mjs';
-import {brinebellHearth,brinebellBuildings} from './brinebell-layout.mjs';
+import {brinebellHearth,brinebellBuildings,iriTwilightHearth,IRI_TWILIGHT_HEARTH_ID} from './brinebell-layout.mjs';
 import {take} from './items.mjs';
 import {wildHomesteadHearth} from './wild-homestead-layout.mjs';
 import {HOGSMEADE_BUILDINGS,HOGSMEADE_PROPS} from './hogsmeade-layout.mjs';
 import {carriesInnWand} from './hogsmeade.mjs';
 import {GREYHAVEN_HEARTH} from './wild-castle.mjs';
 import {hogwartsHearths} from './hogwarts-layout.mjs';
-import {enableExpeditionLayers,expeditionPlayers,expeditionReality,expeditionRoom,withExpeditionTravellers} from './expedition-player-layers.mjs';
+import {enableExpeditionLayers,expeditionPlayers,expeditionReality,expeditionRoom,withExpeditionTravellers,withExpeditionLayer} from './expedition-player-layers.mjs';
 export {HOMESTEAD_HEARTH} from './wild-homestead-layout.mjs';
 
 const inn=HOGSMEADE_BUILDINGS.find(site=>site.id==='three-broomsticks');
@@ -25,13 +25,20 @@ const cancel={label:'Stay here',action:'close'};
 let castleHearths;
 export function flooHearths(design,shop){
  castleHearths??=hogwartsHearths();
- return [WHALE_HEARTH,wildHomesteadHearth(design),shop,THREE_BROOMSTICKS_HEARTH,GREYHAVEN_HEARTH,...castleHearths,brinebellHearth(design),FELIX_ARCADE_HEARTH].filter(h=>!h?.destroyed);
+ return [WHALE_HEARTH,wildHomesteadHearth(design),shop,THREE_BROOMSTICKS_HEARTH,GREYHAVEN_HEARTH,...castleHearths,brinebellHearth(design),FELIX_ARCADE_HEARTH,iriTwilightHearth(design)].filter(h=>!h?.destroyed);
 }
 const network=(g,shop)=>flooHearths(g.trainTest.design,shop);
 const hearthName=hearth=>hearth.name||names[hearth.id];
-// The arcade appears only while this character carries a real-world pixel.
+// Ordinary explorers need a real-world pixel; the mouse carries an explicit debug override.
 // Other known addresses remain ordinary journal discoveries.
-export const flooDestinationKnown=(p,dest)=>dest?.id===FELIX_ARCADE_ROOM?hasRealWorldPixels(p):knowsFloo(p,dest?.id);
+export const flooDestinationKnown=(p,dest)=>dest?.id===FELIX_ARCADE_ROOM?canTuneDigitalFloo(p):knowsFloo(p,dest?.id);
+export function flooLandingOptions(g,hearth){
+ if(hearth.id!==IRI_TWILIGHT_HEARTH_ID)return {};
+ const home=brinebellBuildings({...g.trainTest.design,activeRoom:undefined}).find(h=>h.key==='herbs');
+ return {accept:point=>!!home?.floors.some(f=>point.x>f.x+10&&point.x<f.x+f.w-10&&point.y>f.y+10&&point.y<f.y+f.h-10)};
+}
+export const flooArrivalReality=(from,to,origin=false)=>to?.twilight===true?true:from?.id===IRI_TWILIGHT_HEARTH_ID||to?.id==='brinebell-sedge-salve'?false:origin;
+const hearthInRealm=(h,twilight)=>h.id===IRI_TWILIGHT_HEARTH_ID?twilight:h.id==='brinebell-sedge-salve'?!twilight:true;
 const arcadeReturn=(from,to)=>from?.id===FELIX_ARCADE_ROOM&&to?.id==='homestead';
 const freeArcadeReturn=(p,from,to)=>arcadeReturn(from,to)&&!hasPowder(p);
 
@@ -46,7 +53,7 @@ function reachableHearth(g,p,shop,nearby=false){
   const {x,y}=hearth.approach||hearth;
   // Prompt on the exterior threshold. Custom off-centre approaches (Greyhaven) stay valid.
   const front=Math.max(y,hearth.y+11);
-  return hearth.room===room&&Math.abs(p.x-x)<=(nearby?32:11)&&p.y>=y-13&&p.y<=front+(nearby?38:6);
+  return hearthInRealm(hearth,expeditionReality(g,p))&&hearth.room===room&&Math.abs(p.x-x)<=(nearby?32:11)&&p.y>=y-13&&p.y<=front+(nearby?38:6);
  });
 }
 
@@ -95,7 +102,7 @@ export function flooDialogueView(g,p,shop){
  const choices=hearth?network(g,shop).filter(dest=>dest.id!==hearth.id&&(flooDestinationKnown(p,dest)||arcadeReturn(hearth,dest))).map(dest=>({
   label:freeArcadeReturn(p,hearth,dest)?'Return to Wilds Homestead · free':hearthName(dest),action:'floo:'+dest.id,
   disabled:accessBlocked(dest,p)||(togetherParty(g)&&expeditionPlayers(g).some(other=>flooDigitalAccessBlocked(other,dest)))||(!freeArcadeReturn(p,hearth,dest)&&(!hasPowder(p)||!hearthLit(g,p,hearth))),
-  detail:freeArcadeReturn(p,hearth,dest)?'Courtesy return for explorers without Floo Powder.':needsWand(dest,p)?'Carry a wand to visit the inn.':dest.id===FELIX_ARCADE_ROOM&&togetherParty(g)&&expeditionPlayers(g).some(other=>flooDigitalAccessBlocked(other,dest))?'Every explorer needs Real-world pixels for this signal.':dest.id===FELIX_ARCADE_ROOM?'Tune in with your Real-world pixels; only powder is spent.':expeditionPlayers(g).length>1?'Other explorers can choose whether to join.':'',
+  detail:freeArcadeReturn(p,hearth,dest)?'Courtesy return for explorers without Floo Powder.':needsWand(dest,p)?'Carry a wand to visit the inn.':dest.id===FELIX_ARCADE_ROOM&&togetherParty(g)&&expeditionPlayers(g).some(other=>flooDigitalAccessBlocked(other,dest))?'Every explorer needs Real-world pixels for this signal.':dest.id===FELIX_ARCADE_ROOM?(p.field?.debugFlooAll?'Mouse’s debug signal; only powder is spent.':'Tune in with your Real-world pixels; only powder is spent.'):expeditionPlayers(g).length>1?'Other explorers can choose whether to join.':'',
  })): [];
  return {hearth,npc:{name:'Floo Powder',title},text:ui?.notice||(hearth?(hearth.id===FELIX_ARCADE_ROOM&&!hasPowder(p)?'The arcade offers a free return to Wilds Homestead if your powder is gone.':'Choose a known fireplace. Each journey uses one pinch.'):
   'Step back beside a linked fireplace to choose a destination.'),choices:[...choices,...(hearth?[{label:hearthLit(g,p,hearth)?'Poke the fire':'Light fireplace · stick + torch',action:'poke'}]:[]),cancel]};
@@ -201,7 +208,10 @@ export function tickFlooTravel(g,shop,plan,complete){
  const travellers=[player,...joined];
  if((transfer.unanimousIds||togetherParty(g))&&travellers.length!==party.length){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: everyone must agree. Your powder is safe.');return false;}
  clearFlooTransfer(g,transfer);
- const landing=transfer.to.id===WHALE_HEARTH.id?travellers.map((p,i)=>({x:440+i*20,y:275})):plan(transfer.to,travellers);
+ const destinationReality=flooArrivalReality(transfer.from,transfer.to,transfer.twilight);
+ const crossRealm=destinationReality!==transfer.twilight;
+ if(crossRealm)enableExpeditionLayers(g);
+ const landing=transfer.to.id===WHALE_HEARTH.id?travellers.map((p,i)=>({x:440+i*20,y:275})):crossRealm?withExpeditionLayer(g,transfer.to.room,()=>withExpeditionTravellers(g,travellers,()=>plan(transfer.to,travellers)),destinationReality):plan(transfer.to,travellers);
  if(!landing){
   g.message?.('The destination hearth has no clear landing. Your Floo Powder is still in your backpack.');
   return false;
@@ -212,9 +222,9 @@ export function tickFlooTravel(g,shop,plan,complete){
  t.flooGlow={id:transfer.to.id,until:t.time+.85,digital};
  if(transfer.to.id===FELIX_ARCADE_ROOM)beginDigitalFlooScan(t,travellers);
  for(const p of travellers)discoverFloo(g,p,transfer.to.id);
- if(transfer.to.id===WHALE_HEARTH.id){for(const [index,p] of travellers.entries())enterWhale(g,p,{visit:true,index});if(digital)spellTransition(g,travellers,{effect:DIGITAL_FLOO_EFFECT});return true;}
+ if(transfer.to.id===WHALE_HEARTH.id){for(const [index,p] of travellers.entries()){p.twilightReality=destinationReality;delete p.twilightConsumption;enterWhale(g,p,{visit:true,index});}if(digital)spellTransition(g,travellers,{effect:DIGITAL_FLOO_EFFECT});return true;}
  for(const p of travellers)if(inWhale(p)){p.room=null;p.whaleCabin=false;p.whaleDeck=false;p.swimming=false;}
- withExpeditionTravellers(g,travellers,()=>complete(transfer.to,player,travellers,landing,{powder:!freeReturn,digital}));
+ withExpeditionTravellers(g,travellers,()=>complete(transfer.to,player,travellers,landing,{powder:!freeReturn,digital,twilight:destinationReality}));
  return true;
 }
 
@@ -224,8 +234,8 @@ export function flooFireGreen(g,id){
 
 export function drawKnownHearthRunes(c,g,shop,ownerIds){
  const viewers=g.players?.filter(p=>!ownerIds?.length||ownerIds.includes(p.id))||[];
- for(const h of network(g,shop))if(h.room===(g.trainTest.design.activeRoom||null)){
-  if(h.id==='brinebell-sedge-salve'){const home=brinebellBuildings(g.trainTest.design).find(b=>b.key==='herbs');if(!home||!viewers.some(p=>!p.room&&home.floors.some(f=>p.x>f.x&&p.x<f.x+f.w&&p.y>f.y&&p.y<f.y+f.h)))continue;}
+ for(const h of network(g,shop))if(hearthInRealm(h,expeditionReality(g))&&h.room===(g.trainTest.design.activeRoom||null)){
+  if(h.id==='brinebell-sedge-salve'||h.id===IRI_TWILIGHT_HEARTH_ID){const home=brinebellBuildings(g.trainTest.design).find(b=>b.key==='herbs');if(!home||!viewers.some(p=>!p.room&&home.floors.some(f=>p.x>f.x&&p.x<f.x+f.w&&p.y>f.y&&p.y<f.y+f.h)))continue;}
   drawFlooRune(c,h.x+17,h.y-38,viewers.some(p=>knowsFloo(p,h.id)));
   const poke=g.trainTest.hearthPoke;if(poke?.id===h.id&&poke.until>g.trainTest.time){c.save();c.translate(h.x,h.y);c.scale(1,1+(poke.until-g.trainTest.time)*.35);drawFlooFlame(c,g.trainTest.time,flooFireTint(g,h.id)==='blue'?'blue':false);c.restore();}
  }

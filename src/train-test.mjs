@@ -225,8 +225,8 @@ import {openTwilightMumble,twilightSpeaker} from './twilight-npc.mjs';
 import {tickMoonwalk} from './wildbound-desktop-moonwalk.mjs';
 import {tickTwilightCrossing,tickTwilightFall,TWILIGHT_MAP_BOUNDS} from './wildbound-twilight-edge.mjs';
 import {northDesertPyramidBlocked} from './wildbound-north-desert.mjs';
-import {TWILIGHT_PYRAMID_ROOM,voidPyramidBodyBlocked,voidPyramidChamberBlocked,voidPyramidInnerRimAt,voidPyramidQuicksandAt} from './twilight-pyramid-layout.mjs';
-import {interactTwilightPyramid,twilightPyramidCanEnter,twilightPyramidPrompt,voidPyramidFlying} from './twilight-pyramid-travel.mjs';
+import {TWILIGHT_PYRAMID_ROOM,voidPyramidBodyBlocked,voidPyramidChamberBlocked,voidPyramidQuicksandAt} from './twilight-pyramid-layout.mjs';
+import {interactTwilightPyramid,twilightPyramidCanEnter,twilightPyramidPrompt} from './twilight-pyramid-travel.mjs';
 import {blockedLighthouseExterior,blockedLighthouseInterior,interactLighthouse,isLighthouseRoom,lighthousePrompt} from './wildbound-twilight-lighthouse.mjs';
 import {readTrainDesign,validateTrainDesign,trainInterior,tenderLayout,trainDoorGeometry,trainSideDoorSpans,trainSideDoorway,trainSideWallHeight} from './train-design.mjs';
 import {useChessTable} from './wildbound-chess-ui.mjs';
@@ -1489,7 +1489,7 @@ function syncWildIceWater(t,p,activeActor=p){
  else{p.underWildIce=true;p.diveDepth=Math.max(UNDER_ICE_CEILING_DEPTH,p.diveDepth||0);}
  return true;
 }
-import {brinebellStoneDeckAt,brinebellSurface} from './brinebell-layout.mjs';
+import {brinebellStoneDeckAt,brinebellWoodPierAt,brinebellSurface} from './brinebell-layout.mjs';
 export function updateTrainWater(t,p,previous=p,activeActor=p){
  if(syncWildIceWater(t,p,activeActor))return;
  const floating=beholderPetFlies(activeActor);
@@ -1517,6 +1517,15 @@ export function updateTrainWater(t,p,previous=p,activeActor=p){
  }
  const d=t.design,q=[t.route,...(t.otherRoutes||[])].map(route=>nearestTrainTrack(route,p.x,p.y)).sort((a,b)=>a.distance-b.distance)[0];
  const stationFloor=Math.max(stationHardscapeHeightAt(d,p.x,p.y),rainwheelHeight(d,p.x,p.y)),melt=wildIceMeltDepthAt(t,p.x,p.y),surface=stationFloor>0||melt&&wildIceSurfaceProtectedAt(t,p.x,p.y)?'grass':melt??railwaySurface(d,p.x,p.y),water=surface!=='grass';
+ const wood=d.wildLands&&!d.activeRoom?brinebellWoodPierAt(p.x,p.y):null;
+ if(wood){
+  const raw=brinebellSurface(p.x,p.y,true),wet=raw!=="grass",airborne=p.jumpHeight>0,oldGround=p.trainGround||0;
+  const fromDry=brinebellSurface(previous.x,previous.y,true)==="grass",fromPier=brinebellWoodPierAt(previous.x,previous.y)===wood;
+  p.trainDeck=!wet||!!p.trainDeck||(!p.swimming&&!p.underBridge&&fromDry&&!airborne)||(!p.swimming&&!p.underBridge&&fromPier&&previous===p)||airborne&&oldGround+p.jumpHeight>=wood.height;
+  p.trainGround=p.trainDeck?wood.height:0;p.underBridge=wet&&!p.trainDeck&&!floating;p.swimming=p.underBridge&&!airborne;
+  if(p.trainDeck&&airborne&&oldGround!==p.trainGround)p.jumpHeight=Math.max(.01,p.jumpHeight+oldGround-p.trainGround);
+  if(!p.swimming)p.diveDepth=0;return;
+ }
  const harborArch=d.wildLands&&!d.activeRoom?brinebellStoneDeckAt(p.x,p.y):0;
  if(harborArch){
   const raw=brinebellSurface(p.x,p.y,true),wet=raw!=='grass',airborne=p.jumpHeight>0;
@@ -1594,8 +1603,6 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
   if(!flying){
    if(expeditionReality(g)){
     if(voidPyramidBodyBlocked(x,y,radius,height,t.time,projectile?null:from))return true;
-    if(!projectile&&!voidPyramidFlying(from)&&voidPyramidInnerRimAt(x,y,radius)&&
-     !(from&&voidPyramidInnerRimAt(from.x,from.y,radius)))return true;
    }else if(height<66&&northDesertPyramidBlocked(x,y,radius))return true;
   }
   if(rainwheelBlocked(g,x,y,radius,from,height,projectile))return true;

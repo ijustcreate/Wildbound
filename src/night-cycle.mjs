@@ -1,4 +1,5 @@
 import {isGrowthLantern,lanternGrowthScale,lanternLightRadius} from './lantern-growth.mjs';
+import {redwoodElevatedLight} from './redwood-lighting.mjs';
 import {cemeteryCandleSources} from './cemetery-candle-sources.mjs';
 import {excaliburAway} from './excalibur.mjs';
 import {wardrobeWildsLights} from './wardrobe-wilds-site.mjs';
@@ -66,7 +67,7 @@ export function carriedLanternEdge(p,time){
   return {radiusFlicker:1+Math.sin(clock)*.022+Math.sin(clock*2.41+.6)*.011,flicker:.96+Math.sin(clock*.82)*.025+Math.sin(clock*2.1)*.015};
  }
 export function lightSources(g,room=null) {
-  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,!!p.nothingDesktop,expeditionReality(g,p),p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,lanternGrowthScale(p),(p.inventory||[]).some(i=>isGrowthLantern(i?.type)),p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern','dreamember_lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
+  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,!!p.nothingDesktop,expeditionReality(g,p),p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,p.redwoodTier,p.trainGround,lanternGrowthScale(p),(p.inventory||[]).some(i=>isGrowthLantern(i?.type)),p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern','dreamember_lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
   const fireKey=[...(g.spells||[]).filter(b=>b.fire&&b.life>0),...(g.fireballs||[]).filter(b=>!b.ice&&!b.water&&b.life>0),...(g.effects||[]).filter(f=>f.particle==='cinder-trail'&&f.life>0)].map(f=>[f.x,f.y,f.life].join(',')).join(';');
   const packedIntensity=g.trainTest?.design?.wildLands ? .32 : .92;
   const cacheKey=frameKey+':'+fireKey+':'+packedIntensity+':'+(g.uiRevision||0)+elementalLightFrameKey(g);
@@ -74,7 +75,7 @@ export function lightSources(g,room=null) {
   const sources = (g.players || []).filter(p => p.hp > 0 && !p.nothingDesktop && (p.room||null)===room).flatMap(p => {
     const light = carriedLight(p,packedIntensity);
     if(light&&expeditionReality(g,p)&&hasHeldTorch(p))light.color='#d68cff';
-    return light ? [{ x: room?p.roomX:p.x, y: room?p.roomY:p.y, ...light, ...carriedLanternEdge(p,g.time), owner:`actor:${p.id}`, room, height:30*(light.lanternGrowth||1)+(p.jumpHeight||0)+(p.groundHeight||0) }] : [];
+    return light ? [redwoodElevatedLight(p,{ x: room?p.roomX:p.x, y: room?p.roomY:p.y, ...light, ...carriedLanternEdge(p,g.time), owner:`actor:${p.id}`, room, height:30*(light.lanternGrowth||1)+(p.jumpHeight||0)+(p.groundHeight||0) },room)] : [];
   });
   sources.push(...encounterLightSources(g,room),...elementalLightSources(g,room));
   // When the hero is controlling a companion, the active source follows that

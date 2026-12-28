@@ -9,7 +9,7 @@ const rect=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.r
 const poly=(c,color,points)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
 const segment=(c,color,a,b,width)=>pixelLine(c,{x:a[0],y:a[1]},{x:b[0],y:b[1]},color,width);
 const colors=[
- [38,23,53],[49,30,67],[60,37,78],[70,45,86],[80,52,93],[92,61,101],[112,81,118],
+ [25,17,36],[34,22,45],[43,29,55],[53,36,66],[64,44,78],[76,54,90],[91,66,105],
 ];
 const grain=Array.from({length:115},(_,i)=>({
  angle:tau*noise(i+714),band:noise(i+555),speed:.06+noise(i+23)*.075,phase:noise(i+300),
@@ -24,15 +24,18 @@ function makeSandRaster(){
  const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h);
  for(let iy=0;iy<h;iy++)for(let ix=0;ix<w;ix++){
   const x=(ix-halfWidth+.5)*pixel,y=(iy-halfHeight+.5)*pixel;
-  const outer=Math.hypot(x/ring.outerX,y/ring.outerY),inner=Math.hypot(x/ring.innerX,y/ring.innerY);
+  const outer=Math.hypot(x/ring.outerX,y/ring.outerY);
   const inside=voidPyramidQuicksandAt(ring.x+x,ring.y+y);
-  if(!inside&&(outer>1.023||inner<.956))continue;
+  if(!inside&&outer>1.023)continue;
   const angle=Math.atan2(y/ring.outerY,x/ring.outerX);
-  const ebb=Math.sin(outer*84+angle*7)+.42*Math.sin(outer*145-angle*11)+.48*Math.sin(x*.08+y*.062);
-  const rim=Math.max(0,1-(1-outer)*17);
-  const well=Math.max(0,1-(inner-1)*7);
-  const gain=(rim*2.7+well*1.44)+(ebb*.96+noise(ix+iy*193)*.76);
-  const index=Math.min(colors.length-1,Math.max(0,Math.round(2.6+gain)));
+  // Broad spiral tongues, compressed at the deep center. A quiet grain
+  // texture gives the pool substance rather than resembling a star field.
+  const spiral=Math.sin(outer*35-angle*3+Math.sin(angle*2)*.19);
+  const narrow=Math.max(0,Math.sin(outer*67-angle*5+.42))*Math.min(1,outer*4);
+  const rim=Math.max(0,1-(1-outer)*23);
+  const well=Math.min(1,outer*2.3);
+  const gain=well*(2.05+spiral*1.35+narrow*.8)+rim*2.2+noise(Math.floor(ix/2)+Math.floor(iy/2)*193)*.38;
+  const index=Math.min(colors.length-1,Math.max(0,Math.round(.1+gain)));
   const i=(iy*w+ix)*4;
   image.data.set([...colors[index],inside?255:69],i);
  }
@@ -47,20 +50,19 @@ export function drawVoidPyramidQuicksand(c,time){
  c.drawImage(sand.canvas,-sand.width/2,-sand.height/2,sand.width,sand.height);
  for(const {angle,band,speed,phase} of grain){
   // The grains orbit and slowly pull towards the basin rather than scrolling across it.
-  const a=angle+time*speed,r=.055+.89*fract(band-time*.034);
-  const x=Math.cos(a)*(ring.innerX+(ring.outerX-ring.innerX)*r);
-  const y=Math.sin(a)*(ring.innerY+(ring.outerY-ring.innerY)*r);
+  const inward=fract(band-time*.034),r=.025+.94*inward;
+  const a=angle+time*speed+(1-inward)*2.15;
+  const x=Math.cos(a)*ring.outerX*r;
+  const y=Math.sin(a)*ring.outerY*r;
   if(!voidPyramidQuicksandAt(ring.x+x,ring.y+y))continue;
-  const glint=(Math.sin(time*1.7+phase*tau)+1)*.5;
-  if(glint<.22)continue;
-  const ink=phase>.86?'#d2a6bc':phase>.44?'#9b65a5':'#5e416b';
-  c.globalAlpha=opacity*glint*.72;
-  rect(c,ink,x-4,y,5+Math.floor(phase*11),phase>.8?2:1);
-  if(phase>.84){
-   rect(c,'#ba8fba',x-7,y+3,4,1);
-   rect(c,'#e4becd',x+3,y-2,3,2);
-   if(phase>.94)rect(c,'#d2a6bc',x+12,y-5,2,2);
-  }
+  const glint=(Math.sin(time*1.3+phase*tau)+1)*.5;
+  const envelope=Math.min(1,inward*9,(1-inward)*11);
+  if(glint<.22||envelope<.1)continue;
+  const ink=phase>.86?'#a37caa':phase>.44?'#795b86':'#54405f';
+  c.globalAlpha=opacity*glint*.79*envelope;
+  const trail=.016+(phase*.028),tail=[Math.cos(a-trail)*ring.outerX*(r+.006),Math.sin(a-trail)*ring.outerY*(r+.006)];
+  segment(c,ink,tail,[x,y],phase>.82?2:1);
+  if(phase>.9)rect(c,'#c6aacd',x,y,2,1);
  }
  c.restore();
 }

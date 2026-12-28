@@ -1,3 +1,4 @@
+import {applyCelShading} from './cel-shading.mjs';
 import {grass,obstacle,tabletop} from './wildbound-chess-terrain.mjs';
 import {witnessReactions} from './wildbound-chess-crowd.mjs';
 import {persona} from './wildbound-chess-roster.mjs';
@@ -423,6 +424,7 @@ export function openEndless(state,leave){
       });
     }
     for(const beacon of beacons)drawKingBeacon(surface,cx+beacon.x,cy+beacon.y,beacon.side,beacon.bearing??beacon);
+    applyCelShading(surface);
   }
   function step(now){
     if(action)tickChessAudio(state.world?.trainAudio,action.chessAudio,null,now);

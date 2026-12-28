@@ -1,5 +1,6 @@
 import {REDWOOD_SITE,REDWOOD_TRAILS,REDWOOD_TREES,inRedwood,redwoodPathDistance,redwoodPoint} from './redwood-layout.mjs';
 import {drawRedwoodDepthImage} from './redwood-depth-art.mjs';
+import {railwayRasterReady,watchRailwayRaster} from './railway-raster-health.mjs';
 
 const edge=REDWOOD_SITE.bounds;
 const origin={x:edge.left-46,y:edge.top-26};
@@ -157,7 +158,8 @@ export function buildRedwoodFloor(){
  const w=Math.ceil(width/grainSize),h=Math.ceil(height/grainSize);
  const canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):document.createElement('canvas');
  canvas.width=w;canvas.height=h;
- paintForestFloor(canvas.getContext('2d'));
+ const pen=canvas.getContext('2d');watchRailwayRaster(canvas,'redwood-floor');
+ if(railwayRasterReady(canvas))paintForestFloor(pen);
  return canvas;
 }
 
@@ -192,11 +194,12 @@ export function drawRedwoodForestFloor(c,bounds,tier){
  const l=Math.max(origin.x,Math.floor(bounds.left)),t=Math.max(origin.y,Math.floor(bounds.top));
  const r=Math.min(origin.x+width,Math.ceil(bounds.right)),b=Math.min(origin.y+height,Math.ceil(bounds.bottom));
  if(r<=l||b<=t)return;
- if(!floor){
+ if(!railwayRasterReady(floor)){
   worker?.terminate();
   worker=null;
   floor=buildRedwoodFloor();
  }
+ if(!railwayRasterReady(floor))return;
  c.save();c.globalAlpha*=tier?.92:1;c.imageSmoothingEnabled=false;
  drawRedwoodDepthImage(c,floor,origin.x,origin.y,floor.width*grainSize,floor.height*grainSize,tier);
  c.restore();

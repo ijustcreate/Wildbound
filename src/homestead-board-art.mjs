@@ -1,3 +1,4 @@
+import {noteTwilightFireCoverage} from './twilight-fire-coverage.mjs';
 import {isLightningRodQuest,drawLightningRod} from './homestead-lightning-rod.mjs';
 import {boardMarkerEnabled} from './board-marker-setting.mjs';
 import {compilePixelRecipe} from './pixel-recipe.mjs';
@@ -172,6 +173,7 @@ export function drawBoardObjective(c,q,time,labelOffset=0,piece=null,first=true)
  if(piece?.drySupply){drawDrySupply(c,piece,labelOffset);return;}
  if(q.done&&(q.card.id==='final-first-hunt'||isLightningRodQuest(q)))return;
  const point=piece||boardQuestPoint(q),label=q.done?'Jump to return':point.label||q.card.steps[0];
+ noteTwilightFireCoverage(c,point.x,point.y-22,38,32,true);
  const hazard=first&&boardHazard(q);
  c.save();
  if(hazard){c.save();c.strokeStyle=hazard.phase>.76?'#fff1bb':'#eeb269';c.globalAlpha=.4+hazard.phase*.5;c.lineWidth=2;
@@ -184,6 +186,7 @@ export function drawBoardObjective(c,q,time,labelOffset=0,piece=null,first=true)
   const choices=q.index===0||q.card.mechanic==='melody'?q.choices:null;
   for(const [i,pt] of (choices||[]).entries()){
    const prop=q.card.mechanic==='melody'?['low','crystal','high'][i]:q.card.prop;
+   noteTwilightFireCoverage(c,pt.x,pt.y-12,20,25,true);
    objectiveProp(c,prop,pt.x,pt.y);
    if(q.card.mechanic==='trade'){c.fillStyle='#fff6d4';c.textAlign='center';c.font='9px system-ui';c.fillText(['Health potion','Stamina potion','Trail clue'][i],pt.x,pt.y-23);}
   }

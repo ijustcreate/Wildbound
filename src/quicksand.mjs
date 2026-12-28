@@ -6,8 +6,8 @@ import {buildQuicksandTopology} from './quicksand-surface.mjs';
 const sandTopologies=new WeakMap();
 export function pullCenter(g,x,y){
  if(g.trainTest?.activeTwilightReality){
-  const r=TWILIGHT_PYRAMID_RING,angle=Math.atan2((y-r.y)/((r.outerY+r.innerY)/2),(x-r.x)/((r.outerX+r.innerX)/2));
-  return {x:r.x+Math.cos(angle)*(r.outerX+r.innerX)/2,y:r.y+Math.sin(angle)*(r.outerY+r.innerY)/2};
+  const r=TWILIGHT_PYRAMID_RING;
+  return {x:r.x,y:r.y,rx:r.outerX,ry:r.outerY,voidPyramid:true};
  }
  if(g.trainTest)return WILD_DESERT_QUICKSAND.find(r=>wildQuicksandRadius(r,x,y)<1);
  const terrain=g.terrain;if(!terrain)return null;
@@ -30,7 +30,7 @@ function tugInward(g,p,depth,struggling,dt){
  const center=pullCenter(g,p.x,p.y);if(!center)return;
  const dx=center.x-p.x,dy=center.y-p.y,d=Math.hypot(dx,dy);if(d<=2)return;
  // Gradually stronger inward drift, reduced by actively struggling. moveActor applies the existing 0.32 sand speed and solid collision.
- const radial=center.rx&&center.ry?wildQuicksandRadius(center,p.x,p.y):d/(center.radius||64);
+ const radial=center.voidPyramid?Math.hypot(dx/center.rx,dy/center.ry):center.rx&&center.ry?wildQuicksandRadius(center,p.x,p.y):d/(center.radius||64);
  const step=Math.min(d,dt*quicksandPullRate(depth,radial,struggling));
  const vx=dx/d*step,vy=dy/d*step;
  if(waterAt(g,p.x+vx,p.y+vy)!=='quicksand')return;

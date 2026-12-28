@@ -1,6 +1,6 @@
 import {switchForestColonyWebLayer} from './spider-colony-webs.mjs';
 const layerActors=['enemies','loot','pickups','baits','spells','arrows','traps','effects','xpOrbs','ghosts',
-  'villageFollowers','bananas','boomerangs','rifleShots','fireballs','scenery','firePatches','arrowIcePatches','succubusKisses','impBombs','impFireCircles','barricades'];
+  'villageFollowers','bananas','boomerangs','rifleShots','poisonShots','fireballs','scenery','firePatches','arrowIcePatches','succubusKisses','impBombs','impFireCircles','barricades'];
 const scopes=new WeakMap();
 const stationAssets=new WeakMap();
 const planeProgress=['wildBiomeSpawns','spiderDen','hollowEncounter','mountainEncounter'];
@@ -54,6 +54,13 @@ function activateLayer(g,room,twilight=expeditionReality(g)){
   }
   t.activeTwilightReality=twilight;
   t.design.activeRoom=room||undefined;
+}
+
+// Floo cross-realm travel is explicit and does not invoke the exhaustion/swim exit.
+export function switchExpeditionFlooReality(g,twilight){
+ enableExpeditionLayers(g);
+ activateLayer(g,currentExpeditionRoom(g),!!twilight);
+ for(const p of g.players){p.twilightReality=!!twilight;delete p.twilightConsumption;}
 }
 
 export function switchPartitionedExpeditionLayer(g,room){

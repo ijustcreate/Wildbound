@@ -1,3 +1,4 @@
+import {tickTwilightLucidity} from './twilight-lucidity.mjs';
 import {enableExpeditionLayers,expeditionReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {MOONWALKER_SHOES} from './wildbound-desktop-items.mjs';
 import {clearTwilightVoidSwim,twilightSafeSwimSpot,twilightVoidSwimmer} from './wildbound-twilight-edge.mjs';
@@ -60,6 +61,7 @@ export function crossTwilightReality(game,player){
 }
 
 export function tickTwilightConsumption(game,player,dt){
+  tickTwilightLucidity(game,player,dt);
   if(!inTwilightReality(game,player)||(player.vehicleId&&player.vehicleId===game.trainTest?.voidSkiff?.id)||player.equipment?.feet===MOONWALKER_SHOES){
     delete player.twilightConsumption;
     return false;

@@ -1,3 +1,4 @@
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {BANSHEE_EQUIPMENT,stat} from './items.mjs';
 import {enemyQuiver,retrieveEnemyArrows} from './arrow-supplies.mjs';
@@ -19,7 +20,7 @@ function releaseQueenArrows(g,e,spread=false,frost=false){
  const base=Math.atan2(e.bansheeAim.y,e.bansheeAim.x),speed=frost?380:300;
  for(const offset of spread?[-.2,0,.2]:[0]){
   const angle=base+offset;
-  g.arrows.push({id:g.nextId++,x:tip.x,y:tip.y+z,z,vx:(offset?Math.cos(angle):e.bansheeAim.x)*speed,vy:(offset?Math.sin(angle):e.bansheeAim.y)*speed,vz:frost?0:45,...(frost?{gravity:0,bansheeFrost:true,rangeLeft:460}:{}),damage:e.damage,hostile:true,owner:e.id,ammoType:'arrow',shaftLength:24});
+  g.arrows.push({id:g.nextId++,x:tip.x,y:tip.y+z,z,vx:(offset?Math.cos(angle):e.bansheeAim.x)*speed,vy:(offset?Math.sin(angle):e.bansheeAim.y)*speed,vz:frost?0:45,...(frost?{gravity:0,bansheeFrost:true,rangeLeft:460}:{}),damage:e.damage,hostile:true,enemyDamageScene:hostileDamageScene(g,e),owner:e.id,ammoType:'arrow',shaftLength:24});
   e.arrowsLeft--;
  }
  e.attack=.34;e.cooldown=2.4;e.bansheeAim=null;e.bansheeFrostCharge=false;g.onSound?.('bow',e);

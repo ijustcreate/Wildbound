@@ -1,15 +1,16 @@
-import {brinebellBuildings,BRINEBELL} from './brinebell-layout.mjs';
+import {brinebellBuildings,brinebellAt} from './brinebell-layout.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 
 const swings=new WeakMap();
 export function townBell(g){
  const d=g.trainTest?.design;
- if(!d?.wildLands||d.activeRoom||g.trainTest.activeTwilightReality)return;
+ if(!d?.wildLands||d.activeRoom)return;
  return brinebellBuildings(d).find(h=>h.key==='hall')?.furniture.find(f=>f.brinebellPart==='bell'&&!f.destroyed);
 }
 function contact(g,p,reach){
  if(!g.trainTest?.design?.wildLands||p.room||p.brinebellBoat||p.hp<=0)return;
- if(!g.trainTest.design.liveEditPlacements&&Math.abs(p.x-BRINEBELL.x)+Math.abs(p.y-BRINEBELL.y)>380)return;
+ // Broad phase covers the actual village, not a stale landmark centre.
+ if(!g.trainTest.design.liveEditPlacements&&!brinebellAt(p.x,p.y,reach+90))return;
  const f=townBell(g);if(!f)return;
  const x=f.x+f.w/2,y=f.y+f.h/2,d=Math.hypot(x-p.x,y-p.y);
  if(d<=reach)return {x,y,d,f};
@@ -18,17 +19,19 @@ export const canRingBell=(g,p)=>!!contact(g,p,59);
 export function ringBell(g,p,reach=59,strike=false,spin=false){
  const hit=contact(g,p,reach);
  if(!hit||strike&&!spin&&((hit.x-p.x)*p.faceX+(hit.y-p.y)*p.faceY)<hit.d*.25)return false;
- const now=g.trainTest.time,last=swings.get(hit.f);
- if(last&&now-last.time<.32)return true;
- swings.set(hit.f,{time:now,sign:p.x<hit.x?1:-1});g.onSound?.('brinebellToll',{x:hit.x,y:hit.y});return true;
+ const now=g.trainTest.time,realm=g.trainTest.activeTwilightReality?'twilight':'ordinary';
+ let state=swings.get(hit.f);if(!state){state={};swings.set(hit.f,state);}
+ const last=state[realm];if(last&&now-last.time<.32)return true;
+ state[realm]={time:now,sign:p.x<hit.x?1:-1};g.onSound?.('brinebellToll',{x:hit.x,y:hit.y});return true;
 }
 // The yoke turns with the oak frame. Bell wall and clapper swing on separate pivots.
 const profile=[[4,0],[8,2],[12,5],[13,10],[14,18],[17,26],[22,33],[25,35],[25,38],[23,40]];
 const metal=['#3b4034','#596048','#84754c','#ab8c51','#cfac69','#e5c889'];
-export function drawTownBell(c,f,time=0,previewSwing=null){
+export function drawTownBell(c,f,time=0,previewSwing=null,twilight=false){
  const cx=Math.round(f.x+f.w/2),cy=Math.round(f.y+f.h*.55),yaw=((f.bellFacing??((f.artTurn||0)*2))*Math.PI/4);
- const cs=Math.cos(yaw),sn=Math.sin(yaw),age=time-(swings.get(f)?.time??-Infinity);
- const a=previewSwing??(age>=0&&age<3.1?Math.sin(age*10.5)*Math.exp(-age*1.35)*.62*(swings.get(f)?.sign||1):0);
+ const swing=swings.get(f)?.[twilight?'twilight':'ordinary'];
+ const cs=Math.cos(yaw),sn=Math.sin(yaw),age=time-(swing?.time??-Infinity);
+ const a=previewSwing??(age>=0&&age<3.1?Math.sin(age*10.5)*Math.exp(-age*1.35)*.62*(swing?.sign||1):0);
  const pt=(x,y,z)=>({x:cx+x*cs-y*sn,y:cy+(x*sn+y*cs)*.55-z});
  const ln=(a,b,col,w=1)=>pixelLine(c,a,b,col,w);
  const beam=(a,b,w)=>{ln(a,b,'#493a2f',w+3);ln(a,b,'#94623c',w);ln({x:a.x-2,y:a.y-1},{x:b.x-2,y:b.y-1},'#c79a65',1);};

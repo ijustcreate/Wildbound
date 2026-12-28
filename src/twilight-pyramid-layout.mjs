@@ -61,8 +61,8 @@ function withinEllipse(wx, wy, rx, ry) {
 }
 
 export function voidPyramidQuicksandAt(wx, wy) {
-  const { outerX, outerY, innerX, innerY } = TWILIGHT_PYRAMID_RING;
-  return withinEllipse(wx, wy, outerX, outerY) && !withinEllipse(wx, wy, innerX, innerY);
+  const { outerX, outerY } = TWILIGHT_PYRAMID_RING;
+  return withinEllipse(wx, wy, outerX, outerY);
 }
 
 export function voidPyramidClearsScenery(wx, wy) {

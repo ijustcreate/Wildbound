@@ -1,5 +1,6 @@
 import {drawFelixBeanie,drawFelixFlannel} from './felix-arcade-resident-art.mjs';
 import {drawScrapHead} from './scrap-head-art.mjs';
+import {drawScrapTorso,drawScrapArm,drawScrapLeg} from './scrap-body-art.mjs';
 import {mapleTailoring} from './maple-tailoring.mjs';
 import {shieldFacing} from './shield-art.mjs';
 import {stockCoffin} from './stock-coffin.mjs';
@@ -2008,6 +2009,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             ? ITEMS[gear.pants]?.artColor || "#819a9b"
             : pal.legs,
           shade = gear.pants ? gearPalette(gear.pants,cosmetics.dye).dark : pal.legShade;
+        if(model.robot){const toe=project([positions["foot"+side][0],positions["foot"+side][1]+2,positions["foot"+side][2]-.5],d);drawScrapLeg(c,hip,knee,foot,toe,actor.hp!==0);return;}
         if(carolMarley||ITEMS[gear.pants]?.spectralLegs)return;
         if(!fullRobe)wear("pants", hip, () => {
           if(boneLegs||nativeSkeleton&&!gear.pants)return drawSkeletonLimb(c,p,side,boneLegs?BONE_PALETTE:pal,true);
@@ -2122,6 +2124,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     add(
       forearmDepth,
       () => {
+        if(model.robot){drawScrapArm(c,shoulder,elbow,hand,actor.hp!==0);return;}
         if(model.type==='zombie'&&actor.missingArm===side){if(!splitArm){ellipse(c,shoulder.x,shoulder.y,2.5,2.5,pal.headShade);pixel(shoulder.x-1,shoulder.y-1,2,2,pal.head);}return;}
         const handColor=spectralArm?SPECTRAL_CLOTH.dark:pal.headShade;
         const armPart=splitArm?'lower':'all';
@@ -2544,7 +2547,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     }else if(captainHook||actor.tavernPatron&&side==='R'||heldId==='glaive'||['wand','staff'].includes(heldKind)||splitArm&&heldKind!=='bow')
       queue.at(-1).attachmentOrder={anchors:[lowerId],behind:false};
   }
-  const fittedSeat=baseMaterials?.hipPanel&&baseArt&&!gear.pants&&!fullRobe&&!carolMarley;
+  const fittedSeat=!model.robot&&baseMaterials?.hipPanel&&baseArt&&!gear.pants&&!fullRobe&&!carolMarley;
   if(fittedSeat){
     add(baseMaterials.tailored?p.chest.depth-1:p.pelvis.depth,()=>paintPelvis(c,p,d,baseMaterials),'Trouser seat',['pelvis','hipL','hipR']);
     if(!baseMaterials.tailored)queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:true};
@@ -2552,6 +2555,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   add(
     p.chest.depth,
     () => {
+      if(model.robot){drawScrapTorso(c,p,d,actor.hp!==0);return;}
       const color = gear.chest
           ? ITEMS[gear.chest]?.artColor || "#93a3a2"
           : pal.body,

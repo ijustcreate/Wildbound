@@ -1,3 +1,4 @@
+import {hostileDamageScene} from '../twilight-enemy-damage.mjs';
 import {navigateCreature as navigateEnemy,creatureClearShot as clearShot} from '../creature-navigation.mjs';
 import {requestEnemyGroupTurn} from '../enemy-group-combat.mjs';
 // Native, editor-editable construct and humanoid creature pack.
@@ -755,7 +756,7 @@ function shot(g,actor,target,kind,damage,index=0,count=1){
   const tx=(actor.constructAI?.aim?.x??target.x)+(index-(count-1)/2)*13,ty=(actor.constructAI?.aim?.y??target.y)+(index-(count-1)/2)*8,dx=tx-actor.x,dy=ty-actor.y,d=Math.hypot(dx,dy)||1;
   g.fireballs||=[];
   const ice=kind==='shardBurst';
-  g.fireballs.push({x:actor.x,y:actor.y-10,vx:dx/d*205,vy:dy/d*205,life:2.4,trail:.02,damage,burnDamage:kind==='fireball'?5:0,ice,friendly:false,controllerOwner:actor.id,room:actor.room||null,constructKind:kind});
+  g.fireballs.push({x:actor.x,y:actor.y-10,vx:dx/d*205,vy:dy/d*205,life:2.4,trail:.02,damage,burnDamage:kind==='fireball'?5:0,ice,friendly:false,controllerOwner:actor.id,enemyDamageScene:hostileDamageScene(g,actor),room:actor.room||null,constructKind:kind});
   if(!ice&&kind!=='fireball'&&kind!=='pageVolley')cue(g,actor.x,actor.y-8,attackColor(kind),9,.22);
 }
 function shove(g,actor,target,amount){const dx=target.x-actor.x,dy=target.y-actor.y,d=Math.hypot(dx,dy)||1;g.moveActor?.(target,dx/d*amount,dy/d*amount);}

@@ -108,7 +108,8 @@
 }
 /* A single focused wardrobe needs the full vertical viewport on small displays.
    Leave multi-player panel bounds alone if another interactive panel is open. */
-#hero-overlays:has(>.hero-panel.outfit-keeper):not(:has(>.hero-panel:not(.outfit-keeper):not(.storage-room-backdrop))){top:8px!important;bottom:8px!important;}
+/* Keep the storage viewport unchanged when the outfit modal opens. */
+#hero-overlays:has(>.hero-panel.outfit-keeper):not(:has(>.storage-room-backdrop)):not(:has(>.hero-panel:not(.outfit-keeper))){top:8px!important;bottom:8px!important;}
 /* Compact NPC exchange: keep the storage scene visible and reserve the full
    wardrobe panel for editing equipment, not a short greeting or unlock. */
 #hero-overlays .hero-panel.outfit-keeper .outfit-dialogue{

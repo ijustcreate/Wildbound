@@ -163,7 +163,7 @@ export function npcDialogueView(g,p){
   if(p.ui?.partyTravel)return partyTravelView(g,p);
   if(p.ui?.whale)return whaleDialogueView(g,p);
   if(p.ui?.voidMoonveil)return voidMoonveilDialogueView(g,p);
-  if(p.ui?.twilightMumble)return twilightMumbleView(p);
+  if(p.ui?.twilightMumble)return twilightMumbleView(p,null,g);
   if(p.ui?.flooInvite)return flooInviteDialogueView(g,p);
   if(expeditionLayersActive(g)&&(expeditionRoom(g,p)!==currentExpeditionRoom(g)||inTwilightReality(g,p)!==inTwilightReality(g)))
     return withExpeditionPlayer(g,p,()=>npcDialogueView(g,p));
@@ -171,7 +171,7 @@ export function npcDialogueView(g,p){
   if(p.ui?.wardrobeLucy)return wardrobeLucyDialogueView(g,p);
   if(p.ui?.wardrobeTumnus)return wardrobeTumnusDialogueView(g,p);
   const view=ordinaryDialogueView(g,p);
-  return quidditchCupReaction(p,usesTwilightMumble(g,p)?twilightMumbleView(p,view?.npc):view);
+  return quidditchCupReaction(p,usesTwilightMumble(g,p)?twilightMumbleView(p,view?.npc,g,view):view);
 }
 
 import {shrineVisitorDialogue,shrineVisitorAction,validShrineVisitorDialogue} from './shadow-reliquary-art.mjs';

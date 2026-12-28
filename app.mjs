@@ -3,6 +3,8 @@ import {eventTestPopup} from './src/event-test-board.mjs';
 import {multiplayerViewMode,setMultiplayerViewMode} from './src/multiplayer-view-setting.mjs';
 import {reservesResurrectionButton} from './src/resurrection.mjs';
 import {getGamepads} from './src/gamepads.mjs';
+import {VoidMazeHaptics} from './src/void-maze-haptics.mjs';
+const voidMazeHaptics=new VoidMazeHaptics();
 import {drawCampSleep} from './src/camp-sleep.mjs';
 import {createSaveCoordinator,saveStatusText} from './src/save-coordinator.mjs';
 import {spawnParticleEffect} from './src/particles.mjs';
@@ -1796,7 +1798,7 @@ const campHints={
  'radar-minimap-character':'Choose the character whose radar preference to change. A shared radar follows its camera character.',
  'controller-prompts':'Choose which button symbols to show.',
  'fullscreen-button':'Switch between windowed and full screen.',
- 'cel-shading-toggle':'Smooth shared edges on cutout shapes.',
+ 'cel-shading-toggle':'Angular cutout shapes, flat painted tones and sharper silhouettes.',
  'crt-filter-toggle':'Give the world a gentle retro CRT look while keeping the interface crisp.',
  'dynamic-shadows-toggle':'Use real-time shadows in the world.',
  'ambient-occlusion-toggle':'Add subtle contact depth around grounded objects and walls.',
@@ -3199,6 +3201,7 @@ function frame(now) {
   syncNothingDesktopFrame(game,renderer,ready&&screen==='play'&&!chessSuspended&&!paused&&!liveEditor.active&&!adventureMotionRequest&&rooms.role!=='client',drawItem);
   if (ready && screen === "lobby") {rooms.tick(game, dt, {});if(rooms.role!=='client')tickMeltingIce(game,dt,'lobby');}
   if(!audio.unlocked&&Array.from(getGamepads()||[]).some(p=>p?.buttons.some(b=>b.pressed)))startMusic();
+  voidMazeHaptics.update(game,{active:ready&&pageAudioActive&&screen==="play"&&!chessSuspended&&!paused&&!liveEditor.active,enabled:campSettings.inputSettings.vibration,pads:getGamepads(),touch:touchControls?.enabled(),now});
   syncPlayPvpBadge($('pvp-safe-indicator'),game.pvp,screen==='play');
   if(!chessSuspended)routeMusic(elapsed);
   if(!chessSuspended || !wasChessSuspended){

@@ -33,7 +33,7 @@ export function witchAction(g,p,action){
  if(!carriesInnWand(p))return witchView(p).text;
  if(action==='teach'){
   for(const h of flooHearths(null,ALLEY_SHOP_HEARTH))discoverFloo(null,p,h.id);
-  discoverFloo(null,p,'lobby');g.persist?.();return 'The linked hearths are in your journal, dear friend. Look for the little green rune and speak your destination clearly.';
+  discoverFloo(null,p,'lobby');(p.field??={}).debugFlooAll=true;g.persist?.();return 'The linked hearths are in your journal, dear friend. Look for the little green rune and speak your destination clearly.';
  }
  if(action==='gift'&&!p.field?.flooGift){
   if(!give(p.inventory,'floo_powder',3))return 'A little room in your backpack first, if you please.';

@@ -152,14 +152,14 @@ export function drawRedwoodBird(c,bird,time){
 }
 
 export function drawRedwoodOwlResident(c,time){
- const {x,y,tier}=REDWOOD_OWL,base=y-REDWOOD_HEIGHTS[tier];
+ const {tier}=REDWOOD_OWL,x=REDWOOD_OWL.x+7,base=REDWOOD_OWL.y-REDWOOD_HEIGHTS[tier]-30;
  // A carved roost lifts Wrenwood above the decking.
  rect(c,'#382836',x-5,base-9,10,9);rect(c,'#81503b',x-4,base-8,7,7);
  rect(c,'#c58b53',x-3,base-7,2,6);rect(c,'#4f3431',x-10,base-11,20,5);
  rect(c,'#e3b676',x-9,base-11,18,2);rect(c,'#59908a',x-3,base-8,6,5);
  rect(c,'#ffdf89',x-1,base-7,2,3);
- drawSnowyOwl(c,{...REDWOOD_OWL,y:base-10,
-  faceX:Math.sin(time*.3)*.4,faceY:1,owlPhase:'perch',owlVariant:'pigwidgeon',visualSeed:34,hp:1},time,62);
+ drawSnowyOwl(c,{...REDWOOD_OWL,x,y:base-10,
+  faceX:Math.sin(time*.3)*.4,faceY:1,owlPhase:'perch',owlVariant:'pigwidgeon',visualSeed:34,hp:1},time,72);
 }
 
 export function redwoodSkyBirds(time){

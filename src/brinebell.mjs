@@ -58,6 +58,12 @@ export function brinebellState(g){
   return state;
 }
 export function brinebellActors(g){
+  // Alternate selves are independent of the ordinary errands, sleep and
+  // ferry crew. Iri has her own paired-candle presentation and is excluded.
+  if(g.trainTest?.design.wildLands&&g.trainTest.activeTwilightReality&&!g.trainTest.design.activeRoom)
+    return BRINEBELL_CAST.filter(spec=>spec.id!==IRI_PRIMARY).map(spec=>({...resident(spec),kind:'player',sprite:spec.id,name:spec.name,title:spec.title,
+      hp:1,maxHp:1,moving:false,walking:false,animationAction:'idle',brinebellCostume:spec.key,appearance:spec.appearance,equipment:{},
+      brinebellSpec:spec,twilightEcho:true}));
   const state=brinebellState(g);if(!state)return [];
   return BRINEBELL_CAST.map(spec=>{
     const a=state.actors.find(a=>a.id===spec.id);
@@ -162,6 +168,9 @@ export function tickBrinebell(g,dt){
 }
 const onFoot=(g,p)=>active(g)&&p.hp>0&&!p.ui&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.vehicleId&&!p.brinebellBoat;
 const nearbyNpc=(g,p)=>brinebellActors(g).filter(a=>!(a.id===IRI_PRIMARY&&iriDreamDiscovered(g))&&distance(a,p)<57).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+const echoOnFoot=(g,p)=>g.trainTest?.design.wildLands&&g.trainTest.activeTwilightReality&&!g.trainTest.design.activeRoom&&
+  p.hp>0&&!p.ui&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.vehicleId&&!p.brinebellBoat&&!p.swimming&&!p.wingHover;
+export const brinebellEchoAt=(g,p)=>echoOnFoot(g,p)?nearbyNpc(g,p):null;
 const nearbySheep=(g,p)=>brinebellSheep(g).filter(a=>distance(a,p)<48).sort((a,b)=>distance(a,p)-distance(b,p))[0];
 export const canShear=p=>[p.equipment?.hand1,p.equipment?.hand2].some(id=>id==='brinebell_shears'||id==='dagger'||ITEMS[id]?.base==='dagger');
 function nearBeaconScope(g,p){
@@ -171,6 +180,7 @@ function nearBeaconScope(g,p){
     Math.hypot(p.x-f.x-f.w/2,p.y-f.y-f.h/2)<56;
 }
 export function brinebellPrompt(g,p){
+  if(g.trainTest?.activeTwilightReality){if(echoOnFoot(g,p)&&canRingBell(g,p))return 'RING THE HARBOR BELL';const npc=brinebellEchoAt(g,p);return npc?'TALK TO '+npc.name.toUpperCase():'';}
   if(p.brinebellBoat)return p.brinebellBoat==='brinebell-ferry'?'ABOARD THE REEDWAKE':'SAILING · move to steer · interact beside a pier to moor';
   if(!onFoot(g,p))return '';
   if(nearBeaconScope(g,p))return 'USE TELESCOPE';
@@ -185,6 +195,12 @@ export function brinebellPrompt(g,p){
   return brinebellBoatPrompt(g,p);
 }
 export function interactBrinebell(g,p){
+  if(g.trainTest?.activeTwilightReality){
+    if(echoOnFoot(g,p)&&ringBell(g,p))return true;
+    const npc=brinebellEchoAt(g,p);if(!npc)return false;
+    p.ui={shop:'npc-dialogue',ownerDevice:p.device,twilightMumble:{id:npc.id,name:npc.name,sprite:npc.sprite,appearance:npc.appearance,equipment:npc.equipment,x:npc.x,y:npc.y},index:0};
+    Object.assign(p,{consumeInput:true,interactUsed:true,charge:0,moving:false,menuRepeat:0});g.onSound?.('ui',p);return true;
+  }
   if(p.brinebellBoat)return interactBrinebellBoat(g,p);
   if(!onFoot(g,p))return false;
   if(nearBeaconScope(g,p))return openObservatory(g,p);

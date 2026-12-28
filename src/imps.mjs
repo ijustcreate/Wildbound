@@ -1,3 +1,4 @@
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {heatGround} from './terrain-fire.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {drawImpLob,drawImpScorch,drawImpWarning,IMP_LANDING_SECONDS} from './imp-fire-art.mjs';
@@ -22,7 +23,7 @@ export function tickImp(g,e,targets,dt,stats={},behaviors={}){
   e.impWindup=Math.max(0,e.impWindup-dt);e.moving=false;if(e.impWindup>0)return;
   const aim=e.impAim;cancel(e);e.cooldown=stats.rangedCooldown||3;e.attack=.4;
   if(aim&&behaviors.ranged!==false&&clearShot(g,e,aim)){
-   const bombs=(g.impBombs||=[]);if(bombs.length<IMP_BOMB_LIMIT){const d=distance(e,aim),duration=Math.max(.65,Math.min(1.25,d/220));bombs.push({id:g.nextId++,owner:e.id,x:e.x,y:e.y,originX:e.x,originY:e.y,targetX:aim.x,targetY:aim.y,age:0,duration,z:32,damage:e.damage,flightClock:true});}
+   const bombs=(g.impBombs||=[]);if(bombs.length<IMP_BOMB_LIMIT){const d=distance(e,aim),duration=Math.max(.65,Math.min(1.25,d/220));bombs.push({id:g.nextId++,owner:e.id,enemyDamageScene:hostileDamageScene(g,e),x:e.x,y:e.y,originX:e.x,originY:e.y,targetX:aim.x,targetY:aim.y,age:0,duration,z:32,damage:e.damage,flightClock:true});}
   }return;
  }
  const d=distance(e,p)||1,visible=clearShot(g,e,p);e.faceX=(p.x-e.x)/d;e.faceY=(p.y-e.y)/d;
@@ -41,7 +42,7 @@ function hitCircle(g,patch,amount,initial=false){
  if(!(amount>0))return;
  if(damageDebug.enemy)traceCircle(g,'enemy',patch.x,patch.y,patch.radius,'Imp blast • height filtered',patch);
  for(const p of g.players)if(p.hp>0&&!p.room&&!isCharmed(p)&&(p.jumpHeight||0)<(initial?28:10)&&distance(p,patch)<=patch.radius&&clearShot(g,patch,p,1)){
-  const hp=p.hp;g.hurt(p,amount,initial?patch:undefined);if(p.hp<hp)ignite(p,.8,2);
+  const hp=p.hp;g.hurt(p,amount,initial?patch:undefined,{damageOrigin:patch.enemyDamageScene});if(p.hp<hp)ignite(p,.8,2,patch.enemyDamageScene);
  }
 }
 export function explodeImpBomb(g,b){
@@ -52,7 +53,7 @@ export function explodeImpBomb(g,b){
  const effects=g.effects||=[];
  if(effects.filter(fx=>fx.impLanding).length<IMP_BOMB_LIMIT)effects.push({impLanding:true,x:b.x,y:b.y,seed:b.id||0,life:IMP_LANDING_SECONDS,duration:IMP_LANDING_SECONDS});
  const fires=(g.impFireCircles||=[]);if(fires.length>=IMP_FIRE_LIMIT)return false;
- const patch={id:g.nextId++,owner:b.owner,x:b.x,y:b.y,radius:IMP_FIRE_RADIUS,life:IMP_FIRE_SECONDS,age:0,tick:.45,damage:b.damage>0?4:0};fires.push(patch);
+ const patch={id:g.nextId++,owner:b.owner,enemyDamageScene:hostileDamageScene(g,b),x:b.x,y:b.y,radius:IMP_FIRE_RADIUS,life:IMP_FIRE_SECONDS,age:0,tick:.45,damage:b.damage>0?4:0};fires.push(patch);
  hitCircle(g,patch,Math.max(0,b.damage||0),true);return true;
 }
 export function tickImpHazards(g,dt){

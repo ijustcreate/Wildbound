@@ -1,4 +1,4 @@
-import {eastShore,beaconIslet,stoneBridgeDeck,COTTAGE_JETTY,BRINEBELL,BRINEBELL_ROADS,brinebellAt,brinebellRoadDistance,brinebellSurface,surveyPoint,townScale,brinebellPlacementClear} from './brinebell-layout.mjs';
+import {eastShore,beaconIslet,stoneBridgeDeck,BRINEBELL_WOOD_PIERS,BRINEBELL,BRINEBELL_ROADS,brinebellAt,brinebellRoadDistance,brinebellSurface,surveyPoint,townScale,brinebellPlacementClear} from './brinebell-layout.mjs';
 import {shore} from './brinebell-survey.mjs';
 import {northernCoastMargin} from './wild-north-geography.mjs';
 import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
@@ -20,7 +20,7 @@ function groundChunk(col,row){
   // Terrain continues through the playable survey. Pixel clusters use world coordinates at seams.
   for(let y=0;y<size;y+=2)for(let x=0;x<size;x+=2){
    const worldX=wx(x),worldY=wy(y);if(!brinebellAt(worldX,worldY))continue;
-   const land=brinebellSurface(worldX,worldY),n=noise(X+x,Y+y),patch=(Math.sin((X+x)*.029+(Y+y)*.033)+Math.cos((Y+y)*.06))*.5;
+   const land=brinebellSurface(worldX,worldY,true),n=noise(X+x,Y+y),patch=(Math.sin((X+x)*.029+(Y+y)*.033)+Math.cos((Y+y)*.06))*.5;
    const dry=land==='grass',sand=dry&&worldX<frame.x+510&&worldY>frame.y+1280&&worldY>frame.y+1515-(worldX-frame.x)*.42;
    // Let native forest, beach and water materials show through the town wash.
    if(!dry)continue;
@@ -37,7 +37,7 @@ function groundChunk(col,row){
   for(let y=1;y<size*pixel;y+=4)for(let x=1;x<size*pixel;x+=5){
    const u=frame.x+X*pixel+x,v=frame.y+Y*pixel+y,n=noise(X*pixel+x,Y*pixel+y,37);
    if(n<.85||!brinebellAt(u,v,-24))continue;
-   const land=brinebellSurface(u,v);
+   const land=brinebellSurface(u,v,true);
    if(land==='grass'){if(n>.92){c.fillStyle='#9da35e';c.fillRect(x,y,1,3);c.fillRect(x+1,y-1,1,1);}}
    else if(land==='shallow'&&n>.996){
     c.fillStyle='#56887b';c.fillRect(x-1,y,7,2);c.fillRect(x+1,y-2,4,2);
@@ -112,13 +112,7 @@ function groundChunk(col,row){
   }
  const q=local(surveyPoint(145,498));
   for(let j=0;j<3;j++)for(let i=0;i<92;i++){const x=q.x+i*8-(j%2)*4,y=q.y+j*4+Math.sin(i*.18)*1.4;if(x<-12||x>size+8||y<-8||y>size+4)continue;cobbles(c,b,x,y,9,4,stone[j===0?3:2]);}
-  for(const [u,v,w,h] of [COTTAGE_JETTY,[191,482,38,80],[419,484,46,87]]){
-   const p=local(surveyPoint(u,v)),W=w*townScale/pixel,H=h*townScale/pixel;
-   if(p.x>size||p.x+W<0||p.y>size||p.y+H<0)continue;
-   b.r(p.x,p.y,W,H,timber[1]);
-   for(let j=0;j<H;j+=6){b.r(p.x+2,p.y+j,W-4,5,j%4?timber[3]:timber[2]);b.r(p.x+6,p.y+j+1,W*.45,1,timber[4]);for(const dx of [4,W-6])b.r(p.x+dx,p.y+j+2,1,1,timber[0]);}
-   for(let j=3;j<H;j+=23)for(const dx of [0,W]){b.r(p.x+dx-2,p.y+j,5,9,timber[1]);b.oval(p.x+dx,p.y+j,3,2,timber[4]);}
-  }
+
  });
 }
 export function drawHarborGround(c,bounds){

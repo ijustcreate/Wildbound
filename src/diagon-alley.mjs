@@ -12,7 +12,7 @@ import {OLLIVANDERS_LAYOUT, ollivandersBlocked, ollivandersInCounterReach, olliv
 import {ALLEY_SHOP_ROOMS, mirroredShopPoint, shopCutawayOpen, shopServiceReach, shopSolidAt} from './diagon-shop-rooms.mjs';
 import {openBorginDialogue,transferBorginHeartTrades} from './borgin-heart-dialogue.mjs';
 import {nearbyAlleyResident,openAlleyResidentDialogue,tickAlleyResidents} from './diagon-residents.mjs';
-import {flooPrompt,hearthBlocks,startFlooTravel,THREE_BROOMSTICKS_HEARTH,tickFlooTravel} from './floo-travel.mjs';
+import {flooPrompt,hearthBlocks,startFlooTravel,THREE_BROOMSTICKS_HEARTH,tickFlooTravel,flooLandingOptions} from './floo-travel.mjs';
 import {captureFlooCompanions,releaseFlooCompanions} from './floo-companions.mjs';
 import {wildHomesteadHearth} from './wild-homestead-layout.mjs';
 import {visitQuidditchPitch} from './quidditch-scene.mjs';
@@ -39,7 +39,7 @@ import {interactWrongTurnDoor,tickWrongTurnDoors,wrongTurnDoorBlocked,wrongTurnD
 import {placeWildTraveler,planWildGroundArrivals,travelThroughWrongTurn} from './wrong-turn-travel.mjs';
 import {switchWildLandsLayer} from './wild-lands-world.mjs';
 import {hogwartsMap} from './hogwarts-layout.mjs';
-import {expeditionLayersActive,switchPartitionedExpeditionLayer,enableExpeditionLayers} from './expedition-player-layers.mjs';
+import {expeditionLayersActive,switchPartitionedExpeditionLayer,enableExpeditionLayers,expeditionReality,switchExpeditionFlooReality} from './expedition-player-layers.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {EMPORIUM_OWL_STOCK} from './owl-emporium.mjs';
 import {transferPreviewCompanions} from './hunter-pets.mjs';
@@ -350,7 +350,7 @@ export function transferAlleyPurchases(g,t){let changed=false;for(const original
  transferPreviewCompanions(original,p,r);
  }return changed;}
 
-export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=true,powder=true,digital=digitalFlooTrip(null,hearth)}={}){
+export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=true,powder=true,digital=digitalFlooTrip(null,hearth),twilight=hearth.twilight??expeditionReality(g)}={}){
  const t=g.trainTest;
  if(!t.persistent&&powder){
   const {delta}=alleyReceipt(g,p);
@@ -361,6 +361,7 @@ export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=tru
   if(gate)t.alleyReturn={x:gate.x,y:gate.y+65};
  }
  const companions=captureFlooCompanions(g,travellers);
+ if(twilight!==expeditionReality(g))switchExpeditionFlooReality(g,twilight);
  if(hearth.room===FELIX_ARCADE_ROOM||t.design.activeRoom===FELIX_ARCADE_ROOM)enableExpeditionLayers(g);
  travel(g,hearth.room,{arrivals},travellers,digital?DIGITAL_FLOO_EFFECT:'floo');
  releaseFlooCompanions(g,hearth,companions);
@@ -370,7 +371,7 @@ export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=tru
 
 export function tickAlley(g,dt){const t=g.trainTest;if(!t?.design.wildLands)return;
  if(t.flooTransfer&&tickFlooTravel(g,ALLEY_SHOP_HEARTH,
-  (hearth,travellers)=>planWildGroundArrivals(g,hearth.room,hearth.landing||{x:hearth.x,y:hearth.y+19},travellers,72),
+  (hearth,travellers)=>planWildGroundArrivals(g,hearth.room,hearth.landing||{x:hearth.x,y:hearth.y+19},travellers,72,flooLandingOptions(g,hearth)),
   (...args)=>completeHearthTravel(g,...args)))return true;
  const gate=alleyGate(g),p=g.players.every(p=>!p.room)&&g.players.find(p=>p.hp>0&&!p.trainRide&&!p.ui&&(inDiagon(g)?Math.hypot(p.x-ALLEY.entry.x,p.y-ALLEY.entry.y)<24:gate&&t.alleyOpened&&t.time-t.alleyOpenedAt>.65&&Math.hypot(p.x-gate.x,p.y-(gate.y-12))<24));if(p)interactAlley(g,p);
  if(!inDiagon(g))return;

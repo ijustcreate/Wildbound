@@ -1,3 +1,5 @@
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
+import {expeditionSceneFor} from './expedition-player-layers.mjs';
 import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {enemyPursuitGoal} from './enemy-systems.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
@@ -127,7 +129,7 @@ function shoot(g,e,p,kind,speed,range) {
   if(!visible(g,e,p))return;
   const d=distance(e,p)||1;
   state(g).shots.push({kind,x:e.x,y:e.y,vx:(p.x-e.x)/d*speed,vy:(p.y-e.y)/d*speed,
-    room:e.room||null,ownerId:e.id,damage:e.damage||7,remaining:range,life:range/speed});
+    room:e.room||null,ownerId:e.id,enemyDamageScene:hostileDamageScene(g,e),damage:e.damage||7,remaining:range,life:range/speed});
   emitNoise(g,e,kind,kind==='rifle'?650:120);
   if(kind==='rifle')g.onSound?.('rifle',e);
   brain(e).fire=.2;
@@ -177,7 +179,7 @@ function hunter(g,e,p,dt) {
   n.retreatCooldown=Math.max(0,(n.retreatCooldown||0)-dt);
   n.trapTimer=(n.trapTimer??4)-dt;
   if(n.trapTimer<=0){
-    if(!g.projectileBlocked(e.x,e.y,8))state(g).traps.push({x:e.x,y:e.y,room:e.room||null,ownerId:e.id,life:18,arm:1,damage:8});
+    if(!g.projectileBlocked(e.x,e.y,8))state(g).traps.push({x:e.x,y:e.y,room:e.room||null,ownerId:e.id,enemyDamageScene:hostileDamageScene(g,e),life:18,arm:1,damage:8});
     n.trapTimer=7;
   }
   if(n.phase==='aim'){
@@ -257,7 +259,7 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
         const sting=n.strike==='sting',point=n.aim||e;
         for(const q of g.players||[]){if(!valid(e,q)||(q.jumpHeight||0)>16||!visible(g,e,q))continue;
           const d=distance(e,q)||1,inside=sting?distance(q,point)<34&&d<150:d<76&&((q.x-e.x)*e.faceX+(q.y-e.y)*e.faceY)/d>.35;
-          if(inside&&damage(g,q,e,e.damage||24)&&sting){const resist=Math.max(0,1-stat(q,'poisonResist'));q.poison=Math.max(q.poison||0,(enraged?5:4)*resist);q.poisonDamage=2;q.poisonTick=1;}
+          if(inside&&damage(g,q,e,e.damage||24)&&sting){const resist=Math.max(0,1-stat(q,'poisonResist'));q.poison=Math.max(q.poison||0,(enraged?5:4)*resist);q.poisonDamage=2;q.poisonTick=1;q.poisonEnemyDamageScene=hostileDamageScene(g,e);}
         }
         g.effects?.push({x:point.x,y:point.y,radius:sting?32:20,color:sting?'#a4bc5c':'#d9b77c',life:.35});n.phase='recover';n.timer=n.duration=enraged?.9:1.4;e.attack=.28;
       }return true;
@@ -427,6 +429,7 @@ export function tickNightEnemyHazards(g,dt) {
     if(e.night?.captiveId!=null&&e.hp<=0)release(e);
   }
   for(const b of s.shots){
+    if(b.enemyDamageScene&&b.enemyDamageScene!==expeditionSceneFor(g))continue;
     const speed=Math.hypot(b.vx,b.vy),travel=Math.min(b.remaining,speed*Math.min(dt,b.life));
     const steps=Math.max(1,Math.ceil(travel/4));
     for(let i=0;i<steps&&b.life>0;i++){
@@ -437,7 +440,7 @@ export function tickNightEnemyHazards(g,dt) {
       for(const p of g.players||[])if(valid(b,p)&&distance(b,p)<14&&visible(g,b,p)){
         if(damage(g,p,b,b.damage)&&b.kind==='barb'){
           const resist=Math.max(0,1-stat(p,'poisonResist'));
-          p.poison=Math.max(p.poison||0,4*resist);p.poisonDamage=2;p.poisonTick=1;
+          p.poison=Math.max(p.poison||0,4*resist);p.poisonDamage=2;p.poisonTick=1;p.poisonEnemyDamageScene=hostileDamageScene(g,b);
         }
         b.life=0;break;
       }
@@ -446,6 +449,7 @@ export function tickNightEnemyHazards(g,dt) {
   }
   s.shots=s.shots.filter(b=>b.life>0&&b.remaining>1e-8);
   for(const t of s.traps){
+    if(t.enemyDamageScene&&t.enemyDamageScene!==expeditionSceneFor(g))continue;
     t.life-=dt;t.arm-=dt;if(t.life<=0||t.arm>0)continue;
     if(damageDebug.enemy)traceCircle(g,'enemy',t.x,t.y,20,'Night trap',t,'sample');
     for(const p of g.players||[])if(valid(t,p)&&distance(t,p)<20&&visible(g,t,p)){

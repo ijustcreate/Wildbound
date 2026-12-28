@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/core.mjs';
+import {pullCenter,tickQuicksand} from '../src/quicksand.mjs';
 import { waterAt } from '../src/environment.mjs';
 import { enableExpeditionLayers, expeditionRoom, focusExpeditionLayer, withExpeditionPlayer } from '../src/expedition-player-layers.mjs';
 import { give } from '../src/items.mjs';
@@ -33,17 +34,23 @@ function expedition() {
   return { game, hero, guest };
 }
 
-test('the ring contains quicksand and only flight crosses its inner rim', () => {
+test('continuous quicksand basin has no solid island or invisible inner rim, but entrance still requires flight', () => {
   const { game, hero, guest } = expedition();
   const { x, y, innerY, outerY } = TWILIGHT_PYRAMID_RING;
   assert.equal(voidPyramidQuicksandAt(x, y + outerY - 5), true);
   assert.equal(voidPyramidQuicksandAt(x, y + outerY + 5), false);
-  assert.equal(voidPyramidQuicksandAt(x, y + innerY - 5), false);
+  assert.equal(voidPyramidQuicksandAt(x, y + innerY - 5), true);
+  assert.equal(voidPyramidQuicksandAt(x,y),true);
+  assert.equal(waterAt(game,x,y),'quicksand');
+  assert.deepEqual(position(pullCenter(game,x,y+90)),{x,y});
+  Object.assign(hero,{x,y:y+90,jumpHeight:0,groundHeight:0,sink:9,wingHover:false});
+  tickQuicksand(game,hero,{},.2);
+  assert.ok(hero.y<y+90&&hero.sink>9,'inward drift continues across the former island');
   assert.equal(waterAt(game, x, y + outerY - 5), 'quicksand');
   const front = { x, y: y + innerY + 11 };
   const target = { x, y: y + innerY - 8 };
   Object.assign(hero, front, { jumpHeight: 75 });
-  assert.equal(trainWorldBlocked(game, target.x, target.y, 8, false, true, 75, false, hero), true);
+  assert.equal(trainWorldBlocked(game, target.x, target.y, 8, false, true, 75, false, hero), false);
   hero.wingHover = true;
   assert.equal(trainWorldBlocked(game, target.x, target.y, 8, false, true, 75, false, hero), false);
   withExpeditionPlayer(game, guest, () => {

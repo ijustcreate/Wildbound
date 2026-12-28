@@ -49,7 +49,7 @@ function paintMaze(c,g,b,party){
   // Dark neutral floor has no route hints; stone walls are drawn only through
   // Dreamember's world-space light clips, then normal Twilight masking applies.
   for(const w of layout.walls){
-   if(w.x2<b.left-30||w.x1>b.right+30||w.y2<b.top-30||w.y1>b.bottom+30)continue;
+   if(w.x2<b.left-VOID_MAZE_HALF_WALL||w.x1>b.right+VOID_MAZE_HALF_WALL||w.y2<b.top-VOID_MAZE_HALF_WALL||w.y1>b.bottom+VOID_MAZE_HALF_WALL)continue;
    if(lights.some(s=>s.x>=w.x1-s.radius-30&&s.x<=w.x2+s.radius+30&&s.y>=w.y1-s.radius-30&&s.y<=w.y2+s.radius+30))drawMazeWall(c,w);
   }
   c.restore();

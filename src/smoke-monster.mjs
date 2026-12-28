@@ -1,3 +1,4 @@
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {damageDebug,traceCircle,traceCapsule} from './damage-range-debug.mjs';
 import {defeatTrialMember} from './expedition-trials.mjs';
 
@@ -223,7 +224,7 @@ function damageThroughSmoke(g,core,players){
     }
     if(!origin)continue;
     core.smokeMonsterContact[player.id]=g.time+.78;
-    g.hurt(player,core.damage,{x:origin.x,y:origin.y,kind:core.kind,hostile:true});
+    g.hurt(player,core.damage,{x:origin.x,y:origin.y,kind:core.kind,hostile:true,enemyDamageScene:hostileDamageScene(g,core)});
   }
 }
 

@@ -2,6 +2,7 @@ import {paintConiferBough,paintPineTier} from './forest-pine-art.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {REDWOOD_HEIGHTS,redwoodDeckAt} from './redwood-layout.mjs';
 import {drawRedwoodDepthImage} from './redwood-depth-art.mjs';
+import {railwayRasterReady,watchRailwayRaster} from './railway-raster-health.mjs';
 import {drawTwilightShelves} from './twilight-environment-art.mjs';
 
 const images=new WeakMap(),forms=new WeakMap();
@@ -222,7 +223,11 @@ function taper(c,x,y,w,a,b,end,palette){
 
 function raster(tree,form,bottom,content,paintHollow){
  const margin=Math.ceil(tree.rx*3.05+22),top=Math.ceil(tree.height+44);
+ // Preserve native accelerated rendering; watch retained layers so a
+ // restored backing store never leaves a tree persistently blank.
  const canvas=new OffscreenCanvas(margin*2,top+bottom),context=canvas.getContext('2d');
+ watchRailwayRaster(canvas,'redwood-tree');
+ if(!railwayRasterReady(canvas))return {canvas,x:tree.x-margin,y:tree.y-top};
  context.translate(margin,top);
  content(context,tree,form,paintHollow);
  return {canvas,x:tree.x-margin,y:tree.y-top};
@@ -296,7 +301,7 @@ export function drawRedwoodTree(c,tree,woodOpacity,leafOpacity,time,paintHollow,
   const top=rows.top??tree.y-tree.height-48,bottom=rows.bottom??tree.y+26;
   c.beginPath();c.rect(tree.x-margin,top,margin*2,bottom-top);c.clip();
  }
- if(typeof OffscreenCanvas!=='function'){
+ const rawTree=()=>{
   const form=treeForm(tree);
   c.translate(tree.x,tree.y);
   const alpha=c.globalAlpha;
@@ -304,11 +309,10 @@ export function drawRedwoodTree(c,tree,woodOpacity,leafOpacity,time,paintHollow,
   c.globalAlpha=alpha*woodOpacity;sequoiaTrunk(c,tree,form,paintHollow);
   if(rows?.twilight)drawShelfLayer(c,tree,form);
   c.globalAlpha=alpha*leafOpacity;sequoiaNeedles(c,tree,form,true);
-  c.restore();
-  return;
- }
+  };
+ if(typeof OffscreenCanvas!=='function'){rawTree();c.restore();return;}
  let tracks=images.get(tree);
- if(!tracks){
+ if(!tracks||![tracks.wood,tracks.back,tracks.leaves].every(layer=>railwayRasterReady(layer?.canvas))){
   const form=treeForm(tree);
   const lowestLeaves=Math.ceil(Math.max(...form.branches.map(branch=>branch.rootY))+44);
   tracks={wood:raster(tree,form,24,sequoiaTrunk,paintHollow),seed:form.seed,
@@ -317,6 +321,9 @@ export function drawRedwoodTree(c,tree,woodOpacity,leafOpacity,time,paintHollow,
   images.set(tree,tracks);
  }
  const {wood,back,leaves,seed}=tracks;
+ // Restoration may be in progress. Never suppress the actual world tree
+ // just because its cache cannot be rebuilt on this frame.
+ if(![wood,back,leaves].every(layer=>railwayRasterReady(layer.canvas))){rawTree();c.restore();return;}
  const paint=(track,opacity,dx=0,dy=0)=>{
   const {canvas,x,y}=track,left=x+dx,top=y+dy,bottom=top+canvas.height;
   c.globalAlpha=alpha*opacity;
@@ -331,8 +338,9 @@ export function drawRedwoodTree(c,tree,woodOpacity,leafOpacity,time,paintHollow,
  paint(back,backOpacity);
  paint(wood,woodOpacity);
  if(rows?.twilight){
-  tracks.shelves??=raster(tree,treeForm(tree),0,drawShelfLayer);
-  paint(tracks.shelves,woodOpacity);
+  if(!railwayRasterReady(tracks.shelves?.canvas))tracks.shelves=raster(tree,treeForm(tree),0,drawShelfLayer);
+  if(railwayRasterReady(tracks.shelves.canvas))paint(tracks.shelves,woodOpacity);
+  else{c.save();c.translate(tree.x,tree.y);c.globalAlpha=alpha*woodOpacity;drawShelfLayer(c,tree,treeForm(tree));c.restore();}
  }
  paint(leaves,leafOpacity,Math.round(Math.sin(time*.88+seed)*1.5),Math.round(Math.sin(time*.98+seed)*.7));
  c.restore();

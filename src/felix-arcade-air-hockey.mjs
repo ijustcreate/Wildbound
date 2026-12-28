@@ -23,6 +23,7 @@ SOFTWARE.
 */
 /* Felix's Arcade: original air-hockey simulation and physical tabletop overlay.
    The adventure owns timing/gamepad polling. No private RAF, audio, network or save mutations. */
+import {applyCelShading} from './cel-shading.mjs';
 import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
 import {paidArcadeStart,arcadeGold} from './felix-arcade-credit.mjs';
 import {stationaryChess} from './chess-suspension.mjs';
@@ -395,7 +396,7 @@ function drawHockeySkater(ctx,m,i,s,portrait=false,swing=null){
 export function drawFelixAirHockey(canvas,engine,portrait=false,attractTime=0){
  const s=engine.getState(),ctx=canvas.getContext('2d'),w=portrait?H:W,h=portrait?W:H;
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
- ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,w,h);if(s.mode==='lobby'){drawHockeyLobbyArt(ctx,w,h,attractTime);return;}ctx.save();
+ ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,w,h);if(s.mode==='lobby'){drawHockeyLobbyArt(ctx,w,h,attractTime);applyCelShading(ctx);return;}ctx.save();
  if(portrait){ctx.translate(0,W);ctx.rotate(-Math.PI/2);}
  ctx.drawImage(surfaceCache.get(canvas)||makeSurface(canvas),0,0);
  ctx.save();ctx.translate(CX,CY);if(portrait)ctx.rotate(Math.PI/2);ctx.textAlign='center';ctx.font='bold 15px monospace';ctx.fillStyle='#658f91';ctx.fillText('AIR',0,-18);ctx.font='bold 14px monospace';ctx.fillText('HOCKEY',0,29);ctx.restore();
@@ -428,6 +429,7 @@ export function drawFelixAirHockey(canvas,engine,portrait=false,attractTime=0){
  }
  for(const e of engine.getEffects()){const life=e.dash?.28:.18,q=(life-e.t)*(e.dash?155:125);ctx.globalAlpha=clamp(e.t/life,0,1);for(let i=0;i<(e.dash?10:6);i++){const a=i*Math.PI*2/(e.dash?10:6);rect(ctx,e.x+Math.cos(a)*(q+6),e.y+Math.sin(a)*(q+6),e.dash?4:3,e.dash?3:2,e.dash&&i%2?'#fff1b2':bright[e.side]);}ctx.globalAlpha=1;}
  ctx.restore();
+ applyCelShading(ctx);
 }
 
 // Modal bridge: same host ID as Midnight Hunt; whole tabletop shared by local

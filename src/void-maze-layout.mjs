@@ -2,7 +2,7 @@ import {expeditionRoom,expeditionPlayers} from './expedition-player-layers.mjs';
 
 export const VOID_MAZE_ROOM='twilight-void-maze';
 export const VOID_SISTER_ROOM='twilight-void-sister';
-export const VOID_MAZE_SIZE=15,VOID_MAZE_CELL=124,VOID_MAZE_HALF_WALL=15,VOID_MAZE_GRACE=9;
+export const VOID_MAZE_SIZE=15,VOID_MAZE_CELL=124,VOID_MAZE_HALF_WALL=26,VOID_MAZE_GRACE=20;
 const n=VOID_MAZE_SIZE,cell=VOID_MAZE_CELL,left=8000-n*cell/2,top=5100-n*cell/2;
 export const VOID_MAZE_BOUNDS={left,top,right:left+n*cell,bottom:top+n*cell};
 export const VOID_MAZE_ENTRY={x:8000,y:top+n*cell-25},VOID_MAZE_ARRIVAL={x:8000,y:top+n*cell-64};
@@ -66,7 +66,8 @@ export function voidMazeDistance(layout,x,y){
  return distance;
 }
 export function voidMazeWarning(layout,x,y){
- return Math.max(0,Math.min(1,(VOID_MAZE_HALF_WALL+26-voidMazeDistance(layout,x,y))/(VOID_MAZE_HALF_WALL+26)));
+ const core=VOID_MAZE_HALF_WALL-VOID_MAZE_GRACE,warningRange=VOID_MAZE_HALF_WALL+25;
+ return Math.max(0,Math.min(1,(warningRange-voidMazeDistance(layout,x,y))/(warningRange-core)));
 }
 export function voidMazeInvalid(layout,x,y){
  const b=VOID_MAZE_BOUNDS;
@@ -94,6 +95,11 @@ export function advanceVoidMazeFade(g,p,dt){
  return true;
 }
 export const voidMazeAlpha=p=>!p.voidMazeFade?1:Math.max(0,Math.min(1,Math.abs(p.voidMazeFade.age-.42)/.42));
+export function voidMazeHapticStrength(g,p){
+ if(expeditionRoom(g,p)!==VOID_MAZE_ROOM||!(p.hp>0)||p.voidMazeFade)return 0;
+ const distance=voidMazeDistance(makeVoidMaze(voidMazeSeed(g,p)),p.x,p.y);
+ return Math.max(0,Math.min(1,(VOID_MAZE_HALF_WALL+5-distance)/(VOID_MAZE_GRACE+5)));
+}
 export function voidMazeAudioStrength(g,p){
  return expeditionRoom(g,p)===VOID_MAZE_ROOM&&p.hp>0?(p.voidMazeFade&&!p.voidMazeFade.returned?1:voidMazeWarning(makeVoidMaze(voidMazeSeed(g,p)),p.x,p.y)):null;
 }

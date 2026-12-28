@@ -1,4 +1,5 @@
 import {dreamRealmSources,dreamClearAt,heldDreamember,dreamemberLanternSource} from './iri-dream.mjs';
+import {ORIGINAL_TWILIGHT_HIGHLIGHTS,recolorTwilightFireHighlights,takeTwilightFireCoverage} from './twilight-fire-palette.mjs';
 import {visibleDreamLights,restoreDreamScene,drawDreamRefraction} from './dreamember-render.mjs';
 import {inTwilightReality, twilightRealityTransition} from './twilight-reality.mjs';
 import {hasHeldTorch} from './torch-flame.mjs';
@@ -6,7 +7,7 @@ import {railwayRasterReady,railwayRaster} from './railway-raster-health.mjs';
 
 const rippleSeconds = 1.28;
 const shades = ['#ad86ff', '#78d5fa', '#7b6eee'];
-const mistTiles = [];
+const mistTiles = [], paleMistTiles = [];
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
 const noise = value => { const n = Math.sin(value * 91.7 + 19.83) * 43758.545; return n - Math.floor(n); };
@@ -255,7 +256,33 @@ function mistTile(index) {
   return canvas;
 }
 
-function paintFloorMist(c, camera, time, w, h, grade) {
+// Same world-anchored ribbon opacity, but moonlit rather than Void-purple.
+function paleMistTile(index) {
+  if (paleMistTiles[index]) return paleMistTiles[index];
+  const violet = mistTile(index), canvas = document.createElement('canvas');
+  canvas.width = violet.width;
+  canvas.height = violet.height;
+  const c = canvas.getContext('2d');
+  c.drawImage(violet, 0, 0);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = '#e2e7ed';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  paleMistTiles[index] = canvas;
+  return canvas;
+}
+
+function paintFloorMist(c, camera, time, w, h, grade, raw = null, lights = []) {
+  // Paint an identical pale ribbon into the pre-grade scene snapshot, only
+  // where the existing reality restoration mask might reveal it. This uses
+  // its actual union/feather/tree guard, including elevated and growing lights,
+  // and never overlays a second tint on the ordinary palette outside the mask.
+  const pale = raw?.getContext('2d');
+  if (pale) {
+    pale.save();
+    pale.setTransform(raw.width / w, 0, 0, raw.height / h, 0, 0);
+    pale.globalCompositeOperation = 'screen';
+    pale.imageSmoothingEnabled = false;
+  }
   const zoom = Math.max(.02, camera.zoom);
   const gridX = Math.max(185, 98 / zoom), gridY = Math.max(94, 55 / zoom);
   const x0 = camera.x - w / zoom / 2, y0 = camera.y - h / zoom / 2;
@@ -271,10 +298,17 @@ function paintFloorMist(c, camera, time, w, h, grade) {
       const x = ((ix + noise(seed + 4) * .7) * gridX + driftX - x0) * zoom;
       const y = ((iy + noise(seed + 5) * .9) * gridY + driftY - y0) * zoom;
       c.globalAlpha = grade * (.42 + noise(seed) * .56);
-      c.drawImage(mistTile(Math.floor(noise(seed + 1) * 6)), Math.round(x), Math.round(y), Math.round(width), Math.round(height));
+      const tile = Math.floor(noise(seed + 1) * 6);
+      c.drawImage(mistTile(tile), Math.round(x), Math.round(y), Math.round(width), Math.round(height));
+      if (pale && lights.some(light => x < light.x + light.radius && x + width > light.x - light.radius
+        && y < light.y + light.radius && y + height > light.y - light.radius)) {
+        pale.globalAlpha = c.globalAlpha;
+        pale.drawImage(paleMistTile(tile), Math.round(x), Math.round(y), Math.round(width), Math.round(height));
+      }
     }
   }
   c.restore();
+  if (pale) pale.restore();
 }
 
 function paintMotes(c, camera, time, w, h, grade) {
@@ -381,6 +415,7 @@ function waveRings(c, w, h, progress) {
 }
 
 export function drawTwilightWorld(renderer, game, w, h) {
+  const coverage=takeTwilightFireCoverage(renderer.ctx);
   const party = viewers(game, renderer.cameraOwnerIds);
   const active = party.some(player => inTwilightReality(game, player));
   const transition = activeRipple(game, renderer.cameraOwnerIds);
@@ -398,7 +433,8 @@ export function drawTwilightWorld(renderer, game, w, h) {
     // Carry bright colored source lights through the grade without changing
     // their depth ordering or bringing back the ordinary terrain palette.
     const highlights = renderer.twilightHighlights ??= document.createElement('canvas');
-    const keepLights = copyScene(highlights, c, w, h, 'saturate(1.35) brightness(.62) contrast(5)');
+    const keepLights = copyScene(highlights, c, w, h, ORIGINAL_TWILIGHT_HIGHLIGHTS);
+    if(keepLights)recolorTwilightFireHighlights(renderer,game,w,h,highlights,coverage);
     paintVoidGrade(c, renderer.camera, w, h, grade);
     if (keepLights) {
       c.save();
@@ -410,7 +446,7 @@ export function drawTwilightWorld(renderer, game, w, h) {
     // Foot pools are already part of the depth-ordered scene. Screening
     // them here would wash out rig silhouettes and unrelated foreground art.
     paintVoidTorchCore(c,renderer.camera,w,h,grade,time,party,game);
-    paintFloorMist(c, renderer.camera, time, w, h, grade);
+    paintFloorMist(c, renderer.camera, time, w, h, grade, restore ? raw : null, dreamLights);
     paintMotes(c, renderer.camera, time, w, h, grade);
   }
   if (!transition) {if(restore)restoreDreamScene(renderer,raw,dreamLights,w,h,game.time);drawDreamRefraction(c,dreamLights,game.time);return;}

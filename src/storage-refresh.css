@@ -98,3 +98,14 @@
 #hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight .robot-chest-section{padding:3px;gap:2px;}
 #hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight .robot-chest-section>header,#hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight :is(.robot-buyback>header>button,.robot-backpack>button){height:20px;min-height:20px!important;max-height:20px;}
 #hero-overlays .hero-panel.scrap-shop.storage-shop.inventory-tight :is(.robot-buyback-slots,.robot-backpack-slots){gap:2px;}
+
+/* Own numbered chests expose a compact rename action in the existing title row. */
+#hero-overlays .hero-panel.chest-redesign .chest-title-row{display:flex;align-items:center;gap:6px;width:100%;min-width:0;}
+#hero-overlays .hero-panel.chest-redesign .chest-title-row .chest-menu-title{flex:1;min-width:0;}
+#hero-overlays .hero-panel.chest-redesign button.chest-rename-button{position:static!important;flex:none;min-height:22px!important;height:22px!important;padding:2px 7px!important;font:700 11px/1 system-ui!important;}
+#hero-overlays .hero-panel.chest-redesign .chest-rename-overlay{position:absolute;inset:0;z-index:20;background:#111c16b8;display:grid;place-items:center;}
+#hero-overlays .hero-panel.chest-redesign .chest-rename-modal{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:320px;width:90%;padding:16px;background:#354939;color:#f6e3b9;border:2px solid #a98954;border-radius:5px;}
+#hero-overlays .hero-panel.chest-redesign .chest-rename-modal label{display:grid;gap:6px;grid-column:1/-1;}
+#hero-overlays .hero-panel.chest-redesign .chest-rename-modal input{width:100%;min-width:0;padding:9px;background:#f4dfb1;color:#30281d;border:1px solid #aa8b54;font:16px system-ui;}
+#hero-overlays .hero-panel.chest-redesign .chest-rename-modal button[data-action="chestRenameKeyboard"]{grid-column:1/-1;}
+#hero-overlays .hero-panel.chest-redesign button.selected:is(.chest-rename-button,[data-action^="chestRename"]){outline:2px solid #ffe39b!important;outline-offset:-2px;}

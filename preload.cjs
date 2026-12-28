@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld("desktop", {
   worldPackAssets:id=>ipcRenderer.invoke('world-pack-assets',id),
   importWorldPack:()=>ipcRenderer.invoke('world-packs-import'),
   fullscreen: () => ipcRenderer.invoke("fullscreen"),
+  rumbleNativeGamepad:(index,strong,weak,duration)=>ipcRenderer.send("native-gamepad-rumble",index,strong,weak,duration),
   onNativeGamepads: callback => {
     ipcRenderer.on('native-gamepads', (_event, pads) => callback(pads));
     ipcRenderer.send('native-gamepads-ready');

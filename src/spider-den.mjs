@@ -1,3 +1,4 @@
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {biteTime,steerQueen,DROP_TIME,CLIMB_TIME,LAND_TIME} from './silk-queen-motion.mjs';
 import {realmHash} from './realm-layout.mjs';
@@ -168,7 +169,7 @@ function tickRockfall(g,s,players,dt){
  for(const rock of hit.rocks||[]){
   if(previous>=rock.lands||hit.age<rock.lands)continue;
   if(damageDebug.enemy)traceCircle(g,'enemy',rock.x,rock.y,rock.radius,'Falling rock impact',rock);
-  for(const p of players)if(distance(p,rock)<=rock.radius)g.hurt(p,12,rock);
+  for(const p of players)if(distance(p,rock)<=rock.radius)g.hurt(p,12,rock,{damageOrigin:hit.enemyDamageScene});
  }
  if(hit.age>2.7)s.impact=null;
 }
@@ -236,7 +237,7 @@ export function tickDen(g,dt){
  }else if(s.phase==='drop'&&s.timer>=DROP_TIME){
   if(damageDebug.enemy)traceCircle(g,'enemy',q.x,q.y,108,'Spider queen landing',q);
   for(const p of players)if(distance(p,q)<108)g.hurt(p,26,q);
-  s.impact=queenImpact(q);
+  s.impact=queenImpact(q);s.impact.enemyDamageScene=hostileDamageScene(g,q);
   q.cooldown=1.4;q.landing=LAND_TIME;q.drive=0;g.enemies.push(q);s.climber=null;s.phase='ground';
  }
 }

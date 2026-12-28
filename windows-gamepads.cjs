@@ -31,10 +31,17 @@ function installWindowsGamepads(window) {
     pads = [];
     publish();
   });
+  function rumble(event,index,strong,weak,duration){
+    if(event.sender!==contents||!ready||!reader.connected||!Number.isInteger(index)||!pads.some(p=>p.index===index&&p.hasRumble))return;
+    if(![strong,weak,duration].every(Number.isFinite))return;
+    reader.send({type:'rumble',index,strong:Math.max(0,Math.min(1,strong)),weak:Math.max(0,Math.min(1,weak)),duration:Math.max(0,Math.min(250,Math.round(duration)))});
+  }
+  ipcMain.on('native-gamepad-rumble',rumble);
   ipcMain.on('native-gamepads-ready', rendererListening);
   window.once('closed', () => {
     ready = false;
     ipcMain.removeListener('native-gamepads-ready', rendererListening);
+    ipcMain.removeListener('native-gamepad-rumble',rumble);
     reader.kill();
   });
 }

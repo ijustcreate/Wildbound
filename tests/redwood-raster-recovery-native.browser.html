@@ -1,0 +1,28 @@
+<!doctype html><body style="margin:0;background:#344431"><canvas id="display" width="980" height="540"></canvas><script type="module">
+import {REDWOOD_TREES,REDWOOD_SITE} from '../src/redwood-layout.mjs';
+import {drawRedwoodTree} from '../src/redwood-tree-art.mjs';
+import {drawRedwoodDepthObject} from '../src/redwood-depth-art.mjs';
+import {drawRedwoodForestFloor} from '../src/redwood-forest-floor-art.mjs';
+const d=document.getElementById('display').getContext('2d'),cases=[];
+const panel=()=>{const canvas=document.createElement('canvas');canvas.width=300;canvas.height=430;const c=canvas.getContext('2d',{willReadFrequently:true}),sources=new Set(),raw=c.drawImage.bind(c);c.drawImage=(source,...args)=>{if(source instanceof OffscreenCanvas)sources.add(source);return raw(source,...args);};return {canvas,c,sources};};
+const count=({canvas,c})=>{const a=c.getImageData(0,0,canvas.width,canvas.height).data;let n=0;for(let i=3;i<a.length;i+=4)if(a[i])n++;return n;};
+const wipe=sources=>{for(const canvas of sources){const p=canvas.getContext('2d');p.resetTransform();p.clearRect(0,0,canvas.width,canvas.height);canvas.dispatchEvent(new Event('contextlost'));canvas.dispatchEvent(new Event('contextrestored'));}};
+function treeFrame(p,tree,tier){p.c.resetTransform();p.c.clearRect(0,0,300,430);p.c.save();p.c.translate(150-tree.x,410-tree.y);drawRedwoodTree(p.c,tree,1,1,1,()=>{}, {viewTier:tier,rearOpacity:1,top:tree.y-tree.height-48,bottom:tree.y+26});p.c.restore();}
+function label(x,y,text){d.fillStyle='#f5e8b8';d.font='13px monospace';d.fillText(text,x,y);}
+for(const [i,tier] of [0,2].entries()){
+ const p=panel(),tree=REDWOOD_TREES[i===0?0:2];treeFrame(p,tree,tier);const before=count(p),n=p.sources.size;d.drawImage(p.canvas,i*490,30,240,344);wipe(p.sources);p.sources.clear();treeFrame(p,tree,tier);const after=count(p);d.drawImage(p.canvas,i*490+245,30,240,344);
+ label(i*490+15,20,tier?'TIER 2 BEFORE':'GROUND TREE BEFORE');label(i*490+253,20,'AFTER RASTER LOSS');label(i*490+15,400,'pixels: '+before+' -> '+after);
+ cases.push({name:tier?'elevated defocus rasters repaint after lost backing':'tree layers repaint after lost backing',ok:before>1000&&n>0&&after>=before*.98,before,after,n});
+}
+const tile=panel(),key={},box={left:25,top:25,right:275,bottom:225},paint=c=>{c.fillStyle='#936b46';c.fillRect(40,45,220,155);c.fillStyle='#d8b574';c.fillRect(60,55,180,18);};
+function obj(){tile.c.resetTransform();tile.c.clearRect(0,0,300,430);drawRedwoodDepthObject(tile.c,key,box,2,paint);}
+obj();const before=count(tile);wipe(tile.sources);tile.sources.clear();obj();const after=count(tile);
+cases.push({name:'static platform depth variant restores after lost backing',ok:before>1000&&after>=before*.98,before,after});
+label(15,428,'STATIC PLATFORM: '+before+' -> '+after);d.drawImage(tile.canvas,15,440,100,90);
+const floor=panel(),bounds=REDWOOD_SITE.bounds;
+function floorFrame(){floor.c.resetTransform();floor.c.clearRect(0,0,300,430);floor.c.save();floor.c.translate(-bounds.left,-bounds.top);drawRedwoodForestFloor(floor.c,bounds,0);floor.c.restore();}
+floorFrame();const floorBefore=count(floor);wipe(floor.sources);floor.sources.clear();floorFrame();const floorAfter=count(floor);
+cases.push({name:'native forest-floor raster restores after backing loss',ok:floorBefore>1000&&floorAfter>=floorBefore*.98,before:floorBefore,after:floorAfter});
+label(280,428,'FLOOR: '+floorBefore+' -> '+floorAfter);d.drawImage(floor.canvas,280,440,100,90);
+window.qa={cases};
+</script>

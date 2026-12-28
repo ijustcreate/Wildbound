@@ -16,6 +16,7 @@ function controllerState(controller, index, key) {
     id: 'Nintendo Switch Pro Controller (057e/2009)',
     index,
     nativeKey: key,
+    hasRumble: !!controller.hasRumble,
     connected: true,
     mapping: 'standard',
     axes: stickAxes.map(axis => axes[axis]),
@@ -71,6 +72,12 @@ function readWindowsGamepads(send) {
     }
   }
 
+  process.on('message',request=>{
+    if(request?.type!=='rumble')return;
+    const pad=[...devices.values()].find(v=>v.index===request.index);
+    if(!pad?.instance.hasRumble)return;
+    try{if(!request.duration)pad.instance.stopRumble();else pad.instance.rumble(request.strong,request.weak,request.duration);}catch{}
+  });
   controller.on('deviceAdd', event => add(event.device));
   for (const device of controller.devices) add(device);
   publish();

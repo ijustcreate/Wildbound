@@ -48,7 +48,7 @@ export function npcDialoguePanel(panel, g, p, button) {
     : {accept: names[0], close: names[1], select: 'D-pad'});
   const npc = view?.npc;
   const head = panel.querySelector('header');
-  if (head) head.textContent = `${p.name} · ${party?'Party travel':invite?'Floo Invitation':u.hogwartsCrystal?'Crystal Reading':view?.twilightMumble?'Twilight':'Conversation'}`;
+  if (head) head.textContent = `${p.name} · ${party?'Party travel':invite?'Floo Invitation':u.hogwartsCrystal?'Crystal Reading':view?.twilightLucid?'Dreamember':view?.twilightMumble?'Twilight':'Conversation'}`;
   const close = panel.querySelector('[data-action="close"]');
   if (close) {
     const closeLabel=party?'Decline party travel':invite?'Decline Floo invitation':'End conversation';
@@ -63,6 +63,9 @@ export function npcDialoguePanel(panel, g, p, button) {
   const box = el('section', '', 'npc-dialogue');
   box.classList.toggle('floo-invite-dialogue',invite||party);
   box.classList.toggle('twilight-mumble-dialogue',!!view?.twilightMumble);
+  box.classList.toggle('twilight-lucid-dialogue',!!view?.twilightLucid);
+  box.classList.toggle('twilight-awakening-dialogue',!!view?.twilightAwakening);
+  if(view?.twilightAwakeningStage!=null)box.dataset.awakeningStage=String(view.twilightAwakeningStage);
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', invite?`${inviteTitle} · Invitation for ${p.name}`:
     u.flooHearth?'Choose a fireplace':u.hogwartsCrystal?'Crystal reading':`Conversation with ${npc?.name || 'a friend'}`);
@@ -160,7 +163,7 @@ export function npcDialoguePanel(panel, g, p, button) {
   const help=(invite||party)?`${controls.select} to choose · ${controls.accept} to confirm · ${controls.close} to decline`:
     `${controls.select}: Choose · ${controls.accept}: ${u.flooHearth?'Travel':u.hogwartsCrystal?'Confirm':'Reply'} · ${controls.close}: Close`;
   mountUniversalDialogue(panel,{box,portrait:party||u.arcadePrizeBooth?null:cast,heading,line:description,body,choices,notice,footer:el('small',help,'npc-dialogue-help'),close,
-    theme:invite||party?'travel':view?.twilightMumble?'twilight':'',rich:!!(view?.quest||view?.essenceAdvice||view?.roomDirectory||view?.crystals||u.flooHearth||(view?.choices?.length||0)>5)});
+    theme:invite||party?'travel':view?.twilightMumble||view?.twilightLucid?'twilight':'',rich:!!(view?.quest||view?.essenceAdvice||view?.roomDirectory||view?.crystals||u.flooHearth||(view?.choices?.length||0)>5)});
 
 }
 
@@ -197,11 +200,14 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
       drawCemeteryResident(c,actor,cameraSettings().reducedMotion?0:time,0);
       c.restore();continue;
     }
-    if(!player&&p.ui.reedwatch){
+    if(!player&&(p.ui.reedwatch||source.portraitKind==='reedwatch')){
       c.save();
-      c.translate(canvas.width/2,canvas.height-18);
-      c.scale(3.5,3.5);
-      drawReedwatchActor(c,{...source,x:0,y:0},time,{faceX:.65,faceY:1});
+      // The restored echo has room for a full, readable native portrait
+      // instead of a tiny full-body figure floating in the portrait frame.
+      const dreamPortrait=source.portraitKind==='reedwatch';
+      c.translate(canvas.width/2,canvas.height-(dreamPortrait?12:18));
+      c.scale(dreamPortrait?6.8:3.5,dreamPortrait?6.8:3.5);
+      drawReedwatchActor(c,{...source,id:source.portraitNpcId??source.id,x:0,y:0},time,{faceX:.65,faceY:1});
       c.restore();
       continue;
     }

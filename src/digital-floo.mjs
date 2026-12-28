@@ -1,17 +1,21 @@
+import {knowsFloo} from './floo-knowledge.mjs';
 import {REAL_WORLD_PIXEL} from './wildbound-desktop-items.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 
 // The pixels are an access key, not a fare. The ordinary Floo Powder rules
 // still apply; even a saved journal entry cannot replace the physical key.
+// Only the explicit per-character mouse teaching action grants debug access.
 export const DIGITAL_FLOO_EFFECT='digital-floo';
 export const hasRealWorldPixels=p=>!!p?.inventory?.some(item=>item?.type===REAL_WORLD_PIXEL&&item.qty>0);
 export const digitalFlooTrip=(from,to)=>from?.id===FELIX_ARCADE_ROOM||to?.id===FELIX_ARCADE_ROOM;
-export const flooDigitalAccessBlocked=(p,dest)=>dest?.id===FELIX_ARCADE_ROOM&&!hasRealWorldPixels(p);
+export const canTuneDigitalFloo=p=>hasRealWorldPixels(p)||(p?.field?.debugFlooAll===true&&knowsFloo(p,FELIX_ARCADE_ROOM));
+export const flooDigitalAccessBlocked=(p,dest)=>dest?.id===FELIX_ARCADE_ROOM&&!canTuneDigitalFloo(p);
 export const digitalFlooAccessHint='Carry Real-world pixels to tune in to the arcade.';
 
 export function flooFireTint(g,id){
  const t=g?.trainTest;
  if(!t)return false;
+ if(id==='brinebell-sedge-salve'&&t.activeTwilightReality)id='brinebell-sedge-salve-twilight';
  const trip=t.flooTransfer;
  if(trip?.from.id===id)return digitalFlooTrip(trip.from,trip.to)?'blue':true;
  if(t.flooGlow?.id===id&&t.flooGlow.until>t.time)return t.flooGlow.digital?'blue':true;

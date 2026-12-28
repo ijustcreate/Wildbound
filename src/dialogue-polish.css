@@ -96,4 +96,17 @@
   border-color: #876ca7 !important;
   border-image: none !important;
   box-shadow: inset 2px 0 #bfa0e1 !important;
+  color: #f1e8fb !important;
 }
+
+/* Dreamember consciousness returns in two short readable beats. The native
+   portrait remains intact; only its presentation softens during awakening. */
+.twilight-lucid-dialogue .npc-dialogue-portrait { transition: filter .46s ease, opacity .46s ease; }
+.twilight-awakening-dialogue[data-awakening-stage="0"] .npc-dialogue-portrait { filter: saturate(.40) brightness(.68); opacity: .64; }
+.twilight-awakening-dialogue[data-awakening-stage="1"] .npc-dialogue-portrait { filter: saturate(.72) brightness(.88); opacity: .88; }
+.twilight-awakening-dialogue[data-awakening-stage="1"] .npc-dialogue-portrait { animation: dreamember-awake-beat .85s ease both; }
+.twilight-lucid-dialogue[data-awakening-stage="2"] .npc-dialogue-portrait { animation: dreamember-ready-beat .38s ease both; }
+@keyframes dreamember-awake-beat { from {filter:saturate(.40) brightness(.68);opacity:.64} to {filter:saturate(.72) brightness(.88);opacity:.88} }
+@keyframes dreamember-ready-beat { from {filter:saturate(.72) brightness(.88);opacity:.88} to {filter:none;opacity:1} }
+.twilight-lucid-dialogue .npc-dialogue-heading h2 { color: #e4ebc8; }
+@media (prefers-reduced-motion: reduce) { .twilight-lucid-dialogue .npc-dialogue-portrait { transition: none;animation:none !important; } }

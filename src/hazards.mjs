@@ -1,3 +1,4 @@
+import {noteTwilightFireCoverage} from './twilight-fire-coverage.mjs';
 import {damageDebug,traceCircle,traceRect} from './damage-range-debug.mjs';
 import {tickSnow,drawBlizzard} from './ice-world.mjs';
 import {tickWetWeather,clearWetWeather,weatherIntensity} from './wet-weather.mjs';
@@ -12,6 +13,7 @@ import {stampedeDestruction,tickDestruction} from './structure-destruction.mjs';
 import {heatGround} from './terrain-fire.mjs';
 import {meltSnowAt} from './snow-surface.mjs';
 import {ignite,tickActorBurns} from './burn-status.mjs';
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 export {ignite} from './burn-status.mjs';
 export const HAZARD_EVENTS = [
  {name:'A bargain with the bushes',type:'merchant',kind:'merchant',count:0,weight:5,verse:'A hat, a horse, a fire so bright.\nTrade well before they leave tonight.',tip:'Marlow Moss has set up camp away from the board. He stays until this map ends.'},
@@ -76,14 +78,14 @@ export function initHazards(g) {
   g.fireParticles = [];
   g.impBombs=[];g.impFireCircles=[];
 }
-export function firePatch(g, x, y, life = 2.6, damage = 3, scorch=true) {
+export function firePatch(g, x, y, life = 2.6, damage = 3, scorch=true, source=null) {
   if(scorch)heatGround(g,x,y,{radius:17,vegetationOnly:true});
   meltSnowAt(g,x,y,16);
   const tx = Math.floor(x / 32) * 32,
     ty = Math.floor(y / 32) * 32;
   let patch = g.firePatches.find((f) => f.x === tx && f.y === ty);
   if (!patch) {
-    patch = { x: tx, y: ty, life, damage, tick: 0 };
+    patch = { x: tx, y: ty, life, damage, tick: 0,enemyDamageScene:hostileDamageScene(g,source) };
     g.firePatches.push(patch);
   } else patch.life = Math.max(patch.life, life);
   return patch;
@@ -172,7 +174,7 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
     b.trail -= dt;
     const cold=!!(b.ice||b.water);
     if (b.trail <= 0) {
-      if(!sparring&&!cold&&!b.friendly)firePatch(g, b.x, b.y, 2, b.burnDamage);
+      if(!sparring&&!cold&&!b.friendly)firePatch(g, b.x, b.y, 2, b.burnDamage,true,b);
       b.trail = 0.14;
       if(cold)g.effects.push({x:b.x,y:b.y,life:.35,radius:5,color:'#a7edff'});
       else if(sparring)g.effects.push({x:b.x,y:b.y,life:.18,radius:4,color:'#fb9749'});
@@ -200,12 +202,12 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
       ) {
         if (!g.shieldBlocks(p, b) && p.invuln <= 0) {
           g.hurt(p, b.damage, b, {shieldChecked:true});
-          if(!sparring&&!cold)ignite(p, 2, b.burnDamage);
+          if(!sparring&&!cold)ignite(p, 2, b.burnDamage,hostileDamageScene(g,b));
         }
         b.life = 0;
       }
     if (b.life > 0 && g.projectileBlocked(b.x, b.y, 5,true)) {
-      if(!sparring&&!cold)firePatch(g, b.x, b.y, 2, b.burnDamage);
+      if(!sparring&&!cold)firePatch(g, b.x, b.y, 2, b.burnDamage,true,b);
       b.life = 0;
     }
     if(!cold&&!sparring&&b.life<=0)heatGround(g,b.x,b.y,{radius:20,room:b.room||null});
@@ -221,11 +223,11 @@ export function tickPlayerPoison(g, dt) {
     p.poison -= elapsed;
     p.poisonTick = (p.poisonTick ?? 1) - elapsed;
     if (p.poisonTick <= 1e-9 && p.hp > 0) {
-      g.hurt(p, p.poisonDamage || 2);
+      g.hurt(p, p.poisonDamage || 2,undefined,{damageOrigin:p.poisonEnemyDamageScene});
       p.poisonTick += 1;
     }
     if (p.poison < 1e-9 || p.hp <= 0) {
-      p.poison = p.poisonTick = p.poisonDamage = 0;
+      p.poison = p.poisonTick = p.poisonDamage = 0;delete p.poisonEnemyDamageScene;
     }
   }
 }
@@ -248,8 +250,9 @@ export function tickFirePatches(g,dt){
         p.y >= f.y &&
         p.y < f.y + 32
       ) {
-        g.hurt(p, f.damage);
-        ignite(p, 2, f.damage);
+        const origin=f.playerLit?undefined:f.enemyDamageScene;
+        g.hurt(p, f.damage,undefined,{damageOrigin:origin});
+        ignite(p, 2, f.damage,origin);
       }
     if(f.playerLit)for(const e of g.enemies)
       if(!e.room&&e.hp>0&&!((e.jumpHeight||0)>2||(e.groundHeight||0)>2||e.flying||e.flightHeight||e.roostHeight||['bat','bee','wasp','tsetse','dragonfly','fairy','bird','pelican','raven','crow'].includes(e.kind))&&e.x>=f.x&&e.x<f.x+32&&e.y>=f.y&&e.y<f.y+32) {
@@ -344,7 +347,7 @@ export function tickHazards(g, dt) {
         if (!g.shieldBlocks(p, b) && p.invuln <= 0) {
           const resist = Math.max(0, 1 - stat(p, "poisonResist"));
           p.poison = Math.max(p.poison || 0, b.duration * resist);
-          p.poisonDamage = b.damage;
+          p.poisonDamage = b.damage;p.poisonEnemyDamageScene=hostileDamageScene(g,b);
           p.poisonTick = 1;
           g.hurt(p, b.damage, b, {shieldChecked:true});
         }
@@ -440,6 +443,7 @@ export function drawElementalFireballs(ctx,g) {
 
 export function drawFirePatches(ctx,g){
   for (const f of g.firePatches || []) {
+    noteTwilightFireCoverage(ctx,f.x+16,f.y+16,17,20);
     ctx.fillStyle = f.color ? f.color+"50" : "#9c3b2670";
     ctx.fillRect(f.x, f.y, 32, 32);
     ctx.fillStyle = f.color || (Math.sin(g.time * 12 + f.x) > 0 ? "#ff9b3c" : "#f05b2d");

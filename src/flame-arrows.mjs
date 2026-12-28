@@ -105,9 +105,9 @@ export function flameArrowDamage(arrow) {
   return arrow.flameDistance > 0 ? Math.round(arrow.damage * 1.15) : arrow.damage;
 }
 
-export function flameArrowTargetHit(arrow, target, damage) {
+export function flameArrowTargetHit(arrow, target, damage, enemyDamageScene) {
   if (!(arrow.flameDistance > 0 && damage > 0 && target.hp > 0) || target.practiceTarget || target.tacticalBlocked) return false;
-  ignite(target, 2, 3);
+  ignite(target, 2, 3,enemyDamageScene);
   return true;
 }
 

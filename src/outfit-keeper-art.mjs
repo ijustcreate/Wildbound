@@ -44,8 +44,12 @@ export function hemmingVisitPose(xs,target,visit,elapsed,from){
  // finish facing forward. Wide pauses between turns keep the outfits legible.
  const inspection=visit%2===1&&t>=2.2&&t<3.25;
  const direction=inspection?Math.min(7,Math.floor((t-2.2)/1.05*8)):0;
- return {x:fx,y:fy,depth:t<.96?lerp(from.depth??-.8,depth,travel):depth,face:fx<xs[target]?1:-1,working,moving,direction,turning:inspection,elapsed:t};
+ const sceneDepth=t<.96?lerp(from.depth??-.8,depth,travel):depth;
+ return {x:fx,y:fy,depth:sceneDepth,view:hemmingView(sceneDepth),face:fx<xs[target]?1:-1,working,moving,direction,turning:inspection,elapsed:t};
 }
+// Near-side tailor looks into the display, away from the viewer. The orbit,
+// rather than time or viewer motion, decides which surface of the fairy is seen.
+export const hemmingView=depth=>depth>.22?"rear":depth<-.22?"front":"side";
 function beginVisit(state,target,time){
  state.from={x:state.x,y:state.y,depth:state.depth};state.target=target;state.visit++;state.start=time;
 }
@@ -128,14 +132,14 @@ function wing(c,x,y,mirror,fold){
  const colors={a:'#456f68',b:'#86c5b4',c:'#c3e4c7',d:'#e8f4d6'};
  rows.forEach((row,j)=>[...row].forEach((v,i)=>{if(colors[v])rect(c,i-1,j-7,1,1,colors[v]);}));c.restore();
 }
-function hemming(c,x,y,time=0,face=1,working=false,moving=false){
+export function hemming(c,x,y,time=0,face=1,working=false,moving=false,view="front"){
  c.save();c.translate(Math.round(x),Math.round(y));c.scale(face,1);
  const fold=Math.sin(time*16)>0,blink=Math.floor(time*4)%31===30;
- wing(c,-5,-14,-1,fold);wing(c,5,-14,1,fold);
+ if(view!=="rear"){wing(c,-5,-14,-1,fold);wing(c,5,-14,1,fold);}
  // Fitted deep-teal apron with two straps, brass scissors and a thread satchel.
  rect(c,-4,-11,8,9,ink);rect(c,-3,-10,6,8,'#55735b');
- rect(c,-3,-9,1,5,'#bd9c67');rect(c,2,-9,1,5,'#bd9c67');
- rect(c,-3,-7,6,6,'#305f5c');rect(c,-2,-6,4,5,'#498d7d');rect(c,-2,-6,1,4,'#7ba798');
+ if(view==='rear'){pixelLine(c,-3,-10,2,-4,'#bd9c67');pixelLine(c,2,-10,-3,-4,'#bd9c67');}else{rect(c,-3,-9,1,5,'#bd9c67');rect(c,2,-9,1,5,'#bd9c67');}
+ rect(c,-3,-7,6,6,'#305f5c');rect(c,-2,-6,4,5,'#498d7d');rect(c,-2,-6,1,4,'#7ba798');if(view==='rear'){rect(c,-2,-8,4,2,'#55735b');rect(c,-1,-6,2,3,'#355f57');}
  rect(c,-3,-3,6,1,'#b59a6e');rect(c,0,-4,3,3,'#8c5840');rect(c,1,-3,2,1,'#d8bc81');
  rect(c,-4,-1,3,3,ink);rect(c,1,-1,3,3,ink);rect(c,-3,0,2,1,'#c09860');rect(c,2,0,2,1,'#c09860');
  // Rounded moss-green face, pointed side-ears, softly shaded cheeks.
@@ -144,11 +148,18 @@ function hemming(c,x,y,time=0,face=1,working=false,moving=false){
  rect(c,-9,-20,4,3,ink);rect(c,-7,-18,2,4,ink);rect(c,-8,-19,3,1,'#89a673');rect(c,-7,-18,2,2,'#b6bd84');rect(c,-6,-17,1,1,'#936f63');
  rect(c,5,-20,4,3,ink);rect(c,5,-17,2,3,ink);rect(c,5,-19,3,1,'#b4c58c');rect(c,5,-18,2,2,'#97af78');
  rect(c,-4,-15,8,2,'#8da56c');rect(c,-3,-13,6,1,'#a9bc78');
+ if(view==='rear'){
+  // Moss-green nape under the existing felt cap, no eyes, nose or mouth.
+  rect(c,-5,-20,10,4,'#73905b');rect(c,-4,-20,7,4,'#97ac72');rect(c,-3,-19,4,2,'#b4c589');
+  rect(c,-4,-16,8,2,'#667e55');rect(c,-3,-14,6,2,'#88a269');rect(c,-2,-12,4,1,'#506e50');
+ }else{
  rect(c,-3,-18,2,1,'#56694b');rect(c,2,-18,2,1,'#56694b');
  if(blink){rect(c,-3,-16,2,1,'#42533c');rect(c,2,-16,2,1,'#42533c');}
  else{rect(c,-3,-17,2,2,'#e2d7ac');rect(c,2,-17,2,2,'#e2d7ac');rect(c,-2,-17,1,2,'#2a4236');rect(c,3,-17,1,2,'#2a4236');}
  rect(c,0,-16,4,2,'#73905b');rect(c,0,-16,3,1,'#b9c889');rect(c,3,-15,1,1,'#596f4c');
  rect(c,-1,-13,3,1,'#3f624b');rect(c,-3,-14,1,1,'#c4a07a');rect(c,3,-14,1,1,'#c4a07a');
+ if(view==='side'){rect(c,-4,-19,5,5,'#88a269');rect(c,-3,-19,3,2,'#a9bc78');rect(c,-4,-14,4,1,'#73905b');rect(c,-1,-13,3,1,'#3f624b');}
+ }
  // Slightly crooked rust felt cap with brass pin and a diagonal seam.
  rect(c,-6,-23,12,2,ink);rect(c,-4,-25,8,3,ink);rect(c,-2,-27,5,3,ink);
  rect(c,-3,-25,7,2,'#9b6246');rect(c,-1,-26,3,1,'#c38963');rect(c,-5,-23,10,1,'#c38b60');rect(c,3,-24,1,2,'#ead18e');
@@ -164,6 +175,7 @@ function hemming(c,x,y,time=0,face=1,working=false,moving=false){
  // moving fingers. A tiny violet eye threads the luminous silk.
  pixelLine(c,ax+1,ay,ax+4,ay-3,'#b6c3c8');rect(c,ax+4,ay-3,1,1,'#eef5eb');rect(c,ax+1,ay,1,1,'#d79eff');
  if(moving){rect(c,-3,0,3,1,'#c09860');rect(c,1,-2,3,1,'#d6b783');}
+ if(view==='rear'){wing(c,-3,-12,-1,fold);wing(c,3,-12,1,fold);rect(c,-2,-12,4,3,'#37665b');rect(c,-1,-12,2,2,'#86c5b4');}
  c.restore();
 }
 export function drawHemmingPortrait(canvas,time=0){
@@ -202,7 +214,7 @@ export function drawOutfitKeeper(room,owner,viewer,time=0,interactLabel='E / Y')
  const drawFairy=()=>{
   // The needle threads toward the garment, not a disconnected screen effect.
   if(pose.working)magicThread(c,pose.x,pose.y,pose.face,time,xs[state.target]-pose.face*2,y-27);
-  hemming(c,pose.x,pose.y,time,pose.face,pose.working||pose.turning,pose.moving);
+  hemming(c,pose.x,pose.y,time,pose.face,pose.working||pose.turning,pose.moving,pose.view);
  };
  // The same scene-depth plane applies to wings, hands, needle, silk and dust.
  // Rear passes are under all adjacent dress forms; front passes are above.

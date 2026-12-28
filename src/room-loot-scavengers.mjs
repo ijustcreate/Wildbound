@@ -25,11 +25,16 @@ function roomFacade(g,door,which,descriptor=doorItems(g,door),time=clock(g)){
  if(!descriptor)return null;
  const selected=descriptor.list.filter(l=>descriptor.match(l)&&(!l.scavengerRealm||l.scavengerRealm===which));
  const viewers=(g.players||[]).filter(p=>p.room===door.id&&realm(p)===which&&Number.isFinite(p.roomX)&&Number.isFinite(p.roomY));
- return {phase:'play',time,paused:g.paused,scavengerRoomScope:true,loot:selected,players:viewers.map(p=>({...p,x:p.roomX,y:p.roomY,room:null,wildLandsRoom:null,twilightReality:which==='void'})),scenery:[],blocked:descriptor.blocked,trainTest:{design:{wildLands:true},activeTwilightReality:which==='void'},persist(){this.changed=true;}};
+ return {phase:'play',time,paused:g.paused,scavengerRoomScope:true,loot:selected,players:viewers.map(p=>({...p,x:p.roomX,y:p.roomY,room:null,wildLandsRoom:null,twilightReality:which==='void'})),scenery:[],blocked:descriptor.blocked,trainTest:{design:{wildLands:true},activeTwilightReality:which==='void'},allocateScavengerLootId(){return Number.isSafeInteger(g.nextId)?g.nextId++:undefined;},persist(){this.changed=true;}};
 }
 function writeBack(g,descriptor,facade,original){
- if(facade.loot.length!==original.length){const gone=new Set(original.filter(l=>!facade.loot.includes(l)));for(let i=descriptor.list.length-1;i>=0;i--)if(gone.has(descriptor.list[i]))descriptor.list.splice(i,1);}
- if(facade.changed)g.persist?.();
+ if(!facade.changed)return;
+ // A scavenged bag may be replaced by protected contents. Compare actual
+ // identities rather than count, including one-for-one replacements.
+ const gone=new Set(original.filter(l=>!facade.loot.includes(l))),added=facade.loot.filter(l=>!original.includes(l));
+ if(gone.size)for(let i=descriptor.list.length-1;i>=0;i--)if(gone.has(descriptor.list[i]))descriptor.list.splice(i,1);
+ if(added.length)descriptor.list.push(...added);
+ g.persist?.();
 }
 export function tickRoomLootScavengers(g,dt,time=clock(g)){
  if(g.paused||!['play','won','lobby'].includes(g.phase))return;

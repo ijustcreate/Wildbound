@@ -62,6 +62,12 @@ export function drawRedwoodSpanWayfinding(c,span,viewTier,time){
  const along=(t,w=0)=>onSpan(span,start+t*(end-start),w);
  c.save();
  if(viewTier===0)c.globalAlpha*=span.tier===1?.8:.40;
+ // Both ends visibly dock into the landing with paired threshold caps.
+ for(const t of [0,1]){
+  const edge=span.width*.78,offset=Math.min(.13,7/length),inside=t?1-offset:offset;
+  polygon(c,route.main?'#b59464':'#887a60',[along(t,-edge),along(inside,-edge),along(inside,edge),along(t,edge)]);
+  line(c,frame,along(t,-edge),along(t,edge),2);line(c,'#d9bb84',along(inside,-edge),along(inside,edge),1);
+ }
  if(route.main){
   const edge=span.width*(span.kind==='bridge'?.88:.77);
   // Pegged edge beams connect the amber lamps even on an unplanked bough.
@@ -92,11 +98,11 @@ export function drawRedwoodLandingWayfinding(c,deck,viewTier,time){
  for(const span of REDWOOD_SPANS){
   if(span.tier!==deck.tier)continue;
   const route=redwoodWayfinding(span),from=route.forward?route.a:route.b,to=route.forward?route.b:route.a;
-  if(from!==deck||!to)continue;
-  const dx=to.x-deck.x,dy=to.y-deck.y,dist=Math.hypot(dx,dy)||1;
+  const other=from===deck?to:to===deck?from:null;if(!other)continue;
+  const dx=other.x-deck.x,dy=other.y-deck.y,dist=Math.hypot(dx,dy)||1;
   const vx=dx/dist,vy=dy/dist,radius=1/Math.hypot(vx/deck.rx,vy/deck.ry);
   const x=deck.x+vx*radius*.64,y=deck.y-REDWOOD_HEIGHTS[deck.tier]+vy*radius*.64;
-  markArrow(c,(u,v)=>[x+vx*u-vy*v,y+vy*u+vx*v],route.main);
+  markArrow(c,(u,v)=>[x+vx*u-vy*v,y+vy*u+vx*v],route.main&&from===deck);
  }
  const climb=REDWOOD_HOLLOWS.find(link=>link.lower===deck.tier&&
    Math.hypot((link.a.x-deck.x)/deck.rx,(link.a.y-deck.y)/deck.ry)<.90);
@@ -104,4 +110,16 @@ export function drawRedwoodLandingWayfinding(c,deck,viewTier,time){
   const y=climb.a.y-REDWOOD_HEIGHTS[deck.tier]+9;
   lantern(c,climb.a.x-15,y,true,time);lantern(c,climb.a.x+15,y,true,time);
  }
+}
+
+export function drawRedwoodClimbMarker(c,link,viewTier,time){
+ const up=viewTier===link.lower,mouth=up?link.a:link.b,x=mouth.x,y=mouth.y-REDWOOD_HEIGHTS[viewTier];
+ c.save();
+ polygon(c,'#332720',[[x-14,y+4],[x-12,y-19],[x-7,y-26],[x+7,y-26],[x+12,y-19],[x+14,y+4]]);
+ polygon(c,'#242321',[[x-9,y+1],[x-8,y-18],[x-4,y-22],[x+4,y-22],[x+8,y-18],[x+9,y+1]]);
+ for(const dx of [-8,8]){line(c,'#a7784e',[x+dx,y+1],[x+dx,y-20],3);line(c,'#e1ba79',[x+dx-1,y],[x+dx-1,y-19]);}
+ for(let k=0;k<5;k++){const yy=y-k*4;line(c,'#d8ac6d',[x-7,yy],[x+7,yy],2);line(c,'#6c4d38',[x-7,yy+1],[x+7,yy+1]);}
+ rect(c,'#403126',x-13,y+2,26,4);rect(c,'#bf9865',x-13,y+2,26,1);
+ const dy=up?-1:1,ay=y+11;markArrow(c,(u,v)=>[x-v,ay+u*dy],true);
+ lantern(c,x-18,y+3,true,time);lantern(c,x+18,y+3,true,time);c.restore();
 }

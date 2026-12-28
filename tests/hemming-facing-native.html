@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><canvas id="preview" width="640" height="320"></canvas><script type="module">
+import {hemming,hemmingVisitPose,drawOutfitKeeper} from '../src/outfit-keeper-art.mjs';
+const c=document.querySelector('#preview').getContext('2d');c.imageSmoothingEnabled=false;c.fillStyle='#253c36';c.fillRect(0,0,640,320);
+const views=['front','side','rear'];for (let i=0;i<3;i++) for(let frame=0;frame<2;frame++){c.save();c.translate(100+i*210,125+frame*130);c.scale(4,4);hemming(c,0,0,frame*.1,1,true,false,views[i]);c.restore();}
+c.fillStyle='white';c.font='15px sans-serif';views.forEach((v,i)=>c.fillText(v,65+210*i,20));
+window.result={ok:true,art:c.canvas.toDataURL()};
+</script>

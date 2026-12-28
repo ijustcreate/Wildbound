@@ -2,14 +2,16 @@
 // and visual light are scoped to the active player and camera. No general
 // Void NPC, enemy or consumption rule is changed.
 import {lanternGrowthScale,lanternLightRadius} from './lantern-growth.mjs';
-import {brinebellBuildings} from './brinebell-layout.mjs';
+import {redwoodLanternLift} from './redwood-lighting.mjs';
+import {discoverFloo} from './floo-knowledge.mjs';
+import {brinebellBuildings,IRI_TWILIGHT_HEARTH_ID} from './brinebell-layout.mjs';
 import {BRINEBELL_CAST} from './brinebell-data.mjs';
 import {expeditionReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {submergedEquipment} from './swim-equipment.mjs';
 export const DREAMEMBER_LANTERN='dreamember_lantern';
 export const DREAMEMBER_RADIUS=150;
 export const dreamemberLightRadius=p=>lanternLightRadius(p,DREAMEMBER_RADIUS,'dreamember_lantern');
-export function dreamemberLanternSource(p){return {kind:'lantern',x:p.x,y:p.y-15*lanternGrowthScale(p)-(p.jumpHeight||0)-(p.groundHeight||0),groundX:p.x,groundY:p.y,radius:dreamemberLightRadius(p),owner:p.id};}
+export function dreamemberLanternSource(p){return {kind:'lantern',x:p.x,y:p.y-15*lanternGrowthScale(p)-(p.jumpHeight||0)-(p.groundHeight||0)-redwoodLanternLift(p),groundX:p.x,groundY:p.y,radius:dreamemberLightRadius(p),owner:p.id};}
 export const IRI_PRIMARY='brinebell_iri';
 export const IRI_DOUBLE='brinebell_iri_dream';
 const ordinarySpec=()=>BRINEBELL_CAST.find(s=>s.id===IRI_PRIMARY);
@@ -30,9 +32,12 @@ export function iriDreamVisible(g,party=g.players||[],geometry=iriDreamGeometry(
  return !!geometry&&(iriDreamDiscovered(g)||party.some(p=>expeditionReality(g,p)))&&party.some(p=>inIriHouse(g,p,geometry));
 }
 export function tickIriDream(g,state){
- if(!validWorld(g)||state.iriDream?.discovered)return false;
+ if(!validWorld(g))return false;
  const geometry=iriDreamGeometry(g);
- if(!(g.players||[]).some(p=>p.hp>0&&expeditionReality(g,p)&&inIriHouse(g,p,geometry)))return false;
+ const visitors=(g.players||[]).filter(p=>p.hp>0&&!p.trainRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover&&expeditionReality(g,p)&&inIriHouse(g,p,geometry));
+ // Journal and shared story discovery belong to the same saved update.
+ let learned=false;for(const p of visitors)if(discoverFloo(null,p,IRI_TWILIGHT_HEARTH_ID))learned=true;
+ if(state.iriDream?.discovered||!visitors.length){if(learned)g.persist?.();return false;}
  state.iriDream={version:1,discovered:true};
  g.persist?.();return true;
 }

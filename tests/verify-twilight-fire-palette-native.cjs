@@ -1,0 +1,36 @@
+const {app,BrowserWindow}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');const out=path.join(process.cwd(),'test-output','twilight-fire-palette-native');fs.mkdirSync(out,{recursive:true});app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'wb-void-fire-')));app.commandLine.appendSwitch('mute-audio');
+app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:1100,height:800,useContentSize:true,webPreferences:{offscreen:true,backgroundThrottling:false}});w.webContents.setAudioMuted(true);let errors=[];w.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});try{
+await w.loadFile(path.join(process.cwd(),'index.html'),{query:{tools:'1'}});const result=await w.webContents.executeJavaScript(`(async()=>{
+ await wildboundBoot.ready;const {twilightFireHighlightFilter,ORIGINAL_TWILIGHT_HIGHLIGHTS,recolorTwilightFireHighlights}=await import('./src/twilight-fire-palette.mjs');
+ const make=()=>Object.assign(document.createElement('canvas'),{width:80,height:20}),a=make(),b=make(),pa=a.getContext('2d'),c=b.getContext('2d',{willReadFrequently:true});
+ const colors=['#ffff42','#ffae25','#ffc866','#39fc40','#2cc8ff','#bd63ff','#def5ff','#2b2330'];for(let i=0;i<colors.length;i++){pa.fillStyle=colors[i];pa.fillRect(i*10,0,10,20)}
+ const read=f=>{c.clearRect(0,0,80,20);c.filter=f;c.drawImage(a,0,0);c.filter='none';return colors.map((_,i)=>Array.from(c.getImageData(i*10+5,10,1,1).data));};
+ const old=read(ORIGINAL_TWILIGHT_HIGHLIGHTS),next=read(twilightFireHighlightFilter()),check=(v,m)=>{if(!v)throw Error(m+' '+JSON.stringify({old,next,filter:c.filter}));};
+ check(next[0][2]>next[0][0]&&next[1][2]>=next[1][0]&&next[2][2]>next[2][0],'warm highlights mapped to blue/violet');
+ for(const i of [3,4,5,6,7])check(next[i].every((v,k)=>Math.abs(v-old[i][k])<=3),'non-warm/special palette '+colors[i]+' preserved');
+ c.clearRect(0,0,80,20);c.filter=ORIGINAL_TWILIGHT_HIGHLIGHTS;c.drawImage(a,0,0);c.filter='none';
+ const fake={ctx:c,camera:{x:0,y:0,zoom:1}};
+ check(recolorTwilightFireHighlights(fake,{},80,20,b,{fire:[{left:0,top:0,right:50,bottom:20}],keep:[{left:20,top:0,right:30,bottom:20}]}),'source-aware actual native pass executed');
+ const local=colors.map((_,i)=>Array.from(c.getImageData(i*10+5,10,1,1).data));
+ check(local[0][2]>local[0][0]&&local[1][2]>local[1][0],'localized flame remapped');
+ for(const i of [2,3,4,5,6,7])check(local[i].every((v,k)=>Math.abs(v-old[i][k])<=3),'protected gold/cool/out-of-region exact '+colors[i]);
+ const {Game}=await import('./src/core.mjs'),{Renderer}=await import('./src/render.mjs'),{enterWildLands}=await import('./src/wild-lands.mjs'),{stopRailwayStream}=await import('./src/railway-stream.mjs'),{enableExpeditionLayers,focusExpeditionLayer}=await import('./src/expedition-player-layers.mjs'),{railwayStations,stationPoint}=await import('./src/railway-station.mjs');
+ const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard','Fire QA');g.phase='play';g.onSound=g.persist=()=>{};enterWildLands(g,{persistent:true});g.openingBoard=false;g.trainTest.preparing=false;g.trainTest.streamDisabled=true;stopRailwayStream(g.trainTest);g.spriteLibrary=wildboundPolishTest.assets.library;g.weather=null;g.sky.elapsed=320;g.enemies=[];g.time=g.trainTest.time=4.25;Object.assign(p,{hp:1000,maxHp:1000,room:null,ui:null,equipment:{feet:'moonwalker_shoes',hand1:'torch'}});
+ const sw=railwayStations(g.trainTest.design).find(s=>s.station.visualId==='east'||s.station.name==='East Forest');check(sw,'actual East Forest station exists');const station=stationPoint(sw,sw.station);
+ enableExpeditionLayers(g);p.twilightReality=true;p.wildLandsRoom=null;focusExpeditionLayer(g);Object.assign(p,{x:station.x,y:station.y+90});
+ const cv=document.createElement('canvas');cv.style='position:fixed;inset:0;width:1100px;height:800px;z-index:99999';document.body.append(cv);const renderer=new Renderer(cv,wildboundPolishTest.assets);renderer.setDynamicShadows(false);
+ function populate(){g.firePatches=[{x:p.x-80,y:p.y+5,life:60,tick:0,damage:1},{x:p.x+150,y:p.y+5,life:60,tick:0,damage:1}];g.fireballs=[{x:p.x-65,y:p.y-30,life:3,vx:0,vy:0}];g.loot=[{type:'gold',qty:25,x:p.x+20,y:p.y+20,id:99}];}
+ function frame(){renderer.cameraOverride={x:p.x,y:p.y-55,zoom:1.25};renderer.camera={...renderer.cameraOverride};renderer.draw(g,.016,{sealCapture:true});}
+ const images={},pixels=()=>cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;populate();for(let i=0;i<3;i++)frame();
+ const orig=CanvasRenderingContext2D.prototype.drawImage;
+ CanvasRenderingContext2D.prototype.drawImage=function(...args){if(args[0]===renderer.twilightWarmScratch&&this.canvas===renderer.twilightHighlights)return;return orig.apply(this,args)};
+ try{frame();images.before=cv.toDataURL();}finally{CanvasRenderingContext2D.prototype.drawImage=orig;}
+ const before=pixels();frame();images.after=cv.toDataURL();const after=pixels();let changed=0,warmer=0,cooler=0;
+ for(let i=0;i<before.length;i+=4){if(Math.abs(before[i]-after[i])+Math.abs(before[i+1]-after[i+1])+Math.abs(before[i+2]-after[i+2])>15){changed++;if(after[i+2]-after[i]>before[i+2]-before[i])cooler++;else warmer++;}}
+ check(renderer.twilightWarmScratch&&changed>100&&cooler>warmer,'actual East Forest Twilight frame made cooler '+JSON.stringify({changed,warmer,cooler}));
+ p.equipment.hand1='dreamember_lantern';frame();images.dreamember=cv.toDataURL();check(renderer.dreamRaw||renderer.dreamScene||renderer.dreamSceneCanvas||renderer.twilightWarmScratch,'Dreamember native frame completed');
+ p.twilightReality=false;focusExpeditionLayer(g);populate();frame();images.ordinary=cv.toDataURL();
+ const {drawTorchFlame}=await import('./src/torch-flame.mjs'),{drawParticleEffect,beginParticleFrame}=await import('./src/particles.mjs'),{takeTwilightFireCoverage}=await import('./src/twilight-fire-coverage.mjs');
+ const actual=document.createElement('canvas');actual.width=160;actual.height=120;const ac=actual.getContext('2d');beginParticleFrame(ac);ac.fillStyle='#474049';ac.fillRect(0,0,160,120);drawTorchFlame(ac,44,74,4.25,22);drawParticleEffect(ac,'campfire-flame',114,76,4.25,53);const cov=takeTwilightFireCoverage(ac);check(cov.fire.length>=2,'actual native torch and campfire particle regions registered'); const aRaw=actual.toDataURL();const ah=actual.getContext('2d');const h1=document.createElement('canvas');h1.width=160;h1.height=120;const hc=h1.getContext('2d');hc.filter=ORIGINAL_TWILIGHT_HIGHLIGHTS;hc.drawImage(actual,0,0);hc.filter='none';images.particlesBefore=h1.toDataURL();const pr={ctx:hc,camera:{x:0,y:0,zoom:1}};check(recolorTwilightFireHighlights(pr,{},160,120,h1,cov),'actual native flame and particle highlights remapped');images.particlesAfter=h1.toDataURL();images.particlesRaw=aRaw;
+ return {old,next,local,filter:twilightFireHighlightFilter(),changed,warmer,cooler,station,images};
+})()`);for(const [name,data] of Object.entries(result.images))fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(data.split(',')[1],'base64'));delete result.images;fs.writeFileSync(path.join(out,'swatches.json'),JSON.stringify({result,errors,muted:w.webContents.isAudioMuted()},null,2));console.log(result,errors);app.exit(errors.length?1:0)}catch(e){console.error(e);fs.writeFileSync(path.join(out,'error.txt'),String(e.stack||e));app.exit(1)}});

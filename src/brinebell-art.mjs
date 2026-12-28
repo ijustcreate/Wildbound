@@ -11,7 +11,7 @@ import {drawBeachGull} from './beach-art.mjs';
 import {drawFiddleNotes} from './brinebell-fiddle.mjs';
 import {paintHouseAO} from './ambient-occlusion.mjs';
 import {drawHouseWall,drawHouseFloor,houseFenceBands,drawHouseFenceBand,isVerticalHouseFence} from './house-architecture-art.mjs';
-import {BRINEBELL_FIELD_FENCES,BRINEBELL_DOCKS,OWNED_PIER,BRINEBELL_ROADS,brinebellBuildings,townScale,surveyPoint} from './brinebell-layout.mjs';
+import {BRINEBELL_FIELD_FENCES,BRINEBELL_WOOD_PIERS,brinebellSurface,BRINEBELL_DOCKS,OWNED_PIER,BRINEBELL_ROADS,brinebellBuildings,townScale,surveyPoint} from './brinebell-layout.mjs';
 import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
 import {chimneySmoke,yardPlanting,harborGardenSubjects} from './brinebell-gardens.mjs';
 import {drawHarborBuilding} from './brinebell-buildings-art.mjs';
@@ -40,6 +40,34 @@ function paintDock(c,d){
    c.fillStyle='#493832';c.fillRect(px,py,7,11);
    c.fillStyle='#886042';c.fillRect(px+1,py+3,3,7);
    c.fillStyle='#d3b27a';c.fillRect(px,py,7,3);
+  }
+ }
+}
+export function drawBrinebellPierWater(c,g,bounds){
+ for(const d of BRINEBELL_WOOD_PIERS){if(!overlaps(bounds,d))continue;
+  for(let y=d.y+9;y<d.y+d.h;y+=46)for(const x of [d.x+3,d.x+d.w-3]){
+   if(brinebellSurface(x,y,true)==='grass')continue;
+   c.save();c.strokeStyle='#bcded18c';c.lineWidth=1.5;const t=(g.time*.8+(x+y)*.014)%1;
+   c.globalAlpha=.65*(1-t);c.beginPath();c.ellipse(x,y,4+t*8,2+t*5,0,0,Math.PI*2);c.stroke();c.restore();
+   c.fillStyle='#493832';c.fillRect(Math.round(x-2),Math.round(y-d.height),5,d.height+3);
+   c.fillStyle='#8c704a';c.fillRect(Math.round(x-1),Math.round(y-d.height),2,d.height);
+  }
+ }
+}
+export function drawBrinebellWoodPiers(c,g,bounds){
+ if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return;
+ for(const d of BRINEBELL_WOOD_PIERS){if(!overlaps(bounds,d))continue;
+  const x=Math.round(d.x),y=Math.round(d.y-d.height),w=Math.round(d.w),h=Math.round(d.h);
+  c.fillStyle='#45372c';c.fillRect(x,y,w,h+5);c.fillStyle='#70513b';c.fillRect(x+2,y+2,w-4,h);
+  for(let j=0;j<h;j+=12){
+   const n=Math.min(11,h-j);c.fillStyle=j%48?'#9c7a50':'#af8c5d';c.fillRect(x+4,y+j,w-8,n);
+   c.fillStyle='#c4a572';c.fillRect(x+10,y+j+1,Math.round(w*.45),1);
+   c.fillStyle='#654735';for(const dx of [8,w-12])c.fillRect(x+dx,y+j+4,2,2);
+  }
+  for(let j=9;j<h;j+=46)for(const dx of [3,w-3]){
+   c.fillStyle='#493832';c.fillRect(x+dx-5,y+j-13,10,17);
+   c.fillStyle='#886042';c.fillRect(x+dx-3,y+j-10,6,12);
+   c.fillStyle='#d3b27a';c.fillRect(x+dx-5,y+j-13,10,4);
   }
  }
 }
@@ -80,7 +108,7 @@ export function drawBrinebellGround(c,g,bounds){
   if(inside&&h.floors.some(f=>overlaps(bounds,f))){
    drawHouseFloor(c,h);shadeHarborFloor(c,h);if(g.liveEditView?.shadows!==false)paintHouseAO(c,h,{bounds,material:'wood'});if(h.key==='herbs'&&iriDreamVisible(g,g.players,dream))drawIriCircle(c,dream,g.time||0);
   }
-  for(const f of h.furniture)if(f.ground&&f.brinebellPart!=='stonebridge'&&f.brinebellPart!=='patiofence'&&(!f.brinebellHouse||inside)&&overlaps(bounds,f))drawBrinebellFixture(c,f);
+  for(const f of h.furniture)if(f.ground&&f.brinebellPart!=='stonebridge'&&f.brinebellPart!=='patiofence'&&(!f.brinebellHouse||inside)&&overlaps(bounds,f))drawBrinebellFixture(c,f,f.brinebellPart==='bell'?g:undefined);
  }
 }
 // The arch is composited after the lower water actors and before upper walkers.
@@ -144,9 +172,13 @@ export function brinebellSubjects(g,bounds,animator,owners,treeOpacity=()=>1){
  for(const h of brinebellBuildings(g.trainTest.design))for(const f of h.furniture)
   if(f.brinebellPart==='patiofence'&&!f.destroyed&&overlaps(bounds,f))
    result.push({depth:f.y+f.h-6,brinebellPaint:c=>drawBrinebellFixture(c,f)});
- // Keep ordinary villagers, livestock and scheduled ferry behavior in their
- // existing realm; the paired Iri actors above are the sole local exception.
- if(twilight)return result;
+ // Alternate village residents belong in the Void scene, but ordinary
+ // livestock, trade routines and scheduled ferry behavior remain separate.
+ if(twilight){
+  for(const a of brinebellActors(g))if(visible(bounds,a.x,a.y,90))
+   result.push({depth:a.y,brinebellPaint(c){c.fillStyle='#25352b50';c.fillRect(a.x-9,a.y-1,18,3);animator.draw(c,a,g.time,48*(a.brinebellSpec?.scale||1));}});
+  return result;
+ }
  const boats=brinebellBoats(g),actors=brinebellActors(g);
  const ferryUnderway=boats.some(b=>b.ferry&&b.route);
  for(const a of [...actors,...brinebellSheep(g)])if(!(a.id===IRI_PRIMARY&&iriDreamDiscovered(g)&&iriDreamVisible(g))&&!(ferryUnderway&&a.id==='brinebell_tam')&&visible(bounds,a.x,a.y,90)){

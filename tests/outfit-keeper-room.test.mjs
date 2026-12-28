@@ -4,7 +4,7 @@ import {Game} from '../src/core.mjs';
 import {OUTFIT_BENCH,nearOutfitKeeper} from '../src/outfit-keeper-station.mjs';
 import {roomBlocked,ROOM_STATIONS} from '../src/shops.mjs';
 import {tickStorageRoom} from '../src/storage-room.mjs';
-import {hemmingVisitPose} from '../src/outfit-keeper-art.mjs';
+import {hemmingVisitPose,hemmingView} from '../src/outfit-keeper-art.mjs';
 test('tailor table occupies lower right, with a clear approach from central aisle and station clearance',()=>{
  assert.ok(roomBlocked(OUTFIT_BENCH.x,OUTFIT_BENCH.y));
  assert.ok(roomBlocked(ROOM_STATIONS.vending.x,ROOM_STATIONS.vending.y));
@@ -42,4 +42,12 @@ test('only alternating visits rotate the currently tended mannequin through all 
  const xs=[215,247,279],from={x:247,y:169,depth:-1},directions=new Set();
  for(let i=0;i<100;i++){const time=2.2+i*1.04/99;directions.add(hemmingVisitPose(xs,1,1,time,from).direction);assert.equal(hemmingVisitPose(xs,1,0,time,from).direction,0);}
  assert.equal(directions.size,8);assert.equal(hemmingVisitPose(xs,1,1,4,from).direction,0);
+});
+test("Hemming reveals the back and wing roots on the viewer side of the forms",()=>{
+ const xs=[215,247,279],from={x:247,y:167,depth:-1};
+ for(const visit of [0,1,2,3]){
+  const far=hemmingVisitPose(xs,1,visit,1.5,from),near=hemmingVisitPose(xs,1,visit,4,from);
+  assert.equal(far.view,"front");assert.equal(near.view,"rear");
+  assert.equal(hemmingView(0),"side");assert.equal(hemmingView(-.22),"side");
+ }
 });

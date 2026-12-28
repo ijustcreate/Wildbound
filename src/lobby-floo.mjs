@@ -3,7 +3,7 @@ import {WHALE_HEARTH,enterWhale} from './whale.mjs';
 import {discoverFloo} from './floo-knowledge.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import { ALLEY_SHOP_HEARTH, completeHearthTravel } from './diagon-alley.mjs';
-import { flooHearthName, flooHearths, flooNeedsWand, hasFlooPowder, flooDestinationKnown } from './floo-travel.mjs';
+import { flooHearthName, flooHearths, flooNeedsWand, hasFlooPowder, flooDestinationKnown, flooLandingOptions } from './floo-travel.mjs';
 import { take } from './items.mjs';
 import { createTrainRuntime } from './train-test.mjs';
 import { ensureNorthernRailStops, enterWildLands, wildLandsDesign } from './wild-lands.mjs';
@@ -15,7 +15,7 @@ export function lobbyFlooDestinations(player, party = player ? [player] : []) {
   return flooHearths(null, ALLEY_SHOP_HEARTH).filter(h=>flooDestinationKnown(player,h)).map(hearth => {
     const blocked = party.find(traveler => flooNeedsWand(hearth, traveler)||flooDigitalAccessBlocked(traveler,hearth));
     return { id: hearth.id, label: flooHearthName(hearth), disabled: !!blocked,
-      detail: blocked ? `${blocked === player ? 'You' : blocked.name} must carry ${flooDigitalAccessBlocked(blocked,hearth)?'Real-world pixels to tune in to the arcade':'a wand to visit the inn'}.` : hearth.id===FELIX_ARCADE_ROOM?'Tune in with Real-world pixels; only powder is spent.':'' };
+      detail: blocked ? `${blocked === player ? 'You' : blocked.name} must carry ${flooDigitalAccessBlocked(blocked,hearth)?'Real-world pixels to tune in to the arcade':'a wand to visit the inn'}.` : hearth.id===FELIX_ARCADE_ROOM?(player.field?.debugFlooAll?'Mouse’s debug signal; only powder is spent.':'Tune in with Real-world pixels; only powder is spent.'):'' };
   });
 }
 
@@ -38,15 +38,17 @@ export function enterWildLandsByFloo(game, player, destinationId, party = game.p
   const travelers = [player, ...party.filter(traveler => traveler !== player)];
   const train = createTrainRuntime({ ...design });
   ensureNorthernRailStops(train);
+  train.activeTwilightReality=hearth.twilight===true;
   const preview = Object.assign(Object.create(game), { trainTest: train, house: null, enemies: [] });
-  const arrivals = hearth.id===WHALE_HEARTH.id?[{x:440,y:275}]:planWildGroundArrivals(preview, hearth.room, hearth.landing || { x: hearth.x, y: hearth.y + 19 }, travelers, 72);
+  const arrivals = hearth.id===WHALE_HEARTH.id?[{x:440,y:275}]:planWildGroundArrivals(preview, hearth.room, hearth.landing || { x: hearth.x, y: hearth.y + 19 }, travelers, 72,flooLandingOptions(preview,hearth));
   if (!arrivals) return { ok: false, message: 'There is no clear landing by that fireplace.' };
 
   const result = enterWildLands(game, { persistent: true, homeStart: true, design });
   if (!result.ok) return result;
   if(hearth.id===WHALE_HEARTH.id){for(const [index,p] of travelers.entries())enterWhale(game,p,{visit:true,index});}
   else completeHearthTravel(game, hearth, player, travelers, arrivals, { persist: false });
-  if(hearth.id===FELIX_ARCADE_ROOM){for(const traveler of travelers)discoverFloo(null,traveler,hearth.id);beginDigitalFlooScan(game.trainTest,travelers);}
+  for(const traveler of travelers)discoverFloo(null,traveler,hearth.id);
+  if(hearth.id===FELIX_ARCADE_ROOM)beginDigitalFlooScan(game.trainTest,travelers);
   take(player.inventory, 'floo_powder', 1);
   game.trainTest.flooGlow = { id: hearth.id, until: game.trainTest.time + .85, digital:hearth.id===FELIX_ARCADE_ROOM };
   return result;

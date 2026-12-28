@@ -7,6 +7,7 @@ import {drawGroundWeb} from './spider-web-art.mjs';
 import {silkfallWebAnchorStrength,drawSilkfallPillarWebs} from './silkfall-pillar-webs.mjs';
 import {sling,trestle,chasmSilk,deckPoint,nestSilk,post,rail,weave} from './silkfall-webs.mjs';
 import {drawSpiderEgg} from './spider-egg-art.mjs';
+import {SILKFALL_NESTS,SILKFALL_EGGS,silkfallEggBroken,drawBrokenSilkfallEgg} from './silkfall-floor-eggs.mjs';
 
 import {paintWalls,wallAt,drawLowerCavern,paintCrossing,landing,rimChips,candles} from './silkfall-stone.mjs';
 import {drawCavernLight} from './cavern-light.mjs';
@@ -51,8 +52,7 @@ export const denProps=clusters.flatMap(([x,y,kind],i)=>{
 });
 const floorProps=denProps.filter(p=>!p.wall);
 const crystalLights=denProps.filter(p=>p.wall&&p.size===54);
-const nests=[[8040,5338],[8530,5170],[8420,4728],[7536,4780],[7446,4280],
- [8144,4080],[7800,3420],[8190,3372],[8338,3808],[7740,3830]];
+const nests=SILKFALL_NESTS;
 const decks=bridges.map(({a,b,dx,dy,length},i)=>{
  const {start,bend,span}=bridges[i];
  return {x:a+dx*start,y:b+dy*start,angle:Math.atan2(dy,dx),span,bend};
@@ -297,11 +297,11 @@ export function denSubjects(g,inside,animator,visible){
    });
   }else prop(base,item.size*.35,item.size*.7,c=>drawRealmProp(c,item,g.time,g));
  }
- for(const [nx,ny] of nests)if(visible({x:nx,y:ny},90)){
-  for(const [index,[dx,dy]] of [[-16,-5],[12,-12],[3,10]].entries()){
-   const egg={x:nx+dx,y:ny+dy};
-   prop(egg,11,24,c=>drawSpiderEgg(c,{...egg,eggPhase:g.time+realmHash(nx,ny)*3+index}));
-  }
+ for(const egg of SILKFALL_EGGS)if(visible(egg,90)){
+  if(silkfallEggBroken(g,egg)){
+   const burst=g.effects?.find(f=>f.silkfallEggBurst===egg.id&&f.life>0);
+   prop(egg,11,24,c=>drawBrokenSilkfallEgg(c,egg,g.time,burst));
+  }else prop(egg,11,24,c=>drawSpiderEgg(c,{...egg,eggPhase:g.time+realmHash(egg.nx,egg.ny)*3+egg.index}));
  }
  const s=g.trainTest.spiderDen;if(!s)return subjects;
  for(const {actor,delay,wall,angle,remaining} of s.arrivals){

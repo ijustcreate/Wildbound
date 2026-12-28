@@ -1,3 +1,4 @@
+import {applyCelShading} from './cel-shading.mjs';
 import {drawMeadowBoard} from './wildbound-chess-meadow.mjs';
 import {chessTeacher} from './wildbound-chess-teacher-ui.mjs';
 import {lessonReply} from './wildbound-chess-teacher.mjs';
@@ -486,6 +487,7 @@ function drawBoard(state, now = performance.now()) {
     kingBadge(c,x,top);
   }
   for(const [move,start] of state.arrivals)if(now-start>2150)state.arrivals.delete(move);
+  applyCelShading(c);
   state.drawnActors=cart;
   state.drawnPieces = cart.filter(item=>!item.spectator&&item.square!=null);
   if (state.wizard && state.dialog.open && !staging && !state.motion && !state.rotation && !state.vignette && state.idleTimer==null) {

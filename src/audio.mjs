@@ -262,7 +262,11 @@ export class GameAudio {
   const c=this.ctx,duration=kind==='harpsichord'?HARP_DURATION:kind==='cascade'||kind==='bubbles'||kind==='hearth'?5:2;
   const b=c.createBuffer(1,Math.round(c.sampleRate*duration),c.sampleRate),a=b.getChannelData(0);
   if(kind==='void-vibration'){
-   for(let i=0;i<a.length;i++){const t=i/c.sampleRate,phase=2*Math.PI*t;const beat=.65+.35*Math.sin(phase*3);a[i]=beat*(.43*Math.sin(phase*54)+.24*Math.sin(phase*59)+.13*Math.sin(phase*111));}
+   // A nonmusical vibration with inharmonic motor-like partials; include
+   // audible mids because small laptop speakers cannot reproduce the original
+   // 54 Hz fundamental. Integer frequencies make the two-second loop seamless.
+   for(let i=0;i<a.length;i++){const phase=2*Math.PI*i/c.sampleRate,beat=.73+.27*Math.sin(phase*3),wobble=.6*Math.sin(phase*2);
+    a[i]=beat*(.31*Math.sin(phase*75+wobble)+.21*Math.sin(phase*81)+.20*Math.sin(phase*151+wobble)+.14*Math.sin(phase*239)+.085*Math.sin(phase*397)+.04*Math.sin(phase*611));}
    this.worldNoise.set(kind,b);return b;
   }
   if(kind==='fluorescent'){
@@ -290,7 +294,8 @@ export class GameAudio {
    }
   }
   if(active&&this.enabled&&this.settings.master>0&&this.settings.ambience>0){
-   for(const p of this.listeners){const strength=voidMazeAudioStrength(game,p);if(strength===null)continue;desired.set('void-maze-'+p.id,{kind:'void-vibration',gain:.026+strength*.10,pan:0,rate:1+strength*.75});}
+   const maze=this.listeners.map(p=>({p,strength:voidMazeAudioStrength(game,p)})).filter(v=>v.strength!==null);
+   for(const {p,strength} of maze)desired.set('void-maze-'+p.id,{kind:'void-vibration',gain:(.12+strength*.22)/Math.max(1,maze.length),pan:0,rate:1+strength*.65});
   }
   if(scene!==this.worldScene){this.worldScene=scene;this.worldScanAt=0;}
   if(active&&game.phase==='play'&&this.enabled&&this.settings.master>0&&this.settings.ambience>0){
@@ -512,15 +517,16 @@ export class GameAudio {
    }
   }
   this.lastPortal=transition;
-  this.ambient(inLobby?'house_ambient':active&&!['won','lost'].includes(game.phase)&&this.listeners.length?(inRooms?roomAmbient:ambientCue):null);
+  const onlyMaze=this.listeners.length&&this.listeners.every(p=>voidMazeAudioStrength(game,p)!==null);
+  this.ambient(onlyMaze?null:inLobby?'house_ambient':active&&!['won','lost'].includes(game.phase)&&this.listeners.length?(inRooms?roomAmbient:ambientCue):null);
   this.updateWorldAmbience(game,active&&game.phase==='play',storageActive);
   updateVoidPrismTone(this,game,active);
   const howl=nextForestHowl(this.forestHowlState??={},game,this.listeners,this.ctx.currentTime,active&&game.phase==='play'&&this.enabled&&this.settings.master>0&&this.settings.ambience>0);
   if(howl)this.play('forestWolfHowl',howl);
   this.updateDiagonFoley(game);
   this.updateHogwartsFoley(railwayRoom,active&&game.phase==='play');
-  this.updateWeatherBed(game,active&&game.phase==='play'&&!inAlley&&!inHogwarts);
-  const thunder=active&&game.phase==='play'&&!inAlley&&!inHogwarts&&game.weather?.type==='thunderstorm'&&this.listeners.some(p=>!p.room)?game.seed+':'+Math.floor(game.time/9):null;
+  this.updateWeatherBed(game,active&&game.phase==='play'&&!inAlley&&!inHogwarts&&!onlyMaze);
+  const thunder=active&&game.phase==='play'&&!inAlley&&!inHogwarts&&!onlyMaze&&game.weather?.type==='thunderstorm'&&this.listeners.some(p=>!p.room)?game.seed+':'+Math.floor(game.time/9):null;
   if(thunder&&thunder!==this.thunderCycle&&this.voices.size+this.pending.size<AUDIO_LIMITS.voices)playThunder(this);this.thunderCycle=thunder;
   if(!active&&this.wasActive)this.cancelPending();this.wasActive=active;
   if(!active&&game.phase!=='lobby')return;

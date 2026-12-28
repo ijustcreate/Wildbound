@@ -1,4 +1,5 @@
 import {sustainedFlight,hostileArrowCanHitFlight} from './enemy-flight-combat.mjs';
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {tickRoomLootScavengers} from './room-loot-scavengers.mjs';
 import {tickLootScavengers,lootScavengerCarried,lootScavengerPickupPoint} from './loot-scavengers.mjs';
 import {rollEnemyGold,validGoldQty,creditGroundGold} from './ground-gold.mjs';
@@ -62,6 +63,7 @@ import {pickWildMushroom} from './wild-plant-harvest.mjs';
 import {carvePumpkin,pickPumpkin} from './pumpkins.mjs';
 import {useChristmasItem,interactToyTrain,hitToyTrain} from './christmas.mjs';
 import {ensureSkeletonEquipment} from './skeleton-equipment.mjs';
+import {hitSilkfallEggProjectile} from './silkfall-floor-eggs.mjs';
 import {damageStructureProjectile} from './structure-destruction.mjs';
 import {damageOverlookProjectile} from './overlook-maze.mjs';
 import {igniteBushAt} from './bush-fire.mjs';
@@ -518,6 +520,11 @@ export const adventureMethods = {
       ...(metadata.sockets?.length?{sockets:[...metadata.sockets]}:{}),
       ...(metadata.captureContainer?{captureContainer:metadata.captureContainer}:{}),
       ...(metadata.starterStock?{starterStock:true}:{}),
+      ...(metadata.protected?{protected:true}:{}),
+      ...(metadata.questItem?{questItem:structuredClone(metadata.questItem)}:{}),
+      ...(metadata.recovery?{recovery:structuredClone(metadata.recovery)}:{}),
+      ...(metadata.dropOwner!=null?{dropOwner:metadata.dropOwner}:{}),
+      ...(metadata.recoveryId!=null?{recoveryId:metadata.recoveryId}:{}),
       ...(ITEMS[type]?.bag?{contents:structuredClone(metadata.contents||[])}:{}),
     };
     this.loot.push(item);
@@ -915,6 +922,26 @@ export const adventureMethods = {
     if (typeof action !== "string") return;
     const u = p.ui;
     if (!u) return;
+    // Only the character who owns a personal numbered chest may rename it.
+    const ownNamedChest=Number.isInteger(u.storage)&&u.storage>=0&&u.storage<3&&this.shopOwner(p)?.id===p.id;
+    if(ownNamedChest&&u.chestRename){
+      const state=u.chestRename;
+      if(['close','chestRenameCancel','closeStorage'].includes(action)){delete u.chestRename;return;}
+      if(['next','prev','up','down'].includes(action)){state.focus=1-(state.focus||0);return;}
+      if(action==='use'&&state.focus===1){delete u.chestRename;return;}
+      if(action==='use'||action==='chestRenameSave')action='rename:'+state.draft;
+      if(!action.startsWith('rename:'))return;
+    }
+    if(ownNamedChest&&u.chestRenameFocus&&!u.chestRename){
+      if(action==='use')action='chestRenameOpen';
+      else if(['down','next','prev','up','panel','close'].includes(action)){delete u.chestRenameFocus;if(action!=='close')return;}
+    }
+    if(ownNamedChest&&action==='up'&&u.panel==='chest'&&u.index<(u.storageColumns||8)&&!u.bag&&!u.split&&!u.socket&&!u.carry){u.chestRenameFocus=true;return;}
+    if(ownNamedChest&&action==='chestRenameOpen'){
+      delete u.chestRenameFocus;
+      u.chestRename={draft:p.chestNames?.[u.storage]||'Chest '+(u.storage+1),focus:0,openKeyboard:p.device!=='keyboard'};
+      return;
+    }
     if(u.quidditchBoard){quidditchBoardAction(p,action);return;}
     if(inventoryPetCareAction(u,action))return;
     if(u.wizardCards){
@@ -1051,6 +1078,7 @@ export const adventureMethods = {
       }
       owner.chestNames ||= [];
       owner.chestNames[index] = name;
+      delete u.chestRename;delete u.chestRenameFocus;u.notice="Chest renamed.";
       this.persist();
       return;
     }
@@ -1709,6 +1737,7 @@ export const adventureMethods = {
         }
         if(damageStructureProjectile(this,bolt)){this.persist();bolt.life=0;finishMagicBolt(this,bolt,true);break;}
         if(this.projectileBlocked(bolt.x,bolt.y,(bolt.size||6)/2,true,bolt)){bolt.life=0;finishMagicBolt(this,bolt,true);break;}
+        if(hitSilkfallEggProjectile(this,bolt,(bolt.size||6)/2)){bolt.life=0;finishMagicBolt(this,bolt,true);break;}
         if(damageDebug[bolt.hostile?'enemy':'player'])traceCircle(this,bolt.hostile?'enemy':'player',bolt.x,bolt.y,16+(bolt.size||6)/2,'Magic • standard center probe',bolt,'sample');
         const target = targets.find(
           (e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,bolt,(bolt.size||6)/2):e.hp > 0 &&
@@ -1740,7 +1769,7 @@ export const adventureMethods = {
           }
           target.flash = 0.2;
           target.aggro = target.faction!=='ally';
-          if (bolt.fire) ignite(target, 2, bolt.burnDamage || 3);
+          if (bolt.fire) ignite(target, 2, bolt.burnDamage || 3,hostileDamageScene(this,bolt));
           freezeFromIceSpell(this, bolt, target);
           bolt.life = 0;
         } else if (this.projectileBlocked(bolt.x, bolt.y, (bolt.size || 6) / 2,true,bolt)) {
@@ -1795,6 +1824,7 @@ export const adventureMethods = {
           }else if(!a.rock&&!a.ice){arrowDrop(this,{...a,x:impactX,y:impactY,z:Math.max(0,impactHeight),surfaceEmbedded:true});}
           a.remove=true;break;
         }
+        if(hitSilkfallEggProjectile(this,a,2,a.z)){a.stuck=true;a.remove=true;break;}
         if(a.z>0)stepArrowFlame(this,a,previous,getShotFlames);
         recordArrowTrail(a,this.time-dt+(n+1)*s);
         if(a.z<38&&damageDebug[a.hostile?'enemy':'player'])traceCircle(this,a.hostile?'enemy':'player',a.x,a.y,a.hostile?16:19,'Arrow • standard center probe, z < 38',a,'sample');
@@ -1818,7 +1848,7 @@ export const adventureMethods = {
               a.remove = true;
             } else {
               if(target.hp<before)this.onSound("hit",a);
-              flameArrowTargetHit(a,target,before-target.hp);
+              flameArrowTargetHit(a,target,before-target.hp,hostileDamageScene(this,a));
               if(a.bansheeFrost&&target.hp<before&&target.hp>0)freezeBansheeTarget(this,target);
               frostImpact(this,a,target);
               a.remove = true;
@@ -2105,7 +2135,7 @@ export const adventureMethods = {
     if (this.random() < 0.025) {
       const bags=['armor_bag','relic_bag','crafting_bag'].filter(type=>
         this.players.some(p=>!p.inventory.some(i=>i?.type===type))&&!this.loot.some(i=>i.type===type));
-      if(bags.length)this.dropLoot(e.x,e.y,bags[Math.floor(this.random()*bags.length)],1,'Recovered bag',true);
+      if(bags.length)this.dropLoot(e.x,e.y,bags[Math.floor(this.random()*bags.length)],1,'Enemy bag',true);
     }
     const drop = (...args) => {
       if (this.random() < 0.1) this.dropLoot(...args);

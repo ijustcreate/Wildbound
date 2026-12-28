@@ -24,24 +24,56 @@ const eligibleSource=/enemy drop|enemy equipment|skeleton drop|archer drop|skele
 // Explicit recovery/ownership and quest flags still protect an item. The
 // inventory Drop action is otherwise a deliberate surrender of ground loot,
 // including equipment and ordinary bags with their actual contents.
-function protectedDrop(item){
+function canonicalPlayerDrop(item){return !!item?.playerDropped&&/ dropped$/i.test(String(item.source||''));}
+function protectedDropSelf(item,fromPlayer=false){
  const def=ITEMS[item?.type];
- if((!def&&item.type!=='gold')||item.recovery||item.starterStock||item.dropOwner!=null||item.recoveryId!=null||item.questItem||item.babblefishOwner||item.protected||item.captureContainer||item.desktopDropRecovery||def?.questReward||def?.bossOnly||def?.devOnly||def?.gmOnly||def?.npcOnly)return true;
- if(item.type==='babblefish'||item.type.startsWith('caught_')||item.type.startsWith('library-')||item.type==='dreamember_lantern')return true;
- return Array.isArray(item.contents)&&item.contents.some(entry=>entry&&protectedDrop(entry));
+ if((!def&&item.type!=='gold')||item.recovery||(!fromPlayer&&item.starterStock)||item.dropOwner!=null||item.recoveryId!=null||item.questItem||item.babblefishOwner||item.protected||item.captureContainer||item.desktopDropRecovery||def?.questReward||def?.bossOnly||def?.devOnly||def?.gmOnly||def?.npcOnly)return true;
+ return item.type==='babblefish'||item.type.startsWith('caught_')||item.type.startsWith('library-')||item.type==='dreamember_lantern';
 }
+function protectedDrop(item,fromPlayer=false){
+ return protectedDropSelf(item,fromPlayer)||Array.isArray(item.contents)&&item.contents.some(entry=>entry&&protectedDrop(entry,fromPlayer));
+}
+const deliberateBag=item=>canonicalPlayerDrop(item)&&!!ITEMS[item.type]?.bag;
 export function scavengerEligible(item){
- if(!finitePoint(item)||!Number.isSafeInteger(item.qty)||item.qty<=0||item.railwaySurface||item.surfaceEmbedded||item.quicksandHidden||item.quicksandSink>0||protectedDrop(item))return false;
+ if(!finitePoint(item)||!Number.isSafeInteger(item.qty)||item.qty<=0||item.railwaySurface||item.surfaceEmbedded||item.quicksandHidden||item.quicksandSink>0)return false;
+ const deliberate=canonicalPlayerDrop(item),def=ITEMS[item.type];
+ // Explicitly dropped ordinary bags can be carried away even when one of
+ // their contents is quest-protected; only that contents record survives
+ // final removal. Do not loosen recovery or protected containers themselves.
+ if(deliberateBag(item)?protectedDropSelf(item,true)||item.contents!=null&&(!Array.isArray(item.contents)||item.contents.some(entry=>entry&&(!ITEMS[entry.type]||!Number.isSafeInteger(entry.qty)||entry.qty<=0))):protectedDrop(item,deliberate))return false;
  if(item.playerDropped){
   // A player's display name is not provenance; e.g. "Treasure dropped".
-  // Ignore the source heuristics only for the canonical inventory-drop label.
-  return / dropped$/i.test(String(item.source||''))||!keySource.test(String(item.source||''));
+  return deliberate||!keySource.test(String(item.source||''));
  }
  if(item.type==='gold')return item.source==='Enemy gold';
- const def=ITEMS[item.type];
+ // The actual enemyLoot random bag is not personal recovery. Older saves
+ // call it "Recovered bag"; accept that exact provenance only for an empty
+ // real bag, not a recovered quest/container record.
+ if(def?.bag&&['Enemy bag','Recovered bag'].includes(item.source)&&!item.contents?.some?.(Boolean))return true;
  if(item.sockets?.length||item.contents?.some?.(Boolean)||def.skillScroll||def.relic||def.bag||def.mount||def.trinket||def.supplyOnly||['unique','legendary','epic','mythic'].includes(def.rarity))return false;
  if(keySource.test(String(item.source||'')))return false;
  return commonMaterials.has(item.type)||(['common','uncommon','rare'].includes(def.rarity||'common')&&(!!item.source&&eligibleSource.test(item.source)||!item.source&&!def.slot));
+}
+// Atomic removal: the same bag is authoritative and fully collectible until
+// its fade ends. At that instant only genuinely protected nested contents
+// survive as separate protected drops, at the original reachable position.
+// Ordinary contents and their bag are removed together (no duplication).
+function removedLoot(g,list,remove){
+ const remaining=[];
+ for(const item of list){
+  if(!remove.has(item)){remaining.push(item);continue;}
+  if(!deliberateBag(item))continue;
+  const protectedContents=(item.contents||[]).filter(entry=>entry&&protectedDrop(entry,true));
+  const origin=finitePoint(item.scavenger?.origin)?item.scavenger.origin:item;
+  for(const [index,entry] of protectedContents.entries()){
+   const id=g.allocateScavengerLootId?.()??(Number.isSafeInteger(g.nextId)?g.nextId++:String(item.id)+':kept:'+index);
+   const surviving={...structuredClone(entry),id,x:origin.x,y:origin.y,source:'Protected contents from scavenged bag',
+    manualPickup:true,protected:true,...(item.room?{room:item.room}:{}),...(item.scavengerRealm?{scavengerRealm:item.scavengerRealm}:{})};
+   delete surviving.scavenger;delete surviving.scavengeSince;delete surviving.playerDropped;
+   remaining.push(surviving);
+  }
+ }
+ return remaining;
 }
 export const lootScavengerCarried=item=>item?.scavenger?.phase==='carry';
 // Until the final removal the loot record remains collectible. Unrevealed
@@ -207,7 +239,7 @@ export function tickLootScavengers(g,dt){
   planBudget--;
   if(validWalk(g,l)&&startScavenger(g,l,voidRealm))active++;else retryPlans.set(l,worldTime(g)+1.2);
  }
- if(remove.size){g.loot=g.loot.filter(l=>!remove.has(l));g.persist?.();}return remove.size;
+ if(remove.size){g.loot=removedLoot(g,g.loot,remove);g.persist?.();}return remove.size;
 }
 // Every inactive expedition room/realm has its own authoritative list.
 const inactiveSweeps=new WeakMap();
@@ -218,7 +250,8 @@ export function tickInactiveLootScavengers(g){
  for(const key of Object.keys(t.expeditionRoomActors)){const layer=t.expeditionRoomActors[key];if(!Array.isArray(layer?.loot)||occupied.has(key))continue;
   const ttl=key.startsWith('twilight:')?SCAVENGER_AGE.void+VOID_OFFSCREEN_GRACE:SCAVENGER_AGE.ordinary+ORDINARY_GATHER;
   const prior=layer.loot;
-  layer.loot=prior.filter(l=>!scavengerEligible(l)||since(g,l)<ttl);removed+=prior.length-layer.loot.length;
+  const gone=new Set(prior.filter(l=>scavengerEligible(l)&&since(g,l)>=ttl));
+  if(gone.size){layer.loot=removedLoot(g,prior,gone);removed+=gone.size;}
  }
  if(removed)g.persist?.();return removed;
 }

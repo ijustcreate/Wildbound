@@ -1,3 +1,4 @@
+import {hitSilkfallEggProjectile} from './silkfall-floor-eggs.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {tickHedgeFire} from './overlook-maze.mjs';
 import {fireproofTree} from './bush-fire.mjs';
@@ -142,6 +143,7 @@ export function tickNightEquipment(g, dt) {
       if (g.projectileBlocked(next.x, next.y, 2, true,b)) { emitGameplayFx(g,'bullet',{x:next.x,y:next.y-16-shotLift(b,next.x,next.y)});b.remaining = 0; break; }
       const previous = { x: b.x, y: b.y,launchVehicle:b.launchVehicle };
       b.x = next.x; b.y = next.y; b.remaining -= step;
+      if(b.playerOwned&&hitSilkfallEggProjectile(g,b,2)){b.remaining=0;break;}
       if(damageDebug[b.playerOwned?'player':'enemy'])traceCircle(g,b.playerOwned?'player':'enemy',b.x,b.y,14,'Rifle • standard target radius',b,'sample');
       const hit = targets.filter(t => t.hp > 0 && !t.room && Math.hypot(t.x - b.x, t.y - b.y) < (t.radius || t.r || 12) + 2 && clearShot(g, previous, t))
         .sort((a, z) => Math.hypot(a.x - previous.x, a.y - previous.y) - Math.hypot(z.x - previous.x, z.y - previous.y))[0];

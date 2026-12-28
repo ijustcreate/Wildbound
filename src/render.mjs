@@ -116,6 +116,7 @@ import {drawHunterPet} from './hunter-pet-render.mjs';
 import {drawFearFace} from './temple.mjs';
 import {applyCelShading} from './cel-shading.mjs';
 import {drawParticleEffect,beginParticleFrame} from './particles.mjs';
+import {noteTwilightFireCoverage} from './twilight-fire-coverage.mjs';
 import {drawWaterSurface} from './water-surface.mjs';
 import {drawBridges} from './bridges.mjs';
 import {vehicleSceneryDepth} from './vehicle-ground.mjs';
@@ -500,7 +501,7 @@ export class Renderer {
       const groundY=y-(railwayLootLift??rainwheelHeight(game.trainTest?.design,x,y))+(l.quicksandSink||0);
       if(l.type==='gold'){
         if(!this.visible({x,y:groundY},w,h,40)||!canSee(game,l)||l.quicksandHidden)continue;
-        const goldY=groundY+(look?.sink||0); if(look){ctx.save();ctx.globalAlpha*=look.alpha;}
+        const goldY=groundY+(look?.sink||0); noteTwilightFireCoverage(ctx,x,goldY+3,26,21,true); if(look){ctx.save();ctx.globalAlpha*=look.alpha;}
         if(game.liveEditView?.shadows!==false)paintActorContact(ctx,{x,y:goldY+3,rx:goldGroundRadius(l.qty),ry:3,alpha:.29});
         drawGroundGold(ctx,x,goldY,l.qty,game.time,l.id);
         ctx.save();ctx.font='bold 6px monospace';ctx.textAlign='right';
@@ -522,6 +523,7 @@ export class Renderer {
       if (!this.visible({x,y:lootY}, w, h, 40)) continue;
       if (!canSee(game, l)) continue;
       if(l.quicksandHidden)continue;
+      noteTwilightFireCoverage(ctx,x,lootY-6,23,34,true);
       if(look){ctx.save();ctx.globalAlpha*=look.alpha;}
       if(game.liveEditView?.shadows!==false)paintActorContact(ctx,{
         x,y:groundY+(l.embedded?1:5),rx:l.embedded?3:7,ry:l.embedded?1.5:2.6,alpha:.33

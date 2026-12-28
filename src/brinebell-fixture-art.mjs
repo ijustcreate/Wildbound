@@ -202,7 +202,7 @@ function paint(c,k,sx=1,sy=1){
 }
 export function drawBrinebellFixture(c,f,g){if(f.destroyed)return;
  if(f.plantIndex!=null){drawHerbPlot(c,f,g);return;}
- if(f.brinebellPart==='bell'){drawTownBell(c,f,g?.trainTest?.time||0);return;}const k=f.brinebellPart;
+ if(f.brinebellPart==='bell'){drawTownBell(c,f,g?.trainTest?.time||0,null,!!g?.trainTest?.activeTwilightReality);return;}const k=f.brinebellPart;
  const progress=k==='shipModel'?'ship':k==='scarfChest'?'crush':k==='lambSampler'?'lost':null;
  const earned=!!progress&&!!g?.players?.some(p=>p.npcQuests?.brinebell?.[progress]===(progress==='ship'?'owned':'done'));
  const w=Math.max(1,Math.round(f.w)),h=Math.max(1,Math.round(f.h+f.artLift)),key=k+'/'+w+'/'+h+'/'+earned;

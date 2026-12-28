@@ -20,7 +20,8 @@ import {drawRedwoodTree,drawRedwoodTreeCollar,redwoodTreeReveal} from './redwood
 import {drawRedwoodDepthObject,drawRedwoodMovingSubject} from './redwood-depth-art.mjs';
 import {drawRedwoodCrossing,drawRedwoodHouse,drawRedwoodLanding,redwoodBridgeRails} from './redwood-village-art.mjs';
 import {drawRedwoodMillYard,drawRedwoodWindmill} from './redwood-windmill-art.mjs';
-import {drawRedwoodLandingWayfinding,drawRedwoodSpanWayfinding} from './redwood-wayfinding-art.mjs';
+import {drawRedwoodRaisedPool} from './redwood-lighting.mjs';
+import {drawRedwoodClimbMarker,drawRedwoodLandingWayfinding,drawRedwoodSpanWayfinding} from './redwood-wayfinding-art.mjs';
 import {drawTwilightGroundPlant,drawTwilightPlantWisps} from './twilight-environment-art.mjs';
 
 const wood={outline:'#3a2b2a',shade:'#59372e',body:'#83513b',light:'#ae7750',glint:'#cc9565'};
@@ -304,7 +305,7 @@ function drawLakeLady(c,time){
  c.restore();
 }
 
-function sceneObject(depth,paint){return {depth,redwoodPaint:paint};}
+function sceneObject(depth,paint,tier=0,mixed=false){return {depth,redwoodPaint:paint,redwoodTier:tier,redwoodMixed:mixed};}
 const landingDepth=deck=>deck.y-deck.ry-32+deck.tier;
 const crossingDepth=span=>Math.min(span.a.y,span.b.y)-85+span.tier;
 const supportDepth=support=>support.a?crossingDepth(support):landingDepth(support);
@@ -345,20 +346,20 @@ function fadeTreeLayer(treeStates,tree,part,reveal,dt){
  return next;
 }
 
-export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,dt=1/60){
+export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,dt=1/60,lighting=null){
  if(zoom<.17||!intersects(REDWOOD_SITE.bounds,bounds,440)&&!intersects(REDWOOD_LAKE_BOUNDS,bounds,110))return [];
  const time=g.time,t=g.trainTest,viewTier=tierViewer(g,party,owners),viewer=party.find(p=>owners?.includes(p.id))||party[0];
  const sharpTier=redwoodFocusTier(g,party,owners),twilight=t.activeTwilightReality===true;
  const actors=localViewers(party,owners).filter(p=>!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.swimming)
   .map(p=>({x:p.x,foot:p.y-treeLift(t,p),depth:p.y}));
  const fades=viewFades(view,g,owners,time);
- const objects=[],add=(depth,paint)=>objects.push(sceneObject(depth,paint));
+ const objects=[],add=(depth,paint,tier=0,mixed=false)=>objects.push(sceneObject(depth,paint,tier,mixed));
  for(const tree of REDWOOD_TREES){
   const crownWidth=tree.rx*3.4+24;
   if(tree.x<bounds.left-crownWidth||tree.x>bounds.right+crownWidth||tree.y<bounds.top-28||tree.y-tree.height>bounds.bottom+44)continue;
   const paintTree=(depth,part,rows={})=>{
    const alpha=fadeTreeLayer(fades,tree,part,redwoodTreeReveal(tree,actors,depth,rows.top,rows.bottom),dt);
-   add(depth,c=>drawRedwoodTree(c,tree,alpha.wood,alpha.front,time,drawHollow,{...rows,rearOpacity:alpha.rear,viewTier:sharpTier,twilight}));
+   add(depth,c=>drawRedwoodTree(c,tree,alpha.wood,alpha.front,time,drawHollow,{...rows,rearOpacity:alpha.rear,viewTier:sharpTier,twilight}),0,true);
    return alpha;
   };
   const support=REDWOOD_DECKS.find(deck=>deck.tier===viewTier&&Math.abs(deck.x-tree.x)<17&&
@@ -368,7 +369,7 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
    const joint=tree.y-REDWOOD_HEIGHTS[viewTier]+4;
    paintTree(landingDepth(support)-.2,'lower',{top:joint});
    const upperDepth=Math.min(tree.y,support.y),alpha=paintTree(upperDepth,'upper',{bottom:joint});
-   add(upperDepth-.01,c=>{c.save();c.globalAlpha*=alpha.wood;drawRedwoodTreeCollar(c,tree,REDWOOD_HEIGHTS[viewTier]);c.restore();});
+   add(upperDepth-.01,c=>{c.save();c.globalAlpha*=alpha.wood;drawRedwoodTreeCollar(c,tree,REDWOOD_HEIGHTS[viewTier]);c.restore();},viewTier,true);
   }else paintTree(tree.y,'all');
  }
  for(const rock of REDWOOD_BOULDERS)if(visible(bounds,rock.x,rock.y,125))add(groundDetailDepth(viewTier,rock,rock.height,rock.rx*.8),c=>
@@ -393,25 +394,25 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
   const x=(span.a.x+span.b.x)/2,y=(span.a.y+span.b.y)/2;
   if(!visible(bounds,x,y-REDWOOD_HEIGHTS[span.tier],span.length*.52+45))continue;
   add(crossingDepth(span),c=>{
-   drawRedwoodCrossing(c,span,sharpTier-span.tier);drawRedwoodSpanWayfinding(c,span,sharpTier,time);
-  });
-  if(span.kind==='bridge')for(const rail of redwoodBridgeRails(span,sharpTier-span.tier))add(rail.depth,rail.paint);
+   drawRedwoodCrossing(c,span,sharpTier-span.tier);drawRedwoodRaisedPool(c,span,view,lighting);drawRedwoodSpanWayfinding(c,span,sharpTier,time);
+  },span.tier);
+  if(span.kind==='bridge')for(const rail of redwoodBridgeRails(span,sharpTier-span.tier))add(rail.depth,rail.paint,span.tier);
  }
  for(const deck of REDWOOD_DECKS){
   const x=deck.x,y=deck.y-REDWOOD_HEIGHTS[deck.tier];
   if(visible(bounds,x,y,119))add(landingDepth(deck),c=>{
-   drawRedwoodLanding(c,deck,sharpTier-deck.tier);drawRedwoodLandingWayfinding(c,deck,sharpTier,time);
-  });
+   drawRedwoodLanding(c,deck,sharpTier-deck.tier);drawRedwoodRaisedPool(c,deck,view,lighting);drawRedwoodLandingWayfinding(c,deck,sharpTier,time);
+  },deck.tier);
  }
- for(const {lower,upper,a,b} of REDWOOD_HOLLOWS){
+ for(const link of REDWOOD_HOLLOWS){const {lower,upper,a,b}=link;
   const up=viewTier===lower,down=viewTier===upper;
   if(!up&&!down)continue;
   const mouth=up?a:b,y=mouth.y-REDWOOD_HEIGHTS[viewTier]-5;
   // Paint on the near face of the trunk above its landing, behind an arriving walker.
-  if(visible(bounds,mouth.x,y,65))add(mouth.y-1,c=>drawHollow(c,mouth.x,y,up?.86:.72));
+  if(visible(bounds,mouth.x,y,65))add(mouth.y+(lower===3?5:-1),c=>{if(lower===3)drawRedwoodClimbMarker(c,link,viewTier,time);else drawHollow(c,mouth.x,y,up?.86:.72);},viewTier);
  }
  for(const home of REDWOOD_HOMES){
-  if(visible(bounds,home.x,home.y-REDWOOD_HEIGHTS[home.tier],120))add(home.y+(home.kind==='cottage'?14:3),c=>drawRedwoodHouse(c,home,daylight,time,sharpTier-home.tier));
+  if(visible(bounds,home.x,home.y-REDWOOD_HEIGHTS[home.tier],120))add(home.y+(home.kind==='cottage'?14:3),c=>drawRedwoodHouse(c,home,daylight,time,sharpTier-home.tier),home.tier);
  }
  for(const npc of [REDWOOD_ELDER,REDWOOD_OWL,REDWOOD_RESIDENT]){
   if(!visible(bounds,npc.x,npc.y-REDWOOD_HEIGHTS[npc.tier],55))continue;
@@ -419,28 +420,28 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
    shadow(c,{x:npc.x,y:npc.y-REDWOOD_HEIGHTS[npc.tier]+1},9,3,'#342b235a');
    if(npc===REDWOOD_OWL)drawRedwoodOwlResident(c,time);
    else drawRedwoodResident(c,npc,time);
-  });
+  },npc.tier);
  }
  for(const bird of redwoodBirds(time)){
   const z=REDWOOD_HEIGHTS[bird.tier];
-  if(visible(bounds,bird.x,bird.y-z,100)||visible(bounds,bird.nest.x,bird.nest.y-z,55))add(bird.y,c=>drawRedwoodBird(c,bird,time));
+  if(visible(bounds,bird.x,bird.y-z,100)||visible(bounds,bird.nest.x,bird.nest.y-z,55))add(bird.y,c=>drawRedwoodBird(c,bird,time),bird.tier);
  }
  for(const bird of redwoodSkyBirds(time)){
-  if(visible(bounds,bird.x,bird.y-bird.height,90))add(bird.y+900,c=>drawRedwoodSkyBird(c,bird,time));
+  if(visible(bounds,bird.x,bird.y-bird.height,90))add(bird.y+900,c=>drawRedwoodSkyBird(c,bird,time),0,true);
  }
  const guide=viewer&&redwoodGuideActor(t,viewer);
- if(guide&&visible(bounds,guide.x,guide.y-REDWOOD_HEIGHTS[guide.tier],60))add(guide.y,c=>drawRedwoodSquirrel(c,guide,time));
+ if(guide&&visible(bounds,guide.x,guide.y-REDWOOD_HEIGHTS[guide.tier],60))add(guide.y,c=>drawRedwoodSquirrel(c,guide,time),guide.tier);
  for(const squirrel of redwoodSquirrels(time)){
   if(visible(bounds,squirrel.x,squirrel.y-REDWOOD_HEIGHTS[squirrel.tier],40)){
-   add(squirrel.y,c=>drawRedwoodSquirrel(c,squirrel,time,.59));
+   add(squirrel.y,c=>drawRedwoodSquirrel(c,squirrel,time,.59),squirrel.tier);
   }
  }
  for(const shard of REDWOOD_SHARDS){
   if(viewer&&redwoodShardFound(viewer,shard)||!visible(bounds,shard.x,shard.y-REDWOOD_HEIGHTS[shard.tier],40))continue;
-  add(shard.y,c=>drawShard(c,shard,time));
+  add(shard.y,c=>drawShard(c,shard,time),shard.tier);
  }
  if(viewer&&redwoodRelicVisible(viewer)&&visible(bounds,REDWOOD_RELIC.x,REDWOOD_RELIC.y-REDWOOD_HEIGHTS[4],48)){
-  add(REDWOOD_RELIC.y,c=>drawRelic(c,REDWOOD_RELIC,time));
+  add(REDWOOD_RELIC.y,c=>drawRelic(c,REDWOOD_RELIC,time),4);
  }
  if(party.some(p=>redwoodLadyVisible(g,p))&&visible(bounds,REDWOOD_LAKE.waterX,REDWOOD_LAKE.waterY,75)){
   add(REDWOOD_LAKE.waterY,c=>drawLakeLady(c,time));

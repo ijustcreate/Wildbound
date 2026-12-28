@@ -1,3 +1,4 @@
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {rangedFootwork} from './ranged-footwork.mjs';
 import {requestEnemyGroupTurn,enemyGroupBusy,enemyGroupPosition} from './enemy-group-combat.mjs';
@@ -71,7 +72,7 @@ export function tickTacticalEnemy(g,e,dt,targets){
       if(e.combatRole==='archer'&&!s.melee){
         const clear=d<340&&clearShot(g,e,p)&&clearShot(g,e,{x:e.x+s.dx*d,y:e.y+s.dy*d})&&!allyInAttackLane(g,e,s.dx,s.dy,d,16);
         if(enemyQuiver(e)>0&&clear){
-          g.arrows.push({id:g.nextId++,ammoType:'arrow',shaftLength:24,x:e.x,y:e.y,z:20,vx:s.dx*270,vy:s.dy*270,vz:enemyArrowFlightVz(p,d,270,45,rules.arrowGravity),damage:e.damage,hostile:true});e.arrowsLeft--;e.attack=.34;
+          g.arrows.push({id:g.nextId++,ammoType:'arrow',shaftLength:24,x:e.x,y:e.y,z:20,vx:s.dx*270,vy:s.dy*270,vz:enemyArrowFlightVz(p,d,270,45,rules.arrowGravity),damage:e.damage,hostile:true,enemyDamageScene:hostileDamageScene(g,e)});e.arrowsLeft--;e.attack=.34;
         }
         if(!clear){m.repositionUntil=g.time+.65;m.side*=-1;}
         tacticalPhase(e,'recover',clear?.7:.25);e.cooldown=clear?1.3:.35;

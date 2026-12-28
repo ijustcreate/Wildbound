@@ -3,6 +3,7 @@ import {hitLighthouseRailing} from './wildbound-twilight-lighthouse.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
 import {strikeHockeyPuck} from './hockey-rink.mjs';
 import {nightWildDamage} from './night-wildlife.mjs';
+import {twilightEnemyDamageFactor,hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {damageDebug,traceCircle,traceSector,traceCone,traceSwordDash,traceContact} from './damage-range-debug.mjs';
 import {equippedShield} from './items.mjs';
 import {growthScale,giantDamageScale,giantSceneryScale} from './strange-mushroom.mjs';
@@ -173,6 +174,7 @@ import {bodyStepClear,contactCandidates,separateActorBodies,spacingRadius} from 
 import { initializeField, record, tickField } from "./field-systems.mjs";
 import {resolveEnvironment,structureBlocked,withStructureCollisionQueries,breakWindow,webSlow,spawnSpot,spiderNest,tickSpider,maintainSpiderWebs,insideHouse} from './expansion.mjs';
 import { nearbyScenery } from "./performance.mjs";
+import {hitSilkfallEggsMelee} from './silkfall-floor-eggs.mjs';
 import {damageStructureMelee,damageSupplyChestMelee} from './structure-destruction.mjs';
 import {overlookNorth} from './overlook-maze-layout.mjs';
 import {damageOverlookMelee} from './overlook-maze.mjs';
@@ -1037,13 +1039,14 @@ export class Game {
     this.log.unshift(text);
     this.log = this.log.slice(0, 5);
   }
-  hurt(p, amount, source, {charge = false,shieldChecked=false,reportBlock=false,unmitigated=false} = {}) {
+  hurt(p, amount, source, {charge = false,shieldChecked=false,reportBlock=false,unmitigated=false,damageOrigin} = {}) {
     if(expeditionRoom(this,p)==='felix-arcade')return; // Safe practice room, even when PvP is enabled.
     if(p.fate==='ghost'||source?.fate==='ghost')return;
     if(hogwartsDuelTargetRule(this,source,p)===false)return;
+    const realmDamage=twilightEnemyDamageFactor(this,p,source,damageOrigin);
     if(p.lupinWerewolf){
       if(p.hp<=0||p.invuln>0||source&&!clearShot(this,source,p))return;
-      const damage=damageEnemy(p,amount,'physical',{g:this,p:source,secondary:true});
+      const damage=damageEnemy(p,amount*realmDamage,'physical',{g:this,p:source,secondary:true});
       if(damage>0){p.invuln=.45;return charge?'hit':undefined;}
       return;
     }
@@ -1052,28 +1055,28 @@ export class Game {
     if(this.players.includes(p)){
       const controlled=controlledFollower(this,p);
       if(controlled){
-        if((this.villageFollowers||[]).includes(controlled))return this.hurt(controlled,amount,source);
+        if((this.villageFollowers||[]).includes(controlled))return this.hurt(controlled,amount,source,{damageOrigin});
         if(controlled.hp<=0||controlled.invuln>0||controlled.room||source&&!charmCanTarget(this,source,controlled))return;
-        amount*=nightWildDamage(this,source);controlled.hp=Math.max(0,controlled.hp-Math.max(1,amount));controlled.invuln=.65;controlled.hit=.2;
-        this.effects.push({x:controlled.x,y:controlled.y-25,text:controlled.hp?"−"+Math.round(amount):"DOWN",color:"#ff9c86",life:.8});
+        amount*=nightWildDamage(this,source);controlled.hp=Math.max(0,controlled.hp-Math.max(1,amount)*realmDamage);controlled.invuln=.65;controlled.hit=.2;
+        this.effects.push({x:controlled.x,y:controlled.y-25,text:controlled.hp?"−"+Math.round(amount*realmDamage):"DOWN",color:"#ff9c86",life:.8});
         if(!controlled.hp)this.message(`${controlled.name||controlled.kind} fell. Control will return to ${p.name}.`);
         return charge?'hit':undefined;
       }
     }
     amount*=nightWildDamage(this,source);
-    if((this.villageFollowers||[]).includes(p)){if(p.hp<=0||p.invuln>0||p.room||source&&!charmCanTarget(this,source,p))return;p.hp=Math.max(0,p.hp-Math.max(1,amount));p.invuln=.65;p.hit=.2;this.effects.push({x:p.x,y:p.y-25,text:p.hp?"−"+Math.round(amount):"DOWN",color:"#ff9c86",life:.8});if(!p.hp)this.message("April fell protecting the party.");return;}
+    if((this.villageFollowers||[]).includes(p)){if(p.hp<=0||p.invuln>0||p.room||source&&!charmCanTarget(this,source,p))return;p.hp=Math.max(0,p.hp-Math.max(1,amount)*realmDamage);p.invuln=.65;p.hit=.2;this.effects.push({x:p.x,y:p.y-25,text:p.hp?"−"+Math.round(amount*realmDamage):"DOWN",color:"#ff9c86",life:.8});if(!p.hp)this.message("April fell protecting the party.");return;}
     if(source&&spawnProtected(source,this.time))return;
     if(source&&this.enemies.includes(source)&&(!enemyAirContactCanReach(source,p)||!clearShot(this,source,p)))return;
     if(amount>0&&breakFriendlyIce(this,source,p))return;
     if(source&&!charmCanTarget(this,source,p))return;
-    if(p.pet&&p.ghost){if(p.hp>0&&!(p.invuln>0)){p.hp=Math.max(0,p.hp-Math.max(1,amount));p.invuln=.5;p.hit=.2;if(p.crownSkeleton)syncCrownSkeletonDamage(this,p);if(!p.hp)this.message(p.crownSkeleton?'Your Royal Skeleton fell. The crown may raise another from a later kill.':'Your skeleton fell. Your next kill with the Necromancer set equipped will raise another.');}return;}
+    if(p.pet&&p.ghost){if(p.hp>0&&!(p.invuln>0)){p.hp=Math.max(0,p.hp-Math.max(1,amount)*realmDamage);p.invuln=.5;p.hit=.2;if(p.crownSkeleton)syncCrownSkeletonDamage(this,p);if(!p.hp)this.message(p.crownSkeleton?'Your Royal Skeleton fell. The crown may raise another from a later kill.':'Your skeleton fell. Your next kill with the Necromancer set equipped will raise another.');}return;}
     if(source?.id&&this.enemies.includes(source))p.ritualAttackerId=source.id;
-    if(p.hunterPet===true){hurtPet(this,p,amount);return;}
+    if(p.hunterPet===true){hurtPet(this,p,amount*realmDamage);return;}
     if (p.hp <= 0 || p.invuln > 0 || p.room || p.invincible || source&&spawnProtected(source,this.time)) return;
     if(!(amount>0))return;
     const blocked = !shieldChecked && this.shieldBlocks(p, source, charge);
     if (blocked) {
-      record(p, "damagePrevented", amount);
+      record(p, "damagePrevented", amount*realmDamage);
       if (source?.kind && source.state === "windup") {
         source.state = "recover";
         source.timer = 0.8;
@@ -1085,7 +1088,7 @@ export class Game {
     if(p.guardWardTime>0)p.guardWardTime=0;
     if(guardBrace)amount*=1-guardBrace;
     petPvPEvent(this,p,source);
-    record(p, "damageTaken", amount);
+    record(p, "damageTaken", amount*realmDamage);
     if (!unmitigated&&
       this.players.some(
         (q) =>
@@ -1101,6 +1104,9 @@ export class Game {
       amount=mitigatedHit(amount,stat(p,'armor'),p.hardcore?'wild':this.difficulty);
     }
     if(source)amount*=1-(equippedShield(p)?.shieldReduction||0);
+    // Double the ordinary resolved hit after flat armor/gear/difficulty.
+    // Raw doubling before flat mitigation would exceed 2x with armor.
+    amount*=realmDamage;
     if(amount>0&&source?.kind==='zombie')applyZombieBite(p,p.hardcore?'wild':this.difficulty);
     const healthBefore=p.hp;
     p.hp=Math.max(0,p.hp-amount);
@@ -1280,7 +1286,8 @@ export class Game {
     }
     p.meleeSweep = spin;
     if (spin) p.spin = 0.38;
-    let stickHit=!!grassHit||!!puckHit;
+    const eggHit=canStrikeScenery&&!environmentOnly&&hitSilkfallEggsMelee(this,p,spin?{...melee,range:spinRange,arc:360}:melee);
+    let stickHit=!!grassHit||!!puckHit||eggHit;
     // Surprises released by this strike join combat on the next strike.
     const meleeTargets=environmentOnly?[]:playerCombatTargets(this,p);
     if(sceneryStrike){
@@ -2090,6 +2097,7 @@ export class Game {
             life: 3.1,
             trail: 0,
             damage: e.damage,
+            enemyDamageScene:hostileDamageScene(this,e),
             burnDamage: cfg.stats.burnDamage,
             water: aiKind === "water_elemental",
             ice: aiKind === "water_elemental",
@@ -2103,7 +2111,7 @@ export class Game {
         if (e.moving && beh.fireTrail && aiKind!=="water_elemental") {
           e.fireTrailTimer = (e.fireTrailTimer || 0) - dt;
           if (e.fireTrailTimer <= 0) {
-            firePatch(this, previousX, previousY, 1.8, cfg.stats.burnDamage);
+            firePatch(this, previousX, previousY, 1.8, cfg.stats.burnDamage,true,e);
             e.fireTrailTimer = 0.38;
           }
           if (Math.random() < dt * 3)
@@ -2179,6 +2187,7 @@ export class Game {
             vz: 35,
             damage: e.damage,
             hostile: true,
+            enemyDamageScene:hostileDamageScene(this,e),
             rock: true,
           });
           e.boulderReady = false;
@@ -2269,6 +2278,7 @@ export class Game {
             vz: 0,
             damage: Math.max(1, e.damage - 4),
             hostile: true,
+            enemyDamageScene:hostileDamageScene(this,e),
             ice: true,
           });
           e.cooldown = 2.8;
@@ -2283,7 +2293,7 @@ export class Game {
         e.spitCooldown = (e.spitCooldown || 0) - dt;
         if (e.spitTime <= 0.2 && e.pendingSpit) {
           if (e.flash <= 0 && e.state !== "snared")
-            this.poisonShots.push({ ...e.pendingSpit, x: e.x, y: e.y });
+            this.poisonShots.push({ ...e.pendingSpit, x: e.x, y: e.y, enemyDamageScene:hostileDamageScene(this,e) });
           e.pendingSpit = null;
         }
         const range = distance(e, p);
@@ -2331,6 +2341,7 @@ export class Game {
             vz: enemyArrowFlightVz(p,d,270,45,rules.arrowGravity),
             damage: e.damage,
             hostile: true,
+            enemyDamageScene:hostileDamageScene(this,e),
           });
           e.arrowsLeft--;
           e.cooldown = cfg?.stats.rangedCooldown || 2.3;

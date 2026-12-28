@@ -1,3 +1,4 @@
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {hornedPriestCanHeal,hornedPriestHealAmount} from './horned-king-phase.mjs';
 import {boardTableSupport} from './board-table.mjs';
@@ -194,7 +195,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
      }
     }else if(s.support==='summon'){g.summonNecromancerMinions?.(e);e.summonCooldown=Math.max(e.summonCooldown||0,4);}
     else if(s.support==='bolt'&&clearShot(g,e,{x:e.x+s.dx*d,y:e.y+s.dy*d})){
-     g.arrows.push({id:g.nextId++,x:e.x,y:e.y,z:20,vx:s.dx*210,vy:s.dy*210,vz:enemyArrowFlightVz(p,d,210,0,rules.arrowGravity),damage:Math.max(1,e.damage-4),hostile:true,ice:true,...(e.duellingClubMatch&&{owner:e.id})});e.cooldown=2.8;
+     g.arrows.push({id:g.nextId++,x:e.x,y:e.y,z:20,vx:s.dx*210,vy:s.dy*210,vz:enemyArrowFlightVz(p,d,210,0,rules.arrowGravity),damage:Math.max(1,e.damage-4),hostile:true,enemyDamageScene:hostileDamageScene(g,e),ice:true,...(e.duellingClubMatch&&{owner:e.id})});e.cooldown=2.8;
     }
     speciesPhase(e,'recover',base.recover);
    }else if(base.style==='spell'&&isWaterChannel(e)){
@@ -203,14 +204,14 @@ export function tickSpeciesCombat(g,e,dt,targets){
    }else if(base.style==='spell'){
     if(clearShot(g,e,{x:e.x+s.dx*d,y:e.y+s.dy*d})){
      const water=e.kind==='water_elemental',angles=water?[-.2,0,.2]:[0],angle=Math.atan2(s.dy,s.dx);g.fireballs??=[];
-     for(const offset of angles)g.fireballs.push({x:e.x,y:e.y,vx:Math.cos(angle+offset)*(water?150:190),vy:Math.sin(angle+offset)*(water?150:190),life:3.1,trail:0,damage:e.damage,burnDamage:cfg.stats.burnDamage,water,ice:water,...(e.duellingClubMatch&&{owner:e.id})});
+     for(const offset of angles)g.fireballs.push({x:e.x,y:e.y,vx:Math.cos(angle+offset)*(water?150:190),vy:Math.sin(angle+offset)*(water?150:190),life:3.1,trail:0,damage:e.damage,burnDamage:cfg.stats.burnDamage,enemyDamageScene:hostileDamageScene(g,e),water,ice:water,...(e.duellingClubMatch&&{owner:e.id})});
      e.fireballsAttack=.45;
     }
     speciesPhase(e,'recover',base.recover);e.cooldown=cfg.stats.fireCooldown||2.4;
    }else if(base.style==='ranged'){
     const lane={x:e.x+s.dx*d,y:e.y+s.dy*d};
     if(enemyQuiver(e)>0&&d<attack.range&&clearShot(g,e,p)&&clearShot(g,e,lane)&&!allyInAttackLane(g,e,s.dx,s.dy,d,16)){
-     g.arrows.push({id:g.nextId++,ammoType:'arrow',shaftLength:24,x:e.x,y:e.y,z:20,vx:s.dx*270,vy:s.dy*270,vz:enemyArrowFlightVz(p,d,270,45,rules.arrowGravity),damage:e.damage,hostile:true});e.arrowsLeft--;e.attack=.3;
+     g.arrows.push({id:g.nextId++,ammoType:'arrow',shaftLength:24,x:e.x,y:e.y,z:20,vx:s.dx*270,vy:s.dy*270,vz:enemyArrowFlightVz(p,d,270,45,rules.arrowGravity),damage:e.damage,hostile:true,enemyDamageScene:hostileDamageScene(g,e)});e.arrowsLeft--;e.attack=.3;
     }
     speciesPhase(e,'recover',base.recover);
    }else{const active=speciesPhase(e,'active',base.active);active.rushContact=false;if(e.kind==='boar')g.onSound?.('boarCharge',e);if(beh.jump&&base.style==='rush'&&!e.tickTockCrocodile)startJump(e);}

@@ -7,16 +7,17 @@ const BURN_PERIOD=.5;
 
 export function extinguishBurn(actor){
  actor.burning=0;
- for(const key of ['burnDamage','burnTick','burnOwner','burnParticleTimer','energyBladeBurnUntil'])delete actor[key];
+ for(const key of ['burnDamage','burnTick','burnOwner','burnEnemyDamageScene','burnParticleTimer','energyBladeBurnUntil'])delete actor[key];
 }
 
 function frozen(actor){
  return actor.frozen>(actor.jumanjiVines||0)||actor.bansheeIce>0;
 }
 
-export function ignite(actor,duration=2,damage=3){
+export function ignite(actor,duration=2,damage=3,enemyDamageScene){
  if(actor.swimming&&actorCanTouchWater(actor)||frozen(actor)){extinguishBurn(actor);return;}
  actor.burning=Math.max(Number.isFinite(actor.burning)?actor.burning:0,duration);
+ if(damage>=(actor.burnDamage||0))actor.burnEnemyDamageScene=enemyDamageScene;
  actor.burnDamage=Math.max(actor.burnDamage||0,damage);
  actor.burnTick??=BURN_PERIOD;
 }
@@ -57,7 +58,7 @@ function stepBurn(game,actor,dt,isPlayer){
  actor.burnTick=(Number.isFinite(actor.burnTick)?actor.burnTick:BURN_PERIOD)-elapsed;
  if(actor.burnTick<=0){
   if(actor.hp>0){
-   if(isPlayer)game.hurt(actor,actor.burnDamage||3);
+   if(isPlayer)game.hurt(actor,actor.burnDamage||3,undefined,{damageOrigin:actor.burnEnemyDamageScene});
    else damageEnemy(actor,actor.burnDamage||3,'fire');
   }
   actor.burnTick=Math.max(0,actor.burnTick+BURN_PERIOD);

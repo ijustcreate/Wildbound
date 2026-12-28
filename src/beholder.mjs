@@ -1,3 +1,4 @@
+import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 // Beholder combat is an original Wildbound adaptation of the classic
 // eye-ray idea: one visible telegraph, one distinct control/damage effect.
@@ -96,5 +97,5 @@ function applyRay(g, e, p, ray, stats) {
   if (ray === 'petrify') { p.rooted = Math.max(p.rooted || 0, 1.5); return; }
   if (ray === 'slow') { p.slowUntil = Math.max(p.slowUntil || 0, g.time + 2.8); return; }
   g.hurt(p, ray === 'death' ? damage * 1.5 : damage, e);
-  if (ray === 'disintegrate') p.burning = Math.max(p.burning || 0, 1.5);
+  if (ray === 'disintegrate') {p.burning = Math.max(p.burning || 0, 1.5);p.burnEnemyDamageScene=hostileDamageScene(g,e);}
 }

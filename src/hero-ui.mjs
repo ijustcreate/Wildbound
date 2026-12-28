@@ -1,3 +1,4 @@
+import {openControllerKeyboard} from './controller-keyboard.mjs';
 import {mountUniversalDialogue,dialogueFooter,dialoguePanelBox,dialogueDimensions,universalDialoguePanel} from './universal-dialogue.mjs';
 import {multiplayerViewMode} from './multiplayer-view-setting.mjs';
 import {isVictoryStorage,victoryGridPage} from './victory-chest-ui.mjs';
@@ -333,7 +334,7 @@ export class HeroUI {
         p.ui?.index,
         !!p.ui?.petCareSelected,
         touchStorage,ownStorage,
-        p.ui?.storage,p.ui?.chestTitle,JSON.stringify(p.ui?.worldChest||null),
+        p.ui?.storage,p.ui?.chestTitle,JSON.stringify(p.ui?.worldChest||null),owner?.chestNames?.join('|'),!!p.ui?.chestRename,p.ui?.chestRenameFocus,p.ui?.chestRename?.focus,
         p.ui&&game.storageFor(p)?JSON.stringify([p.inventory,game.storageFor(p),canAccess(game,p,true),canAccess(game,p,false)]):'',
         p.activeOutfit,p.outfits?.map(o=>[o.name,o.unlocked]).flat().join("|"),p.ui?.outfitIndex,p.ui?.outfitFocus,p.ui?.outfitGearIndex,p.ui?.outfitPackIndex,p.ui?.outfitActionIndex,p.ui?.outfitConfirm,p.ui?.outfitRenaming,p.ui?.outfitSwitchFocus,p.ui?.outfitSwitchIndex,p.outfitVisualRevision,
         p.ui?.shop,
@@ -479,7 +480,7 @@ export class HeroUI {
       close.onclick=()=>{
         if (p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro')game.inventoryAction(p,'outfitBack');
         else if(p.ui?.shop==='library-read')closeLibraryReader(p);
-        else if (p.ui?.socket)game.inventoryAction(p,'close');
+        else if (p.ui?.socket||p.ui?.chestRename)game.inventoryAction(p,'close');
         else if (p.ui) p.ui = null;
         else if (p.room) game.leaveRoom(p);
       };
@@ -698,6 +699,28 @@ export class HeroUI {
       el('small',p.name+' · LV '+p.level,'chest-menu-owner'),
       ...(reusable&&!starter?[el('small',u.storage==='shared'?'Switch inventories · '+controls.tabs:'Both inventories · move between grids with ↑ / ↓','storage-switch-hint')]:[]),
     );
+    const canRename=Number.isInteger(u.storage)&&u.storage>=0&&u.storage<3&&owner?.id===p.id;
+    if(canRename){
+      const titleNode=header.querySelector('.chest-menu-title'),row=el('div',null,'chest-title-row');
+      titleNode.before(row);row.append(titleNode);
+      const rename=button('Rename','rename-chest',()=>game.inventoryAction(p,'chestRenameOpen'));rename.type='button';rename.className='chest-rename-button';
+      rename.classList.toggle('selected',!!u.chestRenameFocus);rename.title='Rename this chest (controller: Up from chest grid, then select)';row.append(rename);
+      if(u.chestRename){
+        const state=u.chestRename,overlay=el('div',null,'chest-rename-overlay'),form=el('form',null,'chest-rename-modal');
+        form.setAttribute('role','dialog');form.setAttribute('aria-modal','true');form.setAttribute('aria-label','Rename chest');
+        const label=el('label','Chest name'),input=el('input');input.type='text';input.maxLength=24;input.value=state.draft;input.setAttribute('aria-label','Chest name');label.append(input);
+        input.oninput=()=>{state.draft=input.value;};
+        const save=button('Save','chestRenameSave',()=>game.inventoryAction(p,'chestRenameSave'));save.type='submit';save.classList.toggle('selected',state.focus===0);
+        const cancel=button('Cancel','chestRenameCancel',()=>game.inventoryAction(p,'chestRenameCancel'));cancel.type='button';cancel.classList.toggle('selected',state.focus===1);
+        const keyboard=button('On-screen keyboard','chestRenameKeyboard',()=>openControllerKeyboard(input,{title:'Rename chest',returnFocus:save}));keyboard.type='button';
+        form.append(label,keyboard,save,cancel);form.onsubmit=e=>{e.preventDefault();game.inventoryAction(p,'chestRenameSave');};
+        form.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();game.inventoryAction(p,'chestRenameCancel');}};
+        overlay.append(form);panel.append(overlay);
+        // Open the native owned controller keyboard once; once Done is pressed, Save or Cancel remain explicit.
+        if(state.openKeyboard){delete state.openKeyboard;queueMicrotask(()=>{if(input.isConnected&&p.ui===u)openControllerKeyboard(input,{title:'Rename chest',returnFocus:save});});}
+        else if(p.device==='keyboard'&&!state.focused){state.focused=true;queueMicrotask(()=>{if(input.isConnected){input.focus();input.select();}});}
+      }
+    }
     const switchTo=(mode,index)=>{game.inventoryAction(p,'panel:'+mode);if(index!==undefined)game.inventoryAction(p,'select:'+index);};
     const surface=el('div',null,'storage-containers');
     for(const mode of ['chest','pack']){
@@ -716,7 +739,7 @@ export class HeroUI {
       for(let index=page*24;index<end;index++){
         const item=list[index],def=ITEMS[item?.type],b=button('',mode+'-slot-'+index,()=>switchTo(mode,index));
         b.dataset.index=index;b.dataset.mode=mode;b.dataset.rarity=def?.rarity||'common';
-        b.classList.toggle('selected',active&&u.index===index);b.classList.toggle('empty-slot',!item);
+        b.classList.toggle('selected',active&&u.index===index&&!u.chestRenameFocus&&!u.chestRename);b.classList.toggle('empty-slot',!item);
         b.setAttribute('aria-label',(deposit?(starter?'Inventory':'Backpack'):'Chest')+' slot '+(index+1)+': '+itemDisplayName(item,def)+(item?' ×'+item.qty:''));
         b.style.setProperty('--rarity',RARITIES[def?.rarity]||RARITIES.common);
         if(item){
@@ -1250,12 +1273,16 @@ export class HeroUI {
       if(!panel){panel=el('section',null,'hero-panel private-storage-room storage-room-backdrop');const canvas=el('canvas',null,'room-view');canvas.setAttribute('aria-label','Storage room behind shop');panel.append(el('header','STORAGE'),canvas,el('p','Storage remains open'));this.root.prepend(panel);this.storageBackdrops.set(p.room,panel);}
       panel.classList.toggle('twilight-reality-panel',inTwilightReality(game,p));
       const hemming=p.ui?.shop==='outfit'||p.ui?.shop==='outfit-intro';
-      const compact=p.ui?.shop==='outfit-intro'||(hemming&&!p.outfits?.[p.ui.outfitIndex]?.unlocked);
-      const editorWidth=compact?(p.ui?.shop==='outfit-intro'?330:470):Math.min(640,bounds.width*.52);
-      const split=game.phase==='play'&&renderer?.canvas?.parentElement===this.root.parentElement&&renderer?.splitViews?.length;
-      const onlyShop=game.players.every(q=>q===p||!q.ui&&!q.room);
-      const besideHemming=hemming&&onlyShop&&!split&&(compact||bounds.width>=720)&&bounds.width-editorWidth>=320;
-      const box=storagePanelBox(game,p,bounds,{width:besideHemming?bounds.width-editorWidth-42:420,height:bounds.height-36,side:besideHemming?'left':hemming?'right':'left',rightEdge:bounds.width-editorWidth-24},besideHemming);
+      // Hemming is a modal over the same storage-room view, not a second dock.
+      // Calculate the room exactly as if its owner had no modal open.
+      let box;
+      if(hemming){
+        const roomPlayer={...p,ui:null};
+        const party=game.players.map(q=>q===p?roomPlayer:q);
+        const stationary=party.filter(q=>q.ui||q.room&&!isSharedWorldRoom(game,q));
+        const rail=planPlayerPanels(party,stationary,bounds.width,bounds.height).get(p.id);
+        box=storagePanelBox({...game,players:party},roomPlayer,bounds,rail);
+      }else box=storagePanelBox(game,p,bounds,{width:420,height:bounds.height-36,side:'left'});
       Object.assign(panel.style,{position:'absolute',left:box.x+'px',top:box.y+'px',width:box.width+'px',height:box.height+'px',zIndex:'0',pointerEvents:'none'});
       this.room(panel.querySelector('canvas'),game,p,game.portals.find(d=>d.id===p.room),renderer);
     }
@@ -1364,20 +1391,20 @@ export class HeroUI {
       const intro=p.ui.shop==='outfit-intro',locked=!!panel.querySelector('.outfit-locked-body'),compact=intro||locked;
       // Hemming's bench is on the right of private storage. On a solo display
       // dock beside it; with multiple players retain their existing owning rail.
-      const side=layout.size===1?'right':box.side;
+      const side=layout.size===1?'center':box.side;
       if(compact){
         const maxWidth=intro?430:470, narrow=bounds.width<500;
         const wanted=intro?(narrow?268:218):(narrow?350:310);
         if(layout.size===1){
           const width=Math.max(1,Math.min(maxWidth,bounds.width-24)),height=Math.max(1,Math.min(wanted,bounds.height-24));
-          box={x:narrow?(bounds.width-width)/2:side==='right'?bounds.width-width-12:12,y:Math.max(12,bounds.height-height-70),width,height,side:narrow?'center':side};
+          box={x:(bounds.width-width)/2,y:Math.max(12,bounds.height-height-70),width,height,side:'center'};
         }else{
           const width=Math.min(maxWidth,box.width),height=Math.min(wanted,box.height);
           box={...box,width,height,x:box.x+(box.width-width)/2,y:box.y+box.height-height};
         }
       }else if(layout.size===1){
         const portrait=bounds.width<720,width=Math.max(1,Math.min(640,portrait?bounds.width-16:bounds.width*.52)),height=Math.max(1,Math.min(bounds.height-(portrait?44:20),900));
-        box={x:portrait?(bounds.width-width)/2:side==='right'?bounds.width-width-12:12,y:portrait?Math.max(36,(bounds.height-height)/2):(bounds.height-height)/2,width,height,side:portrait?'center':side};
+        box={x:(bounds.width-width)/2,y:portrait?Math.max(36,(bounds.height-height)/2):(bounds.height-height)/2,width,height,side:'center'};
       }
     }
     else if(layout?.size===1&&panel.classList.contains('quidditch-board-session'))

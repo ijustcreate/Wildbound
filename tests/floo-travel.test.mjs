@@ -1,6 +1,6 @@
 import {flooHearths} from '../src/floo-travel.mjs';
 import {discoverFloo} from '../src/floo-knowledge.mjs';
-const teachExisting=p=>{for(const h of flooHearths(null,ALLEY_SHOP_HEARTH))if(h.id!=='whale-boat')discoverFloo(null,p,h.id);};
+const teachExisting=p=>{for(const h of flooHearths(null,ALLEY_SHOP_HEARTH))if(h.id!=='whale-boat'&&!h.twilight)discoverFloo(null,p,h.id);};
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game} from '../src/core.mjs';
