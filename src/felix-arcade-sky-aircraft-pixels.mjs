@@ -15,11 +15,12 @@ const AIR=Object.freeze({
  ace:{colors:['#1e4b59','#3c7883','#77bac2','#b5d7cd'],wing:[[-3,-4],[-13,-6],[-17,-3],[-17,1],[-12,4],[-3,3]],tail:[[-2,10],[-11,11],[-11,14],[-1,14]],length:14,engines:[-9,9],trim:'boom'},
  boss:{colors:['#374453','#697a8c','#a1afac','#d7cfac'],wing:[[-4,-7],[-13,-9],[-23,-6],[-26,-3],[-25,1],[-20,5],[-4,5]],tail:[[-3,13],[-14,15],[-12,18],[-2,17]],length:20,engines:[-16,-8,8,16],trim:'boss'}
 });
+const BOSS_COLORS=[null,null,['#3a4c41','#68805b','#a7b89a','#e2d9ab'],['#523943','#995548','#d49a70','#f0cf91'],['#34495c','#6e8fae','#b4cbd4','#e1efef'],['#47395e','#806b99','#b6a8cb','#e7d9ec']];
 const PALETTE={i:INK,d:'',m:'',l:'',h:'',g:GLASS,b:GLASS_LIGHT,y:GOLD,w:WHITE,r:'#b65b50',s:'#748b89',v:'#30464b'};
 const symmetric=(points,side)=>points.map(([x,y])=>[side===-1?x:-x,y]);
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
-function poseRecipe(type,angle,face,prop,flash,resolution=1){
- const spec=AIR[type]||AIR.scout, [dark,mid,lit,accent]=spec.colors;
+function poseRecipe(type,angle,face,prop,flash,resolution=1,variant=1){
+ const spec=AIR[type]||AIR.scout, [dark,mid,lit,accent]=type==='boss'&&BOSS_COLORS[variant]?BOSS_COLORS[variant]:spec.colors;
  const palette={...PALETTE,d:dark,m:mid,l:lit,h:accent};
  if(flash){palette.d='#b4a2a1';palette.m='#edc9ac';palette.l='#fff0c7';palette.h='#fff3d0';}
  const grid=SIZE*resolution;const rows=Array.from({length:grid},()=>Array(grid).fill('.'));
@@ -70,20 +71,30 @@ function poseRecipe(type,angle,face,prop,flash,resolution=1){
  if(!underside){poly([[-halfw+1,-5,1.8],[-halfw+2,-6,1.8],[halfw-2,-6,1.8],[halfw-1,-5,1.8],[halfw-1,0,1.8],[halfw-2,2,1.8],[-halfw+2,2,1.8],[-halfw+1,0,1.8]],'g');block(-halfw+2,-4,1,4,'b',2.3);block(-halfw+1,0,halfw*2-2,.65,'s',1.8);if(resolution>1){block(-.3,-5,.6,5,'d',2.1);block(-1.8,-7,3.6,.6,'h',1.9);block(-1.8,4,3.6,.5,'m',1.3);}}
  else{block(-1,-4,2,8,'d',1.2);block(-1,3,2,1,'h',1.8);}
  block(-1,l-5,1,4,'h',1.1);
+ // Dorsal secondary only on the rider-equivalent airframes. A small raised
+ // housing sits behind the canopy; it is not another engine/propeller.
+ if(!underside&&(type==='player'||type==='ace')){
+  block(0,1,4,6,'i',2.7);block(.7,1.6,2.6,4.6,'v',3.0);block(1.1,1.6,1,4.6,'s',3.2);
+  block(1,-4,1.5,7,'i',3.3);block(1.35,-4,.8,5,'h',3.5);block(.9,-5,2,1.2,'w',3.5);
+ }
+ if(type==='boss')for(const x of [-18,18]){
+  block(x-2.5,-7,5,9,'i',1.4);block(x-1.7,-6,3.4,7.3,'v',1.8);
+  block(x-1.3,-8,2.6,8,'s',2.2);block(x-.5,-10,1,6,'h',2.4);block(x-1.5,-11,3,1.7,'i',2.5);
+ }
  if(spec.engines.includes(0)){
   block(-1,-l-1,2,3,'h',1.7);const w=prop===0?12:prop===1?7:4;block(-w/2,-l-2,w,1,prop===0?'s':'y',1.8);if(prop===1)block(-.5,-l-4,1,5,'y',1.8);
   block(-1,-l-2,2,1,'w',2.1);
  }
  return compilePixelRecipe({width:grid,height:grid,x:-HALF*resolution,y:-HALF*resolution,palette,rows:rows.map(r=>r.join(''))});
 }
-export function skyAircraftRecipe(type,bank=0,roll=false,dir=1,progress=0,face=-1,prop=0,flash=false,resolution=1){
+export function skyAircraftRecipe(type,bank=0,roll=false,dir=1,progress=0,face=-1,prop=0,flash=false,resolution=1,variant=1){
  const angle=roll?Math.round(progress*24)*Math.PI/12*Math.sign(dir||1):Math.round(clamp(bank,-1,1)*5)*Math.PI/35;
- const key=[type,Math.round(angle*1000),face,prop,Number(flash),resolution].join(':');
- if(!cache.has(key)){if(cache.size>220)cache.clear();cache.set(key,poseRecipe(type,angle,face,prop,flash,resolution));}
+ const key=[type,Math.round(angle*1000),face,prop,Number(flash),resolution,variant].join(':');
+ if(!cache.has(key)){if(cache.size>220)cache.clear();cache.set(key,poseRecipe(type,angle,face,prop,flash,resolution,variant));}
  return cache.get(key);
 }
-export function paintNativeSkyAircraft(c,type,x,y,time,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0){
+export function paintNativeSkyAircraft(c,type,x,y,time,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0,span=0,breathAge=-1,variant=1){
  const face=type==='player'?1:-1;
- const res=scale>=2?2:1;const recipe=skyAircraftRecipe(type,bank,roll,dir,progress,face,Math.floor(time*22)%3,flash,res);
+ const res=scale>=2?2:1;const recipe=skyAircraftRecipe(type,bank,roll,dir,progress,face,Math.floor(time*22)%3,flash,res,variant);
  c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale/res,scale/res);drawPixelRecipe(c,recipe,0,0,0);c.restore();
 }

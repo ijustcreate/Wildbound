@@ -12,14 +12,15 @@ const TYPES=Object.freeze({
  ace:{span:20,length:15,body:3.5,lead:0,chord:.94,tip:'blade',colors:['#253e64','#466eaa','#83a8db','#cce6ec','#414b77','#8a9cb7','#cad0e3'],rider:true},
  boss:{span:28,length:21,body:5.5,lead:-2.7,chord:1.35,tip:'crown',colors:['#362d4b','#5d4b80','#987db0','#d6bce6','#493b59','#90688e','#c5a0c3'],rider:true}
 });
+const BOSS_COLORS=[null,null,['#394b3e','#607c55','#9cad75','#dfe5a0','#44534a','#81915f','#b6c085'],['#603733','#ab5e42','#df9762','#ffe0a9','#683e43','#ae7050','#e5ac70'],['#31495d','#5887ad','#a2c8df','#e1f6f5','#3b5879','#779ec0','#c4d8e4'],['#43304f','#79568c','#b78abb','#eed6f0','#4d3c62','#9c79ab','#d9b4d8']];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),TAU=Math.PI*2,cache=new Map();
 const beatAngles=[0,.34,.70,.88,.34,-.50,-.77,-.31,.12];
 const lagAngles=[0,.05,.28,.57,.72,.02,-.45,-.58,-.16];
 
-function buildPose(type,angle,face,flap,flash,res,spanPose,tailPose,tailLag,mouth,roll){
+function buildPose(type,angle,face,flap,flash,res,spanPose,tailPose,tailLag,mouth,roll,variant){
  const spec=TYPES[type]||TYPES.scout,{length:l,body:b}=spec,co=Math.cos(angle),si=Math.sin(angle),bottom=co<0;
  const w=spec.span*(1+spanPose*.19)*(roll?.83+.17*Math.abs(co):1),stroke=beatAngles[flap],lag=lagAngles[flap];
- const [dark,mid,light,crest,wingDark,wingMid,wingLight]=spec.colors;
+ const [dark,mid,light,crest,wingDark,wingMid,wingLight]=type==='boss'&&BOSS_COLORS[variant]?BOSS_COLORS[variant]:spec.colors;
  const palette={i:'#172630',d:dark,m:mid,h:light,c:crest,n:wingDark,v:wingMid,w:wingLight,e:'#f5dcaa',s:'#50363b',t:'#b37d57',g:'#d7b77e',k:'#29465c',j:'#a9c1ad',q:'#e1c39a',r:'#a34b48',a:'#512a35',f:'#ed824b',u:'#fff3ba',o:'#9a513e',z:'#29404b'};
  if(flash)for(const k of ['d','m','h','c','n','v','w'])palette[k]=k==='d'||k==='n'?'#b6a8a6':'#f4d7bd';
  const half=res>=2?32:36,grid=half*2*res,rows=Array.from({length:grid},()=>Array(grid).fill('.'));
@@ -75,6 +76,15 @@ function buildPose(type,angle,face,flap,flash,res,spanPose,tailPose,tailLag,mout
   line(wp(side,...elbow),wp(side,...wrist),bottom?'m':'h',.95);
   line(wp(side,...wrist),wp(side,...tip),bottom?'m':'c',.75);
   const thumb=wp(side,w*.65,-12+lead);line(wp(side,...wrist),thumb,'e',.7);
+  if(type==='boss'){
+   // Arcane wing-bend harness is part of the same deforming wing skeleton.
+   const wx=w*.60,wy=-8+lead,at=(dx,dy,dz=0)=>{const a=wp(side,wx+dx,wy+dy);a[2]+=dz;return a};
+   for(const dy of [-2,2]){line(at(-2.1,dy,.1),at(2.1,dy,.1),'s',1.4);line(at(-1.7,dy,.7),at(1.7,dy,.7),'g',.6);}
+   poly([at(-2,-4,.9),at(2,-4,.9),at(2.5,4,.9),at(-2.5,4,.9)],'i');
+   poly([at(-1.3,-3,1.5),at(1.3,-3,1.5),at(1.75,3.4,1.5),at(-1.75,3.4,1.5)],bottom?'s':'g');
+   line(at(0,2,2),at(0,-5,2),'z',2.2);line(at(0,-2,2.2),at(0,-5,2.2),'j',1.1);
+   line(at(-.9,-5,2.2),at(.9,-5,2.2),'u',1.1);
+  }
  }
  // Tail ribbon is a connected tapered solid, not detached decorative fins.
  // Base and tip react at different phases; a bank leaves the bulb and
@@ -175,17 +185,24 @@ function buildPose(type,angle,face,flap,flash,res,spanPose,tailPose,tailLag,mout
   poly([[cx-.85,cy-.5,z+.5],[cx-.55,cy-1.1,z+.5],[cx+.55,cy-1.1,z+.5],[cx+.85,cy-.5,z+.5],[cx+.62,cy+.45,z+.5],[cx-.62,cy+.45,z+.5]],'q');
   line([cx-headR*.61,cy-.9,z+.7],[cx+headR*.61,cy-.9,z+.7],type==='player'?'j':'g',.8);
   line([cx-.5,cy+.3,z+.7],[cx+.5,cy+.3,z+.7],'s',.55);
+  if(type!=='boss'){
+   // One hand holds the reins, the other raises a small fantasy wand.
+   const hand=[lean*.62+2.2,-1.6,5.0],tip=[lean*.62+2.8,-6.0,5.1];
+   line([lean+1.0,.3,4.6],hand,'i',1.7);line([lean+1.0,.3,4.6],hand,'k',1.05);
+   line(hand,tip,'i',1.5);line(hand,tip,'g',.95);line(hand,[hand[0],hand[1],hand[2]+.2],'q',1.0);
+   line([tip[0]-.45,tip[1],tip[2]+.1],[tip[0]+.45,tip[1],tip[2]+.1],'j',1.35);
+  }
  }
  return compilePixelRecipe({width:grid,height:grid,x:-half*res,y:-half*res,palette,rows:rows.map(r=>r.join(''))});
 }
 
-export function skyDragonRecipe(type,bank=0,roll=false,dir=1,progress=0,face=-1,flap=0,flash=false,res=1,span=0,tailPose=0,tailLag=0,mouth=0){
+export function skyDragonRecipe(type,bank=0,roll=false,dir=1,progress=0,face=-1,flap=0,flash=false,res=1,span=0,tailPose=0,tailLag=0,mouth=0,variant=1){
  const p=clamp(progress,0,1),eased=p*.68+p*p*(3-2*p)*.32;
  const angle=roll?Math.round(eased*32)*Math.PI/16*Math.sign(dir||1):Math.round(clamp(bank,-1,1)*6)*Math.PI/33;
  const spanPose=Math.round(clamp(span,-1,1)*2)/2,f=clamp(flap|0,0,beatAngles.length-1),tail=clamp(Math.round(tailPose),-2,2),lag=clamp(Math.round(tailLag),-2,2),jaw=clamp(mouth|0,0,2);
- const key=[type,Math.round(angle*1000),face,f,Number(flash),res,spanPose,tail,lag,jaw,Number(roll)].join(':');
+ const key=[type,Math.round(angle*1000),face,f,Number(flash),res,spanPose,tail,lag,jaw,Number(roll),variant].join(':');
  let recipe=cache.get(key);
- if(!recipe){if(cache.size>=400)cache.delete(cache.keys().next().value);recipe=buildPose(type,angle,face,f,flash,res,spanPose,tail,lag,jaw,roll);cache.set(key,recipe);}
+ if(!recipe){if(cache.size>=400)cache.delete(cache.keys().next().value);recipe=buildPose(type,angle,face,f,flash,res,spanPose,tail,lag,jaw,roll,variant);cache.set(key,recipe);}
  else{cache.delete(key);cache.set(key,recipe);}
  return recipe;
 }
@@ -199,7 +216,7 @@ export function skyDragonMotion(type,t,bank=0,roll=false,progress=0,breathAge=-1
  const mouth=breathAge>=0&&breathAge<opening?1:breathAge>=opening&&breathAge<closing?2:0;
  return {stroke,tail,lag,mouth};
 }
-export function paintNativeSkyDragon(c,type,x,y,t,flash=false,roll=false,dir=1,scale=1,bank=0,progress=0,span=0,breathAge=-1){
+export function paintNativeSkyDragon(c,type,x,y,t,flash=false,roll=false,dir=1,scale=1,bank=0,progress=0,span=0,breathAge=-1,variant=1){
  const face=type==='player'?1:-1,res=scale>=2?2:1,motion=skyDragonMotion(type,t,bank,roll,progress,breathAge);
- const recipe=skyDragonRecipe(type,bank,roll,dir,progress,face,motion.stroke,flash,res,span,motion.tail,motion.lag,motion.mouth);c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale/res,scale/res);drawPixelRecipe(c,recipe,0,0,0);c.restore();
+ const recipe=skyDragonRecipe(type,bank,roll,dir,progress,face,motion.stroke,flash,res,span,motion.tail,motion.lag,motion.mouth,variant);c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale/res,scale/res);drawPixelRecipe(c,recipe,0,0,0);c.restore();
 }

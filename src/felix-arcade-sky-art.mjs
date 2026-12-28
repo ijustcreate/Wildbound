@@ -1,4 +1,4 @@
-import {drawSkyArmy,drawSkyCrate} from './felix-arcade-sky-armies.mjs';
+import {drawSkyArmy,drawSkyCrate,drawSkyShieldBase,drawSkyTurretArm} from './felix-arcade-sky-armies.mjs';
 import {paintNativeSkyDragon} from './felix-arcade-sky-dragon-pixels.mjs';
 import {paintNativeSkyAircraft} from './felix-arcade-sky-aircraft-pixels.mjs';
 // Native 1px clusters: hand-authored cut silhouettes and original Wildbound ocean routes.
@@ -72,7 +72,12 @@ export function drawSkyScene(c,stage,scroll,left=83,right=300){const p=PALETTES[
  for(const a of islands)drawIsland(c,a,p,stage);
  const s=scroll*.46,b=Math.floor(s/118),o=s%118;for(let row=-1;row<3;row++){const n=b-row+stage*53;if(hash(n)>.55){const x=left+hash(n*11)*w,y=row*118+o+23;disc(c,x,y,22,7,'#d9e5d521');disc(c,x+11,y-3,18,6,'#d9e5d51d');}}
 }
+// A stationary siege island beneath Frostmere's shield boss, separate from scrolling scenery.
+const SHIELD_ISLAND={x:192,y:126,rx:160,ry:64,key:904};
+export function drawSkyShieldIsland(c){drawIsland(c,SHIELD_ISLAND,PALETTES[3],4);}
+export function skyShieldLandAt(x,y){const a=SHIELD_ISLAND,v=y-a.y,q=v/a.ry;if(Math.abs(q)>1)return false;const phase=hash(a.key*91)*6.28,shape=Math.sqrt(Math.max(0,1-q*q)),lobe=.85+.18*Math.sin(q*5+phase)+.12*Math.sin(q*11+phase*.7),shift=Math.sin(q*4+phase)*a.rx*.13;return Math.abs(x-a.x-shift)<=a.rx*shape*lobe;}
 export function drawSkyGroundTarget(c,t,time,theme='planes'){
+ if(t.type==='shieldbase')return drawSkyShieldBase(c,t,time,theme);
  if(t.type==='army')return drawSkyArmy(c,t,time,theme);
  if(t.type==='crate')return drawSkyCrate(c,t,time,theme);
  if(theme==='dragons')return drawDragonGroundTarget(c,t,time);
@@ -91,7 +96,7 @@ export function drawSkyGroundTarget(c,t,time,theme='planes'){
   rect(c,x-w,y-5,w*2,12,dark);rect(c,x-w,y-8,w*2,10,lit);for(let j=-w+2;j<w-2;j+=4){rect(c,x+j,y+4,3,1,'#718078');rect(c,x+j+1,y-1,3,1,'#b6aa89');}rect(c,x-w,y-8,w*2,2,edge);rect(c,x+w-4,y-7,4,9,shade);rect(c,x-w,y+2,w*2,2,ink);
   for(let k=-w+3;k<w-2;k+=6){rect(c,x+k,y-4,1,4,shade);rect(c,x+k-2,y+4,4,1,lit);}
   if(hangar){for(let j=-2;j<3;j++)rect(c,x-w+2,y-9+j*1.3,w*2-4,1,j<0?edge:metal);for(let j=-w+3;j<=w-3;j+=4)rect(c,x+j,y-8,1,6,'#6f807b');rect(c,x-5,y-3,10,6,ink);rect(c,x-4,y-2,8,4,'#5a756a');rect(c,x-4,y-2,3,1,edge);rect(c,x+w-2,y-7,1,10,dark);}
-  else{const radius=big?7:5;disc(c,x,y-4,radius+1,radius-2,ink);disc(c,x,y-5,radius,radius-2,metal);disc(c,x-1,y-6,radius-2,radius-3,lit);rect(c,x-1,y-3,3,8,ink);rect(c,x,y-3,1,7,edge);if(big){for(const side of [-1,1]){rect(c,x+side*(w-4)-2,y-8,4,4,ink);rect(c,x+side*(w-4)-1,y-9,3,2,edge);}}}
+  else{const radius=big?7:5;disc(c,x,y-4,radius+1,radius-2,ink);disc(c,x,y-5,radius,radius-2,metal);disc(c,x-1,y-6,radius-2,radius-3,lit);drawSkyTurretArm(c,t,'planes');if(big){for(const side of [-1,1]){rect(c,x+side*(w-4)-2,y-8,4,4,ink);rect(c,x+side*(w-4)-1,y-9,3,2,edge);}}}
  }
  // Tiny readiness glint / HP indicator is a readable gameplay tell.
  if(t.warning>0){disc(c,x,y+5,3,2,'#f6c374');rect(c,x-1,y+4,2,2,'#fff4c6');}
@@ -114,6 +119,7 @@ function drawDragonGroundTarget(c,t,time){
   else{tower(x,y+6,10,11);poly(c,[[x-11,y-5],[x,y-12],[x+11,y-5],[x+9,y],[x-9,y]],ink);poly(c,[[x-10,y-5],[x,y-11],[x+10,y-5],[x+8,y-1],[x-8,y-1]],roof);poly(c,[[x,y-11],[x+10,y-5],[x+8,y-1],[x,y-1]],roofDark);rect(c,x-3,y+1,6,5,ink);rect(c,x-2,y+2,4,1,lit);}
   function lineRoof(){rect(c,x-1,y-10,1,5,lit);rect(c,x,y-12,1,3,ink);rect(c,x+1,y-12,4,2,roof);}
  }
+ if(t.type==='turret'||t.type==='fort')drawSkyTurretArm(c,t,'dragons');
  if(t.warning>0){disc(c,x,y+5,3,2,gold);rect(c,x-1,y+4,2,2,'#fff4c6');}
  if(t.hp<t.maxHp){rect(c,x-6,y+12,12,2,'#332d34');rect(c,x-6,y+12,12*t.hp/t.maxHp,2,'#f0a76f');}
 }
@@ -124,12 +130,12 @@ export function drawSkyBomb(c,b,progress,theme='planes',scrollSpeed=26){const u=
  disc(c,x,b.y,5,2,'#1b374b88');
  const r=u>.64?3:2;if(theme==='dragons'){disc(c,x,y,r+1,r+1,'#6f3339');disc(c,x,y+1,r,r,'#ef8d4b');rect(c,x-1,y-1,2,3,'#ffd47f');rect(c,x,y,1,1,'#fff4cc');rect(c,x,y-4,1,2,'#a84d38');}else{disc(c,x,y,r,r+2,'#202d39');rect(c,x-1,y-r,2,r+3,'#b8a978');rect(c,x-1,y-r,1,r+2,'#f0d79e');rect(c,x-2,y-r-2,5,1,'#718b87');}
 }
-export function drawSkyAircraft(c,type,x,y,t,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0,theme='planes',span=0,breathAge=-1){
+export function drawSkyAircraft(c,type,x,y,t,flash=false,roll=false,dir=0,scale=1,bank=0,progress=0,theme='planes',span=0,breathAge=-1,variant=1){
  const size=type==='boss'?15:type==='bomber'?10:8;
  // Light comes from the upper left; detached soft native-pixel shadow gives
  // airframe height without making the hitbox bigger than its fuselage.
  disc(c,x+4*scale,y+7*scale,Math.max(2,Math.round(size*scale*(roll?.48:1-Math.abs(bank)*.25))),Math.max(2,Math.round(3*scale)),'#162e3e55');
- (theme==='dragons'?paintNativeSkyDragon:paintNativeSkyAircraft)(c,type,x,y,t,flash,roll,dir,scale,bank,progress,span,breathAge);
+ (theme==='dragons'?paintNativeSkyDragon:paintNativeSkyAircraft)(c,type,x,y,t,flash,roll,dir,scale,bank,progress,span,breathAge,variant);
 }
 export function drawSkyPickup(c,type,x,y,t){const color=type==='power'?'#e7c067':type==='shield'?'#9bd4bd':type==='bombs'?'#e68b61':'#b9a4e3';disc(c,x,y,6,6,'#1b2b39');disc(c,x,y,5,5,color);rect(c,x-3,y-3,3,1,'#fff3cc');if(type==='power'){rect(c,x-1,y-3,2,7,'#473e43');rect(c,x-3,y-1,6,2,'#473e43');}else if(type==='bombs'){disc(c,x-1,y+1,3,3,'#4a3640');rect(c,x+1,y-3,2,2,'#65473d');rect(c,x+3,y-4,2,1,'#fff0a9');}else if(type==='shield'){rect(c,x-3,y-2,6,4,'#345d63');rect(c,x-2,y+2,4,2,'#345d63');}else{rect(c,x-3,y-1,6,2,'#49516f');rect(c,x+1,y-3,2,6,'#49516f');}}
 export function drawSkyBurst(c,f){const a=f.t/f.max,sz=f.big?4:2;rect(c,f.x,f.y,Math.max(1,sz*a),Math.max(1,sz*a),a>.5?['#fff2a6','#ffc16d','#e98055','#8b5a57'][f.color]:'#738083');}
