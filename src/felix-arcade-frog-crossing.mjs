@@ -9,11 +9,11 @@ import {drawCrossingSquash} from './felix-arcade-frog-squash.mjs';
 import {crossingFrogBreath,drawCrossingFrogBreath} from './felix-arcade-frog-breath.mjs';
 export const CROSSING_WIDTH=384,CROSSING_HEIGHT=216,CROSSING_STAGES=5;
 const COLS=13,ROWS=11,TW=26,TH=17,OX=23,OY=22,BW=COLS*TW,HOP_X=22,TONGUE_DURATION=.24,TONGUE_REACH=35;
-export const CROSSING_NESTS=Object.freeze([0,3,6,9,12]);
+export const CROSSING_NESTS=Object.freeze([1,3,6,9,11]);
 const NESTS=CROSSING_NESTS;
 const REGIONS=[
  {name:'MAPLE FORD',grass:'#426f44',grassLight:'#7a9c56',river:'#275e68',waterDeep:'#194452',ripple:'#4c8794',road:'#3d4349',stone:'#ae996c',accent:'#d8ed97'},
- {name:'EMBER FERRY',grass:'#7c633d',grassLight:'#bc9851',river:'#2e4b64',waterDeep:'#263a55',ripple:'#667b91',road:'#504450',stone:'#c09a71',accent:'#ffd095'},
+ {name:'EMBER FERRY',grass:'#4a7947',grassLight:'#8ab765',river:'#316f76',waterDeep:'#245565',ripple:'#67a5a2',road:'#444c4b',stone:'#b4a17c',accent:'#deef9b'},
  {name:'MOONSHORE',grass:'#415c65',grassLight:'#7799a0',river:'#294560',waterDeep:'#1c344d',ripple:'#4e7997',road:'#344052',stone:'#8eaab8',accent:'#b4deed'},
  {name:'WILLOW RAPIDS',grass:'#365e53',grassLight:'#7ca178',river:'#255c72',waterDeep:'#1c414f',ripple:'#639998',road:'#3e4b49',stone:'#aab08c',accent:'#bce4ad'},
  {name:'STARLIGHT BRIDGE',grass:'#4d586f',grassLight:'#8793b0',river:'#263c64',waterDeep:'#1b2c4a',ripple:'#6181a7',road:'#424255',stone:'#9ea6c5',accent:'#ded2ff'}
@@ -34,8 +34,9 @@ export function crossingLaneObjects(lane,row,t,stage){
  const phase=t*speed+row*37;
  let a=[];for(let j=-2;j<=Math.ceil(BW/space)+2;j++){let x=wrap(phase,space)+j*space,stable=j-Math.floor(phase/space),carIndex=wrap(row*7+stable*5+(stage-1)*3,14);
   const car=CROSSING_CARS[carIndex],len=kind==='cart'?Math.round(Math.min(space-24,car.id==='diesel-truck'?43:clamp(car.length/car.width*12*Math.pow(length/42,.26),18,35))):length;
-  const dive=kind==='turtle'?wrap(t+row+stable*2,8):0;
-  if(x+len>=-4&&x<=BW+4)a.push({x,len,speed,kind,id:row*10000+stable,carIndex,submerged:kind==='turtle'&&dive>6.4,warning:kind==='turtle'&&dive>5.55&&dive<=6.4});
+  const canDive=kind==='turtle'&&stage>=3&&wrap(stable+row+stage,3)===0;
+  const dive=canDive?wrap(t+row+stable*2,8):0;
+  if(x+len>=-4&&x<=BW+4)a.push({x,len,speed,kind,id:row*10000+stable,carIndex,submerged:canDive&&dive>6.4,warning:canDive&&dive>5.55&&dive<=6.4});
  }return a;
 }
 function hit(a,b,r=5){return a>=b.x-r&&a<=b.x+b.len+r;}
