@@ -97,17 +97,17 @@ test('the physical leaderboard has a solid support, clear readable sides and all
  for(const cabinet of FELIX_ARCADE_CABINETS)assert.equal(nearArcadeLeaderboard({...arcadeCabinetAccess(cabinet),hp:100}),false,cabinet.id);
  assert.equal(nearArcadeLeaderboard({x:20,y:50,hp:100}),false);
 });
-test('all eighteen local high score rows draw without malformed user names or giant score overflow',async()=>{
+test('all scored gallery rows draw with initials, without malformed names or giant score overflow',async()=>{
  const {drawArcadeLeaderboard}=await import('../src/felix-arcade-room-art.mjs');const board=FELIX_ARCADE_LEADERBOARD;
  let calls=0,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
  const written=new Set();let color='';
- const c={set fillStyle(v){color=v},fillRect(x,y,w,h){assert.ok(Number.isFinite(x+y+w+h));calls++;left=Math.min(left,x);right=Math.max(right,x+w);top=Math.min(top,y);bottom=Math.max(bottom,y+h);if(color==='#99c9bf'){const col=Math.floor((x-(board.x-68)-4)/26),row=Math.floor((y-1-9)/5.5);if(col>=0&&col<5&&row>=0&&row<4)written.add(row*5+col)}}};
+ const c={set fillStyle(v){color=v},fillRect(x,y,w,h){assert.ok(Number.isFinite(x+y+w+h));calls++;left=Math.min(left,x);right=Math.max(right,x+w);top=Math.min(top,y);bottom=Math.max(bottom,y+h);if(color==='#99c9bf'){const col=Math.floor((x-(board.x-82)-4)/37),row=Math.floor((y-1-8)/6);if(col>=0&&col<4&&row>=0&&row<5)written.add(row*4+col)}}};
  const rows=Object.entries(FELIX_ARCADE_GAME_TITLES).map(([gameId,title],i)=>({gameId,title,playerName:'<💚Test😀 VERY LONG NAME '+i+' !!!>',score:9999999999999999-i}));
  drawArcadeLeaderboard(c,board,rows);
- assert.ok(calls>400&&calls<1200,'compact pixel display has bounded native paint complexity');
- assert.ok(left>=board.x-68&&right<=board.x+68);
- assert.ok(top>=0&&bottom<=FELIX_ARCADE_FLOOR.top,'all physical records remain entirely on rear wall');
- assert.equal(written.size,18,'all 18 abbreviated games actually have native title pixels');
+ assert.ok(calls>400&&calls<2400,'compact pixel display has bounded native paint complexity');
+ assert.ok(left>=board.x-82&&right<=board.x+74);
+ assert.ok(top>=0&&bottom<=board.y+board.hy+1,'all physical records remain at the rear wall fixture, including its mounting lip');
+ assert.equal(written.size,Object.keys(FELIX_ARCADE_GAME_TITLES).length-2,'all scored games actually have native title pixels, except physical Skee-Ball and unscored Prize Claw');
 });
 
 test('Ghost Maze tabletop is reachable from both seats and routes to its own game',()=>{const o=FELIX_ARCADE_GHOST_MAZE;for(const y of [o.y-o.hy-12,o.y+o.hy+12]){assert.equal(felixArcadeBlocked(o.x,y,7),false);assert.equal(nearestArcadeCabinet({x:o.x,y,hp:100})?.id,'ghost-maze');}assert.equal(felixArcadeBlocked(o.x,o.y,7),true);});

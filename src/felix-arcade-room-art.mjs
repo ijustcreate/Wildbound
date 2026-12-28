@@ -225,7 +225,7 @@ const chalkGlyphs={
  4:['101','101','111','001','001'],5:['111','100','110','001','110'],
  6:['011','100','111','101','111'],7:['111','001','010','010','010'],
  8:['111','101','111','101','111'],9:['111','101','111','001','110'],
- '-':['000','000','111','000','000'],'.':['000','000','000','000','010'],
+ '-':['000','000','111','000','000'],'.':['000','000','000','000','010'],':':['0','1','0','1','0'],
  ' ':['000','000','000','000','000']
 };
 function chalkString(word){return String(word).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();}
@@ -242,7 +242,7 @@ function chalkText(c,word,x,y,col='#d6dac5',center=false){
   offset+=rows[0].length+1;
  }
 }
-const boardRowsFallback=Object.entries(TITLES).filter(([id])=>id!=='skee-ball').map(([gameId,title])=>({gameId,title,score:null,playerName:'—'}));
+const boardRowsFallback=Object.entries(TITLES).filter(([id])=>id!=='skee-ball'&&id!=='prize-claw').map(([gameId,title])=>({gameId,title,score:null,playerName:'—'}));
 function fitScore(score){
  if(score==null||!Number.isFinite(score))return '---';
  if(score<1000000)return String(Math.floor(score));
@@ -251,25 +251,36 @@ function fitScore(score){
 }
 const slateCache=new Map();
 export function drawArcadeLeaderboard(c,board=BOARD,rows=boardRowsFallback){
- // A brass-backed 136 x 32 pixel matrix display bolted flush to the rear
+ // A brass-backed pixel matrix display bolted flush to the rear
  // brick wall; the walk-up anchor remains at the wall's physical floor edge.
  const entries=boardRowsFallback.map(g=>({...g,...rows?.find?.(r=>r?.gameId===g.gameId),title:g.title}));
- const key=entries.map(r=>[r.gameId,r.score]).join('|');
- const width=136,height=32,left=Math.round(board.x-width/2),top=1;
- const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','prize-claw':'CLW','air-hockey':'HCK','ghost-maze':'GST','sky-squadron':'DRG','ember-vanguard':'EMB','wildwest-pinball':'WSP','jungle-temple-pinball':'JTP','legendary-frontier':'LFR'};
- const scoreFit=n=>n==null||!Number.isFinite(n)?'---':n<10000?String(Math.floor(n)):n<1000000?Math.floor(n/1000)+'K':fitScore(n);
+ const initials=row=>String(row?.initials||row?.playerName||'').normalize('NFD').replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase();
+ const scoreFit=n=>n==null||!Number.isFinite(n)?'---':n<1000?String(Math.floor(n)):n<1000000?Math.floor(n/1000)+'K':fitScore(n);
+ const metric=row=>row.gameId==='midnight-hunt'?{winner:row.survival,score:row.survival?Math.floor(row.survival.score/60)+':'+String(row.survival.score%60).padStart(2,'0'):'---'}:{winner:row,score:scoreFit(row.score)};
+ const key=entries.map(r=>{const m=metric(r);return [r.gameId,m.score,initials(m.winner),!!m.winner?.house]}).join('|');
+ // 4 columns x 5 rows: explicit initials and a compact score/time in each cell.
+ // 156 px remains flush inside the annex wall (x=648..804), no obstruction.
+ const width=156,height=39,left=Math.round(board.x-width/2)-4,top=1;
+ const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','air-hockey':'HCK','ghost-maze':'GST','sky-squadron':'DRG','ember-vanguard':'EMB','wildwest-pinball':'WSP','jungle-temple-pinball':'JTP','legendary-frontier':'LFR'};
+ const tinyTimeGlyphs={'0':['11','10','10','10','11'],'1':['01','11','01','01','01'],'2':['11','01','11','10','11'],'3':['11','01','11','01','11'],'4':['10','10','11','01','01'],'5':['11','10','11','01','11'],'6':['11','10','11','11','11'],'7':['11','01','01','01','01'],'8':['11','10','11','01','11'],'9':['11','11','11','01','11'],':':['0','1','0','1','0']};
+ function tinyTime(p,str,right,y,color){let x=right-[...str].reduce((n,ch)=>n+(tinyTimeGlyphs[ch]?.[0].length||2)+1,0)+1;for(const ch of str){const rows=tinyTimeGlyphs[ch];if(!rows)continue;for(let j=0;j<5;j++)for(let k=0;k<rows[j].length;k++)if(rows[j][k]==='1')px(p,color,x+k,y+j,1,1);x+=rows[0].length+1;}}
  function paint(p){
   px(p,'#191824',0,0,width,height);px(p,'#604452',1,1,width-2,height-2);
   px(p,'#d5aa78',2,1,width-4,1);px(p,'#ab825f',1,2,1,height-4);px(p,'#3b303e',width-2,2,1,height-4);px(p,'#302734',2,height-2,width-4,1);
   px(p,'#25323c',3,2,width-6,height-4);px(p,'#373947',4,2,width-8,6);px(p,'#695c63',4,7,width-8,1);
   chalkText(p,'LOCAL RECORDS',width/2,2,'#f1d19c',true);
   for(const x of [4,width-5]){px(p,'#e1b981',x,3,1,1);px(p,'#ad8058',x,height-5,1,1);}
-  for(let col=1;col<5;col++)px(p,'#4d5962',3+col*26,8,1,23);
+  for(let col=1;col<4;col++)px(p,'#4d5962',3+col*37,8,1,29);
   for(let i=0;i<entries.length;i++){
-   const row=entries[i],x=4+(i%5)*26,y=Math.round(9+Math.floor(i/5)*5.5);
+   const row=entries[i],x=4+(i%4)*37,y=8+Math.floor(i/4)*6;
+   const m=metric(row),name=m.winner?.score!=null?initials(m.winner):'';
    chalkText(p,short[row.gameId]||row.title.slice(0,3),x,y,'#99c9bf');
-   const score=scoreFit(row.score),sw=chalkWidth(score);
-   const fit=sw>11?score.slice(0,3):score;chalkText(p,fit,x+24-chalkWidth(fit),y,row.score==null?'#7e9295':'#f4d190');
+   if(name)chalkText(p,name,x+12,y,m.winner?.house?'#e9bd87':'#becbd1');
+   const score=m.score,sw=chalkWidth(score);
+   // Exact 1:23 is 13px with the narrow colon; never truncate the time.
+   const color=m.winner?.score==null?'#7e9295':'#f4d190';
+   if(row.gameId==='midnight-hunt'&&score.includes(':')&&sw>13)tinyTime(p,score,x+37,y,color);
+   else {const fit=sw>13?score.slice(0,3):score;chalkText(p,fit,x+37-chalkWidth(fit),y,color);}
   }
   // Three tiny grounded status lights in the otherwise vacant last row.
   // Remaining final cells are empty: no status light over a score row.
