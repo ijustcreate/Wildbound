@@ -38,7 +38,7 @@ test('resume token stays exact across save reads, denied starts, and resumed ter
 test('per-game cap retains most recent attempts and independent personal best, storage failure leaves data intact',()=>{
  for(let i=0;i<155;i++)assert(recordArcadeCompletedRun('star-runner',a,i+1,'attempt-'+i));
  recordArcadeScore('star-runner',a,999);
- assert.equal(readArcadeRankings('star-runner').length,1);assert.equal(readArcadeRankings('star-runner')[0].score,999);assert.equal(JSON.parse(localStorage.getItem('wildbound-felix-arcade-v2:completed-runs')).runs.filter(r=>r.gameId==='star-runner').length,150);
+ assert.equal(readArcadeRankings('star-runner').length,2);assert.equal(readArcadeRankings('star-runner').find(r=>!r.house).score,999);assert.equal(JSON.parse(localStorage.getItem('wildbound-felix-arcade-v2:completed-runs')).runs.filter(r=>r.gameId==='star-runner').length,150);
  const old=readArcadeRankings('star-runner');quota=true;assert.equal(recordArcadeCompletedRun('star-runner',a,120,'failed-run'),false);quota=false;
  assert.deepEqual(readArcadeRankings('star-runner'),old);assert.equal(readArcadeRankings('midnight-hunt').length,3);
 });

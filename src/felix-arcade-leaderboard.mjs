@@ -1,4 +1,4 @@
-import {readArcadeLeaderboard,readArcadeRankings} from './felix-arcade-persistence.mjs';
+import {readArcadeLeaderboard,readArcadeRankings,readMidnightSurvivalRankings,formatArcadeSurvival} from './felix-arcade-persistence.mjs';
 import {FELIX_ARCADE_ROOM,nearArcadeLeaderboard,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE} from './felix-arcade-layout.mjs';
 import {drawArcadeCabinet,drawArcadeFurniture} from './felix-arcade-room-art.mjs';
 import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
@@ -77,15 +77,16 @@ function showOverview(state,returnFocus){
  state.body.classList.remove('slate-detail');
  const grid=element('div','slate-grid');
  const rows=readArcadeLeaderboard();
- state.subheading.textContent=rows.filter(record=>record.score!=null).length+' of '+rows.length+' machines have a local record';
+ state.subheading.textContent=rows.filter(record=>record.score!=null||record.survival).length+' of '+rows.length+' machines have a local record';
  for(const [index,record] of rows.entries()){
-  const item=button('slate-game','',()=>showRankings(state,record.gameId));
+  const hunt=record.gameId==='midnight-hunt',top=hunt?record.survival:record;
+  const item=button('slate-game','',()=>showRankings(state,record.gameId,hunt?'time':'score'));
   item.dataset.gameId=record.gameId;
-  item.setAttribute('aria-label',record.title+': '+(record.score==null?'No scores recorded.':record.playerName+', '+scoreText(record.score))+' View local rankings');
+  item.setAttribute('aria-label',record.title+': '+(top?.score==null?'No records.':top.playerName+', '+(hunt?formatArcadeSurvival(top.score):scoreText(top.score)))+' View local rankings');
   const pict=element('span','slate-pict');pict.append(machineThumb(record.gameId));
   item.append(pict,element('span','slate-num',String(index+1).padStart(2,'0')),element('strong','slate-title',record.title));
   const line=element('span','slate-record');
-  line.append(element('span','slate-name',record.score==null?'No records':record.playerName),element('strong','slate-score',scoreText(record.score)));
+  line.append(element('span','slate-name',top?.score==null?'No records':top.house?top.initials:top.playerName),element('strong','slate-score',hunt?(top?formatArcadeSurvival(top.score):'-'):scoreText(top?.score)));
   item.append(line);
   grid.append(item);
  }
@@ -98,13 +99,14 @@ function showOverview(state,returnFocus){
  // from a detail panel, restore focus to the exact card instead of the first.
  focus([...grid.children].find(el=>el.dataset.gameId===returnFocus)||grid.firstElementChild);
 }
-function showRankings(state,gameId){
+function showRankings(state,gameId,metric='score'){
  const game=readArcadeLeaderboard().find(r=>r.gameId===gameId);if(!game)return;
  state.mode='rankings';state.detailGame=gameId;
  state.heading.textContent=game.title;state.emblem.replaceChildren(machineThumb(gameId));state.subheading.textContent='Local standings - This device only';
  state.body.classList.add('slate-detail');
- const ranks=readArcadeRankings(gameId);
- state.subheading.textContent=ranks.length?(ranks.length+' '+(ranks.length===1?'best score':'best scores')+' | This device only'):'No local records yet';
+ const isTime=gameId==='midnight-hunt'&&metric==='time';
+ const ranks=isTime?readMidnightSurvivalRankings():readArcadeRankings(gameId);
+ state.subheading.textContent=(isTime?'Longest survival':'Highest score')+' | '+(ranks.length?ranks.length+' '+(ranks.length===1?'record':'records'):'No local records yet');
  if(!ranks.length){
   const empty=element('div','slate-empty');
   empty.append(element('strong','','The slate is clear.'),element('span','','Play this machine to put your name on the board.'));
@@ -115,21 +117,22 @@ function showRankings(state,gameId){
    const entry=element('li','slate-rank');
    const rank=element('span','slate-rank-index',String(index+1).padStart(2,'0'));
    const name=element('span','slate-rank-name',record.playerName);
-   const details=[];if(record.initials)details.push(record.initials);
+   const details=[];if(record.house)details.push('House record · Resident Felix');if(record.initials)details.push(record.initials);
    if(record.achievedAt>0){const date=new Date(record.achievedAt);if(Number.isFinite(date.getTime()))details.push(date.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}));}
-   if(record.legacy)details.push('Older shared-device record');else if(!record.completed)details.push('Personal best');
+   if(record.legacy)details.push('Older shared-device record');else if(!record.completed&&!record.house)details.push('Personal best');
    if(details.length)name.append(element('small','slate-entry-meta',details.join(' | ')));
-   entry.append(rank,name,element('strong','slate-rank-score',scoreText(record.score)));
+   entry.append(rank,name,element('strong','slate-rank-score',(isTime?formatArcadeSurvival(record.score):scoreText(record.score))));
    list.append(entry);
   }
-  const labels=element('div','slate-rank-labels');labels.append(element('span','','Rank'),element('span','','Player'),element('span','','Score'));
+  const labels=element('div','slate-rank-labels');labels.append(element('span','','Rank'),element('span','','Player'),element('span','',isTime?'Survival':'Score'));
   state.body.replaceChildren(labels,list);
   state.body.scrollTop=0;
  }
+ if(gameId==='midnight-hunt'){const toggle=button('slate-back',isTime?'View highest score':'View longest survival',()=>showRankings(state,gameId,isTime?'score':'time'));toggle.classList.add('slate-metric');state.body.prepend(toggle);}
  state.back.hidden=false;state.close.textContent='Close';
- state.hint.textContent='Swipe / stick / D-pad: scroll | B / Esc: all games';
+ state.hint.textContent=gameId==='midnight-hunt'?'Left/right: choose metric | A: switch | Up/down: scroll | B: all games':'Swipe / stick / D-pad: scroll | B / Esc: all games';
  state.dialog.dataset.phase='rankings';
- focus(state.back);
+ focus(state.body.querySelector('.slate-metric')||state.back);
 }
 function goBack(state){
  if(state.mode==='rankings')showOverview(state,state.detailGame);
@@ -138,7 +141,7 @@ function goBack(state){
 function navigate(state,vector){
  if(state.mode==='rankings'){
   if(Math.abs(vector.y)>=Math.abs(vector.x))state.body.scrollBy({top:Math.sign(vector.y)*85,behavior:'auto'});
-  else focus(vector.x<0?state.back:state.close);
+  else {const toggle=state.body.querySelector('.slate-metric');if(!toggle)focus(vector.x<0?state.back:state.close);else{const controls=[state.back,toggle,state.close],i=controls.indexOf(document.activeElement);focus(controls[Math.max(0,Math.min(2,i+Math.sign(vector.x)))]||toggle);}}
   return;
  }
  const controls=[...state.body.querySelectorAll('button')],current=document.activeElement;

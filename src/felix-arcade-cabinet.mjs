@@ -3,7 +3,7 @@ import {applyCelShading} from './cel-shading.mjs';
 import {mapCabinetPlayInput,cabinetPlayVector,cabinetActionLabel,cabinetSecondaryLabel,reversedPinballPad} from './felix-arcade-cabinet-input.mjs';
 import {closeFelixAirHockey,isFelixAirHockeyOpen,felixAirHockeyOwnsPad,felixAirHockeyPartnerCanMove,felixAirHockeyWorldCanSleep,tickFelixAirHockey} from './felix-arcade-air-hockey.mjs';
 import {showArcadeProfileEditor} from './felix-arcade-profile.mjs';
-import {readArcadeSave,writeArcadeSave,readArcadeBest,recordArcadeScore,displayArcadeSlot,beginArcadeRecordRun,restoreArcadeRecordRun,arcadeRecordRun,recordArcadeCompletedRun,arcadeContinuationSlots,freshArcadeSaveSlot,rememberArcadeInitials,arcadeResumable,arcadeDisplayedSaveCode} from './felix-arcade-persistence.mjs';
+import {readArcadeSave,writeArcadeSave,readArcadeBest,recordArcadeScore,displayArcadeSlot,beginArcadeRecordRun,restoreArcadeRecordRun,arcadeRecordRun,recordArcadeCompletedRun,recordMidnightSurvival,arcadeContinuationSlots,freshArcadeSaveSlot,rememberArcadeInitials,arcadeResumable,arcadeDisplayedSaveCode} from './felix-arcade-persistence.mjs';
 import {closeFelixArcadeLeaderboard,isFelixArcadeLeaderboardOpen,felixLeaderboardOwnsPad,felixLeaderboardPartnerCanMove,felixLeaderboardWorldCanSleep,tickFelixArcadeLeaderboard} from './felix-arcade-leaderboard.mjs';
 import {createSurvivorGame} from './felix-arcade-survivor.mjs';
 import {playMidnightEffect,stopMidnightEffects,playFrogEffect,updateFrogAmbience,stopFrogEffects,playDuelEffect,stopDuelEffects,playStarEffect,stopStarEffects,createGhostEffects,playBurrowEffect,stopBurrowEffects,createSkyEffects} from './felix-arcade-audio.mjs';
@@ -273,6 +273,7 @@ function checkpoint(state){
   if(model.mode!=='title'&&state.gameId!=='prize-claw')state.best=Math.max(state.best,recordArcadeScore(state.gameId,state.hero,model.score));
   else if(state.gameId==='prize-claw')state.best=Math.max(state.best,recordArcadeScore(state.gameId,state.hero,model.score));
   if(completed)recordArcadeCompletedRun(state.gameId,state.hero,model.score,runId,state.profileSlot??'legacy');
+  if(state.gameId==='midnight-hunt'&&model.mode!=='title')recordMidnightSurvival(state.hero,model.time,runId,state.profileSlot??'legacy',completed);
   if(state.noCheckpoint){state.saveStatus.textContent=saveNotice(state);return;}
   try{
     if(typeof state.engine.exportSave!=='function'){state.saveStatus.textContent='GOLD '+arcadeGold(state.hero)+' · BEST · LOCAL';return;}

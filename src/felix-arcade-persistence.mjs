@@ -12,6 +12,11 @@ const known=new Set(ARCADE_GAMES.map(g=>g.gameId));
 const PREFIX='wildbound-felix-arcade-v2:';
 const SCORES=PREFIX+'scores';
 const RUNS=PREFIX+'completed-runs';
+const HUNT_TIMES=PREFIX+'midnight-survival-times';
+// Authored fictional resident records, never a local save or an earned player score.
+export const FELIX_HOUSE_RECORDS=Object.freeze({'star-runner':30000});
+export const FELIX_HOUSE_HUNT_TIME=83;
+const houseRow=score=>({playerName:'Felix',initials:'FLX',score,achievedAt:0,house:true});
 // Keep historical attempts separate from the established personal-best store.
 const MAX_RUNS_PER_GAME=150,saveRuns=new WeakMap();
 const MAX_SAVE_LENGTH=460000;
@@ -200,6 +205,31 @@ export function recordArcadeCompletedRun(gameId,hero,value,runId,slot='legacy'){
  if(saved)recordArcadeScore(gameId,hero,score);
  return saved;
 }
+// Progress is elapsed simulation time, not wall-clock or old score inference.
+export function recordMidnightSurvival(hero,time,runId,slot='legacy',completed=false){
+ const profile=arcadeProfileKey(hero),seconds=scoreNumber(time);
+ if(!profile||!validRunId(runId)||seconds<=0)return false;
+ const rows=readMidnightTimes(),old=rows.find(r=>r.profile===profile&&r.runId===runId);
+ if(old&&old.seconds>=seconds&&(!completed||old.completed)&&old.playerName===cleanName(hero.name))return true;
+ const row={profile,runId,playerName:cleanName(hero.name),seconds:Math.max(seconds,old?.seconds||0),achievedAt:Date.now(),completed:!!(completed||old?.completed),...(validSlot('midnight-hunt',slot)?{initials:displayArcadeSlot(slot)}:{})};
+ const next=[row,...rows.filter(r=>r!==old)];const best=new Map();
+ for(const r of next)if(!best.has(r.profile)||best.get(r.profile).seconds<r.seconds)best.set(r.profile,r);
+ // Preserve every profile's personal best, while limiting additional run history.
+ const retained=new Set([...best.values(),...next.slice(0,MAX_RUNS_PER_GAME)]);
+ return safeSet(HUNT_TIMES,JSON.stringify({v:1,runs:[...retained]}));
+}
+let timeCacheRaw,timeCache=[];
+function readMidnightTimes(){
+ const raw=safeGet(HUNT_TIMES);if(raw===timeCacheRaw)return timeCache;timeCacheRaw=raw;const d=safeParse(raw);
+ return timeCache=Array.isArray(d?.runs)?d.runs.filter(r=>r&&knownProfile(r)&&validRunId(r.runId)&&typeof r.playerName==='string'&&Number.isSafeInteger(r.seconds)&&r.seconds>0&&Number.isFinite(r.achievedAt)): [];
+}
+export const formatArcadeSurvival=seconds=>{const n=scoreNumber(seconds);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
+export function readMidnightSurvivalRankings(){
+ const rows=readMidnightTimes().map(r=>({...r,gameId:'midnight-hunt',score:r.seconds}));
+ const ranks=mergeBestRows(rows,{resolveNames:true}).map(({playerName,score,achievedAt,initials,completed})=>({playerName,score,achievedAt,...(initials?{initials}:{}),...(completed?{completed:true}:{})}));
+ if(FELIX_HOUSE_HUNT_TIME>0)ranks.push(houseRow(FELIX_HOUSE_HUNT_TIME));
+ return ranks.sort((a,b)=>b.score-a.score||Number(!!a.house)-Number(!!b.house)||sortRank(a,b));
+}
 export function readArcadeRankings(gameId){
  if(!known.has(gameId))return [];
  const rows=[
@@ -211,8 +241,9 @@ export function readArcadeRankings(gameId){
  // pretending it belonged to the currently selected character.
  const legacy=scoreNumber(safeGet('wildbound-felix-arcade-'+gameId+'-high-score-v1'));
  if(legacy>0)ranks.push({playerName:'Legacy',score:legacy,achievedAt:0,legacy:true});
- return ranks.sort(sortRank);
+ if(FELIX_HOUSE_RECORDS[gameId]>0)ranks.push(houseRow(FELIX_HOUSE_RECORDS[gameId]));
+ return ranks.sort((a,b)=>b.score-a.score||Number(!!a.house)-Number(!!b.house)||sortRank(a,b));
 }
 export function readArcadeLeaderboard(){
- return ARCADE_GAMES.map(g=>{const best=readArcadeRankings(g.gameId)[0];return {...g,playerName:best?.playerName||'—',score:best?.score??null};});
+ return ARCADE_GAMES.filter(g=>g.gameId!=='prize-claw').map(g=>{const best=readArcadeRankings(g.gameId)[0];return {...g,playerName:best?.playerName||'—',score:best?.score??null,...(best?.house?{house:true,initials:best.initials}:{}),...(g.gameId==='midnight-hunt'?{survival:readMidnightSurvivalRankings()[0]||null}:{})};});
 }
