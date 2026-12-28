@@ -1,3 +1,4 @@
+import {drawStoragePortals} from './storage-portals.mjs';
 import {drawWorldSpeech} from './pixel-chat.mjs';
 import {arcadeFelixSpeech} from './felix-arcade-resident.mjs';
 import {preserveDiagnosticLighting} from './ao-lighting-view.mjs';
@@ -53,6 +54,7 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
   c.restore();
  }
  preserveDiagnosticLighting(c,()=>drawArcadeContactShadows(c));renderer.drawWorldLoot(g,w,h);
+ drawStoragePortals(c,g,()=>true);
  const owners=Array.from(renderer.cameraOwnerIds||[]);
  const nearby=new Set(party.filter(p=>!owners?.length||owners.includes(p.id)).map(p=>nearArcadeAirHockey(p)?'air-hockey':nearArcadeSkeeBall(p)?nearestArcadeSkeeBall(p)?.id:nearestArcadeCabinet(p)?.id).filter(Boolean));
  const resident=arcadeFelixResident(g),bestSkee=readBoardRows().find(r=>r.gameId==='skee-ball')?.score||0;

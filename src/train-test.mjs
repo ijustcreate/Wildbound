@@ -5,7 +5,7 @@ import {tickInactiveLootScavengers} from './loot-scavengers.mjs';
 import {hockeyPrompt,interactFrostmereHockey,tickHockeyRink,tickHockeyCoachDialogue,hockeyNetBlocked} from './hockey-rink.mjs';
 import {FELIX_ARCADE_ROOM,felixArcadeBlocked} from './felix-arcade-layout.mjs';
 import {tickArcadeSkeeBall} from './felix-arcade-skeeball.mjs';
-import {tickArcadeSeat} from './felix-arcade-seating.mjs';
+import {tickArcadeSeat,activeArcadeSeat} from './felix-arcade-seating.mjs';
 import {inFelixArcade,felixArcadePrompt,interactFelixArcade,arcadeExplorerOccupied} from './felix-arcade-room.mjs';
 import {beholderPetFlies} from './beholder-pet-flight.mjs';
 import {releaseStaleWardrobeLucyDialogue} from './wardrobe-lucy.mjs';
@@ -141,7 +141,7 @@ import {activeDivinationSeat,tickDivinationSeat,validDivinationCrystalReading} f
 import {activeLibrarySeat,tickLibrarySeat} from './hogwarts-library-life.mjs';
 import {tickTunnelLibrary} from './hogwarts-library.mjs';
 import {updateLibraryVisitors} from './library-visitors.mjs';
-import {expeditionLayersActive,expeditionReality,expeditionRoom,expeditionSceneFor,focusExpeditionLayer,withExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
+import {expeditionLayersActive,expeditionPlayers,expeditionReality,expeditionRoom,expeditionSceneFor,focusExpeditionLayer,withExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
 import {VOID_MAZE_ROOM,VOID_SISTER_ROOM,pyramidMazeRoom,beginVoidMazeFade,advanceVoidMazeFade} from './void-maze-layout.mjs';
 import {tickTwilightConsumption} from './twilight-reality.mjs';
 import {captureVoidPrismContacts,tickVoidPrismSpin} from './void-prism-spin.mjs';
@@ -830,6 +830,8 @@ function tickFelixArcadeExplorer(g,p,dt,inputs){
   return;
  }
  if(p.stun>0||p.frozen>0||p.sleeping>0){p.moving=false;p.walking=false;p.moveSpeed=0;return;}
+ // Keep the ordinary storage lifecycle, including room movement and portal exit.
+ if(!activeArcadeSeat(g,p)&&tickRailwayStoragePlayer(g,p,input,old,dt))return;
  if(use&&interactFelixArcade(g,p))return;
  if(tickArcadeSeat(g,p,input,input.jump&&!old.jump))return;
  if((input.loot&&!old.loot)||use)collectNearbyWorldLoot(g,p);
@@ -1275,13 +1277,14 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   // Standard Floo transfer/invites still advance inside the otherwise
   // isolated arcade. Do not run wild encounters or surface terrain here.
   if(tickAlley(g,dt))return true;
+  tickPortalClosures(g,dt,g.portals.filter(door=>door.railwayScene===FELIX_ARCADE_ROOM&&privateStoragePortal(door)));
   tickCharmStatuses(g,dt);g.tickWorldLoot?.(dt);
   for(const p of g.players){
    // The whale is a self-contained player room over the expedition layer.
    // A Floo visitor can retain the arcade as their return scene; do not tick
    // that visitor as an arcade explorer or the opaque arrival fade never clears.
    if(inWhale(p)){const old=t.previous.get(p.id)||{},input=trainPlayerInput(g,p,inputs,old);t.previous.set(p.id,{...input});observeFlooHearth(g,p,DISCOVERY_SHOP);whaleRoomStep(g,p,input,old,dt);}
-   else if(inFelixArcade(g,p))tickFelixArcadeExplorer(g,p,dt,inputs);
+   else if(inFelixArcade(g,p)||g.portals.some(door=>door.id===p.room&&door.railwayScene===FELIX_ARCADE_ROOM&&privateStoragePortal(door)))tickFelixArcadeExplorer(g,p,dt,inputs);
    if(d.activeRoom!==FELIX_ARCADE_ROOM)break;
   }
   if(d.activeRoom===FELIX_ARCADE_ROOM){
@@ -1333,7 +1336,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
  // Flight remains smooth even when the ambient ground-critter cadence is throttled.
  tickWildCoastalPelicans(g,dt);
  tickShackBoggart(g);
- if(g.portals.length)tickPortalClosures(g,dt,g.portals.filter(d=>d.railwayScene&&privateStoragePortal(d)));
+ if(g.portals.length)tickPortalClosures(g,dt,g.portals.filter(d=>d.railwayScene&&privateStoragePortal(d)&&(d.railwayScene!==FELIX_ARCADE_ROOM||!expeditionPlayers(g).some(p=>expeditionRoom(g,p)===FELIX_ARCADE_ROOM))));
  tickCharmStatuses(g,dt);inputs=tickPartyResurrections(g,dt,charmInputs(g,inputs));tickField(g,dt,inputs);g.tickWorldLoot?.(dt);tickPetRoster(g);tickGhosts(g,dt);tickVillagers(g,dt);
  if(d.wildLands&&!d.activeRoom)tickQuicksandLoot(g,dt,t.activeTwilightReality?null:wildDesertQuicksandAt);
  const dismissedBoardPlayer=tickWildHomestead(g,dt,inputs);
