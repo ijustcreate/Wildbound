@@ -135,7 +135,7 @@ export function drawSkyTitle(c,t,theme='dragons'){
  drawSkyAircraft(c,'ace',317+Math.sin(t*.9)*7,110+Math.sin(t*1.43)*2,t+.7,false,false,0,2.4,-.35,0,theme);
  drawSkyAircraft(c,'player',192+Math.sin(t*.8)*4,107+Math.sin(t*1.4)*2,t,false,false,0,3,Math.sin(t*.6)*.3,0,theme);
  rect(c,10,5,364,53,'#142c3de6');rect(c,10,5,364,2,'#c3b783');rect(c,10,56,364,2,'#76b7b2');
- txt(c,'DRAGON',193,7,27,'#1c3a4a');txt(c,'DRAGON',192,5,27,'#fff1bb');txt(c,'RIDERS',192,31,22,'#aee0d4');
+ txt(c,theme==='dragons'?'DRAGON':'SKY',193,7,27,'#1c3a4a');txt(c,theme==='dragons'?'DRAGON':'SKY',192,5,27,'#fff1bb');txt(c,theme==='dragons'?'RIDERS':'SQUADRON',192,31,22,'#aee0d4');
  rect(c,0,151,384,65,'#132938df');txt(c,theme==='dragons'?'FIVE SORTIES THROUGH THE WILDS':'AIRPLANES · FIVE SORTIES THROUGH THE WILDS',192,151,8,'#ffe1a1');
  txt(c,'A FIRE  /  X BOMB  /  DOUBLE-TAP SIDE TO ROLL',192,206,7,'#c3e2ce');rect(c,0,214,384,2,'#beac76');
 }

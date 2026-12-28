@@ -67,6 +67,10 @@ function drawMini(id,t){
   box(0,0,17,9,'#70885f');const road=[7,6,5,5,6,7,8,8,9];for(let y=0;y<9;y++){const x=road[y];box(x-3,y,7,1,'#454656');put(x-4,y,'#cfbc86');put(x+4,y,'#cfbc86');if((y+n)%3===0)put(x,y,'#e5d59e');}
   car(a,6+Math.floor(s/4),5,red);car(a,4+Math.floor(s/3),mod(n,4),cyan);break;
  }
+ case 'sky-squadron-planes':{
+  box(0,0,17,9,'#42637a');box(0,0,3,9,'#617c68');box(14,0,3,9,'#617c68');for(const [x,y]of [[1,mod(n,7)],[15,mod(n+4,7)]]){box(x-1,y,3,2,'#9ba1a1');put(x,y-1,cream);}
+  const px=6+Math.floor(s/3),ex=4+mod(n,7);sprite(px-1,5,['.c.','ccc','.c.','.c.'],{c:'#e8dba6'});sprite(ex-1,0,['.r.','.r.','rrr','.r.'],{r:'#a6ccdf'});put(px,4-mod(s,3),gold);put(ex,4+mod(s,3),red);break;
+ }
  case 'sky-squadron':{
   box(0,0,17,9,'#294c61');box(0,0,3,9,'#5a795b');box(14,0,3,9,'#607c61');for(const [x,y]of [[1,mod(n,7)],[15,mod(n+4,7)]]){box(x-1,y,3,2,'#b49c72');put(x-1,y-1,cream);}
   dragon(a,6+Math.floor(s/3),6,cyan,false,s%4===0);dragon(a,4+mod(n,7),1,red,true,s%4===2);put(8,5-mod(s,3),gold);put(9,3+mod(s,3),red);break;

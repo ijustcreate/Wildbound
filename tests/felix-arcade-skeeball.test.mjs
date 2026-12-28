@@ -47,7 +47,7 @@ test('actual physical lane owner only, entry tap does not accidentally throw, ch
  assert.ok(arcadeSkeeBallView(g).charge>.6);assert.ok(arcadeSkeeBallView(g).aim>0);
  tickArcadeSkeeBall(g,p,{},{interact:true},.05);assert.equal(arcadeSkeeBallView(g).left,7);
  assert.equal(tickArcadeSkeeBall(g,q,{},{},.05),false);assert.equal(arcadeSkeeBallSession(g).owner,p);
- tickArcadeSkeeBall(g,p,{close:true},{},.05);assert.equal(arcadeSkeeBallSession(g),null);
+ tickArcadeSkeeBall(g,p,{close:true},{},.05);assert.match(arcadeSkeeBallPrompt(g,p),/ARE YOU SURE/);const frozen=JSON.stringify(arcadeSkeeBallView(g));tickArcadeSkeeBall(g,p,{},{close:true},.05);tickArcadeSkeeBall(g,p,{interact:true},{},.05);assert.equal(JSON.stringify(arcadeSkeeBallView(g)),frozen);tickArcadeSkeeBall(g,p,{close:true},{interact:true},.05);tickArcadeSkeeBall(g,p,{},{close:true},.05);tickArcadeSkeeBall(g,p,{x:1},{},.05);tickArcadeSkeeBall(g,p,{interact:true},{x:1},.05);assert.equal(arcadeSkeeBallSession(g),null);
  p.coins=0;startArcadeSkeeBall(g,p);assert.equal(p.coins,0);assert.equal(arcadeSkeeBallSession(g),null);assert.match(g.notice,/NOT ENOUGH GOLD/);
 });
 
@@ -106,7 +106,7 @@ test('two actual lane identities have independent owner, gold, rack and score; l
  tickArcadeSkeeBall(g,p,{},{interact:true},.05);assert.equal(arcadeSkeeBallView(g,a.id).left,7);assert.equal(arcadeSkeeBallView(g,b.id).left,8);
  for(let k=0;k<300&&arcadeSkeeBallView(g,a.id).mode!=='ready';k++)tickArcadeSkeeBall(g,p,{},{},.05);
  assert.ok(arcadeSkeeBallView(g,a.id).results.length);assert.equal(arcadeSkeeBallView(g,b.id).results.length,0);
- tickArcadeSkeeBall(g,p,{close:true},{},.05);assert.equal(arcadeSkeeBallSession(g,a.id),null);assert.equal(arcadeSkeeBallSession(g,b.id).owner,q);
+ tickArcadeSkeeBall(g,p,{close:true},{},.05);tickArcadeSkeeBall(g,p,{},{close:true},.05);tickArcadeSkeeBall(g,p,{x:1},{},.05);tickArcadeSkeeBall(g,p,{interact:true},{x:1},.05);assert.equal(arcadeSkeeBallSession(g,a.id),null);assert.equal(arcadeSkeeBallSession(g,b.id).owner,q);
 });
 test('tap rolls just shy of lip then visibly returns fully; modest hold earns ten only at physical catch; strong ring stays direct',()=>{
  for(const [power,expected] of [[.027,0],[.25,10],[.61,50]]){
@@ -130,6 +130,6 @@ test('physical face positions A X Y each roll, B exits, entry held gate requires
   for(let i=0;i<30;i++)tickArcadeSkeeBall(g,p,held,held,.05);assert.equal(arcadeSkeeBallView(g).left,8);assert.equal(arcadeSkeeBallView(g).charge,0);
   tickArcadeSkeeBall(g,p,no,held,.05);
   tickArcadeSkeeBall(g,p,held,no,.05);tickArcadeSkeeBall(g,p,no,held,.05);assert.equal(arcadeSkeeBallView(g).left,7);
-  tickArcadeSkeeBall(g,p,{...no,close:true},no,.05);assert.equal(arcadeSkeeBallSession(g),null);
+  tickArcadeSkeeBall(g,p,{...no,close:true},no,.05);assert.match(arcadeSkeeBallPrompt(g,p),/ARE YOU SURE/);tickArcadeSkeeBall(g,p,no,{...no,close:true},.05);tickArcadeSkeeBall(g,p,{...no,x:1},no,.05);tickArcadeSkeeBall(g,p,{...no,use:true},{...no,x:1},.05);assert.equal(arcadeSkeeBallSession(g),null);
  }
 });

@@ -162,6 +162,7 @@ export function arcadeSkeeBallPrompt(g,p){
  const session=ownerSession(g,p);
  if(!session)return '';
  const st=session.round.state,pad=p.device?.startsWith('pad:'),exit=pad?'B EXIT':p.device==='keyboard'?'I EXIT':'DASH EXIT',roll=pad?'A/X/Y':p.device==='keyboard'?'E/F/J':'INTERACT/ATTACK/JUMP';
+ if(session.exitQuestion)return 'ARE YOU SURE YOU WANT TO LEAVE? '+(session.exitYes?'NO / [YES]':'[NO] / YES')+' Â· '+roll+' CONFIRM';
  if(st.mode==='finished')return roll+' NEW GAME / '+exit;
  if(st.mode==='loading')return 'LOADING 8 BALLS / '+exit;
  if(st.mode==='ready')return 'HOLD TO ROLL ('+roll+') / '+exit;
@@ -175,9 +176,10 @@ export function tickArcadeSkeeBall(g,p,input,old,dt){
  const session=ownerSession(g,p);
  if(!session)return false;
  const held=rollHeld(p,input),wasHeld=rollHeld(p,old);
- if(exitHeld(p,input)&&!exitHeld(p,old)){leave(g,p,session);return true;}
+ if(exitHeld(p,input)&&!exitHeld(p,old)){if(session.exitQuestion){session.exitQuestion=false;session.releaseGate=true;}else if(session.round.state.mode==='finished'){leave(g,p,session);return true;}else{session.exitQuestion=true;session.exitYes=false;session.exitDir=0;session.exitNeutral=false;}return true;}
  p.moving=false;p.walking=false;p.charge=0;p.attack=0;p.moveSpeed=0;p.faceX=0;p.faceY=-1;p.consumeInput=true;p.blocking=false;p.bowAiming=false;
  const round=session.round,st=round.state;
+ if(session.exitQuestion){const dir=Math.abs(input.x||0)>.4?Math.sign(input.x):Math.abs(input.y||0)>.4?Math.sign(input.y):0;if(!session.exitNeutral){if(!dir&&!held)session.exitNeutral=true;return true;}if(dir&&dir!==session.exitDir)session.exitYes=dir>0;session.exitDir=dir;if(held&&!wasHeld){if(session.exitYes){leave(g,p,session);return true;}session.exitQuestion=false;session.releaseGate=true;}return true;}
  if(session.releaseGate){if(!held)session.releaseGate=false;}
  else if(st.mode==='finished'){
   if(held&&!wasHeld)startArcadeSkeeBall(g,p);

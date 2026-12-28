@@ -1,3 +1,4 @@
+import {skyCabinetAppearance} from './felix-arcade-sky-theme.mjs';
 import {arcadeAttractFrame,arcadeAttractProjected} from './felix-arcade-attract-art.mjs';
 import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 import {FELIX_ARCADE_BOUNDS as B,FELIX_ARCADE_FLOOR as F,FELIX_ARCADE_CABINETS as CABINETS,FELIX_ARCADE_FURNITURE as FURNITURE,FELIX_ARCADE_DECOR as RUGS,FELIX_ARCADE_HEARTH as HEARTH,FELIX_ARCADE_GAME_TITLES as TITLES,FELIX_ARCADE_LEADERBOARD as BOARD,arcadeCabinetFootprint,arcadeCabinetAccess} from './felix-arcade-layout.mjs';
@@ -6,7 +7,7 @@ import {CABINET_SPRITE_SIZE as SPRITE,CABINET_SPRITE_ROWS as ROWS} from './felix
 
 const px=(c,col,x,y,w=1,h=1)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
 const hash=(a,b)=>((Math.imul(a+17,1664525)^Math.imul(b+19,1013904223))>>>0);
-const themes=Object.freeze({night:'#f18a72',star:'#7ce7e6',circuit:'#ed91d7',moss:'#a4df9c',race:'#f29487',treasure:'#ebc671',ice:'#a1bce8',burrow:'#e9b16a',bubble:'#c2a6f5',frog:'#9bd78f',duel:'#f38f93',claw:'#87dee1'});
+const themes=Object.freeze({night:'#f18a72',star:'#7ce7e6',circuit:'#ed91d7',moss:'#a4df9c',race:'#f29487',treasure:'#ebc671',ice:'#a1bce8','sky-planes':'#b4e4ee','sky-dragons':'#e9cb7c',burrow:'#e9b16a',bubble:'#c2a6f5',frog:'#9bd78f',duel:'#f38f93',claw:'#87dee1'});
 const arcadeColor=o=>themes[o.theme]||themes.night;
 
 export const arcadePalette=Object.freeze({ink:'#171722',floor:'#252936',tile:'#343747',carpet:'#3f2850',carpetHi:'#603862',gold:'#eed08a',cyan:'#6de7e7',pink:'#f6a1d6'});
@@ -43,16 +44,19 @@ function newCanvas(w,h,kind){
 }
 const sprites=new Map();
 function paintCabinetRows(c,theme,dir,left,top){
- const [palette,rows]=(ROWS[theme]||ROWS.night)[(dir|0)&7];
- for(let y=0;y<rows.length;y++){const row=rows[y];for(let i=0;i<row.length;i+=3)px(c,palette[row[i+2]],left+row[i],top+y,row[i+1],1);}
+ const sky=theme.startsWith('sky-'),[palette,rows]=(ROWS[sky?'ice':theme]||ROWS.night)[(dir|0)&7];
+ const colors=sky?palette.map(col=>{const v=parseInt(col.slice(1),16),r=v>>16,g=(v>>8)&255,b=v&255;return theme==='sky-dragons'?'#'+[Math.min(255,Math.round(b*.91+r*.17)),Math.min(255,Math.round(g*.95+r*.12)),Math.round(r*.72)].map(n=>n.toString(16).padStart(2,'0')).join(''):'#'+[Math.round(r*.84),Math.min(255,Math.round(g*1.05)),Math.min(255,Math.round(b*1.01))].map(n=>n.toString(16).padStart(2,'0')).join('')}):palette;
+ for(let y=0;y<rows.length;y++){const row=rows[y];for(let i=0;i<row.length;i+=3)px(c,colors[row[i+2]],left+row[i],top+y,row[i+1],1);}
 }
 export function drawArcadeCabinet(c,o,time=0){
+ o=skyCabinetAppearance(o);
  const key=o.theme+':'+o.dir;
  let img=sprites.get(key);
  if(!railwayRasterReady(img)){sprites.delete(key);img=newCanvas(SPRITE.w,SPRITE.h,'arcade-cabinet');if(img){const pen=img.getContext('2d');pen.imageSmoothingEnabled=false;paintCabinetRows(pen,o.theme,o.dir,0,0);sprites.set(key,img)}}
  const x=Math.round(o.x-SPRITE.x),y=Math.round(o.y-SPRITE.y);
  if(railwayRasterReady(img))c.drawImage(img,x,y);else paintCabinetRows(c,o.theme,o.dir,x,y);
 
+ if(o.visualTheme){const a=(o.dir|0)*Math.PI/4,co=Math.cos(a),si=Math.sin(a);if(co>.5){const point=(u,z,color)=>px(c,color,o.x+u*co-9.6*si,o.y+(u*si+9.6*co)*.57-z);for(let z=44;z<=48;z++)for(let u=-10;u<=10;u++)point(u,z,o.visualTheme==='planes'?'#243b50':'#45382e');const label=o.visualTheme==='planes'?'SKY':'DRGN';for(let j=0;j<5;j++)for(let i=0;i<label.length;i++){const glyph=font[label[i]];for(let k=0;k<3;k++)if(glyph[j][Math.round(k*(glyph[j].length-1)/2)]==='1')point(i*4+k-(label.length*4-2)/2,48-j,o.visualTheme==='planes'?'#cbe7e4':'#f6d18d');}}}
  // Warm, slow-moving cabinet indicators are attached at their projected
  // control deck, not floating particles. The ambient room remains static.
  const a=(o.dir|0)*Math.PI/4,co=Math.cos(a),si=Math.sin(a);
@@ -371,6 +375,7 @@ export function drawArcadeFurniture(c,o,leaderboardRows,time=0,skeeState=null){
  }
 }
 export function drawArcadeCabinetMarquee(c,cabinet){
+ cabinet=skyCabinetAppearance(cabinet);
  // Proximity name is centered on the actual cabinet, independent of facing or approach.
  const bottom=cabinet.y>250,compact=bottom||cabinet.id==='prize-claw'||cabinet.kind==='pinball'||cabinet.kind==='skee-ball',title=cabinet.title.toUpperCase(),half=Math.ceil(((compact?chalkWidth(title):textWidth(title))+6)/2);
  const x=Math.round(cabinet.x);
@@ -438,7 +443,8 @@ export function drawArcadeHearth(c,time=0,{lit=true,travel=false}={}){
 }
 const attractRasters=new Map(),ATTRACT_STRIP_W=40,ATTRACT_STRIP_H=48,ATTRACT_STRIP_X=20,ATTRACT_STRIP_Y=46;
 function buildAttractStrip(o){
- const first=arcadeAttractProjected(o,arcadeAttractFrame(o.id,0));if(!first.length)return null;
+ const demo=o.visualTheme==='planes'?'sky-squadron-planes':o.id;
+ const first=arcadeAttractProjected(o,arcadeAttractFrame(demo,0));if(!first.length)return null;
  const img=newCanvas(ATTRACT_STRIP_W*16,ATTRACT_STRIP_H,'arcade-attract-strip');if(!img)return null;
  const pen=img.getContext('2d'),data=pen.createImageData(img.width,img.height);
  // One compact backing surface per cabinet orientation, one pixel upload.
@@ -450,16 +456,17 @@ function buildAttractStrip(o){
   const i=(y*img.width+x)*4,hex=parseInt(p.col.slice(1),16);
   data.data[i]=hex>>16;data.data[i+1]=(hex>>8)&255;data.data[i+2]=hex&255;data.data[i+3]=255;
  };
- for(let t=0;t<16;t++)for(const p of t?arcadeAttractProjected(o,arcadeAttractFrame(o.id,t)):first)write(p,t);
+ for(let t=0;t<16;t++)for(const p of t?arcadeAttractProjected(o,arcadeAttractFrame(demo,t)):first)write(p,t);
  pen.putImageData(data,0,0);return img;
 }
 export function drawArcadeAttract(c,o,time=0){
+ o=skyCabinetAppearance(o); const demo=o.visualTheme==='planes'?'sky-squadron-planes':o.id;
  if(o.kind!=='cabinet'&&o.kind!=='cocktail')return;
- const tick=((Math.floor(time*7)+(hash(o.x,o.y)%16))%16+16)%16,key=o.id+':'+(o.dir||0);
+ const tick=((Math.floor(time*7)+(hash(o.x,o.y)%16))%16+16)%16,key=demo+':'+(o.dir||0);
  let img=attractRasters.get(key);
  if(!railwayRasterReady(img)){
   img=buildAttractStrip(o);
-  if(!img){for(const p of arcadeAttractProjected(o,arcadeAttractFrame(o.id,tick)))px(c,p.col,o.x+p.x,o.y+p.y);return;}
+  if(!img){for(const p of arcadeAttractProjected(o,arcadeAttractFrame(demo,tick)))px(c,p.col,o.x+p.x,o.y+p.y);return;}
   if(attractRasters.size>=48)attractRasters.delete(attractRasters.keys().next().value);
   attractRasters.set(key,img);
  }

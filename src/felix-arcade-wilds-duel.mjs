@@ -35,7 +35,7 @@ function nextActorState(model,actor,inputs){
  return {...actor,state_name:s,frame_index:index>=state.frames.length?0:index};
 }
 const ARMS=DUEL_MOVES;
-export const WILDS_DUEL_ATTACKS=Object.freeze([{id:'light',pad:2,key:'KeyZ',label:'X LP',name:'Light punch'},{id:'medium',pad:3,key:'KeyX',label:'Y MP',name:'Medium punch'},{id:'heavy',pad:5,key:'KeyC',label:'RB HP',name:'Heavy punch'},{id:'lightKick',pad:0,key:'KeyJ',label:'A LK',name:'Light kick'},{id:'mediumKick',pad:1,key:'KeyK',label:'B MK',name:'Medium kick'},{id:'heavyKick',pad:7,key:'KeyL',label:'RT HK',name:'Heavy kick'},{id:'special',pad:4,key:'KeyV',label:'LB SP',name:'Special move'}].map(Object.freeze));
+export const WILDS_DUEL_ATTACKS=Object.freeze([{id:'light',pad:2,key:'KeyZ',label:'X LP',name:'Light punch'},{id:'medium',pad:3,key:'KeyX',label:'Y MP',name:'Medium punch'},{id:'heavy',pad:5,key:'KeyC',label:'RB HP',name:'Heavy punch'},{id:'lightKick',pad:0,key:'KeyJ',label:'A LK',name:'Light kick'},{id:'mediumKick',pad:6,key:'KeyK',label:'LT MK',name:'Medium kick'},{id:'heavyKick',pad:7,key:'KeyL',label:'RT HK',name:'Heavy kick'},{id:'special',pad:4,key:'KeyV',label:'LB SP',name:'Special move'}].map(Object.freeze));
 const LEVELS=['HOLLOW ARCHIVE','IRONWOOD COURTYARD','MOONLIT RUINS'];
 const input=v=>({x:clamp(Number(v?.x)||0,-1,1),y:clamp(Number(v?.y)||0,-1,1),a:!!(v?.action||v?.fire),b:!!v?.secondary,attack:WILDS_DUEL_ATTACKS.some(a=>a.id===v?.attack)?v.attack:null});
 function rect(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(round(x),round(y),Math.max(1,round(w)),Math.max(1,round(h)))}

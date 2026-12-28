@@ -1,3 +1,4 @@
+import {skyCabinetAppearance} from './felix-arcade-sky-theme.mjs';
 import {LOBBY_FLOOR} from './lobby-geometry.mjs';
 import {hearthIntrusion} from './floo-footprint.mjs';
 
@@ -112,7 +113,7 @@ export function nearestArcadeCabinet(p,{range=32}={}){
   const f=arcadeCabinetForward(c),dot=(p.x-c.x)*f.x+(p.y-c.y)*f.y;
   if(d<bestDistance&&dot>=12){best=c;bestDistance=d;}
  }
- return best;
+ return skyCabinetAppearance(best);
 }
 
 export const FELIX_ARCADE_GHOST_MAZE=FELIX_ARCADE_FURNITURE.find(o=>o.id==='ghost-maze');
