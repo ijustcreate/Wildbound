@@ -30,9 +30,9 @@ function axis(value,half,lo,hi,first,last,padding){
 export function drivingCameraTarget(g,players,target,w,h,{bounds,minZoom=.25}={}){
  if(!players?.length||!target?.zoom||!Number.isFinite(w+h)||w<=0||h<=0||g.openingBoard||g.liveEditView?.expand||g.trainTest?.wildLandsOverview)return null;
  let count=0,zoomStrength=0,leadX=0,leadY=0;
- // Short fore-look: 0.55 seconds of travel, not a remote view. Limit the
- // extension to 20% of each viewport axis (use portrait's vertical space).
- // Never widen a group view that is below our modest road zoom floor.
+ const vehicles=[];
+ // First choose the final zoom, so the look-ahead is a fraction of the
+ // visible frame rather than a fixed world-distance lost when zooming out.
  for(const p of players){
   const v=roadVehicle(g,p);
   if(!v)continue;
@@ -40,14 +40,20 @@ export function drivingCameraTarget(g,players,target,w,h,{bounds,minZoom=.25}={}
   const speed=Math.abs(v.speed),fade=smooth((speed-5)/20);
   const strength=smooth((speed-12)/208);
   zoomStrength=Math.max(zoomStrength,strength);
-  const dx=Math.sin(v.heading),dy=-Math.cos(v.heading);
-  const cap=Math.min(120,w*.20/(target.zoom*Math.max(.001,Math.abs(dx))),h*.20/(target.zoom*Math.max(.001,Math.abs(dy))));
-  const lead=Math.min(cap,speed*.55)*fade*Math.sign(v.speed);
-  leadX+=dx*lead;leadY+=dy*lead;
+  vehicles.push({v,speed,fade,strength});
  }
  if(!count)return null;
  const floor=Math.min(target.zoom,Math.max(.74,minZoom));
  const zoom=target.zoom-(target.zoom-floor)*zoomStrength;
+ // Ease toward the rear 16–20% of the view at driving speed. Short turns
+ // and slow parking retain a gentle world-space lead. Use signed velocity
+ // and each individual pane's aspect ratio, not sprite facing or screen size.
+ for(const {v,speed,fade,strength} of vehicles){
+  const dx=Math.sin(v.heading),dy=-Math.cos(v.heading);
+  const cap=Math.min(w*.199/(zoom*Math.max(.001,Math.abs(dx))),h*.199/(zoom*Math.max(.001,Math.abs(dy))));
+  const lead=Math.min(cap,Math.max(speed*.65,cap*.86*strength))*fade*Math.sign(v.speed);
+  leadX+=dx*lead;leadY+=dy*lead;
+ }
  // Keep walkers/passengers in a shared view, and opposing drivers cancel
  // rather than drag one another around. Bias is local to this camera group.
  let x=target.x+leadX/players.length,y=target.y+leadY/players.length;

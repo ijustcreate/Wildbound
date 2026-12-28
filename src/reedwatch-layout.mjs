@@ -74,7 +74,12 @@ export const REEDWATCH_CAST=Object.freeze([
 
 export const inReedwatch=(x,y,pad=0)=>contains(REEDWATCH_BOUNDS,x,y,pad);
 export const inReedwatchBasin=(x,y,pad=0)=>contains(REEDWATCH_BASIN,x,y,pad);
-export const reedwatchActive=t=>Boolean(t?.design.wildLands&&!t.design.activeRoom&&!t.activeTwilightReality);
+// The settlement has a counterpart in both realities. Only the ordinary
+// quest state, duel and temple progression use reedwatchActive.
+export const reedwatchSceneActive=t=>Boolean(t?.design?.wildLands&&!t.design.activeRoom);
+export const reedwatchActive=t=>reedwatchSceneActive(t)&&!t.activeTwilightReality;
+const twilightCampState=Object.freeze({wards:0,parting:0,complete:false});
+export const reedwatchSceneQuest=t=>t?.activeTwilightReality?twilightCampState:t?.reedwatch;
 export const reedwatchArenaAt=(x,y,pad=0)=>contains(REEDWATCH_LANDING,x,y,pad);
 export const reedwatchSafePoint=(x,y)=>inReedwatch(x,y,14)&&
  (REEDWATCH_BANKS.some(r=>contains(r,x,y,12))||REEDWATCH_PLANKS.some(r=>contains(r,x,y,8))||contains(REEDWATCH_RETURN,x,y,8));
@@ -166,9 +171,10 @@ export function reedwatchClearsScenery(prop){
 }
 
 export function reedwatchBlocked(t,x,y,radius,height=0){
- if(!reedwatchActive(t)||!inReedwatchBasin(x,y,35))return false;
- if(height<30&&!t.reedwatch?.complete&&contains(REEDWATCH_GATE,x,y,radius))return true;
- const offset=(t.reedwatch?.parting||0)*36;
+ if(!reedwatchSceneActive(t)||!inReedwatchBasin(x,y,35))return false;
+ const q=reedwatchSceneQuest(t);
+ if(height<30&&!q?.complete&&contains(REEDWATCH_GATE,x,y,radius))return true;
+ const offset=(q?.parting||0)*36;
  return height<65&&(contains(REEDWATCH_ALTAR,x+offset,y,radius)||footprints.some(r=>contains(r,x,y,radius)));
 
 }

@@ -1,3 +1,4 @@
+import {maxRenderedLightRadius} from './lantern-growth.mjs';
 import {paintForestNightShade} from './night-forest-atmosphere.mjs';
 import {nearbyScenery} from './performance.mjs';
 import {BOARD_TABLE,boardLightVolumes} from './board-table-geometry.mjs';
@@ -153,7 +154,7 @@ export class WorldLightRenderer{
   if(!frame?.sources.length)return;
   ctx.save();ctx.globalCompositeOperation='screen';
   for(const source of frame.sources){
-   const radius=Math.min(500,source.radius||1);if(!visible(source,radius))continue;
+   const radius=maxRenderedLightRadius(source);if(!visible(source,radius))continue;
    // Bounded low-resolution light buffer, composited below scenery. Soft source
    // sampling yields a narrow penumbra, not a second dark shadow overlay.
    const cells=Math.ceil(radius/4),width=cells*2,step=radius/cells;
@@ -214,7 +215,7 @@ export class WorldLightRenderer{
   }
   for(const source of frame?.sources||[]){
    const glow=this.groundSlots?.get(groundLightSlot(source));
-   if(glow)paintGroundLight(pen,source,glow.canvas,Math.min(500,source.radius||1),1);
+   if(glow)paintGroundLight(pen,source,glow.canvas,maxRenderedLightRadius(source),1);
   }
   ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(mask,left,top,spanX,spanY);ctx.restore();
  }

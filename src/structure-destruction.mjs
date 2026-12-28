@@ -130,6 +130,16 @@ function damageCell(g,b,n,damage,dx=0,dy=0){
   }
   burst(g,impact||at(b,n),b,dx,dy,broken);return true;
 }
+// Only real windows of the active physical homestead can be breached by
+// a giant tendril. The ordinary section damage system owns collision/debris.
+export function breakPlantEventWindow(g,b){
+ const home=wildHomestead(g.trainTest?.design);
+ if(!home||g.trainTest.design.activeRoom||!g.house||!home.walls.includes(b)||b.kind!=='window'||b.destroyed||b.destructible===false||b.locked||b.lock||b.lockedBy||b.questId||b.progressionLocked||b.portal||b.portalId||b.floo||b.requiredItem||b.requiredKey||b.keyId||b.transition)return false;
+ b.destructionGroup='walls';
+ for(let n=0;n<cols(b)*rows(b);n++)damageCell(g,b,n,toughness(g,b));
+ if(b.destroyed){if(g.house!==home)home.destructionRevision=(home.destructionRevision||0)+1;g.persist?.();return true;}
+ return false;
+}
 // Authored home invasion can burst only an eligible real, active furnishing.
 export function breakPlantEventFurniture(g,b){
  const home=wildHomestead(g.trainTest?.design);

@@ -1,3 +1,4 @@
+import {sustainedFlight,hostileArrowCanHitFlight} from './enemy-flight-combat.mjs';
 import {tickRoomLootScavengers} from './room-loot-scavengers.mjs';
 import {tickLootScavengers,lootScavengerCarried,lootScavengerPickupPoint} from './loot-scavengers.mjs';
 import {rollEnemyGold,validGoldQty,creditGroundGold} from './ground-gold.mjs';
@@ -1798,12 +1799,12 @@ export const adventureMethods = {
         recordArrowTrail(a,this.time-dt+(n+1)*s);
         if(a.z<38&&damageDebug[a.hostile?'enemy':'player'])traceCircle(this,a.hostile?'enemy':'player',a.x,a.y,a.hostile?16:19,'Arrow • standard center probe, z < 38',a,'sample');
         const target = a.hostile
-          ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].find((p) => !p.room && p.hp > 0 && !isCharmed(p) && samePirateCombatFloor(a,p) && hogwartsDuelTargetRule(this,a,p)!==false && dist(p, a) < 16 && clearShot(this,a,p))
+          ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].find((p) => !p.room && p.hp > 0 && !isCharmed(p) && samePirateCombatFloor(a,p) && hogwartsDuelTargetRule(this,a,p)!==false && dist(p, a) < 16 && (sustainedFlight(p)?hostileArrowCanHitFlight(a,p):a.z<38) && clearShot(this,a,p))
           : playerCombatTargets(this,a,nearShot(a,19)).find((e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,a,1,a.z):e.hp > 0 &&
             (e.kind==='bee_hive'&&e.lavenderHiveKey ? lavenderHiveArrowHit(e,a) : e.smokeMonsterRole ? a.z>0&&smokeMonsterProjectileHit(e,a,a.z,1) : e.practiceTarget
               ? a.z>0 && Math.hypot(a.x-e.x,(a.y-a.z)-(e.y-(e.practiceHitHeight??18)))<(e.practiceHitHeight===undefined?23:e.hitRadius)
               : dist(e,a)<(e.tickTockCrocodile?57:e.wildSlimeRole==='boss'?e.hitRadius:19) && a.z<38) && clearShot(this,a,e));
-        if (target && (target.practiceTarget || target.smokeMonsterRole || target.kind==='bee_hive'&&target.lavenderHiveKey || a.z < 38)) {
+        if (target && (target.practiceTarget || target.smokeMonsterRole || target.kind==='bee_hive'&&target.lavenderHiveKey || a.z < 38 || a.hostile&&sustainedFlight(target)&&hostileArrowCanHitFlight(a,target))) {
           if(damageDebug[a.hostile?'enemy':'player']&&!target.smokeMonsterRole&&target.kind!=='anaconda'){
             if(!a.hostile&&target.practiceTarget)traceCircle(this,'player',a.x,a.y-a.z+(target.practiceHitHeight??18),target.practiceHitHeight===undefined?23:target.hitRadius,'Arrow • projected practice probe',a,'sample');
             else traceCircle(this,a.hostile?'enemy':'player',a.x,a.y,a.hostile?16:target.tickTockCrocodile?57:target.wildSlimeRole==='boss'?target.hitRadius:19,'Arrow • resolved target radius',a,'area');

@@ -16,7 +16,7 @@ import {loadHumanoidArt} from './humanoid-hd.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {REEDWATCH_COSTUMES} from './reedwatch-gear.mjs';
 import {REEDWATCH_BASIN,REEDWATCH_CAMP,REEDWATCH_CAMP_SHELTER,REEDWATCH_BLIND,REEDWATCH_MILL,
- REEDWATCH_SHRINE,REEDWATCH_ALTAR,REEDWATCH_GATE,REEDWATCH_WARDS,REEDWATCH_TREES,REEDWATCH_STONES,reedwatchActive} from './reedwatch-layout.mjs';
+ REEDWATCH_SHRINE,REEDWATCH_ALTAR,REEDWATCH_GATE,REEDWATCH_WARDS,REEDWATCH_TREES,REEDWATCH_STONES,reedwatchSceneActive,reedwatchSceneQuest} from './reedwatch-layout.mjs';
 
 const castLooks={
  talia:{hair:'topknot',hairColor:'#e5d0ba'},
@@ -39,12 +39,12 @@ const lamps=[campLamp,...REEDWATCH_WARDS];
 const illuminated=(q,i)=>i===0||i<=(q?.wards||0);
 
 export function drawReedwatchGround(c,g,bounds){
- if(!reedwatchActive(g.trainTest)||!intersects(bounds,REEDWATCH_BASIN,1900))return;
+ if(!reedwatchSceneActive(g.trainTest)||!intersects(bounds,REEDWATCH_BASIN,1900))return;
  if(!intersects(bounds,REEDWATCH_BASIN,30)){
   prepareMarshFloor(g.trainTest.design);
   return;
  }
- const q=g.trainTest.reedwatch;
+ const q=reedwatchSceneQuest(g.trainTest);
  if(q?.parting)prepareTrialTiles();
  marshFloor(c,g.trainTest.design);
  drawMarshWater(c,g.time,bounds,q?.wards);
@@ -58,8 +58,8 @@ export function drawReedwatchGround(c,g,bounds){
 const lights=[[13168,2374,52],[13414,2350,34],[13470,2491,37],[13501,2491,35],
  [13584,2338,42],[13708,2338,42],[13646,2268,60,true]];
 export function drawReedwatchLights(c,g,bounds,dark){
- if(!reedwatchActive(g.trainTest)||!intersects(bounds,REEDWATCH_BASIN,140))return;
- const q=g.trainTest.reedwatch;
+ if(!reedwatchSceneActive(g.trainTest)||!intersects(bounds,REEDWATCH_BASIN,140))return;
+ const q=reedwatchSceneQuest(g.trainTest);
  drawMarshLights(c,g.time,bounds,dark);
  c.save();
  if(dark>.03){
@@ -129,8 +129,8 @@ function occluder(g,x,y,rx,height,paint){
  };
 }
 export function reedwatchSubjects(g,bounds,animator){
- if(!reedwatchActive(g.trainTest)||!intersects(bounds,REEDWATCH_BASIN,160))return [];
- const out=[],t=g.trainTest,q=t.reedwatch;
+ if(!reedwatchSceneActive(g.trainTest)||!intersects(bounds,REEDWATCH_BASIN,160))return [];
+ const out=[],t=g.trainTest,q=reedwatchSceneQuest(t);
  const add=(p,depth,draw,pad=160)=>{if(seen(bounds,p,pad))out.push({depth,reedwatchPaint:draw});};
  for(const [r,paint,height] of [[REEDWATCH_CAMP_SHELTER,camp,98],[REEDWATCH_BLIND,lookout,80],[REEDWATCH_MILL,mill,125]]){
   const x=Math.round(r.x+r.w/2),y=r.y+r.h;
@@ -163,7 +163,7 @@ export function reedwatchSubjects(g,bounds,animator){
  for(const a of reedwatchResidents(t)){
   if(a.id==='ventress'&&q?.sparring)continue;
   add(a,a.y,c=>{
-   const speaker=g.players.find(p=>p.ui?.reedwatch===a.id);
+   const speaker=g.players.find(p=>p.ui?.reedwatch===a.id||p.ui?.twilightMumble?.name===a.name);
    // These are stationary residents, not fighters. Stagger their cached idle
    // portraits under pressure so all nine rigs do not rebuild on one frame.
    const nearby=g.players.some(p=>p.hp>0&&Math.hypot(p.x-a.x,p.y-a.y)<56);

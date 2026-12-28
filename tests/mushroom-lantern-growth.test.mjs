@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game} from '../src/core.mjs';
+import {carriedLight,lightSources,sightRadius} from '../src/night-cycle.mjs';
+import {dreamRealmSources,dreamemberLanternSource,dreamClearAt} from '../src/iri-dream.mjs';
+import {lanternGrowthScale,maxRenderedLightRadius} from '../src/lantern-growth.mjs';
+import {desktopLanternEffect} from '../src/wildbound-desktop-held-light.mjs';
+import {scavengerRatVisible,lootScavengerPickupPoint} from '../src/loot-scavengers.mjs';
+import {eatStrangeMushroom,tickGrowth} from '../src/strange-mushroom.mjs';
+import {enterWildLands} from '../src/wild-lands.mjs';
+import {enableExpeditionLayers,focusExpeditionLayer} from '../src/expedition-player-layers.mjs';
+
+test('actual lantern sources and sight follow the native growth curve while torch and unrelated lights stay unchanged',()=>{
+ const g=new Game(()=>.4,{deferWorld:true}),p=g.addPlayer('keyboard','Giant'),q=g.addPlayer('gamepad0','Friend');
+ p.equipment.hand1='lantern';p.inventory=[{type:'unknown_mushroom',qty:1}];g.persist=()=>{};
+ const light=()=>lightSources(g).find(s=>s.owner==='actor:'+p.id);
+ assert.equal(carriedLight(p).radius,280);assert.equal(light().radius,280);assert.equal(light().height,30);
+ assert.equal(eatStrangeMushroom(g,p,0),true);assert.equal(light().radius,280);
+ tickGrowth(p,.5);assert.equal(lanternGrowthScale(p),1.5);assert.equal(light().radius,420);
+ tickGrowth(p,.5);assert.equal(light().radius,560);assert.equal(maxRenderedLightRadius(light()),560);assert.equal(light().height,60);
+ assert.equal(sightRadius(g,p),560);
+ p.equipment.hand1='torch';assert.equal(carriedLight(p).radius,280);
+ p.equipment.hand1='lantern';q.equipment.hand1='dreamember_lantern';assert.equal(carriedLight(q).radius,280);
+ tickGrowth(p,13.5);assert.equal(light().radius,420);tickGrowth(p,.5);assert.equal(light().radius,280);assert.equal(light().height,30);
+ assert.equal(maxRenderedLightRadius({radius:600}),500,'unrelated world light budget retained');
+});
+test('Dreamember-only boundary, maze/wheat/tree consumers and ordinary rat reveal inherit radius and return to normal',()=>{
+ const g=new Game(()=>.37,{deferWorld:true}),p=g.addPlayer('keyboard','Giant');assert.ok(enterWildLands(g,{persistent:true}).ok);
+ p.equipment.hand1='dreamember_lantern';p.x=8000;p.y=5100;p.twilightReality=true;enableExpeditionLayers(g);focusExpeditionLayer(g);
+ const source=()=>dreamRealmSources(g,[p]).find(s=>s.kind==='lantern');
+ const base=source();assert.equal(base.radius,150);assert.equal(base.y,p.y-15);
+ const remote={x:p.x+215,y:p.y-20};assert.equal(dreamClearAt([base],remote.x,remote.y),false);
+ p.field.mushroomRemaining=8;const grown=source();assert.equal(grown.radius,300);assert.equal(grown.y,p.y-30);
+ assert.equal(grown.groundX,p.x);assert.equal(grown.groundY,p.y);
+ assert.equal(dreamClearAt([grown],remote.x,remote.y),true);
+ assert.equal(dreamClearAt([grown],p.x+310,p.y),false);
+ const d=desktopLanternEffect(p,48);assert.equal(d.scale,2);assert.equal(d.y,-48*.38*2);
+ p.twilightReality=false;focusExpeditionLayer(g);
+ assert.equal(dreamRealmSources(g,[p]).length,0);assert.equal(dreamemberLanternSource(p).radius,300);
+ assert.equal(scavengerRatVisible(g,{x:p.x+215,y:p.y}),true);
+ const item={x:p.x+215,y:p.y,scavenger:{phase:'carry',realm:'ordinary',origin:{x:p.x+240,y:p.y}}};assert.equal(lootScavengerPickupPoint(item,p),item);
+ p.equipment.hand1='lantern';assert.equal(scavengerRatVisible(g,{x:p.x+215,y:p.y}),false);assert.equal(dreamRealmSources(g,[p]).length,0);
+ p.equipment.hand1='dreamember_lantern';p.field.mushroomRemaining=.5;assert.equal(dreamemberLanternSource(p).radius,225);
+ tickGrowth(p,.5);assert.equal(desktopLanternEffect(p,48).scale,1);assert.equal(dreamemberLanternSource(p).radius,150);
+ assert.equal(scavengerRatVisible(g,{x:p.x+215,y:p.y}),false);
+ assert.equal(lootScavengerPickupPoint(item,p),item.scavenger.origin);
+});

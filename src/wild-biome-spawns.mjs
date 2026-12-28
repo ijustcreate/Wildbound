@@ -1,5 +1,6 @@
 import {WILD_PLANT_ROLES, WILD_PLANT_LAYOUT, isWildPlant, initializeWildPlant, woodlandPlantPack, woodlandPlantEdge, woodlandPlantViewClear, upgradeLegacyWildPlants} from './wild-plant-colonies.mjs';
 import {tickHousePlantTendrils,plantSenseRange} from './house-plant-tendrils.mjs';
+import {mawHomeOccupant} from './maw-openings.mjs';
 import {wildNight,nightWildAggro,nightWildDamage} from './night-wildlife.mjs';
 import {DEN_GATE} from './spider-den.mjs';
 import {WEB_CLEAR_SECONDS} from './spider-web-art.mjs';
@@ -9,6 +10,7 @@ import {wakeReedSharks,reedSharkTargets} from './reed-shark-encounters.mjs';
 import {retireReedSharks} from './reed-shark-data.mjs';
 import {reedShark} from './reed-shark-data.mjs';
 import {creatures} from './definitions.mjs';
+import {sustainedFlight} from './enemy-flight-combat.mjs';
 import {wildPursuitPace} from './wild-pursuit-variation.mjs';
 import {actorRadius,clearShot} from './navigation.mjs';
 import {monsterFaction,rival} from './monster-factions.mjs';
@@ -97,6 +99,8 @@ const surfaceExplorer=p=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.t
 const activeExplorer=p=>surfaceExplorer(p)&&!p.broomMount&&!p.wingHover;
 const onFoot=p=>activeExplorer(p)&&!p.swimming;
 const shoreTarget=p=>activeExplorer(p)&&!p.vehicleId&&!(p.diveDepth>.12);
+// Only combat detection widens; spawn/encounter anchors retain onFoot.
+const combatFlight=p=>surfaceExplorer(p)&&sustainedFlight(p)&&!p.vehicleId&&!p.swimming;
 const collisionNeighbors=[[42,0],[-42,0],[0,42],[0,-42]];
 const runtimes=new WeakMap();
 
@@ -556,7 +560,7 @@ export function tickWildBiomeSpawns(g){
  const groundAnchors=g.players.filter(onFoot);
  // Flight should not erase the Twilight ecosystem. Keep ambient streaming
  // anchored to the explorer's real ground coordinates while airborne, but
- // retain onFoot for combat targeting and authored encounters. Never change
+ // retain onFoot for authored encounters and ordinary population activation. Never change
  // ordinary-world spawn behavior or wake monsters for passengers/spectators.
  const anchors=!d.activeRoom&&t.activeTwilightReality===true?g.players.filter(p=>onFoot(p)||
   surfaceExplorer(p)&&!p.swimming&&(p.broomMount||p.wingHover)):groundAnchors;
@@ -722,7 +726,7 @@ export function wildBiomeTargets(g,enemy,targets){
  if(tier||targets.some(p=>p.redwoodTier>0))targets=targets.filter(p=>(p.redwoodTier||0)===tier);
  if(!enemy.wildSpawnKey&&!enemy.wildMountain)return targets;
  const t=g.trainTest,camp=merlockCampOf(enemy);
- const shore=['shore_goblin','bullywug'].includes(enemy.kind),eligible=shore?shoreTarget:onFoot,mult=nightWildAggro(g,enemy);
+ const shore=['shore_goblin','bullywug'].includes(enemy.kind),eligible=p=>(shore?shoreTarget(p):onFoot(p))||combatFlight(p),mult=nightWildAggro(g,enemy);
  const retaliation=enemy.wildRetaliation;
  if(retaliation){
   const attacker=targets.find(p=>p.id===retaliation.owner&&eligible(p)&&distance(p,enemy)<CHASE_RADIUS*mult);
@@ -818,7 +822,7 @@ export function tickWildBiomeLeash(g,e,dt,targets){
   // Root vibration senses nearby living explorers even behind obstacles; actual
   // vine pathfinding and final contact still enforce solid geometry.
   const held=new Set(e.houseVines?.filter(v=>v.phase==='holding').map(v=>v.targetId));
-  const sensed=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&onFoot(p)&&(p.redwoodTier||0)===(e.redwoodTier||0)&&Math.hypot(p.x-e.x,p.y-e.y)<plantSenseRange(e)+(held.has(p.id)&&e.wildPlantRole==='giant'?88:0)&&!wildBiomeSafe(g.trainTest,p.x,p.y,e.wildSpawnKey));
+  const sensed=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&onFoot(p)&&(p.redwoodTier||0)===(e.redwoodTier||0)&&Math.hypot(p.x-e.x,p.y-e.y)<plantSenseRange(e)+(held.has(p.id)&&e.wildPlantRole==='giant'?88:0)&&(!wildBiomeSafe(g.trainTest,p.x,p.y,e.wildSpawnKey)||mawHomeOccupant(g,p)));
   tickHousePlantTendrils(g,e,dt,sensed);return true;
  }
  if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;

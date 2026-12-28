@@ -722,7 +722,7 @@ function drawExplorationSites(c,t,bounds,depthSortedCache=false,g=null){
   }else if(site.kind==='camp'){const cx=site.campX??x,cy=site.campY??y;rect(c,cx-110,cy-85,80,55,'#4d6041');for(let i=0;i<4;i++)rect(c,cx-105+i*18,cy-90-i%2*8,20,12,'#a49970');rect(c,cx+100,cy-15,100,18,'#6f553b');rect(c,cx+112,cy-12,85,3,'#ad8b59');}
   if(site===frozenExplorerCache){if(!depthSortedCache)drawFrozenExplorerCache(c,t);continue;}
   if(site===VEIL_GLAIVE_CHEST){if(!depthSortedCache)drawVeilGlaiveChest(c,t);continue;}
-  if(site.kind==='reedwatch'&&depthSortedCache&&!t.activeTwilightReality)continue;
+  if(site.kind==='reedwatch'&&depthSortedCache)continue;
   if(!drawWildSiteChest(c,t,site))continue;
   if(site.id!=='jade-court'&&(t.viewZoom||1)>.25){c.fillStyle='#ded5b2';c.font='11px system-ui';c.textAlign='center';c.fillText(site.name,x,y-(site.kind==='graves'?142:100));c.textAlign='left';}
  }

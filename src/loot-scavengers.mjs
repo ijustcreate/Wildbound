@@ -1,6 +1,7 @@
 // Twilight scavengers: per-drop, persistable age and a bounded cosmetic swarm.
 // Only ordinary replaceable ground loot is eligible. No inventory/reward or
 // entity spawners are touched, and the loot remains authoritative until removal.
+import {lanternLightRadius} from './lantern-growth.mjs';
 import {ITEMS,itemKind} from './items.mjs';
 import {submergedEquipment} from './swim-equipment.mjs';
 import {nearbyScenery} from './performance.mjs';
@@ -48,7 +49,7 @@ export const lootScavengerCarried=item=>item?.scavenger?.phase==='carry';
 // carried loot follows the leading rat, so use the matching visible position.
 export function lootScavengerPickupPoint(item,p,x=p.x,y=p.y){
  const s=item?.scavenger;if(s?.phase!=='carry'||s.realm!=='ordinary'||!finitePoint(s.origin))return item;
- const radius=ITEMS.dreamember_lantern?.lightSource?.radius||DREAMEMBER_SCAVENGER_RADIUS;
+ const radius=lanternLightRadius(p,ITEMS.dreamember_lantern?.lightSource?.radius||DREAMEMBER_SCAVENGER_RADIUS,'dreamember_lantern');
  const revealed=!submergedEquipment(p)&&[p.equipment?.hand1,p.equipment?.hand2].includes('dreamember_lantern')&&Math.hypot(x-item.x,y-item.y)<=radius;
  return revealed?item:s.origin;
 }
@@ -62,8 +63,8 @@ const players=g=>(g.players||[]).filter(p=>activePlayer(p)&&(!g.trainTest||exped
 export const heldDreamemberForRats=p=>activePlayer(p)&&!submergedEquipment(p)&&[p.equipment?.hand1,p.equipment?.hand2].includes('dreamember_lantern');
 export function scavengerRatVisible(g,point,viewIds){
  if(isVoid(g))return true;
- const radius=ITEMS.dreamember_lantern?.lightSource?.radius||DREAMEMBER_SCAVENGER_RADIUS;
- return players(g).some(p=>(!viewIds?.length&&!viewIds?.size||viewIds.includes?.(p.id)||viewIds.has?.(p.id))&&heldDreamemberForRats(p)&&distance(p,point)<=radius);
+ const base=ITEMS.dreamember_lantern?.lightSource?.radius||DREAMEMBER_SCAVENGER_RADIUS;
+ return players(g).some(p=>(!viewIds?.length&&!viewIds?.size||viewIds.includes?.(p.id)||viewIds.has?.(p.id))&&heldDreamemberForRats(p)&&distance(p,point)<=lanternLightRadius(p,base,'dreamember_lantern'));
 }
 const coverKind=p=>p&&!p.fallen&&!p.falling&&!p.depleted&&!p.destroyed&&!p.burning&&!p.chipped&&finitePoint(p)&&/(tree|palm|boulder|rock|cypress|mangrove|ruin|bush|shrub|stump)/i.test(p.kind||'')&&Number(p.size||p.width||0)>=24;
 function coverBase(p){return /tree|palm|cypress|mangrove/i.test(p.kind)?treeBase(p):xy(p.x,Number.isFinite(p.rootY)?p.rootY:p.y+Number(p.size||0)*.19);}

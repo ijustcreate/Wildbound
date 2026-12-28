@@ -63,7 +63,7 @@ export function drawHousePlantTendrils(c,g,visible){
  for(const e of g.enemies||[]){
   if(!isHouseTendrilPlant(e)||e.hp<=0||e.room||!e.houseVines)continue;
   for(const v of e.houseVines){
-   if(v.path?.length>1)drawPath(c,e,v.path,g.time||0,e.id+v.id*2,1,false,visible);
+   if(v.path?.length>1)drawPath(c,e,v.path,g.time||0,e.id+v.id*2,v.phase==='pressure'?1+Math.min(.45,(v.pressure||0)*.24):1,false,visible);
    if(v.fragment?.path?.length>1){const age=v.fragment.age;drawPath(c,e,v.fragment.path,age,v.fragment.seed,Math.max(.18,1-age*.68),true,visible);}
   }
  }

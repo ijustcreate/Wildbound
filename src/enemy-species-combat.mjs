@@ -3,7 +3,8 @@ import {hornedPriestCanHeal,hornedPriestHealAmount} from './horned-king-phase.mj
 import {boardTableSupport} from './board-table.mjs';
 import {rangedFootwork} from './ranged-footwork.mjs';
 import {requestEnemyGroupTurn,enemyGroupBusy,enemyGroupPosition} from './enemy-group-combat.mjs';
-import {creatures} from './definitions.mjs';
+import {creatures,rules} from './definitions.mjs';
+import {enemyArrowFlightVz} from './enemy-flight-combat.mjs';
 import {chooseEnemyTarget,allyInAttackLane} from './enemy-systems.mjs';
 import {navigateEnemy,clearShot,collisionOffset} from './navigation.mjs';
 import {tickJump,startJump} from './jumping.mjs';
@@ -193,7 +194,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
      }
     }else if(s.support==='summon'){g.summonNecromancerMinions?.(e);e.summonCooldown=Math.max(e.summonCooldown||0,4);}
     else if(s.support==='bolt'&&clearShot(g,e,{x:e.x+s.dx*d,y:e.y+s.dy*d})){
-     g.arrows.push({id:g.nextId++,x:e.x,y:e.y,z:20,vx:s.dx*210,vy:s.dy*210,vz:0,damage:Math.max(1,e.damage-4),hostile:true,ice:true,...(e.duellingClubMatch&&{owner:e.id})});e.cooldown=2.8;
+     g.arrows.push({id:g.nextId++,x:e.x,y:e.y,z:20,vx:s.dx*210,vy:s.dy*210,vz:enemyArrowFlightVz(p,d,210,0,rules.arrowGravity),damage:Math.max(1,e.damage-4),hostile:true,ice:true,...(e.duellingClubMatch&&{owner:e.id})});e.cooldown=2.8;
     }
     speciesPhase(e,'recover',base.recover);
    }else if(base.style==='spell'&&isWaterChannel(e)){
@@ -209,7 +210,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
    }else if(base.style==='ranged'){
     const lane={x:e.x+s.dx*d,y:e.y+s.dy*d};
     if(enemyQuiver(e)>0&&d<attack.range&&clearShot(g,e,p)&&clearShot(g,e,lane)&&!allyInAttackLane(g,e,s.dx,s.dy,d,16)){
-     g.arrows.push({id:g.nextId++,ammoType:'arrow',shaftLength:24,x:e.x,y:e.y,z:20,vx:s.dx*270,vy:s.dy*270,vz:45,damage:e.damage,hostile:true});e.arrowsLeft--;e.attack=.3;
+     g.arrows.push({id:g.nextId++,ammoType:'arrow',shaftLength:24,x:e.x,y:e.y,z:20,vx:s.dx*270,vy:s.dy*270,vz:enemyArrowFlightVz(p,d,270,45,rules.arrowGravity),damage:e.damage,hostile:true});e.arrowsLeft--;e.attack=.3;
     }
     speciesPhase(e,'recover',base.recover);
    }else{const active=speciesPhase(e,'active',base.active);active.rushContact=false;if(e.kind==='boar')g.onSound?.('boarCharge',e);if(beh.jump&&base.style==='rush'&&!e.tickTockCrocodile)startJump(e);}

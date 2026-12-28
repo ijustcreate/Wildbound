@@ -1,0 +1,7 @@
+# Strange Mushroom scales carried lanterns
+
+Use the same continuous Strange Mushroom growth curve that the actor renderer uses for its held item and body. Ordinary trail/Dreamember general light retains its normal 280 world-unit radius and doubles to 560; Dreamember's spatial reality reveal retains normal 150 and doubles to 300. Source height follows the changing hand/body scale, and the realm restoration, prism, maze, and wheat receive the same radius through native Dreamember sources. Ordinary rat pickup/reveal uses that radius too. Torch and unrelated lights retain their original reach.
+
+The ground-light renderer previously capped every envelope at 500; keep the existing ceiling except for grown lanterns (560 maximum). The Dreamember rim expands with the spatial boundary; ordinary lanterns do not acquire the rainbow. The light source cache includes growth and packed-lantern eligibility so changes at the same simulation time invalidate correctly. The Nothing desktop carried lantern halo and body stamp follow the grown explorer size without clipping on the old small stamp.
+
+Nineteen existing and two new focused tests passed: smooth start/full/expiry, held and packed radius/height, other player/torch unchanged, Dreamember-only reveal, real rat visibility/pickup, desktop light-size helper, Iri, maze and native canvas regressions. Native renderer checks separately compare default, grown and expired play scenes and the expanded Dreamember rim. This worktree is source-only; no package, save, or other checkout changed.

@@ -1,12 +1,13 @@
 import {rejectGiantEntry} from './strange-mushroom.mjs';
 import {give,ITEMS} from './items.mjs';
 export {tickVentress} from './sister-combat.mjs';
-import {REEDWATCH_CAST,REEDWATCH_CAMP,REEDWATCH_TROOPER,REEDWATCH_WARDS,inReedwatch,reedwatchActive,reedwatchArenaAt} from './reedwatch-layout.mjs';
+import {REEDWATCH_CAST,REEDWATCH_CAMP,REEDWATCH_TROOPER,REEDWATCH_WARDS,inReedwatch,reedwatchActive,reedwatchSceneActive,reedwatchArenaAt} from './reedwatch-layout.mjs';
 
 import {dressed,canEnterTemple,altarDoor,progress,nextLesson,lessonStep,stepMessage,performStep,joinReedwatchRun} from './reedwatch-lessons.mjs';
 import {travelTrial,trialDialogue,trialAction,inTrial} from './sister-trial.mjs';
 import {DISENCHANT_GUIDE} from './saber-forge-data.mjs';
 import {moveForgeFocus} from './saber-forge-navigation.mjs';
+import {TWILIGHT_MUMBLE} from './pixel-chat.mjs';
 const quest=g=>g.trainTest.reedwatch??={wards:0};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const availableOnFoot=p=>p.hp>0&&!p.room&&!p.swimming&&!p.underBridge&&!p.trainRide&&!p.vehicleId&&
@@ -30,7 +31,10 @@ const lines={
 };
 
 export function reedwatchResidents(t){
- if(!reedwatchActive(t))return [];
+ if(!reedwatchSceneActive(t))return [];
+ // The alternate selves do not disappear when the ordinary Spirit quest is
+ // unfinished or Ventress is dueling in the other reality.
+ if(t.activeTwilightReality)return REEDWATCH_CAST;
  const q=t.reedwatch;
  const offset=t.reedwatch?.parting||0;
  return REEDWATCH_CAST.filter(a=>a.id==='spirit'?q?.wards>=2&&!q.complete:a.id!=='ventress'||!q?.sparring).map(a=>{
@@ -39,9 +43,15 @@ export function reedwatchResidents(t){
  });
 }
 
-function target(g,p){
- joinReedwatchRun(g,p);
+export function reedwatchResidentAt(g,p){
  const t=g.trainTest;
+ if(!reedwatchSceneActive(t)||!available(p)||!inReedwatch(p.x,p.y,30))return null;
+ return reedwatchResidents(t).reduce((best,a)=>distance(p,a)<(best?distance(p,best):47)?a:best,null);
+}
+function target(g,p){
+ const t=g.trainTest;
+ if(t?.activeTwilightReality)return reedwatchResidentAt(g,p);
+ joinReedwatchRun(g,p);
  if(!reedwatchActive(t)||!available(p)||!inReedwatch(p.x,p.y,30))return null;
  const q=t.reedwatch;
  const step=lessonStep(p);
@@ -51,7 +61,7 @@ function target(g,p){
  if(ward&&distance(p,ward)<30)return {ward:true};
  // Let the native chest interaction win at the counter, within Talia's talk radius.
  if(distance(p,REEDWATCH_CAMP)<20&&!t.wildExploration?.opened.has('broken:'+REEDWATCH_CAMP.id))return null;
- return reedwatchResidents(t).reduce((best,a)=>distance(p,a)<(best?distance(p,best):47)?a:best,null);
+ return reedwatchResidentAt(g,p);
 }
 
 export function reedwatchPrompt(g,p){
@@ -96,6 +106,7 @@ export function reedwatchDialogue(g,p){
  if(inTrial(g,p))return trialDialogue(g,p);
  const npc=ui?.ownerDevice===p.device&&available(p)&&reedwatchResidents(t).find(a=>a.id===ui.reedwatch&&distance(p,a)<58);
  if(!npc)return {text:'The shrine is out of earshot.',choices:[leave]};
+ if(t.activeTwilightReality)return {npc,text:TWILIGHT_MUMBLE,title:'Twilight echo',twilightMumble:true,choices:[leave]};
  let text=lines[npc.id],choice;
  switch(npc.id){
   case 'talia':
@@ -159,6 +170,7 @@ export function reedwatchDialogueAction(g,p,action){
  if(action==='use')action=choices[ui.index]?.action;
  if(action?.startsWith('choice:'))action=choices[Number(action.slice(7))]?.action;
  if(action==='close'||!view.npc){p.ui=null;p.consumeInput=true;return true;}
+ if(g.trainTest.activeTwilightReality)return true;
  if(['next','prev','down','up','left','right'].includes(action)){
   if(view.forge){moveForgeFocus(ui,choices,action);return true;}
   ui.index=(ui.index+(['next','down','right'].includes(action)?1:-1)+choices.length)%choices.length;

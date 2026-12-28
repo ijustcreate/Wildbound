@@ -1,5 +1,6 @@
 import { NOTHING_CUTOUT_WORLD, NOTHING_EMPRESS, NOTHING_EMPRESS_ARRIVAL, NOTHING_HOLE_ISLET_WORLD, NOTHING_HOLE_OUTER_WORLD,
   NOTHING_ISLET_WORLD, NOTHING_OUTER_WORLD, NOTHING_PORTAL, nothingHoleAt } from './wildbound-nothing-layout.mjs';
+import {growthScale} from './strange-mushroom.mjs';
 import {pixelPolygon} from './pixel-shapes.mjs';
 import {drawForestAsset} from './forest-props.mjs';
 import {drawJungleFern} from './fern-art.mjs';
@@ -355,14 +356,13 @@ export function drawBelowNothingPlayers(ctx, game, renderer) {
   for (const player of game.players) {
     const state = player.nothingDesktop;
     if (state?.mode !== 'below') continue;
-    if (!belowSprite) {
-      belowSprite = document.createElement('canvas');
-      belowSprite.width = belowSprite.height = 80;
-    }
+    const spriteSize=Math.ceil(80*growthScale(player)),anchorX=spriteSize/2,anchorY=59*spriteSize/80;
+    if(!belowSprite)belowSprite=document.createElement('canvas');
+    if(belowSprite.width!==spriteSize||belowSprite.height!==spriteSize)belowSprite.width=belowSprite.height=spriteSize;
     const pen = belowSprite.getContext('2d');
-    pen.clearRect(0, 0, 80, 80);
+    pen.clearRect(0, 0, spriteSize, spriteSize);
     const fall = state.fallTime / BELOW_FALL_SECONDS;
-    const pose = { ...player, id: 'below-' + player.id, x: 40, y: 59, faceX: state.faceX, faceY: state.faceY,
+    const pose = { ...player, id: 'below-' + player.id, x: anchorX, y: anchorY, faceX: state.faceX, faceY: state.faceY,
       moving: state.moving, step: state.step, moveSpeed: state.moving ? 84 : 0, movementGait: state.moving ? 'walk' : 'idle',
       animationAction: fall < 1 ? 'jump_fall' : state.moving ? 'walk' : 'idle' };
     const heldLights=[],sizeFactor=desktopExplorerScale(state);
@@ -373,7 +373,7 @@ export function drawBelowNothingPlayers(ctx, game, renderer) {
     const lightLayer=(x,y)=>nothingHoleAt(x,y)?'opening':'below';
     paintDesktopHeldLights(ctx,lightActor,state.x,state.y,'glow',lightLayer);
     paintDesktopHeldLights(ctx,lightActor,state.x,state.y,'behind',lightLayer);
-    const left = Math.round(state.x - 40*sizeFactor), top = Math.round(state.y - 59*sizeFactor),span=Math.round(80*sizeFactor);
+    const left = Math.round(state.x - anchorX*sizeFactor), top = Math.round(state.y - anchorY*sizeFactor),span=Math.round(spriteSize*sizeFactor);
     ctx.save();
     path(ctx, NOTHING_CUTOUT_WORLD);
     ctx.clip('evenodd');
@@ -394,7 +394,7 @@ export function drawBelowNothingPlayers(ctx, game, renderer) {
     pen.save();
     pen.globalCompositeOperation = 'source-in';
     pen.fillStyle = '#acbac9';
-    pen.fillRect(0, 0, 80, 80);
+    pen.fillRect(0, 0, spriteSize, spriteSize);
     pen.restore();
     ctx.save();
     path(ctx, NOTHING_CUTOUT_WORLD);

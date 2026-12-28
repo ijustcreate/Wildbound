@@ -1,12 +1,15 @@
 // Sedge & Salve story shared between expedition realities, but conversations
 // and visual light are scoped to the active player and camera. No general
 // Void NPC, enemy or consumption rule is changed.
+import {lanternGrowthScale,lanternLightRadius} from './lantern-growth.mjs';
 import {brinebellBuildings} from './brinebell-layout.mjs';
 import {BRINEBELL_CAST} from './brinebell-data.mjs';
 import {expeditionReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {submergedEquipment} from './swim-equipment.mjs';
 export const DREAMEMBER_LANTERN='dreamember_lantern';
 export const DREAMEMBER_RADIUS=150;
+export const dreamemberLightRadius=p=>lanternLightRadius(p,DREAMEMBER_RADIUS,'dreamember_lantern');
+export function dreamemberLanternSource(p){return {kind:'lantern',x:p.x,y:p.y-15*lanternGrowthScale(p)-(p.jumpHeight||0)-(p.groundHeight||0),groundX:p.x,groundY:p.y,radius:dreamemberLightRadius(p),owner:p.id};}
 export const IRI_PRIMARY='brinebell_iri';
 export const IRI_DOUBLE='brinebell_iri_dream';
 const ordinarySpec=()=>BRINEBELL_CAST.find(s=>s.id===IRI_PRIMARY);
@@ -136,7 +139,7 @@ export function iriDreamDialogueAction(g,p,action){
 // outside Sedge & Salve, movement change or actor simulation is attached.
 export function dreamRealmSources(g,party=g.players||[]){
  const result=[];for(const p of party)if(p.hp>0&&expeditionReality(g,p)&&heldDreamember(p)&&Number.isFinite(p.x+p.y)){
-  result.push({kind:'lantern',x:p.x,y:p.y-15-(p.jumpHeight||0)-(p.groundHeight||0),radius:DREAMEMBER_RADIUS,groundX:p.x,groundY:p.y,owner:p.id});
+  result.push(dreamemberLanternSource(p));
  }
  const geom=iriDreamGeometry(g);
  if(geom&&g.trainTest.activeTwilightReality){

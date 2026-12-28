@@ -1,3 +1,4 @@
+import {growthScale} from './strange-mushroom.mjs';
 import {desktopExplorerScale,desktopStampVisualY,DESKTOP_ENTRY_FALL_SECONDS} from './wildbound-desktop-platforms.mjs';
 import {desktopLanternEffect} from './wildbound-desktop-held-light.mjs';
 import {PEARL_RECALL_SECONDS,paintPearlRecall} from './nothing-pearl-recall.mjs';
@@ -355,7 +356,7 @@ function actorFrame(player, time, content, views, game, animator) {
   const scale=PLAYER_RENDER_SIZE*(view?.camera.zoom||1)*(view?.sy||2);
   const sizeFactor = desktopExplorerScale(state);
   const falling=state.fallTime<DESKTOP_ENTRY_FALL_SECONDS;
-  const stampSize=Math.max(120,Math.ceil(scale*1.55));
+  const growth=growthScale(player),stampSize=Math.ceil(Math.max(120,Math.ceil(scale*1.55))*growth);
   const anchorX=stampSize/2,anchorY=Math.round(stampSize*2/3);
   const visual = {
     id: 'nothing-' + player.id, x: anchorX, y: desktopStampVisualY(anchorY,dragging?0:state.jumpHeight), sprite: player.sprite || 'player', skin: player.skin,
@@ -368,7 +369,7 @@ function actorFrame(player, time, content, views, game, animator) {
     animationAction:dragging?'idle':falling?'jump_fall':state.attack>0?null:state.jumpHeight>0?'jump':state.moving?'run':'idle',
   };
   const key = [dragging,visual.wingHover,visual.faceX,visual.faceY,Math.floor(visual.step*4),visual.moving,visual.attackClip,
-    Math.floor(visual.attack*28),Math.floor(visual.jumpAge*24),Math.floor(time*12),Math.round(scale),visual.animationAction,visual.equipment?.hand1,visual.equipment?.hand2,visual.field?.shrinkingCandyRemaining>0,state.pearlReturn?Math.floor(state.pearlReturn.age*32):-1].join('/');
+    Math.floor(visual.attack*28),Math.floor(visual.jumpAge*24),Math.floor(time*12),Math.round(scale),visual.animationAction,visual.equipment?.hand1,visual.equipment?.hand2,visual.field?.shrinkingCandyRemaining>0,growth,state.pearlReturn?Math.floor(state.pearlReturn.age*32):-1].join('/');
   let cached = stampCache.get(player);
   if(cached?.key!==key){
     const heldLights=[];

@@ -1,4 +1,4 @@
-import {dreamRealmSources,dreamClearAt,heldDreamember,DREAMEMBER_RADIUS} from './iri-dream.mjs';
+import {dreamRealmSources,dreamClearAt,heldDreamember,dreamemberLanternSource} from './iri-dream.mjs';
 import {visibleDreamLights,restoreDreamScene,drawDreamRefraction} from './dreamember-render.mjs';
 import {inTwilightReality, twilightRealityTransition} from './twilight-reality.mjs';
 import {hasHeldTorch} from './torch-flame.mjs';
@@ -384,7 +384,7 @@ export function drawTwilightWorld(renderer, game, w, h) {
   const party = viewers(game, renderer.cameraOwnerIds);
   const active = party.some(player => inTwilightReality(game, player));
   const transition = activeRipple(game, renderer.cameraOwnerIds);
-  const ordinaryLights=party.filter(p=>!inTwilightReality(game,p)&&p.hp>0&&heldDreamember(p)).map(p=>({kind:'lantern',x:p.x,y:p.y-15-(p.jumpHeight||0)-(p.groundHeight||0),radius:DREAMEMBER_RADIUS}));
+  const ordinaryLights=party.filter(p=>!inTwilightReality(game,p)&&p.hp>0&&heldDreamember(p)).map(dreamemberLanternSource);
   if (!active && !transition) {drawDreamRefraction(renderer.ctx,visibleDreamLights(renderer.camera,w,h,ordinaryLights),game.time||0);return;}
   const c = renderer.ctx;
   const reduced = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

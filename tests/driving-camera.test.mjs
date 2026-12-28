@@ -79,3 +79,10 @@ test('inactive surface vehicle lookup does not switch the current rendered scene
  });
  assert.equal(g.house,house);
 });
+ test('fast driving visibly frames the car behind center on a wide desktop, and reverse mirrors the view',()=>{
+  const w=1440,h=900,fast=view(make(220,Math.PI/2),[driver],{},w,h),reverse=view(make(-220,Math.PI/2),[driver],{},w,h),slow=view(make(25,Math.PI/2),[driver],{},w,h);
+  const offset=(fast.x-driver.x)*fast.zoom;
+  assert.ok(offset>=w*.16&&offset<=w*.20+1,`offset ${offset} is a visible fraction of the frame`);
+  assert.ok(Math.abs((reverse.x-driver.x)*reverse.zoom+offset)<1e-6);
+  assert.ok((slow.x-driver.x)*slow.zoom<w*.04);
+ });

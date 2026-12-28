@@ -1,0 +1,7 @@
+# Airborne explorers and hostile combat
+
+Base: Desktop Alpha 295 source 839cc4069544c53add9d301c9b2f12b149cd5bb1. Wild population combat eligibility incorrectly reused the on-foot explorer filter, so both broom and Succubus wings silently disabled enemy detection. A separate combat-only flight check retains ordinary/Twilight population activation and authored encounter rules, existing proximity/territory, perception, room, transport, and spectator filters.
+
+Murloc/bullywug spear windup follows its original animation and cone, and now reaches ordinary 38/42 hover height, respecting walls, invulnerability and high-flight misses. General hostile actor contact respects actual height difference, body class and flight height, without changing ordinary jump/melee behavior. Existing archer and ice-arrow routes aim a bounded nonhoming up-arc when shooting a sustained flyer; projectile height must overlap airborne target before actual damage, so a low arrow cannot hit a high-flying player. Ground arrow launches retain original physics and damage. No flight-ground movement, spawn activation, weapon stats or authored camp behavior changed.
+
+Verification: real Game combat ticks in Wild Lands, both realms; low broom and wing, ground, high peak flight, blocked strike; actual projectile step and height hit; original Murloc/ground projectile regressions. Native temporary isolated profile, muted.

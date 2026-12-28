@@ -2,6 +2,7 @@ import {clearShot,segmentOpen} from './navigation.mjs';
 import {damageDebug,traceCircle,traceContact} from './damage-range-debug.mjs';
 import {isCharmed} from './succubus-charm.mjs';
 import {spawnParticleEffect} from './particles.mjs';
+import {selectMawOpening,validateMawOpening,breachMawOpening} from './maw-openings.mjs';
 
 const ROOT_RADIUS=9, GRID=16, SAMPLE=3, MAX_SEARCH=420, MAX_POINTS=64;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -14,6 +15,9 @@ const config=e=>role(e)==='giant'?{length:e.wildPlantRole?315:510,reach:16,speed
 export const plantSenseRange=e=>config(e).length+48;
 const blocked=(g,e,x,y)=>g.blocked?.(x,y,ROOT_RADIUS,false,false,false,0,0,false,e)||false;
 const open=(g,e,a,b)=>segmentOpen(a,b,(x,y)=>blocked(g,e,x,y),SAMPLE);
+// Margin absorbs visual sway and substep sampling at a diagonal corner.
+const planBlocked=(g,e,x,y)=>g.blocked?.(x,y,ROOT_RADIUS+2,false,false,false,0,0,false,e)||false;
+const planOpen=(g,e,a,b)=>segmentOpen(a,b,(x,y)=>planBlocked(g,e,x,y),2);
 const routeLength=path=>path.reduce((n,p,i)=>n+(i?dist(path[i-1],p):0),0);
 const targets=(g,e,eligible)=>(g.players||[]).filter(p=>!eligible||eligible.includes(p)).filter(p=>p.hp>0&&sameRoom(e,p)&&!isCharmed(p)&&!p.room).sort((a,b)=>dist(e,a)-dist(e,b));
 const time=g=>Number(g.time)||0;
@@ -38,38 +42,85 @@ function resample(path,step=12){
 export function findHouseTendrilPath(g,e,from,goal,maxLength){
  const gap=dist(from,goal);if(gap<3||maxLength<8)return [point(from)];
  const dest=gap>maxLength?mix(from,goal,maxLength/gap):point(goal);
- if(open(g,e,from,dest))return [point(from),dest];
+ if(planOpen(g,e,from,dest))return [point(from),dest];
  const ax=Math.round(from.x/GRID),ay=Math.round(from.y/GRID),key=(x,y)=>x+','+y,at=(x,y)=>({x:x*GRID,y:y*GRID});
  const frontier=[],nodes=new Map;let best=null,bestDist=dist(from,dest);
- const push=(x,y,cost,parent)=>{const k=key(x,y);if(cost>maxLength||nodes.get(k)?.cost<=cost)return;const p=at(x,y);if(blocked(g,e,p.x,p.y))return;const h=dist(p,dest),node={x,y,p,cost,parent,h};nodes.set(k,node);frontier.push(node);};
- for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const p=at(ax+dx,ay+dy);if(open(g,e,from,p))push(ax+dx,ay+dy,dist(from,p),null);}
+ const push=(x,y,cost,parent)=>{const k=key(x,y);if(cost>maxLength||nodes.get(k)?.cost<=cost)return;const p=at(x,y);if(planBlocked(g,e,p.x,p.y))return;const h=dist(p,dest),node={x,y,p,cost,parent,h};nodes.set(k,node);frontier.push(node);};
+ for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const p=at(ax+dx,ay+dy);if(planOpen(g,e,from,p))push(ax+dx,ay+dy,dist(from,p),null);}
  let complete=false;
  for(let i=0;i<MAX_SEARCH&&frontier.length;i++){
   let k=0;for(let j=1;j<frontier.length;j++)if(frontier[j].cost+frontier[j].h<frontier[k].cost+frontier[k].h)k=j;
   const n=frontier.splice(k,1)[0];if(nodes.get(key(n.x,n.y))!==n)continue;
   const improves=n.h<bestDist;if(improves){best=n;bestDist=n.h;}
-  if((improves||n.h<48)&&n.cost+n.h<=maxLength&&open(g,e,n.p,dest)){best=n;complete=true;break;}
-  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const p=at(n.x+dx,n.y+dy);if(open(g,e,n.p,p))push(n.x+dx,n.y+dy,n.cost+dist(n.p,p),n);}
+  if((improves||n.h<48)&&n.cost+n.h<=maxLength&&planOpen(g,e,n.p,dest)){best=n;complete=true;break;}
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const p=at(n.x+dx,n.y+dy);if(planOpen(g,e,n.p,p))push(n.x+dx,n.y+dy,n.cost+dist(n.p,p),n);}
  }
  if(!best)return [point(from)];
  const raw=[];for(let n=best;n;n=n.parent)raw.unshift(n.p);raw.unshift(point(from));if(complete)raw.push(dest);
  // Shortcut along proved clear segments to smooth grid turns, never cut a wall corner.
- const path=[raw[0]];for(let i=0;i<raw.length-1;){let j=raw.length-1;while(j>i+1&&!open(g,e,raw[i],raw[j]))j--;path.push(raw[j]);i=j;}
+ const path=[raw[0]];for(let i=0;i<raw.length-1;){let j=raw.length-1;while(j>i+1&&!planOpen(g,e,raw[i],raw[j]))j--;path.push(raw[j]);i=j;}
  return truncate(path,maxLength);
 }
 function makeState(e){return Array.from({length:clamp(Math.floor(e.vineTendrilCount||1),1,3)},(_,id)=>({id,phase:'rest',wait:.3+id*.55,path:[point(e)],goal:null,length:0,fragment:null,cycle:0}));}
 function reset(e,v){v.path=[point(e)];v.length=0;v.goal=null;v.phase='rest';v.wait=1.1+v.id*.35;v.targetId=null;v.hold=0;}
-function retract(v){v.phase='retract';v.targetId=null;v.hold=0;v.goal=null;v.biteTime=0;v.biteWait=0;v.grip=null;}
+function retract(v){v.phase='retract';v.targetId=null;v.hold=0;v.goal=null;v.biteTime=0;v.biteWait=0;v.grip=null;v.opening=null;v.pressure=0;v.seekTargetId=null;v.trackedGoal=null;v.investigateGoal=null;}
 function candidate(g,e,v,eligible){
  const players=targets(g,e,eligible);
  const p=players[(v.id+v.cycle)%Math.max(1,players.length)];
  if(p&&dist(e,p)<plantSenseRange(e)){
   // Three giant tips flank rather than stack on exactly one centerline.
-  if(role(e)==='giant'&&v.id){const d=dist(e,p)||1,side=v.id===1?1:-1;return {x:p.x-side*(p.y-e.y)/d*13,y:p.y+side*(p.x-e.x)/d*13};}
+  if(role(e)==='giant'&&v.id){const d=dist(e,p)||1,side=v.id===1?1:-1;return {x:p.x-side*(p.y-e.y)/d*13,y:p.y+side*(p.x-e.x)/d*13,targetId:p.id};}
   return p;
  }
  const a=e.id*.97+v.id*2.094+v.cycle*1.87,r=config(e).length*(.58+(v.cycle%2)*.25);
  return {x:e.x+Math.cos(a)*r,y:e.y+Math.sin(a)*r};
+}
+// Check the newly-traversed part of the *actual bent route*, not a chord
+// through the inside of a corner between the previous and next visible tips.
+function openRouteAdvance(g,e,route,fromLength,toLength){
+ let total=0;
+ for(let i=1;i<route.length&&total<toLength;i++){
+  const a=route[i-1],b=route[i],len=dist(a,b);if(!len)continue;
+  if(total+len>fromLength){
+   const lo=clamp((fromLength-total)/len,0,1),hi=clamp((toLength-total)/len,0,1);
+   if(hi>lo&&!open(g,e,mix(a,b,lo),mix(a,b,hi)))return false;
+  }
+  total+=len;
+ }
+ return true;
+}
+function mawRoute(g,e,v,from,target,max,eligible){
+ const player=targets(g,e,eligible).find(p=>p.id===(target.targetId??target.id));
+ const routeFn=(a,b,length)=>findHouseTendrilPath(g,e,a,b,length);
+ if(player&&!open(g,e,from,target)){
+  const opening=selectMawOpening(g,e,player,from,max,routeFn);
+  if(opening){v.opening=opening;return opening.path;}
+ }
+ const route=routeFn(from,target,max);
+ // No valid opening or direct pursuit? Keep exploring accessible space
+ // instead of repeatedly trying to walk through an intact wall.
+ if(role(e)==='giant'&&player&&dist(route.at(-1),target)>30){
+  for(let i=0;i<3;i++){
+   const angle=e.id*.97+v.id*2.094+v.cycle*1.87+i*2.09,r=Math.min(max,80+i*24);
+   const q={x:from.x+Math.cos(angle)*r,y:from.y+Math.sin(angle)*r};
+   if(open(g,e,from,q))return [point(from),q];
+  }
+ }
+ return route;
+}
+function followMawTarget(g,e,v,cfg,eligible,t){
+ if(v.opening||!['grow','probe'].includes(v.phase)||t<(v.trackAt??0))return;
+ const player=targets(g,e,eligible).find(p=>p.id===v.seekTargetId);
+ if(!player)return;
+ const from=v.path.at(-1),used=routeLength(v.path),remaining=cfg.length-used;
+ if(v.investigateGoal&&(open(g,e,from,player)||dist(from,v.investigateGoal)<15))v.investigateGoal=null;
+ const target=v.investigateGoal??player;
+ if(v.trackedGoal&&dist(target,v.trackedGoal)<18)return;
+ if(remaining<12||!canPlan(g))return;
+ v.trackAt=t+.5+v.id*.09;v.trackedGoal=point(target);
+ const route=mawRoute(g,e,v,from,target,remaining,eligible);
+ if(route.length<2||dist(from,route.at(-1))<5)return;
+ v.goal=[...v.path,...route.slice(1)];v.length=used;v.phase='grow';
 }
 function updateFragment(v,dt){if(v.fragment){v.fragment.age+=dt;if(v.fragment.age>=1.25)v.fragment=null;}}
 function tipDamage(g,e,v,cfg,eligible){
@@ -79,7 +130,7 @@ function tipDamage(g,e,v,cfg,eligible){
  // Never stack grapples from a giant's three tendrils or another flower.
  if((g.enemies||[]).some(a=>a.hp>0&&a.houseVines?.some(w=>w.phase==='holding'&&w.targetId===p.id)))return false;
  v.path.push(point(p));v.length=routeLength(v.path);
- v.targetId=p.id;v.phase='holding';v.hold=cfg.hold;v.hit=false;v.grip=point(p);v.biteTime=0;v.biteWait=.25;
+ v.opening=null;v.pressure=0;v.targetId=p.id;v.phase='holding';v.hold=cfg.hold;v.hit=false;v.grip=point(p);v.biteTime=0;v.biteWait=.25;
  g.effects?.push({x:p.x,y:p.y,text:'GRASP!',color:'#b8dc7a',life:.6});
  return true;
 }
@@ -93,8 +144,8 @@ export function tickHousePlantTendrils(g,e,dt,eligible){
  for(const v of e.houseVines){
   updateFragment(v,dt);
   if(e.wildPlantRole&&!eligible?.length){if(v.phase!=='rest'&&v.phase!=='retract')retract(v);if(v.phase==='rest')continue;}
-  if(e.frozen>0||e.stun>0){if(v.phase==='holding')retract(v);continue;}
-  if(hurt&&v.phase==='holding')retract(v);
+  if(e.frozen>0||e.stun>0){if(['holding','pressure'].includes(v.phase))retract(v);continue;}
+  if(hurt&&['holding','pressure'].includes(v.phase))retract(v);
   // A closing door may obstruct the body, not just its growing tip.
   // Recheck the drawn path on a bounded cadence and withdraw to the last
   // clear portion rather than clipping through newly closed geometry.
@@ -103,6 +154,10 @@ export function tickHousePlantTendrils(g,e,dt,eligible){
    const blockedIndex=v.path.findIndex((p,i)=>i>0&&!open(g,e,v.path[i-1],p));
    if(blockedIndex>0){v.path=v.path.slice(0,blockedIndex);v.length=routeLength(v.path);retract(v);}
   }
+  if(v.opening&&v.phase==='grow'&&t>=(v.openingCheckAt??0)){
+   v.openingCheckAt=t+.4;if(!validateMawOpening(g,e,v.opening)){retract(v);continue;}
+  }
+  followMawTarget(g,e,v,cfg,eligible,t);
   if(v.phase==='rest'){
    v.wait-=dt;if(v.wait>0||v.fragment)continue;
    if(!canPlan(g)){v.wait=.12;continue;}
@@ -111,16 +166,39 @@ export function tickHousePlantTendrils(g,e,dt,eligible){
     const d=dist(e,target)||1,side=v.id===1?1:-1,branch={x:e.x-(target.y-e.y)/d*side*20,y:e.y+(target.x-e.x)/d*side*20};
     if(open(g,e,e,branch))start=branch;
    }
-   v.goal=findHouseTendrilPath(g,e,start,target,cfg.length-dist(e,start));
+   v.seekTargetId=target.targetId??target.id??null;v.trackedGoal=point(target);v.trackAt=t+.5;
+   v.goal=mawRoute(g,e,v,start,target,cfg.length-dist(e,start),eligible);
    if(start!==e)v.goal.unshift(point(e));
    v.length=0;v.path=[point(e)];v.phase=v.goal.length>1?'grow':'rest';if(v.phase==='rest')v.wait=1.3;
   }else if(v.phase==='grow'){
    const nextLength=Math.min(routeLength(v.goal),v.length+cfg.speed*dt),path=resample(truncate(v.goal,nextLength));
    // Door closes/furniture moves: stop before obstruction and retract.
-   if(!open(g,e,v.path.at(-1),path.at(-1))){retract(v);continue;}
+   if(!openRouteAdvance(g,e,v.goal,v.length,nextLength)){retract(v);continue;}
    v.length=nextLength;v.path=path;
    if(tipDamage(g,e,v,cfg,eligible))continue;
-   if(v.length>=routeLength(v.goal)-.01){v.phase='probe';v.wait=.8;}
+   if(v.length>=routeLength(v.goal)-.01){
+    if(v.opening){v.phase='pressure';v.pressure=0;v.nextTap=.12;v.openingCheckAt=0;}
+    else {v.phase='probe';v.wait=.8;}
+   }
+  }else if(v.phase==='pressure'){
+   if(!v.opening||dist(v.path.at(-1),v.opening.approach)>4){retract(v);continue;}
+   if(t>=(v.openingCheckAt??0)){
+    v.openingCheckAt=t+.25;
+    if(!validateMawOpening(g,e,v.opening)){retract(v);continue;}
+   }
+   v.pressure+=dt;const door=v.opening.kind==='door';
+   if(v.pressure>=v.nextTap){
+    v.nextTap+=door?.55:.34;
+    g.effects?.push({x:v.opening.center.x,y:v.opening.center.y-7,text:door?'CREAK':'TAP',color:door?'#c7d28b':'#d0e6d6',life:.32});
+    g.onSound?.('hit',v.opening.center);
+   }
+   if(v.pressure>=(door?2.2:1.12)){
+    if(!breachMawOpening(g,e,v.opening)){retract(v);continue;}
+    // Real opening now exists. Continue from the current tip rather than
+    // teleporting onto the other side; ordinary range and path checks apply.
+    v.investigateGoal=door?point(v.opening.goal):null;v.opening=null;v.pressure=0;v.trackedGoal=null;v.trackAt=t;
+    v.phase='probe';v.wait=1;
+   }
   }else if(v.phase==='probe'){
    if(tipDamage(g,e,v,cfg,eligible))continue;
    v.wait-=dt;if(v.wait<=0)retract(v);
@@ -177,7 +255,7 @@ export function cutHousePlantTendrils(g,p,range,arc=100,damage=1){
  if(!p||p.hp<=0||p.room||g.paused||isCharmed(p)||damage<=0)return 0;
  const face=Math.hypot(p.faceX||0,p.faceY||0)||1,cos=Math.cos(arc*Math.PI/360);let hits=0;
  for(const e of g.enemies||[]){if(!alive(e)||!isHouseTendrilPlant(e)||!sameRoom(p,e))continue;
-  for(const v of e.houseVines||[]){if(!['grow','probe','holding'].includes(v.phase)||v.path.length<2)continue;
+  for(const v of e.houseVines||[]){if(!['grow','probe','holding','pressure'].includes(v.phase)||v.path.length<2)continue;
    let cut=null,best=Infinity;
    for(let i=1;i<v.path.length;i++){
     const a=v.path[i-1],b=v.path[i],d=dist(a,b),n=Math.max(1,Math.ceil(d/3)),r=tendrilRadius(e,i,v.path.length);

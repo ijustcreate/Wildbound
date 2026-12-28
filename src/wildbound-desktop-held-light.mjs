@@ -1,3 +1,4 @@
+import {lanternGrowthScale} from './lantern-growth.mjs';
 import {itemKind,ITEMS} from './items.mjs';
 import {drawHeldTorchFlame} from './torch-flame.mjs';
 
@@ -10,6 +11,7 @@ export function desktopLanternEffect(actor,size,torchCount=0){
   const packed=!slot&&actor.inventory?.find(item=>['torch','lantern','dreamember_lantern'].includes(item?.type));
   if(!slot&&!packed)return null;
   const id=slot?actor.equipment[slot]:packed.type,color=ITEMS[id]?.lightSource?.color||'#ffbd70';
+  size*=lanternGrowthScale(actor,id);
   return {kind:'lantern',x:(slot==='hand1'?-.18:slot=== 'hand2'?.18:0)*size,y:-size*.38,scale:size/48,color,behind:false,packed:!!packed};
 }
 

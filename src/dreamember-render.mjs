@@ -42,7 +42,7 @@ export function drawDreamRefraction(c,lights,time){
  const t=Number.isFinite(time)?time:0;
  c.save();c.globalCompositeOperation='screen';c.lineCap='round';c.lineJoin='round';
  for(const s of lights)if(s.kind==='lantern'&&s.radius>=8){
-  const r=s.radius,scale=Math.min(1.75,Math.max(.55,r/150));
+  const r=s.radius,scale=Math.min(2.5,Math.max(.55,r/150));
   const pulse=.86+.10*Math.sin(t*5.6)+.04*Math.sin(t*12.1+.9);
   const angleShift=.09*Math.sin(t*.75)+.024*Math.sin(t*3.7);
   // The asymmetric lens curls, bunching the spectrum at the narrow ends,

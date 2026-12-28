@@ -1,3 +1,4 @@
+import {isGrowthLantern,lanternGrowthScale,lanternLightRadius} from './lantern-growth.mjs';
 import {cemeteryCandleSources} from './cemetery-candle-sources.mjs';
 import {excaliburAway} from './excalibur.mjs';
 import {wardrobeWildsLights} from './wardrobe-wilds-site.mjs';
@@ -5,7 +6,7 @@ import {SUNSTONE} from './fern-glade.mjs';
 import {advanceRoseGrowth} from './rose-growth.mjs';
 import {eventHasStartingAreas} from './starting-area.mjs';
 import { ITEMS } from './items.mjs';
-import {expeditionReality} from './expedition-player-layers.mjs';
+import {expeditionReality,expeditionSceneFor,expeditionLayersActive} from './expedition-player-layers.mjs';
 import {hasHeldTorch} from './torch-flame.mjs';
 import {submergedEquipment} from './swim-equipment.mjs';
 import {houseLightSources} from './house-lights.mjs';
@@ -42,14 +43,14 @@ export function daylight(g) {
 export function carriedLight(p, packedIntensity = .92) {
   const submerged=submergedEquipment(p);
   const equipped=['hand1', 'hand2'].map(slot => {
-    const item=ITEMS[p.equipment?.[slot]];
+    const id=p.equipment?.[slot],item=ITEMS[id],scale=lanternGrowthScale(p,id||'');
     return !item?.lightSource||(item.energyBlade&&p.energyBladeActive===false)||(submerged&&(item.fire||item.flamingSword||item.energyBlade))?null:
-      {...item.lightSource,radius:item.energyBlade?item.lightSource.radius:280,inventoryLight:true};
+      {...item.lightSource,radius:item.energyBlade?item.lightSource.radius:lanternLightRadius(p,280,id),inventoryLight:true,...(scale>1?{lanternGrowth:scale}:{})};
   }).filter(Boolean);
   // Merely carrying a lantern or torch improves visibility; combat effects are
   // deliberately checked against equipment slots in night-equipment.mjs.
   const packed=(p.inventory||[]).some(item=>item&&['torch','lantern','dreamember_lantern'].includes(item.type));
-  if(packed&&!submerged)equipped.push({radius:280,intensity:packedIntensity,color:'#ffbd70',inventoryLight:true});
+  if(packed&&!submerged){const id=p.inventory?.find(item=>isGrowthLantern(item?.type))?.type||'torch',scale=lanternGrowthScale(p,id);equipped.push({radius:lanternLightRadius(p,280,id),intensity:packedIntensity,color:'#ffbd70',inventoryLight:true,...(scale>1?{lanternGrowth:scale}:{})});}
   return equipped.sort((a, b) => b.radius - a.radius)[0] || null;
 }
 export function sightRadius(g, p, base = 280) {
@@ -65,7 +66,7 @@ export function carriedLanternEdge(p,time){
   return {radiusFlicker:1+Math.sin(clock)*.022+Math.sin(clock*2.41+.6)*.011,flicker:.96+Math.sin(clock*.82)*.025+Math.sin(clock*2.1)*.015};
  }
 export function lightSources(g,room=null) {
-  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,!!p.nothingDesktop,expeditionReality(g,p),p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern','dreamember_lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
+  const frameKey=`${g.time||0}:${g.sky?.elapsed||0}:${room||''}:${(g.players||[]).map(p=>[p.id,p.x,p.y,p.room,p.roomX,p.roomY,!!p.nothingDesktop,expeditionReality(g,p),p.equipment?.hand1,p.equipment?.hand2,p.energyBladeActive,lanternGrowthScale(p),(p.inventory||[]).some(i=>isGrowthLantern(i?.type)),p.swimming,p.diveDepth,p.underWildIce,(p.inventory||[]).some(i=>i&&['torch','lantern','dreamember_lantern'].includes(i.type)),p.controlPetPosition?.x,p.controlPetPosition?.y,p.controlPetPosition?.swimming,p.controlPetPosition?.diveDepth,p.controlPetPosition?.underWildIce,p.controlMainLoadout?.equipment?.hand1,p.controlMainLoadout?.equipment?.hand2].join(',')).join(';')}:${(g.villageCampState?.fire?[g.villageCampState.fire.x,g.villageCampState.fire.y].join(','):'')}`;
   const fireKey=[...(g.spells||[]).filter(b=>b.fire&&b.life>0),...(g.fireballs||[]).filter(b=>!b.ice&&!b.water&&b.life>0),...(g.effects||[]).filter(f=>f.particle==='cinder-trail'&&f.life>0)].map(f=>[f.x,f.y,f.life].join(',')).join(';');
   const packedIntensity=g.trainTest?.design?.wildLands ? .32 : .92;
   const cacheKey=frameKey+':'+fireKey+':'+packedIntensity+':'+(g.uiRevision||0)+elementalLightFrameKey(g);
@@ -73,14 +74,14 @@ export function lightSources(g,room=null) {
   const sources = (g.players || []).filter(p => p.hp > 0 && !p.nothingDesktop && (p.room||null)===room).flatMap(p => {
     const light = carriedLight(p,packedIntensity);
     if(light&&expeditionReality(g,p)&&hasHeldTorch(p))light.color='#d68cff';
-    return light ? [{ x: room?p.roomX:p.x, y: room?p.roomY:p.y, ...light, ...carriedLanternEdge(p,g.time), owner:`actor:${p.id}`, room, height:30+(p.jumpHeight||0)+(p.groundHeight||0) }] : [];
+    return light ? [{ x: room?p.roomX:p.x, y: room?p.roomY:p.y, ...light, ...carriedLanternEdge(p,g.time), owner:`actor:${p.id}`, room, height:30*(light.lanternGrowth||1)+(p.jumpHeight||0)+(p.groundHeight||0) }] : [];
   });
   sources.push(...encounterLightSources(g,room),...elementalLightSources(g,room));
   // When the hero is controlling a companion, the active source follows that
   // companion while this second source stays on the displaced hero.
   if(!room)for(const p of g.players||[])if(p.hp>0&&p.controlMainLoadout&&p.controlPetPosition){
     const hero={...p,...p.controlMainLoadout,...p.controlPetPosition,equipment:p.controlMainLoadout.equipment,inventory:p.controlMainLoadout.inventory};
-    const light=carriedLight(hero,packedIntensity);if(light&&expeditionReality(g,p)&&hasHeldTorch(hero))light.color='#d68cff';if(light)sources.push({x:p.controlPetPosition.x,y:p.controlPetPosition.y,...light,...carriedLanternEdge(hero,g.time),owner:`actor:${p.id}:hero`,room:null,height:30+(p.controlPetPosition.jumpHeight||0)});
+    const light=carriedLight(hero,packedIntensity);if(light&&expeditionReality(g,p)&&hasHeldTorch(hero))light.color='#d68cff';if(light)sources.push({x:p.controlPetPosition.x,y:p.controlPetPosition.y,...light,...carriedLanternEdge(hero,g.time),owner:`actor:${p.id}:hero`,room:null,height:30*(light.lanternGrowth||1)+(p.controlPetPosition.jumpHeight||0)});
   }
   if(room){
     const portal=g.portals?.find(d=>d.id===room);
@@ -146,9 +147,10 @@ export function eventAvailable(g, event) {
 export function emitNoise(g, source, kind = 'step', radius = 100) {
   if (!source || source.room || !Number.isFinite(source.x + source.y)) return;
   ensureNightCycle(g);
-  const old = g.noises.find(n => n.sourceId === source.id && n.kind === kind && n.age < 0.15);
+  const playerSource=!!g.players?.includes(source),scene=expeditionSceneFor(g,expeditionLayersActive(g)&&playerSource?source:undefined);
+  const old = g.noises.find(n => n.sourceId === source.id && n.kind === kind && n.scene===scene && n.playerSource===playerSource && n.age < 0.15);
   if (old) { Object.assign(old, { x: source.x, y: source.y, radius: Math.max(old.radius, radius), age: 0 }); return; }
-  g.noises.push({ x: source.x, y: source.y, sourceId: source.id, kind, radius, age: 0 });
+  g.noises.push({ x: source.x, y: source.y, sourceId: source.id, kind, radius, age: 0, scene, playerSource });
   if (g.noises.length > 64) g.noises.splice(0, g.noises.length - 64);
 }
 export function loudestNoise(g, listener, maxAge = 5) {

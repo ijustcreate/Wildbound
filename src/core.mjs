@@ -102,6 +102,7 @@ import {cutHousePlantTendrils} from './house-plant-tendrils.mjs';
 import {tryEquipmentAttack, applyTorchHit, tickNightEquipment} from './night-equipment.mjs';
 import {startJump,tickJump,releaseJump,jumpMotion} from './jumping.mjs';
 import {tickWingFlight} from './wing-flight.mjs';
+import {enemyAirContactCanReach,enemyArrowFlightVz} from './enemy-flight-combat.mjs';
 import {tamePet,tickHunterPets,hunterPets,hurtPet,petPvPEvent} from './hunter-pets.mjs';
 import {tickWildBatRoost} from './bat-roost.mjs';
 import {tickPanther} from './panther-ai.mjs';
@@ -1062,7 +1063,7 @@ export class Game {
     amount*=nightWildDamage(this,source);
     if((this.villageFollowers||[]).includes(p)){if(p.hp<=0||p.invuln>0||p.room||source&&!charmCanTarget(this,source,p))return;p.hp=Math.max(0,p.hp-Math.max(1,amount));p.invuln=.65;p.hit=.2;this.effects.push({x:p.x,y:p.y-25,text:p.hp?"−"+Math.round(amount):"DOWN",color:"#ff9c86",life:.8});if(!p.hp)this.message("April fell protecting the party.");return;}
     if(source&&spawnProtected(source,this.time))return;
-    if(source&&this.enemies.includes(source)&&!clearShot(this,source,p))return;
+    if(source&&this.enemies.includes(source)&&(!enemyAirContactCanReach(source,p)||!clearShot(this,source,p)))return;
     if(amount>0&&breakFriendlyIce(this,source,p))return;
     if(source&&!charmCanTarget(this,source,p))return;
     if(p.pet&&p.ghost){if(p.hp>0&&!(p.invuln>0)){p.hp=Math.max(0,p.hp-Math.max(1,amount));p.invuln=.5;p.hit=.2;if(p.crownSkeleton)syncCrownSkeletonDamage(this,p);if(!p.hp)this.message(p.crownSkeleton?'Your Royal Skeleton fell. The crown may raise another from a later kill.':'Your skeleton fell. Your next kill with the Necromancer set equipped will raise another.');}return;}
@@ -2327,7 +2328,7 @@ export class Game {
             z: 20,
             vx: e.faceX * 270,
             vy: e.faceY * 270,
-            vz: 45,
+            vz: enemyArrowFlightVz(p,d,270,45,rules.arrowGravity),
             damage: e.damage,
             hostile: true,
           });
