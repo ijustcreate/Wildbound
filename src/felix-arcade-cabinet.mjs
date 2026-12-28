@@ -1,3 +1,4 @@
+import {arcadeManaged,registerArcadeView,arcadePlayerPane,prepareArcadeWindow,blockingArcadeDialog} from './felix-arcade-session-view.mjs';
 import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,mountArcadeTerminal,setArcadeResultNotice,refreshArcadeResult} from './felix-arcade-results.mjs';
 import {skyThemeTitle} from './felix-arcade-sky-theme.mjs';
 import {createArcadeFoley,ARCADE_FOLEY_GAMES} from './felix-arcade-audio.mjs';
@@ -62,7 +63,8 @@ const GAMES=Object.freeze({
   'prize-claw':{title:'Prize Claw',serial:'023',factory:createClawGame,move:'AIM CLAW',action:'DROP',secondary:'CLAIM / AIM',secondaryHelp:'X precision aim / claim reserved prize',canvasPointer:true,single:true},
 });
 
-let activeCabinet=null;
+const cabinets=new Set();
+const currentCabinet=()=>[...cabinets].at(-1);
 const element=(tag,className='',text='')=>{
   const el=document.createElement(tag);
   if(className)el.className=className;
@@ -81,20 +83,20 @@ const modalOpen=state=>!!state?.dialog?.open&&!state.closed;
 
 export function isFelixArcadeOpen(playerId){
   if(isFelixAirHockeyOpen(playerId)||isFelixArcadeLeaderboardOpen(playerId))return true;
-  const state=activeCabinet;
-  return modalOpen(state)&&(playerId==null||state.hero.id===playerId||state.party?.hasPlayer(playerId));
+  const state=currentCabinet();
+  return [...cabinets].some(state=>modalOpen(state)&&(playerId==null||state.hero.id===playerId||state.party?.hasPlayer(playerId)));
 }
 export function felixArcadePartnerCanMove(world,dialog,device){
   if(isFelixAirHockeyOpen())return felixAirHockeyPartnerCanMove(world,dialog,device);
   if(isFelixArcadeLeaderboardOpen())return felixLeaderboardPartnerCanMove(world,dialog,device);
-  const state=activeCabinet;
+  const state=currentCabinet();
   return modalOpen(state)&&state.world===world&&dialog===state.dialog&&
     !isOwner(state,device)&&!state.party?.hasDevice(device)&&expeditionPlayers(world).some(p=>p.device===device&&!p.spectator&&p.hp>0);
 }
 export function felixArcadeWorldCanSleep(world,dialog){
   if(isFelixAirHockeyOpen())return felixAirHockeyWorldCanSleep(world,dialog);
   if(isFelixArcadeLeaderboardOpen())return felixLeaderboardWorldCanSleep(world,dialog);
-  const state=activeCabinet;
+  const state=currentCabinet();
   return modalOpen(state)&&state.world===world&&dialog===state.dialog&&
     expeditionRoom(world,state.hero)===state.room&&expeditionReality(world,state.hero)===state.reality&&
     stationaryChess(world,state.hero,'felix-arcade');
@@ -106,11 +108,14 @@ function sessionValid(state,world){
     hero.device===state.ownerDevice;
 }
 export function closeFelixArcadeCabinet(reason='leave'){
+  if(reason==='screen-changed'||reason==='adventure-pause'){let closed=false;if(isFelixAirHockeyOpen())closed=closeFelixAirHockey(reason)||closed;if(isFelixArcadeLeaderboardOpen())closed=closeFelixArcadeLeaderboard(reason)||closed;for(const state of [...cabinets])closed=closeCabinet(state,reason)||closed;return closed;}
   if(isFelixAirHockeyOpen())return closeFelixAirHockey(reason);
   if(isFelixArcadeLeaderboardOpen())return closeFelixArcadeLeaderboard(reason);
-  const state=activeCabinet;
+  return closeCabinet(currentCabinet(),reason);
+}
+function closeCabinet(state,reason){
   if(!state)return false;
-  if(isArcadeExitRequest(reason)&&isActiveArcadeRound(state.engine?.getState()?.mode)){if(!state.question)askExit(state,state.ownerDevice,()=>closeFelixArcadeCabinet('confirmed-exit'));return true;}
+  if(isArcadeExitRequest(reason)&&isActiveArcadeRound(state.engine?.getState()?.mode)){if(!state.question)askExit(state,state.ownerDevice,()=>closeCabinet(state,'confirmed-exit'));return true;}
   const dialog=state.dialog;
   state.question?.close();state.question=null;
   state.finish(reason);
@@ -121,14 +126,14 @@ export function closeFelixArcadeCabinet(reason='leave'){
 export function felixArcadeOwnsPad(index){
   if(isFelixAirHockeyOpen())return felixAirHockeyOwnsPad(index);
   if(isFelixArcadeLeaderboardOpen())return felixLeaderboardOwnsPad(index);
-  return modalOpen(activeCabinet)&&(isOwner(activeCabinet,'pad:'+index)||activeCabinet.party?.hasPad(index));
+  return [...cabinets].some(s=>modalOpen(s)&&(isOwner(s,'pad:'+index)||s.party?.hasPad(index)));
 }
 export function handleFelixArcadePadDisconnect(index){
   if(isFelixAirHockeyOpen()&&felixAirHockeyOwnsPad(index))return closeFelixAirHockey('controller-disconnected');
   if(isFelixArcadeLeaderboardOpen()&&felixLeaderboardOwnsPad(index))return closeFelixArcadeLeaderboard('controller-disconnected');
-  const state=activeCabinet;
+  const state=[...cabinets].find(s=>modalOpen(s)&&(isOwner(s,'pad:'+index)||s.party?.hasPad(index)));
   if(!modalOpen(state))return false;
-  if(isOwner(state,'pad:'+index))return closeFelixArcadeCabinet('controller-disconnected');
+  if(isOwner(state,'pad:'+index))return closeCabinet(state,'controller-disconnected');
   return !!state.party?.disconnectPad(index);
 }
 function askExit(state,device,yes,help=false){if(state.question)return true;clearMotion(state);state.party?.quiet?.();const reset=()=>{state.question=null;clearMotion(state);state.padNeedsRelease=state.ownerDevice.startsWith('pad:');state.party?.quiet?.();};state.question=createArcadeQuestion(state.dialog,{device,help,yes:()=>{reset();yes?.();},no:reset});return true;}
@@ -143,9 +148,9 @@ function visibleViewport(){
 }
 function place(state,renderer){
   const viewport=visibleViewport(),count=state.config.versus?1:1+(state.party?.count()||0),inviting=!!state.party?.pendingCount();
-  const pane=cabinetOwnerPane(renderer,state.hero.id,viewport);
+  const pane=arcadePlayerPane(state.world,state.hero.id,viewport)||cabinetOwnerPane(renderer,state.hero.id,viewport);
   let layout=cabinetLayout(pane);
-  if(count>1||inviting){
+  if(count>1||state.party?.count()||inviting&&!arcadeManaged(state.world)){
     const w=viewport.width-14,h=viewport.height-14,portrait=viewport.height>viewport.width;
     const columns=portrait&&count===2?1:(!portrait&&h<500?Math.min(count,4):2),rows=Math.ceil(count/columns);
     const chrome=inviting?225:155;
@@ -405,7 +410,7 @@ function setupInput(state){
     if(e.code==='Escape'||e.code==='Backspace'){
       e.preventDefault();e.stopPropagation();
       if(!e.repeat&&state.profileEditor?.back())return;
-      if(!e.repeat)closeFelixArcadeCabinet('keyboard-exit');
+      if(!e.repeat)closeCabinet(state,'keyboard-exit');
       return;
     }
     // Pad-owned cabinet never steals the partner's keyboard. Mouse/taps are
@@ -460,7 +465,7 @@ function setupInput(state){
       state.keys.delete(e.code);if(state.ownerDevice==='keyboard')e.stopPropagation();
     }
   },{signal});
-  dialog.addEventListener('cancel',e=>{e.preventDefault();closeFelixArcadeCabinet('cancel');},{signal});
+  dialog.addEventListener('cancel',e=>{e.preventDefault();closeCabinet(state,'cancel');},{signal});
   function movePointer(e){
     if(e.pointerId!==state.pointerId)return;
     e.preventDefault();
@@ -525,8 +530,8 @@ function setupInput(state){
     }
     state.padVector=vector;
     const mode=state.engine.getState()?.mode;
-    if(state.config.duel&&mode==='playing'){if(edge(mapping.back??1)||edge(8)){closeFelixArcadeCabinet('controller-exit');return true;}if(edge(9)){pauseOrStart(state);return true;}const attack=WILDS_DUEL_ATTACKS.find(a=>edge(a.pad));if(attack)state.pendingDuelAttack=attack.id;updateJoystick(state,ownInputs(state));return true;}
-    if(edge(mapping.back??1)||state.config.duel&&edge(8)){if(state.profileEditor?.back())return true;closeFelixArcadeCabinet('controller-exit');return true;}
+    if(state.config.duel&&mode==='playing'){if(edge(mapping.back??1)||edge(8)){closeCabinet(state,'controller-exit');return true;}if(edge(9)){pauseOrStart(state);return true;}const attack=WILDS_DUEL_ATTACKS.find(a=>edge(a.pad));if(attack)state.pendingDuelAttack=attack.id;updateJoystick(state,ownInputs(state));return true;}
+    if(edge(mapping.back??1)||state.config.duel&&edge(8)){if(state.profileEditor?.back())return true;closeCabinet(state,'controller-exit');return true;}
     if(state.config.duel&&mode==='title'&&!frontTitle(state)&&edge(2)){state.engine.cycleStage();state.sync(true);return true;}
     if(state.config.duel&&mode==='title'&&!frontTitle(state)&&edge(3)){continueDuel(state);return true;}
     if(state.config.duel&&mode==='title'&&!frontTitle(state)&&edge(4)){state.duelSelectSide=state.duelSelectSide?0:1;state.sync(true);return true;}
@@ -552,21 +557,21 @@ function setupInput(state){
 }
 
 export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,seed,gameId='midnight-hunt'}={}){
-  if(typeof document==='undefined'||!game||game.phase!=='play'||isFelixArcadeOpen()||document.querySelector('dialog[open]'))return false;
+  if(typeof document==='undefined'||!game||game.phase!=='play'||isFelixArcadeOpen(playerId)||blockingArcadeDialog()||(!arcadeManaged(game)&&isFelixArcadeOpen())||[...cabinets].some(s=>s.world===game&&s.gameId===gameId))return false;
   const config=GAMES[gameId];if(!config)return false;
   const hero=expeditionPlayers(game).find(p=>p.id===playerId);
   if(!hero||hero.hp<=0||hero.spectator||hero.device?.startsWith('net:'))return false;
   const ownerDevice=hero.device||'keyboard';
   if(controllerIndex!=null&&ownerDevice!=='pad:'+controllerIndex)return false;
-  const dialog=element('dialog','wb-felix-arcade-cabinet');dialog.id=FELIX_ARCADE_DIALOG;
+  const dialog=element('dialog','wb-felix-arcade-cabinet');prepareArcadeWindow(dialog,game,FELIX_ARCADE_DIALOG,playerId);
   dialog.dataset.ownerDevice=ownerDevice;dialog.dataset.game=gameId;dialog.dataset.action=String(!!config.action);dialog.dataset.secondary=String(!!config.secondary);
-  dialog.setAttribute('aria-labelledby','felix-arcade-title');
+  dialog.setAttribute('aria-labelledby',dialog.id+'-title');
   const shell=element('div','cab-shell');
   const marquee=element('header','cab-marquee');
   const strip=element('span','cab-marquee-stripe');
   const brand=element('div','cab-brand');
   brand.append(element('span','cab-marquee-brand','FELIX’S ARCADE  ·  WILDBOUND'),element('strong','cab-marquee-name',config.title.toUpperCase()));
-  brand.id='felix-arcade-title';
+  brand.id=dialog.id+'-title';
   const display=element('div','cab-serial');
   display.append(element('span','cab-serial-light'),element('small','','NO. '+config.serial));
   marquee.append(strip,brand,display);
@@ -603,7 +608,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
       if(e?.detail===0)state.pendingAction=true;
     }else confirm(state);
   });
-  const exit=button('cab-face cab-exit','B','Exit cabinet',()=>closeFelixArcadeCabinet('cabinet-exit'));
+  const exit=button('cab-face cab-exit','B','Exit cabinet',()=>closeCabinet(state,'cabinet-exit'));
   const actionCaption=element('span','cab-control-caption','START / OK');startCol.append(start,actionCaption);
   exitCol.append(exit,element('span','cab-control-caption','EXIT'));
   right.append(startCol);
@@ -651,10 +656,10 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
     padNeedsRelease:ownerDevice.startsWith('pad:'),choiceButtons:[],selection:0,abort:new AbortController(),
     lastMenuKey:'',titleTime:0,duelChoosing:false,profileSlot:'legacy',best:readArcadeBest(gameId,hero),closed:false,engine:null,
   };
-  activeCabinet=state;
+  cabinets.add(state);state.unregister=registerArcadeView({world:game,dialog,ownsPlayer:id=>id===hero.id||state.party?.hasPlayer(id),ownsDevice:device=>device===state.ownerDevice||state.party?.hasDevice(device)});
   state.finish=reason=>{
     if(state.closed)return;state.closed=true;state.question?.close();state.question=null;
-    if(activeCabinet===state)activeCabinet=null;
+    cabinets.delete(state);state.unregister?.();
     checkpoint(state,true);clearMotion(state);state.party?.dispose();state.abort.abort();if(state.gameId==='midnight-hunt')stopMidnightEffects();if(state.gameId==='frog-crossing')stopFrogEffects();if(state.gameId==='wilds-duel')stopDuelEffects();if(state.gameId==='star-runner')stopStarEffects();if(state.gameId==='burrow-blitz')stopBurrowEffects();
     state.engine?.dispose?.();
     hero.consumeInput=true;hero.interactUsed=true;hero.moving=false;hero.charge=0;
@@ -711,7 +716,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
     // Opening a cabinet never imports a prior game until an explicit code
     // selection. Prize Claw's stock/claim ledger is owned by the expedition.
     saveStatus.textContent=continuationSlots(state).length?'SAVED RUNS · ENTER CODE':supportsCheckpoint(state)?'READY TO PLAY':'BEST · LOCAL';
-    state.party=createArcadeParty({world:game,hero,dialog,stage,invites,config,gameId,ownerEngine:()=>state.engine,ownerConfirm:()=>confirm(state),onVersusLeave:()=>closeFelixArcadeCabinet('versus-player-left'),askLeave:(device,yes)=>askExit(state,device,yes),askHelp:device=>askExit(state,device,null,true),changed:()=>{state.placementKey='';state.lastMenuKey='';const n=Number(dialog.dataset.playerCount)||1;leg.textContent=n===1?'1 PLAYER':config.versus?'2P VERSUS':n+'P RACE';},readScore:player=>readArcadeBest(gameId,player),writeScore:(player,value)=>recordArcadeScore(gameId,player,value),readSave:(player,slot)=>readArcadeSave(gameId,player,slot),writeSave:(player,snapshot,slot,runId)=>writeArcadeSave(gameId,player,snapshot,slot,runId),seed:gameSeed});
+    state.party=createArcadeParty({softInvites:arcadeManaged(game),isOccupied:p=>[...cabinets].some(s=>s!==state&&modalOpen(s)&&(s.hero.id===p.id||s.party?.hasPlayer(p.id))),world:game,hero,dialog,stage,invites,config,gameId,ownerEngine:()=>state.engine,ownerConfirm:()=>confirm(state),onVersusLeave:()=>closeCabinet(state,'versus-player-left'),askLeave:(device,yes)=>askExit(state,device,yes),askHelp:device=>askExit(state,device,null,true),changed:()=>{state.placementKey='';state.lastMenuKey='';const n=Number(dialog.dataset.playerCount)||1;leg.textContent=n===1?'1 PLAYER':config.versus?'2P VERSUS':n+'P RACE';},readScore:player=>readArcadeBest(gameId,player),writeScore:(player,value)=>recordArcadeScore(gameId,player,value),readSave:(player,slot)=>readArcadeSave(gameId,player,slot),writeSave:(player,snapshot,slot,runId)=>writeArcadeSave(gameId,player,snapshot,slot,runId),seed:gameSeed});
     setupInput(state);
     hint.textContent=config.hardDrop?(ownerDevice.startsWith('pad:')?'Up slow / Down soft / A rotate / Y drop / X hold / B exit':'Up slow / Down soft / Z rotate / Space drop / X hold / Esc'):config.action?(ownerDevice.startsWith('pad:')?'Stick · A '+config.action.toLowerCase()+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · Start · B exit':'Arrows · Z '+config.action.toLowerCase()+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · P · Esc'):(ownerDevice.startsWith('pad:')?'Stick / D-pad · A select'+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · Start pause · B exit':'WASD / arrows · Enter'+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · P pause · Esc');
     if(reversedPinballPad(config,ownerDevice))hint.textContent='Pad L → right / R → left · A right · X left · Down plunger';
@@ -719,7 +724,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
     // Prize Claw is the physical machine itself, not a separate arcade run.
     // Opening goes straight to the free aiming/tray view. Only prepDrop in
     // the claw engine charges a gold for a valid drop.
-    dialog.showModal();place(state,null);
+    if(dialog.dataset.arcadeManaged)dialog.show();else dialog.showModal();place(state,null);
     if(gameId==='prize-claw')startEngine(state);
     state.sync(true);
     return true;
@@ -733,16 +738,16 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
 // Single native host frame. The game engine never installs its own listeners
 // or runs its own RAF, and no elapsed world time is charged on return.
 export function tickFelixArcadeCabinet(game,renderer,dt=0){
-  if(isFelixAirHockeyOpen())return tickFelixAirHockey(game,renderer,dt);
-  if(isFelixArcadeLeaderboardOpen())return tickFelixArcadeLeaderboard(game,renderer,dt);
-  const state=activeCabinet;
+  let active=false;if(isFelixAirHockeyOpen())active=tickFelixAirHockey(game,renderer,dt)||active;if(isFelixArcadeLeaderboardOpen())active=tickFelixArcadeLeaderboard(game,renderer,dt)||active;for(const state of [...cabinets])active=tickCabinet(state,game,renderer,dt)||active;return active;
+}
+function tickCabinet(state,game,renderer,dt){
   if(!state)return false;
-  if(!modalOpen(state)||!sessionValid(state,game)){closeFelixArcadeCabinet('world-changed');return false;}
+  if(!modalOpen(state)||!sessionValid(state,game)){closeCabinet(state,'world-changed');return false;}
   place(state,renderer);
   // A system dialog (controller recovery, defeat, etc.) must hide and pause
   // the mini-game behind it rather than keep killing a player.
-  const top=[...document.querySelectorAll('dialog[open]')].at(-1);
-  if(top!==state.dialog||document.visibilityState==='hidden'){
+  const top=blockingArcadeDialog();
+  if((top&&top!==state.dialog)||document.visibilityState==='hidden'){
     checkVisibility(state);return true;
   }
   if(state.question)return true;
@@ -765,3 +770,5 @@ export function tickFelixArcadeCabinet(game,renderer,dt=0){
 }
 
 
+
+export function joinFelixArcadeCabinet(game,p,id){const s=[...cabinets].find(s=>s.world===game&&s.gameId===id&&modalOpen(s));if(!s)return null;return s.party?.requestJoin(p)?'joined':'next';}

@@ -1,3 +1,4 @@
+import {arcadePlayerPane,prepareArcadeWindow,registerArcadeView,blockingArcadeDialog} from './felix-arcade-session-view.mjs';
 import {readArcadeLeaderboard,readArcadeRankings,readMidnightSurvivalRankings,formatArcadeSurvival} from './felix-arcade-persistence.mjs';
 import {FELIX_ARCADE_ROOM,nearArcadeLeaderboard,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE} from './felix-arcade-layout.mjs';
 import {drawArcadeCabinet,drawArcadeFurniture} from './felix-arcade-room-art.mjs';
@@ -50,7 +51,7 @@ export function felixLeaderboardWorldCanSleep(world,dialog){
 function place(state,renderer){
  const viewport=globalThis.visualViewport,visible={left:viewport?.offsetLeft||0,top:viewport?.offsetTop||0,
  width:viewport?.width||globalThis.innerWidth||640,height:viewport?.height||globalThis.innerHeight||480};
- const pane=cabinetOwnerPane(renderer,state.hero.id,visible),margin=pane.w<480||pane.h<520?7:14;
+ const pane=arcadePlayerPane(state.world,state.hero.id,visible)||cabinetOwnerPane(renderer,state.hero.id,visible),margin=pane.w<480||pane.h<520?7:14;
  const width=Math.max(180,Math.min(840,Math.floor(pane.w-margin*2)));
  const height=Math.max(180,Math.floor(pane.h-margin*2));
  const cx=Math.round(pane.x+pane.w/2),cy=Math.round(pane.y+pane.h/2);
@@ -172,12 +173,12 @@ export function closeFelixArcadeLeaderboard(reason='leave'){
  state.dialog.remove();return true;
 }
 export function openFelixArcadeLeaderboard({game,playerId,controllerIndex,onClose}={}){
- if(typeof document==='undefined'||!game||game.phase!=='play'||isOpen(active)||document.querySelector('dialog[open]'))return false;
+ if(typeof document==='undefined'||!game||game.phase!=='play'||isOpen(active)||blockingArcadeDialog())return false;
  const hero=expeditionPlayers(game)?.find(p=>p.id===playerId);
  if(!hero||hero.hp<=0||hero.spectator||hero.device?.startsWith('net:')||!nearArcadeLeaderboard(hero)||expeditionRoom(game,hero)!==FELIX_ARCADE_ROOM)return false;
  const ownerDevice=hero.device||'keyboard';
  if(controllerIndex!=null&&ownerDevice!=='pad:'+controllerIndex)return false;
- const dialog=element('dialog','wb-felix-arcade-cabinet wb-felix-leaderboard');dialog.id=FELIX_ARCADE_DIALOG;
+ const dialog=element('dialog','wb-felix-arcade-cabinet wb-felix-leaderboard');prepareArcadeWindow(dialog,game,FELIX_ARCADE_DIALOG,playerId);
  dialog.dataset.game='leaderboard';dialog.dataset.ownerDevice=ownerDevice;dialog.dataset.action='false';dialog.dataset.secondary='false';
  dialog.setAttribute('aria-labelledby','felix-arcade-slate-title');
  const frame=element('div','slate-frame'),slate=element('div','slate-surface');
@@ -196,12 +197,12 @@ export function openFelixArcadeLeaderboard({game,playerId,controllerIndex,onClos
  slate.append(head,body,footer);frame.append(slate);dialog.append(frame);
  const previousFocus=document.activeElement;
  const state={world:game,hero,ownerDevice,room:expeditionRoom(game,hero),reality:expeditionReality(game,hero),dialog,heading,subheading,emblem,body,back,close,hint,previousFocus,onClose,closed:false,mode:'overview',detailGame:null,padDir:'',padRepeat:0,padNeedsRelease:ownerDevice.startsWith('pad:'),abort:new AbortController()};
- active=state;const signal=state.abort.signal;
+ active=state;state.unregister=registerArcadeView({world:game,dialog,ownsPlayer:id=>id===hero.id,ownsDevice:device=>device===ownerDevice});const signal=state.abort.signal;
  state.finish=(reason)=>{
-  if(state.closed)return;state.closed=true;if(active===state)active=undefined;
+  if(state.closed)return;state.closed=true;if(active===state)active=undefined;state.unregister?.();
   state.abort.abort();hero.consumeInput=true;hero.interactUsed=true;hero.moving=false;hero.walking=false;hero.charge=0;hero.previousInput={};
   try{onClose?.(reason);}finally{
-   if(previousFocus?.isConnected&&previousFocus!==document.body&&!document.querySelector('dialog[open]'))previousFocus.focus?.({preventScroll:true});
+   if(previousFocus?.isConnected&&previousFocus!==document.body&&!blockingArcadeDialog())previousFocus.focus?.({preventScroll:true});
   }
  };
  dialog.addEventListener('cancel',e=>{e.preventDefault();goBack(state);},{signal});
@@ -239,7 +240,7 @@ export function openFelixArcadeLeaderboard({game,playerId,controllerIndex,onClos
  };
  try{
   document.body.append(dialog);hero.moving=false;hero.walking=false;hero.charge=0;hero.consumeInput=true;hero.interactUsed=true;
-  dialog.showModal();place(state,null);showOverview(state);return true;
+  if(dialog.dataset.arcadeManaged)dialog.show();else dialog.showModal();place(state,null);showOverview(state);return true;
  }catch(error){
   state.finish('open-failed');if(dialog.open)dialog.close();dialog.remove();
   return false;

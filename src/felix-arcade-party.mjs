@@ -28,7 +28,7 @@ export function arcadeInvitationCandidates(world,owner,limit=4){
 }
 function restore(p){p.consumeInput=true;p.interactUsed=true;p.moving=false;p.walking=false;p.charge=0;p.previousInput={};}
 function consume(p){p.consumeInput=true;p.interactUsed=true;p.moving=false;p.walking=false;p.charge=0;}
-export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId,ownerEngine,ownerConfirm,onVersusLeave,askLeave,askHelp,changed,readScore,writeScore,readSave,writeSave,seed}){
+export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId,ownerEngine,ownerConfirm,onVersusLeave,askLeave,askHelp,changed,readScore,writeScore,readSave,writeSave,seed,softInvites=false,isOccupied=()=>false}){
  const pending=new Map(),joined=new Map(),until=Date.now()+15000;
  const candidates=config.single?[]:arcadeInvitationCandidates(world,hero,config.versus?2:4);
  let closed=false,saveClock=0;
@@ -143,7 +143,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
  }
  function refresh(){invites.hidden=!pending.size;dialog.dataset.raceCount=String(config.versus?1:1+joined.size);dialog.dataset.playerCount=String(1+joined.size);dialog.dataset.inviting=String(!!pending.size);changed();}
  function accept(id){
-  const r=pending.get(id);if(!r||!valid(r.player)||closed)return false;
+  const r=pending.get(id);if(!r||!valid(r.player)||isOccupied(r.player)||closed)return false;
   // Versus joins only before the owner begins a round.
   if(config.versus&&ownerEngine().getState().mode!=='title')return decline(id);
   pending.delete(id);r.row.remove();r.needsRelease=true;clear(r);joined.set(id,r);consume(r.player);
@@ -153,7 +153,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
   }catch(error){joined.delete(id);restore(r.player);r.panel?.remove();refresh();return false;}
   refresh();return true;
  }
- function decline(id){const r=pending.get(id);if(!r)return false;pending.delete(id);r.row.remove();restore(r.player);refresh();return true;}
+ function decline(id){const r=pending.get(id);if(!r)return false;pending.delete(id);r.row.remove();if(!softInvites)restore(r.player);refresh();return true;}
  function requestLeave(r){const m=(r.versus?ownerEngine():r.engine)?.getState()?.mode;if(isActiveArcadeRound(m)&&askLeave)return askLeave(r.device,()=>leave(r.player.id));return leave(r.player.id);}
  function leave(id){
   const r=joined.get(id);if(!r)return decline(id);
@@ -161,12 +161,14 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
   else if(r.engine){checkpoint(r,true);r.engine.dispose?.();}
   clear(r);restore(r.player);r.panel?.remove();joined.delete(id);refresh();return true;
  }
- for(const p of candidates){
+ function addCandidate(p){
+ if(pending.has(p.id)||joined.has(p.id))return;
   const r={player:p,device:p.device||'keyboard',needsRelease:true,keys:new Set(),pad:neutral(),pointer:neutral(),choices:[],selection:0,key:'',direction:0,action:false,drop:false,fire:false,secondary:false,actionDown:false};
-  const row=el('div','cab-invite-row');row.append(el('strong','',(p.name||'Player '+p.id)+': join '+(config.versus?'versus?':'score race?')),btn('cab-invite-yes','A · JOIN',()=>accept(p.id)),btn('cab-invite-no','B · NO',()=>decline(p.id)));invites.append(row);r.row=row;pending.set(p.id,r);consume(p);
+  const row=el('div','cab-invite-row');row.append(el('strong','',(p.name||'Player '+p.id)+': join '+(config.versus?'versus?':'score race?')),btn('cab-invite-yes','A · JOIN',()=>accept(p.id)),btn('cab-invite-no','B · NO',()=>decline(p.id)));invites.append(row);r.row=row;pending.set(p.id,r);if(!softInvites)consume(p);
  }
+ if(!softInvites)for(const p of candidates)addCandidate(p);
  refresh();
- function member(device){return [...pending.values(),...joined.values()].find(r=>r.device===device);}
+ function member(device){return [...(softInvites?[]:pending.values()),...joined.values()].find(r=>r.device===device);}
  function routePad(pad,previous=[],mapping={confirm:0,back:1}){
   const r=member('pad:'+pad.index);if(!r)return false;
   const vec=cabinetPadVector(pad),edge=i=>!!pad.buttons[i]?.pressed&&!previous[i],a=mapping.confirm??0,b=mapping.back??1;
@@ -216,7 +218,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
   }
   return second;
  }
- return {versusOpponent:()=>[...joined.values()].find(r=>r.versus)?.player,hasPlayer:id=>pending.has(id)||joined.has(id),hasDevice:device=>!!member(device),hasPad:i=>!!member('pad:'+i),count:()=>joined.size,pendingCount:()=>pending.size,routePad,routeKey,tick,disconnectPad(index){const r=member('pad:'+index);return r?leave(r.player.id):false;},
+ return {versusOpponent:()=>[...joined.values()].find(r=>r.versus)?.player,requestJoin:p=>{if(config.single||isOccupied(p)||joined.size||closed)return false;addCandidate(p);return accept(p.id);},hasPlayer:id=>(!softInvites&&pending.has(id))||joined.has(id),hasDevice:device=>!!member(device),hasPad:i=>!!member('pad:'+i),count:()=>joined.size,pendingCount:()=>pending.size,routePad,routeKey,tick,disconnectPad(index){const r=member('pad:'+index);return r?leave(r.player.id):false;},
   quiet(){for(const r of joined.values()){clear(r);r.needsRelease=true;}},
   checkpoint(finalize=false){for(const r of joined.values())checkpoint(r,finalize);},
   clear(){for(const r of joined.values()){clear(r);if(!r.versus&&r.engine.getState().mode==='playing')r.engine.setPaused(true);checkpoint(r);}},

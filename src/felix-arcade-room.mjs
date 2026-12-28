@@ -5,9 +5,9 @@ import {activeArcadeSeat,nearArcadeSeat,arcadeSeatTaken,sitArcadeChair,nearArcad
 import {FELIX_ARCADE_GHOST_MAZE} from './felix-arcade-layout.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
 import {alleyFlooPrompt,interactFlooHearth} from './diagon-alley.mjs';
-import {openFelixAirHockey} from './felix-arcade-air-hockey.mjs';
+import {openFelixAirHockey,joinFelixAirHockey} from './felix-arcade-air-hockey.mjs';
 import {openFelixArcadeLeaderboard} from './felix-arcade-leaderboard.mjs';
-import {openFelixArcadeCabinet,isFelixArcadeOpen} from './felix-arcade-cabinet.mjs';
+import {openFelixArcadeCabinet,isFelixArcadeOpen,joinFelixArcadeCabinet} from './felix-arcade-cabinet.mjs';
 
 export const inFelixArcade=(g,p)=>!p.room&&expeditionRoom(g,p)===FELIX_ARCADE_ROOM;
 export function felixArcadePrompt(g,p){
@@ -34,11 +34,8 @@ export function interactFelixArcade(g,p){
  if(!board&&!hockey&&!cabinet?.playable)return nearArcadeFelix(g,p)?openArcadeFelixDialogue(g,p):false;
  if(p.spectator||p.device?.startsWith('net:'))return false;
  yieldFelixArcadeResident(g,p,cabinet);
- if(isFelixArcadeOpen()){
-  // The physical machine has one player slot. A second local player keeps
-  // their character and controller; nobody hijacks another player's run.
-  g.message?.('Someone is already playing an arcade cabinet.');return true;
- }
+ if(hockey){const joined=joinFelixAirHockey(g,p);if(joined){if(joined==='next')g.message?.('Join the next Air Hockey game.');return true;}}
+ if(cabinet?.playable&&!hockey&&!board){const joined=joinFelixArcadeCabinet(g,p,cabinet.id);if(joined){if(joined==='next')g.message?.('This game is in progress. Join the next game when it returns to the title.');return true;}}
  const controllerIndex=p.device?.startsWith('pad:')?Number(p.device.slice(4)):undefined;
  p.moving=false;p.walking=false;p.charge=0;p.consumeInput=true;p.interactUsed=true;
  const open=board?openFelixArcadeLeaderboard:hockey?openFelixAirHockey:openFelixArcadeCabinet;

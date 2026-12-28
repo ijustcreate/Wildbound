@@ -1,3 +1,4 @@
+import {arcadeManaged,arcadePlayerPane,prepareArcadeWindow,registerArcadeView,blockingArcadeDialog,arcadeDeviceDialog} from './felix-arcade-session-view.mjs';
 /*! @license Portions adapted from AirHockey, commit 354cf3c7dd8938edf88b45482156b16400bcb699.
 MIT License
 
@@ -441,7 +442,7 @@ const KEYS={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowUp:[0,-1],ArrowDo
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
 function btn(cls,text,label,cb){const e=el('button',cls,text);e.type='button';e.setAttribute('aria-label',label??text);e.addEventListener('click',cb);return e;}
 const open=state=>!!state&&!state.closed&&!!state.dialog.open;
-const sidePlayer=(s,id)=>expeditionPlayers(s.world).some(p=>p.id===id&&!p.spectator&&p.hp>0&&!p.device?.startsWith('net:'));
+const sidePlayer=(s,id)=>(!arcadeManaged(s.world)?expeditionPlayers(s.world).some(p=>p.id===id&&!p.spectator&&p.hp>0&&!p.device?.startsWith('net:')):s.hero.id===id||s.secondHero?.id===id||s.invite?.id===id);
 export function isFelixAirHockeyOpen(playerId){return open(active)&&(playerId==null||sidePlayer(active,playerId));}
 export function felixAirHockeyOwnsPad(index){return open(active)&&active.padSlots.includes(index);}
 export function felixAirHockeyPartnerCanMove(){return false;}
@@ -476,16 +477,16 @@ function persistHockey(s,force=false){
 }
 function pauseState(s){if(s.question)return;updateHockeySlide(null);stopHockeyEffects();if(s.engine.pause()){clearInput(s);persistHockey(s,true);sync(s,true);}}
 function closeState(s,why){
-  if(s.closed)return;s.question?.close();s.question=null;updateHockeySlide(null);stopHockeyEffects();persistHockey(s,true);s.closed=true;clearInput(s);s.abort.abort();if(active===s)active=null;
-  for(const p of expeditionPlayers(s.world))if(!p.spectator&&!p.device?.startsWith('net:')){
+  if(s.closed)return;s.question?.close();s.question=null;updateHockeySlide(null);stopHockeyEffects();persistHockey(s,true);s.closed=true;clearInput(s);s.abort.abort();if(active===s)active=null;s.unregister?.();
+  for(const p of expeditionPlayers(s.world))if(sidePlayer(s,p.id)){
     p.consumeInput=true;p.interactUsed=true;p.moving=false;p.charge=0;p.previousInput={};
   }
   if(s.dialog.open)s.dialog.close();s.dialog.remove();
-  try{s.onClose?.(why);}finally{if(s.prevFocus?.isConnected&&!document.querySelector('dialog[open]'))s.prevFocus.focus?.({preventScroll:true});}
+  try{s.onClose?.(why);}finally{if(s.prevFocus?.isConnected&&!blockingArcadeDialog())s.prevFocus.focus?.({preventScroll:true});}
 }
 export function closeFelixAirHockey(reason='leave'){if(!active)return false;const s=active;if(isArcadeExitRequest(reason)&&isActiveArcadeRound(s.engine.getState().mode)){if(!s.question){clearInput(s);updateHockeySlide(null);stopHockeyEffects();const reset=()=>{s.question=null;clearInput(s);for(const p of s.padSlots)if(p!=null)s.padRelease.add(p);};s.question=createArcadeQuestion(s.dialog,{yes:()=>{reset();closeState(s,'confirmed-exit');},no:reset});}return true;}closeState(s,reason);return true;}
 function place(s){
- const v=globalThis.visualViewport,ww=v?.width||innerWidth,hh=v?.height||innerHeight,portrait=hh>ww;
+ const view=globalThis.visualViewport,visible={left:view?.offsetLeft||0,top:view?.offsetTop||0,width:view?.width||innerWidth,height:view?.height||innerHeight};const pane=arcadePlayerPane(s.world,s.hero.id,visible);const v={offsetLeft:pane?.x??visible.left,offsetTop:pane?.y??visible.top},ww=pane?.w??visible.width,hh=pane?.h??visible.height,portrait=hh>ww;
  const margin=ww<450||hh<500?7:13;
  // Allocate only small physical score/control bars; the table takes remaining viewport.
  const chrome=portrait?(hh<620?164:166):(hh<500?103:135);
@@ -517,7 +518,7 @@ function paidHockeyTransition(s,begin){
  clearInput(s);persistHockey(s,true);sync(s,true);return true;
 }
 function answerInvite(s,yes){
- const invited=s.invite;if(!invited)return;
+ const invited=s.invite;if(!invited)return;if(yes&&arcadeDeviceDialog(s.world,invited.device)&&arcadeDeviceDialog(s.world,invited.device)!==s.dialog){yes=false;}
  s.invite=null;clearInput(s);
  if(!chargeHockey(s,()=>{
   if(yes){
@@ -619,7 +620,7 @@ function sync(s,force=false){
      modeButton(s,'ah-red','NEW GAME','1 PLAYER · 1 gold · Challenge '+difficultyOf(s.difficulty).name,()=>paidHockeyTransition(s,()=>{clearSecondPlayer(s);s.engine.start('solo',s.difficulty);}));
      if(slots.length)modeButton(s,'ah-gold','CONTINUE','Select a three-letter local save code',()=>{s.profileEditing=true;s.phase='';sync(s,true);});
      modeButton(s,'ah-blue','2 PLAYERS','1 gold / same screen, each side',()=>{
-       if(s.availableInvite){s.invite=s.availableInvite;s.availableInvite=null;const pad=s.invite.device?.startsWith('pad:')?Number(s.invite.device.slice(4)):null;if(pad!=null)s.padRelease.add(pad);s.phase='';sync(s,true);}
+       if(s.availableInvite&&(!arcadeDeviceDialog(s.world,s.availableInvite.device)||arcadeDeviceDialog(s.world,s.availableInvite.device)===s.dialog)){s.invite=s.availableInvite;s.availableInvite=null;const pad=s.invite.device?.startsWith('pad:')?Number(s.invite.device.slice(4)):null;if(pad!=null)s.padRelease.add(pad);s.phase='';sync(s,true);}
        else paidHockeyTransition(s,()=>{clearSecondPlayer(s);s.engine.start('duo');});
      });
      modeButton(s,'','RULES: '+(m.rules==='castle'?'CASTLE':'CLASSIC'),m.rules==='castle'?'20 HP each; hit towers or score goals':'First to seven goals',()=>{s.engine.setRules(m.rules==='castle'?'classic':'castle');sync(s,true);select(s,s.menuButtons.length-3);});
@@ -742,11 +743,11 @@ function inputSetup(s){
  };
 }
 export function openFelixAirHockey({game,playerId,controllerIndex,onClose,seed,match='lobby',secondControllerIndex,secondDevice}={}){
- if(typeof document==='undefined'||!game||game.phase!=='play'||open(active)||document.querySelector('dialog[open]'))return false;
+ if(typeof document==='undefined'||!game||game.phase!=='play'||open(active)||blockingArcadeDialog())return false;
  const hero=expeditionPlayers(game).find(p=>p.id===playerId);
  if(!hero||hero.hp<=0||hero.spectator||hero.device?.startsWith('net:'))return false;
  const ownerDevice=hero.device||'keyboard';if(controllerIndex!=null&&ownerDevice!=='pad:'+controllerIndex)return false;
- const d=el('dialog','wb-felix-air-hockey');d.id=FELIX_ARCADE_DIALOG;d.dataset.game='air-hockey';d.setAttribute('aria-label','Felix’s Arcade — Air Hockey');
+ const d=el('dialog','wb-felix-air-hockey');prepareArcadeWindow(d,game,FELIX_ARCADE_DIALOG,playerId);d.dataset.ownerDevice=ownerDevice;d.dataset.game='air-hockey';d.setAttribute('aria-label','Felix’s Arcade — Air Hockey');
  const shell=el('div','ah-shell'),head=el('header','ah-head'),brand=el('div','ah-brand');brand.append(el('span','','FELIX’S ARCADE'),el('strong','','AIR HOCKEY'));
  const label=el('span','ah-tag','FIRST TO 7');head.append(brand,label);
  const frame=el('div','ah-frame'),stage=el('div','ah-stage'),canvas=el('canvas','ah-table');canvas.width=W;canvas.height=H;canvas.tabIndex=0;canvas.setAttribute('aria-label','Air hockey table. With two players, drag from your own end.');
@@ -769,12 +770,12 @@ export function openFelixAirHockey({game,playerId,controllerIndex,onClose,seed,m
  const secondary=secondControllerIndex??(secondDevice?.startsWith('pad:')?Number(secondDevice.slice(4)):null);
  const s={world:game,hero,room:expeditionRoom(game,hero),reality:expeditionReality(game,hero),ownerDevice,secondDevice,invite:null,availableInvite:invite,profileSlot:'legacy',attractTime:0,onClose,dialog:d,canvas,menu,stage,banner,sideHints,scoreEls,nameEls,controlEls,pauseBtn,status,prevFocus,tag:label,difficulty:difficultyOf(savedDifficulty(hero)).id,secondHero:expeditionPlayers(game).find(p=>p!==hero&&p.device&&(p.device===secondDevice||secondary!=null&&p.device==='pad:'+secondary)&&p.profileId)||null,savedTime:-2,savedMode:'',finalState:null,
   engine:createFelixAirHockeyEngine({seed:seed??Math.floor(Math.random()*0x7fffffff),onSound:playHockeyEffect}),keys:new Set(),pointers:new Map(),padSlots:[primary,match==='duo'&&secondary!==primary?secondary:null],padVectors:[{x:0,y:0},{x:0,y:0}],padRelease:new Set([primary,match==='duo'?secondary:null].filter(v=>v!=null)),padDirection:new Map(),menuButtons:[],selected:0,phase:'',portrait:false,layout:'',abort:new AbortController(),closed:false};
- active=s;s.engine.setAppearance(readHockeyAppearance(hero));
+ active=s;s.unregister=registerArcadeView({world:game,dialog:d,ownsPlayer:id=>sidePlayer(s,id),ownsDevice:device=>device===s.ownerDevice||device===s.secondDevice||device===s.invite?.device||s.padSlots.includes(Number(device.startsWith('pad:')?device.slice(4):-1))});s.engine.setAppearance(readHockeyAppearance(hero));
  d.addEventListener('close',()=>closeState(s,'native-close'),{once:true});
  try{
   inputSetup(s);
-  for(const p of expeditionPlayers(game))if(!p.spectator&&!p.device?.startsWith('net:')){p.consumeInput=true;p.moving=false;p.interactUsed=true;p.charge=0;}
-  d.showModal();place(s);if(match==='solo'||match==='duo')chargeHockey(s,()=>s.engine.start(match));persistHockey(s,true);sync(s,true);return true;
+  for(const p of expeditionPlayers(game))if(sidePlayer(s,p.id)){p.consumeInput=true;p.moving=false;p.interactUsed=true;p.charge=0;}
+  if(d.dataset.arcadeManaged)d.show();else d.showModal();place(s);if(match==='solo'||match==='duo')chargeHockey(s,()=>s.engine.start(match));persistHockey(s,true);sync(s,true);return true;
  }catch(e){console.error('Air hockey could not start',e);closeState(s,'open-failed');return false;}
 }
 export function tickFelixAirHockey(game,renderer,dt=0){
@@ -782,7 +783,7 @@ export function tickFelixAirHockey(game,renderer,dt=0){
  if(!open(s)||!valid(s,game)){closeState(s,'world-changed');return false;}
  place(s);
  if(s.invite&&(!expeditionPlayers(game).includes(s.invite)||s.invite.hp<=0||s.invite.spectator||expeditionRoom(game,s.invite)!==s.room||expeditionReality(game,s.invite)!==s.reality))answerInvite(s,false);
- if([...document.querySelectorAll('dialog[open]')].at(-1)!==s.dialog||document.visibilityState==='hidden'){pauseState(s);return true;}
+ if((blockingArcadeDialog()&&blockingArcadeDialog()!==s.dialog)||document.visibilityState==='hidden'){pauseState(s);return true;}
  if(s.question)return true;
  const m=s.engine.getState();
  if(m.mode==='playing'){
@@ -800,3 +801,5 @@ export function tickFelixAirHockey(game,renderer,dt=0){
  }
  s.attractTime=(s.attractTime+Math.max(0,Math.min(.05,Number(dt)||0)))%600;updateHockeySlide(m);persistHockey(s);sync(s);drawFelixAirHockey(s.canvas,s.engine,s.portrait,s.attractTime);return true;
 }
+
+export function joinFelixAirHockey(game,p){const s=active;if(!open(s)||s.world!==game)return null;const mode=s.engine.getState().mode;if(mode!=='lobby'&&!s.invite)return 'next';if(s.secondHero)return 'next';s.invite=p;answerInvite(s,true);return 'joined';}

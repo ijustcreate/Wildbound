@@ -59,7 +59,7 @@ export function drawFelixArcadeScene(renderer,g,w,h,bounds,party,promptFor){
  const nearby=new Set(party.filter(p=>!owners?.length||owners.includes(p.id)).map(p=>nearArcadeAirHockey(p)?'air-hockey':nearArcadeSkeeBall(p)?nearestArcadeSkeeBall(p)?.id:nearestArcadeCabinet(p)?.id).filter(Boolean));
  const resident=arcadeFelixResident(g),bestSkee=readBoardRows().find(r=>r.gameId==='skee-ball')?.score||0;
  if(resident?.phase!=='playing'||!resident.cabinet?.startsWith('skee-ball'))pretend.delete(g);
- const physicalState=o=>o.kind==='skee-ball'?{state:arcadeSkeeBallView(g,o.id)||residentSkee(g,resident,o,time),best:bestSkee}:o.kind==='pinball'?{active:resident?.phase==='playing'&&resident.cabinet===o.id||!!globalThis.document?.querySelector?.('dialog#felix-arcade-cabinet[open][data-game="'+o.id+'"]')}:null;
+ const physicalState=o=>o.kind==='skee-ball'?{state:arcadeSkeeBallView(g,o.id)||residentSkee(g,resident,o,time),best:bestSkee}:o.kind==='pinball'?{active:resident?.phase==='playing'&&resident.cabinet===o.id||!!globalThis.document?.querySelector?.('dialog[data-arcade-window][open][data-game="'+o.id+'"]')}:null;
  const entries=[
   ...FELIX_ARCADE_CABINETS.map(o=>({depth:o.y+arcadeCabinetFootprint(o).hy,paint:()=>{
    drawArcadeCabinet(c,o,time);drawArcadeAttract(c,o,time);if(nearby.has(o.id))drawArcadeCabinetMarquee(c,o);

@@ -1,3 +1,4 @@
+import {blockingArcadeDialog,arcadeDeviceDialog} from './src/felix-arcade-session-view.mjs';
 import {createLiveDiagnosticReporter} from './src/live-diagnostic-reporter.mjs';
 import {eventTestPopup} from './src/event-test-board.mjs';
 import {multiplayerViewMode,setMultiplayerViewMode} from './src/multiplayer-view-setting.mjs';
@@ -203,7 +204,7 @@ const pauseCheat = createPauseCheatTracker();
 let minimapCheatUnlocked=false,minimapTravelHeld=false;
 const campPauseOpen = () => $('settings-dialog').open && $('settings-dialog').dataset.pauseMenu==='true';
 const pauseMenuHost = () => campPauseOpen() ? $('settings-dialog') : $('pause-dialog');
-const pauseCheatActive = () => screen==='play' && game.phase==='play' && paused && $('pause-dialog').open && [...document.querySelectorAll('dialog[open]')].at(-1)===pauseMenuHost();
+const pauseCheatActive = () => screen==='play' && game.phase==='play' && paused && $('pause-dialog').open && blockingArcadeDialog()===pauseMenuHost();
 function pressPauseCheat(device='keyboard'){
   if(pauseCheat.press(pauseCheatActive())){
     const owner=game.players.find(p=>p.device===device);
@@ -232,7 +233,7 @@ function requestControllerClaim(pad, key, joinRequested = false, settingsRequest
       controllerClaims.set(pad.index, key);
       request.afterClaim?.();
       if(request.joinRequested && screen==='lobby')pendingControllerJoins.add(key);
-      if(request.settingsRequested && screen===request.requestedScreen && !document.querySelector('dialog[open]'))
+      if(request.settingsRequested && screen===request.requestedScreen && !blockingArcadeDialog())
         pendingControllerSettings.add(key);
     }
   }).catch(() => {}).finally(() => pendingControllerClaims.delete(key));
@@ -296,13 +297,13 @@ setInterval(()=>{
  if(!pageAudioActive){music.pause();musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();return;}
   if(designer?.dialog.open){musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();return;}
  const target=soundEnabled?musicVolume*audio.settings.master*(performance.now()<(audio.duckUntil||0)?.4:1):0;
- const cab=document.getElementById('felix-arcade-cabinet');
- const cabActive=!!cab?.open,top=cabActive?[...document.querySelectorAll('dialog[open]')].at(-1):null;
+ const openCabinets=[...document.querySelectorAll('dialog[data-arcade-window][open]')],cab=openCabinets[0];
+ const cabActive=!!cab?.open,top=blockingArcadeDialog()||cab;
  const duck=performance.now()<(audio.duckUntil||0)?.4:1;
  const cabMode=top!==cab?'obscured':cab?.dataset.phase||'playing';
  const worldShare=arcadeMusic.update({id:cabActive?cab.dataset.game:null,mode:cabMode,enabled:soundEnabled,volume:musicVolume,active:pageAudioActive,preview:!!previewTrack,duck},dt);
- if(!soundEnabled||!audio.settings.master||!audio.settings.sfx||!cabActive||cabMode==='paused'||cabMode==='obscured')stopMidnightEffects();
- if(!soundEnabled||!audio.settings.master||!cabActive||cab.dataset.game!=='frog-crossing'||cabMode==='paused'||cabMode==='obscured')stopFrogEffects();
+ if(!soundEnabled||!audio.settings.master||!audio.settings.sfx||!openCabinets.some(d=>d.dataset.game==='midnight-hunt'&&d.dataset.phase!=='paused')||top&&top!==cab)stopMidnightEffects();
+ if(!soundEnabled||!audio.settings.master||!openCabinets.some(d=>d.dataset.game==='frog-crossing'&&d.dataset.phase!=='paused')||top&&top!==cab)stopFrogEffects();
  music.update({enabled:soundEnabled,volume:musicVolume*audio.settings.master,intensity:musicIntensity,preview:!!previewTrack,duck:duck*worldShare},dt);
  if(!soundEnabled||musicVolume<=0){musicPreview.pause();musicPreview.volume=0;return;}
  musicPreview.volume+=(Math.max(0,Math.min(1,previewTrack?target:0))-musicPreview.volume)*.12;
@@ -818,7 +819,7 @@ $("room-join").onclick = async () => {
 };
 function renderLobby() { playableLobby?.sync();renderRoster(); }
 function joinLobbyDevice(device, pad) {
-  if (screen !== 'lobby' || document.querySelector('dialog[open]')) return null;
+  if (screen !== 'lobby' || blockingArcadeDialog()) return null;
   const player = game.addPlayer(device);
   if (!player) return null;
   if (pad) {
@@ -1093,7 +1094,7 @@ function renderRoster() {
       portraitWrap.type='button';
       portraitWrap.setAttribute('aria-label','Open '+p.name+'’s inventory');
       portraitWrap.onclick=()=>{
-        if(paused||p.ui||p.lobbyDisconnected||liveEditor.active||document.querySelector('dialog[open]'))return;
+        if(paused||p.ui||p.lobbyDisconnected||liveEditor.active||blockingArcadeDialog())return;
         if(screen==='lobby'){
           const member=playableLobby?.state.members.get(p.id);
           if(!member?.spawned||member.panel||playableLobby.boardReadyMenuOpen)return;
@@ -2076,11 +2077,22 @@ if(webLandscape){
 window.addEventListener('keydown',e=>{
   if (warming) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   if(screen!=='play'||!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyE'].includes(e.code))return;
-  if(!chessTablePartner(game,document.querySelector('dialog[open]'),'keyboard'))return;
+  if(!chessTablePartner(game,blockingArcadeDialog(),'keyboard'))return;
   e.preventDefault();e.stopPropagation();keys.add(e.code);
 },true);
+for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
+  if(screen!=='play'||blockingArcadeDialog())return;
+  const owner=arcadeDeviceDialog(game,'keyboard');
+  if(owner){
+    if(type==='keydown'){arcadeKeyboardRelease.add(e.code);keys.delete(e.code);}else{arcadeKeyboardRelease.delete(e.code);keys.delete(e.code);}
+    if(!owner.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();owner.dispatchEvent(new KeyboardEvent(type,{key:e.key,code:e.code,repeat:e.repeat,bubbles:true,cancelable:true,shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,altKey:e.altKey}));}
+    return;
+  }
+  if(e.target.closest?.('[data-arcade-managed]')&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','KeyF','KeyJ','KeyI','Space'].includes(e.code)){e.preventDefault();e.stopPropagation();if(type==='keydown')keys.add(e.code);else keys.delete(e.code);}
+},true);
 window.addEventListener("keydown", (e) => {
-  const modal = [...document.querySelectorAll('dialog[open]')].at(-1);
+  if(screen==='play'&&arcadeDeviceDialog(game,'keyboard')&&!blockingArcadeDialog())return;
+  const modal = blockingArcadeDialog();
   if(modal?.id==='felix-arcade-cabinet'){
     const arcadeVisitor=felixArcadePartnerCanMove(game,modal,'keyboard');
     const direction=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code);
@@ -2114,7 +2126,7 @@ window.addEventListener("keydown", (e) => {
     if(!e.repeat)pressPauseCheat();
     return;
   }
-  if(screen==='play'&&!document.querySelector('dialog[open]')){
+  if(screen==='play'&&!blockingArcadeDialog()){
     const token={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyA:'a',KeyB:'b',Backspace:'select',Enter:'start'}[e.code];
     if(token&&!e.repeat)feedDebugCode(token);
   }
@@ -2123,7 +2135,7 @@ window.addEventListener("keydown", (e) => {
     !playableLobby?.isPlayingTelevision('keyboard') &&
     (e.code === "AltLeft" || e.code === "AltRight") &&
     !e.repeat &&
-    !document.querySelector("dialog[open]")
+    !blockingArcadeDialog()
   ) {
     e.preventDefault();
     lootDetailsVisible = !lootDetailsVisible;
@@ -2185,7 +2197,7 @@ window.addEventListener("keydown", (e) => {
   if (
     e.code === "KeyB" &&
     screen === "play" &&
-    !document.querySelector("dialog[open]") &&
+    !blockingArcadeDialog() &&
     !e.repeat
   ) {
     boardPinned = !boardPinned;
@@ -2194,7 +2206,7 @@ window.addEventListener("keydown", (e) => {
   if (
     e.key === "Escape" &&
     screen === "play" &&
-    !document.querySelector("dialog[open]")
+    !blockingArcadeDialog()
   ) {
     e.preventDefault();
     if(!e.repeat)pause();
@@ -2246,7 +2258,7 @@ $("game-canvas").addEventListener("pointermove", (e) => {
 });
 $("game-canvas").addEventListener("pointerdown", (e) => {
   if(screen==="play"&&!paused&&!liveEditor.active&&game.trainTest?.boardInvitation){if(e.button===0)boardInvitationPointer(renderer,game,e.clientX,e.clientY);e.preventDefault();return;}
-  if(e.button===0&&screen==='play'&&!paused&&!liveEditor.active&&renderer?.viewport&&!document.querySelector('dialog[open]')){
+  if(e.button===0&&screen==='play'&&!paused&&!liveEditor.active&&renderer?.viewport&&!blockingArcadeDialog()){
     const point=renderer.screenToWorld(e.clientX,e.clientY);
     const rect=renderer.canvas.getBoundingClientRect(),sx=(e.clientX-rect.left)/rect.width*renderer.viewport.w,sy=(e.clientY-rect.top)/rect.height*renderer.viewport.h;
     const view=renderer.splitViews?.find(v=>v.poly?pointInCell(sx,sy,v.poly):sx>=v.x&&sx<=v.x+v.w&&sy>=v.y&&sy<=v.y+v.h);
@@ -2257,14 +2269,14 @@ $("game-canvas").addEventListener("pointerdown", (e) => {
   if (e.pointerType === 'touch' && touchControls?.enabled() && !liveEditor.active) return;
   if(liveEditor.pointerDown(e)){e.preventDefault();return;}
   if(e.button===0&&minimapTravelHeld&&e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&screen==='play'&&!paused&&!liveEditor.active&&
-     rooms.role!=='client'&&!document.querySelector('dialog[open]')){
+     rooms.role!=='client'&&!blockingArcadeDialog()){
     const target=minimapTravelPoint(renderer,e.clientX,e.clientY);
     if(target)travelFromDevMinimap(game,target);
     e.preventDefault();return;
   }
   if (e.button === 2) mouse.dash = true;
   if (e.button === 0) {
-    if(screen==='play'&&!paused&&renderer?.viewport&&game?.trainTest?.design?.wildLands&&!document.querySelector('dialog[open]')){
+    if(screen==='play'&&!paused&&renderer?.viewport&&game?.trainTest?.design?.wildLands&&!blockingArcadeDialog()){
       const explorer=game.players.find(p=>rooms.role==='client'?p.id===rooms.playerId:p.device==='keyboard');
       if(shackTrapdoorClick(game,explorer,renderer.screenToWorld(e.clientX,e.clientY))){
         mouse.shackInteract=true;
@@ -2335,7 +2347,7 @@ const modalControllerHeld = new Set();
 // not the entire controller (sticks can be already moving or drifting).
 const chessExitHeld = new Map();
 function dialogController(pad, previous) {
-  const dialog = [...document.querySelectorAll("dialog[open]")].at(-1);
+  const dialog = blockingArcadeDialog();
   if (!dialog) return;
   const menuButtons=controllerMenuButtons(pad);
   if(dialog.dataset.ownerDevice && dialog.dataset.ownerDevice!=='pad:'+pad.index&&!dialog.acceptsFelixArcadePad?.(pad.index)){
@@ -2527,7 +2539,7 @@ function inputFrame() {
   // Snapshot every pad before dispatch: player one can close chess while player
   // two is still waiting to be processed in this same input frame.
   const chessWasOpen = document.querySelector('#wildbound-chess[open]');
-  const arcadeWasOpen = document.querySelector('#felix-arcade-cabinet[open]');
+  const arcadeWasOpen = document.querySelector('#felix-arcade-cabinet[open]:not([data-arcade-managed])');
   if(arcadeWasOpen&&!felixArcadePartnerCanMove(game,arcadeWasOpen,'keyboard')){
     for(const key of keys)arcadeKeyboardRelease.add(key);
     keys.clear();mouse.down=false;mouse.dash=false;
@@ -2543,10 +2555,10 @@ function inputFrame() {
   for (const rawPad of pads) {
     let pad=rawPad;
     let previous = previousPads.get(pad.index) || [];
-    const openDialog = [...document.querySelectorAll("dialog[open]")].at(-1),
+    const openDialog = blockingArcadeDialog(),
       modal = !!openDialog;
     const held=chessExitHeld.get(pad.index);
-    if(!modal&&held){
+    if(!modal&&held&&!arcadeDeviceDialog(game,'pad:'+pad.index)){
       for(const index of held)if(!pad.buttons[index]?.pressed)held.delete(index);
       if(!held.size)chessExitHeld.delete(pad.index);
       else pad={...pad,index:pad.index,id:pad.id,mapping:pad.mapping,connected:pad.connected,axes:pad.axes,
@@ -2602,7 +2614,7 @@ function inputFrame() {
         requestControllerClaim(pad, claimKey,
           screen==='lobby' && !modal && (lobbyLanding?.active ? active : rising && !pad.buttons[9]?.pressed),
           !lobbyLanding?.active && !!pad.buttons[9]?.pressed && !previous[9] && ['home','lobby'].includes(screen) && !modal,
-          snapshot?()=>{if(openDialog.open&&document.querySelector('dialog[open]')===openDialog)dialogController(snapshot,previous);}:null);
+          snapshot?()=>{if(openDialog.open&&blockingArcadeDialog()===openDialog)dialogController(snapshot,previous);}:null);
       }
       previousPads.set(pad.index, pad.buttons.map((b) => b.pressed));
       continue;
@@ -2662,6 +2674,12 @@ function inputFrame() {
         if ($("pause-dialog").open) $("pause-text").textContent =
           "Controller reconnected. Resume when everyone is ready.";
       }
+    }
+    const managedCabinet=!modal&&!paused&&screen==='play'&&arcadeDeviceDialog(game,device);
+    if(managedCabinet){
+      chessExitHeld.set(pad.index,new Set(Array.from(pad.buttons).flatMap((b,i)=>b.pressed?[i]:[])));
+      managedCabinet.stepFelixArcadeController?.(pad,previous,controllerMenuButtons(pad));
+      inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;
     }
     if (modal) {
       if(studioPreviewOwnsPad(pad.index)){previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));inputs[device]={};continue;}
@@ -2939,7 +2957,7 @@ function inputFrame() {
     dropOne: keys.has("Delete") && (keys.has("ShiftLeft") || keys.has("ShiftRight")),
   };
   const lobbyPanel = screen === 'lobby' && playableLobby?.state.members.get(p?.id)?.panel;
-  const touchAvailable = !paused && !liveEditor.active && !document.querySelector('dialog[open]') &&
+  const touchAvailable = !paused && !liveEditor.active && !blockingArcadeDialog() &&
     !(screen === 'lobby' && playableLobby?.boardReadyMenuOpen);
   const touch = touchControls?.read({
     screen,
@@ -2955,13 +2973,14 @@ function inputFrame() {
     if (x || y) Object.assign(inputs.keyboard, {x, y, walkX: x, walkY: y});
     if (aimX || aimY) Object.assign(inputs.keyboard, {aimX, aimY});
   }
-  if(document.querySelector('#observatory-dialog[open],#felix-arcade-cabinet[open]')){
-    const modal=[...document.querySelectorAll('dialog[open]')].at(-1);
+  if(document.querySelector('#observatory-dialog[open],#felix-arcade-cabinet[open]:not([data-arcade-managed])')){
+    const modal=blockingArcadeDialog();
     const keyboard=inputs.keyboard;
     // Keep button values for the modal release latch. Only the partner's movement can pass through.
     Object.assign(keyboard,{walkX:0,walkY:0,aimX:0,aimY:0});
     if(screen!=='play'||(!observatoryPartnerCanMove(game,modal,'keyboard')&&!felixArcadePartnerCanMove(game,modal,'keyboard')))Object.assign(keyboard,{x:0,y:0});
   }
+  if(arcadeDeviceDialog(game,'keyboard')){for(const key of keys)arcadeKeyboardRelease.add(key);keys.clear();mouse.down=false;mouse.dash=false;inputs.keyboard={};}
   mouse.shackInteract=false;
   return inputs;
 }
@@ -3036,7 +3055,7 @@ function frame(now) {
     pollBrowserLandingWarmup();
     liveEditor.tick();
     const preparingMotion = screen === 'play' && !!adventureMotionRequest;
-    const wasBlocked = paused || preparingMotion || liveEditor.holding || !!document.querySelector('dialog[open]');
+    const wasBlocked = paused || preparingMotion || liveEditor.holding || !!blockingArcadeDialog();
     const inputs = warming ? {} : inputFrame();
     if(screen==='play')tickFelixArcadeCabinet(game,renderer,dt);
     else syncArcadeSkeeBallQuestions(null,null);
@@ -3050,7 +3069,7 @@ function frame(now) {
         controllers:Array.from(getGamepads()||[]).filter(Boolean).map(p=>({index:p.index,id:p.id,claimed:controllerClaims.has(p.index),axes:p.axes,buttons:p.buttons.map((b,i)=>b.pressed?i:-1).filter(i=>i>=0)})),
         settings:{map:$('environment').value,difficulty:$('difficulty').value,dice:Number($('dice-count').value)},errors:diagnosticErrors});
     }
-    const modal=document.querySelector('dialog[open]');
+    const modal=blockingArcadeDialog();
     // A stationary local solo cabinet owns the same retained backdrop and
     // world clock as chess. Co-op partners keep their own simulation.
     const sleepMinigame = screen==='play' && !warming && !preparingMotion && !paused &&

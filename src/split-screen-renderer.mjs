@@ -1,3 +1,4 @@
+import {arcadeSplitActive} from './felix-arcade-session-view.mjs';
 import {drawSpeedometer,mapleActive,withMapleView} from './car-time.mjs';
 import {cameraParty} from './camera-party.mjs';
 import {celShadingEnabled} from './cel-shading.mjs';
@@ -63,7 +64,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const maps=new Map(game.players.map(p=>[p.id,roomFor(p)]));
  const differentMaps=(partitioned||whaleMixed||aquariumMixed)&&new Set(players.map(p=>maps.get(p.id))).size>1;
  // Coordinates on different maps have no bearing on the pane divider.
- const saved=cameraSettings(),mode=effectiveMultiplayerViewMode(multiplayerViewMode(),game.players.length),fixedParty=(mode==='vertical'||mode==='horizontal')&&players.length===2;
+ const saved=cameraSettings(),mode=arcadeSplitActive(game)?'vertical':effectiveMultiplayerViewMode(multiplayerViewMode(),game.players.length),fixedParty=(mode==='vertical'||mode==='horizontal')&&players.length===2;
  const together=mode==='together'&&!differentMaps;
  if(mode==='together'&&differentMaps&&!game.sharedViewReunionNotice){game.sharedViewReunionNotice=true;game.message?.('Reunite your party to restore Shared screen only. Existing separate areas stay visible until then.');}
  else if(!differentMaps&&game.sharedViewReunionNotice)delete game.sharedViewReunionNotice;
@@ -107,7 +108,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const oldKeys=root.splitViews?.map(v=>v.key).join('|'),newKeys=cells.map(v=>v.key).join('|');if(oldKeys&&oldKeys!==newKeys&&!roomChanged&&!root.splitMotion.cuts.size){const canvas=document.createElement('canvas');canvas.width=root.canvas.width;canvas.height=root.canvas.height;canvas.getContext('2d').drawImage(root.canvas,0,0);root.topologyFrame={canvas,at:root.splitMotion.time};}else if(roomChanged||root.splitMotion.cuts.size)root.topologyFrame=null;
  const starting=!root.splitViews?.length;if(starting){root.splitBirth=root.splitMotion.time;root.splitFrom=!differentMaps&&root.sharedFrame?.game===game?{...root.sharedFrame.camera}:null;}
  if(differentMaps)root.splitFrom=null;
- const splitAge=root.splitMotion.time-root.splitBirth,immediate=s.reducedMotion||differentMaps,reveal=immediate?1:smooth(splitAge/s.splitDuration),zoomReveal=immediate?1:smooth(splitAge/Math.max(s.splitDuration*1.24,s.splitDuration+.14)),merge=smooth(root.multiplayerPolicy.mergeProgress||0);
+ const splitAge=root.splitMotion.time-root.splitBirth,immediate=s.reducedMotion||differentMaps||arcadeSplitActive(game),reveal=immediate?1:smooth(splitAge/s.splitDuration),zoomReveal=immediate?1:smooth(splitAge/Math.max(s.splitDuration*1.24,s.splitDuration+.14)),merge=smooth(root.multiplayerPolicy.mergeProgress||0);
  const cacheWorld=game.seed+':'+game.generatedEnvironment;if(root.cacheWorld!==cacheWorld){root.decorationCache=new DecorationCache();root.actorPoseCache=new ActorPoseCache();root.cacheWorld=cacheWorld;}root.decorationCache ||= new DecorationCache();root.actorPoseCache ||= new ActorPoseCache();root.grassField ||= new GrassFieldRenderer();root.railwayGrass ||= new GrassFieldRenderer();
  // Root observes discontinuities once; individual panes own their cuts and fades.
  snapPortalCamera(root,game,cells[0].camera);root.cameraOverride=null;root.splitRenderers ||= new Map();const keep=new Set(cells.map(v=>v.key)),ctx=root.ctx,direct=!celShadingEnabled()&&!twilightRippleActive(game),rootDensity=root.canvas.width/w;
