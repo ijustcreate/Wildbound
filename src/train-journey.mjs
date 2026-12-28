@@ -5,10 +5,10 @@ export function trainCarName(car,short=false){return (short?{engine:'Cab',tender
 export function emergencyTrainBrake(g,p,car){
  const t=g.trainTest;if(!t||!p.trainRide?.driving||t.driver!==p.id)return false;
  cancelConductorDestination(t);t.engine=false;t.throttle=0;t.emergencyBrake=true;delete t.autoStationStop;delete t.requestedStop;
- t.notice='Emergency brake applied. Restart the engine at the console to release it.';t.noticeUntil=t.time+6;playTrainAudio(g.trainAudio,'brake',car||p,t.speed);return true;
+ t.notice='Emergency brake applied. Restart the engine at the console to release it.';t.noticeUntil=t.time+6;playTrainAudio(g.trainAudio,'brake',car||p,t.speed,g);return true;
 }
 // All manual/arrival bells share the same short damped motion epoch and cue.
-export function ringTrainBell(g,engine){const t=g.trainTest;if(!t)return false;t.bellStartedAt=t.time;playTrainAudio(g.trainAudio,'bell',engine,t.speed);return true;}
+export function ringTrainBell(g,engine){const t=g.trainTest;if(!t)return false;t.bellStartedAt=t.time;playTrainAudio(g.trainAudio,'bell',engine,t.speed,g);return true;}
 export function trainBellAngle(time,startedAt){const age=time-startedAt;if(!Number.isFinite(age)||age<0||age>=1.2)return 0;return Math.round(Math.sin(age*Math.PI*7)*.38*(1-age/1.2)*20)/20;}
 export function trainBrakingPower(t){return t.design.brakePower*(t.emergencyBrake?3:1);}
 export function tickTrainJourney(g,dt,previousDistance,previousRoute,engine){
@@ -16,7 +16,7 @@ export function tickTrainJourney(g,dt,previousDistance,previousRoute,engine){
  if(t.derailed){delete t.conductorWhistles;return;}
  const arrival=t.conductorWhistles;
  if(arrival&&engine&&t.time>=arrival.next){
-  playTrainAudio(g.trainAudio,'whistle',engine,t.speed);
+  playTrainAudio(g.trainAudio,'whistle',engine,t.speed,g);
   if(--arrival.remaining>0)arrival.next=t.time+1.8;
   else delete t.conductorWhistles;
  }
@@ -26,7 +26,7 @@ export function tickTrainJourney(g,dt,previousDistance,previousRoute,engine){
  t.lastArrivalKey=key;
  if(t.conductorDestination&&stop.distance<t.conductorDestination.distance-.005){
   t.stationCallout={name:stop.name,passing:true,until:t.time+5};
-  playTrainAudio(g.trainAudio,'whistle',engine,t.speed);
+  playTrainAudio(g.trainAudio,'whistle',engine,t.speed,g);
   return;
  }
  t.arrivalBellCount=(t.arrivalBellCount||0)+1;t.stationCallout={name:stop.name,until:t.time+5};ringTrainBell(g,engine);

@@ -285,6 +285,8 @@ import {northernBeaconSubject,drawBeaconSubject,drawTwilightIslandPeople,drawTwi
 import {drawNorthDesertPyramid,NORTH_PYRAMID} from './wildbound-north-desert.mjs';
 import {drawNorthDesertWind} from './wildbound-north-desert-art.mjs';
 import {drawVoidPyramid,drawVoidPyramidQuicksand} from './void-pyramid-art.mjs';
+import {pyramidMazeRoom} from './void-maze-layout.mjs';
+import {drawVoidMazeMap,drawVoidMazeScene} from './void-maze-scene.mjs';
 import {drawVoidPyramidRoomMap,drawVoidPyramidRoomScene} from './void-pyramid-scene.mjs';
 import {trialRoom} from './sister-layout.mjs';
 import {drawTrialMap} from './sister-temple-art.mjs';
@@ -786,6 +788,7 @@ function paintTrainTestMap(renderer,g,w,h){
   return;
  }
  if(trialRoom(d.activeRoom)){drawTrialMap(renderer,g,w,h);return;}
+ if(pyramidMazeRoom(d.activeRoom)){drawVoidMazeMap(renderer,g,w,h);return;}
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM){drawVoidPyramidRoomMap(renderer,g,w,h);return;}
  if(inHogwarts(g)){drawHogwartsMap(renderer,g,w,h);return;}
  if(drawScoobyCaseMap(renderer,g,w,h))return;
@@ -946,7 +949,7 @@ function drawTrainScene(renderer,g,dt){
  const costs={},start=performance.now();let last=start;const mark=name=>{const now=performance.now();costs[name]=now-last;last=now;};
  syncStationAssets(g);
  const t=g.trainTest,d=t.design,{w,h}=renderer.resize(),ctx=renderer.ctx,hollow=d.activeRoom===HOLLOW_ROOM,pitch=inQuidditch(g),arena=inDiagonArena(g);
- const cottage=d.activeRoom===COTTAGE,vault=d.activeRoom===VAULTS,den=d.activeRoom===DEN,cove=d.activeRoom===COVE,caverns=cove||cottage||vault||d.activeRoom==='caverns',pyramidRoom=d.activeRoom===TWILIGHT_PYRAMID_ROOM||trialRoom(d.activeRoom),showRailway=d.activeRoom!==FELIX_ARCADE_ROOM&&!onCourt(t)&&!den&&!hollow&&!caverns&&!pyramidRoom;
+ const cottage=d.activeRoom===COTTAGE,vault=d.activeRoom===VAULTS,den=d.activeRoom===DEN,cove=d.activeRoom===COVE,caverns=cove||cottage||vault||d.activeRoom==='caverns',pyramidRoom=d.activeRoom===TWILIGHT_PYRAMID_ROOM||pyramidMazeRoom(d.activeRoom)||trialRoom(d.activeRoom),showRailway=d.activeRoom!==FELIX_ARCADE_ROOM&&!onCourt(t)&&!den&&!hollow&&!caverns&&!pyramidRoom;
  const motion=renderer.trainMotionFrame?.train===t?renderer.trainMotionFrame:null;
  const party=g.players.filter(p=>!p.room).map(p=>presentTrainActor(motion,greyhavenOutlawActor(g,expeditionPlayerPresentation(g,p))));
  const timing=t.profileTravel?travelProfile(costs,party):null;
@@ -1077,6 +1080,7 @@ function drawTrainScene(renderer,g,dt){
  if(d.activeRoom===FELIX_ARCADE_ROOM){t.preparing=false;g.scenery=[];drawFelixArcadeScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
  if(d.activeRoom===ALIEN_CAVE_ROOM){t.preparing=false;g.scenery=[];drawAlienCaveScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
  if(d.activeRoom===WARDROBE_ROOM){t.preparing=false;g.scenery=[];drawWardrobeScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
+ if(pyramidMazeRoom(d.activeRoom)){drawVoidMazeScene(renderer,g,w,h,bounds,party,followingHeroes,trainPrompt);return;}
  if(pyramidRoom){drawVoidPyramidRoomScene(renderer,g,w,h,bounds,party,followingHeroes,trainPrompt);return;}
  if(lockboxes){drawBankLockboxes(renderer,g,w,h,party);return;}
  if(alley){t.preparing=false;drawDiagonAlley(renderer,g,w,h,[...party,...followingHeroes]);if(!renderer.splitChild)drawTrainTestMap(renderer,g,w,h);return;}

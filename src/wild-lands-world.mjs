@@ -33,6 +33,7 @@ import {isLighthouseRoom,twilightLighthouseSurface} from './wildbound-twilight-l
 import {REDWOOD_LAKE,REDWOOD_SITE} from './redwood-layout.mjs';
 import {holidayHubBlocked,holidayRoom,holidayWorldBlocked} from './holiday-layout.mjs';
 import {trialRoom,trialBlocked} from './sister-layout.mjs';
+import {VOID_MAZE_ROOM,VOID_SISTER_ROOM,pyramidMazeRoom} from './void-maze-layout.mjs';
 import {TWILIGHT_PYRAMID_RETURN,TWILIGHT_PYRAMID_ROOM,voidPyramidChamberBlocked} from './twilight-pyramid-layout.mjs';
 // The user's landscape sketch, expressed in world coordinates (Classic is 1600²).
 export const WILD_LANDS_WIDTH=EAST_WILDS_WIDTH,WILD_LANDS_HEIGHT=9600;
@@ -58,7 +59,7 @@ function resolveWildLandsSurface(d,x,y,sketch){
  if(d.activeRoom===COVE)return pool(x,y)<1?'water':'grass';
  if(d.activeRoom===COTTAGE||d.activeRoom===VAULTS||d.activeRoom===DEN||scoobyCase(d.activeRoom))return 'grass';
  if(isLighthouseRoom(d))return 'grass';
- if(trialRoom(d.activeRoom)||d.activeRoom===TWILIGHT_PYRAMID_ROOM)return 'grass';
+ if(trialRoom(d.activeRoom)||d.activeRoom===TWILIGHT_PYRAMID_ROOM||pyramidMazeRoom(d.activeRoom))return 'grass';
  if(holidayRoom(d.activeRoom))return 'grass';
  if(d.activeRoom==='diagon')return gardenPondContains(x,y)?'water':'grass';
  if(d.activeRoom===QUIDDITCH_ROOM)return 'grass';
@@ -258,7 +259,8 @@ export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overF
  if(!d.activeRoom&&Math.hypot(x-DEN_GATE.x,(y-DEN_GATE.y+35)*2)<85+radius)return true;
  if(!d.activeRoom&&brinebellBlocked(d,x,y,radius,overFence,from))return true;
  if(trialRoom(d.activeRoom))return trialBlocked(t,x,y,radius);
- if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
+ if(d.activeRoom===VOID_MAZE_ROOM)return false;
+ if(d.activeRoom===TWILIGHT_PYRAMID_ROOM||d.activeRoom===VOID_SISTER_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);
  if(!d.activeRoom&&holidayHubBlocked(x,y,radius))return true;

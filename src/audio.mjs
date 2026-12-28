@@ -1,3 +1,4 @@
+import {voidMazeAudioStrength} from './void-maze-layout.mjs';
 import {synthesizeGoldPickup} from './gold-pickup-sound.mjs';
 import {courtMaterial} from './maple-ground.mjs';
 import {forestHowlListener,nextForestHowl} from './night-forest-atmosphere.mjs';
@@ -31,6 +32,7 @@ import {isAstralSteed,isAstralSteedFlying} from './broom-mount.mjs';
 import {audioDistance,audioPosition,sameAudioRoom} from './adaptive-music-threat.mjs';
 import {isUndergroundRoom,createUndergroundReverb} from './underground-audio.mjs';
 import {worldAmbienceEmitters,weatherAudioState} from './world-ambience.mjs';
+import {updateVoidPrismTone,releaseVoidPrismTone} from './void-prism-audio.mjs';
 import {DIAGON_FOLEY,diagonFloorMaterial,diagonStreetListeners,fillCascade,inDiagonAudio} from './diagon-alley-audio.mjs';
 import {alleyResidentsFor} from './diagon-residents.mjs';
 import {latestDiagonFootfall} from './diagon-footprints.mjs';
@@ -194,10 +196,11 @@ export class GameAudio {
   const t=this.ctx.currentTime;this.master.gain.setTargetAtTime(this.enabled?clamp(this.settings.master):0,t,.03);
   for(const b of Object.keys(this.buses))this.buses[b].gain.setTargetAtTime(clamp(this.settings[b]),t,.03);
   this.compressor.threshold.value=this.settings.night?-28:-14;this.compressor.knee.value=18;this.compressor.ratio.value=this.settings.night?8:4;
+  if(!this.enabled||!this.settings.master||!this.settings.ambience)releaseVoidPrismTone(this);
   if(!this.enabled||!this.settings.master){this.cancelPending();for(const s of this.voices)this.stopVoice(s);this.ambient(null);}
  }
  suspend(){
-  this.pageActive=false;this.cancelPending();
+  this.pageActive=false;this.cancelPending();releaseVoidPrismTone(this,true);
   for(const s of this.voices)this.stopVoice(s);
   this.ambient(null);
   if(this.weatherAmbient){try{this.weatherAmbient.s.stop();}catch{}this.weatherAmbient=null;}
@@ -258,6 +261,10 @@ export class GameAudio {
   this.worldNoise||=new Map();if(this.worldNoise.has(kind))return this.worldNoise.get(kind);
   const c=this.ctx,duration=kind==='harpsichord'?HARP_DURATION:kind==='cascade'||kind==='bubbles'||kind==='hearth'?5:2;
   const b=c.createBuffer(1,Math.round(c.sampleRate*duration),c.sampleRate),a=b.getChannelData(0);
+  if(kind==='void-vibration'){
+   for(let i=0;i<a.length;i++){const t=i/c.sampleRate,phase=2*Math.PI*t;const beat=.65+.35*Math.sin(phase*3);a[i]=beat*(.43*Math.sin(phase*54)+.24*Math.sin(phase*59)+.13*Math.sin(phase*111));}
+   this.worldNoise.set(kind,b);return b;
+  }
   if(kind==='fluorescent'){
    for(let i=0;i<a.length;i++){const phase=i*2*Math.PI*60/c.sampleRate;a[i]=.46*Math.sin(phase)+.33*Math.sin(2*phase)+.08*Math.sin(4*phase);}
    this.worldNoise.set(kind,b);return b;
@@ -281,6 +288,9 @@ export class GameAudio {
     if(gain>.0001&&gain>(desired.get('storage-tube')?.gain||0))
       desired.set('storage-tube',{kind:'fluorescent',gain,pan:Math.max(-.7,Math.min(.7,dx/150))});
    }
+  }
+  if(active&&this.enabled&&this.settings.master>0&&this.settings.ambience>0){
+   for(const p of this.listeners){const strength=voidMazeAudioStrength(game,p);if(strength===null)continue;desired.set('void-maze-'+p.id,{kind:'void-vibration',gain:.026+strength*.10,pan:0,rate:1+strength*.75});}
   }
   if(scene!==this.worldScene){this.worldScene=scene;this.worldScanAt=0;}
   if(active&&game.phase==='play'&&this.enabled&&this.settings.master>0&&this.settings.ambience>0){
@@ -309,7 +319,8 @@ export class GameAudio {
     if(target.kind==='bubbles')source.playbackRate.value=.7;
     source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.buses.ambience);gain.gain.value=0;source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();};source.start(0,target.kind==='harpsichord'?0:Math.random()*noise.duration);loop={source,filter,gain,pan,kind:target.kind};this.worldLoops.set(key,loop);
    }
-   loop.retireAt=0;loop.pan.pan.setTargetAtTime(target.pan,t,.22);loop.gain.gain.setTargetAtTime(target.gain,t,.32);
+   loop.retireAt=0;loop.pan.pan.setTargetAtTime(target.pan,t,.22);loop.gain.gain.setTargetAtTime(target.gain,t,target.kind==='void-vibration'?.075:.32);
+   if(target.rate)loop.source.playbackRate.setTargetAtTime(target.rate,t,.08);
   }
   for(const [key,loop]of this.worldLoops)if(!desired.has(key)){if(!loop.retireAt){loop.retireAt=t+.85;loop.gain.gain.setTargetAtTime(0,t,.25);}if(t>=loop.retireAt){try{loop.source.stop(t);}catch{}this.worldLoops.delete(key);}}
  }
@@ -503,6 +514,7 @@ export class GameAudio {
   this.lastPortal=transition;
   this.ambient(inLobby?'house_ambient':active&&!['won','lost'].includes(game.phase)&&this.listeners.length?(inRooms?roomAmbient:ambientCue):null);
   this.updateWorldAmbience(game,active&&game.phase==='play',storageActive);
+  updateVoidPrismTone(this,game,active);
   const howl=nextForestHowl(this.forestHowlState??={},game,this.listeners,this.ctx.currentTime,active&&game.phase==='play'&&this.enabled&&this.settings.master>0&&this.settings.ambience>0);
   if(howl)this.play('forestWolfHowl',howl);
   this.updateDiagonFoley(game);

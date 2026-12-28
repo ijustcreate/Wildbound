@@ -15,6 +15,7 @@ import {TWILIGHT_PYRAMID_CHAMBER,TWILIGHT_PYRAMID_EXIT,TWILIGHT_PYRAMID_ROOM,voi
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {drawVoidPyramidChamber,drawVoidPyramidChamberMap,voidPyramidChamberMapBounds} from './void-pyramid-chamber-art.mjs';
 import {drawVoidPrism,drawVoidPrismGround} from './void-pyramid-prism-art.mjs';
+import {voidPrismMotion} from './void-prism-spin.mjs';
 import {dreamRealmSources} from './iri-dream.mjs';
 import {drawCastlePrompts,drawRailwayRoomNotice} from './wild-castle-scene.mjs';
 
@@ -48,7 +49,7 @@ export function drawVoidPyramidRoomScene(renderer,g,w,h,bounds,party,followers,p
  renderer.drawCombatGround(g,w,h);
  const actors=[...party,...followers,...renderedEnemyActors(g),...g.ghosts].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g).map(subject=>({...subject,companion:true}));
- const subjects=[...actors.map(actor=>({actor,depth:actor.y})),...companions,...props,...(temple?[]:[{depth:TWILIGHT_PYRAMID_CHAMBER.y,paint:()=>drawVoidPrism(c,g.time,dreamLights)}])].sort((a,b)=>a.depth-b.depth);
+ const subjects=[...actors.map(actor=>({actor,depth:actor.y})),...companions,...props,...(temple?[]:[{depth:TWILIGHT_PYRAMID_CHAMBER.y,paint:()=>drawVoidPrism(c,g.time,dreamLights,voidPrismMotion(g,party))}])].sort((a,b)=>a.depth-b.depth);
  for(const subject of subjects){
   if(subject.paint){subject.paint();continue;}
   if(subject.companion){drawExpeditionCompanion(c,subject,g.time);continue;}

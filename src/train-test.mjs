@@ -140,7 +140,9 @@ import {activeLibrarySeat,tickLibrarySeat} from './hogwarts-library-life.mjs';
 import {tickTunnelLibrary} from './hogwarts-library.mjs';
 import {updateLibraryVisitors} from './library-visitors.mjs';
 import {expeditionLayersActive,expeditionReality,expeditionRoom,expeditionSceneFor,focusExpeditionLayer,withExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
+import {VOID_MAZE_ROOM,VOID_SISTER_ROOM,pyramidMazeRoom,beginVoidMazeFade,advanceVoidMazeFade} from './void-maze-layout.mjs';
 import {tickTwilightConsumption} from './twilight-reality.mjs';
+import {captureVoidPrismContacts,tickVoidPrismSpin} from './void-prism-spin.mjs';
 import {hogwartsPrompt,interactHogwarts} from './hogwarts-travel.mjs';
 import {movingStairsMap,movingStairHint,tickMovingStairs} from './hogwarts-moving-stairs.mjs';
 import {beginCastleAtriumDrop,tickCastleAtriumDrop} from './wild-castle-atrium.mjs';
@@ -232,6 +234,7 @@ import {trainCocoaCups,compartmentSeatStandY,nativeCompartmentAisle,isTrainChess
 import {buildTrainRoute,sampleTrainRoute,trainCars,trainWorld,trainLocal,nearestTrainTrack,railwayWater,railElevation,trainRiderWorld,trainGangwayEnds} from './train-track.mjs';
 import {clearTrainCompanion,moveTrainCompanion} from './train-companions.mjs';
 import {playTrainAudio,stopTrainAudio} from './train-audio.mjs';
+import {trainServiceHasNearbyExplorer} from './train-proximity.mjs';
 export {buildTrainRoute,sampleTrainRoute} from './train-track.mjs';
 export {validateTrainDesign} from './train-design.mjs';
 export {drawTrainTest} from './train-world-art.mjs';
@@ -247,7 +250,7 @@ function collisionCars(t){
  return frame.cars??=trainCars(t);
 }
 const notice=(t,text)=>{t.notice=text;t.noticeUntil=t.time+5;};
-function cue(g,event,p){playTrainAudio(g.trainAudio,event,p,g.trainTest.speed);}
+function cue(g,event,p){playTrainAudio(g.trainAudio,event,p,g.trainTest.speed,g);}
 export function createTrainRuntime(design) {
  const route=buildTrainRoute(design);
  return {
@@ -525,7 +528,7 @@ export function trainInteraction(g,p,cs=null){
   if(service!==train.railService)return withRailService(train,service,()=>trainInteraction(g,p,trainCarsForService(train,service)));
  }
  if(inTrial(g,p))return interactTrial(g,p);
- if(expeditionRoom(g,p)===TWILIGHT_PYRAMID_ROOM||twilightPyramidCanEnter(g,p))return interactTwilightPyramid(g,p);
+ if(expeditionRoom(g,p)===TWILIGHT_PYRAMID_ROOM||pyramidMazeRoom(expeditionRoom(g,p))||twilightPyramidCanEnter(g,p))return interactTwilightPyramid(g,p);
  cs??=trainCarsForService(train);
  if(searchFallenStar(g,p)||tendHollowCamp(g,p)||openVoidMoonveil(g,p))return true;
  if(interactIriDream(g,p))return true;
@@ -667,7 +670,7 @@ function worldTrainPrompt(g,p){
  if(nearbyShadowGate(g,p))return key+' · '+wildLandsGatePrompt(g,p);
  if(inTrial(g,p)){const prompt=trialPrompt(g,p);return prompt?key+' · '+prompt:'';}
  const pyramid=twilightPyramidPrompt(g,p);
- if(pyramid||expeditionRoom(g,p)===TWILIGHT_PYRAMID_ROOM)
+ if(pyramid||expeditionRoom(g,p)===TWILIGHT_PYRAMID_ROOM||pyramidMazeRoom(expeditionRoom(g,p)))
   return /^(ENTER|LEAVE) /.test(pyramid)?key+' · '+pyramid:pyramid;
  const northernRider=r&&t.route?.id===NORTH_RAIL_ROUTE&&aquariumPoint(p);
  const tunnel=tunnelEntrancePrompt(g,p);if(tunnel)return key+' - '+tunnel;
@@ -752,6 +755,11 @@ function tickRailwaySalvage(g,dt,inputs){
 }
 
 export function tickTrainTest(g,dt,inputs){
+ const samples=captureVoidPrismContacts(g),before=g.time||0;
+ try{return tickTrainTestInternal(g,dt,inputs);}
+ finally{tickVoidPrismSpin(g,samples,Math.max(0,Math.min(.05,(g.time||0)-before)));}
+}
+function tickTrainTestInternal(g,dt,inputs){
  inputs=releaseBoardInvitationInputs(g,inputs);
  if(tickBoardInvitation(g,inputs))return true;
  if(['play','won'].includes(g.phase)&&!g.trainTest?.preparing)advanceWardrobeClock(g,Math.max(0,Math.min(dt,.05)));
@@ -936,6 +944,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
  const t=g.trainTest,d=t.design;
  syncWildIceWater(t,p,controlledFollower(g,p)||p);
  const old=t.previous.get(p.id)||{},input=trainPlayerInput(g,p,inputs,old);
+ if(advanceVoidMazeFade(g,p,dt)){t.previous.set(p.id,{...input});return;}
  if(tickMireheartCaptive(g,p,dt,input,old)){t.previous.set(p.id,{...input});g.tickPlayerCombatTimers?.(p,dt);g.tickHeroVitals?.(p,dt);return;}
   if(input.interact&&!old.interact&&nearAlienEntrance(g,p)){t.previous.set(p.id,{...input});if(interactAlienCave(g,p))return;}
   const social=p.fate==='zombie'&&input.interact&&!old.interact&&/talk|speak|chat|greet|merchant|banker|conversation|shop|gringotts/i.test(trainPrompt(g,p)||'');
@@ -1148,6 +1157,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
     return;
    }
    const moved=g.moveActor(p,motion.dx,motion.dy);
+   if(beginVoidMazeFade(g,p,previous.x,previous.y))return;
    const iceCoast=p.iceGlide;if(p.iceSurface)trackIceStride(g,p,previous.x,previous.y,nativeIceAt(t,p.x,p.y));
    // Preserve the coast pose for final distance-based locomotion aggregation.
    p.iceCoastingThisTick=iceCoast;
@@ -1203,6 +1213,7 @@ function advanceTrainService(g,dt){
  tickTrainBridgeWater(g,dt,previousDistance);
  if(ticketApproach)finishRailwayTicket(g);
  const cs=trainCarsForService(t);
+ if(!trainServiceHasNearbyExplorer(g,cs)&&t.particles?.length)t.particles=[];
  if(!t.railServiceState||!d.activeRoom){
   tickTrainConductor(g,cs,dt,trainInteriorBlocked);tickChocolateFrogs(g,dt);
   tickTrainImpacts(g,previousEngine,cs[0]);
@@ -1419,6 +1430,7 @@ function finishTrainServiceFrame(g,dt,cs,delta){
    onCurrentRailService(t,p.trainPetHop)&&p.trainPetHop.car===c.index),target=occupied?0:1;
   t.roof[c.id]=(t.roof[c.id]??1)+(target-(t.roof[c.id]??1))*(1-Math.exp(-dt*8));
  }
+ if(!trainServiceHasNearbyExplorer(g,cs)){t.particles=[];return;}
  if(delta<-.01&&t.speed>12&&t.time>(t.nextBrakeFx||0)){for(const car of cs.slice(0,3)){const q=trainWorld(car,0,d.gauge/2,2);emitGameplayFx(g,'brake',q,{life:.25,angle:car.a});}t.nextBrakeFx=t.time+.18;}
  // Bounded world-space exhaust, embers, piston steam and curve sparks.
  const emit=(q,kind,vx,vy,life,size)=>{if(t.particles.length<220)t.particles.push({x:q.x,y:q.y-(q.z||0),vx,vy,life,max:life,size,kind});};
@@ -1562,7 +1574,8 @@ export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius,projectile?null:from);
  if(isLighthouseRoom(d))return blockedLighthouseInterior(x,y,radius,d.activeRoom,projectile?null:from);
  if(trialRoom(d.activeRoom))return trialBlocked(t,x,y,radius);
- if(d.activeRoom===TWILIGHT_PYRAMID_ROOM)return voidPyramidChamberBlocked(x,y,radius);
+ if(d.activeRoom===VOID_MAZE_ROOM)return false;
+ if(d.activeRoom===TWILIGHT_PYRAMID_ROOM||d.activeRoom===VOID_SISTER_ROOM)return voidPyramidChamberBlocked(x,y,radius);
  if(hogwartsMap(d.activeRoom))return hogwartsBlocked(d.activeRoom,x,y,radius,t.time,d);
  if(d.wildLands&&!d.activeRoom){
   if(!flying&&!projectile&&hockeyNetBlocked(g,x,y,radius,height,from))return true;

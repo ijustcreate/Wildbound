@@ -15,7 +15,7 @@ const mix=(a,b,t)=>pt(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);
 const screen=p=>({x:Math.round(p.x),y:Math.round(.52*p.y-p.z)});
 const normal=([a,b,c])=>{const u=pt(b.x-a.x,b.y-a.y,b.z-a.z),v=pt(c.x-a.x,c.y-a.y,c.z-a.z),n=pt(u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x),d=Math.hypot(n.x,n.y,n.z)||1;return pt(n.x/d,n.y/d,n.z/d)};
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-export function prismRotationFrame(time=0){return Math.floor(((time*.19%1+1)%1)*PRISM_STEPS)%PRISM_STEPS}
+export function prismRotationFrame(time=0,turns=time*.19){return Math.floor(((turns%1+1)%1)*PRISM_STEPS)%PRISM_STEPS}
 export function prismPose(frame){
  const angle=frame/PRISM_STEPS*TAU,co=Math.cos(angle),si=Math.sin(angle),turn=(x,y,z)=>pt(x*co-y*si,x*si+y*co,z);
  const ring=(r,z)=>radius.map((v,i)=>{const a=i*TAU/6+offset[i];return turn(Math.cos(a)*v*r,Math.sin(a)*v*r*.88,z+(i%3-1)*1.8)});
@@ -84,41 +84,49 @@ const orbits=[
  {rx:31,ry:15,tilt:.62,phase:2.1,speed:-1.12},
  {rx:29,ry:10,tilt:.04,phase:4.4,speed:1.74}
 ];
-function orbitPoint(orbit,t){
- const ang=t*orbit.speed+orbit.phase,co=Math.cos(orbit.tilt),si=Math.sin(orbit.tilt),u=Math.cos(ang)*orbit.rx,v=Math.sin(ang)*orbit.ry;
+function orbitPoint(orbit,t,motion){
+ const drift=(motion?.wispTwist??(t*.19*.22))*TAU,lag=motion?.lag??0;
+ // Each tilted ellipse responds independently to the drifting gravitational
+ // plane; phases and directions remain separate from prism solid rotation.
+ const tilt=orbit.tilt+.19*Math.sin(drift+orbit.phase)+.22*lag*Math.cos(orbit.phase);
+ const ang=t*orbit.speed+orbit.phase+.14*Math.sin(drift+orbit.phase*.7),co=Math.cos(tilt),si=Math.sin(tilt),u=Math.cos(ang)*orbit.rx,v=Math.sin(ang)*orbit.ry*(1+.09*Math.sin(drift+orbit.phase));
+
  return {x:u*co-v*si,y:u*si+v*co,depth:Math.sin(ang)};
 }
-export function prismWisps(time){return orbits.map(o=>({...orbitPoint(o,time),orbit:o}));}
-function wisp(c,x,y,t,w,gold){
+export function prismWisps(time,motion){return orbits.map(o=>({...orbitPoint(o,time,motion),orbit:o}));}
+function wisp(c,x,y,t,w,gold,motion){
  const o=w.orbit;
  // Soft localized pinprick, then a short taper of native square particles.
  halo(c,x+w.x,y+w.y,11,11,.7,gold);
  for(let i=5;i>0;i--){
-  const q=orbitPoint(o,t-i*.044);c.globalAlpha=.76*(1-i/6);
+  const q=orbitPoint(o,t-i*.044,motion);c.globalAlpha=.76*(1-i/6);
   c.fillStyle=gold?(i>2?'#c9a956':'#fbe7a8'):(i>2?'#a587d5':'#e4b9f8');const size=i>2?1:2;
   c.fillRect(Math.round(x+q.x),Math.round(y+q.y),size,size);
  }
  c.globalAlpha=1;c.fillStyle=gold?'#f0cb6d':'#c994f8';c.fillRect(Math.round(x+w.x)-1,Math.round(y+w.y)-1,4,4);
  c.fillStyle=gold?'#fff6d8':'#fcddff';c.fillRect(Math.round(x+w.x),Math.round(y+w.y),2,2);
 }
-function paintPrism(c,time,gold=false){
- const x=center.x,bob=Math.round(Math.sin(time*1.15)*3),baseY=center.y-17-bob,cy=baseY-40,ws=prismWisps(time);
+function paintPrism(c,time,gold=false,motion){
+ const x=center.x,bob=Math.round(Math.sin(time*1.15)*3),baseY=center.y-17-bob,cy=baseY-40,ws=prismWisps(time,motion);
+ // Damped bob: the field trails the crystal's vertical acceleration instead
+ // of moving like three particles glued to its sprite.
+ const wx=x-(motion?.lag??0)*5,wy=center.y-57-Math.sin(time*1.15-.37)*3;
  c.save();c.imageSmoothingEnabled=false;
  halo(c,x,cy,48,53,.49+.05*Math.sin(time*2.4),gold);
- for(const w of ws)if(w.depth<0)wisp(c,x,cy,time,w,gold);
- c.drawImage(stamp(prismRotationFrame(time),gold),x-32,baseY-88);
- for(const w of ws)if(w.depth>=0)wisp(c,x,cy,time,w,gold);
+ for(const w of ws)if(w.depth<0)wisp(c,wx,wy,time,w,gold,motion);
+ c.drawImage(stamp(prismRotationFrame(time,motion?.turns),gold),x-32,baseY-88);
+ for(const w of ws)if(w.depth>=0)wisp(c,wx,wy,time,w,gold,motion);
  c.restore();
 }
 
 // Use only the same Dreamember lantern sources and spatial gradient as reality
 // restoration. The object-sized mask avoids a fullscreen image copy and never
 // uses an equipped-item global toggle. Mixed-reality light edges feather.
-function paintReality(c,time,lights,paint,top,bottom){
+function paintReality(c,time,lights,paint,top,bottom,motion){
  const x=center.x-78,y=center.y+top,w=156,h=bottom-top;
  const visible=(lights||[]).filter(s=>s.kind==='lantern'&&s.x+s.radius>x&&s.x-s.radius<x+w&&s.y+s.radius>y&&s.y-s.radius<y+h);
- if(!visible.length)return paint(c,time);
- if(visible.some(s=>[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].every(([a,b])=>Math.hypot(a-s.x,b-s.y)<=s.radius*.78)))return paint(c,time,true);
+ if(!visible.length)return paint(c,time,false,motion);
+ if(visible.some(s=>[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].every(([a,b])=>Math.hypot(a-s.x,b-s.y)<=s.radius*.78)))return paint(c,time,true,motion);
  let local=buffers.get(paint);if(!local){local={buf:canvas(w,h),goldBuf:canvas(w,h),mask:canvas(w,h)};buffers.set(paint,local);}
  const {buf,goldBuf,mask}=local;
  const pen=buf.getContext('2d'),m=mask.getContext('2d');m.setTransform(1,0,0,1,0,0);m.clearRect(0,0,w,h);m.globalCompositeOperation='source-over';m.globalAlpha=1;
@@ -126,13 +134,13 @@ function paintReality(c,time,lights,paint,top,bottom){
   const sx=s.x-x,sy=s.y-y,r=s.radius,g=m.createRadialGradient(sx,sy,0,sx,sy,r);
   g.addColorStop(0,'#fff');g.addColorStop(.78,'#fff');g.addColorStop(.97,'#ffffff28');g.addColorStop(1,'#ffffff00');m.fillStyle=g;m.fillRect(sx-r,sy-r,r*2,r*2);
  }
- pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,w,h);pen.globalAlpha=1;pen.globalCompositeOperation='source-over';pen.save();pen.translate(-x,-y);paint(pen,time);pen.restore();
+ pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,w,h);pen.globalAlpha=1;pen.globalCompositeOperation='source-over';pen.save();pen.translate(-x,-y);paint(pen,time,false,motion);pen.restore();
  pen.globalCompositeOperation='destination-out';pen.drawImage(mask,0,0);
  // Complementary premultiplied colors are combined inside a transparent
  // object buffer first, keeping the crystal opaque through the feather.
- const warm=goldBuf.getContext('2d');warm.setTransform(1,0,0,1,0,0);warm.clearRect(0,0,w,h);warm.globalAlpha=1;warm.globalCompositeOperation='source-over';warm.save();warm.translate(-x,-y);paint(warm,time,true);warm.restore();
+ const warm=goldBuf.getContext('2d');warm.setTransform(1,0,0,1,0,0);warm.clearRect(0,0,w,h);warm.globalAlpha=1;warm.globalCompositeOperation='source-over';warm.save();warm.translate(-x,-y);paint(warm,time,true,motion);warm.restore();
  warm.globalCompositeOperation='destination-in';warm.drawImage(mask,0,0);warm.globalCompositeOperation='source-over';
  pen.globalCompositeOperation='lighter';pen.drawImage(goldBuf,0,0);pen.globalCompositeOperation='source-over';c.drawImage(buf,x,y);
 }
 export function drawVoidPrismGround(c,time=0,lights=[]){paintReality(c,time,lights,paintGround,-46,46)}
-export function drawVoidPrism(c,time=0,lights=[]){paintReality(c,time,lights,paintPrism,-118,4)}
+export function drawVoidPrism(c,time=0,lights=[],motion){paintReality(c,time,lights,paintPrism,-118,4,motion)}

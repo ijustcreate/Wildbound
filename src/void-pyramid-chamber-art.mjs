@@ -176,6 +176,9 @@ function paintSealedGate(c){
  rect(c,'#4a3549',-53,-150,106,3);
 }
 
+// Use exactly the same marked door at both ends of the Void maze.
+export function drawVoidMarkedDoor(c,x,y){c.save();c.translate(x,y+154);paintSealedGate(c);c.restore();}
+
 function paintThreshold(c){
  const threshold=TWILIGHT_PYRAMID_EXIT.y-chamber.y;
  face(c,palette.outline,[[-44,threshold+39],[-37,threshold-13],[37,threshold-13],[44,threshold+39]]);

@@ -4,6 +4,8 @@ import {clearTwilightVoidSwim,twilightSafeSwimSpot,twilightVoidSwimmer} from './
 import {TWILIGHT_PYRAMID_RETURN,TWILIGHT_PYRAMID_ROOM} from './twilight-pyramid-layout.mjs';
 import {placeTwilightPyramidTraveler} from './twilight-pyramid-travel.mjs';
 
+import {pyramidMazeRoom} from './void-maze-layout.mjs';
+
 const CONSUMPTION_SECONDS=8;
 const transitions=new WeakMap();
 
@@ -12,7 +14,8 @@ export const twilightRealityTransition=player=>transitions.get(player);
 
 function changeReality(game,player,entering){
   enableExpeditionLayers(game);
-  if(!entering&&expeditionRoom(game,player)===TWILIGHT_PYRAMID_ROOM){
+  if(!entering&&(expeditionRoom(game,player)===TWILIGHT_PYRAMID_ROOM||pyramidMazeRoom(expeditionRoom(game,player)))){
+    delete player.voidMazeFade;
     player.wildLandsRoom=null;
     placeTwilightPyramidTraveler(player,TWILIGHT_PYRAMID_RETURN);
   }
