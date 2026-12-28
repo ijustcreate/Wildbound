@@ -1,3 +1,7 @@
+# December 27 chess ambient depth and readability
+
+Board AO, desktop rank spacing, midday shadows, and overlap-only separation. [Handoff](history/2026-12-27-chess-ambient-readability.md).
+
 # December 27 stronger ambient occlusion and experimental view
 
 Geometry-informed cached AO fields and neutral lighting diagnostic. [Handoff](history/2026-12-27-ambient-depth-diagnostic.md).

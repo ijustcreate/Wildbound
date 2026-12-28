@@ -13,7 +13,8 @@ import {openEndless} from './wildbound-chess-endless-ui.mjs';
 import {balloon} from './wildbound-chess-balloon.mjs';
 import {chessSpectators,crowdEvent,crowdEmote,witnessReactions,cheerBubble,spectatorsAt,drawSpectator,drawChessEmote,chessRailCell} from './wildbound-chess-crowd.mjs';
 import {dynamicShadowsEnabled} from './shadow-settings.mjs';
-import {runtimeSun} from './realtime-shadows.mjs';
+import {ambientOcclusionStrength, paintAmbientContact} from './ambient-occlusion.mjs';
+import {beginChessOverlap, paintChessOverlap} from './wildbound-chess-overlap.mjs';
 import {ITEMS,itemKind} from './items.mjs';
 import {boardUnitScale, soldierScale, armyDirection, chessIdle, teamColors, drawSoldier, chessTiming, wizardFrame, pawnSpeech, captureWitnesses, drawDefeat, drawReaction} from './wildbound-chess-armies.mjs';
 import {controllerButtonNames,controllerMenuButtons,controllerFamily} from './controls.mjs';
@@ -140,10 +141,8 @@ function boardTurning(state) {
 // One shared mask keeps overlapping cast shadows at the same opacity.
 // Project from the foot pivot, never from the top of the sprite.
 function castBoardShadows(c,state,cart,wizard,angle) {
-  const sun=runtimeSun(state.world);
-  state.sunStep=Math.floor(sun.azimuth);
-  const direction=sun.azimuth*Math.PI/180+angle;
-  const length=Math.min(.88,.23+.43/Math.tan(sun.elevation*Math.PI/180));
+  // Dedicated overhead tabletop light: 12:30 pm, independent of world time.
+  const direction=-Math.PI/2+Math.PI/12, length=.19;
   // The silhouette's width runs across the light ray. This keeps a side-lit
   // piece from collapsing to a single pixel when the sun crosses the horizon.
   const cos=Math.cos(direction), sin=Math.sin(direction);
@@ -416,9 +415,38 @@ function drawBoard(state, now = performance.now()) {
     if(item.square!=null)item.boardScale=boardUnitScale(item.piece,state.teams[sideOf(item.piece)]);
   }
   if(wizardView&&!ceremony)cart.push(...spectatorsAt(state,now,winner));
+  state.boardAO=ambientOcclusionStrength();
+  if(state.boardAO){
+    c.save();
+    // Keep the soft contact fields on the actual receiving board surface.
+    c.beginPath();
+    for(const [col,row] of [[0,0],[8,0],[8,8],[0,8]]) c.lineTo(...tile(col,row));
+    c.closePath(); c.clip();
+    for(const unit of cart){
+      if(unit.spectator || unit.square==null || unit.fall>.5)continue;
+      const scale=unit.boardScale??1;
+      const rank=unit.piece.toLowerCase();
+      const large=rank==='n'||rank==='r'||rank==='k'||rank==='q';
+      const material=meadow?'grass':'wood';
+      // Fields overlap in narrow spaces between units; no directional cast.
+      paintAmbientContact(c,{x:unit.x,y:unit.y+1,rx:(large?9:7)*scale,ry:3.5*scale,
+        material,height:(large?24:18)*scale,opacity:(1-Math.min(1,(unit.hop||0)/8))*.95});
+    }
+    c.restore();
+  }
   if (state.dynamicShadows) castBoardShadows(c,state,cart,wizardView,angle);
   cart.sort((a,b)=>Math.round(a.y*1000)-Math.round(b.y*1000)||a.x-b.x);
+  const overlap=beginChessOverlap(state,cart,wizardView);
   for (const item of cart) {
+    if(!item.spectator&&!item.clip&&!item.fall&&item.square!=null){
+      const team=wizardView?state.teams[sideOf(item.piece)]:null;
+      paintChessOverlap(c,overlap,item,(brush,x,y)=>{
+        if(!wizardView||team.regular){
+          const sprite=carvingSprite(item.piece);
+          brush.drawImage(sprite,x-(sprite.width>>1),y+1-sprite.height);
+        }else drawSoldier(brush,{...item,x,y:y-(item.hop||0)},team);
+      });
+    }
     if(item.spectator)drawSpectator(c,state,item);
     else if (wizardView) drawSoldier(c,item.hop?{...item,y:item.y-item.hop}:item,state.teams[sideOf(item.piece)]);
     else carving(c,item.piece,item.x,item.y);
@@ -1695,8 +1723,7 @@ export function placeWildboundChessOverlay(world, renderer) {
   if (state.offer && !localChessChallenge(world)) setOffer(state,null,null);
   if (state.match && localChessMatch(world)!==state.match) restoreSoloChess(state);
   const dynamic = renderer.dynamicShadows ?? state.dynamicShadows;
-  const lightChanged = dynamic !== state.dynamicShadows ||
-    (dynamic && state.sunStep !== Math.floor(runtimeSun(world).azimuth));
+  const lightChanged = ambientOcclusionStrength()!==state.boardAO || dynamic !== state.dynamicShadows;
   state.dynamicShadows=dynamic;
   if (state.syncWizard(activeChessPlayer(state)) || lightChanged) drawBoard(state);
   if (state.match || matchMedia?.('(max-width:650px) and (orientation:portrait), (min-width:560px) and (max-height:500px) and (orientation:landscape)').matches) {

@@ -454,7 +454,7 @@ test('regular and wizard chess keep constant camera scale throughout a turn',()=
     const view=chessView(step*Math.PI/64);
     const [cx,cy]=view.point(4,4);
     const [x,y]=view.point(7,6);
-    const down=(y-cy)/13,across=(x-cx)/21/(1+.008*down);
+    const down=(y-cy)/13.7,across=(x-cx)/21/(1+.008*down);
     assert.ok(Math.abs(Math.hypot(across,down)-Math.sqrt(26))<1e-8);
     const [left,top]=view.point(-.48,-.48);
     assert.ok(left>=0&&left<CHESS_CANVAS_WIDTH&&top>=0&&top+10<CHESS_CANVAS_HEIGHT);

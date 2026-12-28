@@ -6,7 +6,7 @@ export const CHESS_BOARD_CENTER = Object.freeze({x:CHESS_CANVAS_WIDTH / 2, y:141
 export const CHESS_BOARD_RIM = .48;
 export const CHESS_PHONE_RIM = .14;
 const FILE_WIDTH = 21;
-const RANK_HEIGHT = 13;
+const RANK_HEIGHT = 13.7;
 // A 45° turn of the diamond grid gives the dimensions of a straight-on
 // tile. Endless uses this same pitch and moves the camera over the grid.
 export const CHESS_TILE_WIDTH = FILE_WIDTH * Math.SQRT2;
@@ -15,15 +15,16 @@ export const CHESS_TILE_HEIGHT = RANK_HEIGHT * Math.SQRT2;
 export function chessView(angle = 0, portrait = false, rankScale = 1) {
   const cosine = Math.cos(angle), sine = Math.sin(angle);
   // A fixed camera lets the corners swing out without zooming the board.
-  const fileWidth = FILE_WIDTH, rankHeight = RANK_HEIGHT * (portrait ? 1.27 + .07 * Math.cos(angle * 2) ** 2 : rankScale);
+  const fileWidth = FILE_WIDTH, rankHeight = portrait ? 13 * (1.27 + .07 * Math.cos(angle * 2) ** 2) : RANK_HEIGHT * rankScale;
+  const centerY=portrait?CHESS_BOARD_CENTER.y:CHESS_CANVAS_HEIGHT/2;
   const taper = down => 1 + .008 * down;
   const point = (col, row) => {
     const x = col - 4, y = row - 4;
     const u = x * cosine - y * sine, v = x * sine + y * cosine;
-    return [CHESS_BOARD_CENTER.x + (u - v) * fileWidth * taper(u + v), CHESS_BOARD_CENTER.y + (u + v) * rankHeight];
+    return [CHESS_BOARD_CENTER.x + (u - v) * fileWidth * taper(u + v), centerY + (u + v) * rankHeight];
   };
   const cell = (x, y) => {
-    const down = (y - CHESS_BOARD_CENTER.y) / rankHeight;
+    const down = (y - centerY) / rankHeight;
     const across = (x - CHESS_BOARD_CENTER.x) / (fileWidth * taper(down));
     const u = (across + down) * .5, v = (down - across) * .5;
     return [4 + u * cosine + v * sine, 4 - u * sine + v * cosine];
