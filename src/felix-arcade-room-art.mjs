@@ -359,19 +359,13 @@ export function drawArcadeFurniture(c,o,leaderboardRows,time=0,skeeState=null){
  }
 }
 export function drawArcadeCabinetMarquee(c,cabinet){
- // Rear-facing machines sit alongside the new display bay. Compact lettering
- // and offset tabs stay connected to their silhouette without covering the
- // blackboard or the neighboring cabinet's full name.
+ // Proximity name is centered on the actual cabinet, independent of facing or approach.
  const bottom=cabinet.y>250,compact=bottom||cabinet.id==='prize-claw'||cabinet.kind==='pinball'||cabinet.kind==='skee-ball',title=cabinet.title.toUpperCase(),half=Math.ceil(((compact?chalkWidth(title):textWidth(title))+6)/2);
- const x=Math.max(half+4,Math.min(B.w-half-4,cabinet.x+(cabinet.id==='wildbound-rally'?-21:cabinet.id==='wilds-duel'?-6:cabinet.id==='prize-claw'?4:cabinet.id==='midnight-hunt'?-20:cabinet.id==='crystal-stack'?-6:cabinet.id==='underhold'?-24:cabinet.id==='ironwood-siege'?6:0)));
+ const x=Math.round(cabinet.x);
  const y=Math.max(2,cabinet.y-(cabinet.id==='underhold'?82:cabinet.kind==='cocktail'||cabinet.kind==='air-hockey'?39:cabinet.kind==='pinball'?58:cabinet.kind==='skee-ball'?101:61));
  px(c,'#1b1928',x-half,y-1,half*2,11);px(c,arcadeColor(cabinet),x-half+1,y,half*2-2,9);
  px(c,'#332236',x-half+2,y+1,half*2-4,7);
  if(compact)chalkText(c,title,x,y+2,arcadeColor(cabinet),true);else pixelText(c,title,x,y+2,1,arcadeColor(cabinet),true);
- if(x!==cabinet.x){
-  const a=Math.min(x,cabinet.x),b=Math.max(x,cabinet.x);
-  px(c,'#49384a',a,y+10,b-a+1,1);px(c,arcadeColor(cabinet),cabinet.x,y+10,1,3);
- }
 }
 export function drawArcadeHearth(c,time=0,{lit=true,travel=false}={}){
  // A native 54×52 arcade CRT at the exact old fireplace anchor. The fire
