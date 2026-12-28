@@ -46,7 +46,7 @@ const GAMES=Object.freeze({
   'wilds-duel':{title:'Wilds Duel',serial:'021',factory:createWildsDuelGame,move:'MOVE / GUARD',action:'LIGHT KICK',secondary:'LIGHT PUNCH',versus:true,duel:true},
   'wildbound-rally':{title:'Wildbound Rally',serial:'022',factory:createWildboundRallyGame,move:'STEER',action:'GAS',fire:true,secondary:'BRAKE/REV',secondaryHelp:'Hold X to brake, then reverse',secondaryHeld:true,titleSelect:true},
   'ghost-maze':{title:'Ghost Maze',serial:'024',factory:createGhostMazeGame,move:'4-WAY MOVE',secondary:'HEDGES',secondaryHelp:'X toggles low or taller hedges'},
-  'sky-squadron':{title:'Sky Squadron',serial:'025',factory:createSkySquadronGame,move:'8-WAY FLIGHT',action:'FIRE',fire:true,secondary:'BOMB',secondaryHelp:'X drop bomb / double-tap side to roll',titleResume:true},
+  'sky-squadron':{title:'Dragon Riders',serial:'025',factory:createSkySquadronGame,move:'8-WAY FLIGHT',action:'FIRE',fire:true,secondary:'BOMB',secondaryHelp:'X drop bomb / double-tap side to roll',titleResume:true},
   'wildwest-pinball':{title:'Wild West Pinball',serial:'026',factory:options=>createWildWestPinballGame({...options,onSound:createPinballEffects()}),move:'DOWN PLUNGER',action:'LEFT FLIPPER',fire:true,secondary:'RIGHT FLIPPER',secondaryHeld:true,titleResume:true,pinball:true},
   'jungle-temple-pinball':{title:'Jungle Temple Pinball',serial:'027',factory:options=>createJungleTemplePinballGame({...options,onSound:createPinballEffects()}),move:'DOWN PLUNGER',action:'LEFT FLIPPER',fire:true,secondary:'RIGHT FLIPPER',secondaryHeld:true,titleResume:true,pinball:true},
   'ember-vanguard':{title:'Ember Vanguard',serial:'029',factory:createEmberVanguardGame,move:'MOVE / AIM',action:'FIRE',fire:true,secondary:'JUMP',secondaryHelp:'X jump / down + X drop through',titleResume:true,localProfiles:true},
@@ -339,7 +339,7 @@ function makeMenu(state,model){
       state.profileEditing=false;
       const choices=element('div','cab-front-choices');
       const labels=slots.length?['New Game','Continue']:['New Game'];
-      if(state.engine.cycleTheme){labels.push('Skin: '+(model.visualTheme==='dragons'?'Dragon Riders':'Prop Planes'));choices.classList.add('cab-themed-choices');}
+      if(state.engine.cycleTheme){labels.push('Skin: '+(model.visualTheme==='dragons'?'Dragon Riders':'Airplanes'));choices.classList.add('cab-themed-choices');}
       for(const [i,label] of labels.entries()){
         const isTheme=!!state.engine.cycleTheme&&i===labels.length-1;
         const b=button(isTheme?'cab-theme-choice':'cab-start-choice cab-front-choice',label,label+' '+state.config.title,()=>{state.selection=i;confirm(state);});

@@ -1,5 +1,5 @@
 import {drawPixelChatText} from './pixel-chat-font.mjs';
-import {CAR_SPEED_PER_MPH as speedPerMph,TIME_CROSSING_SPEED as threshold} from './car-time-speed.mjs';
+import {CAR_SPEED_PER_MPH as speedPerMph,DISPLAY_SPEED_PER_MPH,TIME_CROSSING_SPEED as threshold} from './car-time-speed.mjs';
 
 // Arcade scale shared by the instrument and the crossing detector.
 const flashes=new WeakMap();
@@ -51,6 +51,9 @@ export function sampleTires(g,v){
  }
 }
 export const carMph=v=>Math.floor(Math.abs(v.speed||0)/speedPerMph);
+// All road HUDs use the same display calibration. The special time car
+// now crosses precisely at displayed 88; ordinary mechanics stay unchanged.
+export const carDisplayMph=v=>Math.floor(Math.abs(v.speed||0)/DISPLAY_SPEED_PER_MPH);
 
 import {togetherParty} from './party-travel.mjs';
 export function crossTimeSpeed(g,p,v,previous){
@@ -95,7 +98,7 @@ export function drawSpeedometer(c,g,w,h,owners,paneAnchor=null){
   if(!p.vehicleId||p.ui||p.room||owners?.length&&!owners.includes(p.id)||shown.has(p.vehicleId))continue;
   const v=g.house?.vehicles?.find(car=>car.id===p.vehicleId);
   if(!v)continue;
-  const speed=carMph(v),text=String(speed);
+  const speed=carDisplayMph(v),text=String(speed);
   // The split renderer has a safe interior anchor for irregular diagonal panes.
   // Keep the entire compact readout within that safe area rather than a clipped pane corner.
   const x=paneAnchor?Math.max(10,Math.min(w-86,paneAnchor.x-38)):12;

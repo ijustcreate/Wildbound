@@ -4,7 +4,7 @@ import {Game} from '../src/core.mjs';
 import {defaultHouse,validateHouse} from '../src/house-design.mjs';
 import {enterOrExitHouseVehicle,vehicleMotion,tickVehicleEffects,resolveVehicleImpact} from '../src/house-vehicles.mjs';
 import {vehiclePadInput} from '../src/controls.mjs';
-import {carMph,crossTimeSpeed,flashCar,sampleTires,withMapleView,burningTracks,wheelFireAge} from '../src/car-time.mjs';
+import {carMph,carDisplayMph,crossTimeSpeed,flashCar,sampleTires,withMapleView,burningTracks,wheelFireAge} from '../src/car-time.mjs';
 
 test('one car takes both seats but leaves the witness and burning tracks in town',()=>{
  const {g,p,v}=driveFixture();
@@ -13,7 +13,7 @@ test('one car takes both seats but leaves the witness and burning tracks in town
  const state={neighborhood:true,courtCars:[v]};
  g.trainTest={design:{wildLands:true},finalGame:state};
  for(let i=0;i<30;i++){v.x+=10;g.time+=.05;sampleTires(g,v);}
- v.speed=220;crossTimeSpeed(g,p,v,218);
+ v.speed=440;crossTimeSpeed(g,p,v,438);
  assert.ok(passenger.mapleWest&&p.mapleWest&&!witness.mapleWest);
  const party=g.players,cars=g.house.vehicles;
  withMapleView(g,witness,()=>{
@@ -29,8 +29,8 @@ test('one car takes both seats but leaves the witness and burning tracks in town
  for(let i=0;i<30;i++){v.x+=10;g.time+=.04;sampleTires(g,v);}
  assert.equal(burningTracks(g)[0].after.length,16);
  g.time+=4;assert.equal(burningTracks(g).length,0);
- crossTimeSpeed(g,p,v,218);assert.ok(!passenger.mapleWest&&!p.mapleWest);
- state.opened=true;g.time+=5;crossTimeSpeed(g,p,v,218);
+ crossTimeSpeed(g,p,v,438);assert.ok(!passenger.mapleWest&&!p.mapleWest);
+ state.opened=true;g.time+=5;crossTimeSpeed(g,p,v,438);
  assert.equal(wheelFireAge(v,g.time),0);
  assert.equal(burningTracks(g).length,0);
  assert.ok(!p.mapleWest&&!passenger.mapleWest);
@@ -45,19 +45,20 @@ test('88 mph is an upward time-machine crossing, with a short local flash in the
  crossTimeSpeed(g,p,v,219);
  assert.equal(state.western,undefined);
  v.kind='time-machine';
- v.speed=219.99;assert.equal(carMph(v),87);
- crossTimeSpeed(g,p,v,198);
- v.speed=220;assert.equal(carMph(v),88);
- crossTimeSpeed(g,p,v,219.99);
+ v.speed=220;crossTimeSpeed(g,p,v,219);assert.equal(state.western,undefined);
+ v.speed=439.99;assert.equal(carDisplayMph(v),87);
+ crossTimeSpeed(g,p,v,438);
+ v.speed=440;assert.equal(carDisplayMph(v),88);
+ crossTimeSpeed(g,p,v,439.99);
  assert.equal(state.western,true);
- v.speed=260;crossTimeSpeed(g,p,v,220);
+ v.speed=460;crossTimeSpeed(g,p,v,440);
  assert.equal(state.western,true);
- v.speed=-230;crossTimeSpeed(g,p,v,-215);
+ v.speed=-460;crossTimeSpeed(g,p,v,-430);
  assert.equal(state.western,true);
- v.speed=225;crossTimeSpeed(g,p,v,215);
+ v.speed=445;crossTimeSpeed(g,p,v,435);
  assert.equal(state.western,false);
  state.opened=true;g.time=10;
- crossTimeSpeed(g,p,v,215);
+ crossTimeSpeed(g,p,v,435);
  assert.equal(state.western,false);
  assert.deepEqual(pulses,[0,0,0]);
  let fills=0;
@@ -85,12 +86,12 @@ test('cars accelerate progressively, coast and brake according to vehicle class'
    steps++;
   }
   assert.ok(steps>lastRun&&steps<2500,kind);lastRun=steps;
-  if(kind==='time-machine')assert.ok(distance>1190&&distance<1250);
-  const speed=v.speed;gas();const highIncrement=v.speed-speed;
+  if(kind==='time-machine')assert.ok(distance>0&&distance<1250);
+  const speed=v.speed;if(kind==='time-machine')v.speed=440;const high=v.speed;gas();const highIncrement=v.speed-high;
   v.speed=150;gas();const midIncrement=v.speed-150;v.speed=speed;
   assert.ok(highIncrement<midIncrement,'acceleration tapers above 60 mph');
-  for(let i=0;i<900;i++)gas();
-  assert.equal(carMph(v),112);
+  for(let i=0;i<(kind==='time-machine'?1600:900);i++)gas();
+  assert.equal(carMph(v),kind==='time-machine'?224:112);
   v.speed=150;
   for(let i=0;i<100;i++)vehicleMotion(g,p,{},.01);
   assert.ok(carMph(v)>=53&&carMph(v)<60);

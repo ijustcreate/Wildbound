@@ -114,8 +114,10 @@ export function paintHuntHouseBase(c,b,cx,cy){
 // Once a house takes a hit, a cutaway exposes the actual structural slabs.
 // The floor remains, but destroyed slabs leave a true doorway-sized break.
 // Fragments are painted only at the jambs, never across the walkable center.
-function paintDamagedHuntHouse(c,b,cx,cy,m){
+function paintDamagedHuntHouse(c,b,cx,cy,m,part){
  for(const seg of huntWallSegments(b)){
+  const front=seg.side.startsWith('south');
+  if(part==='rear'&&front||part==='front'&&!front)continue;
   const hp=huntWallSegmentHP(b,seg),x=Math.round(seg.l-cx),y=Math.round(seg.t-cy),w=seg.r-seg.l,h=seg.b-seg.t;
   if(hp<=0){
    if(seg.horizontal){fill(c,m.floor,x+3,y,Math.max(1,w-6),3);fill(c,m.trim,x+3,y+2,Math.max(1,w-6),1);for(const [q,d] of [[x+1,0],[x+w-3,1]]){fill(c,m.shade,q,y+d,3,2);fill(c,m.trim,q,y+d-1,2,1);}}
@@ -132,14 +134,25 @@ function paintDamagedHuntHouse(c,b,cx,cy,m){
   else{const a=y+Math.floor(h*.48);for(let i=0;i<Math.min(4,k);i++)fill(c,'#302d2b',x+i,a+(i%2?1:0),1,1);if(frac>.45){fill(c,'#302d2b',x+1,a-2,1,3);fill(c,m.trim,x+2,a+1,1,2);}}
  }
 }
-export function paintHuntHouseTop(c,b,cx,cy,cutaway){
+// Cutaway walls are two depth subjects rather than a single front-edge
+// sprite. Back and both side walls sit behind any actor standing inside;
+// the front wall remains a foreground subject, including damaged slabs.
+export function huntHouseDepthSubjects(b,player){
+ const cutaway=huntInside(b,player.x,player.y)||huntHouseDamaged(b);
+ return cutaway?[{house:b,y:b.y+3,cutaway,part:'rear'},{house:b,y:b.y+b.h,cutaway,part:'front'}]:
+  [{house:b,y:b.y+b.h,cutaway:false,part:'all'}];
+}
+export function paintHuntHouseTop(c,b,cx,cy,cutaway,part='all'){
  const x=Math.round(b.x-cx),y=Math.round(b.y-cy),{w,h}=b,m=materials[b.style],dx=x+w/2;
- if(huntHouseDamaged(b)){paintDamagedHuntHouse(c,b,cx,cy,m);return;}
+ if(huntHouseDamaged(b)){paintDamagedHuntHouse(c,b,cx,cy,m,part);return;}
  // Ground footprint exactly follows collisions (three-pixel walls); walls stand
  // eight native pixels tall, with front facade and lit door under eave.
- fill(c,m.shade,x,y-7,w,10);fill(c,m.trim,x,y-7,w,2);
- fill(c,m.shade,x,y-3,4,h+3);fill(c,m.wall,x+1,y-2,2,h);
- fill(c,m.shade,x+w-4,y-3,4,h+3);fill(c,m.wall,x+w-3,y-2,2,h);
+ if(part!=='front'){
+  fill(c,m.shade,x,y-7,w,10);fill(c,m.trim,x,y-7,w,2);
+  fill(c,m.shade,x,y-3,4,h+3);fill(c,m.wall,x+1,y-2,2,h);
+  fill(c,m.shade,x+w-4,y-3,4,h+3);fill(c,m.wall,x+w-3,y-2,2,h);
+ }
+ if(part==='rear')return;
  if(cutaway){
   fill(c,m.shade,x,y+h-3,w/2-7,4);fill(c,m.shade,dx+7,y+h-3,w/2-7,4);
   fill(c,m.trim,x,y+h-4,w/2-7,1);fill(c,m.trim,dx+7,y+h-4,w/2-7,1);

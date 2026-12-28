@@ -18,6 +18,8 @@ import {RALLY_WORLD,rallyLandscape,rallyChassis,constrainRallyFence,rallyTreeCon
 export const RALLY_CARS=Object.freeze(ALL_RALLY_CARS.filter(c=>c.id!=='villa-car'));
 const CAR_GRID_COLS=6;
 export const RALLY_WIDTH=384,RALLY_HEIGHT=216,RALLY_LAPS=3;
+// Only the HUD number is rescaled; the engine, gauges, audio and race records use raw speed.
+export const rallySpeedText=s=>(s.reversing?'R ':'')+String(Math.round(s.speed*.32)).padStart(3,'0')+' MPH';
 const W=384,H=216,DT=1/60,PI=Math.PI,px=Math.round,YS=.76,VIEW_ZOOM=1.12;
 export const RALLY_TRACKS=RALLY_COURSES;
 const CAR_CHOICES=Object.freeze(RALLY_CARS.map((c,i)=>Object.freeze({id:c.id,label:c.name,title:c.name,description:c.type,index:i})));
@@ -616,7 +618,7 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
   pixText(ctx,'BEST '+String(high).padStart(5,'0'),376,15,'#a6c4bb',1,'right');
   miniMap(tr,302,32,77,57,true);
   rect(ctx,0,H-21,W,21,'#17282a');rect(ctx,0,H-22,W,1,'#b5a176');
-  pixText(ctx,(s.reversing?'R ':'')+String(Math.round(s.speed*.64)).padStart(3,'0')+' MPH',8,H-17,s.reversing?'#f7bd8a':'#f9e4b7');
+  pixText(ctx,rallySpeedText(s),8,H-17,s.reversing?'#f7bd8a':'#f9e4b7');
   const fraction=clamp(s.speed/profile.stats.speed,0,1);
   for(let i=0;i<13;i++)rect(ctx,66+i*6,H-17,4,7,fraction>i/13?(p.boost>0?'#fbd882':p.offroad?'#df976b':'#87d3ac'):'#576467');
   pixText(ctx,'BOOST',158,H-18,'#e3d8b0');rect(ctx,197,H-18,70,7,'#455859');

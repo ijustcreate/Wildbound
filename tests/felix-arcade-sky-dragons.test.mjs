@@ -4,7 +4,7 @@ import {skyDragonRecipe} from '../src/felix-arcade-sky-dragon-pixels.mjs';
 const tick=(g,n=1,i={})=>{for(let k=0;k<n;k++)g.update(1/60,i)};
 const w=s=>{const a=s.pixels.flatMap((v,i)=>v?[i%s.width]:[]);return Math.max(...a)-Math.min(...a)+1};
 const clean=s=>{const a=structuredClone(s);delete a.visualTheme;return a;};
-test('free title skin toggle, plane default, same simulation, v2 snapshot and legacy recovery',()=>{
+test('free title skin toggle, explicit airplane selection, same simulation, v2 snapshot and legacy recovery',()=>{
  const plane=createSkySquadronGame({seed:42,visualTheme:'planes'}),dragon=createSkySquadronGame({seed:42,visualTheme:'planes'});assert.equal(dragon.getState().visualTheme,'planes');assert.ok(dragon.cycleTheme());assert.equal(dragon.getState().visualTheme,'dragons');assert.equal(dragon.getState().mode,'title');plane.start();dragon.start();assert.equal(dragon.cycleTheme(),false);
  for(let n=0;n<2300&&plane.getState().mode==='playing';n++){const i={x:Math.sin(n*.1),y:Math.cos(n*.06)*.4,fire:true,secondary:n%63===5};plane.update(1/60,i);dragon.update(1/60,i);if(n%50===0)assert.deepEqual(clean(plane.inspect()),clean(dragon.inspect()));}
  assert.deepEqual(clean(plane.inspect()),clean(dragon.inspect()));const s=dragon.exportSave();if(s){assert.ok(plane.importSave(s));assert.equal(plane.getState().visualTheme,'dragons');const legacy=structuredClone(s);delete legacy.visualTheme;assert.ok(plane.importSave(legacy));assert.equal(plane.getState().visualTheme,'planes');}
@@ -28,3 +28,5 @@ test('boss arrival never deletes visible target identity, target position follow
  assert.deepEqual(shots[0],shots[1]);
 });
 test('dragon double-tap both ways rolls exactly once, eased movement input unchanged',()=>{for(const x of [-1,1]){const g=createSkySquadronGame({visualTheme:'dragons'});g.start();tick(g,3,{x});tick(g,3,{});tick(g,3,{x});assert.equal(g.inspect().player.rollStock,1);assert.equal(g.inspect().player.rollDir,x);assert.ok(g.inspect().player.roll>0);tick(g,30,{x});assert.equal(g.inspect().player.rollStock,1);}});
+
+test('Dragon Riders fresh default, saved explicit preference and stable old game key',()=>{const prior=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let value=null;try{Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>value,setItem:(_,v)=>{value=v}}});const fresh=createSkySquadronGame();assert.equal(fresh.getState().visualTheme,'dragons');assert.equal(fresh.getState().title,'DRAGON RIDERS');assert.ok(fresh.cycleTheme());assert.equal(value,'planes');const later=createSkySquadronGame();assert.equal(later.getState().visualTheme,'planes');later.start();assert.equal(later.exportSave().kind,'sky-squadron');assert.equal(later.exportSave().visualTheme,'planes');}finally{if(prior)Object.defineProperty(globalThis,'localStorage',prior);else delete globalThis.localStorage;}});

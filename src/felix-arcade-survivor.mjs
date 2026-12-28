@@ -26,11 +26,12 @@ import {survivorLayout,survivorPathAt} from './felix-arcade-survivor-layout.mjs'
 import {huntKeyDrop} from './felix-arcade-survivor-key-drop.mjs';
 import {HUNT_ZONE_RADIUS,HUNT_ZONE_DURATION,HUNT_ZONE_HALF,huntZoneContains,huntZoneGuardianKind,drawHuntControlZone,drawHuntZoneEdge} from './felix-arcade-survivor-objectives.mjs';
 import {huntWallHit,huntWallClear,huntWallDepth,huntShotActorHit,huntWallContact,huntNearbyWallBreach,damageHuntWall,exportHuntWallDamage,restoreHuntWallDamage} from './felix-arcade-survivor-building-collision.mjs';
-import {HUNT_WORLD_WIDTH,HUNT_WORLD_HEIGHT,huntClimate,huntDecorTile,huntGroundFlowerAllowed,huntWater,huntBuildings,huntInside,huntSolid,huntDoorRoute,huntLocalTypes,paintHuntGround,paintHuntHouseBase,paintHuntHouseTop,paintHuntWaterActor} from './felix-arcade-survivor-world.mjs';
+import {HUNT_WORLD_WIDTH,HUNT_WORLD_HEIGHT,huntClimate,huntDecorTile,huntGroundFlowerAllowed,huntWater,huntBuildings,huntInside,huntSolid,huntDoorRoute,huntLocalTypes,paintHuntGround,paintHuntHouseBase,paintHuntHouseTop,huntHouseDepthSubjects,paintHuntWaterActor} from './felix-arcade-survivor-world.mjs';
 
 import {drawHuntWaterRipples} from './felix-arcade-survivor-water-ripples.mjs';
 import {HUNT_MAP_VERSION,migrateHuntMap} from './felix-arcade-survivor-map-save.mjs';
 import {huntTerrainIndex} from './felix-arcade-survivor-terrain-index.mjs';
+import {drawHuntSnow} from './felix-arcade-survivor-snow.mjs';
 import {createHuntTreeWiggle} from './felix-arcade-survivor-tree-wiggle.mjs';
 export const SURVIVOR_WIDTH=384, SURVIVOR_HEIGHT=216;
 export const SURVIVOR_WAVE_SECONDS=40, SURVIVOR_TOTAL_WAVES=13;
@@ -298,7 +299,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  function addBolt(o){if(projectiles.length>=PROJECTILE_CAP)return false;projectiles.push(projPool.acquire({uid:++uid,age:0,life:3,r:3,hostile:false,damage:1,pierce:0,color:'#b5e4bb',hit:new Set(),style:'bolt',returned:false,blast:0,lobFlight:0,...o}));return true;}
  function spawnEnemy(index,close=false,placement=null){
   const def=SURVIVOR_ENEMIES[index];if(!def||!p||enemies.length>=CAP||(index===12&&bossSpawned))return false;
-  const cx=clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH),cy=clamp(p.y-SURVIVOR_HEIGHT*.5,0,WH-SURVIVOR_HEIGHT);
+  const cx=clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH),cy=clamp(p.y-SURVIVOR_HEIGHT*.5,-31,WH-SURVIVOR_HEIGHT+12);
    const outside=(x,y)=>x<cx-17||x>cx+SURVIVOR_WIDTH+17||y<cy-22||y>cy+SURVIVOR_HEIGHT+17;
    let x,y,found=false;const gap=def.r+5,base=placement?.angle??random()*TAU,guardian=placement?.guardian;
    const valid=(x,y)=>!huntSolid(buildings,x,y,3)&&!buildings.some(b=>huntInside(b,x,y))&&(!placement?.local||huntLocalTypes(x,y,wave).includes(index))&&!(huntWater(x,y)==='deep'&&![2,3,4,12].includes(index));
@@ -326,7 +327,8 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
  }
  function moveActor(e,vx,vy,h){
  const water=huntWater(e.x,e.y),factor=e===p?(water==='deep'?.70:water==='shallow'?.88:1):(['bat','ghost','beholder','slime'].includes(e.id)?1:water==='deep'?.82:water==='shallow'?.94:1);
- const nx=clamp(e.x+vx*h*factor,9,WW-9),ny=clamp(e.y+vy*h*factor,12,WH-8);
+ // The 32px hero sprite is anchored at (16,27); retain it on the actual map.
+ const hero=e===p,nx=clamp(e.x+vx*h*factor,hero?16:9,WW-(hero?16:9)),ny=clamp(e.y+vy*h*factor,hero?27:12,WH-8);
  // Sweep the actual actor footprint, including high-speed dash/repel.
  const radius=e===p?2:Math.min(4,Math.max(2,(e.def?.r||5)*.42));
  const solid=(x,y)=>huntSolid(buildings,x,y,radius)||(e===p&&footprintIndex.query(x-8,y-8,x+8,y+8).some(o=>Math.abs(x-o.x)<o.rx+2&&Math.abs(y-o.y)<o.ry+2));
@@ -341,7 +343,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    // Dash remains the deliberate escape through a crowd. Walking uses solid
    // bodies so ordinary movement cannot embed the hero in an approaching foe.
    if(p.dash>0)return {x,y};
-   let next={x,y};for(const foe of enemies){if(foe.dead||Math.abs(foe.x-e.x)>30+Math.abs(x-e.x)||Math.abs(foe.y-e.y)>30+Math.abs(y-e.y))continue;next=clipHuntBodyMotion(e.x,e.y,next.x,next.y,foe.x,foe.y,huntContactRadius(foe));}return next;
+   let next={x,y};for(const foe of enemies){if(foe.dead||Math.abs(foe.x-e.x)>30+Math.abs(x-e.x)||Math.abs(foe.y-e.y)>30+Math.abs(y-e.y))continue;next=clipHuntBodyMotion(e.x,e.y,next.x,next.y,foe.x,foe.y,huntContactRadius(foe));}return {x:clamp(next.x,16,WW-16),y:clamp(next.y,27,WH-8)};
  };
  const first=bodyClip(nx,e.y);if(pass(first.x,first.y)){e.x=first.x;e.y=first.y;}
  const second=bodyClip(e.x,ny);if(pass(second.x,second.y)){e.x=second.x;e.y=second.y;}
@@ -929,8 +931,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   for(let yy=0;yy<rows.length;yy++)for(let xx=0;xx<rows[yy].length;xx++){const color=pal[rows[yy][xx]];if(color){c.fillStyle=color;c.fillRect(x+xx-3,y+yy-3,1,1);}}
  }
  function drawGame(c){
-  if(!p)return;const cx=px(clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH)),cy=px(clamp(p.y-SURVIVOR_HEIGHT*.5,0,WH-SURVIVOR_HEIGHT));
+  if(!p)return;const cx=px(clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH)),cy=px(clamp(p.y-SURVIVOR_HEIGHT*.5,-31,WH-SURVIVOR_HEIGHT+12));
   background(c,cx,cy);
+  // Weather is behind pickups, combat feedback, actors, roofs and the HUD.
+  drawHuntSnow(c,runSeed,time,cx,cy,SURVIVOR_WIDTH,SURVIVOR_HEIGHT);
   for(const b of buildings)if(b.x+b.w>cx-16&&b.x<cx+SURVIVOR_WIDTH+16&&b.y+b.h>cy-16&&b.y<cy+SURVIVOR_HEIGHT+20)paintHuntHouseBase(c,b,cx,cy);
   const onscreen=(o,m=40)=>o.x>=cx-m&&o.x<=cx+SURVIVOR_WIDTH+m&&o.y>=cy-m&&o.y<=cy+SURVIVOR_HEIGHT+m;
   for(const shrine of shrines){if(!onscreen(shrine,18))continue;
@@ -966,10 +970,10 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
   const site=LANDMARKS.find(v=>v.kind==='grave');
   for(const [dx,dy] of [[-34,-15],[10,-17],[-35,17],[15,15]]){const v={x:site.x+dx+12,y:site.y+dy+19,scale:1.5};if(onscreen(v,28))graves.push(v);}
   for(const v of graves){c.fillStyle='rgba(20,28,34,.30)';c.fillRect(px(v.x-cx-5*v.scale),px(v.y-cy-2),Math.round(10*v.scale),3);}
-  const actors=[...enemies.filter(e=>!e.dead&&onscreen(e)),{...p,id:'hero',hero:true},...visibleBuildings.map(b=>({house:b,y:b.y+b.h})),...trees.map(v=>({tree:v,y:v.y})),...graves.map(v=>({grave:v,y:v.y})),...projectiles.filter(b=>onscreen(b,b.style==='fire'?30:8)).map(b=>({bullet:b,y:b.y}))].sort((a,b)=>a.y-b.y);
+  const actors=[...enemies.filter(e=>!e.dead&&onscreen(e)),{...p,id:'hero',hero:true},...visibleBuildings.flatMap(b=>huntHouseDepthSubjects(b,p)),...trees.map(v=>({tree:v,y:v.y})),...graves.map(v=>({grave:v,y:v.y})),...projectiles.filter(b=>onscreen(b,b.style==='fire'?30:8)).map(b=>({bullet:b,y:b.y}))].sort((a,b)=>a.y-b.y);
   for(const e of actors){
     if(e.bullet){const b=e.bullet;const x=px(b.x-cx),y=px(b.y-cy);if(b.style==='fire'&&!b.hostile){drawHuntEmber(c,b,x,y);continue;}if(b.style==='enemy-web'){drawHuntWebProjectile(c,x,y,b.vx,b.vy,b.age);continue;}if(b.style==='enemy-arrow'){drawHuntArrow(c,x,y,b.vx,b.vy);continue;}if(b.style==='enemy-fire'){const v=Math.hypot(b.vx,b.vy)||1,dx=b.vx/v,dy=b.vy/v;c.fillStyle='#f7a14d';c.globalAlpha=.15;c.fillRect(x-4,y-5,9,11);c.fillRect(x-5,y-4,11,9);c.globalAlpha=.28;c.fillRect(x-3,y-3,7,7);c.globalAlpha=1;for(let j=4;j>=1;j--){c.fillStyle=j>2?'#ae4b39':'#f18a43';const sz=j>2?1:2;c.fillRect(px(x-dx*j*2),px(y-dy*j*2),sz,sz);}c.fillStyle='#ef793c';c.fillRect(x-2,y-1,5,3);c.fillRect(x-1,y-2,3,5);c.fillStyle='#ffe4a1';c.fillRect(px(x+dx),px(y+dy),2,2);continue;}if(!b.hostile){c.globalAlpha=.32;c.fillStyle=b.color;c.fillRect(px(x-b.vx*.03),px(y-b.vy*.03),2,2);c.globalAlpha=1;}c.fillStyle=b.color;c.fillRect(x-2,y-1,5,3);c.fillRect(x-1,y-2,3,5);c.fillStyle='#fff3ca';c.fillRect(x,y,1,1);continue;}
-    if(e.house){paintHuntHouseTop(c,e.house,cx,cy,huntInside(e.house,p.x,p.y));continue;}
+    if(e.house){paintHuntHouseTop(c,e.house,cx,cy,e.cutaway,e.part);continue;}
     if(e.grave){const v=e.grave,x=px(v.x-cx),y=px(v.y-cy);
       if(!drawTile(c,'gravestone',x-8*v.scale,y-13*v.scale,v.scale)){c.fillStyle='#37464a';c.fillRect(x-4,y-10,8,10);c.fillStyle='#788582';c.fillRect(x-3,y-9,5,7);c.fillStyle='#53645f';c.fillRect(x-3,y-4,5,1);}continue;}
     if(e.tree){const v=e.tree,x=px(v.x-cx),y=px(v.y-cy),scale=v.variant===0?1.5:2,cl=huntClimate(v.x,v.y);
@@ -1043,7 +1047,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
    drawKey(c,235,39);pixText(c,String(p.keys||0),247,35,'#f5d783');
    const remaining=shrines.filter(v=>!v.claimed),goal=objectives.filter(o=>!o.done).sort((a,b)=>dist(a,p)-dist(b,p))[0],next=goal||remaining.sort((a,b)=>dist(a,p)-dist(b,p))[0];
    panel(c,283,33,96,12,'#17272b','#405555');pixText(c,goal?(goal.kind==='chest'?(p.keys?'TREASURE':'LOCKED'):'HOLD '+Math.ceil(HUNT_ZONE_DURATION-goal.progress)+'S'):'SIGIL '+(4-remaining.length)+'/4',288,35,'#cddab2');
-   if(mode==='playing')drawHuntZoneEdge(c,{player:p,objectives,viewX:px(clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH)),viewY:px(clamp(p.y-SURVIVOR_HEIGHT*.5,0,WH-SURVIVOR_HEIGHT)),width:SURVIVOR_WIDTH,height:SURVIVOR_HEIGHT,top:46,bottom:waveBanner>0?46:12});
+   if(mode==='playing')drawHuntZoneEdge(c,{player:p,objectives,viewX:px(clamp(p.x-SURVIVOR_WIDTH*.5,0,WW-SURVIVOR_WIDTH)),viewY:px(clamp(p.y-SURVIVOR_HEIGHT*.5,-31,WH-SURVIVOR_HEIGHT+12)),width:SURVIVOR_WIDTH,height:SURVIVOR_HEIGHT,top:46,bottom:waveBanner>0?46:12});
    if(next){const ang=Math.atan2(next.y-p.y,next.x-p.x),cx=369,cy=39;
     c.fillStyle='#b7e3cd';for(let i=0;i<5;i++)c.fillRect(px(cx+Math.cos(ang)*i),px(cy+Math.sin(ang)*i),1,1);
     for(const a of [-.75,.75])for(let i=0;i<3;i++)c.fillRect(px(cx+Math.cos(ang)*4-Math.cos(ang+a)*i),px(cy+Math.sin(ang)*4-Math.sin(ang+a)*i),1,1);
@@ -1110,7 +1114,7 @@ export function createSurvivorGame({canvas=null, assets=null, onStateChange=null
       !within(d.choices,3,c=>choiceId(c.id)&&typeof c.title==='string'&&typeof c.description==='string')||
       (d.mode==='upgrade'&&d.choices.length!==3))return false;
    for(const k of ['objectives','trails','friendlyZones','miniWaves'])d[k]??=[];
-   d.regenClock??=0;d.pendingChestRewards??=0;d.rewardSource??='level';if(!Number.isSafeInteger(d.pendingChestRewards)||d.pendingChestRewards<0||d.pendingChestRewards>24||!['level','chest'].includes(d.rewardSource)||d.rewardSource==='chest'&&d.mode!=='upgrade')return false;d.flamePath??={patches:[],clock:0};if(!validFlamePath(d.flamePath))return false;d.p.keys??=0;
+   d.regenClock??=0;d.pendingChestRewards??=0;d.rewardSource??='level';if(!Number.isSafeInteger(d.pendingChestRewards)||d.pendingChestRewards<0||d.pendingChestRewards>24||!['level','chest'].includes(d.rewardSource)||d.rewardSource==='chest'&&d.mode!=='upgrade')return false;d.flamePath??={patches:[],clock:0};if(!validFlamePath(d.flamePath))return false;d.p.keys??=0;d.p.x=clamp(d.p.x,16,WW-16);d.p.y=clamp(d.p.y,27,WH-8);
    if(!Number.isSafeInteger(d.p.keys)||d.p.keys<0||d.p.keys>10000)return false;
    if(!within(d.objectives,24,o=>finite(o,['x','y','progress'])&&['zone','chest'].includes(o.kind)&&typeof o.id==='string'&&typeof o.done==='boolean'&&(o.guardianSpawned===undefined||typeof o.guardianSpawned==='boolean')&&(o.guardianUid===undefined||Number.isSafeInteger(o.guardianUid)&&o.guardianUid>0)&&(o.guardianRetryAt===undefined||Number.isFinite(o.guardianRetryAt)))||
      !within(d.trails,126,t=>finite(t,['x','y','t']))||

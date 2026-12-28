@@ -38,7 +38,7 @@ const TIME_LIMIT=90; // no impossible stale stage: enemy formation keeps firing 
 const SHOT_CAP=5,HOSTILE_CAP=46,FX_CAP=96,PULSE_COOLDOWN=8;
 const CAPTURE_LIFT=1.08,CAPTURE_RETURN=.76,CAPTURE_READY=.54,CAPTURE_TOTAL=CAPTURE_LIFT+CAPTURE_RETURN+CAPTURE_READY;
 const RESCUE_TOTAL=1.18;
-const entryFlightGroups=7; // at most a small flight at once; never overlap the next launch.
+const entryFlightGroups=8; // compact staggered flights, as in a classic convoy introduction.
 
 // MIT code from pinned upstream stats.js, formation.js, animation.js.
 const STAR_ANIMATION={rotationSteps:8};
@@ -231,9 +231,26 @@ function alienFrame(e,t){
  const light=Math.sin((t/m.period+(e.uid||0)*.618034)*TAU)>.05?1:0;
  return alienPoseCache[e.id][(pose+1)*2+light];
 }
+// Rotate the whole rigid pixel hull during entrance, not independently
+// snapped pixels. The tiny reusable native bitmap keeps wing/cabin shapes
+// coherent as the continuous vector turns. Node canvas mocks retain fallback.
+const entryHullRasters=new WeakMap();
+function entryHullRaster(frame,flash){
+ let cached=entryHullRasters.get(frame);if(!cached)entryHullRasters.set(frame,cached=[]);
+ const index=flash?1:0;if(cached[index])return cached[index];
+ const canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(24,24):globalThis.document?.createElement('canvas');if(!canvas)return null;
+ canvas.width=canvas.height=24;const c=canvas.getContext('2d');if(!c)return null;
+ for(const [x,y,color]of frame){c.fillStyle=flash?'#fff6e2':color;c.fillRect(px(x+12-.5),px(y+12-.5),1,1);}
+ cached[index]=canvas;return canvas;
+}
 function drawAlien(c,e,t,x,y,scale=1,heading=0){
+ const frame=alienFrame(e,t);
+ if((e.phase==='entry'||e.phase==='boss-entry'||e.phase==='bonus')&&c.drawImage&&c.rotate&&c.translate&&c.save&&c.restore){
+  const sprite=entryHullRaster(frame,e.hit>0);
+  if(sprite){c.save();c.translate(px(x),px(y));c.rotate(heading);c.imageSmoothingEnabled=false;c.drawImage(sprite,-12*scale,-12*scale,24*scale,24*scale);c.restore();return;}
+ }
  const cs=Math.cos(heading),sn=Math.sin(heading),size=Math.max(1,px(scale));
- for(const [dx,dy,color] of alienFrame(e,t)){const sx=dx*scale,sy=dy*scale;
+ for(const [dx,dy,color] of frame){const sx=dx*scale,sy=dy*scale;
   c.fillStyle=e.hit>0?'#fff6e2':color;
   c.fillRect(px(x+sx*cs-sy*sn-scale/2),px(y+sx*sn+sy*cs-scale/2),size,size);
  }
@@ -332,39 +349,93 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
   if(command(e))return {x:W/2+(e.id==='crown'?0:(e.col<cfg.cols/2?-44:44))+offsetX,y:42+offsetY};
   return slotWorldPosition({gridX:e.col-(cfg.cols-1)/2,gridY:e.row},{centreX:clampFormationCentre(W/2,W,{columns:cfg.cols,spacingX,margin:12,motionSlack:39}),topY:66,spacingX,spacingY:17,offsetX,offsetY});
  }
- // A convoy approaches along its own lane at ordinary gameplay speed.
- // Distance-driven cubic flight has eased acceleration/braking, a continuous
- // tangent-derived bank and a flat, stationary hull on reaching the slot.
- const entryRoutes=new WeakMap(),ENTRY_ACCEL=.18,ENTRY_BRAKE=.30,ENTRY_REV=3;
- function entryCruise(e){const base={moth:108,hornet:116,crystal:106,sentinel:112,captor:108,crown:108}[e.id]||108;return base+(waveOf(stage)>=5?6:0);}
+ // Original convoy choreography inspired by the Galaga arcade manuals:
+ // https://www.arcade-museum.com/manuals-videogames/G/Galaga.pdf#page=14
+ // Ships in staggered squads pass through the playfield from alternate
+ // edges before peeling off toward unique, fixed convoy slots. No borrowed
+ // route data, art, audio, code, frame timing or exact copyright expression.
+ const entryRoutes=new WeakMap(),ENTRY_ACCEL=.22,ENTRY_BRAKE=.34,ENTRY_REV=4;
+ const entryCruise=e=>(command(e)?132:177)+(waveOf(stage)>=5?7:0);
  function entryOrigin(e){
-   const v=slot(e),side=v.x===W/2?(e.edge<0?-1:1):v.x<W/2?-1:1;
-   const spread=command(e)?27:e.id==='hornet'?40:e.id==='crystal'?28:34;
-   return{x:clamp(v.x+side*(spread+(command(e)?0:e.row*2)),8,W-8),y:-28};
+   const side=e.entrySide||((slot(e).x<W/2)?-1:1),pattern=e.entryPattern??0;
+   const p=command(e)?[74,-28]:pattern===1?[56,-28]:pattern===2?[-27,92]:[-27,42];
+   return {x:side<0?p[0]:W-p[0],y:p[1]};
  }
  const entryEaseIntegral=u=>u*u*u*(1-u*.5);
  const cubicDerivative=(a,b,c,d,t)=>3*((1-t)**2*(b-a)+2*(1-t)*t*(c-b)+t*t*(d-c));
  function entryRoute(e){let r=entryRoutes.get(e);if(r)return r;
-   const v=slot(e),x=e.entryX,y=e.entryY,dy=v.y-y;
-   // Vertical handles and close, mirrored origins give a broad single
-   // lateral arc, not weaving across other approach lanes.
-   const h=Math.min(44,Math.abs(dy)*.40),dir=dy<0?-1:1,
-    c1x=x,c1y=y+dir*h,c2x=v.x,c2y=v.y-dir*h;
-   const point=t=>({x:curve(x,c1x,c2x,v.x,t),y:curve(y,c1y,c2y,v.y,t)});
-   let last={x,y},length=0,points=[{t:0,d:0}];
-   for(let i=1;i<=80;i++){const t=i/80,q=point(t);length+=Math.hypot(q.x-last.x,q.y-last.y);points.push({t,d:length});last=q;}
+   const v=slot(e),origin=[e.entryX,e.entryY],side=e.entrySide||-1,pattern=e.entryPattern??0;
+   const mirror=p=>[side<0?p[0]:W-p[0],p[1]],target=[v.x,v.y],legs=[];
+   const segment=(a,b,c,d)=>legs.push([a,b,c,d]);
+   if(e.entryResume){
+     // A checkpoint already in flight retains its exact position and bank;
+     // finish the old trip gently instead of teleporting to a new launch.
+     const h=Math.min(40,Math.max(13,Math.abs(v.y-origin[1])*.4));
+     const sign=v.y<origin[1]?-1:1;
+     segment(origin,[origin[0],origin[1]+sign*h],[v.x,v.y-sign*h],target);
+   }else{
+     let points;
+     if(command(e))points=[
+       [[74,18],[31,98],[75,113]],
+       [[119,128],[137,115],[136,96]],
+       [[135,77],null,null]
+     ];
+     else if(pattern===1)points=[
+       [[56,35],[8,108],[44,139]],
+       [[80,170],[131,158],[123,139]],
+       [[115,120],null,null]
+     ];
+     else if(pattern===2)points=[
+       [[30,91],[17,155],[65,153]],
+       [[113,151],[161,149],[158,132]],
+       [[155,115],null,null]
+     ];
+     else points=[
+       [[-2,85],[3,151],[54,151]],
+       [[105,151],[146,147],[142,130]],
+       [[138,113],null,null]
+     ];
+     let from=origin;
+     for(let i=0;i<points.length;i++){
+       const leg=points[i],last=i===points.length-1;
+       // All members follow exactly the same main approach; only this
+       // final, upward branch differs. The matching tangent at every
+       // join means neither position nor direction can snap.
+       const end=last?target:mirror(leg[2]),a=mirror(leg[0]),b=last?[v.x,Math.min(from[1]-5,v.y+25)]:mirror(leg[1]);
+       segment(from,a,b,end);from=end;
+     }
+   }
+   const points=[];let length=0,last=null,previousHeading=null;
+   for(const [a,b,c,d]of legs)for(let i=0;i<=64;i++){
+     if(i===0&&last)continue;const t=i/64;
+     const x=curve(a[0],b[0],c[0],d[0],t),y=curve(a[1],b[1],c[1],d[1],t);
+     const dx=cubicDerivative(a[0],b[0],c[0],d[0],t),dy=cubicDerivative(a[1],b[1],c[1],d[1],t);
+     let heading=Math.atan2(dy,dx)-Math.PI/2;
+     if(previousHeading!==null)heading=previousHeading+Math.atan2(Math.sin(heading-previousHeading),Math.cos(heading-previousHeading));
+     if(last)length+=Math.hypot(x-last.x,y-last.y);
+     const q={x,y,d:length,heading};points.push(q);last=q;previousHeading=heading;
+   }
+   // Smooth tangent presentation in arc-distance rather than quantizing
+   // angles: the hull anticipates a curve, avoiding a pixel-sharp yaw.
+   const lookup=(d)=>{let a=0,b=points.length-1;while(a+1<b){const i=(a+b)>>1;if(points[i].d<d)a=i;else b=i;}return lerp(points[a].heading,points[b].heading,clamp((d-points[a].d)/Math.max(1e-6,points[b].d-points[a].d),0,1));};
+   const headings=points.map(q=>{const d=q.d;return (lookup(clamp(d-22,0,length))+2*q.heading+lookup(clamp(d+22,0,length)))/4;});
+   if(!e.entryResume){
+    headings[headings.length-1]=Math.round(points.at(-1).heading/TAU)*TAU;
+    const limit=(i,j)=>Math.abs(points[i].d-points[j].d)*.055;
+    for(let i=1;i<headings.length-1;i++){const h=headings[i-1],l=limit(i,i-1);headings[i]=h+clamp(headings[i]-h,-l,l);}
+    for(let i=headings.length-2;i>=0;i--){const h=headings[i+1],l=limit(i,i+1);headings[i]=h+clamp(headings[i]-h,-l,l);}
+   }
+   points.forEach((q,i)=>q.heading=headings[i]);
    const speed=entryCruise(e),travel=length/speed,accel=Math.min(ENTRY_ACCEL,travel*.60),
     brake=Math.min(ENTRY_BRAKE,travel*.80),duration=Math.max(.04,travel+(accel+brake)/2);
-   r={points,length,speed,accel,brake,duration,point,tangent:t=>{
-    const dx=cubicDerivative(x,c1x,c2x,v.x,t),dy=cubicDerivative(y,c1y,c2y,v.y,t);
-    return -Math.asin(clamp(dx/Math.max(1e-6,Math.hypot(dx,dy)),-1,1))*.46;
-   }};
-   entryRoutes.set(e,r);return r;
+   r={points,length,speed,accel,brake,duration};entryRoutes.set(e,r);return r;
  }
- function prepareEntry(e,origin=entryOrigin(e),initialBank=0){
-   e.entryV=ENTRY_REV;e.entryX=origin.x;e.entryY=origin.y;e.x=origin.x;e.y=origin.y;
-   e.entryStartBank=clamp(initialBank,-.32,.32);e.heading=e.entryStartBank;
-   entryRoutes.delete(e);e.entryTime=entryRoute(e).duration;
+ function prepareEntry(e,origin,initialBank=0){
+   e.entryV=ENTRY_REV;e.entryResume=!!origin;
+   if(!origin)origin=entryOrigin(e);
+   e.entryX=origin.x;e.entryY=origin.y;e.x=origin.x;e.y=origin.y;
+   e.entryStartBank=clamp(initialBank,-TAU,TAU);entryRoutes.delete(e);
+   const r=entryRoute(e);e.entryTime=r.duration;e.heading=e.entryResume?e.entryStartBank:r.points[0].heading;
  }
  function entryFlight(e,elapsed){
    const r=entryRoute(e),t=clamp(elapsed,0,r.duration),brakeAt=r.duration-r.brake;
@@ -372,20 +443,46 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    if(t<r.accel)d=r.speed*r.accel*entryEaseIntegral(t/Math.max(1e-6,r.accel));
    else if(t<=brakeAt)d=r.speed*(t-r.accel/2);
    else{const u=(t-brakeAt)/Math.max(1e-6,r.brake);d=r.speed*(brakeAt-r.accel/2+r.brake*(u-entryEaseIntegral(u)));}
-   d=clamp(d,0,r.length);const points=r.points;let i=1;
-   while(i<points.length-1&&points[i].d<d)i++;
-   const a=points[i-1],b=points[i],u=clamp((d-a.d)/Math.max(1e-6,b.d-a.d),0,1),curveT=lerp(a.t,b.t,u);
-   // Heading is never snapped to the old eight-way dive animation. The
-   // final vertical tangent already matches the formation's level hull.
-   const bank=clamp(r.tangent(curveT),-.32,.32),heading=lerp(e.entryStartBank||0,bank,smooth(clamp(t/.24,0,1)))*smooth(clamp((r.duration-t)/.25,0,1));
-   return {...r.point(curveT),heading};
+   d=clamp(d,0,r.length);const points=r.points;let lo=1,hi=points.length-1;
+   while(lo<hi){const mid=(lo+hi)>>1;if(points[mid].d<d)lo=mid+1;else hi=mid;}
+   const a=points[lo-1],b=points[lo],u=clamp((d-a.d)/Math.max(1e-6,b.d-a.d),0,1);
+   let heading=lerp(a.heading,b.heading,u);
+   if(e.entryResume){const start=e.entryStartBank||0;heading=start+Math.atan2(Math.sin(heading-start),Math.cos(heading-start))*smooth(clamp(t/.30,0,1));
+     heading*=smooth(clamp((r.duration-t)/.27,0,1));}
+   return {x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u),heading};
  }
- function scheduleFlights(groups,start=.72){let next=start;for(const group of groups){let end=next;group.forEach((e,i)=>{prepareEntry(e);e.delay=next+i*.105;end=Math.max(end,e.delay+e.entryTime);});next=end+.16;}return next;}
+ function scheduleFlights(groups,start=.62){
+   let next=start;
+   // Check actual visible-flight separation when allocating each delay.
+   // Deterministic per-flight schedule, no per-frame steering or randomness.
+   function flightClear(e,delay,prior){
+    for(const other of prior){
+      const begin=Math.max(delay,other.delay),end=Math.min(delay+e.entryTime,other.delay+other.entryTime);
+      for(let t=begin;t<end;t+=1/30){
+        const a=entryFlight(e,t-delay),b=entryFlight(other,t-other.delay);
+        if(a.x<4||a.x>W-4||a.y<TOP+2||a.y>H-15||b.x<4||b.x>W-4||b.y<TOP+2||b.y>H-15)continue;
+        if(Math.hypot(a.x-b.x,a.y-b.y)<14)return false;
+      }
+    }return true;
+   }
+   for(const [index,group]of groups.entries()){
+    if(!group.length)continue;let prior=[];const isCommand=group.every(command),launch=next;
+    for(const [i,e]of group.entries()){
+     e.entryGroup=index;e.entryPattern=isCommand?0:(index-1+Math.floor((stage-1)/6))%3;
+     e.entrySide=isCommand?(i%2===0?-1:1):(slot(group[0]).x<W/2?-1:1);
+     prepareEntry(e);let delay=prior.length?prior.at(-1).delay+(isCommand?.22:.16):launch;
+     let attempt=0;while(!flightClear(e,delay,prior)&&attempt++<32)delay+=.045;
+     if(attempt>32)delay=Math.max(...prior.map(q=>q.delay+q.entryTime))+.08;
+     e.delay=delay;prior.push(e);
+    }
+    // Opposite streams overlap while one is still completing its loop.
+    // Keep launches staggered instead of waiting for every ship to dock.
+    next=Math.max(launch+(isCommand?1.50:1.46),prior.at(-1).delay+.24);
+   }return next;
+ }
  function migrateLegacyEntries(){const pending=enemies.filter(e=>['entry','boss-entry'].includes(e.phase)&&e.entryV!==ENTRY_REV);if(!pending.length)return;
-   // All old in-flight arrivals keep their exact position. Waiting ships
-   // are re-scheduled in their original small groups, not launched together.
    const active=pending.filter(e=>e.age>=e.delay),queued=pending.filter(e=>e.age<e.delay).sort((a,b)=>a.delay-b.delay);let next=.15;for(const e of active){prepareEntry(e,{x:e.x,y:e.y},e.heading||0);e.age=0;e.delay=0;next=Math.max(next,e.entryTime+.18);}
-   const groups=[];let group=[];for(const e of queued){if(group.length&&e.delay-group.at(-1).delay>.13){groups.push(group);group=[];}group.push(e);}if(group.length)groups.push(group);for(const e of queued)e.age=0;scheduleFlights(groups,next);
+   const groups=[];let group=[];for(const e of queued){if(group.length&&(e.delay-group.at(-1).delay>.13||group.length>=entryFlightGroups)){groups.push(group);group=[];}group.push(e);}if(group.length)groups.push(group);for(const e of queued)e.age=0;scheduleFlights(groups,next);
  }
  function beginStage(n){
   stage=n;stageAge=0;phase='entry';phaseTimer=1.15;diveClock=2.5;shotClock=2.8;bonusEscaped=stageKills=stageShots=stageHits=stageClearBonus=chain=0;chainTimer=0;hostiles=[];bolts=[];enemies=[];const cfg=STAGES[n-1];
@@ -397,11 +494,12 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
   if(!cfg.bonus){if(waveOf(n)===6)add('crown',-1,Math.floor(cfg.cols/2),index++);else {add('captor',-1,1,index++);add('captor',-1,cfg.cols-2,index++);}}
   for(let r=0;r<cfg.rows;r++)for(let c=0;c<cfg.cols;c++){const col=c%2===0?Math.floor(c/2):cfg.cols-1-Math.floor(c/2);add(formationType(n,r,col),r,col,index++,cfg.bonus);}
   if(!cfg.bonus){
-   // Command wing first, then grouped native silhouettes. Every flight
-   // lands completely before the next departs; use actual travelled distance.
-   const normal=enemies.filter(e=>!command(e)).sort((a,b)=>a.id.localeCompare(b.id)||a.uid-b.uid);
-   const groups=[enemies.filter(command)];
-   for(let i=0;i<normal.length;i+=entryFlightGroups)groups.push(normal.slice(i,i+entryFlightGroups));
+   // Upper ranks arrive first, then fill the lower ranks. Alternate
+   // mirrored squads, rather than independently launching from every slot.
+   const normal=enemies.filter(e=>!command(e)),groups=[enemies.filter(command)];
+   const sides=[normal.filter(e=>slot(e).x<W/2),normal.filter(e=>slot(e).x>=W/2)];
+   for(const side of sides)side.sort((a,b)=>a.row-b.row||Math.abs(slot(a).x-W/2)-Math.abs(slot(b).x-W/2)||a.uid-b.uid);
+   for(let i=0;i<Math.max(...sides.map(v=>v.length));i+=entryFlightGroups)for(const side of sides)if(side[i])groups.push(side.slice(i,i+entryFlightGroups));
    scheduleFlights(groups);
   }
   if(p){p.inv=Math.max(p.inv,1);p.reload=0;p.capture=null;p.rescue=null;p.bonusGroupKills=Array(5).fill(0);p.bonusTarget=cfg.bonus?cfg.rows*cfg.cols:0;}
@@ -584,7 +682,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
        shotClock=cfg.shot*(.75+random()*.45);
      }
    }
-   for(const e of enemies){const ox=e.x,oy=e.y,inEntry=e.phase==='entry'||e.phase==='boss-entry';moveEnemy(e,dt);const dx=e.x-ox,dy=e.y-oy;if(!inEntry&&Math.hypot(dx,dy)>.04)e.heading=quantizeHeading(Math.atan2(dy,dx)-Math.PI/2);if(p.capture)return;}
+   for(const e of enemies){const ox=e.x,oy=e.y,inEntry=e.phase==='entry'||e.phase==='boss-entry';moveEnemy(e,dt);const dx=e.x-ox,dy=e.y-oy;if(!inEntry&&Math.hypot(dx,dy)>.04){const angle=Math.atan2(dy,dx)-Math.PI/2;if(e.phase==='bonus'){const h=e.heading||0;e.heading=h+clamp(Math.atan2(Math.sin(angle-h),Math.cos(angle-h)),-.18,.18);}else e.heading=quantizeHeading(angle);}if(p.capture)return;}
    // Swept shot/circle intersection prevents fast bullets skipping over
    // eleven-pixel original sprites on low-FPS cabinet ticks.
    for(let i=bolts.length-1;i>=0;i--){const b=bolts[i],ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;let remove=b.y<TOP-5;
@@ -821,7 +919,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    const within=(a,cap,check)=>Array.isArray(a)&&a.length<=cap&&a.every(check);
    const validEnemy=e=>{
      if(!finite(e,['uid','row','col','hp','maxHp','x','y','age','delay','hit'])||!Object.hasOwn(TYPES,e.id)||e.maxHp<1||e.hp>e.maxHp)return false;
-     if(e.phase==='entry')return finite(e,['entryTime','edge'])&&e.entryTime>0&&(e.entryV===undefined||[2,ENTRY_REV].includes(e.entryV)&&finite(e,['entryX','entryY'])&&Math.abs(e.entryX)<1000&&Math.abs(e.entryY)<1000&&(e.entryStartBank===undefined||Number.isFinite(e.entryStartBank)&&Math.abs(e.entryStartBank)<=.32));
+     if(e.phase==='entry')return finite(e,['entryTime','edge'])&&e.entryTime>0&&(e.entryV===undefined||[2,3,ENTRY_REV].includes(e.entryV)&&finite(e,['entryX','entryY'])&&Math.abs(e.entryX)<1000&&Math.abs(e.entryY)<1000&&(e.entryV!==ENTRY_REV||e.entryResume===true||[-1,1].includes(e.entrySide)&&Number.isInteger(e.entryPattern)&&e.entryPattern>=0&&e.entryPattern<=2)&&(e.entryStartBank===undefined||Number.isFinite(e.entryStartBank)&&Math.abs(e.entryStartBank)<=TAU));
      if(e.phase==='beam-approach')return command(e)&&finite(e,['sx','sy','aim']);
      if(e.phase==='beam'||e.phase==='capture-lift')return command(e)&&finite(e,['cast','beamDwell']);
      if(e.phase==='return'||e.phase==='bonus')return finite(e,['edge']);
@@ -850,7 +948,7 @@ export function createStarRunnerGame({canvas=null,seed=0x7a11b3a9,highScore=0,on
    p.bonusGroupKills??=Array(5).fill(0);p.bonusTarget??=STAGES[stage-1].bonus?stageKills+bonusEscaped+enemies.filter(e=>!e.dead).length:0;for(const e of enemies){if(command(e))e.cast??=3.2;if(e.phase==='boss-entry'){e.edge??=e.col<4?-26:W+26;e.entryTime??=1.7;e.row=-1;}if(e.id==='crown')e.row=-1;}migrateLegacyEntries();random=rng(runSeed);random.restore(d.prng);stars=starBackdrop(runSeed);p.lastAction=p.lastSecondary=false;stateKey='';notify(true);return true;
  }
  function dispose(){if(disposed)return false;disposed=true;enemies=[];bolts=[];hostiles=[];fx=[];spaceCache.clear();spaceMaps.clear();ctx=null;return true;}
- function inspect(){return {state:getState(),player:p?{...p}:null,enemies:enemies.map(e=>({uid:e.uid,id:e.id,x:e.x,y:e.y,hp:e.hp,phase:e.phase,age:e.age,warning:e.warning,captured:!!e.captured,row:e.row,col:e.col,delay:e.delay,entryTime:e.entryTime,heading:e.heading||0,entryV:e.entryV})),bolts:bolts.map(b=>({...b})),hostiles:hostiles.map(b=>({...b})),counts:{enemies:enemies.length,bolts:bolts.length,hostiles:hostiles.length,effects:fx.length},bonusEscaped,stageClearBonus,disposed}}
+ function inspect(){return {state:getState(),player:p?{...p}:null,enemies:enemies.map(e=>({uid:e.uid,id:e.id,x:e.x,y:e.y,hp:e.hp,phase:e.phase,age:e.age,warning:e.warning,captured:!!e.captured,row:e.row,col:e.col,delay:e.delay,entryTime:e.entryTime,heading:e.heading||0,entryV:e.entryV,entryGroup:e.entryGroup,entrySide:e.entrySide,entryPattern:e.entryPattern})),bolts:bolts.map(b=>({...b})),hostiles:hostiles.map(b=>({...b})),counts:{enemies:enemies.length,bolts:bolts.length,hostiles:hostiles.length,effects:fx.length},bonusEscaped,stageClearBonus,disposed}}
  notify(true);
  return Object.freeze({getState,inspect,start,restart,setPaused,dispose,draw,update,exportSave,importSave});
 }

@@ -136,7 +136,29 @@ const STAR_CUES=Object.freeze({
 
 });
 export const STAR_SOUND_IDS=Object.freeze(Object.keys(STAR_CUES));
-export const BURROW_SOUND_IDS=Object.freeze(['burrow-oof']);
+// Original short, dry mechanical/mineral foley. No external recordings.
+const BURROW_CUES=Object.freeze({
+ 'burrow-oof':[.23,155,56,.80,.16],
+ 'burrow-wave':[.18,140,250,.16,.10],
+ 'burrow-tap':[.075,310,100,.83,.075],
+ 'burrow-break':[.14,180,55,.92,.10],
+ 'burrow-ladder':[.075,250,185,.64,.075],
+ 'burrow-pump':[.08,160,330,.62,.07],
+ 'burrow-latch':[.11,240,440,.35,.09],
+ 'burrow-pressure':[.09,360,560,.33,.07],
+ 'burrow-silk':[.12,450,105,.62,.08],
+ 'burrow-pop':[.14,210,65,.82,.11],
+ 'burrow-warning':[.115,95,150,.44,.065],
+ 'burrow-rumble':[.26,68,45,.92,.095],
+ 'burrow-fall':[.24,85,35,.93,.13],
+ 'burrow-crush':[.19,95,38,.96,.14],
+ 'burrow-ore':[.12,650,1050,.18,.10],
+ 'burrow-treasure':[.25,460,1020,.13,.13],
+ 'burrow-respawn':[.19,100,340,.25,.09],
+ 'burrow-clear':[.25,280,590,.12,.1],
+ 'burrow-win':[.34,350,900,.12,.12],
+});
+export const BURROW_SOUND_IDS=Object.freeze(Object.keys(BURROW_CUES));
 // Original short aircraft foley; no song or external sample.
 const SKY_CUES=Object.freeze({'sky-fire':[.065,160,58,.88,.07],'sky-bomb':[.18,280,85,.55,.08],'sky-bomb-impact':[.22,110,35,.88,.12],'sky-ground-fire':[.09,280,100,.72,.06],'sky-surface-down':[.32,120,32,.9,.13],'sky-explosion':[.24,120,39,.86,.15],'sky-crash':[.45,165,35,.91,.16],'sky-hit':[.17,190,65,.7,.12],'sky-roll':[.24,255,110,.77,.09],'sky-power':[.17,440,730,.18,.10],'sky-launch':[.36,55,188,.6,.12],'sky-boss':[.4,80,55,.7,.14],'sky-boss-down':[.68,120,25,.86,.19],'sky-clear':[.28,290,490,.24,.12]});
 export const SKY_SOUND_IDS=Object.freeze(Object.keys(SKY_CUES));
@@ -149,7 +171,7 @@ const PINBALL_CUES=Object.freeze({
 });
 const CUES=Object.freeze({
  ...PINBALL_CUES,
- ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,...SKY_CUES,'burrow-oof':[.23,155,56,.80,.16],
+ ...DUEL_CUES,...STAR_CUES,...GHOST_CUES,...SKY_CUES,...BURROW_CUES,
  'hockey-dash':[.15,210,75,.64,.105],'hockey-dash-hit':[.12,790,230,.51,.14],
  'hockey-tap':[.065,1280,680,.67,.125], 'hockey-strike':[.12,830,320,.72,.175], 'hockey-wall':[.09,460,180,.78,.14],
  'hockey-target':[.16,560,190,.56,.14], 'hockey-goal':[.28,560,1050,.12,.16], 'hockey-win':[.44,410,1120,.09,.15], 'hockey-loss':[.42,370,98,.36,.14],
@@ -276,7 +298,7 @@ export class MidnightSfx{
   if(c!==this.context){this.stop();this.cache.clear();this.last.clear();this.context=c;}
   const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:id.startsWith('maze-dot')?.10:id==='star-fire'?.10:id==='star-enemy-fire'?.11:id==='star-explosion'?.075:id==='star-dive'?.16:id==='star-warning'?.20:.09;
   if(now-prior<throttle)return false;
-  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear|star-(?:player-hit|loss|stage-clear|bonus-clear|capture|rescue|link|reserve|extra-life)/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
+  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear|burrow-(?:oof|clear|respawn|win|treasure)|star-(?:player-hit|loss|stage-clear|bonus-clear|capture|rescue|link|reserve|extra-life)/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
   let source,gain,v;
   try{if(!this.cache.has(id))this.cache.set(id,midnightSoundBuffer(c,id));
    source=c.createBufferSource();gain=c.createGain();source.buffer=this.cache.get(id);gain.gain.value=CUES[id][4];

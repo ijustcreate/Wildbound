@@ -141,11 +141,52 @@ test('arrivals brake to a stable stationary slot with no formation sway',()=>{
  let before=null,first=null,settled=null,maxJump=0,landing=[];
  for(let i=0;i<520;i++){g.update(1/60,{});const e=g.inspect().enemies[0];if(before&&e.x>=0&&e.x<=384&&before.x>=0&&before.x<=384&&e.y>=21&&before.y>=21){const speed=Math.hypot(e.x-before.x,e.y-before.y);maxJump=Math.max(maxJump,speed);if(e.phase==='entry')landing.push(speed);}
   if(e.phase==='formation'){if(!first){first={x:e.x,y:e.y};settled=i;}assert.equal(e.x,first.x);assert.equal(e.y,first.y);}before=e;}
- assert(settled>80&&settled<220);assert(maxJump<=2.20,'ordinary flight must not exceed 132px/s');assert(landing.at(-1)<landing[Math.floor(landing.length/2)]);
+ assert(settled>80&&settled<220);assert(maxJump<=2.201,'command entry remains at 132px/s (allow subpixel rounding)');assert(landing.at(-1)<landing[Math.floor(landing.length/2)]);
 });
 test('normal and boss ships emit bounded persistent explosion glyphs, survive save and fade',()=>{
  for(const id of ['moth','crown']){const g=createStarRunnerGame();g.start();const d=g.exportSave();const e=d.enemies.find(e=>e.id==='moth');Object.assign(e,{id,phase:'formation',row:id==='crown'?-1:1,col:id==='crown'?4:3,hp:1,maxHp:1,x:id==='crown'?192:179,y:id==='crown'?42:83,age:0,cast:999});d.enemies=[e];d.phase='fleet';d.p.inv=999;d.diveClock=d.shotClock=999;d.bolts=[{x:e.x,y:e.y+3,vx:0,vy:-252}];assert(g.importSave(d));update(g,1);const saved=g.exportSave(),boom=saved.fx.find(f=>f.explosion);assert(boom);assert.equal(boom.boss,id==='crown');assert.equal(g.getState().remaining,0);assert(saved.fx.length<=96);const next=createStarRunnerGame();assert(next.importSave(saved));update(next,50);assert(!next.exportSave().fx.some(f=>f.explosion));}
 });
 test('late-sector checkpoints advance continuously, exactly six stages per sector, legacy checkpoints still load',()=>{
  const g=createStarRunnerGame();g.start();const d=g.exportSave();d.stage=48;d.phase='clear';d.phaseTimer=.001;assert(g.importSave(d));update(g,1);const s=g.getState();assert.equal(s.stage,49);assert.equal(s.sector,9);assert.equal(s.sectorStage,1);assert.equal(s.sectorName,'PALE HORIZON');const restored=createStarRunnerGame();assert(restored.importSave(g.exportSave()));assert.deepEqual(restored.inspect().enemies,g.inspect().enemies);
+});
+
+
+test('mirrored convoy squads swoop deep, maintain spacing, smooth velocity and heading, then settle before attacks',()=>{
+ const metrics=[];
+ for(const stage of [1,2,3,5,6,13,29,49,53,60]){
+  const g=createStarRunnerGame({seed:44});g.start();if(stage>1){const d=g.exportSave();d.stage=stage-1;d.phase='clear';d.phaseTimer=.001;d.enemies=[];d.p.inv=999;assert(g.importSave(d));update(g,1);}
+  const initial=g.inspect(),groups=new Set(initial.enemies.map(e=>e.entryGroup)),sides=new Set(initial.enemies.map(e=>e.entrySide)),patterns=new Set(initial.enemies.map(e=>e.entryPattern));
+  assert(groups.size>=5&&sides.size===2&&patterns.size>=3);
+  assert.equal(new Set(initial.enemies.map(e=>e.delay)).size,initial.enemies.length);
+  const prev=new Map(),slots=new Set();let maxAngle=0,maxStep=0,maxAccel=0,furthest=0,formedAt=0,minDistance=Infinity;
+  for(let f=0;f<60*16;f++){
+   update(g,1);const s=g.inspect();
+   assert.equal(s.hostiles.length,0,'no enemy fire during startup');
+   assert(!s.enemies.some(e=>['warning','dive','beam-approach'].includes(e.phase)),'no premature attack');
+   const visible=s.enemies.filter(e=>e.phase==='entry'&&e.age>=e.delay&&e.x>10&&e.x<374&&e.y>24&&e.y<180);
+   for(let i=0;i<visible.length;i++)for(let j=i+1;j<visible.length;j++)minDistance=Math.min(minDistance,Math.hypot(visible[i].x-visible[j].x,visible[i].y-visible[j].y));
+   for(const e of s.enemies){
+    const o=prev.get(e.uid);let step=0;
+    if(o&&o.phase==='entry'&&o.age>=o.delay&&(e.phase==='entry'||e.phase==='formation')){
+     step=Math.hypot(e.x-o.x,e.y-o.y);maxStep=Math.max(maxStep,step);
+     maxAngle=Math.max(maxAngle,Math.abs(Math.atan2(Math.sin(e.heading-o.heading),Math.cos(e.heading-o.heading))));
+     if(Number.isFinite(o.step))maxAccel=Math.max(maxAccel,Math.abs(step-o.step));
+    }
+    if(e.phase==='entry'&&e.age>=e.delay)furthest=Math.max(furthest,e.y);
+    prev.set(e.uid,{...e,step});
+   }
+   if(s.state.stagePhase==='fleet'){formedAt=f/60;for(const e of s.enemies){assert.equal(e.phase,'formation');slots.add(e.x+':'+e.y);}break;}
+  }
+  assert(formedAt>6&&formedAt<15,'readable launch cadence');assert(furthest>140&&furthest<170,'deep flyby, clear of player');
+  assert(maxAngle<=.18,'no 45° snaps or backwards cusp '+maxAngle);assert(maxStep<=3.08&&maxAccel<.55,'bounded speed and acceleration');
+  assert(minDistance>=9,'readable individual hull spacing '+minDistance);assert.equal(slots.size,initial.enemies.length,'all distinct exact slots');
+  metrics.push({stage,formedAt,maxAngle,maxStep,maxAccel,furthest,minDistance});
+ }
+ console.log('convoy metrics',JSON.stringify(metrics));
+});
+
+test('old version-three in-flight checkpoints retain exact positions and migrate only pending entries',()=>{
+ const g=createStarRunnerGame();g.start();update(g,85);let save=g.exportSave();const active=save.enemies.find(e=>e.age>=e.delay),old={x:active.x,y:active.y};for(const e of save.enemies){e.entryV=3;e.entryStartBank=0;delete e.entryResume;delete e.entrySide;delete e.entryPattern;}
+ const b=createStarRunnerGame();assert(b.importSave(save));const restored=b.inspect().enemies.find(e=>e.uid===active.uid);assert.deepEqual({x:restored.x,y:restored.y},old);
+ update(b,1);const next=b.inspect().enemies.find(e=>e.uid===active.uid);assert(Math.hypot(next.x-old.x,next.y-old.y)<2);
 });

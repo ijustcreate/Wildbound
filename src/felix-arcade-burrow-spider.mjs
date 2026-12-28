@@ -108,7 +108,7 @@ export function burrowSpiderLegs(e,x,y,k=1,time=0,surface=null){
 }
 export function drawBurrowSpider(c,e,x,y,scale,time,surface=null){
  const k=scale,seg=burrowSpiderSegments(e,x,y,k),{head,abdomen,frontN,rearN,frontT,rearT}=seg;
- const ink='#261f30',leg='#9b7189',legShade='#58485f',hinge='#cea3a0',shell='#875875',shellShade='#684760',shellLit='#bf899c',face='#a36e83',eye='#f0d195';
+ const ink='#201e30',leg='#ce9ca9',legShade='#74667e',hinge='#e7c4ad',shell='#a45d80',shellShade='#684760',shellLit='#d6a0ba',face='#b78299',eye='#ffe5a2';
  const legs=burrowSpiderLegs(e,x,y,k,time,surface);
  for(const a of legs){
   L(c,a.root,a.knee,legShade);L(c,a.knee,a.foot,a.side===1?leg:legShade);R(c,a.knee.x,a.knee.y,1,1,a.side===1?hinge:leg);
@@ -121,6 +121,7 @@ export function drawBurrowSpider(c,e,x,y,scale,time,surface=null){
  shape(c,abdomen,rearN,rearT,k,[[-3,-2],[-2,-3],[1.2,-3],[2.9,-1.8],[2.9,1.8],[1.2,3],[-2,3],[-3,2]],ink);
  shape(c,abdomen,rearN,rearT,k,[[-2,-1.8],[-1.4,-2.4],[1,-2.4],[2,-1.1],[2,1.4],[.8,2.2],[-1.7,2.2],[-2,1]],shell);
  shape(c,abdomen,rearN,rearT,k,[[-1.8,-1.9],[.2,-2],[1.1,-1],[-.8,-.3],[-2,-.8]],shellLit);
+ shape(c,abdomen,rearN,rearT,k,[[-.9,-1],[.6,-.7],[1.5,-.2],[.2,.45],[-1,.3]],'#884761');
  shape(c,abdomen,rearN,rearT,k,[[-2,1.1],[.6,1.5],[1.6,.7],[1.7,1.8],[-1.5,2]],shellShade);
  shape(c,head,frontN,frontT,k,[[-2,-1.7],[-1,-2.4],[1.4,-2.4],[2.4,-1.3],[2.4,1.3],[1.4,2.4],[-1,2.4],[-2,1.7]],ink);
  shape(c,head,frontN,frontT,k,[[-1.2,-1.5],[.8,-1.6],[1.3,-.8],[1.3,.8],[.8,1.4],[-1.2,1.4]],face);
@@ -134,5 +135,8 @@ export function drawBurrowSpider(c,e,x,y,scale,time,surface=null){
 }
 export function drawBurrowWallSilk(c,x,y,wall=0){
  const a=wall*Math.PI/2,n=normal(a),t={x:n.y,y:-n.x},at=plus({x,y},n,6),pt=(along,off)=>plus(plus(at,t,along),n,off);
- L(c,pt(-7,0),pt(7,0),'#dbcfc2');for(const v of [-5,-1,4])L(c,pt(v,0),pt(v+1,-3),'#e7e0d7');L(c,pt(-5,-3),pt(-1,-2),'#d0c8c2');L(c,pt(-1,-2),pt(4,-3),'#c8bebc');
+ L(c,pt(-7,0),pt(7,0),'#b4d0ce');for(const v of [-6,-2,2,6])L(c,pt(v,0),pt(0,-6),'#dfebe4');
+ for(const [a,b] of [[-4,-1],[-1,2],[2,4]])L(c,pt(a,-2.5),pt(b,-4),'#acc8c7');
+ for(const [a,b] of [[-5,-1],[-1,4]])L(c,pt(a,-1),pt(b,-2.1),'#c3dbd5');
+ R(c,pt(0,-6).x,pt(0,-6).y,1,1,'#eff8e7');
 }

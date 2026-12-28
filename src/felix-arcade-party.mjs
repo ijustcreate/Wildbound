@@ -85,7 +85,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
      },onBack:()=>{r.profileEditing=false;r.key='';sync(r);}});
     }else{
      r.profileEditing=false;
-     const labels=saves.length?['New Game','Continue']:['New Game'];if(r.engine.cycleTheme)labels.push('Skin: '+(m.visualTheme==='dragons'?'Dragon Riders':'Prop Planes'));
+     const labels=saves.length?['New Game','Continue']:['New Game'];if(r.engine.cycleTheme)labels.push('Skin: '+(m.visualTheme==='dragons'?'Dragon Riders':'Airplanes'));
      for(const [i,label] of labels.entries()){const isTheme=!!r.engine.cycleTheme&&i===labels.length-1,b=btn(isTheme?'cab-party-theme-choice':'cab-party-choice cab-party-front-choice',label,()=>{r.selection=i;confirm(r);});r.choices.push(b);r.menu.append(b);}
      select(r,0);
     }
