@@ -1,0 +1,20 @@
+# Morning playtest follow-up (2026-12-28)
+
+Source changes on clean released baseline 92563f7d (Desktop 303 / Web 304); no release package, commit or push has been made by this pass. Never replace an open player session or personal save to test these changes.
+
+## Arcade
+- Shared retro Yes/No popup uses native pixel lettering in cached bitmap labels, a stepped cabinet frame, safe No default, and normal controller/keyboard/pointer input. Skee-Ball now has owner-local modal popups (both players may ask separately), correct D-pad and confirm routing, exact paused state, proper movement release, and no flavor-text substitute. The eight-ball power curve preserves a tap that rolls back and a short deliberate hold that reaches the catch; misses deflect off rims, descend, and visibly sink before scoring. Valid high-cup shots retain their points.
+- Gallery widened 40 world pixels; both Skee lanes moved down 30, entrance and aisle widened, records still accessible beyond the lanes, original orientations preserved; resident routes updated. Prize-counter remains relocated below-left of the counter and locally inspectable without preventing actual Frog Crossing entry; corner remains and dialogue preserved.
+- Broomstick Rally has twelve unique broom previews and held-broom avatar art; selected art persists into race without changing vehicle profile IDs, ownership or handling. See broom-selector detail.
+- Crystal Stack free How to Play uses six illustrated animated mini-wells, responsive to orientation, no run/credit/save effects. Existing Continue exclusion preserved.
+- Twenty-one arcade game/skin results identities have original native-pixel emblems, tailored metrics, and appropriate existing action/countdown flow. All four Rally standings, Chess stats, Frog progress, Crystal rows and the local tables' scores are retained; Air Hockey and Skee-Ball physical results have their own themed treatment and no new paid continue.
+
+## World
+- Frozen live Observatory report identified ReferenceError ambient is not defined: hogwartsCastleSubjects accepted six parameters while its caller passes seven including shadow enabled. Added the defaulted flag, preserving AO toggle behavior. Actual fresh lobby Floo arrival rendered characters, props and walls with shadows on/off, then moved; all five castle floors' subject painters exercised. The old running game was not restarted.
+- Professor Ashwick's explicit debug lesson grants all twelve current Floo destinations independently of a wand/campaign completion; lesson lights lobby hearth, separate one-time gift retains three powder, travel consumes one. Non-debug discovery and normal Wilds campaign gating preserved.
+- Rideable horses have connected shoulder/hip caps, heading-specific hooves and mounted heel-kick on accepted urge, smoother 0.8-second coast at unchanged maximum speed. Grounded and summoned Astral behavior tested; ordinary broom and wagon controls unchanged.
+
+## Checks
+Initial integrated 706/706 arcade/broom tests; all 57 changed/new JavaScript files syntax checked. Targeted native suites include real Skee twin runs/exit, gallery traversal, Frog access, broom selection, Crystal help, themed results, appropriate paid continuations, physical tables, fresh Floo, castle render, eight-direction horses and full horse routes. Actual pointer/keyboard and emulated gamepad/touch checks are not hardware controller or physical iPhone testing. The known baseline Classic board portal timing failure was reproduced independently on 92563f7d and is not part of the changes; unrelated existing inventory-art catalogue mismatch also remains.
+
+Checkpoint before packaging: see the individual December 28 detailed handoff notes, local feedback entries and isolated test-output reports. Final merged targeted test result recorded separately.

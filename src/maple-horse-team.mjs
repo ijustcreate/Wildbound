@@ -1,3 +1,4 @@
+import {HORSE_URGE_HOLD,HORSE_URGE_COAST,horseUrgeSpeed,horseUrgeGait,tickHorseUrgeCue,beginHorseUrgeCue} from './horse-urge.mjs';
 import {X,Y,businesses,courtWater,offCourt} from './maple-court.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
 import {drawGreyhavenHorse} from './greyhaven-stable-art.mjs';
@@ -90,13 +91,13 @@ export function useMapleTeam(g,p,t){
   if(wagon)delete wagon.horseId;delete h.wagonId;
  }else if(t.action==='mount'){
   h.rider=p.id;p.mapleHorseId=h.id;
-  const dir=forward(h.heading);Object.assign(p,{x:h.x,y:h.y,faceX:dir.x,faceY:dir.y,moving:false,walking:false,moveSpeed:0,mapleSpur:0});
+  const dir=forward(h.heading);Object.assign(p,{x:h.x,y:h.y,faceX:dir.x,faceY:dir.y,moving:false,walking:false,moveSpeed:0,mapleSpur:0,horseUrgeCue:0});
  }else if(t.action==='dismount'){
   if(p.jumpHeight>0){g.message?.('Land before dismounting.');return true;}
   const step=safeMapleDismount(g,p,h,s);
-  if(!step){h.speed=0;p.mapleSpur=0;Object.assign(p,{moving:false,walking:false,moveSpeed:0});
+  if(!step){h.speed=0;p.mapleSpur=0;p.horseUrgeCue=0;Object.assign(p,{moving:false,walking:false,moveSpeed:0});
    g.message?.('No room to dismount. Ride to clear ground.');g.onSound?.('menuError',p);return true;}
-  delete h.rider;delete p.mapleHorseId;h.speed=0;delete p.mapleSpur;
+  delete h.rider;delete p.mapleHorseId;h.speed=0;delete p.mapleSpur;delete p.horseUrgeCue;
   Object.assign(p,step,{moving:false,walking:false,moveSpeed:0,jumpHeld:false,jumpHeight:0,jumpVelocity:0,groundHeight:0});
  }else if(t.action==='seat'){
   const seat=t.passenger?'passenger':'driver';
@@ -123,14 +124,15 @@ export function useMapleTeam(g,p,t){
 function tickFreeMapleHorse(g,p,h,input,old,dt){
  const spur=input.horseSpur??input.attack,prev=old.horseSpur??old.attack;
  p.mapleSpur=Math.max(0,(p.mapleSpur||0)-dt);
- if(spur&&!prev)p.mapleSpur=1.3;
+ tickHorseUrgeCue(p,dt);
+ if(spur&&!prev){p.mapleSpur=HORSE_URGE_HOLD+HORSE_URGE_COAST;beginHorseUrgeCue(p);}
  if(input.jump&&!old.jump)startJump(p);
  if(!input.jump)releaseJump(p);
  p.jumpHeld=!!input.jump;
  tickJump(p,dt,g);
  const mx=input.x||0,my=input.y||0,len=Math.hypot(mx,my),before={x:h.x,y:h.y};
  if(len>.10){
-  const speed=p.mapleSpur?246:92,duration=speed*dt/Math.max(1,len);
+  const speed=horseUrgeSpeed(p.mapleSpur),duration=speed*dt/Math.max(1,len);
   const steps=Math.max(1,Math.ceil(len*duration/3)),dx=mx*duration/steps,dy=my*duration/steps;
   const clear=(x,y)=>!g.blocked(x,y,12,false,false,false,0,p.jumpHeight||0,false,p);
   for(let i=0;i<steps;i++){
@@ -142,7 +144,7 @@ function tickFreeMapleHorse(g,p,h,input,old,dt){
  const moved=dist(h,before),dir=forward(h.heading);
  h.speed=dt?moved/dt:0;
  Object.assign(p,{x:h.x,y:h.y,faceX:dir.x,faceY:dir.y,moving:moved>.01,
-  walking:moved>.01&&!p.mapleSpur,moveSpeed:h.speed,step:(p.step||0)+moved*.13});
+  walking:moved>.01&&horseUrgeSpeed(p.mapleSpur)<114,moveSpeed:h.speed,step:(p.step||0)+moved*.13});
  return true;
 }
 export function tickMapleTeam(g,p,input,old,dt){
@@ -212,7 +214,7 @@ export function drawMapleRider(c,g,p,animator){
  if(!h)return false;
  drawGreyhavenHorse(c,{...h,faceX:p.faceX,faceY:p.faceY,moving:p.moving,
   moveSpeed:p.moveSpeed,jumpHeight:p.jumpHeight||0,
-  animationAction:p.jumpHeight?'jump':p.moving?(p.mapleSpur?'gallop':'walk'):'idle',
+  animationAction:p.jumpHeight?'jump':p.moving?horseUrgeGait(p.moveSpeed||0):'idle',
   poseTime:p.jumpHeight?Math.min(.99,(p.jumpAge||0)/.66):undefined},g.time,h.coat,p,animator);
  return true;
 }

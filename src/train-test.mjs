@@ -1,3 +1,4 @@
+import {HORSE_URGE_HOLD,HORSE_URGE_COAST,HORSE_URGE_CUE} from './horse-urge.mjs';
 import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {tickFelixArcadeResident} from './felix-arcade-resident.mjs';
 import {tickInactiveLootScavengers} from './loot-scavengers.mjs';
@@ -1659,7 +1660,7 @@ function trainPlayerInput(g,p,inputs,old){
   if(isAstralSteed(p)){
    const spur=input.horseSpur??input.attack;
    if(spur&&!(old.horseSpur??old.attack)&&p.broomMount.time>=(p.broomMount.spurReady||0)){
-    p.broomMount.spurredUntil=p.broomMount.time+1.3;p.broomMount.spurReady=p.broomMount.time+1.65;
+    p.broomMount.spurredUntil=p.broomMount.time+HORSE_URGE_HOLD+HORSE_URGE_COAST;p.broomMount.spurReady=p.broomMount.time+1.65;p.broomMount.spurCueUntil=p.broomMount.time+HORSE_URGE_CUE;
    }
    input.dodge=false;
   }

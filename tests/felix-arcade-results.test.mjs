@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {arcadeResultTheme} from '../src/felix-arcade-result-art.mjs';
 import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,arcadeResultStats,ARCADE_RESULT_GAMES} from '../src/felix-arcade-results.mjs';
 import {createFrogCrossingGame} from '../src/felix-arcade-frog-crossing.mjs';
 import {createSkySquadronGame} from '../src/felix-arcade-sky-squadron.mjs';
@@ -38,4 +39,14 @@ test('one actual gold credit, same identity, duplicate denied, timeout finalizes
  assert.equal(payArcadeContinuation(owner,world,p),false);let expired=0;for(let i=0;i<120;i++)expireArcadeResult(owner,.1,()=>expired++);assert.equal(expired,1);assert.equal(payArcadeContinuation(owner,world,p),false);
  for(const id of ['crystal-stack','wildwest-pinball','skee-ball','wilds-duel','air-hockey','wildbound-rally','underhold'])assert.equal(observeArcadeResult({},id,{mode:'lost'},owner.engine),null);
  assert.equal(ARCADE_RESULT_GAMES.length,9);assert.deepEqual(arcadeResultStats({score:50,highScore:65,stage:2,totalStages:4,time:72,kills:3,lives:0}),[['Score','50'],['Best','65'],['Stage','2/4'],['Defeated','3'],['Time','1:12'],['Lives','0']]);
+});
+
+test('result palettes cover all upright games and alternate cabinet skins; meaningful metrics do not invent score or continuing',()=>{
+ const cases=[['frog-crossing'],['star-runner'],['sky-squadron','dragons'],['sky-squadron','airplanes'],['midnight-hunt'],['ghost-maze'],['burrow-blitz'],['bubble-burrow'],['crystal-stack'],['ironwood-siege'],['underhold'],['legendary-frontier'],['ember-vanguard'],['wilds-duel'],['wildbound-rally','cars'],['wildbound-rally','brooms'],['wildwest-pinball'],['jungle-temple-pinball'],['arcade-chess','classic'],['arcade-chess','wizard'],['prize-claw']];
+ const keys=new Set();for(const [id,visualTheme] of cases){const theme=arcadeResultTheme(id,{visualTheme});assert(theme.title&&theme.emblem&&/^#[\da-f]{6}$/i.test(theme.gold));keys.add(theme.key);}
+ assert.equal(keys.size,21);
+ assert.deepEqual(arcadeResultStats({score:431,highScore:600,stage:2,totalStages:5,homes:7,totalHomes:25,bonusBugs:3,bonusCompanions:1},'frog-crossing'),[['Score','431'],['Best','600'],['Stage','2/5'],['Homes','7/25'],['Bugs','3'],['Friends','1']]);
+ assert.deepEqual(arcadeResultStats({attempts:4,personalClaims:2,score:100,remaining:3,reserved:0},'prize-claw'),[['Attempts','4'],['Claimed','2'],['Remaining','3'],['In tray','0']]);
+ assert.deepEqual(arcadeResultStats({chessMode:'joined',moves:33,captures:5,time:120,score:0},'arcade-chess'),[['Moves','33'],['Captures','5'],['Time','2:00']]);
+ assert.deepEqual(arcadeResultStats({score:400,highScore:900,lines:9,level:2,quads:1,bestCombo:3},'crystal-stack').map(x=>x[0]),['Score','Best','Lines','Level','Quads','Best combo']);
 });

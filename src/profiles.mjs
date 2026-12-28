@@ -9,6 +9,7 @@ import {migrateSavedStarterChest} from './starter-chest.mjs';
 import {restoreFollowerControl} from './follower-control.mjs';
 import {knownWeaponCombos} from './weapon-combo-discovery.mjs';
 import {knownClassicAreas,isClassicArea,unlockClassicArea} from './classic-discovery.mjs';
+import {mergeFlooKnowledge} from './floo-knowledge.mjs';
 
 const newerRevision = (...versions) => Math.max(Date.now(), ...versions.map(value => (value || 0) + 1));
 export const cleanCharacterName = (name) =>
@@ -213,6 +214,8 @@ export class Profiles {
         (player.field??={}).classicAreas=areas;if(ported)player.field.wildboundPorted=true;changed=true;
       }
       if(mergeStableAccess(player,hero))changed=true;
+      const checkpointFloo={field:{floo:player.field?.floo,debugFlooAll:player.field?.debugFlooAll,flooGift:player.field?.flooGift}};
+      if(mergeFlooKnowledge(player,hero))changed=true;
       const checkpointStable={npcQuests:{greyhavenStables:player.npcQuests?.greyhavenStables}};
       const checkpointDiscoveries = knownWeaponCombos(player);
       const discoveries = knownWeaponCombos(player, hero);
@@ -227,6 +230,7 @@ export class Profiles {
       const { ready, hp, hunterPet, starterChest, inventory, equipment, equipmentSockets, equipmentRolls } = player;
       this.assign(player, structuredClone(hero), { preserveStarterChest: true });
       mergeStableAccess(player,checkpointStable);
+      mergeFlooKnowledge(player,checkpointFloo);
       player.field.classicAreas=areas;if(ported)player.field.wildboundPorted=true;
       if (discoveries.length) player.field.weaponCombos = discoveries;
       player.ready = ready;
@@ -296,8 +300,8 @@ export class Profiles {
       if (!h) continue; // New local heroes must pass the name dialog first.
       // Older expedition checkpoints can predate discoveries in the profile.
       mergeStableAccess(p,h);
-      if(h.field?.flooGift)(p.field??={}).flooGift=true;
-      (p.field??={}).floo=[...new Set([...(h.field?.floo||[]),...(p.field.floo||[])])];
+      mergeFlooKnowledge(p,h);
+      (p.field??={}).floo??=[];
       p.field.classicAreas=knownClassicAreas(p,h);
       if(h.field?.wildboundPorted===true)p.field.wildboundPorted=true;
       // An older Classic save itself is evidence that its participants visited

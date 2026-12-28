@@ -263,7 +263,7 @@ export function drawArcadeLeaderboard(c,board=BOARD,rows=boardRowsFallback){
  const metric=row=>row.gameId==='midnight-hunt'?{winner:row.survival,score:row.survival?Math.floor(row.survival.score/60)+':'+String(row.survival.score%60).padStart(2,'0'):'---'}:{winner:row,score:scoreFit(row.score)};
  const key=entries.map(r=>{const m=metric(r);return [r.gameId,m.score,initials(m.winner),!!m.winner?.house]}).join('|');
  // 4 columns x 5 rows: explicit initials and a compact score/time in each cell.
- // 156 px remains flush inside the annex wall (x=648..804), no obstruction.
+ // 156 px remains flush inside the annex wall behind the widened lanes.
  const width=156,height=39,left=Math.round(board.x-width/2)-4,top=1;
  const short={'midnight-hunt':'HNT','star-runner':'STR','crystal-stack':'STK','ironwood-siege':'SGE','underhold':'HLD','burrow-blitz':'BLZ','bubble-burrow':'BUB','frog-crossing':'FRG','wilds-duel':'DUL','wildbound-rally':'RLY','air-hockey':'HCK','ghost-maze':'GST','sky-squadron':'DRG','ember-vanguard':'EMB','wildwest-pinball':'WSP','jungle-temple-pinball':'JTP','legendary-frontier':'LFR','arcade-chess':'CHS'};
  const tinyTimeGlyphs={'0':['11','10','10','10','11'],'1':['01','11','01','01','01'],'2':['11','01','11','10','11'],'3':['11','01','11','01','11'],'4':['10','10','11','01','01'],'5':['11','10','11','01','11'],'6':['11','10','11','11','11'],'7':['11','01','01','01','01'],'8':['11','10','11','01','11'],'9':['11','11','11','01','11'],':':['0','1','0','1','0']};

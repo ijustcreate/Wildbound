@@ -4,6 +4,7 @@ import {poseAt} from '../src/player-motion.mjs';
 import {wizardMouseMotion,validateWizardMouseMotion,drawWizardMouse,drawWizardMouseHat} from '../src/wizard-mouse-motion.mjs';
 import {FLOO_MOUSE,MOUSE_HOLE,newFlooMouse,tickFlooMouse,flooMouseVisible,flooMouseInteraction} from '../src/lobby-floo-mouse.mjs';
 import {witchView,witchAction,mouseFood} from '../src/lobby-floo-witch.mjs';
+import {ashwickSpeechDuration,ashwickPortraitPose} from '../src/hearth-mouse-portrait.mjs';
 import {ITEMS,BACKPACK_SLOTS,count,give} from '../src/items.mjs';
 import {rigSubject} from '../src/rig-subjects.mjs';
 import {knowsFloo} from '../src/floo-knowledge.mjs';
@@ -32,12 +33,12 @@ test('multiple players keep tutor available and open conversation defers departu
  tickFlooMouse(s,15,[{x:800,y:600,panel:'floo-witch'}]);assert.equal(s.stage,'active');
  tickFlooMouse(s,10.1,[]);assert.equal(s.stage,'hidden');
 });
-test('friendly mouse teaches wand users; direct buy unavailable; free gift once; trade food not gold',()=>{
+test('friendly mouse teaches only on explicit debug choice; direct buy unavailable; free gift once; trade food not gold',()=>{
  const p={inventory:[{type:'apple',qty:2}],equipment:{},coins:10,field:{}},g={persist(){}};
- assert.match(witchView(p).text,/Psst! Over here, dear friend/);assert.ok(!witchView(p).choices.some(c=>c.action==='buy'||c.action==='teach'));assert.ok(witchView(p).choices.some(c=>c.action==='trade-menu'));const empty={inventory:[],equipment:{},field:{}};assert.ok(witchView(empty).choices.some(c=>c.action==='trade-menu'));assert.match(witchView(empty,true).text,/Bring me a spare morsel/);assert.ok(!witchView(empty,true).choices.some(c=>c.action.startsWith('trade:')));
+ assert.match(witchView(p).text,/Hey, hi there\. Oh!/);assert.match(witchView(p).text,/Frodo/);assert.ok(!witchView(p).choices.some(c=>c.action==='buy'||c.action==='gift'));assert.ok(witchView(p).choices.some(c=>c.action==='teach'));assert.equal(knowsFloo(p,'homestead'),false);assert.ok(witchView(p).choices.some(c=>c.action==='trade-menu'));const empty={inventory:[],equipment:{},field:{}};assert.ok(witchView(empty).choices.some(c=>c.action==='trade-menu'));assert.match(witchView(empty,true).text,/Bring me a spare morsel/);assert.ok(!witchView(empty,true).choices.some(c=>c.action.startsWith('trade:')));
  assert.equal(witchAction(g,p,'buy'),witchView(p).text);assert.equal(p.coins,10);
  assert.equal(witchView(p,true).choices[0].action,'trade:apple');witchAction(g,p,'trade:apple');assert.equal(count(p,'apple'),1);assert.equal(count(p,'floo_powder'),1);assert.equal(p.coins,10);
- give(p.inventory,'starter_wand');assert.ok(witchView(p).choices.some(c=>c.action==='teach'));witchAction(g,p,'teach');assert.ok(knowsFloo(p,'homestead'));
+ witchAction(g,p,'teach');assert.ok(knowsFloo(p,'homestead'));assert.ok(witchView(p).choices.some(c=>c.action==='gift'));assert.ok(!p.inventory.some(i=>i?.type==='starter_wand'));
  witchAction(g,p,'gift');witchAction(g,p,'gift');assert.equal(count(p,'floo_powder'),4);
 });
 test('food classification and full pack exchange is atomic; stale choices cannot consume or grant',()=>{
@@ -68,4 +69,45 @@ test('Ashwick hat has a broad tapered skirt, long pointed cone, directional clas
   fronts.push(p.map(x=>[x.x,x.y,x.k]));
  }
  assert.notDeepEqual(fronts[2],fronts[6]);assert.notDeepEqual(fronts[0],fronts[4]);
+});
+test('kind Floo specialist speaks from actual carried wand, storage, level and journal state; advice never grants anything',()=>{
+ const p={name:'Fern',inventory:[],equipment:{},coins:0,field:{},level:1,chests:[[],[],[]]},g={persist(){throw Error('advice must not mutate')}};
+ assert.match(witchView(p).text,/Hey, hi there\. Oh!/);assert.match(witchView(p).text,/Frodo by the Gameboard/);
+ const before=structuredClone(p);
+ assert.match(witchAction(g,p,'floo-how'),/linked fireplace.*One pinch per trip/);
+ assert.match(witchAction(g,p,'wand-where'),/Starter chest.*lower-right wall/);
+ assert.deepEqual(p,before);assert.ok(!p.field.debugFlooAll);
+ p.starterChest=[{type:'starter_wand',qty:1}];assert.match(witchAction(g,p,'wand-where'),/has a Starter wand waiting/);
+ p.chests[1].push({type:'fire_wand',qty:1});assert.match(witchAction(g,p,'wand-where'),new RegExp(ITEMS.fire_wand.name+' in your personal storage','i'));
+ give(p.inventory,'starter_wand');assert.match(witchView(p).text,/Starter wand/);assert.ok(witchView(p).choices.some(c=>c.label==='What can I do with my wand?'));
+ assert.match(witchAction(g,p,'wand-where'),/carrying a Starter wand/);assert.doesNotMatch(witchView(p).text,/got.*from the chest/i);
+ p.equipment.hand1='fire_wand';p.level=9;p.field.floo=['homestead','felix-arcade'];p.field.wildboundPorted=true;
+ assert.match(witchView(p).text,/fellow traveller/);assert.match(witchView(p).text,new RegExp(ITEMS.fire_wand.name,'i'));
+ assert.match(witchAction(g,p,'floo-how'),/2 linked hearths already/);assert.match(witchAction(g,p,'floo-how'),/ready to start journeys/);
+ p.field.flooGift=true;assert.match(witchAction(g,p,'wand-where'),/already had my starter powder/);
+ assert.ok(!witchView(p).choices.some(c=>c.action==='gift'));
+ assert.ok(witchView(p).choices.some(c=>c.action==='teach'));
+ p.field.debugFlooAll=true;assert.match(witchAction(g,p,'floo-how'),/testing lesson/);
+});
+test('Ashwick mouth has alternating native speech frames, then closes and stays still',()=>{
+ const duration=ashwickSpeechDuration('Hey, hi there. Oh! You surprised me!');
+ assert.ok(duration>=1.5&&duration<=6);assert.equal(ashwickPortraitPose(0,duration),1);assert.equal(ashwickPortraitPose(.15,duration),0);
+ assert.equal(ashwickPortraitPose(.30,duration),2);assert.equal(ashwickPortraitPose(duration,duration),0);assert.equal(ashwickPortraitPose(duration+60,duration),0);
+});
+test('Ashwick occasionally walks to Frodo, greets and returns home; active dialogue and approach interrupt leisure',()=>{
+ const target={x:664,y:390},opts={visitorTarget:target,visitingAllowed:true},party=[{x:1000,y:450}],s=newFlooMouse();
+ for(let i=0;i<89;i++)tickFlooMouse(s,1,party,opts);assert.equal(s.stage,'hidden');
+ tickFlooMouse(s,1,party,opts);assert.equal(s.stage,'visiting');assert.equal(flooMouseInteraction(s),null);
+ for(let i=0;i<600&&s.stage!=='visit-wait';i++)tickFlooMouse(s,.025,party,opts);
+ assert.equal(s.stage,'visit-wait');assert.deepEqual([s.x,s.y],[target.x,target.y]);assert.match(s.emote,/Frodo/);
+ for(let i=0;i<600&&s.stage!=='hidden';i++)tickFlooMouse(s,.025,party,opts);
+ assert.equal(s.stage,'hidden');assert.deepEqual([s.x,s.y],[MOUSE_HOLE.x,MOUSE_HOLE.y]);
+ for(let i=0;i<90;i++)tickFlooMouse(s,1,party,opts);
+ assert.equal(s.stage,'visiting');for(let i=0;i<120;i++)tickFlooMouse(s,.025,party,opts);
+ tickFlooMouse(s,.025,[{x:260,y:130}],{...opts,visitingAllowed:false});assert.equal(s.stage,'visit-return');
+ for(let i=0;i<600&&s.stage!=='hidden';i++)tickFlooMouse(s,.025,[{x:260,y:130}],{...opts,visitingAllowed:false});
+ assert.equal(s.stage,'hidden');
+ tickFlooMouse(s,1,[{x:260,y:130}],{...opts,visitingAllowed:false});tickFlooMouse(s,1,[{x:260,y:130}],{...opts,visitingAllowed:false});assert.equal(s.stage,'active');
+ tickFlooMouse(s,100,[{x:1000,y:450,panel:'floo-witch'}],opts);assert.equal(s.stage,'active');assert.ok(flooMouseInteraction(s));
+ const guest=newFlooMouse();tickFlooMouse(guest,1,party,{...opts,guest:true});tickFlooMouse(guest,1,party,{...opts,guest:true});assert.equal(guest.stage,'active');assert.ok(flooMouseVisible(guest));
 });

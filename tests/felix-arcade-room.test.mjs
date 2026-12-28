@@ -6,7 +6,7 @@ import {CABINET_SPRITE_SIZE,CABINET_SPRITE_ROWS} from '../src/felix-arcade-cabin
 test('the separate arcade uses exact normalized lobby dimensions',()=>{
  assert.equal(FELIX_ARCADE_ROOM,'felix-arcade');assert.equal(FELIX_ARCADE_NAME,'Felix’s Arcade');
  assert.deepEqual(FELIX_ARCADE_FLOOR,Object.fromEntries(Object.entries(LOBBY_FLOOR).map(([k,v])=>[k,v*FELIX_ARCADE_SCALE])));
- assert.equal(FELIX_ARCADE_MAIN_BOUNDS.w,520);assert.equal(FELIX_ARCADE_BOUNDS.w,812);assert.equal(FELIX_ARCADE_BOUNDS.h,320);
+ assert.equal(FELIX_ARCADE_MAIN_BOUNDS.w,520);assert.equal(FELIX_ARCADE_BOUNDS.w,852);assert.equal(FELIX_ARCADE_BOUNDS.h,320);
  assert.equal(FELIX_ARCADE_CABINETS.length,15);
  assert.deepEqual(FELIX_ARCADE_CABINETS.filter(c=>c.playable).map(c=>c.id),['star-runner','midnight-hunt','crystal-stack','ironwood-siege','burrow-blitz','bubble-burrow','underhold','frog-crossing','wilds-duel','arcade-chess','wildbound-rally','sky-squadron','prize-claw','ember-vanguard','legendary-frontier']);
  assert.equal(FELIX_ARCADE_PRIMARY.id,'midnight-hunt');
@@ -143,11 +143,37 @@ test('a genuine door route connects the main floor and every annex fixture',()=>
  for(const y of [45,154,230,302])assert.equal(felixArcadeBlocked(522,y,7),true,'outside doorway '+y);
  const queue=[[68,88]],seen=new Set(['68,88']);
  for(const [x,y] of queue)for(const [dx,dy] of [[4,0],[-4,0],[0,4],[0,-4]]){const q=[x+dx,y+dy],k=q.join();if(seen.has(k)||felixArcadeBlocked(...q,8,{x,y}))continue;seen.add(k);queue.push(q);}
- assert.ok(queue.some(([x,y])=>Math.hypot(x-730,y-52)<5),'walk behind both lanes to wall score board');
+ assert.ok(queue.some(([x,y])=>Math.hypot(x-FELIX_ARCADE_LEADERBOARD.x,y-(FELIX_ARCADE_LEADERBOARD.y+16))<5),'walk behind both lanes to wall score board');
  for(const id of ['wildwest-pinball','jungle-temple-pinball','skee-ball','skee-ball-2']){
   const fixture=FELIX_ARCADE_FURNITURE.find(f=>f.id===id),spot=arcadeCabinetAccess(fixture);
   assert.equal(felixArcadeBlocked(spot.x,spot.y,8),false,id);
   assert.ok(queue.some(([x,y])=>Math.hypot(x-spot.x,y-spot.y)<6),id);
   const p={...spot,hp:100};if(id.startsWith('skee-ball'))assert.equal(nearestArcadeSkeeBall(p)?.id,id);else assert.equal(nearestArcadeCabinet(p)?.id,id);
  }
+});
+
+test('widened gallery gives a generous front-to-rear path clear for an oversized explorer',()=>{
+ const a=FELIX_ARCADE_ANNEX,d=FELIX_ARCADE_DOORWAY,b=FELIX_ARCADE_LEADERBOARD;
+ const [left,right]=FELIX_ARCADE_FURNITURE.filter(f=>f.kind==='pinball');
+ const [first,second]=FELIX_ARCADE_SKEEBALL_LANES;
+ assert.equal(a.right-a.left,304,'modest annex width, original entrance preserved');
+ assert.equal(left.x-left.hx-a.left,39,'doorway-side clearance');
+ const aisleWidth=first.x-first.hx-(right.x+right.hx);
+ assert.ok(aisleWidth>=32,'wide route between pinball and Skee-Ball');
+ assert.ok(first.y-first.hy-(b.y+b.hy)>=52,'clear physical floor behind lanes');
+ assert.ok(first.y-first.hy-27-(b.y+b.hy)>=30,'visible space between the tall backboxes and wall records');
+ assert.equal(first.y,second.y);assert.equal(b.x,(first.x+second.x)/2-4,'wall board centered behind pair');
+ const west=Math.round((a.left+left.x-left.hx)/2),aisle=Math.round((right.x+right.hx+first.x-first.hx)/2),mid=(d.top+d.bottom)/2;
+ const front=right.y+right.hy+28,rear=b.y+26;
+ const route=[[490,mid],[west,mid],[west,front],[aisle,front],[aisle,rear],[b.x,rear]];
+ function clearSegment([x0,y0],[x1,y1]){
+  const distance=Math.hypot(x1-x0,y1-y0);
+  for(let i=0;i<=Math.ceil(distance);i++){
+   const t=i/Math.max(1,Math.ceil(distance)),x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;
+   assert.equal(felixArcadeBlocked(x,y,12),false,'wide aisle clear '+x.toFixed(1)+','+y.toFixed(1));
+  }
+ }
+ for(let i=1;i<route.length;i++)clearSegment(route[i-1],route[i]);
+ assert.equal(nearArcadeLeaderboard({x:b.x,y:rear,hp:100}),true);
+ for(const o of [left,right,first,second]){const p=arcadeCabinetAccess(o);assert.equal(felixArcadeBlocked(p.x,p.y,10),false,o.id);}
 });

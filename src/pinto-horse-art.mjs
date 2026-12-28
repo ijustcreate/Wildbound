@@ -75,29 +75,73 @@ function limbShape(c,color,points,radii){
   }
 }
 
-function legPaint(c,p,names,shape,pal,material,near,stocking,front){
-  const chain=names.map(id=>p[id]);
-  // Keep the first attachment tucked inside the shoulder/rump silhouette.
-  // The fuller bulge belongs at the thigh/stifle, not a cap above the body.
-  chain[0]=align(chain[0],(chain[1].x-chain[0].x)*.1,(chain[1].y-chain[0].y)*.1);
-  const widths=front?[2.7,2.35,1.65,1.5]:[3.25,3.85,2.45,1.75,1.55];
-  const scale=shape.legWidth/2.2;
-  const base=near?material.body:material.shade;
-  limbShape(c,pal.outline,chain,widths.map(n=>n*scale+.73));
-  limbShape(c,base,chain,widths.map(n=>n*scale));
-  const top=chain.slice(0,front?2:3);
-  limbShape(c,near?material.light:material.body,top.map(point=>align(point,-.65,-.25)),
-    top.map((_,i)=>[1.9,1.25,.75][i]*scale));
-  if(stocking){
-    const joint=chain.at(-3),hoof=chain.at(-1),ankle=chain.at(-2);
-    const edge={x:joint.x+(ankle.x-joint.x)*stocking,y:joint.y+(ankle.y-joint.y)*stocking};
-    limbShape(c,near?pal.white:pal.whiteShade,[edge,ankle,hoof],[1.38,1.38,1.27]);
-  }
-  const end=chain.at(-1);
-  poly(c,pal.outline,[align(end,-2.1,-.8),align(end,.7,-1.3),align(end,2.7,-.05),align(end,2.1,1.15),align(end,-2.1,1.15)]);
-  rect(c,pal.hoof,end.x-1,end.y-.4,3,1.1);
+function hoofPaint(c,end,d,pal,near){
+  // Project the toe and sole with the actual heading; a west-facing hoof
+  // no longer has the same rightward toe as an east-facing one.
+  const at=(x,y,z)=>{const q=projectPoint([x,y,z],d);return align(end,q.x,q.y);};
+  const top=[at(-1.15,-.85,.5),at(1.15,-.85,.5),at(1.35,1.40,.2),at(-1.35,1.40,.2)];
+  const bottom=[at(-1.48,-1.05,-.85),at(1.48,-1.05,-.85),at(1.58,1.75,-.85),at(-1.58,1.75,-.85)];
+  const pts=[...top,...bottom].sort((a,b)=>a.x-b.x||a.y-b.y);
+  const cross=(a,b,q)=>(b.x-a.x)*(q.y-a.y)-(b.y-a.y)*(q.x-a.x);
+  const half=points=>{const out=[];for(const point of points){
+    while(out.length>1&&cross(out.at(-2),out.at(-1),point)<=0)out.pop();out.push(point);
+  }return out.slice(0,-1);};
+  const hull=[...half(pts),...half(pts.slice().reverse())];
+  poly(c,pal.outline,hull.map(q=>align(q,(q.x-end.x)*.20,(q.y-end.y)*.16)));
+  poly(c,near?pal.hoof:pal.outline,hull);
+  // Keep a one-pixel sole, not a separate outlined block at the fetlock.
+  poly(c,pal.hoof,top);
+  if(near)line(c,pal.hoof,at(-.75,1.2,-.05),at(.75,1.2,-.05),1);
 }
 
+function legPaint(c,p,names,shape,pal,material,near,stocking,front,d,coat){
+  const chain=names.map(id=>p[id]);
+  // Move only the hidden meat of the attachment inward. Art pivots and
+  // actual IK lengths are unchanged. The trunk overpaints the root so the
+  // legs flow out of the body rather than sitting on top as outlined caps.
+  const socket=p[front?'chest':'pelvis'];
+  chain[0]=interpolatePoint(chain[0],socket,.28);
+  const widths=front?[2.55,2.15,1.40,1.35]:[2.95,3.5,2.05,1.45,1.35];
+  const scale=shape.legWidth/2.2;
+  const base=near?material.body:material.shade;
+  limbShape(c,pal.outline,chain,widths.map(n=>n*scale+.62));
+  limbShape(c,base,chain,widths.map(n=>n*scale));
+  // The pinto shoulder blaze crosses onto the proximal foreleg. It ends
+  // above the carpus; the white socks remain distinct below.
+  if(coat==='pinto'&&front){
+    const end=interpolatePoint(chain[0],chain[1],.58);
+    limbShape(c,near?pal.white:pal.whiteShade,[chain[0],end],[2.13*scale,1.28*scale]);
+  }
+  const upper=chain.slice(0,front?2:3);
+  const lit=front&&coat==='pinto'?(near?pal.whiteLight:pal.whiteShade):(near?material.light:material.body);
+  limbShape(c,lit,upper.map((point,i)=>i===0?align(point,-.56,-.18):align(point,-.48,-.1)),
+    upper.map((_,i)=>[1.58,1.08,.68][i]*scale));
+  if(stocking){
+    const joint=chain.at(-3),hoof=chain.at(-1),ankle=chain.at(-2);
+    const edge=interpolatePoint(joint,ankle,stocking);
+    limbShape(c,near?pal.white:pal.whiteShade,[edge,ankle,hoof],[1.20*scale,1.20*scale,1.14*scale]);
+  }
+  hoofPaint(c,chain.at(-1),d,pal,near);
+}
+function proximalMuscle(c,p,side,front,d,shape,pal,material,coat){
+  const socket=p[front?'chest':'pelvis'];
+  const root=interpolatePoint(p[(front?'shoulder':'hip')+side],socket,.28);
+  const joint=p[(front?'elbow':'stifle')+side];
+  const end=interpolatePoint(root,joint,front?.80:.92),scale=shape.legWidth/2.2;
+  const width=front?1.95:2.65;
+  // A small solid plane joins the camera-side shoulder/thigh to its socket.
+  // There is no separate perimeter stroke. The dark edge remains only on
+  // the continuous silhouette under the belly.
+  const high=interpolatePoint(root,joint,.50);
+  const rootColor=coat==='pinto'?pal.white:material.body;
+  limbShape(c,material.body,[root,high,end],[width*scale,width*.86*scale,width*.61*scale]);
+  if(coat==='pinto'){
+    const blend=interpolatePoint(root,high,front?.89:.70);
+    limbShape(c,rootColor,[root,blend],[width*.86*scale,width*.61*scale]);
+  }
+  limbShape(c,coat==='pinto'?pal.whiteShade:material.light,
+    [align(root,-.55,-.4),align(interpolatePoint(root,high,.66),-.33,-.18)],[.94*scale,.65*scale]);
+}
 function tailPaint(c,p,near,pal){
   const tail=[p.tailBase,p.tailMid,p.tailTip];
   stretch(c,pal.outline,tail,[1.8,3.25,2.2]);
@@ -292,13 +336,14 @@ export function drawPintoHorse(c,horse,time,model=pintoHorseMotion,suppliedPose=
     const fore=['shoulder','elbow','frontFetlock','frontHoof'].map(id=>id+side);
     const rear=['hip','stifle','hock','rearFetlock','rearHoof'].map(id=>id+side);
     const near=(p[fore[0]].depth-p['shoulder'+(side==='L'?'R':'L')].depth)>0;
-    const legDepth=raw=>bodyDepth+1.85*Math.tanh((raw-bodyDepth)/5);
+    // Sort the four limb silhouettes by camera depth below the trunk. The torso masks all four roots; only the moving lower limbs and the flesh below the belly remain visible.
+    const legDepth=raw=>bodyDepth-1.3+.9*Math.tanh((raw-bodyDepth)/6);
     const depth=legDepth(p[fore[0]].depth+(near?.36:-.36));
     const rearNear=p[rear[0]].depth>p['hip'+(side==='L'?'R':'L')].depth;
     const rearDepth=legDepth(p[rear[0]].depth+(rearNear?.36:-.36));
-    draw('Foreleg '+side,fore[0],fore,depth,()=>legPaint(c,p,fore,shape,pal,material,near,coat==='pinto'?(side==='L'?.46:.18):0,true));
+    draw('Foreleg '+side,fore[0],fore,depth,()=>legPaint(c,p,fore,shape,pal,material,near,coat==='pinto'?(side==='L'?.46:.18):0,true,d,coat));
     draw('Hind leg '+side,rear[0],rear,rearDepth,
-      ()=>legPaint(c,p,rear,shape,pal,material,rearNear,coat==='pinto'?(side==='L'?.2:.64):0,false));
+      ()=>legPaint(c,p,rear,shape,pal,material,rearNear,coat==='pinto'?(side==='L'?.2:.64):0,false,d,coat));
     if(coat==='pack')draw('Canvas saddlebag '+side,'seat',['seat','chest','pelvis'],bodyDepth+(near?1.55:-1.55),()=>saddleBags(c,pose,d,side));
     const wingBones=['wingRoot','wingElbow','wingWrist','wingTip'].map(id=>id+side);
     if(winged){
@@ -315,7 +360,21 @@ export function drawPintoHorse(c,horse,time,model=pintoHorseMotion,suppliedPose=
     }
   }
   draw('Tail','tailBase',['tailBase','tailMid','tailTip'],p.tailBase.depth-.5,()=>tailPaint(c,p,frontFacing>0,pal));
-  draw('Coat','chest',['chest','pelvis'],bodyDepth,()=>bodyPaint(c,pose,d,material,shape,pal,coat));
+  draw('Coat','chest',['chest','pelvis'],bodyDepth,()=>{
+    bodyPaint(c,pose,d,material,shape,pal,coat);
+    // The camera-facing upper muscles cover the coat without cutout-like
+    // shoulder outlines. Front/rear views only expose the actual near pair.
+    for(const side of ['L','R'])for(const front of [true,false]){
+      const bone=(front?'shoulder':'hip')+side;
+      const other=(front?'shoulder':'hip')+(side==='L'?'R':'L');
+      const name=(front?'Foreleg ':'Hind leg ')+side;
+      const near=p[bone].depth>=p[other].depth-.01;
+      const angle=Math.abs(frontFacing);
+      const visible=angle<.9?near:front?frontFacing>0:frontFacing<0;
+      if(visible&&model.visibility?.[bone]?.[d]!==false&&!model.boneSprites?.[name]?.[d])
+        proximalMuscle(c,p,side,front,d,shape,pal,material,coat);
+    }
+  });
   draw('Neck and mane','neck',['chest','neck','head','mane'],(p.neck.depth+p.chest.depth)/2,()=>neckPaint(c,pose,d,p,pal,material,shape));
   draw('Head and blaze','head',['head','jaw','muzzle'],p.head.depth+.3,()=>facePaint(c,pose,d,p,pal,material,shape,coat));
   if(horse.tacked!==false&&coat!=='pony'&&coat!=='pack')draw('Saddle and bridle','seat',['seat','chest','head','muzzle'],

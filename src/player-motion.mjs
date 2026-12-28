@@ -1169,7 +1169,8 @@ function basePlayerPose(actor,time,model){
     const [x,y,z]=pose.pelvis;
     for(const [side,sign] of [['L',-1],['R',1]]){
       pose['knee'+side]=[x+sign*6.4,y+3.9,z-3.1];
-      pose['foot'+side]=[x+sign*7.2,y+.8,z-10.1];
+      const kick=Math.max(0,Math.min(1,actor.horseRiderKick||0));
+      pose['foot'+side]=[x+sign*(7.2-1.6*kick),y+.8-4.0*kick,z-10.1+1.45*kick];
       pose['hand'+side]=[x+sign*2.6,y+8.4,z+2.4];
     }
     applyIK(model,pose);
@@ -2201,9 +2202,9 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:false};
     if(shoulderBroom&&side===broomSide){
       const point=(forward,height)=>shoulderBroomPoint(hand,side,projectPoint,visualDirection??d,forward,height);
-      add(point(-13).depth,()=>drawShoulderBroom(c,shoulderBroom.type,point,true),'Shoulder broom brush',['hand'+side]);
+      add(point(-13).depth,()=>drawShoulderBroom(c,shoulderBroom.type,point,true,shoulderBroom.palette),'Shoulder broom brush',['hand'+side]);
       if(point(-13).depth<hand.depth)queue.at(-1).attachmentOrder={anchors:[lowerId],behind:true};
-      add(point(6).depth,()=>drawShoulderBroom(c,shoulderBroom.type,point,false),'Shoulder broom handle',['hand'+side]);
+      add(point(6).depth,()=>drawShoulderBroom(c,shoulderBroom.type,point,false,shoulderBroom.palette),'Shoulder broom handle',['hand'+side]);
       queue.at(-1).attachmentOrder={anchors:[lowerId],behind:true};
     }
     const heldId=gear[side==='R'?'hand1':'hand2'];
@@ -3239,7 +3240,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   if(actor.mapleTailoring)add(p.chest.depth+.38,()=>mapleTailoring(c,p,d,actor.mapleTailoring),'Western tailoring',['chest','pelvis']);
   if(actor.appearance?.trainConductor||actor.appearance?.trainTicketSeller)add(p.chest.depth+.35,()=>drawConductorDetails(c,p,d),'Conductor uniform',['chest','neck']);
   if(ITEMS[gear.back]?.scarf){const colors=ITEMS[gear.back].scarf;add(p.chest.depth+(back?.6:-.6),()=>drawScarfTails(c,positions,d,actor.scarfMotion,colors,project),'Scarf tails',['chest','pelvis']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:!back};add(p.chest.depth+.3,()=>drawStudentScarf(c,p,d,colors,true),'Scarf collar',['chest','neck']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:false};}
-  if(actor.broomMount){add(p.pelvis.depth-.2,()=>drawBroom(c,p,d,actor.broomMount.item?.type),'Flying broom',['pelvis']);const art=(actor.itemArtItems?.[actor.broomMount.item?.type]||ITEMS[actor.broomMount.item?.type]||ITEMS.flying_broom)?.wornArt?.[d]?.['Flying broom'];if(art?.itemOnly)queue.at(-1).sprite=art;queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:true};}
+  if(actor.broomMount){add(p.pelvis.depth-.2,()=>drawBroom(c,p,d,actor.broomMount.item?.type,actor.broomMount.artPalette),'Flying broom',['pelvis']);const art=(actor.itemArtItems?.[actor.broomMount.item?.type]||ITEMS[actor.broomMount.item?.type]||ITEMS.flying_broom)?.wornArt?.[d]?.['Flying broom'];if(art?.itemOnly)queue.at(-1).sprite=art;queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:true};}
   if(actor.broomMount&&actor.broomPet&&broomPassengerPainter){add(p.pelvis.depth-.1,()=>broomPassengerPainter(c,actor,p,d,time),'Broom critter passenger',['pelvis']);queue.at(-1).attachmentOrder={anchors:[0,1,7].includes(d)?['Flying broom']:['Flying broom','Body and pelvis','Leg L','Leg R'],behind:false};}
   // Queue-only collection is used to uncover the original body beneath edited
   // equipment. It does not paint, change joints, or mutate authored rig data.

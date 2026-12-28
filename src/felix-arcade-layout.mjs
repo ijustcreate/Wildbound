@@ -10,8 +10,8 @@ export const FELIX_ARCADE_SCALE=.5;
 // Retain the original room exactly; the east annex is part of the same
 // world layer. The opening connects two distinct rectangular floor plans.
 export const FELIX_ARCADE_MAIN_BOUNDS=Object.freeze({x:0,y:0,w:520,h:320,left:0,top:0,right:520,bottom:320});
-export const FELIX_ARCADE_BOUNDS=Object.freeze({x:0,y:0,w:812,h:320,left:0,top:0,right:812,bottom:320});
-export const FELIX_ARCADE_ANNEX=Object.freeze({left:540,top:34,right:804,bottom:310});
+export const FELIX_ARCADE_BOUNDS=Object.freeze({x:0,y:0,w:852,h:320,left:0,top:0,right:852,bottom:320});
+export const FELIX_ARCADE_ANNEX=Object.freeze({left:540,top:34,right:844,bottom:310});
 export const FELIX_ARCADE_DOORWAY=Object.freeze({left:501,top:78,right:550,bottom:132});
 export const FELIX_ARCADE_FLOOR=Object.freeze(Object.fromEntries(Object.entries(LOBBY_FLOOR).map(([k,v])=>[k,v*FELIX_ARCADE_SCALE])));
 
@@ -39,11 +39,11 @@ export const FELIX_ARCADE_FURNITURE=Object.freeze([
  {id:'ghost-maze',kind:'cocktail',theme:'star',title:'Ghost Maze',playable:true,x:370,y:186,hx:20,hy:12},
  {id:'right-chair',kind:'stool',x:401,y:186,hx:7,hy:5},
  {id:'bench',kind:'bench',residentBed:true,x:38,y:301,hx:25,hy:9},
- {id:'leaderboard',kind:'leaderboard',x:730,y:36,hx:62,hy:3},
- {id:'wildwest-pinball',kind:'pinball',title:'Wild West Pinball',theme:'treasure',playable:true,x:589,y:100,hx:22,hy:34},
- {id:'jungle-temple-pinball',kind:'pinball',title:'Jungle Temple Pinball',theme:'moss',playable:true,x:634,y:100,hx:22,hy:34},
- {id:'skee-ball',kind:'skee-ball',title:'Skee-Ball',theme:'race',playable:true,x:699,y:128,hx:34,hy:62},
- {id:'skee-ball-2',kind:'skee-ball',title:'Skee-Ball',theme:'race',playable:true,x:769,y:128,hx:34,hy:62},
+ {id:'leaderboard',kind:'leaderboard',x:766,y:36,hx:62,hy:3},
+ {id:'wildwest-pinball',kind:'pinball',title:'Wild West Pinball',theme:'treasure',playable:true,x:601,y:100,hx:22,hy:34},
+ {id:'jungle-temple-pinball',kind:'pinball',title:'Jungle Temple Pinball',theme:'moss',playable:true,x:646,y:100,hx:22,hy:34},
+ {id:'skee-ball',kind:'skee-ball',title:'Skee-Ball',theme:'race',playable:true,x:735,y:158,hx:34,hy:62},
+ {id:'skee-ball-2',kind:'skee-ball',title:'Skee-Ball',theme:'race',playable:true,x:805,y:158,hx:34,hy:62},
 ].map(Object.freeze));
 export const FELIX_ARCADE_FELIX_BED=FELIX_ARCADE_FURNITURE.find(o=>o.residentBed);
 export const FELIX_ARCADE_DECOR=Object.freeze([

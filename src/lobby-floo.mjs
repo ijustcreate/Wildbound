@@ -1,6 +1,7 @@
 import {beginDigitalFlooScan,flooDigitalAccessBlocked} from './digital-floo.mjs';
 import {WHALE_HEARTH,enterWhale} from './whale.mjs';
 import {discoverFloo} from './floo-knowledge.mjs';
+import {characterWildsUnlocked} from './classic-discovery.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import { ALLEY_SHOP_HEARTH, completeHearthTravel } from './diagon-alley.mjs';
 import { flooHearthName, flooHearths, flooNeedsWand, hasFlooPowder, flooDestinationKnown, flooLandingOptions } from './floo-travel.mjs';
@@ -10,6 +11,10 @@ import { ensureNorthernRailStops, enterWildLands, wildLandsDesign } from './wild
 import { planWildGroundArrivals } from './wrong-turn-travel.mjs';
 
 export const hasLobbyFlooPowder = player => !!player && hasFlooPowder(player);
+
+export const lobbyFlooRequirement="Each explorer must complete Wildbound, use its board portal, or learn the Hearth Mouse's debug Floo lesson.";
+// Only an explicit character-specific mouse lesson bypasses the campaign gate for Floo.
+export const lobbyFlooUnlocked=game=>game.players.length>0&&game.players.every(p=>p.profileId&&(characterWildsUnlocked(p)||p.field?.debugFlooAll===true));
 
 export function lobbyFlooDestinations(player, party = player ? [player] : []) {
   return flooHearths(null, ALLEY_SHOP_HEARTH).filter(h=>flooDestinationKnown(player,h)).map(hearth => {

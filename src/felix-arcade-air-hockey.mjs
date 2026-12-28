@@ -33,6 +33,7 @@ import {HOCKEY_CASTLE_TARGETS,castleRules,drawHockeyCastle} from './felix-arcade
 import {updateHockeySlide,playHockeyEffect,stopHockeyEffects} from './felix-arcade-audio.mjs';
 import {showArcadeProfileEditor} from './felix-arcade-profile.mjs';
 import {drawHockeyLobbyArt} from './felix-arcade-title-art.mjs';
+import {drawPixelChatText,pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {drawHockeyStick,drawHockeySkate} from './hockey-gear-art.mjs';
 import {FELIX_ARCADE_DIALOG,cabinetPadVector,cabinetMenuDirection,cabinetVector} from './felix-arcade-cabinet-input.mjs';
 
@@ -528,6 +529,63 @@ function answerInvite(s,yes){
  })){clearSecondPlayer(s);s.phase='';sync(s,true);return;}
  persistHockey(s,true);sync(s,true);
 }
+/* Retained, native-pixel tournament art for actual completed matches. Pure
+   presentation; the host still owns all credit, records and menu actions. */
+function resultArtwork(m){
+ const c=document.createElement('canvas');c.width=188;c.height=100;
+ const p=c.getContext('2d'),put=(ink,x,y,w,h)=>{p.fillStyle=ink;p.fillRect(x,y,w,h);};
+ const say=(str,x,y,ink='#ffe6bd')=>drawPixelChatText(p,str,Math.floor(x-pixelChatTextWidth(str)/2),y,ink);
+ const winner=m.winner===0?'PLAYER 1':m.match==='solo'?'CPU':'PLAYER 2',loss=m.match==='solo'&&m.winner===1;
+ const side=m.winner??0,accent=palette[side],dim=side===0?'#793e56':'#24616a';
+ put('#17202e',0,0,188,100);put('#594955',2,2,184,96);put('#d1a77a',4,4,180,92);put('#162632',6,6,176,88);
+ put('#304750',8,8,172,84);put('#192c38',9,9,170,82);
+ // Raised miniature rink, split goal boxes, and supports.
+ put('#21404b',15,20,158,28);put('#47636b',15,19,158,1);put('#47636b',15,48,158,1);
+ put('#66818a',93,20,2,29);put('#7d6373',15,27,9,13);put('#507a7c',164,27,9,13);
+ put('#263d47',54,19,80,30);put('#12212c',57,19,74,28);
+ // Winning ribbon and segmented trophy. A CPU victory uses a silver cup.
+ put(dim,79,39,30,4);put(accent,84,37,20,6);put('#13212a',87,45,14,3);
+ const rim=loss?'#c1d8dc':'#ffe3a0',metal=loss?'#839da8':'#e8b65e',shadow=loss?'#496474':'#ae744a';
+ put(shadow,83,24,22,12);put(shadow,79,24,4,10);put(shadow,105,24,4,10);
+ put(rim,78,23,6,2);put(rim,104,23,6,2);put(metal,81,26,4,6);put(metal,103,26,4,6);
+ put(rim,85,20,18,3);put(metal,85,23,18,10);put(rim,86,23,3,8);put(shadow,100,24,3,9);
+ put(metal,88,33,12,3);put(shadow,91,36,6,4);put(rim,92,36,2,3);put(metal,86,40,16,2);
+ for(const [x,i] of [[38,0],[150,1]]){
+  const hue=palette[i],light=bright[i],base=dark[i];
+  if(m.rules==='castle'){
+   put(base,x-9,25,18,13);for(let j=0;j<3;j++)put(hue,x-9+j*7,22,4,4);
+   put(hue,x-7,26,14,10);put('#172a34',x-2,31,4,7);put(light,x-7,26,2,8);
+  }else{
+   put('#13212b',x-11,32,22,6);put(base,x-10,27,20,9);put(hue,x-8,24,16,9);
+   put(light,x-5,24,10,2);put(base,x-4,21,8,6);put(hue,x-3,20,6,4);
+  }
+ }
+ for(const x of [68,120]){put('#cfb07f',x,28,1,5);put('#cfb07f',x-2,30,5,1);}
+ say(loss?'MATCH OVER':'MATCH COMPLETE',94,11,'#f6e7bc');
+ say(winner+' WINS',94,51,loss?'#c8e2df':'#ffe5a2');
+ const values=m.rules==='castle'?m.castleHP:m.scores;
+ for(const [x,i] of [[12,0],[98,1]]){
+  put('#142630',x,62,78,21);put(i===side?palette[i]:'#527079',x,62,78,2);
+  say(i===0?'P1':m.match==='solo'?'CPU':'P2',x+17,67,bright[i]);
+  say(String(values[i])+(m.rules==='castle'?' HP':''),x+51,67,i===side?'#fff0bf':bright[i]);
+ }
+ say(m.rules==='castle'?'CASTLE HEALTH':'FINAL SCORE',94,85,'#c5d9d4');
+ const img=el('img','ah-result-art');img.alt=(loss?'Match over. ':'Match complete. ')+winner+' wins. '+(m.rules==='castle'?'Castle health: ':'Final score: ')+values.join(' to ');img.src=c.toDataURL('image/png');img.width=c.width;img.height=c.height;return img;
+}
+function renderHockeyResult(s,m){
+ const info=el('section','ah-result-card');info.append(resultArtwork(m));
+ const winner=m.winner===0?'PLAYER 1':m.match==='solo'?'CPU':'PLAYER 2';
+ info.append(el('h2','ah-sr',winner+' WINS'));
+ const stats=el('div','ah-result-stats'),time=Math.floor(m.time),duration=Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
+ for(const [label,value] of [['BEST RALLY',m.bestRally],['BANKS',m.bankShots.join(' / ')],['TIME',duration],[m.match==='duo'?'WINNER RANK':'RANK POINTS',m.match==='solo'&&m.winner===1?'--':hockeyRankScore(m)]]){
+  const stat=el('div','ah-result-stat');stat.append(el('span','',label),el('strong','',String(value)));stats.append(stat);
+ }
+ info.append(stats);s.menu.append(info);
+ modeButton(s,'ah-blue','PLAY AGAIN','1 gold / same opponent',()=>paidHockeyTransition(s,()=>s.engine.restart()));
+ if(m.match==='solo'&&m.winner===0&&m.difficulty!=='ace')modeButton(s,'ah-gold','NEXT LEVEL','1 gold / face a faster opponent',()=>paidHockeyTransition(s,()=>{s.difficulty=HOCKEY_DIFFICULTIES[HOCKEY_DIFFICULTIES.findIndex(d=>d.id===m.difficulty)+1].id;rememberDifficulty(s.hero,s.difficulty);s.engine.start('solo',s.difficulty);}));
+ modeButton(s,'','CHANGE MODE','Choose solo or versus',()=>transition(s,()=>s.engine.menu()));
+ const actions=el('div','ah-result-actions');for(const b of s.menuButtons)actions.append(b);s.menu.append(actions);
+}
 function sync(s,force=false){
  const m=s.engine.getState(),phase=m.mode+'|'+m.match+'|'+m.winner+'|'+(s.invite?.id??'')+'|'+s.difficulty+'|'+m.appearance+'|'+m.rules+'|'+!!s.profileEditing;
  s.dialog.dataset.match=m.mode==='lobby'?'lobby':m.match;s.dialog.dataset.phase=m.mode;s.dialog.dataset.rules=m.rules;
@@ -575,14 +633,11 @@ function sync(s,force=false){
      modeButton(s,'ah-red','RESTART','1 gold / reset both scores',()=>paidHockeyTransition(s,()=>s.engine.restart()));
      modeButton(s,'','CHANGE MODE','Back to opponent selection',()=>transition(s,()=>s.engine.menu()));
    }else if(m.mode==='won'){
-     s.menu.append(el('span','ah-card-kicker',(m.rules==='castle'?'CASTLE HP '+m.castleHP.join(' : '):'FINAL SCORE '+m.scores.join(' : '))),el('h2','ah-card-title',m.winner===0?'PLAYER 1 WINS':m.match==='solo'?'CPU WINS':'PLAYER 2 WINS'),el('p','ah-card-sub','Rally '+m.bestRally+' • Banks '+m.bankShots.join(' / ')+' • '+(m.winner!==null?'Rank '+hockeyRankScore(m):'')));
-     modeButton(s,'ah-blue','PLAY AGAIN','1 gold / same opponent',()=>paidHockeyTransition(s,()=>s.engine.restart()));
-     if(m.match==='solo'&&m.winner===0&&m.difficulty!=='ace')modeButton(s,'ah-gold','NEXT LEVEL','1 gold / face a faster opponent',()=>paidHockeyTransition(s,()=>{s.difficulty=HOCKEY_DIFFICULTIES[HOCKEY_DIFFICULTIES.findIndex(d=>d.id===m.difficulty)+1].id;rememberDifficulty(s.hero,s.difficulty);s.engine.start('solo',s.difficulty);}));
-     modeButton(s,'','CHANGE MODE','Choose solo or versus',()=>transition(s,()=>s.engine.menu()));
+     renderHockeyResult(s,m);
    }
    if(!s.menu.hidden&&s.creditDenied){const n=el('p','ah-card-tip','NOT ENOUGH GOLD - 1 GOLD PER MATCH');n.setAttribute('role','alert');s.menu.append(n);}
    if(s.menu.hidden)s.canvas.focus({preventScroll:true});else if(!s.profileEditor)select(s,0);
-   s.status.textContent=m.mode==='won'?(m.winner===0?'Player 1':'Player 2')+' wins.':m.mode==='lobby'?'Choose one or two players.':m.mode==='paused'?'Match paused.':(m.rules==='castle'?'Protect your castle.':'First to seven goals wins.');
+   s.status.textContent=m.mode==='won'?(m.winner===0?'Player 1':m.match==='solo'?'CPU':'Player 2')+' wins.':m.mode==='lobby'?'Choose one or two players.':m.mode==='paused'?'Match paused.':(m.rules==='castle'?'Protect your castle.':'First to seven goals wins.');
  }
  const p1=s.padSlots[0],p2=s.padSlots[1],tag=(p,side)=>p!=null?'PAD '+(p+1)+(m.mode==='playing'?(m.dashes[side].cooldown>0?' / DASH ...':' / X DASH'):''):side===0?'WASD / TOUCH':'ARROWS / TOUCH';
  s.controlEls[0].textContent=tag(p1,0);s.controlEls[1].textContent=m.match==='solo'&&m.mode!=='lobby'?'AUTO':tag(p2,1);

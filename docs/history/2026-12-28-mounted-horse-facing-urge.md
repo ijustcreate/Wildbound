@@ -1,0 +1,21 @@
+# Mounted horses — eight-facing joint and giddy-up pass (December 28)
+
+Felix reported that the rideable horse legs did not line up cleanly and asked for a little more retained speed between urge presses and a visible rider kick/tap. This source-only pass keeps the existing stock editable Pinto rig and joint lengths, paintings, equipment, rider identity, and all ordinary broom/wagon controls.
+
+## Visual approach and correction
+- Baseline: native eight-facing pinto and astral proof, grounded gait sheet (pony, pack, grey and pinto), and NW/NE mounted/unmounted stride sequence. The local reference catalogue returned no horse-specific reviewed pins; the actual in-game rig is the reference. The baseline had separate dark outlined thigh/shoulder caps drawn over the trunk, abrupt coat seams and the same right-pointing hoof toe in all facings.
+- First pass placed all four limbs below the torso and tucked their paint-only proximal root into the actual chest or pelvis projection, keeping the articulated joints unchanged. Tapered the lower segments and projected the hoof toe and heel from the actual heading.
+- Revised after native screenshots: restored a small camera-facing proximal shoulder/thigh mass as a connected coat plane, not a second outlined plate; joined Pinto's light shoulder/flank to its lower brown limb and retained the separate socks. Honored existing leg visibility and painted bone-sprite overrides. Far legs remain behind the trunk. No rig clip was replaced, and seat/wing joints remain unchanged.
+- A brief .32s heel squeeze uses the existing humanoid mounted rider pose and IK. The pelvis and hands on reins stay fixed; the heels move inward/back and relax. This is driven by an accepted urge, not every frame a button remains held. No sound added.
+
+## Movement
+- Free Greyhaven and Maple individual horses retain the prior 92/246 speed endpoints and 1.3s full boost; now the boost falls smoothly to ordinary speed over .8s. Still stops immediately on movement-stick release. Existing cooldowns retained (Greyhaven 1.65s; Maple edge-based, no new cooldown). Intermediate movement picks the appropriate gait.
+- Kay's race keeps 208/289, the 2.4s urge cooldown, flags, payout and race duration; it gets the same short tail after its existing 1.18s hold.
+- Summoned Astral Bridle steed uses its existing mount clock, 1.65s cooldown and 246 peak. Ground speed returns to 92, flight speed to 155; ordinary broom speed, hover, dodge and flight stay unchanged. Stable Astral steed likewise follows existing mounted limits. Wagon control branch untouched.
+
+## Verification
+- Existing scripts/verify-pinto-horse.cjs in muted, isolated Electron: 14 checks, no renderer errors. Before/after source captures in test-output/pinto-horse/source (eight-facing proof, grounded gaits, rear-diagonal stride sequence); visual review at delivered sprite size and enlarged.
+- New tests/verify-horse-facing-urge-native.cjs: 22 checks, no errors. Sampled 384 actual native Pinto poses (8 facings × 8 phases × idle/walk/trot/run/gallop/jump); the rasterized silhouette had one connected component in every frame. At fixed horse frame, the native rider cue changes 11–37 pixels based on facing and fully restores the exact original image in all eight, with cached rendering warmed. Mounted cue sheet test-output/horse-facing-urge-native/mounted-heel-cue.png.
+- tests/pinto-horse.test.mjs, tests/maple-horse-team.test.mjs, tests/greyhaven-stables.test.mjs, tests/broom-mount.test.mjs, and new tests/horse-urge.test.mjs: 24 distinct tests passed, including actual repeated and held input, stop, cooldown, no retrigger, preserved top speed and ordinary broom.
+- Full actual route suite scripts/verify-wildbound-horses.cjs passed 41 checks in muted native Electron on final source, including Kay race, walking, gallop, jump, parking/remount and saved position, winged stable steed and summoned Astral flight/landing, normal broom, and character-specific key/ownership. Reports at test-output/wildbound-horses-facing-urge/report.json; Chromium emitted a command-buffer shutdown warning after the successful report and exited 0.
+- No physical controller test, live player data, release build, commit or push. User acceptance is pending. Feedback BUG-01506 and BUG-01507.

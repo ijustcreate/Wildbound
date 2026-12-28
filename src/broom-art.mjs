@@ -23,7 +23,10 @@ function polygon(c,points,color){
   if(inside)pixel(c,x,y,1,1,color);
  }
 }
-export function drawBroom(c,p,d,type='flying_broom'){if(type==='firebolt')return drawFirebolt(c,p,d);if(type==='nimbus_2000')return drawNimbus(c,p,d);const z=p.pelvis.y+BROOM_SEAT_DROP,point=n=>{const q=broomPoint(d,n);return{x:p.pelvis.x+q.x,y:z+q.y};},front=point(22),rear=point(-23),brush=point(-34);line(c,rear,front,4,ink);line(c,rear,front,2,wood);line(c,{x:rear.x,y:rear.y-1},{x:front.x,y:front.y-1},1,light);const side={x:Math.cos(d*Math.PI/4),y:Math.sin(d*Math.PI/4)*.52};const rim=(p,w,sign)=>({x:p.x+side.x*w*sign,y:p.y+side.y*w*sign});polygon(c,[rim(rear,3,-1),rim(brush,7,-1),rim(brush,7,1),rim(rear,3,1)],ink);polygon(c,[rim(rear,2,-1),rim(brush,6,-1),rim(brush,6,1),rim(rear,2,1)],straw);polygon(c,[rear,rim(brush,5,-1),brush],'#d6a353');for(const n of [-3,2])line(c,rear,rim(brush,Math.abs(n),Math.sign(n)),1,'#967036');line(c,{x:rear.x-side.x*3,y:rear.y-side.y*3},{x:rear.x+side.x*3,y:rear.y+side.y*3},3,'#5d4731');}
+ // Optional arcade-only trim mapping, kept entirely inside broom paint calls.
+ // Real world brooms and ordinary character colors use the original context.
+function broomPaintContext(c,palette){return palette?new Proxy(c,{get:(t,k)=>{const v=Reflect.get(t,k,t);return typeof v==='function'?v.bind(t):v;},set:(t,k,v)=>Reflect.set(t,k,k==='fillStyle'?(palette[v]||v):v,t)}):c;}
+export function drawBroom(c,p,d,type='flying_broom',palette=null){c=broomPaintContext(c,palette);if(type==='firebolt')return drawFirebolt(c,p,d);if(type==='nimbus_2000')return drawNimbus(c,p,d);const z=p.pelvis.y+BROOM_SEAT_DROP,point=n=>{const q=broomPoint(d,n);return{x:p.pelvis.x+q.x,y:z+q.y};},front=point(22),rear=point(-23),brush=point(-34);line(c,rear,front,4,ink);line(c,rear,front,2,wood);line(c,{x:rear.x,y:rear.y-1},{x:front.x,y:front.y-1},1,light);const side={x:Math.cos(d*Math.PI/4),y:Math.sin(d*Math.PI/4)*.52};const rim=(p,w,sign)=>({x:p.x+side.x*w*sign,y:p.y+side.y*w*sign});polygon(c,[rim(rear,3,-1),rim(brush,7,-1),rim(brush,7,1),rim(rear,3,1)],ink);polygon(c,[rim(rear,2,-1),rim(brush,6,-1),rim(brush,6,1),rim(rear,2,1)],straw);polygon(c,[rear,rim(brush,5,-1),brush],'#d6a353');for(const n of [-3,2])line(c,rear,rim(brush,Math.abs(n),Math.sign(n)),1,'#967036');line(c,{x:rear.x-side.x*3,y:rear.y-side.y*3},{x:rear.x+side.x*3,y:rear.y+side.y*3},3,'#5d4731');}
 export function drawNimbus(c,p,d){
  const root={x:p.pelvis.x,y:p.pelvis.y+BROOM_SEAT_DROP},point=(n,z=0)=>{const q=broomPoint(d,n,z);return {x:root.x+q.x,y:root.y+q.y};},side={x:Math.cos(d*Math.PI/4),y:Math.sin(d*Math.PI/4)*.52},edge=(q,w)=>({x:q.x+side.x*w,y:q.y+side.y*w});
  const rear=point(-22),neck=point(-26),middle=point(-35),tail=point(-45,1),shaft=point(23),nose=point(31,2);
@@ -82,7 +85,7 @@ const carryPalettes={
  firebolt:{shaft:'#4e3934',highlight:'#ad7952',brush:'#855c43',shade:'#583c34',tip:'#b98b63',band:'#b99063',tail:32},
 };
 
-export function drawShoulderBroom(c,type,point,brushEnd){
+export function drawShoulderBroom(c,type,point,brushEnd,palette=null){c=broomPaintContext(c,palette);
  const p=carryPalettes[type]||carryPalettes.flying_broom;
  if(!brushEnd){
   const grip=point(-.7),tip=point(13,.6);

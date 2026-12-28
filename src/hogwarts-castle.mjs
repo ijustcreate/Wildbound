@@ -332,7 +332,7 @@ export function hogwartsPortraitWallFaces(id) {
   return architectureFor(id).walls.filter(wall=>wall.kind==='inside'&&wall.profile==='rear'&&Math.abs(wall.angle)<.08);
 }
 
-export function hogwartsCastleSubjects(id,time,flooGreen,bounds,propActive,design) {
+export function hogwartsCastleSubjects(id,time,flooGreen,bounds,propActive,design,ambient=true) {
   const objects=roomDecoration(id,design);
   if(!objects) return [];
   const inView=prop=>!bounds || (

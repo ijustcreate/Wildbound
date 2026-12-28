@@ -1,4 +1,4 @@
-import {FELIX_ARCADE_ROOM,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_FELIX_BED,arcadeCabinetAccess,nearestArcadeCabinet,felixArcadeBlocked} from './felix-arcade-layout.mjs';
+import {FELIX_ARCADE_ROOM,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_FELIX_BED,arcadeCabinetAccess,nearestArcadeCabinet,felixArcadeBlocked} from './felix-arcade-layout.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
 import {createResidentNavigation} from './resident-navigation.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
@@ -10,14 +10,15 @@ const bed=FELIX_ARCADE_FELIX_BED;
 // pose rests atop the bench, just like a normal character lying in a bed.
 const bedAccess={x:bed.x,y:bed.y-bed.hy-10,story:0};
 const games=[...['star-runner','wildwest-pinball','wildbound-rally','skee-ball','crystal-stack','jungle-temple-pinball','burrow-blitz','skee-ball-2','sky-squadron','midnight-hunt','wilds-duel'].map(id=>[...FELIX_ARCADE_CABINETS,...FELIX_ARCADE_FURNITURE].find(c=>c.id===id))];
-const navigation=createResidentNavigation({width:812,height:320,hasStory:s=>s===0,transferGoals:()=>[],spacing:6,alternativeReach:16});
+const navigation=createResidentNavigation({width:FELIX_ARCADE_BOUNDS.w,height:FELIX_ARCADE_BOUNDS.h,hasStory:s=>s===0,transferGoals:()=>[],spacing:6,alternativeReach:16});
 const collision=(_story,x,y,r)=>felixArcadeBlocked(x,y,r);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const roomPeers=g=>(g.players||[]).filter(p=>!p.room&&p.hp>0&&!p.lobbyDisconnected&&expeditionRoom(g,p)===FELIX_ARCADE_ROOM);
 const stand=a=>Object.assign(a,{moving:false,walking:false,moveSpeed:0,movementGait:'idle',arcadeFelixPlaying:false,arcadeFelixDozing:false});
 const face=(a,b)=>{const len=distance(a,b)||1;a.faceX=(b.x-a.x)/len;a.faceY=(b.y-a.y)/len;};
 const away=[{x:242,y:118,story:0},{x:230,y:224,story:0},{x:310,y:112,story:0},{x:392,y:236,story:0},{x:280,y:210,story:0},{x:82,y:230,story:0}];
-export const FELIX_ARCADE_REMAINS=Object.freeze([{x:460,y:228,id:'folded'},{x:505,y:303,id:'slumped'}].map(Object.freeze));
+// Move the folded visitor south of the counter, just outside the prize-booth approach. The tighter local radius stays behind Crystal Stack's front-control zone.
+export const FELIX_ARCADE_REMAINS=Object.freeze([{x:433,y:298,id:'folded',inspectRadius:16},{x:505,y:303,id:'slumped'}].map(Object.freeze));
 export function arcadeFelixResident(g){
  const key=g.trainTest;if(!key)return null;
  if(!residents.has(key)){
@@ -76,7 +77,7 @@ export function tickFelixArcadeResident(g,dt){
 export function arcadeFelixRenderActor(g,size){const a=arcadeFelixResident(g);return a?.phase==='sleeping'?{...a,x:bed.x,y:bed.y-6,faceX:-Math.SQRT1_2,faceY:-Math.SQRT1_2,animationAction:'sleep',arcadeFelixDozing:true,moving:false,walking:false}:a?.phase==='playing'?{...a,animationAction:'idle'}:a;}
 export function nearArcadeFelix(g,p){const a=arcadeFelixResident(g);return !!a&&distance(a,p)<=27;}
 export function nearArcadeFelixRemains(p){
- const remains=FELIX_ARCADE_REMAINS.filter(o=>distance(o,p)<=22).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+ const remains=FELIX_ARCADE_REMAINS.filter(o=>distance(o,p)<=(o.inspectRadius??22)).sort((a,b)=>distance(a,p)-distance(b,p))[0];
  if(!remains)return undefined;
  const cabinet=nearestArcadeCabinet(p);
  return cabinet&&distance(arcadeCabinetAccess(cabinet),p)<=distance(remains,p)?undefined:remains;

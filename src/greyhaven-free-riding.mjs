@@ -1,3 +1,4 @@
+import {HORSE_URGE_HOLD,HORSE_URGE_COAST,horseUrgeSpeed,horseUrgeGait,tickHorseUrgeCue,beginHorseUrgeCue} from './horse-urge.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {onCourt,cottages,courtWater} from './maple-court.mjs';
 import {weatherShelters, contains} from './weather-shelter.mjs';
@@ -30,7 +31,7 @@ export function stableRidingChoices(g,p){
 function mountHorse(g,p,h){
  if(!canRide(p)||!onFoot(p)||!outside(g,p)||p.stableHorseId||h.owner!==owner(p)||g.players.some(other=>other!==p&&other.stableHorseId===h.id))return false;
  Object.assign(p,{stableHorseId:h.id,x:h.x,y:h.y,faceX:h.faceX,faceY:h.faceY,ui:null,moving:false,walking:false,moveSpeed:0,
-  attack:0,charge:0,dashTime:0,dashRecovery:0,blocking:false,bowAiming:false,horseBoost:0,horseSpurWait:0,horseFlight:false});
+  attack:0,charge:0,dashTime:0,dashRecovery:0,blocking:false,bowAiming:false,horseBoost:0,horseSpurWait:0,horseUrgeCue:0,horseFlight:false});
  g.onSound?.('mount',p);g.message?.(names[h.coat]+' saddled. Left face button or F to gallop. Jump to leap. Interact to dismount.');
  g.persist?.();return true;
 }
@@ -86,7 +87,7 @@ function dismount(g,p,h,relocate=true){
    if(safeGround(g,p,h.x+dx,h.y+dy)){p.x=h.x+dx;p.y=h.y+dy;break;}
   }
  }
- delete p.stableHorseId;delete p.horseLand;delete p.horseFlight;delete p.horseBoost;delete p.horseSpurWait;
+ delete p.stableHorseId;delete p.horseLand;delete p.horseFlight;delete p.horseBoost;delete p.horseSpurWait;delete p.horseUrgeCue;
  Object.assign(p,{moving:false,walking:false,moveSpeed:0,jumpHeight:0,jumpVelocity:0,jumpHeld:false});
  g.onSound?.('dismount',p);g.persist?.();
 }
@@ -108,9 +109,9 @@ export function tickFreeRide(g,p,input,old,dt){
   p.jumpHeight+=Math.max(-step,Math.min(step,delta));p.jumpVelocity=0;p.jumpAge+=dt;
  }else{tickJump(p,dt,g);if(!p.jumpHeight)p.horseFlight=false;}
  const spur=input.horseSpur??input.attack,oldSpur=old.horseSpur??old.attack;
- p.horseSpurWait=Math.max(0,(p.horseSpurWait||0)-dt);p.horseBoost=Math.max(0,(p.horseBoost||0)-dt);
- if(spur&&!oldSpur&&!p.horseSpurWait){p.horseBoost=1.3;p.horseSpurWait=1.65;}
- const mx=input.x||0,my=input.y||0,len=Math.hypot(mx,my),speed=p.horseBoost?246:92;
+ tickHorseUrgeCue(p,dt);p.horseSpurWait=Math.max(0,(p.horseSpurWait||0)-dt);p.horseBoost=Math.max(0,(p.horseBoost||0)-dt);
+ if(spur&&!oldSpur&&!p.horseSpurWait){p.horseBoost=HORSE_URGE_HOLD+HORSE_URGE_COAST;p.horseSpurWait=1.65;beginHorseUrgeCue(p);}
+ const mx=input.x||0,my=input.y||0,len=Math.hypot(mx,my),speed=horseUrgeSpeed(p.horseBoost);
  if(len>.10){
   const duration=speed*dt/Math.max(1,len),steps=Math.max(1,Math.ceil(len*duration/3));
   const dx=mx*duration/steps,dy=my*duration/steps;
@@ -123,7 +124,7 @@ export function tickFreeRide(g,p,input,old,dt){
   p.faceX=mx/len;p.faceY=my/len;
  }
  const moved=distance(h,p);
- p.moving=moved>.01;p.walking=p.moving&&!p.horseBoost;p.moveSpeed=dt?moved/dt:0;p.step=(p.step||0)+moved*.13;
+ p.moving=moved>.01;p.walking=p.moving&&speed<114;p.moveSpeed=dt?moved/dt:0;p.step=(p.step||0)+moved*.13;
  Object.assign(h,{x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY});
  if(p.horseLand&&!p.jumpHeight&&safeGround(g,p,p.x,p.y))dismount(g,p,h);
  return true;
@@ -131,7 +132,7 @@ export function tickFreeRide(g,p,input,old,dt){
 
 export function drawFreeRide(c,g,p,animator){
  const h=riddenHorse(g,p);if(!h)return false;
- const action=p.horseFlight?(p.jumpHeld?'fly':'glide'):p.jumpHeight?'jump':p.moving?(p.horseBoost?'gallop':'walk'):'idle';
+ const action=p.horseFlight?(p.jumpHeld?'fly':'glide'):p.jumpHeight?'jump':p.moving?horseUrgeGait(p.moveSpeed||0):'idle';
  drawGreyhavenHorse(c,{...h,moving:p.moving,moveSpeed:p.moveSpeed,animationAction:action,winged:h.coat==='astral',
   flightBlend:p.horseFlight?Math.min(1,p.jumpHeight/24):0,flightHeight:p.jumpHeight||0,
   poseTime:action==='jump'?Math.min(.99,(p.jumpAge||0)/.66):undefined},g.time,h.coat,p,animator);

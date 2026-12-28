@@ -1,3 +1,4 @@
+import {HORSE_URGE_COAST,horseUrgeSpeed,tickHorseUrgeCue,beginHorseUrgeCue} from './horse-urge.mjs';
 import {timeOfDay} from './night-cycle.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {castleInteriorBlocked, castleStory, toCastleWorld} from './wild-castle.mjs';
@@ -115,7 +116,7 @@ function startRace(g, p) {
   stable.race = {owner: p, elapsed: -3, next: 0, boost: 0, retryBoost: 0,
     kay: {x: raceStart.x - 2, y: raceStart.y - 20, faceX: 1, faceY: 0, next: 0, pause: 0, shortcuts: new Set()}};
   Object.assign(p, raceStart, {faceX: 1, faceY: 0, moving: false, walking: false, attack: 0, charge: 0,
-    dashTime: 0, dashRecovery: 0, jumpHeight: 0, jumpVelocity: 0, step: 0, moveSpeed: 0,
+    dashTime: 0, dashRecovery: 0, jumpHeight: 0, jumpVelocity: 0, step: 0, moveSpeed: 0, horseUrgeCue: 0,
     bowAiming: false, swordChargeAim: false, blocking: false, ui: null});
   playNotice(g, p, 'Kay’s race begins in three. Follow the gold flag. Attack to sprint and Interact to dismount.');
   return true;
@@ -214,7 +215,7 @@ function finishRace(g, race, message) {
   if (state?.race !== race) return;
   const p = race.owner;
   state.race = null;
-  Object.assign(p, {moving: false, walking: false, moveSpeed: 0, movementGait: 'idle'});
+  Object.assign(p, {moving: false, walking: false, moveSpeed: 0, movementGait: 'idle', horseUrgeCue: 0});
   playNotice(g, p, message, race.won ? 'win' : 'dismount');
   if (race.won) {
     const record = saveRecord(p);
@@ -298,16 +299,18 @@ export function tickGreyhavenStablePlayer(g, p, input, old, dt) {
   if (before > 0) playNotice(g, p, 'Ride!');
   const mx = input.x || 0, my = input.y || 0;
   const magnitude = Math.hypot(mx, my), norm = Math.max(1, magnitude);
+  tickHorseUrgeCue(p,dt);
   if (race.boost > 0) race.boost -= dt;
   if (race.retryBoost > 0) race.retryBoost -= dt;
   if(input.jump&&!old.jump)startJump(p);
   if(!input.jump)releaseJump(p);
   p.jumpHeld=!!input.jump;tickJump(p,dt,g);
   if ((input.horseSpur && !old.horseSpur || input.attack && !old.attack) && race.retryBoost <= 0) {
-    race.boost = 1.18;
+    race.boost = 1.18 + HORSE_URGE_COAST;
+    beginHorseUrgeCue(p);
     race.retryBoost = 2.4;
   }
-  const speed = race.boost > 0 ? 289 : 208;
+  const speed = horseUrgeSpeed(race.boost,208,289);
   const x = p.x, y = p.y;
   if (magnitude > .08) {
     const dx = mx / norm * speed * dt, dy = my / norm * speed * dt;

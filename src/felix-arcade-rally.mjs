@@ -4,7 +4,7 @@
  * (c) 2026 James Barclay, MIT, pinned 1af73beec3ae179500792bb958b09d93da7deeeb.
  * docs/licenses/FELIX-ARCADE-RALLY-MIT.txt. No upstream art/audio or branding.
  */
-import {ownsRallyBroom,createRallyBroomArt,rallyBroomName,rallyBroomType,rallyRiderName,broomTrailPalette} from './felix-arcade-rally-broom.mjs';
+import {ownsRallyBroom,createRallyBroomArt,rallyBroomName,rallyBroomType,rallyBroomDesign,rallyRiderName,broomTrailPalette} from './felix-arcade-rally-broom.mjs';
 import {RALLY_BOOST_ZONES as BOOST_ZONES,rallyBoostZone,rallyBoostSide,rallyTrackProgress} from './felix-arcade-rally-contact-gates.mjs';
 import {RALLY_COURSES,RALLY_EXTENDED_COURSES,RALLY_SELECTABLE_COURSES,LEGACY_COURSES,rallyBridgeLevel,sameRallyDeck,bridgeSamples} from './felix-arcade-rally-courses.mjs';
 import {TAU,clamp,lerp,mod,normalizeAngle,wrappedDelta,buildTrack,nearestSample,seededRandom} from './felix-arcade-rally-geometry.mjs';
@@ -292,7 +292,7 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
  // Transient actual player input for the motor/tire sound, never a save field.
  let audioControls={gas:0,brake:0,steer:0};
  let cup=null,legacyCourse=false,titleStage='intro',circuitChoice=false;
- const broomEligible=ownsRallyBroom(hero);let visualTheme='cars',broomArt=null;const broom=()=>broomArt||(broomArt=createRallyBroomArt(hero));const broomMode=()=>visualTheme==='brooms';const broomProfile=id=>Math.max(0,RALLY_CARS.findIndex(c=>c.id===id));const riderName=r=>broomMode()?rallyRiderName(r.driver):r.driver;const raceArt=(c,a)=>broomMode()?broom().draw(c,{...a,driver:a.driver||'YOU',type:rallyBroomType(broomProfile(a.id),a.driver),scale:a.scale*.82,time:time||attract}):drawRallyCar(c,atlas,a);
+ const broomEligible=ownsRallyBroom(hero);let visualTheme='cars',broomArt=null;const broom=()=>broomArt||(broomArt=createRallyBroomArt(hero));const broomMode=()=>visualTheme==='brooms';const broomProfile=id=>Math.max(0,RALLY_CARS.findIndex(c=>c.id===id));const riderName=r=>broomMode()?rallyRiderName(r.driver):r.driver;const raceArt=(c,a)=>broomMode()?broom().draw(c,{...a,driver:a.driver||'YOU',type:rallyBroomType(broomProfile(a.id),a.driver),variant:broomProfile(a.id),scale:a.scale*.82,time:time||attract}):drawRallyCar(c,atlas,a);
  function cycleTheme(){if(disposed||mode!=='title'||!broomEligible)return false;visualTheme=broomMode()?'cars':'brooms';cache=null;notify(true);return true;}
  const track=()=>legacyCourse&&LEGACY_COURSES[trackIndex]?LEGACY_COURSES[trackIndex]:RALLY_SELECTABLE_TRACKS[trackIndex],car=()=>RALLY_CARS[selected];
  const newCup=(modernThree=false)=>({round:0,total:modernThree?3:RALLY_TRACKS.length,...(modernThree?{route:'modern-three'}:{}),rivalProfiles:[],results:[]});
@@ -326,8 +326,8 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
   return {title:broomMode()?'WILDBOUND BROOMSTICK RALLY':'WILDBOUND RALLY',visualTheme,broomEligible,mode,score,highScore:high,time,lap:p?.laps??0,totalLaps:RALLY_LAPS,position:standing(),totalRacers:4,
    speed:p?.speed??0,reversing:longitudinal(p)<-1,throttle:audioControls.gas,brake:audioControls.brake,steering:audioControls.steer,drift:p?.drift||0,remainingLaps:Math.max(0,RALLY_LAPS-(p?.laps??0)),rivalsFinished:rivals.filter(r=>r.finishTime!=null).length,checkpoint:p?.nextGate??1,penalty:p?.penalty??0,bestLap:Number.isFinite(p?.bestLap)?p.bestLap:0,
    track:track().name,trackIndex,courseId:track().id,extended:!!track().extended,selectedCar:car().id,selectedCarIndex:selected,carName:broomMode()?rallyBroomName(selected):car().name,totalCars:RALLY_CARS.length,
-   choices:broomMode()?CAR_CHOICES.map((q,i)=>({...q,label:rallyBroomName(i),title:rallyBroomName(i),description:'Broomstick'})):CAR_CHOICES,titleStage,heroChoosing:mode==='title'&&titleStage!=='intro',freeStart:mode==='title'&&titleStage!=='garage',startLabel:titleStage==='intro'?'START NEW RACE':titleStage==='format'?'CONTINUE':'START RACE',freeRestart:!!cup&&cup.results.length<cup.total&&cup.results.length===cup.round+1,holdLabel:mode==='title'?(titleStage==='garage'?(cup?'BACK FORMAT':'NEXT COURSE'):'CHOOSE FORMAT'):null,countdown:Math.max(0,countdown),
-   finishPosition:p?.finishPosition||0,finishTime:p?.finishTime??0,collisions:p?.collisions??0,offroad:!!p?.offroad,surface:p?.surface||'road',draft:p?.draft||0,driftCharge:p?.driftCharge||0,boost:p?.boost||0,padBoosts:p?.padBoosts||0,gatePasses:p?.gatePasses||0,gateMisses:p?.gateMisses||0,gateReopens:p?.gateReopens||0,lastGateEvent:p?.lastGateEvent||'',cleanGates:p?.cleanGates||0,notice:lastNotice,cupMode:!!cup,cupRound:cup?cup.round+1:0,cupTotal:cup?cup.total:0,cupStandings:cupStandings(),resultTitle:cup?(cup.results.length===cup.total?'CUP RESULTS':'RACE COMPLETE'):mode==='won'?'RACE WON':'RACE OVER',resultAction:cup&&cup.results.length<cup.total?'NEXT RACE':'RACE AGAIN'};
+   choices:broomMode()?CAR_CHOICES.map((q,i)=>({...q,label:rallyBroomName(i),title:rallyBroomName(i),description:rallyBroomDesign(i).family,broomType:rallyBroomType(i)})):CAR_CHOICES,titleStage,heroChoosing:mode==='title'&&titleStage!=='intro',freeStart:mode==='title'&&titleStage!=='garage',startLabel:titleStage==='intro'?'START NEW RACE':titleStage==='format'?'CONTINUE':'START RACE',freeRestart:!!cup&&cup.results.length<cup.total&&cup.results.length===cup.round+1,holdLabel:mode==='title'?(titleStage==='garage'?(cup?'BACK FORMAT':'NEXT COURSE'):'CHOOSE FORMAT'):null,countdown:Math.max(0,countdown),
+   finishPosition:p?.finishPosition||0,finishTime:p?.finishTime??0,collisions:p?.collisions??0,offroad:!!p?.offroad,surface:p?.surface||'road',draft:p?.draft||0,driftCharge:p?.driftCharge||0,boost:p?.boost||0,padBoosts:p?.padBoosts||0,gatePasses:p?.gatePasses||0,gateMisses:p?.gateMisses||0,gateReopens:p?.gateReopens||0,lastGateEvent:p?.lastGateEvent||'',cleanGates:p?.cleanGates||0,notice:lastNotice,cupMode:!!cup,cupRound:cup?cup.round+1:0,cupTotal:cup?cup.total:0,cupStandings:cupStandings(),resultRows:['won','lost'].includes(mode)?(cup?cupStandings():raceOrder()).map(row=>({name:riderName(row),player:row.driver==='YOU',time:row.time,points:row.points,average:cup?(row.points/Math.max(1,cup.results.length)).toFixed(1):null})):null,resultTitle:cup?(cup.results.length===cup.total?'CUP RESULTS':'RACE COMPLETE'):mode==='won'?'RACE WON':'RACE OVER',resultAction:cup&&cup.results.length<cup.total?'NEXT RACE':'RACE AGAIN'};
  }
  function snapshot(){return {state:getState(),player:p?{...p}:null,rivals:rivals.map(r=>({...r})),camera:{x:camX,y:camY},finishers:[...finishers],fallenTrees:fallenTrees.map(t=>({...t})),track:track()};}
  // Save only bounded cabinet-local state, never world state. Infinity for
@@ -385,7 +385,7 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
   cache=null;marks=[];skidHeads.clear();surfaceFx.reset();menuX=menuY=0;menuSecondary=false;notify(true);return true;
  }
  function notify(force=false){if(disposed)return;const s=getState();rallyAudio.update(s);if(!onStateChange)return;const sig=JSON.stringify([s.mode,s.score,s.highScore,s.lap,s.position,Math.floor(s.speed/3),Math.floor(s.time*4),s.selectedCarIndex,s.trackIndex,s.cupMode,s.cupRound,Math.ceil(s.countdown),s.penalty,s.finishPosition,s.offroad,s.notice]);if(force||sig!==stateSig){stateSig=sig;onStateChange(s);}}
- function selectCar(value){if(disposed||mode!=='title')return false;let i=typeof value==='string'?RALLY_CARS.findIndex(c=>c.id===value):Number(value);if(!Number.isInteger(i)||i<0||i>=RALLY_CARS.length)return false;selected=i;titleStage='garage';if(canvas)loadRallyPreview(RALLY_CARS[i].id);notify(true);return true;}
+ function selectCar(value){if(disposed||mode!=='title')return false;let i=typeof value==='string'?RALLY_CARS.findIndex(c=>c.id===value):Number(value);if(!Number.isInteger(i)||i<0||i>=RALLY_CARS.length)return false;selected=i;titleStage='garage';if(canvas&&!broomMode())loadRallyPreview(RALLY_CARS[i].id);notify(true);return true;}
  function cycleCar(delta=1){return selectCar(mod(selected+Math.sign(Number(delta)||1),RALLY_CARS.length));}
  function selectTrack(value){if(disposed||mode!=='title')return false;
   const isCup=value==='cup'||value===RALLY_TRACKS.length;let i=isCup?-1:typeof value==='string'?RALLY_SELECTABLE_TRACKS.findIndex(c=>c.id===({frost:'beach',ember:'desert'}[value]||value)):Number(value);
@@ -658,7 +658,7 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
   }
  }
  function renderRacer(r,sx,sy,screen){
-  if(broomMode()){broom().draw(ctx,{driver:r.driver,type:rallyBroomType(broomProfile(r.profile),r.driver),x:sx,y:sy,heading:r.heading,scale:.78*zoom/VIEW_ZOOM,time,boost:r.boost,speed:r.speed});if(r===p){rect(ctx,sx-4,sy+13,8,2,'#dcf4ab');rect(ctx,sx-2,sy+11,4,2,'#91e8af');}else if(r.finishTime==null)pixText(ctx,riderName(r),sx,sy-39,'#f6dca4',1,'center');return;}
+  if(broomMode()){broom().draw(ctx,{driver:r.driver,type:rallyBroomType(broomProfile(r.profile),r.driver),variant:broomProfile(r.profile),x:sx,y:sy,heading:r.heading,scale:.78*zoom/VIEW_ZOOM,time,boost:r.boost,speed:r.speed});if(r===p){rect(ctx,sx-4,sy+13,8,2,'#dcf4ab');rect(ctx,sx-2,sy+11,4,2,'#91e8af');}else if(r.finishTime==null)pixText(ctx,riderName(r),sx,sy-39,'#f6dca4',1,'center');return;}
   drawRallyBoostStreaks(ctx,r,rallyChassis(statsFor(r.profile),r.heading),screen,time);
   const scale=1.24*zoom/VIEW_ZOOM;let visible;if(r.profile==='rv'&&Math.abs(r.bodyRoll||0)>.025){ctx.save();ctx.translate(px(sx),px(sy));ctx.transform(1,0,(r.bodyRoll||0)*.075,1,0,0);visible=drawRallyCar(ctx,atlas,{id:r.profile,x:0,y:0,heading:r.heading,scale});ctx.restore();}else visible=drawRallyCar(ctx,atlas,{id:r.profile,x:sx,y:sy,heading:r.heading,scale});
   if(!visible){ctx.save();ctx.translate(px(sx),px(sy));ctx.rotate(r.heading);const visualScale=rallyVehicleScale(r.profile);if(visualScale!==1)ctx.scale(visualScale,visualScale);rect(ctx,-8,-13,16,26,statsFor(r.profile).color);rect(ctx,-6,-5,12,6,'#243e46');rect(ctx,-6,9,3,2,'#e89974');rect(ctx,3,9,3,2,'#e89974');ctx.restore();}
@@ -677,20 +677,38 @@ export function createWildboundRallyGame({canvas=null,seed=0x20ac2601,highScore=
   pixText(ctx,cup?cup.total+' RACES':track().extended?'LONG / 3 LAPS':'3 LAPS',377,8,'#d4dec1',1,'right');
   const profile=car(),stats=profile.stats,tr=track();
   panel(7,29,161,108,'#304c42');
-  const angle=PI*.22+attract*.5; if(broomMode()? !raceArt(ctx,{id:profile.id,x:87,y:103,heading:angle,scale:1.7,preview:true}):!drawRallyShowroom(ctx,atlas,{id:profile.id,x:87,y:92,heading:angle}))pixText(ctx,'LOADING SHOWROOM',87,80,'#d9e5ca',1,'center');
+  const design=broomMode()?rallyBroomDesign(selected):null;
+  const angle=PI*.22+attract*.5;
+  if(design){
+   // Stable three-quarter native hand-on-handle pose, not a mounted
+   // thumbnail. Keep the held broom clear of both head and panel edge.
+   rect(ctx,13,44,149,82,'#29453e');rect(ctx,13,113,149,13,'#253c36');
+   ctx.fillStyle='#1d332e';ctx.beginPath();ctx.ellipse(87,116,37,6,0,0,TAU);ctx.fill();
+   if(!broom().drawCarry(ctx,{index:selected,x:87,y:80,heading:PI*1.25,maxWidth:135,maxHeight:83}))pixText(ctx,'LOADING RIDER',87,80,'#d9e5ca',1,'center');
+   pixText(ctx,'YOUR RIDER',87,126,'#e6ce94',1,'center');
+  }else if(!drawRallyShowroom(ctx,atlas,{id:profile.id,x:87,y:92,heading:angle}))pixText(ctx,'LOADING SHOWROOM',87,80,'#d9e5ca',1,'center');
   pixText(ctx,String(selected+1).padStart(2,'0')+'/'+RALLY_CARS.length,12,33,'#e9deb0');
-  pixText(ctx,broomMode()?rallyBroomName(selected):profile.name,177,36,'#ffe1a1');pixText(ctx,broomMode()?'BROOMSTICK':profile.type,177,44,'#c7dcc7',1);
+  pixText(ctx,broomMode()?rallyBroomName(selected):profile.name,177,36,'#ffe1a1');pixText(ctx,design?design.family:profile.type,177,44,'#c7dcc7',1);
   const values=[['SPEED',stats.speed/216],['POWER',stats.accel/136],['GRIP',stats.grip/10.2],['BRAKE',stats.brake/195]];
-  for(let i=0;i<values.length;i++){const [name,v]=values[i],yy=58+i*11;pixText(ctx,name,177,yy,'#d8debd');rect(ctx,219,yy,69,6,'#192f2c');rect(ctx,220,yy+1,67*v,4,profile.color);}
+  for(let i=0;i<values.length;i++){const [name,v]=values[i],yy=58+i*11;pixText(ctx,name,177,yy,'#d8debd');rect(ctx,219,yy,69,6,'#192f2c');rect(ctx,220,yy+1,67*v,4,design?design.accent:profile.color);}
   miniMap(tr,296,52,80,50,false);if(!cup)pixText(ctx,(trackIndex+1)+'/'+RALLY_SELECTABLE_TRACKS.length,373,94,'#f3d68a',1,'right');pixText(ctx,cup?'CIRCUIT - '+cup.total+' RACES':tr.name,177,108,'#f8dfac');pixText(ctx,cup?'FOREST / BEACH / DESERT':tr.subtitle,177,119,'#b5cdb7');
   pixText(ctx,cup?(cup.total===3?'TOTAL & AVG POINTS':'SHADOW / PRISM SKYWAY'):tr.tip||'FOLLOW THE RACING LINE',177,130,'#f4cf82');
-  // Twelve actual cars occupy a regular two-row garage grid; highlighted car
-  // uses a larger preview above. The labels are supplied in the HUD readout.
+  // Twelve unchanged profile slots use a car grid or native broom cards; selection
+  // uses a larger preview above. Broom models have their own readable card labels.
   for(let i=0;i<RALLY_CARS.length;i++){
    const row=Math.floor(i/CAR_GRID_COLS),col=i%CAR_GRID_COLS,x=32+col*64,y=151+row*26;
-   const sel=i===selected;rect(ctx,x-23,y-11,46,25,sel?'#dec28e':'#172e2d');rect(ctx,x-22,y-10,44,23,sel?'#516f58':'#2a4940');
-   if(!raceArt(ctx,{id:RALLY_CARS[i].id,x,y:y+8,heading:PI*.22,scale:.46,preview:true})){rect(ctx,x-5,y-4,10,16,RALLY_CARS[i].color);rect(ctx,x-3,y-2,6,5,'#243949');rect(ctx,x-6,y-2,1,3,'#101d22');rect(ctx,x+5,y+6,1,3,'#101d22');}
-   if(sel)rect(ctx,x-15,y+11,30,2,'#ffffb6');
+   const sel=i===selected;
+   if(design){
+    const d=rallyBroomDesign(i);
+    rect(ctx,x-29,y-11,58,25,sel?'#f1d39a':'#172e2d');rect(ctx,x-28,y-10,56,23,sel?'#54755f':'#2a4940');
+    broom().drawIcon(ctx,{index:i,x,y:y-2,maxWidth:49,maxHeight:12});
+    pixText(ctx,d.short,x,y+5,sel?'#fff2c3':'#c8d8bd',1,'center');
+    rect(ctx,x-26,y+11,52,sel?2:1,d.accent);
+   }else{
+    rect(ctx,x-23,y-11,46,25,sel?'#dec28e':'#172e2d');rect(ctx,x-22,y-10,44,23,sel?'#516f58':'#2a4940');
+    if(!raceArt(ctx,{id:RALLY_CARS[i].id,x,y:y+8,heading:PI*.22,scale:.46,preview:true})){rect(ctx,x-5,y-4,10,16,RALLY_CARS[i].color);rect(ctx,x-3,y-2,6,5,'#243949');rect(ctx,x-6,y-2,1,3,'#101d22');rect(ctx,x+5,y+6,1,3,'#101d22');}
+    if(sel)rect(ctx,x-15,y+11,30,2,'#ffffb6');
+   }
   }
   rect(ctx,0,203,W,13,'#152a28');pixText(ctx,broomMode()?(cup?'D-PAD BROOM / X FORMAT':'D-PAD BROOM / X COURSE'):cup?'D-PAD CAR GRID / X FORMAT':'D-PAD CAR GRID / X COURSE',7,206,'#e9e0ba');rect(ctx,258,204,123,11,'#546c50');rect(ctx,258,204,123,1,'#d7c385');pixText(ctx,cup?'A START CIRCUIT':'A START RACE',319,206,'#ffe8ac',1,'center');
  }

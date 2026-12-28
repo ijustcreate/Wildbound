@@ -10,7 +10,7 @@ test('resident uses a real reachable private couch bed, sleeps horizontally by n
  assert(asleep&&woke&&played.size>=2);Object.assign(p,{x:38,y:282});assert(!nearArcadeSeat(g,p));assert.equal(FELIX_ARCADE_FELIX_BED.id,'bench');assert(felixArcadeBlocked(38,301,7));Object.assign(p,{x:422,y:186});assert(nearArcadeSeat(g,p));
 });
 test('two preserved skeleton IDs have clear individual inspect locations with prize booth and canonical cabinet access untouched',()=>{
- const {g,p}=setup();assert.deepEqual(FELIX_ARCADE_REMAINS.map(a=>a.id),['folded','slumped']);const [behind,corner]=FELIX_ARCADE_REMAINS;assert(behind.y<272);assert(corner.y>282&&corner.x>500);for(const o of FELIX_ARCADE_REMAINS){Object.assign(p,{x:o.x,y:o.y,ui:null});assert(!felixArcadeBlocked(p.x,p.y,7));assert.equal(nearArcadeFelixRemains(p)?.id,o.id);}
+ const {g,p}=setup();assert.deepEqual(FELIX_ARCADE_REMAINS.map(a=>a.id),['folded','slumped']);const [below,corner]=FELIX_ARCADE_REMAINS;assert(below.y>282&&below.x<456);assert(corner.y>282&&corner.x>500);for(const o of FELIX_ARCADE_REMAINS){Object.assign(p,{x:o.x,y:o.y,ui:null});assert(!felixArcadeBlocked(p.x,p.y,7));assert.equal(nearArcadeFelixRemains(p)?.id,o.id);}
  Object.assign(p,{x:484,y:289});assert(nearArcadePrizeBooth(g,p));assert.equal(nearArcadeFelixRemains(p),undefined);
  for(const c of FELIX_ARCADE_CABINETS){Object.assign(p,arcadeCabinetAccess(c));assert(!nearArcadeFelixRemains(p));}
 });

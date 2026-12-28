@@ -1,3 +1,4 @@
+import {drawWorldSpeech} from './pixel-chat.mjs';
 import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {lootScavengerPresentation,lootScavengerSubjects} from './loot-scavengers.mjs';
@@ -7,7 +8,12 @@ import {drawFlooHearth} from './floo-art.mjs';
 import {LOBBY_VICTORY_CHEST,LOBBY_VICTORY_FOOTPRINT} from './classic-victory-lobby.mjs';
 import {paintVictoryChest} from './victory-chest-art.mjs';
 import {drawWizardMouse} from './wizard-mouse-motion.mjs';
+import {createAshwickPortrait,tickAshwickPortrait} from './hearth-mouse-portrait.mjs';
 import {FLOO_WITCH,witchView,witchAction} from './lobby-floo-witch.mjs';
+import {tickFrodoBall} from './lobby-frodo-ball.mjs';
+import {tickLobbyFriendship} from './lobby-frodo-friendship.mjs';
+import {tickFrodoFurniture,interruptFrodoFurniture} from './lobby-frodo-furniture.mjs';
+import {FRODO,newFrodo,tickFrodo,frodoVisible,frodoVisiting,frodoInteraction,frodoCanSpeak,frodoEmote,frodoView,offerFrodoTreat,drawFrodo,makeFrodoPortrait,tickFrodoPortrait} from './lobby-board-cat.mjs';
 import {newFlooMouse,tickFlooMouse,flooMouseVisible,flooMouseInteraction,drawFlooMouse,drawFlooMouseHole,setMouseEmote} from './lobby-floo-mouse.mjs';
 import {discoverFloo,knowsFloo,drawFlooRune} from './floo-knowledge.mjs';
 import {getGamepads} from './gamepads.mjs';
@@ -67,7 +73,7 @@ import {EXPLORER_PRESET} from './appearance.mjs';
 import {drawResurrectionLight} from './level-up.mjs';
 import {LOBBY_FIREPLACE_GOAL,LOBBY_BALL_SPAWN,LobbyFireplaceBall} from './lobby-fireplace-ball.mjs';
 import {LOBBY_HOP_FURNITURE,LobbyFurnitureStreaks,lobbyHopSeatAt} from './lobby-furniture-streak.mjs';
-import {hasLobbyFlooPowder,lobbyFlooDestinations} from './lobby-floo.mjs';
+import {hasLobbyFlooPowder,lobbyFlooDestinations,lobbyFlooUnlocked,lobbyFlooRequirement} from './lobby-floo.mjs';
 
 // All layers share the boot pivot, including when the chooser scales down.
 function drawExplorerStand(c){
@@ -164,7 +170,7 @@ export class LobbyState {
   constructor(){
     this.members=new Map();this.countdown=null;this.started=false;
     this.fireplaceBall=new LobbyFireplaceBall();
-    this.flooMouse=newFlooMouse();
+    this.flooMouse=newFlooMouse();this.frodo=newFrodo();this.frodoFriendship={};
     this.furnitureStreaks=new LobbyFurnitureStreaks();
     this.bellRangAt=-Infinity;
   }
@@ -253,6 +259,7 @@ export class PlayableLobby {
     const station=this.state.nearest(p,this.television?.controllers,this.getGame().lobbyVictoryChest?[LOBBY_VICTORY_CHEST]:[]),ball=this.state.fireplaceBall;
     const mouse=flooMouseInteraction(this.state.flooMouse);
     if(s?.spawned&&mouse&&lobbyObjectInReach(mouse,s))return mouse;
+    if(frodoCanSpeak(this.state.frodo,s,station))return frodoInteraction(this.state.frodo);
     if(s?.spawned&&lobbyObjectInReach(FLOO_HEARTH,s)){discoverFloo(this.getGame(),p,'lobby');if(!this.canUseFloo(p))return {...FLOO_HEARTH,id:'tend-lobby-fire'};}
     if(this.canUseFloo(p))return FLOO_HEARTH;
     if(!s?.spawned||!ball.canKick(s))return station;
@@ -276,7 +283,7 @@ export class PlayableLobby {
     const current=lobbyFlooDestinations(player,players).find(h=>h.id===destination?.id);
     if(!current||current.disabled){this.showFlooError(player,current?.detail||'That destination is no longer linked.');return;}
     destination=current;
-    if(!wildsUnlocked(this.getGame()))return this.showFlooError(player,wildsRequirement);
+    if(!lobbyFlooUnlocked(this.getGame()))return this.showFlooError(player,lobbyFlooRequirement);
     if(players.some(p=>!p.profileId||!this.state.members.get(p.id)?.spawned||p.lobbyDisconnected||p.device?.startsWith('net:'))){
       this.showFlooError(player,'Every local explorer needs a selected character and an active controller or keyboard.');
       return;
@@ -376,7 +383,8 @@ export class PlayableLobby {
     const resized=viewportKey!==this.panelViewportKey;
     const shortExpedition=p=>this.nodes.get(p.id)?.matches('.expedition-menu:not(.is-classic)');
     const mouse=open.some(p=>this.state.members.get(p.id)?.panel==='floo-witch')?flooMouseInteraction(this.state.flooMouse):null;
-    const key=[viewportKey,players.length,view.x,view.y,view.zoom,mouse?.x,mouse?.y,...open.map(p=>`${p.id}:${this.state.members.get(p.id)?.panel}:${shortExpedition(p)}`)].join('|');
+    const cat=open.some(p=>this.state.members.get(p.id)?.panel==='board-cat')?frodoInteraction(this.state.frodo):null;
+    const key=[viewportKey,players.length,view.x,view.y,view.zoom,mouse?.x,mouse?.y,cat?.x,cat?.y,...open.map(p=>`${p.id}:${this.state.members.get(p.id)?.panel}:${shortExpedition(p)}`)].join('|');
     if(key===this.panelLayoutKey)return;
     this.panelViewportKey=viewportKey;
     const expeditionGrid=open.length>1&&open.every(p=>this.state.members.get(p.id)?.panel==='environment');
@@ -416,7 +424,7 @@ export class PlayableLobby {
         box.x=(bounds.width-box.width)/2;box.y=(bounds.height-box.height)/2;
       }
       if(this.state.members.get(p.id)?.panel==='environment'&&players.length===1){box.x=(bounds.width-box.width)/2;box.y=(bounds.height-box.height)/2;}
-      const isDialogue=universalDialoguePanel(panel),mouseDialogue=this.state.members.get(p.id)?.panel==='floo-witch'&&mouse;
+      const isDialogue=universalDialoguePanel(panel),dialogueKind=this.state.members.get(p.id)?.panel,mouseDialogue=dialogueKind==='floo-witch'?mouse:dialogueKind==='board-cat'?cat:null;
       const phoneDialogue=isDialogue&&open.length===1&&bounds.width<500&&bounds.height>bounds.width;
       if(isDialogue){
         const maxWidth=open.length===1?bounds.width-16:box.width;
@@ -428,8 +436,8 @@ export class PlayableLobby {
       }
       if(mouseDialogue&&open.length===1&&!phoneDialogue){
         // Project the live tutor's position (not its original fireplace spawn) through the lobby camera.
-        const x=canvasBounds.left-bounds.left+canvasBounds.width/2+(mouse.x-view.x)*view.zoom;
-        const y=canvasBounds.top-bounds.top+canvasBounds.height/2+(mouse.y-16-view.y)*view.zoom;
+        const x=canvasBounds.left-bounds.left+canvasBounds.width/2+(mouseDialogue.x-view.x)*view.zoom;
+        const y=canvasBounds.top-bounds.top+canvasBounds.height/2+(mouseDialogue.y-16-view.y)*view.zoom;
         Object.assign(box,anchoredPopupBox(bounds.width,bounds.height,box.width,box.height,x,y));
         // Prefer an unobstructed side of the tiny NPC rather than covering it at the left edge.
         if(x+12+box.width<=bounds.width-8)box.x=x+12;
@@ -463,6 +471,8 @@ export class PlayableLobby {
   }
   open(p,panel){
     const s=this.state.members.get(p.id);if(!s?.spawned||p.ui)return;
+    if(['board','television','chess-table','environment','dice-count','character-station','starter-chest','hop-stool','hop-ottoman','hop-bench'].includes(panel))interruptFrodoFurniture(this.state.frodo);
+    if(panel==='board-cat'){if(!frodoCanSpeak(this.state.frodo,s,this.state.nearest(p,this.television?.controllers)))return;s.frodoTopic='hello';delete s.frodoNotice;frodoEmote(this.state.frodo);}
     if(panel==='floo-witch'){const mouse=flooMouseInteraction(this.state.flooMouse);if(!mouse||!lobbyObjectInReach(mouse,s))return;setMouseEmote(this.state.flooMouse,'!');delete s.witchNotice;delete s.mouseTradeMenu;}
     if(panel==='floo-destinations'){
       if(!this.canUseFloo(p))return;
@@ -743,21 +753,37 @@ export class PlayableLobby {
       panel.append(info);
       button(p.ready?'Cancel readiness':'Ready',()=>{p.ready=!p.ready;this.close(p);});
       button('Not yet',()=>this.close(p));
+    }else if(s.panel==='board-cat'){
+      panel.classList.add('hearth-mouse-dialogue','frodo-dialogue');
+      tag.remove();heading.remove();
+      const portrait=document.createElement('div');portrait.className='hearth-mouse-portrait';
+      const art=makeFrodoPortrait();art.style.cssText='width:100%;height:auto;image-rendering:pixelated;display:block';portrait.append(art);
+      const title=document.createElement('small');title.textContent='BOARD CAT';portrait.append(title);
+      const content=document.createElement('div');content.className='hearth-mouse-content';heading.textContent='Frodo';content.append(heading);
+      const view=frodoView(p,s.frodoTopic,this.state.frodo),line=document.createElement('p');line.className='hearth-mouse-line';line.textContent=s.frodoNotice||view.text;content.append(line);
+      const choices=document.createElement('div');choices.className='hearth-mouse-choices is-chat';content.append(choices);
+      for(const choice of view.choices){const b=button(choice.label,()=>{
+        delete s.frodoNotice;
+        if(choice.action==='treat'){
+          if(s.panel==='board-cat'&&offerFrodoTreat(this.state.frodo,p,this.getGame(),a=>this.sound?.('hogwartsCat',a)))s.frodoTopic='treat';
+          else s.frodoNotice='Mrrp? No treat just now. That is quite all right!';
+        }else s.frodoTopic=choice.action;
+        s.focus=0;this.renderPanel(p);
+      },choices);b.dataset.frodoChoice=choice.action;}
+      button('Goodbye',()=>{delete s.frodoTopic;delete s.frodoNotice;this.close(p);},choices).dataset.frodoChoice='goodbye';
+      panel.append(portrait,content);
     }else if(s.panel==='floo-witch'){
       panel.classList.add('hearth-mouse-dialogue');
       tag.remove();heading.remove();
       const portrait=document.createElement('div');portrait.className='hearth-mouse-portrait';
-      const art=document.createElement('canvas');art.width=40;art.height=40;art.setAttribute('aria-label','Professor Ashwick in his pointed wizard hat');
-      const c=art.getContext('2d');c.imageSmoothingEnabled=false;c.translate(22,33);
-      c.fillStyle='#1c191690';c.fillRect(-12,1,24,3);
-      drawWizardMouse(c,{faceX:1,faceY:1,animationAction:'talk',playerFrame:5,hp:1,equipment:{head:'witch_hat_slate'}},0);
-      portrait.append(art);
+      const view=witchView(p,!!s.mouseTradeMenu),spoken=s.witchNotice||view.text;
+      portrait.append(createAshwickPortrait(spoken));
       const title=document.createElement('small');title.textContent='HEARTH MOUSE';portrait.append(title);
       const content=document.createElement('div');content.className='hearth-mouse-content';
       heading.textContent='Professor Ashwick';content.append(heading);
-      const view=witchView(p,!!s.mouseTradeMenu),text=document.createElement('p');text.className='hearth-mouse-line';text.textContent=s.witchNotice||view.text;content.append(text);
+      const text=document.createElement('p');text.className='hearth-mouse-line';text.textContent=spoken;content.append(text);
       const choices=document.createElement('div');choices.className='hearth-mouse-choices'+(s.mouseTradeMenu?' is-trade':' is-chat');content.append(choices);
-      for(const choice of view.choices){const b=button(choice.label,()=>{if(choice.action==='trade-menu'||choice.action==='trade-back'){s.mouseTradeMenu=choice.action==='trade-menu';delete s.witchNotice;s.focus=0;}else{s.witchNotice=witchAction(this.getGame(),p,choice.action);setMouseEmote(this.state.flooMouse,choice.action==='teach'?'?':'♥');}this.renderPanel(p);},choices);b.dataset.mouseChoice=choice.action;}
+      for(const choice of view.choices){const b=button(choice.label,()=>{if(choice.action==='trade-menu'||choice.action==='trade-back'){s.mouseTradeMenu=choice.action==='trade-menu';delete s.witchNotice;s.focus=0;}else{s.witchNotice=witchAction(this.getGame(),p,choice.action);if(choice.action==='teach'&&p.field?.debugFlooAll===true){this.state.fireplaceBall.lit=true;this.state.hearthPokeUntil=this.practice.time+1.4;s.witchNotice+=' I have lit this hearth for testing.';}setMouseEmote(this.state.flooMouse,choice.action==='teach'?'?':'♥');}this.renderPanel(p);},choices);b.dataset.mouseChoice=choice.action;}
       button('Goodbye',()=>{delete s.witchNotice;delete s.mouseTradeMenu;this.close(p);},choices).dataset.mouseChoice='goodbye';
       panel.append(portrait,content);
     }else if(s.panel==='tend-lobby-fire'){
@@ -775,8 +801,8 @@ export class PlayableLobby {
       heading.textContent='Floo Powder';
       button('Tend the fireplace',()=>{s.panel='tend-lobby-fire';this.renderPanel(p);});
       const text=document.createElement('p');
-      const locked=!wildsUnlocked(this.getGame());
-      text.textContent=locked?wildsRequirement:'Choose a fireplace to start a fresh expedition in The Wilds. The trip uses one pinch of your Floo Powder.';
+      const locked=!lobbyFlooUnlocked(this.getGame());
+      text.textContent=locked?lobbyFlooRequirement:'Choose a fireplace to start a fresh expedition in The Wilds. The trip uses one pinch of your Floo Powder.';
       panel.append(text);
       for(const destination of lobbyFlooDestinations(p,this.getGame().players)){
         const option=button(destination.label,()=>this.requestFlooTrip(p,destination));
@@ -908,9 +934,9 @@ export class PlayableLobby {
       }else b.textContent=(select.value===option.value?'✓ ':'')+option.text;}
       button('Close',()=>this.close(p)).classList.toggle('map-menu-close',s.panel==='environment');
     }
-    const isDialogue=['floo-witch','tend-lobby-fire','floo-destinations','floo-vote','floo-wait'].includes(s.panel);
+    const isDialogue=['board-cat','floo-witch','tend-lobby-fire','floo-destinations','floo-vote','floo-wait'].includes(s.panel);
     if(isDialogue){
-      const mouse=s.panel==='floo-witch';
+      const mouse=s.panel==='floo-witch'||s.panel==='board-cat';
       const cast=mouse?panel.querySelector('.hearth-mouse-portrait'):document.createElement('div');
       if(!mouse){
         const canvas=document.createElement('canvas');canvas.width=60;canvas.height=60;canvas.setAttribute('aria-label','Fireplace');
@@ -1160,7 +1186,24 @@ export class PlayableLobby {
       practiceInputs[p.device]={x:input.walkX||0,y:input.walkY||0};
     }
     this.practice.stepPractice(dt,players,this.state.members,practiceInputs,blocked);
-    if(!blocked)tickFlooMouse(this.state.flooMouse,dt,players.filter(p=>!p.room&&!p.lobbyDisconnected&&this.state.members.get(p.id)?.spawned).map(p=>this.state.members.get(p.id)));
+    if(!blocked||this.state.frodo.stage==='furniture-play'){
+      const cat=this.state.frodo,mouse=this.state.flooMouse,friend=this.state.frodoFriendship;
+      const party=players.filter(p=>!p.room&&!p.lobbyDisconnected&&this.state.members.get(p.id)?.spawned).map(p=>({...this.state.members.get(p.id),id:p.id,ui:!!p.ui||blocked,ready:!!p.ready}));
+      const busy=party.some(p=>p.panel||p.ui||p.ready),near=party.some(p=>Math.hypot(p.x-FRODO.x,p.y-FRODO.y)<170||Math.hypot(p.x-335,p.y-139)<145);
+      const clear=(x,y,r)=>this.practice.blocked(x,y,r),purr=a=>this.sound?.('hogwartsCat',a);
+      const ball=this.state.fireplaceBall,bat=(a,b)=>this.sound?.('lobbyKick',b||ball);
+      const furniture={furniture:this.practice.house?.furniture||[],blocked:clear};
+      if(blocked){interruptFrodoFurniture(cat);tickFrodoFurniture(cat,dt,party,furniture);}
+      else if(!tickLobbyFriendship(friend,dt,party,{cat,mouse,ball,blocked:clear,onBat:bat})){
+        tickFlooMouse(mouse,dt,party,{visitorTarget:{x:664,y:390},visitingAllowed:!busy&&!near&&!friend.wake&&!frodoVisiting(cat),guest:cat.stage==='visit-wait'||friend.wake});
+        const playingBall=tickFrodoBall(cat,dt,party,{ball,blocked:clear,onBat:bat});
+        // Let an airborne perch finish descending even after human activity;
+        // otherwise human ball, follower and talking always take priority.
+        if(playingBall){}
+        else if((cat.stage==='furniture-play'||(!friend.wake&&cat.followOwner==null))&&tickFrodoFurniture(cat,dt,party,furniture)){}
+        else tickFrodo(cat,dt,party,{visitingAllowed:!busy&&!near&&!friend.wake&&!mouse.stage.startsWith('visit'),guest:mouse.stage==='visit-wait'||friend.wake,blocked:clear,onPurr:purr});
+      }
+    }
     if(!blocked){
       const ball=this.state.fireplaceBall,wasScored=ball.goalTime>0;
       const scorer=ball.step(dt,(x,y,radius)=>this.practice.blocked(x,y,radius));
@@ -1278,6 +1321,7 @@ export class PlayableLobby {
     (hero.fate==='zombie'?drawZombie:drawPlayer)(c,{...hero,stockExplorerPreview:true,faceX:Math.sin(angle),faceY:Math.cos(angle),bowVisualAngle:undefined,animationAction:'idle',moving:false,playerFrame:undefined,poseTime:undefined,charge:0,explorerIdle:explorerIdleBeat(time)},time);c.restore();
   }
   draw(){
+    const portraitNow=performance.now();for(const node of this.nodes.values()){const art=node.querySelector?.('.ashwick-portrait-image');if(art)tickAshwickPortrait(art,portraitNow);const cat=node.querySelector?.('.frodo-portrait-image');if(cat)tickFrodoPortrait(cat,portraitNow);}
     for(const panel of this.nodes.values())this.paintIdlePreview(panel);
     this.animator.lighting=characterLightingFrame(this.practice);
     this.root?.classList.toggle('lobby-exploring',this.getGame().players.some(p=>this.state.members.get(p.id)?.spawned));
@@ -1339,6 +1383,7 @@ export class PlayableLobby {
       ...(this.getGame().lobbyVictoryChest?[{depth:LOBBY_VICTORY_CHEST.depth,object:LOBBY_VICTORY_CHEST}]:[]),
       ...actorEntries,
       ...(flooMouseVisible(this.state.flooMouse)?[{depth:this.state.flooMouse.y,witch:true}]:[]),
+      ...(frodoVisible(this.state.frodo)?[{depth:this.state.frodo.depthFloor??this.state.frodo.y,frodo:true}]:[]),
       ...this.practice.targets.map(target=>({depth:target.y,target})),
       ...(this.state.fireplaceBall.respawnAge===null?[]:['back','front'].map((layer,i)=>({depth:LOBBY_BALL_SPAWN.y+3+2*i,ballLight:layer}))),
       {depth:this.state.fireplaceBall.y+4,ball:this.state.fireplaceBall},
@@ -1351,7 +1396,8 @@ export class PlayableLobby {
         c.restore();continue;
       }
       if(entry.ball){drawLobbyPlayBall(c,entry.ball);continue;}
-      if(entry.witch){const mouse=this.state.flooMouse,talking=[...this.state.members.values()].some(p=>p.spawned&&p.panel==='floo-witch');drawFlooMouse(c,mouse,this.practice.time,talking);if(mouse.emoteTime>0&&mouse.stage==='active')this.label(mouse.emote,mouse.x,mouse.y-31,12,'#ebd7a5',750);continue;}
+      if(entry.frodo){const cat=this.state.frodo,talking=[...this.state.members.values()].some(p=>p.spawned&&p.panel==='board-cat');drawFrodo(c,cat,this.practice.time,talking);continue;}
+      if(entry.witch){const mouse=this.state.flooMouse,talking=[...this.state.members.values()].some(p=>p.spawned&&p.panel==='floo-witch');drawFlooMouse(c,mouse,this.practice.time,talking);continue;}
       if(entry.actor){
         const actor=entry.actor,slot=this.television.players.get(actor.id)?.slot;
         if(slot!==undefined)drawSeatedLobbyPlayer(c,actor,slot);
@@ -1417,12 +1463,20 @@ export class PlayableLobby {
       const o=this.interactionFor(p);if(!o)continue;
       const names=controllerButtonNames(p.controllerFamily||'generic'),interact=p.device==='keyboard'?'E':names[this.getGame().mapping?.interact??3];
       if(o.id==='victory-chest'){victoryPrompts.push(interact);continue;}
-      const action=o.id==='floo-witch'?'talk to Professor Ashwick':o.id==='tend-lobby-fire'?'tend fireplace':o.id==='chess-table'?'play chess':o.id==='fireplace-ball'?'kick':o.id==='desk-bell'?'ring':o===FLOO_HEARTH?'use Floo Powder':'interact';
-      const y=o.id==='fireplace-ball'?o.y-25:o===FLOO_HEARTH?o.y+22:o.id==='floo-witch'?o.y-44:lobbyLabelY(o)-18;
+      const action=o.id==='board-cat'?'talk to Frodo':o.id==='floo-witch'?'talk to Professor Ashwick':o.id==='tend-lobby-fire'?'tend fireplace':o.id==='chess-table'?'play chess':o.id==='fireplace-ball'?'kick':o.id==='desk-bell'?'ring':o===FLOO_HEARTH?'use Floo Powder':'interact';
+      const y=o.id==='fireplace-ball'?o.y-25:o===FLOO_HEARTH?o.y+22:o.id==='board-cat'?o.y-38:o.id==='floo-witch'?o.y-44:lobbyLabelY(o)-18;
       this.label(this.television.players.has(p.id)?'Walk away · leave':`${interact} · ${action}`,o.x,y,12,p.color,650);
     }
     if(victoryPrompts.length)this.label([...new Set(victoryPrompts)].join(' / ')+' - interact',LOBBY_VICTORY_CHEST.x,lobbyLabelY(LOBBY_VICTORY_CHEST)-18,12,'#ffedba',650);
     this.drawToyLabels(actors);
+    // Native world speech bubbles, with each returned box excluded from the
+    // friend's next layout. They remain small and do not become UI panels.
+    const speechBounds={left:view.x-w/view.zoom,top:view.y-h/view.zoom,right:view.x+w/view.zoom,bottom:view.y+h/view.zoom},avoid=[];
+    for(const resident of [{actor:this.state.frodo,visible:frodoVisible(this.state.frodo),lift:29},{actor:this.state.flooMouse,visible:flooMouseVisible(this.state.flooMouse),lift:31}]){
+      const a=resident.actor;if(!resident.visible||a.emoteTime<=0||!a.emote)continue;
+      const speech=drawWorldSpeech(c,{text:a.emote,anchorX:a.x,anchorY:a.y-(a.elevation||0)-resident.lift,bounds:speechBounds,maxWidth:110,maxLines:2,avoid});
+      if(speech)avoid.push(speech);
+    }
     applyCelShading(c);
     // Typography is drawn at display resolution after scene shading, never pixel-scaled.
     c.setTransform(scale/2,0,0,scale/2,0,0);c.textAlign='center';c.textBaseline='middle';

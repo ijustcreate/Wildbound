@@ -22,7 +22,7 @@ import {continueAfterDefeat} from './src/defeat-flow.mjs';
 import {wildsUnlocked,wildsRequirement} from './src/expedition-menu.mjs';
 import {classicDestination,classicRequirement,unlockClassicParty,characterWildsUnlocked} from './src/classic-discovery.mjs';
 import {enterWildLands} from './src/wild-lands.mjs';
-import {enterWildLandsByFloo} from './src/lobby-floo.mjs';
+import {enterWildLandsByFloo,lobbyFlooUnlocked,lobbyFlooRequirement} from './src/lobby-floo.mjs';
 import {leaveTrainTest} from './src/train-test.mjs';
 import {shackTrapdoorClick} from './src/hogsmeade-boggart.mjs';
 import {libraryTargetAtWorld,openLibraryTarget} from './src/hogwarts-library.mjs';
@@ -65,6 +65,7 @@ import {placeWildboundChessOverlay,chessTablePartner,chessWorldCanSleep} from '.
 import {ChessBackdrop} from './src/chess-suspension.mjs';
 import {joinPocketConsole,openPocketGame,placePocketConsole,pocketArcadeActive,pocketGamePrompt,releasePocketController,startReadyPocketGame} from './src/holiday-pocket-game.mjs';
 import {closeFelixArcadeCabinet,handleFelixArcadePadDisconnect,felixArcadeOwnsPad,felixArcadePartnerCanMove,felixArcadeWorldCanSleep,tickFelixArcadeCabinet} from './src/felix-arcade-cabinet.mjs';
+import {arcadeSkeeBallOwnsPlayer,arcadeSkeeBallPadInput,syncArcadeSkeeBallQuestions} from './src/felix-arcade-skeeball.mjs';
 import {syncNothingDesktopFrame} from './src/wildbound-desktop-portal.mjs';
 import { controllerGlyph } from './src/controller-glyphs.mjs';
 import { openControllerKeyboard, navigateControllerKeyboard } from "./src/controller-keyboard.mjs";
@@ -1561,7 +1562,7 @@ async function startWildsExpedition(player,done=()=>{},{flooDestinationId,finalG
    return;
   }
   pendingFreshWilds=null;
-  if(!finalGame&&!wildsUnlocked(target))return {ok:false,reason:wildsRequirement};
+  if(!finalGame&&!(flooDestinationId?lobbyFlooUnlocked(target):wildsUnlocked(target)))return {ok:false,reason:flooDestinationId?lobbyFlooRequirement:wildsRequirement};
   prepareAdventureMotion();
   target.difficulty=$('difficulty').value||'adventure';
   const result=flooDestinationId?enterWildLandsByFloo(target,player,flooDestinationId,target.players):
@@ -2088,6 +2089,7 @@ window.addEventListener("keydown", (e) => {
     // A held cabinet button cannot become a hotkey or movement on exit.
     e.preventDefault();return;
   }
+  if(screen==='play'&&!paused&&!modal&&arcadeSkeeBallOwnsPlayer(game,game.players.find(p=>p.device==='keyboard'))&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','KeyF','KeyJ','KeyI','Space','Escape','Enter'].includes(e.code)){keys.add(e.code);e.preventDefault();e.stopPropagation();return;}
   if(screen==='play'&&!paused&&!modal&&game.trainTest?.boardInvitation&&['Enter','Escape'].includes(e.code)){keys.add(e.code);e.preventDefault();return;}
   if(screen==='play'&&!paused&&!modal&&!liveEditor.active&&e.code===KEYBOARD_ACTION_CODES.map&&!e.repeat){const hero=game.players.find(p=>rooms.role==='client'?p.id===rooms.playerId:p.device==='keyboard');if(hero&&!hero.ui){toggleMapHud(renderer,game,hero.id);e.preventDefault();return;}}
   if(minimapCheatUnlocked&&screen==='play'&&!paused&&!modal&&!liveEditor.active&&rooms.role!=='client'&&
@@ -2681,6 +2683,9 @@ function inputFrame() {
       previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));
       continue;
     }
+    if(screen==='play'&&!paused&&!joinedNow&&arcadeSkeeBallOwnsPlayer(game,playerForPad)){
+      inputs[device]=arcadeSkeeBallPadInput(pad);previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;
+    }
     if(playerForPad?.ui?.shop==='library-read'){
       heroUI.panels.get(playerForPad.id)?.portableReader?.controller(pad,previous);
       inputs[device]={};previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));continue;
@@ -2925,7 +2930,7 @@ function inputFrame() {
     down: keys.has("ArrowDown"),
     panel: keys.has("Tab"),
     use: keys.has("Enter"),
-    close: !!game.trainTest?.boardInvitation&&keys.has("Escape"),
+    close: (!!game.trainTest?.boardInvitation||arcadeSkeeBallOwnsPlayer(game,p))&&keys.has("Escape"),
     store: keys.has("KeyR"),
     offhand: keys.has("Digit2"), sockets: keys.has("KeyT"),
     salvage: keys.has('KeyV'),
@@ -3034,6 +3039,7 @@ function frame(now) {
     const wasBlocked = paused || preparingMotion || liveEditor.holding || !!document.querySelector('dialog[open]');
     const inputs = warming ? {} : inputFrame();
     if(screen==='play')tickFelixArcadeCabinet(game,renderer,dt);
+    else syncArcadeSkeeBallQuestions(null,null);
     diagnosticAge+=dt;
     if(diagnosticAge>=.5&&window.desktop?.reportDiagnostics){
       diagnosticAge=0;
@@ -3147,6 +3153,7 @@ function frame(now) {
       // Chess owns its animated canvas and input. Keep placement/validity checks
       // alive while retaining the world canvas between resize events.
       if (!paintChessBackground) placeWildboundChessOverlay(game,renderer);
+      syncArcadeSkeeBallQuestions(game,renderer);
       if(game.trainTest?.boardInvitation)drawBoardInvitation(renderer,game);
       const homeBoard=homesteadBoardView(game,true),roll=homeBoard?.roll||game.roll;
       const pinnedHome=boardPinned&&!roll&&homesteadBoardView(game);

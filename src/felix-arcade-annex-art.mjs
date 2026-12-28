@@ -1,7 +1,7 @@
 // Original native-pixel extension to Felix's arcade. Furniture is drawn at
 // expedition scale: 1 world pixel matches the main arcade's cabinet recipes.
 import {FELIX_ARCADE_ANNEX as A,FELIX_ARCADE_DOORWAY as D} from './felix-arcade-layout.mjs';
-import {SKEE_BALL_TARGETS as TARGETS,SKEE_BALL as BALL,SKEE_BALL_RACK as RACK,skeeBallRackView,skeeBallLaunchView} from './felix-arcade-skeeball.mjs';
+import {SKEE_BALL_TARGETS as TARGETS,SKEE_BALL as BALL,SKEE_BALL_RACK as RACK,skeeBallRackView,skeeBallLaunchView,skeeBallEffectiveCharge} from './felix-arcade-skeeball.mjs';
 const px=(c,col,x,y,w=1,h=1)=>{if(w<=0||h<=0)return;c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
 const hash=(x,y)=>(Math.imul(x+31,73856093)^Math.imul(y+37,19349663))>>>0;
 // Pixel scanline polygon. Integer edges, with no antialiased outline or
@@ -61,14 +61,14 @@ export function drawArcadeAnnexGround(c){
  }
  px(c,'#502f49',A.left+2,28,A.right-A.left-4,2);px(c,'#ecae85',A.left+2,29,A.right-A.left-4,1);
  px(c,'#171927',A.left+2,30,A.right-A.left-4,4);px(c,'#629b9f',A.left+2,33,A.right-A.left-4,1);
- const sx=605;
+ const sx=617;
  px(c,'#171522',sx-61,2,122,23);px(c,'#795063',sx-59,3,118,21);
  px(c,'#262237',sx-56,5,112,17);px(c,'#578a92',sx-53,6,106,1);px(c,'#b68382',sx-53,20,106,1);
  text(c,'GAME GALLERY',sx,10,'#f9db9e',2);
  lamp(c,A.left+14,15);lamp(c,A.right-14,15);
  px(c,'#201b29',A.left-5,A.bottom,A.right-A.left+10,9);px(c,'#76516b',A.left-4,A.bottom,A.right-A.left+9,4);
  px(c,'#d09b8b',A.left-3,A.bottom+1,A.right-A.left+7,1);px(c,'#40727d',A.left-3,A.bottom+4,A.right-A.left+7,1);
- rug(c,549,158,135,80);rug(c,702,245,91,57);
+ rug(c,549,158,135,80);rug(c,738,245,91,57);
  // Brass thresholds and rose-lit side jamb ends. Floor remains seamless
  // through the entire 54px open throat; no painted closed door or collision.
  tileFloor(c,D.left,D.top,D.right,D.bottom);
@@ -177,7 +177,12 @@ function paintSkeeLane(c,o){
   ellipse(c,'#20222d',p.x,p.y,t.r,t.r*.61);
   text(c,t.score,p.x,p.y-2,'#fff0c5');
  }
- const gutter=lanePoint(o,0,76,BALL.targetHeight);ellipse(c,'#996c50',gutter.x,gutter.y,6,3);text(c,'10',gutter.x,gutter.y-2,'#fff0bc');
+ // Full-width trough catches misses from the above deck and slopes toward
+ // the visibly open 10-point cup. Keep it separate from the launch ramp.
+ lanePoly(c,o,'#503c40',[[-23,78,8],[23,78,8],[23,73,8],[-23,73,8]]);
+ lanePoly(c,o,'#b17e56',[[-23,78,8],[-5,76,8],[-5,74,8],[-23,74,8]]);
+ lanePoly(c,o,'#b17e56',[[23,78,8],[5,76,8],[5,74,8],[23,74,8]]);
+ const gutter=lanePoint(o,0,76,BALL.targetHeight);ellipse(c,'#b18b60',gutter.x,gutter.y,7,4);ellipse(c,'#25242d',gutter.x,gutter.y,6,3);text(c,'10',gutter.x,gutter.y-2,'#fff0bc');
  // A dedicated, visible eight-ball reserve cradle on the left-hand apron.
  // It shares the machine's existing side footprint; a separate concealed
  // spent-ball chute on the right never feeds back into this rack.
@@ -214,16 +219,32 @@ function drawSkeeDynamics(c,o,time,st,best=0){
    c.save();c.globalAlpha*=Math.min(1,(.86-q)*8);ballSprite(c,p,p,time*8);c.restore();
   }
  }else if(ball&&ball.phase!=='finished'){
-  const pos=lanePoint(o,ball.x,ball.s,ball.z),floorZ=Math.min(8,Math.max(0,(ball.s-54)/15*8));ballSprite(c,pos,lanePoint(o,ball.x,ball.s,floorZ),ball.spin);
+  const pos=lanePoint(o,ball.x,ball.s,ball.z),floorZ=Math.min(8,Math.max(0,(ball.s-54)/15*8));
+  if(ball.phase==='sink'&&ball.sinkTarget){const t=ball.sinkTarget,p=lanePoint(o,t.x,t.s,BALL.targetHeight);c.save();c.beginPath();c.ellipse(p.x,p.y,t.r,t.r*.63,0,0,Math.PI*2);c.clip();c.globalAlpha*=1-ball.sinkProgress*.65;ballSprite(c,pos,p,ball.spin);c.restore();}
+  else ballSprite(c,pos,lanePoint(o,ball.x,ball.s,floorZ),ball.spin);
  }
  // Aim guide and strength bar appear only while the real ball is ready.
  if(st?.mode==='ready'){
   for(let n=1;n<=6;n++){const s=8+n*6,p=lanePoint(o,Math.tan(st.aim)*s,s);if(Math.abs(Math.tan(st.aim)*s)<23)px(c,n%2?'#f6f0bd':'#a59e76',p.x,p.y,2,1);}
-  r('#3a303d',-22,hy-4,44,5);r('#875c54',-21,hy-3,42,2);r('#f5bd70',-21,hy-3,Math.round(42*st.charge),2);
+  r('#3a303d',-22,hy-4,44,5);r('#875c54',-21,hy-3,42,2);r('#f5bd70',-21,hy-3,Math.round(42*skeeBallEffectiveCharge(st.charge)),2);r('#fff1be',-21+Math.round(42*.22),hy-4,1,4);
  }
  if(st?.award&&st.flash>0){const m=st.award.score?('+'+st.award.score):'MISS';text(c,m,x,y-hy-33,st.award.score?'#ffdc83':'#cf8890');}
  if(st?.mode==='loading'){text(c,'LOAD',x,y-hy-33,'#a8cfc5');}
- if(st?.mode==='finished'){r('#25223c',-24,-8,48,14);r('#ceab83',-24,-8,48,1);text(c,'FINAL',x,y-5,'#f5d393');}
+ if(st?.mode==='finished'){
+  // Per-lane result plate stays inside the lower deck. The backboard retains
+  // its own best, the scoring cups remain visible and other lanes keep playing.
+  r('#171e2a',-29,-2,58,51);r('#7b4d45',-28,-3,56,51);
+  r('#e2b77a',-27,-2,54,48);r('#344750',-26,0,52,45);r('#1e2a38',-25,1,50,43);
+  r('#516c6e',-24,2,48,1);r('#b18a67',-24,43,48,1);
+  text(c,'ROUND END',x,y+5,'#f4d69f');text(c,String(score).padStart(4,'0'),x,y+13,'#ffe5a0',2);
+  // Tiny ledger of the actual eight rolls, including missed shots.
+  for(let i=0;i<BALL.balls;i++){
+   const v=st.results[i],sx=-24+(i%4)*12,sy=27+Math.floor(i/4)*8;
+   r(v===100?'#8e683d':v>0?'#355c63':'#573740',sx,sy,11,7);
+   r(v===100?'#e7b86e':v>0?'#729d9c':'#986b75',sx,sy,11,1);
+   text(c,v==null?'-':v,x+sx+5,y+sy+1,v===100?'#fff1b1':v>0?'#d5edcb':'#f1b5ae');
+  }
+ }
 }
 const fixedArt=new Map();
 function paintFixed(c,o){

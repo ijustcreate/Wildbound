@@ -1,6 +1,6 @@
 import {nearArcadeFelix,nearArcadeFelixRemains,inspectArcadeFelixRemains,openArcadeFelixDialogue,yieldFelixArcadeResident} from './felix-arcade-resident.mjs';
 import {FELIX_ARCADE_ROOM,nearestArcadeCabinet,nearArcadeAirHockey,nearArcadeLeaderboard,nearArcadeSkeeBall,nearestArcadeSkeeBall} from './felix-arcade-layout.mjs';
-import {arcadeSkeeBallPrompt,startArcadeSkeeBall} from './felix-arcade-skeeball.mjs';
+import {arcadeSkeeBallPrompt,startArcadeSkeeBall,arcadeSkeeBallOwnsPlayer} from './felix-arcade-skeeball.mjs';
 import {activeArcadeSeat,nearArcadeSeat,arcadeSeatTaken,sitArcadeChair,nearArcadePrizeBooth} from './felix-arcade-seating.mjs';
 import {FELIX_ARCADE_GHOST_MAZE} from './felix-arcade-layout.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
@@ -12,7 +12,7 @@ import {openFelixArcadeCabinet,isFelixArcadeOpen} from './felix-arcade-cabinet.m
 export const inFelixArcade=(g,p)=>!p.room&&expeditionRoom(g,p)===FELIX_ARCADE_ROOM;
 export function felixArcadePrompt(g,p){
  if(!inFelixArcade(g,p)||p.ui||p.hp<=0||p.lobbyDisconnected||isFelixArcadeOpen(p.id))return '';
- const lanePrompt=arcadeSkeeBallPrompt(g,p);if(lanePrompt)return lanePrompt;
+ if(arcadeSkeeBallOwnsPlayer(g,p))return arcadeSkeeBallPrompt(g,p);
  if(activeArcadeSeat(g,p))return 'PLAY GHOST MAZE / JUMP TO STAND';
  if(nearArcadeSeat(g,p))return arcadeSeatTaken(g,p)?'SEAT OCCUPIED':'SIT ON CHAIR';
  if(nearArcadeFelixRemains(p))return 'INSPECT REMAINS';

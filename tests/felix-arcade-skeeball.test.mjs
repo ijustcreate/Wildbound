@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSkeeBallRound,SKEE_BALL as C,skeeBallRackView,skeeBallLaunchView,arcadeSkeeBallView,arcadeSkeeBallPrompt,arcadeSkeeBallSession,startArcadeSkeeBall,tickArcadeSkeeBall} from '../src/felix-arcade-skeeball.mjs';
+import {createSkeeBallRound,SKEE_BALL as C,skeeBallRackView,skeeBallLaunchView,arcadeSkeeBallView,arcadeSkeeBallPrompt,arcadeSkeeBallSession,startArcadeSkeeBall,tickArcadeSkeeBall,arcadeSkeeBallPadInput,arcadeSkeeBallOwnsPlayer} from '../src/felix-arcade-skeeball.mjs';
 import {FELIX_ARCADE_SKEEBALL,FELIX_ARCADE_SKEEBALL_LANES,arcadeCabinetAccess} from '../src/felix-arcade-layout.mjs';
 const ready=r=>{for(let i=0;i<180&&r.state.mode==='loading';i++)r.step(1/60);assert.equal(r.state.mode,'ready');return r};
 const throwBall=(power,aim,dt=1/60)=>{
@@ -11,9 +11,9 @@ const throwBall=(power,aim,dt=1/60)=>{
  return {r,peak,rolling,flight,score:r.state.results[0]};
 };
 test('physical throw has a rising arc and actual hole-dependent score; low force can miss',()=>{
- const weak=throwBall(0,.42),high=throwBall(.61,0),middle=throwBall(.48,-.06);
+ const weak=throwBall(0,.42),high=throwBall(.61,0),middle=throwBall(.48,-.03);
  assert.equal(weak.score,0);assert.ok(high.rolling&&high.flight&&high.peak>C.targetHeight+4);assert.equal(high.score,50);assert.equal(middle.score,40);
- const left=throwBall(.72,-.36),right=throwBall(.72,.36);
+ const left=throwBall(.72,-.3),right=throwBall(.72,.3);
  assert.equal(left.score,100);assert.equal(right.score,100);assert.ok(left.r.state.ball.x<0&&right.r.state.ball.x>0);
 });
 test('continuous charge, aim and roll consume one ball per throw; no throws while ball moves',()=>{
@@ -47,7 +47,7 @@ test('actual physical lane owner only, entry tap does not accidentally throw, ch
  assert.ok(arcadeSkeeBallView(g).charge>.6);assert.ok(arcadeSkeeBallView(g).aim>0);
  tickArcadeSkeeBall(g,p,{},{interact:true},.05);assert.equal(arcadeSkeeBallView(g).left,7);
  assert.equal(tickArcadeSkeeBall(g,q,{},{},.05),false);assert.equal(arcadeSkeeBallSession(g).owner,p);
- tickArcadeSkeeBall(g,p,{close:true},{},.05);assert.match(arcadeSkeeBallPrompt(g,p),/ARE YOU SURE/);const frozen=JSON.stringify(arcadeSkeeBallView(g));tickArcadeSkeeBall(g,p,{},{close:true},.05);tickArcadeSkeeBall(g,p,{interact:true},{},.05);assert.equal(JSON.stringify(arcadeSkeeBallView(g)),frozen);tickArcadeSkeeBall(g,p,{close:true},{interact:true},.05);tickArcadeSkeeBall(g,p,{},{close:true},.05);tickArcadeSkeeBall(g,p,{x:1},{},.05);tickArcadeSkeeBall(g,p,{interact:true},{x:1},.05);assert.equal(arcadeSkeeBallSession(g),null);
+ tickArcadeSkeeBall(g,p,{close:true},{},.05);assert.equal(arcadeSkeeBallPrompt(g,p),'');assert(arcadeSkeeBallSession(g).exitQuestion);const frozen=JSON.stringify(arcadeSkeeBallView(g));tickArcadeSkeeBall(g,p,{},{close:true},.05);tickArcadeSkeeBall(g,p,{interact:true},{},.05);assert.equal(JSON.stringify(arcadeSkeeBallView(g)),frozen);tickArcadeSkeeBall(g,p,{close:true},{interact:true},.05);tickArcadeSkeeBall(g,p,{},{close:true},.05);tickArcadeSkeeBall(g,p,{x:1},{},.05);tickArcadeSkeeBall(g,p,{interact:true},{x:1},.05);assert.equal(arcadeSkeeBallSession(g),null);
  p.coins=0;startArcadeSkeeBall(g,p);assert.equal(p.coins,0);assert.equal(arcadeSkeeBallSession(g),null);assert.match(g.notice,/NOT ENOUGH GOLD/);
 });
 
@@ -130,6 +130,43 @@ test('physical face positions A X Y each roll, B exits, entry held gate requires
   for(let i=0;i<30;i++)tickArcadeSkeeBall(g,p,held,held,.05);assert.equal(arcadeSkeeBallView(g).left,8);assert.equal(arcadeSkeeBallView(g).charge,0);
   tickArcadeSkeeBall(g,p,no,held,.05);
   tickArcadeSkeeBall(g,p,held,no,.05);tickArcadeSkeeBall(g,p,no,held,.05);assert.equal(arcadeSkeeBallView(g).left,7);
-  tickArcadeSkeeBall(g,p,{...no,close:true},no,.05);assert.match(arcadeSkeeBallPrompt(g,p),/ARE YOU SURE/);tickArcadeSkeeBall(g,p,no,{...no,close:true},.05);tickArcadeSkeeBall(g,p,{...no,x:1},no,.05);tickArcadeSkeeBall(g,p,{...no,use:true},{...no,x:1},.05);assert.equal(arcadeSkeeBallSession(g),null);
+  tickArcadeSkeeBall(g,p,{...no,close:true},no,.05);assert.equal(arcadeSkeeBallPrompt(g,p),'');assert(arcadeSkeeBallSession(g).exitQuestion);tickArcadeSkeeBall(g,p,no,{...no,close:true},.05);tickArcadeSkeeBall(g,p,{...no,x:1},no,.05);tickArcadeSkeeBall(g,p,{...no,use:true},{...no,x:1},.05);assert.equal(arcadeSkeeBallSession(g),null);
  }
+});
+
+test('D-pad selects Yes and physical A exits using actual input adapter; Enter confirms keyboard',()=>{
+ const [a,b]=FELIX_ARCADE_SKEEBALL_LANES;
+ const p={...arcadeCabinetAccess(a),id:'one',name:'One',device:'pad:0',profileId:'exit-pad',coins:2,hp:100,wildLandsRoom:'felix-arcade'};
+ const q={...p,...arcadeCabinetAccess(b),id:'two',device:'keyboard',profileId:'exit-keyboard'};
+ const g={phase:'play',players:[p,q],trainTest:{design:{activeRoom:'felix-arcade'},expeditionRoomActors:{}},persist(){},message(){}};
+ assert(startArcadeSkeeBall(g,p));assert(startArcadeSkeeBall(g,q));
+ const raw=(...pressed)=>arcadeSkeeBallPadInput({buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)})),axes:[0,0]});
+ let last=raw();const pad=(...pressed)=>{const input=raw(...pressed);tickArcadeSkeeBall(g,p,input,last,.05);last=input;};
+ pad(1);pad(15);assert(arcadeSkeeBallSession(g,a.id).exitYes);
+ pad(15,0);assert(!arcadeSkeeBallOwnsPlayer(g,p));assert(arcadeSkeeBallOwnsPlayer(g,q));
+ tickArcadeSkeeBall(g,q,{close:true},{},.05);
+ tickArcadeSkeeBall(g,q,{},{close:true},.05);
+ tickArcadeSkeeBall(g,q,{next:true},{},.05);
+ tickArcadeSkeeBall(g,q,{use:true},{next:true},.05);
+ assert(!arcadeSkeeBallOwnsPlayer(g,q));assert.equal(p.coins,1);assert.equal(q.coins,1);
+});
+
+test('short deliberate hold clears the lip in every aim band; rim impact gutters into 10 and only a sunk cup scores',()=>{
+ for(const aim of [-.42,-.21,0,.21,.42]){
+  const r=ready(createSkeeBallRound());r.state.aim=aim;
+  // Actual 1/60 game ticks: one tap (1 tick) fails; five ticks clear the lip.
+  r.charge(1/60);assert(r.roll());let max=0,returned=false;
+  while(!r.state.results.length){r.step(1/60);max=Math.max(max,r.state.ball.s);returned||=r.state.ball.phase==='deck'&&r.state.ball.s<12;assert.equal(r.roll(),false);}
+  assert.equal(r.state.results[0],0);assert(max<76&&returned);
+  while(r.state.mode!=='ready')r.step(1/60);
+  for(let i=0;i<5;i++)r.charge(1/60);assert(r.roll());let drop=false;
+  for(let i=0;i<800&&r.state.results.length<2;i++){r.step(1/60);if(r.state.ball.phase==='sink'){drop=true;assert.equal(r.state.score,0);assert(r.state.ball.sinkProgress<1);assert.equal(r.roll(),false);}}
+  assert(drop);assert.equal(r.state.results[1],10);assert.equal(r.state.left,6);
+ }
+ const r=ready(createSkeeBallRound());r.state.aim=-.06;assert(r.roll(.48));const phases=new Set();let droppedAt=0;
+ for(let i=0;i<1000&&!r.state.results.length;i++){r.step(1/60);const b=r.state.ball;phases.add(b.phase);if(b.phase==='sink'){assert.equal(r.state.score,0);droppedAt=b.s;}}
+ assert(phases.has('rim')&&phases.has('deck')&&phases.has('gutter')&&phases.has('sink'));assert.equal(droppedAt,76);assert.equal(r.state.results[0],10);
+ const clean=ready(createSkeeBallRound());clean.roll(.61);let sink=false;
+ for(let i=0;i<800&&!clean.state.results.length;i++){clean.step(1/60);const b=clean.state.ball;if(b.phase==='sink'){sink=true;assert.equal(clean.state.score,0);assert.equal(b.sinkTarget.score,50);}}
+ assert(sink);assert.equal(clean.state.score,50);
 });

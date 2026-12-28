@@ -1,4 +1,4 @@
-import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,refreshArcadeResult} from './felix-arcade-results.mjs';
+import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,mountArcadeTerminal,setArcadeResultNotice,refreshArcadeResult} from './felix-arcade-results.mjs';
 import {skyThemeTitle} from './felix-arcade-sky-theme.mjs';
 import {createArcadeFoley,ARCADE_FOLEY_GAMES} from './felix-arcade-audio.mjs';
 import {applyCelShading} from './cel-shading.mjs';
@@ -220,7 +220,7 @@ function finishResult(state){
 }
 function buyResultCredit(state){
  if(!state.result?.payable)return false;
- return payArcadeContinuation(state,state.world,state.hero,()=>{state.creditDenied=true;if(state.resultNotice)state.resultNotice.textContent='NEED 1 GOLD';},()=>{state.creditDenied=false;clearMotion(state);state.padNeedsRelease=state.ownerDevice.startsWith('pad:');state.sync(true);checkpoint(state);});
+ return payArcadeContinuation(state,state.world,state.hero,()=>{state.creditDenied=true;setArcadeResultNotice(state,'NEED 1 GOLD');},()=>{state.creditDenied=false;clearMotion(state);state.padNeedsRelease=state.ownerDevice.startsWith('pad:');state.sync(true);checkpoint(state);});
 }
 function confirm(state){
   const mode=state.engine?.getState()?.mode;
@@ -336,7 +336,7 @@ function makeMenu(state,model){
     // This is the only focusable game surface; tab still reaches the deck.
     state.canvas.focus({preventScroll:true});return;
   }
-  if(state.result){mountArcadeResult(state,menu,{ack:()=>finishResult(state),insert:()=>buyResultCredit(state),end:()=>finishResult(state),device:state.ownerDevice});screenAccess.textContent=state.result.mode==='won'?'Victory. View final stats, then continue.':'Game over. Insert one gold to continue before the countdown, or end run.';return;}
+  if(state.result){mountArcadeResult(state,menu,{ack:()=>finishResult(state),insert:()=>buyResultCredit(state),end:()=>finishResult(state),device:state.ownerDevice,gameId:state.gameId});screenAccess.textContent=state.result.mode==='won'?'Victory. View final stats, then continue.':'Game over. Insert one gold to continue before the countdown, or end run.';return;}
   if(model.mode==='upgrade'){
     menu.classList.add('cab-native-upgrade-menu');
     menu.setAttribute('aria-label',model.rewardSource==='chest'?'Treasure reward choices':'Level upgrade choices');
@@ -391,8 +391,7 @@ function makeMenu(state,model){
     menu.append(button('cab-menu-confirm','RESUME','Resume '+gameTitle,()=>confirm(state)));
     if(supportsCheckpoint(state))menu.append(button('cab-new-run','X · NEW RUN','Start a new run (keep any previous checkpoint)',()=>newRun(state)));
   }else if(model.mode==='won'||model.mode==='lost'){
-    menu.append(element('h2','cab-sr-only',model.resultTitle||(model.mode==='won'?'DAWN BREAKS':'GAME OVER')));
-    menu.append(button('cab-menu-confirm',model.resultAction||'PLAY AGAIN',(model.resultAction||'Restart')+' '+gameTitle,()=>confirm(state)));
+    mountArcadeTerminal(state,menu,{gameId:state.gameId,model,ack:()=>confirm(state),device:state.ownerDevice,legacyClass:'cab-menu-confirm',secondary:state.gameId==='wildbound-rally'?()=>{state.engine.returnToTitle?.();state.sync(true);}:null});
   }
   menu.querySelector('button')?.focus({preventScroll:true});
   dialog.setAttribute('aria-label','Felix’s Arcade — '+gameTitle);
@@ -414,6 +413,7 @@ function setupInput(state){
     if(state.ownerDevice!=='keyboard')return;
     if(state.result&&['KeyP','Enter','Space','KeyZ','KeyX'].includes(e.code)){e.preventDefault();e.stopPropagation();if(!e.repeat){if(e.code==='KeyP')pauseOrStart(state);else if(!state.result.payable)finishResult(state);else if(e.target?.classList?.contains('cab-result-primary')&&['Enter','Space'].includes(e.code))buyResultCredit(state);else if(e.target?.classList?.contains('cab-result-end')&&['Enter','Space'].includes(e.code))finishResult(state);}return;}
     const move=FELIX_ARCADE_MOVE_KEYS[e.code],mode=state.engine.getState()?.mode;
+    if(['won','lost'].includes(mode)&&e.target?.classList?.contains('cab-result-secondary')&&['Enter','Space'].includes(e.code)){e.preventDefault();e.stopPropagation();if(!e.repeat)e.target.click();return;}
     if(state.profileEditor&&mode==='title'&&/^Key[A-Z]$/.test(e.code)){e.preventDefault();e.stopPropagation();if(!e.repeat)state.profileEditor.type(e.code.slice(3));return;}
     if(state.config.duel&&!frontTitle(state)){const attack=WILDS_DUEL_ATTACKS.find(a=>a.key===e.code);if(mode==='playing'&&attack){e.preventDefault();e.stopPropagation();if(!e.repeat)state.pendingDuelAttack=attack.id;return;}if(mode==='title'&&e.code==='KeyX'){e.preventDefault();e.stopPropagation();if(!e.repeat){state.engine.cycleStage();state.sync(true);}return;}if(mode==='title'&&['KeyV','KeyC'].includes(e.code)){e.preventDefault();e.stopPropagation();if(!e.repeat){if(e.code==='KeyV')continueDuel(state);else{state.duelSelectSide=state.duelSelectSide?0:1;state.sync(true);}}return;}}
     if(move){
@@ -674,7 +674,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
     if(gameId==='ghost-maze'&&state.lastAccessibleLives!==model.lives){state.lastAccessibleLives=model.lives;canvas.setAttribute('aria-label',config.title+' screen. '+model.lives+' lives remaining. Arrows or joystick move; X toggles hedge height.');}
     dialog.dataset.phase=model.mode;dialog.dataset.frontTitle=String(frontTitle(state,model));if(model.heroClass){dialog.dataset.heroClass=model.heroClass;dialog.dataset.heroChoosing=String(!!model.heroChoosing);}
     if(gameId==='wildbound-rally'){brand.querySelector('.cab-marquee-name').textContent=model.title;dialog.dataset.rallySkin=model.visualTheme;dialog.dataset.rallyStage=model.titleStage||'';dialog.dataset.countdown=String(Math.ceil((model.countdown||0)*10)/10);dialog.dataset.speed=String(Math.floor(model.speed||0));
-        const pad=ownerDevice.startsWith('pad:');hint.textContent=model.mode==='title'&&model.titleStage==='intro'?'A / Z / TAP START NEW RACE':model.mode==='title'&&model.titleStage==='format'?'LEFT / RIGHT FORMAT / A CONTINUE':model.mode==='title'?(pad?'STICK/D-PAD CAR · X COURSE · A RACE':'ARROWS CAR · X COURSE · Z RACE'):['won','lost'].includes(model.mode)?('A '+(model.resultAction||'RACE AGAIN')+' · X GARAGE'):(pad?'STICK STEER · A GAS · X BRAKE/REVERSE':'ARROWS STEER · Z GAS · X BRAKE/REVERSE');
+        const pad=ownerDevice.startsWith('pad:'),ride=model.visualTheme==='brooms'?'BROOM':'CAR';const accessKey=model.visualTheme+'|'+model.titleStage+'|'+model.carName;if(state.lastAccessibleRally!==accessKey){state.lastAccessibleRally=accessKey;canvas.setAttribute('aria-label',model.title+' screen. '+(model.titleStage==='garage'?model.carName+' selected. ':'')+'Move with WASD, arrow keys, controller stick or joystick.');}hint.textContent=model.mode==='title'&&model.titleStage==='intro'?'A / Z / TAP START NEW RACE':model.mode==='title'&&model.titleStage==='format'?'LEFT / RIGHT FORMAT / A CONTINUE':model.mode==='title'?(pad?'STICK/D-PAD '+ride+' · X COURSE · A RACE':'ARROWS '+ride+' · X COURSE · Z RACE'):['won','lost'].includes(model.mode)?('A '+(model.resultAction||'RACE AGAIN')+' · X GARAGE'):(pad?'STICK STEER · A GAS · X BRAKE/REVERSE':'ARROWS STEER · Z GAS · X BRAKE/REVERSE');
       }
     const score=Math.max(model.highScore||0,model.score||0);
     if((model.mode==='lost'||model.mode==='won')&&score>state.best&&!state.config.versus)state.best=recordArcadeScore(state.gameId,state.hero,model.score);

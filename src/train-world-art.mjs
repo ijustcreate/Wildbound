@@ -1,3 +1,4 @@
+import {horseUrgeGait} from './horse-urge.mjs';
 import {preserveDiagnosticLighting,markDiagnosticRaster} from './ao-lighting-view.mjs';
 import {iriDreamCandleLights} from './iri-dream.mjs';
 import {lootScavengerSubjects} from './loot-scavengers.mjs';
@@ -1946,9 +1947,9 @@ if(d.activeRoom==='shadow'){
   const flying=isAstralSteedFlying(p);
   const mount={...pose,y:pose.y-surfaceLift(d,p)-(p.groundHeight||0),coat:'astral',winged:true,flightHeight,
    flightBlend:flying?Math.min(1,flightHeight/48):0,
-   animationAction:flying?(p.jumpHeld?'fly':'glide'):flightHeight>0?'jump':p.moving?(p.broomMount.spurredUntil>p.broomMount.time?'gallop':'walk'):'idle',
+   animationAction:flying?(p.jumpHeld?'fly':'glide'):flightHeight>0?'jump':p.moving?horseUrgeGait(p.moveSpeed||0):'idle',
    poseTime:flightHeight>0&&!flying?Math.min(1,(p.jumpAge||0)/.38):undefined};
-  drawGreyhavenHorse(ctx,mount,g.time,'pinto',{...p,broomMount:null,broomPet:null},renderer.animator);
+  drawGreyhavenHorse(ctx,mount,g.time,'pinto',{...p,broomMount:null,broomPet:null,horseUrgeCue:Math.max(0,(p.broomMount.spurCueUntil||0)-p.broomMount.time)},renderer.animator);
   };
   if(p.sink>0)drawSinking(ctx,p,paintMount);else paintMount(p);
   continue;

@@ -12,9 +12,9 @@ import {lobbyFlooDestinations,enterWildLandsByFloo} from '../src/lobby-floo.mjs'
 import {startFlooTravel,flooDialogueView,HOMESTEAD_HEARTH,flooDialogueAction,tickFlooTravel} from '../src/floo-travel.mjs';
 import {ALLEY_SHOP_HEARTH} from '../src/diagon-alley.mjs';
 function setup(){const g=new Game(()=>.5,{deferWorld:true}),p=g.addPlayer('keyboard');g.persist=()=>{};p.whaleShore={x:1200,y:-800};return {g,p};}
-test('mouse offers a lesson with wand, gifts once and trades food rather than selling',()=>{
- const {g,p}=setup();assert.equal(witchView(p).choices.length,1);assert.equal(witchView(p).choices[0].action,'trade-menu');witchAction(g,p,'teach');assert.equal(knowsFloo(p,'homestead'),false);
- give(p.inventory,'starter_wand');assert.equal(witchView(p).choices.length,3);witchAction(g,p,'teach');assert.ok(knowsFloo(p,'homestead'));
+test('mouse offers the explicit debug lesson regardless of wand, gifts once and trades food rather than selling',()=>{
+ const {g,p}=setup();assert.equal(witchView(p).choices.length,4);assert.ok(witchView(p).choices.some(c=>c.action==='trade-menu'));assert.equal(knowsFloo(p,'homestead'),false);witchAction(g,p,'teach');assert.ok(knowsFloo(p,'homestead'));
+ give(p.inventory,'starter_wand');assert.equal(witchView(p).choices.length,5);witchAction(g,p,'teach');assert.ok(knowsFloo(p,'homestead'));
  witchAction(g,p,'gift');witchAction(g,p,'gift');assert.equal(p.inventory.find(i=>i?.type==='floo_powder').qty,3);
  p.coins=10;witchAction(g,p,'buy');assert.equal(p.coins,10);give(p.inventory,'apple');witchAction(g,p,'trade:apple');assert.equal(p.coins,10);assert.equal(p.inventory.find(i=>i?.type==='floo_powder').qty,4);assert.ok(!p.inventory.some(i=>i?.type==='apple'));
 });

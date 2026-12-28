@@ -1,3 +1,4 @@
+import {horseUrgeKick} from './horse-urge.mjs';
 import {drawCraftStableChore,drawGreyhavenStableSite} from './greyhaven-stable-site-art.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 import {drawPintoHorse} from './pinto-horse-art.mjs';
@@ -24,7 +25,7 @@ function drawRider(c, rider, animator, time, fx, fy, seat) {
   animator.draw(c, {...rider, kind: 'player', sprite: 'explorer-teal', x:seat.x, y:seat.y+size*10/48,
     faceX: fx, faceY: fy, hp: Math.max(1, rider.hp || 1), moving: false, walking: false,
     equipment: {...rider.equipment, hand1: null, hand2: null},
-    horseRider:true,animationAction: 'broom_ride', animationProgress: undefined, poseTime: undefined, playerFrame: undefined,
+    horseRider:true,horseRiderKick:horseUrgeKick(rider.horseUrgeCue),animationAction: 'broom_ride', animationProgress: undefined, poseTime: undefined, playerFrame: undefined,
     moveSpeed: 0, groundHeight: 0, jumpHeight: 0, flash: 0, attack: 0, spin: 0, charge: 0, hit: 0,
     bowAiming: false, bowAimBlend: 0, bowVisualAngle: undefined, dashTime: 0, gatherTime: 0,
   }, time, size);

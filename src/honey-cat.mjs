@@ -50,7 +50,7 @@ export function drawHoneyCat(c,a,time=0,model=honeyCatMotion,supplied=null){
  }
  const d=facingIndex(a.faceX,a.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),q=[],pal=model.palette;
  const voidFur={body:'#a69acb',shade:'#645781',light:'#e6def8',outline:'#463c60'};
- const coat=a.voidFamiliar?{...runeboundCatCoat,fur:voidFur,ears:voidFur,eye:'#89f5ed',nose:'#8b6fa2'}:runebound?runeboundCatCoat:Object.keys(stockPalette).every(key=>pal[key]===stockPalette[key])?honeyCatCoat(a):null;
+ const coat=a.voidFamiliar?{...runeboundCatCoat,fur:voidFur,ears:voidFur,eye:'#89f5ed',nose:'#8b6fa2'}:runebound?runeboundCatCoat:a.catCoat==='frodo-tabby'?honeyCatCoat(a):Object.keys(stockPalette).every(key=>pal[key]===stockPalette[key])?honeyCatCoat(a):null;
  const fur=coat?.fur||{body:pal.body,shade:pal.shade,light:pal.light,outline:pal.outline};
  const white={...fur,body:pal.cream,light:'#fff4da',shade:'#a9b7a7'};
  const paws=coat?.paws||white,bib=coat?.bib||white,muzzle=coat?.muzzle||white;

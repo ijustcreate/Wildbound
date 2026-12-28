@@ -63,7 +63,7 @@ const hearthLit=(g,p,h)=>h.id===WHALE_HEARTH.id?!!p.field?.whaleFire:g.trainTest
 function hasPowder(p){return p.inventory?.some(item=>item?.type==='floo_powder'&&item.qty>0);}
 const canJoin=p=>p.hp>0&&!p.trainRide&&!p.pirateRide&&(!p.room||inWhale(p))&&!p.vehicleId&&!p.stableHorseId&&!p.broomMount&&!p.wingHover&&
  !p.controlledFollowerId&&!p.ui?.carry&&!p.swimming&&!p.bedRest&&!(p.jumpHeight>2);
-const needsWand=(dest,p)=>dest?.id===THREE_BROOMSTICKS_HEARTH.id&&!carriesInnWand(p);
+const needsWand=(dest,p)=>dest?.id===THREE_BROOMSTICKS_HEARTH.id&&!carriesInnWand(p)&&p?.field?.debugFlooAll!==true;
 const accessBlocked=(dest,p)=>needsWand(dest,p)||flooDigitalAccessBlocked(p,dest);
 export {hearthName as flooHearthName,hasPowder as hasFlooPowder,needsWand as flooNeedsWand};
 

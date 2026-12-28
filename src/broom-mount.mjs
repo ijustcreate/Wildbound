@@ -1,3 +1,4 @@
+import {horseUrgeSpeed} from './horse-urge.mjs';
 import {ITEMS,clearSlot} from './items.mjs';
 import {broomSpeedPotionMultiplier} from './broom-speed-potion.mjs';
 export const BROOM_HOVER_HEIGHT=38;
@@ -9,7 +10,7 @@ const carriedCupBonus=(p,key)=>{
  const types=[...(p?.inventory||[]).map(item=>item?.type),p?.equipment?.hand1,p?.equipment?.hand2];
  return types.reduce((sum,type)=>sum+(ITEMS[type]?.quidditchCup?Number(ITEMS[type][key])||0:0),0);
 };
-export const broomFlightSpeed=p=>isAstralSteed(p)?(p.broomMount.spurredUntil>p.broomMount.time?246:isAstralSteedFlying(p)?155:92):
+export const broomFlightSpeed=p=>isAstralSteed(p)?horseUrgeSpeed((p.broomMount.spurredUntil||0)-p.broomMount.time,isAstralSteedFlying(p)?155:92,246):
  (ITEMS[p.broomMount?.item?.type]?.broomSpeed||210)*(1+carriedCupBonus(p,'broomSpeedBonus'))*broomSpeedPotionMultiplier(p);
 export const broomDashCooldownMultiplier=p=>ITEMS[p.broomMount?.item?.type]?.broomDashCooldownMultiplier??1;
 export const broomDashCooldownReduction=p=>p.broomMount?carriedCupBonus(p,'broomDashCooldownReduction'):0;

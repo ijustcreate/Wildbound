@@ -1,4 +1,4 @@
-import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,refreshArcadeResult} from './felix-arcade-results.mjs';
+import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,mountArcadeTerminal,setArcadeResultNotice,refreshArcadeResult} from './felix-arcade-results.mjs';
 import {isActiveArcadeRound} from './felix-arcade-question.mjs';
 import {skyThemeTitle} from './felix-arcade-sky-theme.mjs';
 import {createArcadeFoley,ARCADE_FOLEY_GAMES} from './felix-arcade-audio.mjs';
@@ -45,7 +45,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
  function begin(r){const m=r.engine.getState();if(r.engine.confirmStart&&(m.freeStart??!m.heroChoosing))return r.engine.confirmStart()!==false;return pay(r,()=>r.engine.confirmStart?r.engine.confirmStart():r.engine.start());}
  function restart(r){const old=r.profileSlot,full=r.noCheckpoint;if(r.engine.getState().mode==='paused')fresh(r);if(r.engine.getState().freeRestart){if(beginArcadeRecordRun(r,()=>r.engine.restart())===false){r.profileSlot=old;r.noCheckpoint=full;return false;}}else if(!pay(r,()=>r.engine.restart())){r.profileSlot=old;r.noCheckpoint=full;return false;}sync(r);checkpoint(r);return true;}
  function finishResult(r){const result=r.result;if(!result)return false;result.ending=true;checkpoint(r,true);if(result.mode==='won'&&r.engine.getState().campaignWon&&r.engine.returnToMap){r.engine.returnToMap();sync(r);checkpoint(r);return true;}clear(r);r.engine.dispose?.();r.engine=null;r.result=null;r.recordRunId=null;r.creditDenied=false;r.profileEditing=false;r.key='';r.engine=r.createEngine();r.engine.setControlLayout?.(r.device);r.needsRelease=true;sync(r);return true;}
- function buyResultCredit(r){return payArcadeContinuation(r,world,r.player,()=>{r.creditDenied=true;if(r.resultNotice)r.resultNotice.textContent='NEED 1 GOLD';},()=>{r.creditDenied=false;clear(r);r.needsRelease=true;sync(r);checkpoint(r);});}
+ function buyResultCredit(r){return payArcadeContinuation(r,world,r.player,()=>{r.creditDenied=true;setArcadeResultNotice(r,'NEED 1 GOLD');},()=>{r.creditDenied=false;clear(r);r.needsRelease=true;sync(r);checkpoint(r);});}
  function confirm(r){
   const mode=r.engine.getState().mode;
   if(r.result){if(!r.result.payable)finishResult(r);return;}
@@ -78,7 +78,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
   if(r.key!==key){
    r.key=key;clear(r);if(['paused','won','lost','upgrade','map'].includes(m.mode))checkpoint(r);r.menu.replaceChildren();r.choices=[];r.selection=0;r.profileEditor=null;r.profileChangeIndex=-1;
    r.menu.classList.remove('cab-results-visible');r.menu.classList.toggle('cab-native-upgrade-menu',m.mode==='upgrade');r.menu.classList.toggle('cab-party-front',front(r,m));r.menu.removeAttribute('aria-label');r.menu.hidden=m.mode==='playing'||m.mode==='map';r.menu.style.pointerEvents=m.heroChoosing?'none':'';
-   if(r.result){mountArcadeResult(r,r.menu,{ack:()=>finishResult(r),insert:()=>buyResultCredit(r),end:()=>finishResult(r),device:r.device});}
+   if(r.result){mountArcadeResult(r,r.menu,{ack:()=>finishResult(r),insert:()=>buyResultCredit(r),end:()=>finishResult(r),device:r.device,gameId});}
    else if(m.mode==='upgrade'){
     for(const [i,c] of (m.choices||[]).entries()){
       r.menu.setAttribute('aria-label',m.rewardSource==='chest'?'Treasure reward choices':'Level upgrade choices');const b=makeHuntUpgradeHitTarget(c,i,index=>{r.selection=index;setHuntUpgradeSelection(r.engine,r.choices,index);},()=>confirm(r));r.choices.push(b);r.menu.append(b);
@@ -99,6 +99,8 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
      for(const [i,label] of labels.entries()){const isTheme=!!r.engine.cycleTheme&&i===labels.length-1,b=btn(isTheme?'cab-party-theme-choice':'cab-party-choice cab-party-front-choice',label,()=>{r.selection=i;confirm(r);});r.choices.push(b);r.menu.append(b);}
      select(r,0);
     }
+   }else if(['won','lost'].includes(m.mode)){
+    mountArcadeTerminal(r,r.menu,{gameId,model:m,ack:()=>confirm(r),device:r.device,legacyClass:'cab-party-confirm',secondary:gameId==='wildbound-rally'?()=>{r.engine.returnToTitle?.();sync(r);}:null});
    }else if(!r.menu.hidden){
     const confirmButton=btn('cab-party-confirm',m.mode==='title'?(m.startLabel||(m.heroChoosing?'BEGIN':'PLAY')):m.mode==='paused'?'RESUME':'PLAY AGAIN',()=>confirm(r));if(m.heroChoosing)confirmButton.style.pointerEvents='auto';r.menu.append(confirmButton);
     if(m.mode==='paused'&&supports(r))r.menu.append(btn('cab-party-new','NEW RUN',()=>{restart(r);}));
