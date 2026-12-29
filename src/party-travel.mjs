@@ -1,7 +1,7 @@
 import {multiplayerViewMode} from './multiplayer-view-setting.mjs';
 import {expeditionPlayers,expeditionSceneFor,withExpeditionTravellers} from './expedition-player-layers.mjs';
 const proposals=new WeakMap(),serial=new WeakMap(),cooldowns=new WeakMap();
-export const togetherParty=g=>multiplayerViewMode()==='together'&&expeditionPlayers(g).length>1;
+export const togetherParty=g=>!g.lanLinkActive&&multiplayerViewMode()==='together'&&expeditionPlayers(g).length>1;
 const scene=(g,p)=>[expeditionSceneFor(g,p),p.room,p.mapleWest?1:0,p.trainRide?.car,p.pirateRide?.level,p.whaleCabin?1:0,p.aquariumWater?1:0].join('|');
 const active=p=>p.hp>0&&!p.fate?.includes?.('ghost');
 const choice=[{label:'Yes, travel together',action:'party-yes'},{label:'No, stay here',action:'party-no'}];

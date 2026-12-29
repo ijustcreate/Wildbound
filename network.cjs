@@ -1,13 +1,16 @@
 const { WebSocketServer, WebSocket } = require("ws");
 const { randomBytes } = require("crypto");
 const os = require("os");
+const {LanRoom}=require("./lan/room.cjs");
 class RoomTransport {
   constructor(emit) {
     this.emit = emit;
     this.peers = new Map();
     this.next = 1;
+    this.lan=new LanRoom(emit);
   }
   stop() {
+    this.lan.stop();
     this.client?.close();
     this.client = null;
     for (const s of this.peers.values()) s.close();
@@ -15,46 +18,10 @@ class RoomTransport {
     this.server?.close();
     this.server = null;
   }
-  async host() {
+  interfaces(){return this.lan.interfaces();}
+  async host(address) {
     this.stop();
-    const token = randomBytes(4).toString("hex");
-    this.server = new WebSocketServer({ port: 0, maxPayload: 2e6 });
-    await new Promise((resolve, reject) => {
-      this.server.once("listening", resolve);
-      this.server.once("error", reject);
-    });
-    this.server.on("connection", (s, req) => {
-      if (req.url !== "/" + token || this.peers.size >= 5) {
-        s.close(1008, "Invalid room or full");
-        return;
-      }
-      const id = String(this.next++);
-      this.peers.set(id, s);
-      s.on("message", (raw) => {
-        try {
-          const data = JSON.parse(raw);
-          if (["hello", "input", "action", "board-vote"].includes(data.type))
-            this.emit({ ...data, peer: id });
-        } catch {}
-      });
-      s.on("close", () => {
-        this.peers.delete(id);
-        this.emit({ type: "left", peer: id });
-      });
-      s.on("error", () => {});
-    });
-    const ips = Object.values(os.networkInterfaces())
-      .flat()
-      .filter((i) => i.family === "IPv4" && !i.internal)
-      .map((i) => i.address);
-    return {
-      address:
-        (ips[0] || "127.0.0.1") +
-        ":" +
-        this.server.address().port +
-        "/" +
-        token,
-    };
+    return this.lan.host(address);
   }
   async join(address, name) {
     this.stop();
@@ -80,6 +47,7 @@ class RoomTransport {
     return true;
   }
   send(data) {
+    if(this.lan.server)return this.lan.send(data);
     const body = JSON.stringify(data);
     if (body.length > 2e6) return;
     if (this.client?.readyState === 1) this.client.send(body);

@@ -221,7 +221,8 @@ app.whenReady().then(async () => {
   const room = new RoomTransport((data) => {
     if (!window.isDestroyed()) window.webContents.send("room-event", data);
   });
-  ipcMain.handle("room-host", () => room.host());
+  ipcMain.handle("room-interfaces", () => room.interfaces());
+  ipcMain.handle("room-host", (_e,address) => room.host(address));
   ipcMain.handle("room-join", (_e, address, name) => room.join(address, name));
   ipcMain.on("room-send", (_e, data) => room.send(data));
   ipcMain.handle("room-stop", () => room.stop());

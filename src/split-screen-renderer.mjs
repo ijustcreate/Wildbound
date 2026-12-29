@@ -1,3 +1,5 @@
+import {lanSoloTarget} from './lan-second-screen.mjs';
+import {playCameraZoom} from './render-settings.mjs';
 import {arcadeSplitActive} from './felix-arcade-session-view.mjs';
 import {drawSpeedometer,mapleActive,withMapleView} from './car-time.mjs';
 import {cameraParty} from './camera-party.mjs';
@@ -37,7 +39,30 @@ function drawSharedLayer(root,game,dt,player,partitioned){
 }
 const withPlayerScene=(game,player,paint)=>withExpeditionLayer(game,expeditionRoom(game,player),()=>withMapleView(game,player,paint),expeditionReality(game,player));
 
+function drawLanSolo(root,game,dt){
+ const owner=game.players.find(p=>p.id===root.lanOwnerId);
+ if(!owner)return false;
+ const {w,h}=root.resize();
+ root.clearSplitRenderers();root.splitViews=null;root.fadingSeams=null;root.topologyFrame=null;
+ if(!root.lanAuxiliary)game.multiplayerViewBounds={w,h};
+ root.cameraOwnerIds=[owner.id];root.cameraFollowSpeed=8;
+ const target=lanSoloTarget(owner,playCameraZoom([owner]));
+ target.x-=(root.uiPlayArea.x-.5)*w/target.zoom;target.y-=(root.uiPlayArea.y-.5)*h/target.zoom;
+ const sceneKey=[owner.id,expeditionSceneFor(game,owner),owner.room,owner.whaleCabin,owner.mapleWest].join(':');
+ if(root.lanScene!==sceneKey){Object.assign(root.camera,target);root.lanScene=sceneKey;}
+ root.cameraOverride=game.openingBoard&&!game.trainTest?null:target;
+ if(owner.room===WHALE_ROOM){drawWhaleRoom(root.ctx,game,owner,root.animator,{width:w,height:h,fullScreen:true});return true;}
+ const skip=root.skipRoomWindows;root.lanPainting=true;root.skipRoomWindows=true;
+ try{
+  withPlayerScene(game,owner,()=>root.draw(game,dt));
+ }finally{root.lanPainting=false;root.skipRoomWindows=skip;}
+ if(owner.room){root.drawRoomWindows(root.ctx,game,w,h,{roomId:owner.room});}
+ return true;
+}
+
 export function drawMultiplayerFrame(root,game,dt,Renderer){
+ if(root.lanOwnerId!=null&&drawLanSolo(root,game,dt))return true;
+ if(root.lanScene!=null){root.lanScene=null;root.cameraOverride=null;root.cameraOwnerIds=null;}
  const trainMotion=root.trainMotionFrame?.train===game.trainTest?root.trainMotionFrame:null;
  const cameraPlayers=cameraParty(game.players);
  const whaleScene=p=>p.room===WHALE_ROOM?'whale:'+(p.whaleCabin?'cabin':'belly'):null;

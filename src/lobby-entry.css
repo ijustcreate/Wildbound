@@ -60,3 +60,8 @@ body[data-screen="lobby"] #hero-overlays{inset:0}
     & .roster-name b{font-size:10px}
   }
   }
+
+body.lan-linked .lobby-player-panel[data-owner-device^="net:"]{visibility:hidden;pointer-events:none}
+#lan-room-button{background:#193c2e;color:#f3e4b4;border:1px solid #9d915c;padding:5px 7px;font:12px system-ui}
+#lan-room-dialog label{display:block;margin:8px 0}
+#lan-room-dialog label input,#lan-room-dialog label select{display:block;width:100%}
