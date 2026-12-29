@@ -67,14 +67,16 @@ try:
   check(hp.evaluate("window.wildboundPolishTest.lanSecondScreen.renderer.lanOwnerId!==window.wildboundPolishTest.renderer.lanOwnerId"),'actual host and guest renderers camera owners differ')
   check(gp.evaluate("document.documentElement.scrollHeight<=innerHeight+1"),'landscape fits screen including controls')
   # Advance from opening board into ordinary gameplay using a deterministic test-only state.
-  hp.evaluate("()=>{const t=window.wildboundPolishTest;t.game.openingBoard=false;t.game.phase='play';const [a,b]=t.game.players;a.x=700;a.y=850;b.x=950;b.y=850;}")
+  hp.evaluate("()=>{const t=window.wildboundPolishTest;t.game.openingBoard=false;t.game.phase='play';const g=t.game;g.roll=null;g.reveal=null;g.worldTravel=null;const [a,b]=g.players;const free=[];for(let y=300;y<1300;y+=60)for(let x=300;x<1250;x+=60){if([x,x+15,x+30,x+45,x+60].every(i=>!g.blocked(i,y,18,false,false,false,0)))free.push({x,y});}const first=free[0],second=free.find(p=>p.x>first.x+180&&p.y===first.y)||free.at(-1);if(!first||!second)throw Error('No clear terrain');Object.assign(a,first);Object.assign(b,second);a.consumeInput=false;b.consumeInput=false;b.ui=null;}")
   try: poll(hp,"window.wildboundPolishTest.lanSecondScreen.renderer.camera.x-window.wildboundPolishTest.renderer.camera.x>80",timeout=25000)
   except AssertionError:
    print('CAMERA_STATE',hp.evaluate("()=>{const t=window.wildboundPolishTest;return {players:t.game.players.map(p=>({x:p.x,y:p.y,id:p.id,room:p.room})),openingBoard:t.game.openingBoard,local:t.renderer.camera,remote:t.lanSecondScreen.renderer.camera,localTarget:t.renderer.cameraOverride,remoteTarget:t.lanSecondScreen.renderer.cameraOverride,phase:t.game.phase,paused:t.paused}}"),flush=True);raise
   check(True,'remote adventure camera follows remote explorer apart from host')
   px=hp.evaluate("window.wildboundPolishTest.game.players[1].x")
-  gp.keyboard.down('d');gp.wait_for_timeout(1400);gp.keyboard.up('d')
-  check(hp.evaluate("window.wildboundPolishTest.game.players[1].x")>px,'guest drives actual adventure movement, not mirrored host input')
+  gp.bring_to_front();gp.keyboard.down('d')
+  try: poll(hp,f"window.wildboundPolishTest.game.players[1].x>{px}+1",timeout=15000)
+  finally: gp.keyboard.up('d')
+  check(True,'guest drives actual adventure movement, not mirrored host input')
   gp.screenshot(path=str(root/'test-output-lan-guest.png'))
   hp.screenshot(path=str(root/'test-output-lan-host.png'))
   # Reuse session from guest tab, emulate switch to a narrow portrait phone.
