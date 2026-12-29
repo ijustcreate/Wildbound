@@ -50,16 +50,27 @@ case "${1:-game}" in
  lan)
   [ -s "$DATA/lan-url.txt" ] || { echo 'Configure the verified private PC join URL in data/lan-url.txt first.'; exit 64; }
   url="$(tr -d '\r\n' < "$DATA/lan-url.txt")"
-  # Private IPv4 addresses only. No quotes, backslashes or shell metacharacters.
-  printf '%s' "$url" | grep -Eq '^http://(10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|192\.168\.[0-9]{1,3}\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]{1,3}\.[0-9]{1,3}):[0-9]{1,5}/[A-Za-z0-9._/%?=&#+-]*$' || { echo 'Invalid LAN URL; use the exact private IPv4 HTTP URL from PC host.'; exit 64; }
-  mkdir -p "$DATA/bookmarks"
-  map=none
+  # Restrict the launch target to the private IPv4 room URL, not a capability,
+  # account token, shell command or remote file. Link-local permits supported
+  # USB/Bluetooth network interfaces (still requires an actual IP network).
+  printf '%s' "$url" | grep -Eq '^http://(10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|192\.168\.[0-9]{1,3}\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]{1,3}\.[0-9]{1,3}|169\.254\.[0-9]{1,3}\.[0-9]{1,3}):[0-9]{1,5}/join$' || { echo 'Use the private IPv4 HTTP join URL from the PC host, without any room code or fragment.'; exit 64; }
+  authority=${url#http://}; authority=${authority%/join}
+  printf '%s\n' "$authority" | awk -F '[.:]' 'NF!=5 || $1>255 || $2>255 || $3>255 || $4>255 || $5<1 || $5>65535 {exit 1;}' || { echo 'Invalid LAN address or port.'; exit 64; }
+  # RetSurf 0.14.0 crashes on --kiosk --open before a browser tab exists.
+  # A local launcher document followed by Game Mode navigation is tested.
+  # A separate guest data profile (including settings) never touches offline saves.
+  LAN="$DATA/lan-runtime"
+  mkdir -p "$LAN/lan-start" "$LAN/bookmarks"
+  cp "$BASE/retsurf-default.toml" "$LAN/config.toml"
   if [ -f "$DATA/lan-key-input.on" ]; then
-   mkdir -p "$DATA/input_maps"
-   [ -f "$DATA/input_maps/wildbound-lan-keys.toml" ] || cp "$BASE/lan-keys.toml" "$DATA/input_maps/wildbound-lan-keys.toml"
-   map=wildbound-lan-keys
+   mkdir -p "$LAN/input_maps"
+   cp "$BASE/lan-keys.toml" "$LAN/input_maps/wildbound-lan-keys.toml"
+   sed 's/^input_map = "none"$/input_map = "wildbound-lan-keys"/' "$BASE/retsurf-default.toml" > "$LAN/config.toml"
   fi
-  printf 'name = "Wildbound LAN Join"\nurl = "%s"\nlaunch = "game"\n[game_mode]\ninput_map = "%s"\n' "$url" "$map" > "$DATA/bookmarks/wildbound-lan.toml"
-  exec "$BIN" --kiosk --open wildbound-lan;;
+  # The URL has passed a strict grammar, and therefore cannot escape this JS string.
+  printf '<!doctype html><meta charset="utf-8"><title>Wildbound LAN Join</title><p>Connecting to the PC host...</p><script>location.replace("%s");</script>\n' "$url" > "$LAN/lan-start/index.html"
+  export RETSURF_DATA_DIR="$LAN" RETSURF_CONFIG="$LAN/config.toml"
+  export RETSURF_DOWNLOAD_DIR="$LAN/downloads"
+  exec "$BIN" --game-mode "$LAN/lan-start";;
  *) echo 'Unknown launch mode.'; exit 64;;
 esac
