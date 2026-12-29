@@ -284,7 +284,7 @@ export class PlayableLobby {
     if(!current||current.disabled){this.showFlooError(player,current?.detail||'That destination is no longer linked.');return;}
     destination=current;
     if(!lobbyFlooUnlocked(this.getGame()))return this.showFlooError(player,lobbyFlooRequirement);
-    if(players.some(p=>!p.profileId||!this.state.members.get(p.id)?.spawned||p.lobbyDisconnected||p.device?.startsWith('net:'))){
+    if(players.some(p=>!p.profileId||!this.state.members.get(p.id)?.spawned||p.lobbyDisconnected)){
       this.showFlooError(player,'Every local explorer needs a selected character and an active controller or keyboard.');
       return;
     }
@@ -370,7 +370,7 @@ export class PlayableLobby {
     this.root.querySelector('#party-status').textContent=players.length?`${count} / ${players.length} ready · Walk to an object to interact`:'Press Enter or a controller button to join';
   }
   playView(width,height){
-    const members=this.getGame().players.filter(p=>!p.room&&!p.lobbyDisconnected).map(p=>this.state.members.get(p.id)).filter(s=>s?.spawned);
+    const members=this.getGame().players.filter(p=>!p.room&&!p.lobbyDisconnected&&(this.lanOwnerId==null||p.id===this.lanOwnerId)).map(p=>this.state.members.get(p.id)).filter(s=>s?.spawned);
     return lobbyCamera(width,height,members);
   }
   positionPanels(){
@@ -1339,6 +1339,13 @@ export class PlayableLobby {
       animator.localPose=null;
       animator.scenePoses.clear();
     }
+  }
+  drawLanView(canvas,ownerId){
+    const c=canvas.getContext('2d'),owner=this.lanOwnerId,view=this.view,labels=this.labels;
+    this.lanOwnerId=ownerId;c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;
+    const a=this.animator;
+    try{a.beginCrowd(this.practice,this);a.scenePass=true;a.poseHits=0;this.drawLobbyScene(c,canvas.width,canvas.height,1);}
+    finally{a.scenePass=false;a.localPose=null;a.scenePoses.clear();this.lanOwnerId=owner;this.view=view;this.labels=labels;}
   }
   drawLobbyScene(c,w,h,scale){
     // Fit the walls and interactive floor to the lobby canvas with a narrow outer gutter.

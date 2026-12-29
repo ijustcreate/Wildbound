@@ -24,6 +24,7 @@ const feedbackSmoke=process.argv.includes("--feedback-smoke-test");
 const gameplayFps = process.argv.includes('--gameplay-fps-test');
 const testMode = gameplayFps || feedbackSmoke || bootSmoke || shadowPipelineSmoke || qaRemediationSmoke || nothingSmoke || process.argv.includes('--smoke-test');
 const preview = process.argv.includes('--preview');
+if (!preview && !testMode) app.setPath('userData', path.join(app.getPath('appData'), 'Wildbound Handheld Link Host'));
 if (preview) app.setPath('userData', path.join(app.getPath('appData'), 'Wildbound Night Hunt Preview'));
 let releaseControllerClaims = () => {};
 const testOutput = path.join(
@@ -117,7 +118,7 @@ app.whenReady().then(async () => {
     backgroundColor: "#101e1b",
     title: preview
       ? `Wildbound · Night Hunt Preview · v${version}`
-      : release.name || `Wildbound Worlds · v${version}`,
+      : `Wildbound Link Host · v${version}`,
     icon: path.join(__dirname, 'assets', release.icon),
     autoHideMenuBar: true,
     webPreferences: {
@@ -221,7 +222,8 @@ app.whenReady().then(async () => {
   const room = new RoomTransport((data) => {
     if (!window.isDestroyed()) window.webContents.send("room-event", data);
   });
-  ipcMain.handle("room-host", () => room.host());
+  ipcMain.handle("room-interfaces", () => room.interfaces());
+  ipcMain.handle("room-host", (_e,address) => room.host(address));
   ipcMain.handle("room-join", (_e, address, name) => room.join(address, name));
   ipcMain.on("room-send", (_e, data) => room.send(data));
   ipcMain.handle("room-stop", () => room.stop());

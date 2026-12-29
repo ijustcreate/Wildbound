@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {once} from 'node:events';
+import {setTimeout as wait} from 'node:timers/promises';
+const require=createRequire(import.meta.url);
+const {LanRoom,privateIPv4}=require('../lan/room.cjs');
+const {WebSocket}=require('ws');
+import {cleanInput} from '../src/rooms.mjs';
+import {lanOwners,lanSoloTarget} from '../src/lan-second-screen.mjs';
+test('LAN supports only private IPv4 interfaces; maps existing physical pad inputs safely',()=>{
+ for(const s of ['10.0.0.5','172.16.4.1','192.168.1.1','169.254.10.2'])assert.equal(privateIPv4(s),true,s);
+ for(const s of ['8.8.8.8','172.15.0.2','172.32.1.1','0.0.0.0','127.0.0.1','10.0.0.999','localhost','10.0.0.1/evil','::1'])assert.equal(privateIPv4(s),false,s);
+ const i=cleanInput({x:42,walkY:-6,attack:true,jump:true,lobbyInteract:true,holdPosition:true,evil:true});
+ assert.deepEqual(i,{x:1,walkY:-1,attack:true,jump:true,lobbyInteract:true,holdPosition:true});
+});
+test('local and guest cameras choose their owner without modifying the party',()=>{const a={id:1,device:'keyboard',x:140,y:200},b={id:2,device:'net:lan',x:850,y:500,jumpHeight:20};const g={players:[a,b]};assert.deepEqual(lanOwners(g),{local:a,remote:b});assert.deepEqual(lanSoloTarget(a),{x:140,y:200,zoom:1});assert.deepEqual(lanSoloTarget(b),{x:850,y:490,zoom:1});assert.equal(g.players.length,2);b.netDisconnected=true;assert.equal(lanOwners(g).remote,undefined);});
+test('paired real HTTP+WS transport accepts only intended local session, carries screen and input, releases idle',async(t)=>{
+ const events=[],room=new LanRoom(event=>events.push(event),{test:true});t.after(()=>room.stop());
+ assert.rejects(room.host('8.8.8.8'));
+ const info=await room.host('127.0.0.1'),url=new URL(info.address),origin=url.origin;
+ assert.match(info.pairingCode,/^[0-9]{8}$/);
+ assert.equal((await fetch(info.joinUrl)).status,200); assert.equal((await fetch(origin+'/client.js')).status,200);
+ assert.equal((await fetch(origin+'/app.mjs')).status,404);assert.equal((await fetch(origin+'/../network.cjs')).status,404);
+ const deny=await new Promise(resolve=>{const ws=new WebSocket('ws://'+url.host+'/socket/'+url.hash.slice(1),{origin:'http://malicious.test'});ws.on('unexpected-response',(_,res)=>{res.resume();resolve(res.statusCode);});ws.on('error',()=>resolve(403));});assert.equal(deny,403);
+ const socket=new WebSocket('ws://'+url.host+'/socket/'+info.pairingCode,{origin});
+ await once(socket,'open');const paired=once(socket,'message');socket.send(JSON.stringify({type:'hello',name:'Guest'}));const [raw]=await paired;const data=JSON.parse(raw);assert.equal(data.type,'paired');
+ assert.equal(events.at(-1).type,'hello');assert.equal(events.at(-1).peer,'lan');
+ socket.send(JSON.stringify({type:'input',input:{x:.8,attack:true}}));await wait(30);assert.deepEqual(events.at(-1).input,{x:.8,attack:true});
+ socket.send(JSON.stringify({type:'action',action:'inventoryAction',arg:'private'}));await wait(20);assert.equal(events.at(-1).type,'input');
+ const msg=once(socket,'message');assert.equal(room.send({type:'frame',image:'data:image/png;base64,AAAA',hero:{name:'Guest'}}),true);assert.equal(JSON.parse((await msg)[0]).type,'frame');
+ assert.equal(room.send({type:'state',state:{saves:'private'}}),false);
+ await wait(1100);assert.deepEqual(events.at(-1).input,{});
+ socket.close();await once(socket,'close');assert.equal(events.at(-1).type,'left');
+ const re=new WebSocket('ws://'+url.host+'/socket/'+info.pairingCode,{origin});await once(re,'open');const resumed=once(re,'message');re.send(JSON.stringify({type:'hello',name:'Guest',resume:data.resume}));assert.equal(JSON.parse((await resumed)[0]).resume,data.resume);
+ re.close();await once(re,'close');
+});

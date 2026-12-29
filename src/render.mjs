@@ -685,7 +685,7 @@ export class Renderer {
     if(!sealCapture)this.playHudBounds=[];
     if(!this.splitChild&&!sealCapture){this.minimapTravelTargets=[];beginMapHudFrame(this,game);}
     if(!this.splitChild&&!sealCapture)beginHeadwearFrame(game);
-    if(!this.splitChild&&!sealCapture&&preserveDiagnosticLighting(this.ctx,()=>this.drawMultiplayer(game,dt)))return;
+    if(!this.splitChild&&!sealCapture&&!this.lanPainting&&preserveDiagnosticLighting(this.ctx,()=>this.drawMultiplayer(game,dt)))return;
     beginBabblefishFrame(this,game,sealCapture);
     this.animator.beginCrowd(game,this);
     this.animator.twilightReality=twilightActorView(this,game);

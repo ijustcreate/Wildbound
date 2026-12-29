@@ -961,7 +961,7 @@ function drawTrainScene(renderer,g,dt){
  const motion=renderer.trainMotionFrame?.train===t?renderer.trainMotionFrame:null;
  const party=g.players.filter(p=>!p.room).map(p=>presentTrainActor(motion,greyhavenOutlawActor(g,expeditionPlayerPresentation(g,p))));
  const timing=t.profileTravel?travelProfile(costs,party):null;
- const livingIds=new Set(cameraParty(g.players).map(p=>p.id));
+ const livingIds=new Set(renderer.lanOwnerId!=null?[renderer.lanOwnerId]:cameraParty(g.players).map(p=>p.id));
  const focusParty=party.filter(p=>livingIds.has(p.id));
  const houseSeats=new Map();
  for(const player of g.players){const chair=activeHouseSeat(g,player);if(chair)houseSeats.set(player.id,{player,chair});}
