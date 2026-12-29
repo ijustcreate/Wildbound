@@ -63,3 +63,6 @@ Tests: `NODE_PATH=<installed-ws> node --test tests/lan-room.test.mjs`; source
 browser QA: `CHROMIUM_BIN=<headless-chromium> python scripts/verify-lan-browser.py`.
 The latter is a real two-browser simulation with a test-only HTTP IPC shim;
 production uses existing Electron IPC. Both use fresh isolated profiles.
+
+## Character selection and mid-expedition joining
+A paired guest now chooses an unused saved explorer or creates a named explorer before the host adds them to the game. The host can open a room from the lobby or from the pause menu during an active expedition (one selected local explorer). The host retains the same run and player; guests receive their own view. An existing linked guest reconnects to the same explorer. When a linked user disconnects before choosing, the host is not paused. The full link is for phones, and Copy address supplies the private address without the room token for the handheld; enter the displayed eight digits separately. Gamepad and keyboard hints use the physical positions. No new LAN room is started automatically.

@@ -35,3 +35,21 @@ test('paired real HTTP+WS transport accepts only intended local session, carries
  const re=new WebSocket('ws://'+url.host+'/socket/'+info.pairingCode,{origin});await once(re,'open');const resumed=once(re,'message');re.send(JSON.stringify({type:'hello',name:'Guest',resume:data.resume}));assert.equal(JSON.parse((await resumed)[0]).resume,data.resume);
  re.close();await once(re,'close');
 });
+
+test('paired selection protocol accepts only scoped character choices, preview and join acknowledgement',async(t)=>{
+ const events=[],room=new LanRoom(e=>events.push(e),{test:true});t.after(()=>room.stop());
+ const info=await room.host('127.0.0.1'),url=new URL(info.address);
+ const socket=new WebSocket('ws://'+url.host+'/socket/'+info.pairingCode,{origin:url.origin});
+ await once(socket,'open');const paired=once(socket,'message');socket.send(JSON.stringify({type:'hello',name:'Guest'}));await paired;
+ const options=once(socket,'message');assert.equal(room.send({type:'character-options',peer:'lan',heroes:[{id:'h',name:'Astral',level:5,allowed:true}],allowNew:true,suggestedName:'Scout'}),true);
+ const payload=JSON.parse((await options)[0]);assert.equal(payload.heroes[0].name,'Astral');
+ socket.send(JSON.stringify({type:'character-preview-request',id:'h'}));await wait(25);
+ assert.deepEqual(events.at(-1),{type:'character-preview-request',peer:'lan',id:'h'});
+ const portrait=once(socket,'message');assert.equal(room.send({type:'character-preview',peer:'lan',id:'h',image:'data:image/png;base64,AAAA'}),true);assert.equal(JSON.parse((await portrait)[0]).type,'character-preview');
+ socket.send(JSON.stringify({type:'character-select',kind:'saved',id:'h',private:'ignored'}));await wait(25);
+ assert.deepEqual(events.at(-1),{type:'character-select',peer:'lan',kind:'saved',id:'h',name:undefined});
+ const n=events.length;socket.send(JSON.stringify({type:'character-select',kind:'new',name:'x'.repeat(21)}));await wait(25);assert.equal(events.length,n);
+ socket.send(JSON.stringify({type:'character-select',kind:'new',name:'Astral'}));await wait(25);assert.equal(events.at(-1).name,'Astral');
+ const joined=once(socket,'message');assert.equal(room.send({type:'character-joined',peer:'lan',name:'Astral',playerId:2}),true);assert.equal(JSON.parse((await joined)[0]).playerId,2);
+ socket.close();await once(socket,'close');
+});

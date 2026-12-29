@@ -90,13 +90,17 @@ class LanRoom {
         last=now;this.emit({type:"input",peer:"lan",input:data.input});
       }else if(data.type==="board-vote"&&typeof data.nonce==="string"&&data.nonce.length<128)
         this.emit({type:"board-vote",peer:"lan",nonce:data.nonce,ready:data.ready===true});
+      else if(data.type==="character-preview-request"&&typeof data.id==="string"&&data.id.length<=128)
+        this.emit({type:"character-preview-request",peer:"lan",id:data.id});
+      else if(data.type==="character-select"&&(data.kind==="saved"&&typeof data.id==="string"&&data.id.length<=128||data.kind==="new"&&typeof data.name==="string"&&data.name.length<=20))
+        this.emit({type:"character-select",peer:"lan",kind:data.kind,id:data.kind==="saved"?data.id:undefined,name:data.kind==="new"?data.name:undefined});
     });
     ws.on("error",()=>{});
     ws.on("close",()=>{clearTimeout(timeout);clearInterval(watchdog);if(this.peer===ws)this.peer=null;
       if(accepted&&this.server)this.emit({type:"left",peer:"lan"});});
   }
   send(data){
-    if(this.peer?.readyState!==WebSocket.OPEN||!this.session||!data||!["welcome","board-invite","frame","status","closed"].includes(data.type))return false;
+    if(this.peer?.readyState!==WebSocket.OPEN||!this.session||!data||!["welcome","board-invite","frame","status","closed","character-options","character-preview","character-joined","character-error"].includes(data.type))return false;
     if(data.peer&&data.peer!=="lan")return false;
     if(data.type==="frame"){
       // A slow guest cannot accumulate images or delay controls.

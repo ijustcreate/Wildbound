@@ -139,6 +139,7 @@ loadDefinitions(EVENTS, ITEMS);
 await (await import('./src/project-rigs.mjs')).loadProjectRigs(EVENTS, ITEMS);
 let designer;
 import { Rooms, cleanInput, applyWildsRoomState } from "./src/rooms.mjs";
+import {linkCharacterOptions,resolveLinkCharacter} from './src/lan-join-selection.mjs';
 import {LanSecondScreen,localLanOwner,remoteLanOwner} from "./src/lan-second-screen.mjs";
 import { saveSession, restoreSession } from "./src/session.mjs";
 import {createLocalWorld,saveLocalWorld,restoreLocalWorld,worldAction} from './src/world-instances.mjs';
@@ -161,7 +162,7 @@ heroUI.onLobbyStorage=p=>{
 const $ = (id) => document.getElementById(id);
 const assets = new Assets();
 const lanSecondScreen=new LanSecondScreen({Renderer,assets,items:ITEMS,send:data=>rooms.send(data)});
-let remotePanelHeld={};
+let remotePanelHeld={},linkGuestChoosing=false;
 const lobbyAnimator = new Animator(assets);
 const rosterPortraits = new RosterPortraits(lobbyAnimator);
 const playRoster=$('roster');
@@ -170,6 +171,7 @@ new ResizeObserver(([{contentRect}])=>{
 }).observe(playRoster);
 let playableLobby;
 let lobbyLanding;
+import {createJoinPicker,availableJoinHeroes} from './src/coop-picker.mjs';
 import {LobbyLanding,landingPadActive} from './src/lobby-landing.mjs';
 let gameDebug;
 
@@ -236,7 +238,7 @@ function requestControllerClaim(pad, key, joinRequested = false, settingsRequest
     if (claimed) {
       controllerClaims.set(pad.index, key);
       request.afterClaim?.();
-      if(request.joinRequested && screen==='lobby')pendingControllerJoins.add(key);
+      if(request.joinRequested && screen===request.requestedScreen && ['lobby','play'].includes(screen))pendingControllerJoins.add(key);
       if(request.settingsRequested && screen===request.requestedScreen && !blockingArcadeDialog())
         pendingControllerSettings.add(key);
     }
@@ -632,7 +634,7 @@ function newLobby({ keepParty = false, progressFlushed = false } = {}) {
   }
   if(game.localWorld&&!progressFlushed){const target=game;return persistLocalGame(target).then(()=>{if(game===target)newLobby({keepParty,progressFlushed:true});}).catch(()=>worldsUI.open());}
   $('world-status-button').hidden=true;
-  if(!keepParty&&rooms.lanThin){rooms.stop();lanSecondScreen.clear();}
+  if(!keepParty&&rooms.lanThin){rooms.stop();lanSecondScreen.clear();linkGuestChoosing=false;}
   const returning = keepParty ? game.players.map(p=>({
     device:p.device,
     name:p.name,
@@ -668,20 +670,51 @@ function newLobby({ keepParty = false, progressFlushed = false } = {}) {
   renderLobby();
   lobbyLanding?.sync();
 }
+function linkSelectionRules(){
+ const free=!!(game.trainTest?.persistent&&!game.trainTest.finalGame)&&screen==='play';
+ return {eligible:h=>!free||characterWildsUnlocked(h),allowNew:!free,suggestedName:suggestCharacterName(profiles.data.heroes),nameError:characterNameError};
+}
+function linkSelectionAvailable(){return game.players.length===1&&!!localLanOwner(game)?.profileId&&['lobby','play'].includes(screen)&&(screen!=='play'||game.phase==='play');}
+function sendLinkCharacterOptions(){
+ const data=linkCharacterOptions(profiles.data.heroes,game.players,linkSelectionRules());
+ rooms.send({type:'character-options',peer:'lan',...data});
+}
+function sendLinkPortrait(id){
+ if(!linkGuestChoosing)return;
+ const h=id?profiles.data.heroes.find(h=>h.id===id&&!game.players.some(p=>p.profileId===id)):null;
+ if(id&&!h)return;
+ try{const canvas=document.createElement('canvas');canvas.width=160;canvas.height=144;
+  drawCreationPreview(canvas.getContext('2d'),h?.appearance||DEFAULT_APPEARANCE,{width:160,height:144,direction:0,time:0});
+  rooms.send({type:'character-preview',peer:'lan',id:id||'',image:canvas.toDataURL('image/png')});
+ }catch{}
+}
+function finishLinkJoin(p,{fresh=false}={}){
+ p.netDisconnected=false;p.lobbyDisconnected=false;p.controllerFamily='switch';
+ Object.defineProperty(game,'lanLinkActive',{value:true,writable:true,configurable:true});
+ remotePanelHeld={};rooms.inputs['net:lan']={};linkGuestChoosing=false;
+ if(fresh&&screen==='play')placeDroppedInPlayer(p);
+ if(screen==='lobby'&&playableLobby){
+   playableLobby.state.sync(game.players);
+   const member=playableLobby.state.members.get(p.id);member.spawned=true;member.panel=null;
+   playableLobby.state.invalidate(game.players);
+   renderLobby();
+ }else if(fresh){profiles.capture(game);game.persist?.();persistSession().catch(()=>{});renderRoster();}
+ rooms.send({type:'welcome',peer:'lan',playerId:p.id});
+ rooms.send({type:'character-joined',peer:'lan',name:p.name,playerId:p.id});
+ if(playableLobby?.boardReadyMenuOpen)rooms.send({type:'board-invite',nonce:playableLobby.ballotNonce,mode:'classic'});
+ $('room-status').textContent=p.name+' joined the expedition. Each player has their own screen.';
+}
 function onRoomEvent(data) {
   if (rooms.role === "host") {
     if (data.type === "hello") {
       let p = game.players.find((p) => p.device === "net:" + data.peer);
       if(rooms.lanThin){
         if(data.peer!=='lan')return;
-        if(!p&&screen!=='lobby'){rooms.send({type:'status',message:'Guest must join in the lobby before starting an expedition.'});return;}
-        if(!p&&game.players.length===1&&localLanOwner(game))p=game.addPlayer('net:lan',data.name);
-        if(!p){rooms.send({type:'status',message:'Host needs one selected local explorer.'});return;}
-        p.netDisconnected=false;p.lobbyDisconnected=false;p.controllerFamily='switch';
-        p.profileId??='guest:'+p.id;
-        Object.defineProperty(game,"lanLinkActive",{value:true,writable:true,configurable:true});
-        remotePanelHeld={};rooms.inputs['net:lan']={};
-        $('room-status').textContent='Guest '+p.name+' is connected. Close this panel and start together at the board.';
+        if(p){finishLinkJoin(p);return;}
+        if(!linkSelectionAvailable()){rooms.send({type:'character-error',peer:'lan',message:'The host must have one selected explorer and an open expedition.'});return;}
+        linkGuestChoosing=true;rooms.inputs['net:lan']={};
+        $('room-status').textContent='Guest connected · choosing an explorer…';
+        sendLinkCharacterOptions();return;
       }else if(!p){
         p=game.players.find(p=>p.netDisconnected&&p.name===data.name);
         if(p){p.device='net:'+data.peer;p.netDisconnected=false;}
@@ -697,6 +730,18 @@ function onRoomEvent(data) {
       if(p&&playableLobby?.boardReadyMenuOpen)rooms.send({type:"board-invite",nonce:playableLobby.ballotNonce,mode:"classic"});
       if (screen === "lobby") renderLobby();
     }
+    if(rooms.lanThin&&data.peer==='lan'&&data.type==='character-preview-request'){sendLinkPortrait(data.id);return;}
+    if(rooms.lanThin&&data.peer==='lan'&&data.type==='character-select'){
+      if(!linkGuestChoosing||!linkSelectionAvailable()){rooms.send({type:'character-error',peer:'lan',message:'The host no longer has an open player slot.'});return;}
+      const result=resolveLinkCharacter(profiles.data.heroes,game.players,data,linkSelectionRules());
+      if(result.error){rooms.send({type:'character-error',peer:'lan',message:result.error});sendLinkCharacterOptions();return;}
+      const p=game.addPlayer('net:lan',undefined,screen==='play');
+      if(!p){rooms.send({type:'character-error',peer:'lan',message:'Could not add another explorer.'});return;}
+      try{profiles.assign(p,result.hero||profiles.create(result.name,DEFAULT_APPEARANCE));finishLinkJoin(p,{fresh:true});}
+      catch(error){game.players=game.players.filter(q=>q!==p);rooms.send({type:'character-error',peer:'lan',message:error.message});}
+      return;
+    }
+    if(rooms.lanThin&&data.peer==='lan'&&data.type==='input'&&!remoteLanOwner(game))return;
     if(data.type==='board-vote'&&playableLobby?.boardReadyMenuOpen&&data.nonce===playableLobby.ballotNonce){
       const voter=game.players.find(p=>p.device==='net:'+data.peer);
       if(voter&&!!data.ready!==!!voter.ready)playableLobby.toggleBoardPlayerReady(voter);
@@ -721,7 +766,7 @@ function onRoomEvent(data) {
       delete rooms.inputs["net:" + data.peer];
       const left = game.players.find((p) => p.device === "net:" + data.peer);
       if (left) left.netDisconnected = true;
-      if(rooms.lanThin){lanSecondScreen.clear();remotePanelHeld={};$("room-status").textContent="Guest disconnected. They may reconnect with the same browser/session.";}
+      if(rooms.lanThin){lanSecondScreen.clear();remotePanelHeld={};linkGuestChoosing=false;$("room-status").textContent="Guest disconnected. They may reconnect with the same browser/session.";if(!left)return;}
       if (screen === "play")
         pause(
           "A room player disconnected. Rejoin with the same character name before continuing.",
@@ -789,10 +834,10 @@ function onRoomEvent(data) {
   }
 }
 const roomDialog = document.createElement("dialog");
-roomDialog.id='lan-room-dialog';
+roomDialog.id='lan-room-dialog';roomDialog.className='coop-link-dialog';
 roomDialog.innerHTML = window.desktop ?
-  '<h2>Wildbound Link Play</h2><p>Host one explorer on this PC and one on a handheld or phone. Each device gets its own view. Start in the lobby; no public matchmaking or cloud account.</p><label>Private PC network <select id="room-interface"></select></label><label>Guest opens this complete link <input id="room-address" readonly></label><label>Or enter this room code on the handheld <input id="room-code" readonly></label><p id="room-status"></p><button id="room-host">Open room</button><button id="room-stop" disabled>End room</button><button id="room-close">Close</button>' :
-  '<h2>Join Wildbound Link Play</h2><p>Ask your PC host for the complete local pairing link. A separate local page provides your own screen and controls. Your normal game stays unchanged.</p><label>Local pairing link <input id="room-address" placeholder="http://192.168.1.10:12345/join#…"></label><p id="room-status"></p><button id="room-join">Open local Link Play</button><button id="room-close">Close</button>';
+  '<div class="coop-link-shell"><header><small>WILDBOUND · GATHER YOUR PARTY</small><h2>Link Play</h2></header><p class="coop-help">One adventurer here, one on a phone or handheld. Each gets their own screen.</p><div class="coop-private"><span>PRIVATE NETWORK</span><span>NO ACCOUNT</span></div><div class="coop-pair-card"><label>Connection <select id="room-interface"></select></label></div><div class="coop-pair-card" id="room-pairing" hidden><div class="coop-inline"><label>Handheld pairing code <input class="coop-code" id="room-code" readonly aria-label="Eight digit room code"></label><button type="button" id="room-copy-handheld">Copy address</button></div><div class="coop-inline"><label>Join link for phone or computer <input id="room-address" readonly></label><button type="button" id="room-copy">Copy</button></div><p class="coop-help">Open this link on the guest device or enter the eight-digit code on the handheld.</p></div><p id="room-status" role="status">Choose your network and open a room.</p><footer><button id="room-host" class="coop-primary">Open room</button><button id="room-stop" disabled>End room</button><button id="room-close">Back to game</button></footer></div>' :
+  '<div class="coop-link-shell"><header><small>WILDBOUND · GATHER YOUR PARTY</small><h2>Join Link Play</h2></header><p class="coop-help">Join your friend’s expedition on the same Wi-Fi. Choose your explorer on the next screen.</p><div class="coop-pair-card"><label>Local pairing link <input id="room-address" placeholder="http://192.168.1.10:12345/join#…"></label></div><p id="room-status" role="status"></p><footer><button id="room-join" class="coop-primary">Join host</button><button id="room-close">Back</button></footer></div>';
 document.body.append(roomDialog);
 const roomButton=document.createElement("button");roomButton.id='lan-room-button';
 roomButton.textContent=window.desktop?"Link Play":"Join Link";
@@ -800,6 +845,7 @@ roomButton.className="text-button";roomButton.style.display='block';
 $('party-menu').append(roomButton);
 const pauseRoomButton=document.createElement('button');pauseRoomButton.id='lan-pause-room';pauseRoomButton.className='small-button full';pauseRoomButton.textContent='Link Play';
 $('pause-drop-out').after(pauseRoomButton);pauseRoomButton.hidden=!window.desktop;
+function canOpenLinkRoom(){return game.players.length===1&&!!localLanOwner(game)?.profileId&&(screen==='play'&&game.phase==='play'||screen==='lobby'&&!!playableLobby?.state.members.get(game.players[0].id)?.spawned);}
 async function openLinkRoom(){
  if(window.desktop){
   const select=$('room-interface');const selected=select.value;
@@ -808,30 +854,36 @@ async function openLinkRoom(){
    if(values.some(i=>i.address===selected))select.value=selected;
    if(!values.length)$('room-status').textContent='No private IPv4 network is connected. Connect Wi-Fi, USB network or Bluetooth PAN first.';
   }catch(e){$('room-status').textContent=e.message;}
-  $('room-host').disabled=rooms.lanThin||screen!=='lobby';
+  $('room-host').disabled=rooms.lanThin||!canOpenLinkRoom();$('room-pairing').hidden=!rooms.lanThin;
   $('room-stop').disabled=!rooms.lanThin;
  }
  if(!roomDialog.open)roomDialog.showModal();
 }
 roomButton.onclick=openLinkRoom;pauseRoomButton.onclick=openLinkRoom;
+if(window.desktop){
+ const copyLink=async (handheld=false)=>{const input=$('room-address'),value=handheld?input.value.split('#')[0]:input.value;
+  try{await navigator.clipboard.writeText(value);$('room-status').textContent=handheld?'Handheld address copied. Enter the displayed room code too.':'Link copied. Share it with your second player.';}
+  catch{$('room-status').textContent=handheld?'Handheld address: '+value:'Select and copy the full link.';if(!handheld){input.focus();input.select();}}};
+ $('room-copy').onclick=()=>copyLink(false);$('room-copy-handheld').onclick=()=>copyLink(true);
+}
 $('room-close').onclick=()=>roomDialog.close();
 if(window.desktop){
  $('room-host').onclick=async()=>{
   try{
-    if(screen!=='lobby'||game.players.length!==1||!game.players[0].profileId||!playableLobby?.state.members.get(game.players[0].id)?.spawned)throw Error('First select one local explorer in the lobby.');
+    if(!canOpenLinkRoom())throw Error('Select one local explorer to open a private Link Play room.');
     const result=await rooms.host($('room-interface').value);
     Object.defineProperty(game,"lanLinkActive",{value:true,writable:true,configurable:true});
-    $('room-address').value=result.address;$('room-code').value=result.pairingCode||'';
-    $('room-status').textContent='Room open. For the handheld use '+result.joinUrl+' and the code. For iPhone share the full link. Close this panel to play.';
+    $('room-address').value=result.address;$('room-code').value=result.pairingCode||'';$('room-pairing').hidden=false;
+    $('room-status').textContent='Room open · waiting for a guest. Handheld address: '+result.joinUrl;
     $('room-host').disabled=true;$('room-stop').disabled=false;
   }catch(e){$('room-status').textContent=e.message;}
  };
  $('room-stop').onclick=async()=>{
   const guest=game.players.find(p=>p.device==='net:lan');
-  await rooms.stop();lanSecondScreen.clear();game.lanLinkActive=false;remotePanelHeld={};
+  await rooms.stop();lanSecondScreen.clear();game.lanLinkActive=false;remotePanelHeld={};linkGuestChoosing=false;
   if(guest)removeLocalPlayer(guest,{burst:false});
   $('room-address').value='';$('room-code').value='';$('room-status').textContent='Room ended.';
-  $('room-host').disabled=screen!=='lobby';$('room-stop').disabled=true;
+  $('room-host').disabled=!canOpenLinkRoom();$('room-stop').disabled=true;$('room-pairing').hidden=true;
  };
 }else $('room-join').onclick=()=>{
  try{
@@ -856,7 +908,7 @@ function joinLobbyDevice(device, pad) {
   sound('join');
   return player;
 }
-function nameNewCharacter(p, done = () => {}) {
+function nameNewCharacter(p, done = () => {}, onCancel = () => {}) {
   const wasPaused = paused;
   if (screen === "play") paused = true;
   if (document.querySelector("#character-name-dialog")) return;
@@ -965,6 +1017,7 @@ function nameNewCharacter(p, done = () => {}) {
     dialog.close();
     dialog.remove();
     renderLobby();
+    onCancel();
   };
   dialog.querySelector(".name-cancel").onclick = cancel;
   dialog.oncancel = (e) => {
@@ -1455,31 +1508,23 @@ function dropOutPlayer(id){
   $('pause-text').textContent=player.name+' left the expedition.';
   persistSession().catch(()=>{});
 }
-function openDropInCharacterSelect(player){
-  const dialog=document.createElement('dialog');dialog.id='drop-in-character-dialog';dialog.className='camp-dialog';
-  dialog.dataset.dropIn='true';dialog.dataset.ownerDevice=player.device;dialog.innerHTML='<form method="dialog"><h2>Join the expedition</h2><p>Choose an available explorer. Any active player can press their controller’s back face button to cancel.</p><div class="drop-in-choices"></div><footer><button type="button" class="drop-in-cancel">Cancel</button></footer></form>';
-  document.body.append(dialog);
-  const choices=dialog.querySelector('.drop-in-choices');
-  const available=profiles.data.heroes.filter(hero=>!game.players.some(p=>p!==player&&p.profileId===hero.id));
-  const finish=()=>{
-    if(!dialog.isConnected)return;
-    paused=false;dialog.close();dialog.remove();placeDroppedInPlayer(player);
-    profiles.capture(game);game.persist?.();persistSession().catch(()=>{});renderRoster();
-  };
-  const freeExplore=game.trainTest?.persistent&&!game.trainTest.finalGame;
-  for(const hero of available){const button=document.createElement('button');button.type='button';button.disabled=freeExplore&&!characterWildsUnlocked(hero);if(button.disabled)button.title=wildsRequirement;button.textContent=hero.name+' · Level '+(hero.level||1);button.onclick=()=>{profiles.assign(player,hero);finish();};choices.append(button);}
-  const create=document.createElement('button');create.type='button';create.disabled=!!freeExplore;create.textContent=freeExplore?wildsRequirement:'Create a new character';create.onclick=()=>{dialog.close();dialog.remove();nameNewCharacter(player,finish);};choices.append(create);
-  const cancel=()=>{if(!dialog.isConnected)return;dialog.close();dialog.remove();paused=false;removeLocalPlayer(player);};
-  dialog.querySelector('.drop-in-cancel').onclick=cancel;
-  dialog.oncancel=e=>{e.preventDefault();cancel();};
-  dialog.cancelDropIn=cancel;
-  dialog.showModal();choices.querySelector('button')?.focus();
-}
 function beginDropIn(device,pad){
-  if(rooms.role==='client'||rooms.lanThin||game.players.length>=6)return false;
-  const player=game.addPlayer(device,undefined,true);if(!player)return false;
-  player.controllerFamily=controllerFamily(pad);player.controllerName=CONTROLLER_NAMES[player.controllerFamily];
-  paused=true;openDropInCharacterSelect(player);sound('join');return true;
+  if(screen!=='play'||game.phase!=='play'||rooms.role==='client'||rooms.lanThin||game.players.length>=6||game.players.some(p=>p.device===device)||document.getElementById('drop-in-character-dialog')||document.getElementById('character-name-dialog'))return false;
+  const oldPause=paused,freeExplore=game.trainTest?.persistent&&!game.trainTest.finalGame;
+  const choices=availableJoinHeroes(profiles.data.heroes,game.players,h=>!freeExplore||characterWildsUnlocked(h));
+  const owner={device,controllerFamily:pad?controllerFamily(pad):'keyboard'};
+  const add=()=>{const p=game.addPlayer(device,undefined,true);if(p&&pad){p.controllerFamily=owner.controllerFamily;p.controllerName=CONTROLLER_NAMES[p.controllerFamily];}return p;};
+  const finish=p=>{paused=oldPause;if(!p||!game.players.includes(p))return;placeDroppedInPlayer(p);profiles.capture(game);game.persist?.();persistSession().catch(()=>{});renderRoster();sound('join');};
+  const cancel=()=>{paused=oldPause;renderRoster();};
+  paused=true;
+  const dialog=createJoinPicker({device,playerNumber:game.players.length+1,choices,allowNew:!freeExplore,lockReason:wildsRequirement,
+    drawPreview:(ctx,h,opts)=>drawCreationPreview(ctx,h?.appearance||DEFAULT_APPEARANCE,opts),
+    help:(family,buttons)=>{const n=creationButtonLabels(family,buttons);return n.move+' · '+n.choose+' Join · '+n.back+' Back · '+n.rotate+' Rotate';},
+    onChoose:h=>{if(game.players.some(p=>p.profileId===h.id)){cancel();return;}const p=add();if(!p){cancel();return;}profiles.assign(p,h);finish(p);},
+    onNew:()=>{const p=add();if(!p){cancel();return;}nameNewCharacter(p,()=>finish(p),cancel);},
+    onCancel:cancel});
+  dialog.updateControllerFamily(creationFamily(owner),creationMenuButtons(owner));
+  return true;
 }
 function pause(reason,device) {
   // The adventure pause supersedes the physical cabinet. Its own Pause button
@@ -2244,12 +2289,8 @@ window.addEventListener("keydown", (e) => {
     (screen === "lobby" || (screen === "play" && !paused)) &&
     !e.repeat
   ) {
-    const joined = game.addPlayer("keyboard");
-    if (joined) {
-      if (screen === "play") nameNewCharacter(joined);
-      sound("heal");
-      if (screen === "lobby") renderLobby();
-    }
+    if(screen==="play"){beginDropIn("keyboard");}
+    else {const joined=game.addPlayer("keyboard");if(joined){sound("heal");renderLobby();}}
   }
   if (screen === "play") {
     if (
@@ -2381,6 +2422,7 @@ function dialogController(pad, previous) {
     return;
   }
   dialog.updateControllerFamily?.(controllerFamily(pad),menuButtons);
+  if(dialog.stepDropInController){dialog.stepDropInController(pad,previous,menuButtons);return;}
   if(dialog.id==='settings-dialog'){
     const family=controllerFamily(pad);
     if(dialog.dataset.controllerFamily!==family){dialog.dataset.controllerFamily=family;updateCampBumperHints(family);}
@@ -2638,7 +2680,7 @@ function inputFrame() {
         const chessTap=openDialog?.wildboundChessJoinGesture?.(pad,previous,controllerMenuButtons(pad))||openDialog?.felixAirHockeyJoinGesture?.(pad,previous,controllerMenuButtons(pad))||(openDialog?.acceptsFelixArcadePad?.(pad.index)&&!!pad.buttons[controllerMenuButtons(pad).confirm]?.pressed);
         const snapshot=chessTap?{...pad,index:pad.index,id:pad.id,connected:pad.connected,axes:Array.from(pad.axes),buttons:Array.from(pad.buttons,b=>({pressed:b.pressed,value:b.value}))}:null;
         requestControllerClaim(pad, claimKey,
-          screen==='lobby' && !modal && (lobbyLanding?.active ? active : rising && !pad.buttons[9]?.pressed),
+          !modal && (screen==='lobby' && (lobbyLanding?.active ? active : rising && !pad.buttons[9]?.pressed) || screen==='play'&&game.phase==='play'&&rising),
           !lobbyLanding?.active && !!pad.buttons[9]?.pressed && !previous[9] && ['home','lobby'].includes(screen) && !modal,
           snapshot?()=>{if(openDialog.open&&blockingArcadeDialog()===openDialog)dialogController(snapshot,previous);}:null);
       }
@@ -2709,7 +2751,7 @@ function inputFrame() {
     }
     if (modal) {
       if(studioPreviewOwnsPad(pad.index)){previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));inputs[device]={};continue;}
-      if(openDialog.cancelDropIn&&game.players.some(p=>p.device===device)&&pad.buttons[controllerMenuButtons(pad).back]?.pressed&&!previous[controllerMenuButtons(pad).back]){
+      if(openDialog.cancelDropIn&&openDialog.dataset.ownerDevice===device&&pad.buttons[controllerMenuButtons(pad).back]?.pressed&&!previous[controllerMenuButtons(pad).back]){
         openDialog.cancelDropIn();inputs[device]={};previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));continue;
       }
       if(screen==='play'&&chessTablePartner(game,openDialog,device)){
