@@ -32,3 +32,21 @@ test('temporary browser Gamepad API rejection returns no pads and can recover',(
   blocked=false;
   assert.equal(readBrowserGamepads(nav),available);
 });
+test('handheld title only advertises its built-in controller; desktop and phone retain their prompts',()=>{
+ const oldD=globalThis.document,oldW=globalThis.window,oldH=globalThis.wildboundHandheld;
+ const makeNode=()=>({className:'',innerHTML:'',setAttribute(){},querySelector(){return {after(){},onclick:null,hidden:false};}});
+ globalThis.document={createElement:makeNode,querySelector(){return null;}};
+ globalThis.window={addEventListener(){}};
+ try{
+   for(const [handheld,touch] of [[false,false],[false,true],[true,false],[true,true]]){
+     globalThis.wildboundHandheld=handheld?{enabled:true}:undefined;
+     let device=null,active=true;
+     const landing=new LobbyLanding({area:{append(){}},available:()=>active,join:(d)=>{active=false;device=d;return true;},touch:touch?{enabled:()=>true,settings(){}}:undefined});
+     if(handheld){assert.match(landing.node.innerHTML,/Press any button to start/);assert.doesNotMatch(landing.node.innerHTML,/keyboard/i);assert.equal(landing.touch,undefined);assert.doesNotMatch(landing.node.className,/has-touch-landing/);}
+     else {assert.match(landing.node.innerHTML,/Press any key or controller button to start/);assert.match(landing.node.innerHTML,/Keyboard · Controller/);assert.equal(!!landing.touch,touch);}
+     const p=pad();p.buttons[0].pressed=true;
+     assert.equal(landing.activate('pad:0',p),true);
+     assert.equal(device,'pad:0');assert.equal(landing.node.hidden,true);
+   }
+ }finally{globalThis.document=oldD;globalThis.window=oldW;globalThis.wildboundHandheld=oldH;}
+});

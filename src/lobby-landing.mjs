@@ -5,12 +5,18 @@ export function landingPadActive(pad) {
 
 export class LobbyLanding {
   constructor({area, available, join, touch}) {
+    // The native handheld has a built-in controller and no touch or keyboard UI.
+    const handheld = globalThis.wildboundHandheld?.enabled === true;
+    if (handheld) touch = null;
+    const prompt = handheld
+      ? '<div class="landing-join" role="note" aria-label="Press any button to start Wildbound"><span>Press any button to start</span><small>HANDHELD EDITION</small></div>'
+      : '<div class="landing-join" role="note" aria-label="Press a keyboard key or controller button to start Wildbound"><span>Press any key or controller button to start</span><small>Keyboard · Controller</small></div>';
     Object.assign(this, {available, join});
     this.releasePads = new Set();
     this.node = document.createElement('section');
     this.node.className = 'lobby-landing' + (touch ? ' has-touch-landing' : '');
     this.node.setAttribute('aria-label', 'Welcome to Wildbound');
-    this.node.innerHTML = `<div class="landing-scene"><picture>${touch ? '<source media="(orientation: portrait) and (max-width: 1024px)" srcset="assets/wildbound-landing-mobile-v1.png">' : ''}<img src="assets/wildbound-landing-v1.png" alt="Wildbound: two explorers around an open magical board, with a lion and skeleton warriors in the jungle." fetchpriority="high"></picture><div class="landing-join" role="note" aria-label="Press a keyboard key or controller button to start Wildbound"><span>Press any key or controller button to start</span><small>Keyboard · Controller</small></div></div>`;
+    this.node.innerHTML = `<div class="landing-scene"><picture>${touch ? '<source media="(orientation: portrait) and (max-width: 1024px)" srcset="assets/wildbound-landing-mobile-v1.png">' : ''}<img src="assets/wildbound-landing-v1.png" alt="Wildbound: two explorers around an open magical board, with a lion and skeleton warriors in the jungle." fetchpriority="high"></picture>${prompt}</div>`;
     if (touch) {
       const entry = document.createElement('div');
       entry.className = 'landing-touch';
