@@ -1,0 +1,19 @@
+/* RG34XXSP dedicated display: 720×480, 3:2, two panel pixels per native
+   world pixel. Keep DOM text at panel resolution rather than shrinking it. */
+html[data-wildbound-handheld="rg34xxsp"] {
+ background:#142820; color-scheme:dark; overscroll-behavior:none;
+}
+html[data-wildbound-handheld="rg34xxsp"] body {margin:0;overflow:hidden;}
+html[data-wildbound-handheld="rg34xxsp"] #game-canvas,
+html[data-wildbound-handheld="rg34xxsp"] .lobby-world>canvas {
+ image-rendering:pixelated;
+}
+html[data-wildbound-handheld="rg34xxsp"] .landing-join span {font-size:19px;}
+html[data-wildbound-handheld="rg34xxsp"] .landing-join small {font-size:11px;}
+html[data-wildbound-handheld="rg34xxsp"] .landing-join {margin-bottom:12px;padding:9px 15px;}
+html[data-wildbound-handheld="rg34xxsp"] dialog {max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);}
+html[data-wildbound-handheld="rg34xxsp"] .lobby-player-panel.character-select,
+html[data-wildbound-handheld="rg34xxsp"] .lobby-player-panel.creation-menu {max-height:calc(100dvh - 24px);overflow:auto;}
+html[data-wildbound-handheld="rg34xxsp"] #lobby-studio {display:none!important;}
+html[data-wildbound-handheld="rg34xxsp"] #play {--hud-edge:8px;--hud-icon-size:34px;}
+html[data-wildbound-handheld="rg34xxsp"] :focus-visible {outline:2px solid #ebdb9c;outline-offset:2px;}

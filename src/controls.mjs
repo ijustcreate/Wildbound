@@ -1,5 +1,6 @@
 import {getGamepads} from './gamepads.mjs';
-export const PAD_NAMES = [
+import {handheldProfile,HANDHELD_FACE_NAMES} from './handheld-profile.mjs';
+export const PAD_NAMES = handheldProfile()?HANDHELD_FACE_NAMES:[
   "A",
   "B",
   "X",
@@ -60,28 +61,29 @@ export function physicalControllerFamily(pad) {
   if (/switch|nintendo|joy[- ]?con|pro controller|057e/.test(id)) return 'switch';
   if (/xbox|xinput|360/.test(id)) return 'xbox';
   if (/dualsense|dualshock|playstation|ps[345]|sony/.test(id)) return 'playstation';
-  return 'generic';
+  return handheldProfile()?'handheld':'generic';
 }
 export function controllerFamily(pad) {
   const id = String(pad?.id || '').toLowerCase();
   const override=globalThis.localStorage?.getItem('wildbound-controller-family:'+id)||globalThis.localStorage?.getItem('wildbound-controller-family');
-  return ['switch','xbox','playstation','generic'].includes(override)?override:physicalControllerFamily(pad);
+  return ['switch','xbox','playstation','generic','handheld'].includes(override)?override:physicalControllerFamily(pad);
 }
 // Menu navigation uses the same physical face positions for every controller.
 export function controllerMenuButtons() {
   return {confirm:0,back:1};
 }
-export const CONTROLLER_NAMES = { switch:'Nintendo Switch', xbox:'Xbox / Xbox 360', playstation:'PlayStation', generic:'Game controller' };
+export const CONTROLLER_NAMES = { handheld:'Anbernic handheld', switch:'Nintendo Switch', xbox:'Xbox / Xbox 360', playstation:'PlayStation', generic:'Game controller' };
 const FACE_NAMES = {
   xbox: ['A','B','X','Y'],
   switch: ['B','A','Y','X'],
+  handheld: ['B','A','Y','X'],
   playstation: ['Cross','Circle','Square','Triangle'],
   generic: ['South','East','West','North'],
 };
 export function controllerButtonNames(padOrFamily) {
   const family = typeof padOrFamily === 'string' ? padOrFamily : controllerFamily(padOrFamily);
   const faces = FACE_NAMES[family] || FACE_NAMES.generic;
-  const extra=family==='switch'?{4:'L',5:'R',6:'ZL',7:'ZR',8:'−',9:'+'}:family==='playstation'?{4:'L1',5:'R1',6:'L2',7:'R2',8:'Share',9:'Options'}:{};
+  const extra=family==='handheld'?{4:'L1',5:'R1',6:'L2',7:'R2',8:'Select',9:'Start'}:family==='switch'?{4:'L',5:'R',6:'ZL',7:'ZR',8:'−',9:'+'}:family==='playstation'?{4:'L1',5:'R1',6:'L2',7:'R2',8:'Share',9:'Options'}:{};
   return { ...Object.fromEntries(faces.map((name, i) => [i, name])), 4:'LB', 5:'RB', 6:'LT', 7:'RT', 8:'View', 9:'Menu', 10:'L3', 11:'R3', 12:'D-up', 13:'D-down', 14:'D-left', 15:'D-right', ...extra };
 }
 export function labelsForController(mapping, padOrFamily) {

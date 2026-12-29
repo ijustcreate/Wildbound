@@ -105,6 +105,7 @@ import {drawPocketConsole,pocketConsoleSubject} from './holiday-console-prop.mjs
 import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
 import {clipRiverTile,drawDepthCorners} from './river-edges.mjs';
 import {drawSupplyChest} from './supply-chests.mjs';
+import {handheldRasterScale} from './handheld-profile.mjs';
 import {resizeGameSurface,WALK_ZOOM,PLAYER_RENDER_SIZE,creatureRenderSize,actorRenderSize,applyWorldCamera,followZoom} from './render-settings.mjs';
 import {drawMagicBolt} from "./magic-bolt-render.mjs";
 import {drawFriendshipHearts} from './friendship-hearts.mjs';
@@ -339,7 +340,7 @@ export class Renderer {
     this.decor = [];
     this.showLootDetails = false;
     this.dynamicShadows = dynamicShadowsEnabled();
-    this.pixelScale = 2;
+    this.pixelScale = handheldRasterScale(2);
     this.viewport = { w: 1, h: 1 };
     this.uiPlayArea = {x: .5, y: .5, width: 1};
   }

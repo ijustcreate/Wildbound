@@ -1,3 +1,4 @@
+import {handheldPadText} from './handheld-profile.mjs';
 import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,mountArcadeTerminal,setArcadeResultNotice,refreshArcadeResult} from './felix-arcade-results.mjs';
 import {isActiveArcadeRound} from './felix-arcade-question.mjs';
 import {skyThemeTitle} from './felix-arcade-sky-theme.mjs';
@@ -107,8 +108,8 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
    }
   }
   if(r.dropBtn)r.dropBtn.disabled=m.mode!=='playing';
-  r.actionBtn.textContent=m.mode==='playing'?(config.swapJumpBubble?'A JUMP':cabinetActionLabel(config,r.device)||'A'):'A / OK';
-  if(r.secondaryBtn){r.secondaryBtn.disabled=!!r.result||m.mode!=='playing'&&!(config.titleSelect&&['title','won','lost'].includes(m.mode));r.secondaryBtn.textContent=config.swapJumpBubble?'X BUBBLE':m.holdLabel||(config.titleSelect&&m.mode==='title'?'NEXT CAR':config.titleSelect&&['won','lost'].includes(m.mode)?'GARAGE':cabinetSecondaryLabel(config,r.device));}
+  r.actionBtn.textContent=handheldPadText(m.mode==='playing'?(config.swapJumpBubble?'A JUMP':cabinetActionLabel(config,r.device)||'A'):'A / OK',r.device);
+  if(r.secondaryBtn){r.secondaryBtn.disabled=!!r.result||m.mode!=='playing'&&!(config.titleSelect&&['title','won','lost'].includes(m.mode));r.secondaryBtn.textContent=config.swapJumpBubble?handheldPadText('X BUBBLE',r.device):m.holdLabel||(config.titleSelect&&m.mode==='title'?'NEXT CAR':config.titleSelect&&['won','lost'].includes(m.mode)?'GARAGE':cabinetSecondaryLabel(config,r.device));}
  }
  function partyInput(r){
   const v=cabinetPlayVector(config,r.device,cabinetKeyVector(r.keys),r.pad,r.pointer);
@@ -127,7 +128,7 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
   stick.addEventListener('pointerdown',e=>{if(pointer!=null)return;e.preventDefault();pointer=e.pointerId;try{stick.setPointerCapture(pointer);}catch{}move(e);});
   stick.addEventListener('pointermove',move);
   for(const type of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(type,e=>{if(pointer!==e.pointerId)return;pointer=null;r.pointer=neutral();r.direction=0;paintCabinetStick(stick,r.pointer);});
-  r.actionBtn=btn('cab-party-action','A / OK',e=>{if(r.engine.getState().mode!=='playing')confirm(r);else if(e.detail===0)r.action=true;});
+  r.actionBtn=btn('cab-party-action',handheldPadText('A / OK',r.device),e=>{if(r.engine.getState().mode!=='playing')confirm(r);else if(e.detail===0)r.action=true;});
   r.actionBtn.addEventListener('pointerdown',e=>{if(r.engine.getState().mode!=='playing')return;e.preventDefault();r.fire=true;r.action=true;try{r.actionBtn.setPointerCapture(e.pointerId);}catch{}});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])r.actionBtn.addEventListener(type,()=>{r.fire=false;});
   deck.append(stick,r.actionBtn);

@@ -2,12 +2,14 @@ import {controllerButtonNames,controllerMenuButtons} from './controls.mjs';
 const sheets={
  xbox:new URL('../assets/controller-ui/xbox-directions.png',import.meta.url).href,
  switch:new URL('../assets/controller-ui/switch-pro-directions.png',import.meta.url).href,
+ handheld:new URL('../assets/controller-ui/switch-pro-directions.png',import.meta.url).href,
  keyboard:new URL('../assets/controller-ui/keyboard-mouse-directions.png',import.meta.url).href,
 };
 const images=new Map();
 const positions={
  xbox:{dpad:{up:1,left:2,right:3,down:4},face:{neutral:5,up:6,left:7,right:8,down:9},aux:{left:10,right:11}},
  switch:{dpad:{up:1,left:2,right:3,down:4},face:{neutral:5,up:6,left:7,right:8,down:9},aux:{left:10,right:11}},
+ handheld:{dpad:{up:1,left:2,right:3,down:4},face:{neutral:5,up:6,left:7,right:8,down:9},aux:{left:10,right:11}},
  keyboard:{wasd:{neutral:0,up:1,left:2,right:3,down:4},arrows:{neutral:5,up:6,left:7,right:8,down:9},mouse:{left:10,right:11}},
 };
 function image(family){

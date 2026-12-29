@@ -1,3 +1,4 @@
+import {handheldPadText} from './handheld-profile.mjs';
 /** Crystal Stack help, original native mini-board artwork. The demonstrations
  * only draw scripted presentation frames; no engine, audio, credit or save
  * instance is created, and the sole presentation timer is disposed on Back.
@@ -114,7 +115,7 @@ export function createCrystalStackHelp(device){
   Object.assign(item.style,{background:'#172a34',border:'1px solid #526e6e',borderBottomColor:'#0e1c24',padding:'2px',minWidth:'0'});
   const img=document.createElement('img');img.src=atlas[i][0];img.alt=lesson.title+' animated demonstration';img.setAttribute('aria-hidden','true');
   Object.assign(img.style,{display:'block',width:'min(100%,144px)',maxWidth:'100%',height:'auto',imageRendering:'pixelated',margin:'0 auto'});
-  const text=document.createElement('p');text.textContent=lesson.caption;Object.assign(text.style,{margin:'2px 1px 1px',color:'#d8ecdf',font:'600 11px/1.14 system-ui,sans-serif',textAlign:'center'});
+  const text=document.createElement('p');text.textContent=handheldPadText(lesson.caption,device);Object.assign(text.style,{margin:'2px 1px 1px',color:'#d8ecdf',font:'600 11px/1.14 system-ui,sans-serif',textAlign:'center'});
   item.append(img,text);grid.append(item);images.push(img);
  }
  // All control families remain readable. Touch uses the cabinet's

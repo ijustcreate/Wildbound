@@ -1,0 +1,25 @@
+# Optional, mutually exclusive keyboard fallback when HTTP Gamepad API is
+# blocked. The source a/b/x/y here follows SDL physical positions, not labels.
+name = "Wildbound LAN Keyboard"
+[pad]
+a = "key.j"
+b = "key.Escape"
+x = "key.f"
+y = "key.e"
+l1 = "key.h"
+r1 = "key.p"
+l2 = "key.c"
+r2 = "key.Space"
+select = "key.i"
+start = "key.Enter"
+up = "key.ArrowUp"
+down = "key.ArrowDown"
+left = "key.ArrowLeft"
+right = "key.ArrowRight"
+[stick.left]
+up = "key.ArrowUp"
+down = "key.ArrowDown"
+left = "key.ArrowLeft"
+right = "key.ArrowRight"
+[stick.right]
+analog = "mouse.cursor"

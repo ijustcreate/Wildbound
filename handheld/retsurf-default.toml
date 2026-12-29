@@ -1,0 +1,52 @@
+# Only the private Wildbound Handheld data profile uses these preferences.
+[controls]
+pad_layout = "nintendo"
+swap_face_buttons = false
+
+[performance]
+memory_profile = "tight"
+max_tabs = 1
+cpu_boost_on_load = false
+swap_tuning = false
+memory_guard = true
+http_disk_cache_mb = 0
+max_fps = 30
+webgl = true
+js_preset = "wildbound"
+
+[js_presets.wildbound]
+# Native module startup passed using this bounded 256 MB JS heap ceiling.
+heap = 2.0
+
+[display]
+width = 720
+height = 480
+use_gles = true
+software_render = false
+
+[history]
+enabled = false
+
+[update]
+auto_check = false
+
+[adblock]
+enabled = false
+update_days = 0
+
+[audio]
+enabled = true
+
+[video]
+enabled = false
+
+[game_mode]
+# A native standard Gamepad API, not a keyboard impersonation.
+input_map = "none"
+patches = false
+
+[game_mode.view]
+# Keep DOM overlays and menus at full panel resolution; the world canvas
+# performs its own integer 2x nearest-neighbour presentation.
+scaling = "none"
+shader = "none"

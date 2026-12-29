@@ -1,3 +1,4 @@
+import {handheldRasterScale,handheldDensityLimit} from './handheld-profile.mjs';
 import {FIELD_SHARK_SIZE_MULTIPLIER} from './reed-shark-data.mjs';
 import {tarantulaScale} from './tarantula-variants.mjs';
 import {crabScale} from './crab-variants.mjs';
@@ -40,7 +41,7 @@ export const actorRenderSize=actor=>actor?.isPlayer&&!(actor.controlledBy!=null&
 // Both scenes use the same logical viewport and nearest-neighbour sprite sampling.
 export function resizeGameSurface(canvas,ctx,pixelScale=2,{densityLimit=2}={}){
   const w=Math.max(1,Math.round(canvas.clientWidth/2)),h=Math.max(1,Math.round(canvas.clientHeight/2));
-  const density=Math.min(densityLimit,globalThis.devicePixelRatio||1),scale=pixelScale*density;
+  const density=Math.min(handheldDensityLimit(densityLimit),globalThis.devicePixelRatio||1),scale=handheldRasterScale(pixelScale)*density;
   const width=Math.round(w*scale),height=Math.round(h*scale);
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
   ctx.setTransform(scale,0,0,scale,0,0);ctx.imageSmoothingEnabled=false;

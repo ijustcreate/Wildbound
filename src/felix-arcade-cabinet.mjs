@@ -1,3 +1,4 @@
+import {handheldPadText} from './handheld-profile.mjs';
 import {arcadeManaged,registerArcadeView,arcadePlayerPane,prepareArcadeWindow,blockingArcadeDialog} from './felix-arcade-session-view.mjs';
 import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,mountArcadeTerminal,setArcadeResultNotice,refreshArcadeResult} from './felix-arcade-results.mjs';
 import {skyThemeTitle} from './felix-arcade-sky-theme.mjs';
@@ -603,23 +604,23 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
 
   const right=element('div','cab-face-buttons');
   const startCol=element('div','cab-face-column'),exitCol=element('div','cab-face-column');
-  const start=button('cab-face cab-start','A','Start or select',e=>{
+  const start=button('cab-face cab-start',handheldPadText('A',ownerDevice),'Start or select',e=>{
     if(state.engine.getState().mode==='playing'&&config.action){
       if(e?.detail===0)state.pendingAction=true;
     }else confirm(state);
   });
-  const exit=button('cab-face cab-exit','B','Exit cabinet',()=>closeCabinet(state,'cabinet-exit'));
+  const exit=button('cab-face cab-exit',handheldPadText('B',ownerDevice),'Exit cabinet',()=>closeCabinet(state,'cabinet-exit'));
   const actionCaption=element('span','cab-control-caption','START / OK');startCol.append(start,actionCaption);
   exitCol.append(exit,element('span','cab-control-caption','EXIT'));
   right.append(startCol);
   let secondary=null,secondaryCaption=null;
   if(config.secondary){
     const column=element('div','cab-face-column');
-    secondary=button('cab-face cab-secondary','X',config.secondaryHelp||config.secondary,e=>{if(state.result)return;const mode=state.engine.getState().mode;if(mode==='playing'&&config.secondaryHeld&&e.detail!==0)return;if(config.titleSelect&&['won','lost'].includes(mode)){state.engine.returnToTitle?.();state.sync(true);}else if(mode==='playing'||mode==='title'&&config.titleSelect&&!frontTitle(state))state.pendingSecondary=true;});
+    secondary=button('cab-face cab-secondary',handheldPadText('X',ownerDevice),config.secondaryHelp||config.secondary,e=>{if(state.result)return;const mode=state.engine.getState().mode;if(mode==='playing'&&config.secondaryHeld&&e.detail!==0)return;if(config.titleSelect&&['won','lost'].includes(mode)){state.engine.returnToTitle?.();state.sync(true);}else if(mode==='playing'||mode==='title'&&config.titleSelect&&!frontTitle(state))state.pendingSecondary=true;});
     secondaryCaption=element('span','cab-control-caption',config.secondary);column.append(secondary,secondaryCaption);right.append(column);
   }
   let dropButton=null;
-  if(config.hardDrop){const column=element('div','cab-face-column');dropButton=button('cab-face cab-hard-drop','Y','Hard drop',()=>{if(state.engine.getState().mode==='playing')state.pendingDrop=true;});column.append(dropButton,element('span','cab-control-caption','DROP'));right.append(column);}
+  if(config.hardDrop){const column=element('div','cab-face-column');dropButton=button('cab-face cab-hard-drop',handheldPadText('Y',ownerDevice),'Hard drop',()=>{if(state.engine.getState().mode==='playing')state.pendingDrop=true;});column.append(dropButton,element('span','cab-control-caption','DROP'));right.append(column);}
   right.append(exitCol);deck.append(left,center,right);
   let duelControls=null,duelTouchDeck=null,duelTouchToggle=null,duelPickToggle=null,duelContinue=null;
   if(config.duel){
@@ -695,16 +696,17 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
       makeMenu(state,model);
       if(['paused','upgrade','won','lost','map'].includes(model.mode))checkpoint(state);
     }
-    const canSelect=['title','upgrade','paused','won','lost','map'].includes(model.mode);if(model.mode==='map')screenAccess.textContent='Journey map. '+model.mapStageName+'. '+model.mapStory+'. Move direction and press A to enter.';
+    const canSelect=['title','upgrade','paused','won','lost','map'].includes(model.mode);if(model.mode==='map')screenAccess.textContent='Journey map. '+model.mapStageName+'. '+model.mapStory+'. Move direction and press '+handheldPadText('A',ownerDevice)+' to enter.';
     start.disabled=!canSelect&&!config.action;
     const playing=model.mode==='playing';
     if(dropButton)dropButton.disabled=!playing;
     if(config.duel){dialog.dataset.duelP1Attack=model.attackKinds?.[0]||'';dialog.dataset.duelP2Attack=model.attackKinds?.[1]||'';dialog.dataset.duelSelection=model.selection?.join(',')||'';dialog.dataset.duelStage=model.stageName||'';duelControls.hidden=!playing;startCol.hidden=playing;secondary?.parentElement&&(secondary.parentElement.hidden=playing);duelTouchDeck.hidden=!playing||model.players!==2;dialog.dataset.duelTwo=String(model.players===2);duelTouchToggle.textContent=state.duelTouch.enabled?'2P TOUCH ON':'2P TOUCH';duelPickToggle.textContent=state.duelSelectSide?'TAP: P2/CPU':'TAP: P1';duelTouchToggle.disabled=!!state.party?.count();duelContinue.hidden=true;leg.textContent=model.players===2?'2P VERSUS':'1 PLAYER';if(model.mode==='title'){actionCaption.textContent='START NEW';hint.textContent=frontTitle(state,model)?'Choose New Game or a saved run':ownerDevice.startsWith('pad:')?'Stick select / LB side / X stage / A fight':'Arrows select / C side / X stage / Enter fight';}else if(playing){hint.textContent='Back guard / Up jump / Down crouch / D, DF, F + hit / LB special';}}
     actionCaption.textContent=playing&&config.action?cabinetActionLabel(config,ownerDevice):config.duel&&model.mode==='title'?'START NEW':'START / OK';
     start.setAttribute('aria-label',playing&&config.action?cabinetActionLabel(config,ownerDevice):'Start or select');
-    if(secondary){const label=model.holdLabel|| (config.titleSelect&&model.mode==='title'?'NEXT CAR':config.titleSelect&&['won','lost'].includes(model.mode)?'GARAGE':cabinetSecondaryLabel(config,ownerDevice));secondary.disabled=!!state.result||!playing&&!(config.titleSelect&&!frontTitle(state,model)&&['title','won','lost'].includes(model.mode));secondaryCaption.textContent=label;secondary.setAttribute('aria-label',label===config.secondary?(config.secondaryHelp||label):label);}
+    if(secondary){const label=model.holdLabel|| (config.titleSelect&&model.mode==='title'?'NEXT CAR':config.titleSelect&&['won','lost'].includes(model.mode)?'GARAGE':cabinetSecondaryLabel(config,ownerDevice));secondary.disabled=!!state.result||!playing&&!(config.titleSelect&&!frontTitle(state,model)&&['title','won','lost'].includes(model.mode));secondaryCaption.textContent=label;secondary.setAttribute('aria-label',label===config.secondary?handheldPadText(config.secondaryHelp||label,ownerDevice):label);}
     coin.disabled=model.mode==='upgrade';
     coin.setAttribute('aria-label',model.mode==='playing'?'Pause cabinet':model.mode==='paused'?'Resume cabinet':'Insert coin and play');
+    if(gameId==='wildbound-rally'||config.duel&&(model.mode==='title'||playing))hint.textContent=handheldPadText(hint.textContent,ownerDevice);
     if(force)drawState(state);
   };
   dialog.addEventListener('close',()=>{state.finish('native-close');dialog.remove();},{once:true});
@@ -720,6 +722,7 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
     setupInput(state);
     hint.textContent=config.hardDrop?(ownerDevice.startsWith('pad:')?'Up slow / Down soft / A rotate / Y drop / X hold / B exit':'Up slow / Down soft / Z rotate / Space drop / X hold / Esc'):config.action?(ownerDevice.startsWith('pad:')?'Stick · A '+config.action.toLowerCase()+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · Start · B exit':'Arrows · Z '+config.action.toLowerCase()+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · P · Esc'):(ownerDevice.startsWith('pad:')?'Stick / D-pad · A select'+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · Start pause · B exit':'WASD / arrows · Enter'+(config.secondary?' · X '+(state.engine.getState()?.holdLabel||config.secondary).toLowerCase():'')+' · P pause · Esc');
     if(reversedPinballPad(config,ownerDevice))hint.textContent='Pad L → right / R → left · A right · X left · Down plunger';
+    if(gameId!=='wildbound-rally'&&!config.duel)hint.textContent=handheldPadText(hint.textContent,ownerDevice);
     hero.consumeInput=true;hero.moving=false;hero.interactUsed=true;hero.charge=0;
     // Prize Claw is the physical machine itself, not a separate arcade run.
     // Opening goes straight to the free aiming/tray view. Only prepDrop in

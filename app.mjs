@@ -3023,9 +3023,12 @@ function checkWarmup(now, elapsed) {
   if (warming.screen === 'play') wildsWarmed = true;
   finishWarmup();
 }
+import {handheldProfile,createHandheldFrameGate} from './src/handheld-profile.mjs';
+const presentFrame=createHandheldFrameGate(handheldProfile()?.targetFps);
 const chessBackdrop = new ChessBackdrop();
 let chessSuspended = false;
 function frame(now) {
+  if(!presentFrame(now)){requestAnimationFrame(frame);return;}
   const wasChessSuspended = chessSuspended;
   const cpuStart = metrics.enabled ? performance.now() : 0;
   const interval = Math.max(0, (now - last) / 1000);
