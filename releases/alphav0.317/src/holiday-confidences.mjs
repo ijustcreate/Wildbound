@@ -1,0 +1,42 @@
+// A little conversation off the quest path. Each prompt cues the resident's signature gesture.
+const confidences={
+ 'ember-keeper':['Why cup the flame?', 'It’s scared of the dark. Funny, isn’t it? I walk it home in my mitten.'],
+ 'cobweb-baker':['How thin is that icing?', 'Thin enough to read through. Thick enough to catch a little moonlight. Hold still, you’ve got some on your nose.'],
+ jack:['Give me my cue.', 'When I raise the candle, gasp! No, that was a splendid gasp. Save it for the little ones.'],
+ sally:['What are you stitching?', 'An inside pocket for a very small secret. I leave the last stitch for its owner.'],
+ zero:['Who’s a good ghost?', 'A cold nose nudges your palm. A second later the rest of the pup catches up.'],
+ mayor:['Is that my permit?', 'Yes! A permit for one unscheduled scream. Oh dear, I’ve put a time on it.'],
+ oogie:['Let me roll.', 'A six! Best two out of three? Best three out of five? How long are you in town?'],
+ finkelstein:['Did it work?', 'Perfectly. My automatic page turner has just finished another book without me.'],
+ lock:['Race you to the light!', 'Ready, set, GO! …I came back. Bit lonely winning on my own.'],
+ shock:['Show me a shortcut.', 'Left at the stump, twice round the well. It’s longer, but you get to scare the same person twice.'],
+ barrel:['What’s in your sleeve?', 'My emergency sweets. This one’s for emergencies where a friend hasn’t got any.'],
+ behemoth:['Missed a leaf?', 'That one stays. Little beetle underneath. He works nights.'],
+ 'holiday-santa':['What do you get for Christmas?', 'Every year someone leaves me a drawing. I’ve had to build another fridge.'],
+ 'ribbon-elf':['Test the little train.', 'Chuff, chuff, wheee! That last bit was me. Still working on the whistle.'],
+ 'fir-elf':['Is that branch straight?', 'It was. Then a robin sat on it. I’m leaving it crooked in case she comes back.'],
+ snowcap:['One toot, please.', 'Pfffft. That’s the quiet whistle. The loud one brings the entire pond over for lunch.'],
+ buddy:['How do you tie that bow?', 'Two loops, one tug, then a little hug so the parcel knows it’s going somewhere nice.'],
+ jovie:['Help me find my note.', 'Hum like you’re waiting for the kettle. There. I’ll take the high part.'],
+ kevin:['Can I ring it?', 'Once for the door. Twice for trouble. Three times if you just like bells. I usually do three.'],
+ kate:['Where’s home on that map?', 'See that little crease? I fold the map so everyone’s house touches mine.'],
+ harry:['Which key is lucky?', 'This brass one. Opens absolutely nothing. Never had to lend it to anybody.'],
+ marv:['Where did the snow go?', 'Made a hill for the kids. Now they’re paying me in snowballs.'],
+ rudolph:['Show me the trail.', 'Follow the red glow. If it stops, I’ve found a good patch of lichen. Give me a minute.'],
+ hermey:['What are you polishing?', 'A tiny mirror. The first time a kid sees a wobbly tooth in it, they grin from ear to ear.'],
+ yukon:['Found anything good?', 'A vein of pure peppermint! Well, a stick. In my coat pocket. Still counts.'],
+ 'moss-hermit':['Who gets that letter?', 'Me, next winter. A reminder that I enjoyed the party once I got through the door.'],
+ 'holly-lou':['Why leave your light on?', 'Last year someone followed it all the way home. Might have been a moth. Still.'],
+ max:['Throw the twig.', 'Max sprints back with a different, considerably better twig.'],
+ rosemary:['May I taste it?', 'Blow first! Now close your eyes. Can you taste the first rainy day of autumn? That’s the mushrooms.'],
+ tailor:['How do you pick a pattern?', 'I watch people walk. You’d be a nice herringbone with a surprise stripe halfway across.'],
+ scout:['What’s on the horizon?', 'Two suspicious ears. One suspicious tail. Stand by… it’s my reflection in the kettle.'],
+ 'easter-bunny':['Do you lose any eggs?', 'I keep a list! It’s folded up safely inside a large blue egg. You haven’t seen it, have you?'],
+ 'easter-orchard-keeper':['Can you hear the trees?', 'That rustle means rain. That one means a finch. That very rude one means I’m late with the watering can.'],
+ 'easter-chocolatier':['What makes a perfect shell?', 'Listen. A clean little snap, then silence. That’s when everyone forgets to talk.'],
+ 'easter-butterfly-ranger':['Teach me to land one.', 'Be a flower. Relax your shoulders. Think very pink thoughts. Oh! Don’t sneeze.'],
+};
+export function holidayConfidence(id){
+ const entry=confidences[id];
+ return entry&&{label:entry[0],action:'confidence',reply:entry[1]};
+}
