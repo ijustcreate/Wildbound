@@ -158,7 +158,7 @@ export function buildRedwoodFloor(){
  const w=Math.ceil(width/grainSize),h=Math.ceil(height/grainSize);
  const canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):document.createElement('canvas');
  canvas.width=w;canvas.height=h;
- const pen=canvas.getContext('2d');watchRailwayRaster(canvas,'redwood-floor');
+ const pen=canvas.getContext('2d',{willReadFrequently:true});watchRailwayRaster(canvas,'redwood-floor');
  if(railwayRasterReady(canvas))paintForestFloor(pen);
  return canvas;
 }
@@ -175,8 +175,14 @@ export function prepareRedwoodFloor(bounds){
  try{
   const job=worker=new Worker(new URL('./redwood-floor-worker.mjs',import.meta.url),{type:'module'});
   job.onmessage=({data})=>{
-   if(floor)data.close();
-   else floor=data;
+   if(!railwayRasterReady(floor)&&data?.width===Math.ceil(width/grainSize)&&data?.height===Math.ceil(height/grainSize)&&data?.pixels instanceof ArrayBuffer&&data.pixels.byteLength===data.width*data.height*4){
+    // A worker-transferred accelerated ImageBitmap can corrupt unrelated
+    // native Canvas2D draws while the Redwood floor is visible. Transfer
+    // only the static RGBA bytes and retain a locally owned raster instead.
+    const canvas=document.createElement('canvas');canvas.width=data.width;canvas.height=data.height;
+    const pen=canvas.getContext('2d',{willReadFrequently:true});watchRailwayRaster(canvas,'redwood-floor');
+    if(railwayRasterReady(canvas)){pen.putImageData(new ImageData(new Uint8ClampedArray(data.pixels),data.width,data.height),0,0);floor=canvas;}
+   }
    job.terminate();
    worker=null;
   };
