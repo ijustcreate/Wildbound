@@ -3,7 +3,7 @@ import {pixelLine, pixelVolume} from './pixel-shapes.mjs';
 import {ellipse} from './player-motion.mjs';
 import {pintoHorseMotion, pintoHorsePose} from './pinto-horse-rig.mjs';
 
-const ink='#2e1b29', shade='#643342', fur='#ac5938', sun='#e69b57';
+const ink='#2e1b29', shade='#713143', fur='#cb713f', sun='#f9b86c';
 const cream='#ffedc4', wool='#dba879', gold='#ffbe39';
 const coat={outline:ink,shade,body:fur,light:sun};
 const markings={
@@ -41,7 +41,22 @@ function antlers(c,head,d,fall) {
   }
 }
 
-export function drawChessReindeer(c,unit,colors,paintRider) {
+// Compose the entire mount and rider on an integer pixel grid first.
+ // The previous fractional scale transformed individual fillRects, turning
+ // them into blurred coverage. Resize the completed native sprite once
+ // with nearest-neighbour sampling, preserving the exact shared foot pivot.
+ let reindeerLayer;
+ export function drawChessReindeer(target,unit,colors,paintRider) {
+  if(!reindeerLayer){
+    reindeerLayer=document.createElement('canvas');
+    reindeerLayer.width=160;reindeerLayer.height=160;
+  }
+  const c=reindeerLayer.getContext('2d');
+  c.setTransform(1,0,0,1,0,0);
+  c.clearRect(0,0,160,160);
+  c.imageSmoothingEnabled=false;
+  c.save();
+  c.translate(80,104);
   const d=unit.direction??(unit.piece==='N'?6:2);
   const gait=unit.clip==='run'?'gallop':unit.clip==='walk'?'walk':'idle';
   const phase=gait==='idle'?unit.idle??0:unit.phase??0;
@@ -83,6 +98,8 @@ export function drawChessReindeer(c,unit,colors,paintRider) {
     dot(saddle,9,6,gold);
     dot(offset(saddle,0,-1),9,5.5,dark);
     dot(offset(saddle,-1,-2),8,4,dye);
+    stroke(offset(saddle,-7,1),offset(saddle,6,1),3,'#f4dfb6');
+    stroke(offset(saddle,-6,2),offset(saddle,5,2),1,gold);
     stroke(offset(saddle,-7,-2),offset(saddle,5,-2),2,light);
   };
   const neck=()=>{
@@ -127,8 +144,6 @@ export function drawChessReindeer(c,unit,colors,paintRider) {
     dot(nose,2.6,2.3,'#fb2036');
     dot(offset(nose,-1,-1),1,1,'#ffb284');
   };
-  c.save();
-  c.scale(.94,.865);
   // Paint the far leg pair first. At the two end views the far pair
   // belongs to one end of the spine, not one flank.
   const near=p.hipL.depth>p.hipR.depth?'L':'R';
@@ -146,9 +161,14 @@ export function drawChessReindeer(c,unit,colors,paintRider) {
   saddle();
   if(!rear)antlers(c,head,d,fall);
   if(!front&&!rear)neck();
-  paintRider(p.seat);
+  paintRider(p.seat,c);
   if(front)neck();
   if(!rear)face();
   if(rear)tail();
   c.restore();
+  target.save();
+  target.imageSmoothingEnabled=false;
+  // Round scaled dimensions and anchor as a pair; the world pivot remains 0,0.
+  target.drawImage(reindeerLayer,-75,-90,150,138);
+  target.restore();
 }

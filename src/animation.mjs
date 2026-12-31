@@ -1,3 +1,8 @@
+import {drawTikiCrabWitchDoctor} from './tiki-crab-witch-doctor-art.mjs';
+import {drawDrownedReef} from './drowned-reef-art.mjs';
+import {drawTikiRitual,drawTikiReefRise} from './tiki-ritual-fx.mjs';
+import {handheldPerformanceProfile} from './handheld-profile.mjs';
+import {HANDHELD_POSE_BYTES,trimPoseRasters} from './handheld-pose-budget.mjs';
 import {dreamClearAt} from './iri-dream.mjs';
 import {observeBabblefishCritter,babblefishObserving} from './babblefish-emotes.mjs';
 import {nightWildAnimal} from './night-wildlife.mjs';
@@ -32,6 +37,7 @@ import {WILD_FAUNA_KINDS} from './wild-fauna-data.mjs';
 import {companionVisualActor} from './companion-locomotion.mjs';
 import {creaturePackVisualActor} from './creature-pack-animation-routing.mjs';
 import {crabForm} from './crab-variants.mjs';
+import {bullywugVariantIndex} from './shore-goblin-scale.mjs';
 export const usesLegacyWildFaunaArt = actor =>
   WILD_FAUNA_KINDS.includes(actor?.kind) && !['chicken','penguin','river_otter'].includes(actor.kind);
 import {beastMotions,beastMotionRevisions} from './beast-motion.mjs';
@@ -47,6 +53,7 @@ import {drawSnowyOwl,OWL_RENDER_SCALE} from './snowy-owl-art.mjs';
 import {drawHunterPet,hunterPetRenderScale} from './hunter-pet-render.mjs';
 import {drawSpiderEgg} from './spider-egg-art.mjs';
 import { NIGHT_KINDS, STAMPEDE_KINDS, nightMotions, nightMotionRevisions, nightAction, nightFrame } from './night-rigs.mjs';
+import {activeVixenLeap} from './forest-fox-rig.mjs';
 import { ITEMS } from "./items.mjs";
 import {
   playerMotion,
@@ -398,7 +405,9 @@ export class Animator {
     if(actor.kind==='succubus'&&actor.hp>0&&actor.succubusFlightHeight>0)actor={...actor,y:actor.y-actor.succubusFlightHeight};
     if(actor.kind==='bat'&&actor.roostHeight>0)actor={...actor,y:actor.y-actor.roostHeight};
     if(actor.jumpHeight>0||actor.groundHeight>0)actor={...actor,y:actor.y-(actor.jumpHeight||0)-(actor.groundHeight||0)};
-    if(shadow)return withPlayerPoseCache(()=>this.drawActor(ctx,actor,time,size,null,()=>{}));
+    // Queen leap is visual only; the groundActor and collision remain at the original ground contact.
+    if(activeVixenLeap(actor,time)&&actor.vixenLeapLift>0)actor={...actor,y:actor.y-Math.min(32,actor.vixenLeapLift)};
+    if(shadow)return withPlayerPoseCache(()=>this.drawActor(ctx,['tiki_crab_witch_doctor','drowned_reef'].includes(actor.kind)?{...actor,tikiFxHidden:true}:actor,time,size,null,()=>{}));
     const character=rig?.data?.joints?.handL;
     const articulatedLighting=['snake','scorpion','scorpion_boss'].includes(actor.kind);
     const lighting=(character||articulatedLighting)&&this.lighting&&(actor.houseSiege||!this.crowdIds?.has(actor.id))?
@@ -504,6 +513,8 @@ export class Animator {
     return {image,x:Math.round(actor.x-256*unit)+128*unit,y:Math.round(actor.y-256*unit),w:256*unit,h:320*unit};
   }
   drawActor(ctx, actor, time, size = 48,lighting=null,collectTorch) {
+    if(actor.kind==='tiki_crab_witch_doctor'){drawTikiRitual(ctx,actor,size,'back');drawTikiCrabWitchDoctor(ctx,{actor,time,x:actor.x,y:actor.y,scale:size/48,progress:actor.hp<=0?Math.min(1,(actor.deathTimer||0)/.7):actor.flash>0?Math.max(0,1-actor.flash/.2):actor.tikiProgress});drawTikiRitual(ctx,actor,size,'front');return;}
+    if(actor.kind==='drowned_reef'){if(!drawTikiReefRise(ctx,actor,time,size,drawDrownedReef))drawDrownedReef(ctx,actor,time,size);return;}
     if(actor.houseSiege&&!lighting?.lights.length){
       const stamp=this.zombieStamp(actor,time,size);
       if(stamp){
@@ -569,13 +580,15 @@ export class Animator {
           (actor.inventory||[]).filter(item=>ITEMS[item?.type]?.relic).slice(0,2).map(item=>item.type),scarf,cape,Math.sin(time*2)>0,actor.liveHeadwearFit,
           actor.witchHatMotion&&witchHatFrame(actor.witchHatMotion),merlinBeardFrame(actor,time)]);
         const halfSpan=tallHat?72:64,drawSize=size*halfSpan/24;
+        const bounded=handheldPerformanceProfile();
         let seat=this.seatedFrames.get(key);
         if(railwayRasterReady(seat))this.seatedFrames.delete(key);
         else{
           if(seat)this.seatedFrames.delete(key);
-          seat=actorRaster(halfSpan*8,halfSpan*8,'actor-seat');
-          const pen=seat.getContext('2d');pen.scale(4,4);pen.translate(halfSpan,halfSpan);
-          rigSubject(nameKey).draw(pen,{...actor,playerFrame:frame},time);
+          const old=bounded?trimPoseRasters(this.seatedFrames,(halfSpan*8)**2*4,HANDHELD_POSE_BYTES.seated,40):null;
+          seat=bounded?healthyActorRaster(old,halfSpan*8,halfSpan*8,'actor-seat'):actorRaster(halfSpan*8,halfSpan*8,'actor-seat');
+          const pen=seat.getContext('2d');if(old)pen.clearRect(0,0,seat.width,seat.height);if(bounded)pen.save();pen.scale(4,4);pen.translate(halfSpan,halfSpan);
+          try{rigSubject(nameKey).draw(pen,{...actor,playerFrame:frame},time);}finally{if(bounded)pen.restore();}
           if(this.seatedFrames.size>=40)this.seatedFrames.delete(this.seatedFrames.keys().next().value);
         }
         this.seatedFrames.set(key,seat);
@@ -714,7 +727,8 @@ export class Animator {
         let surface = resident?(slot?.key===key?slot.surface:null):this.playerFrames.get(key);
         if(surface&&!railwayRasterReady(surface)){if(!resident)this.playerFrames.delete(key);surface=null;}
         // Keep recurring poses hot when other actors stream through the view.
-        if(surface&&!resident&&this.playerFrames.size>=64){
+        const bounded=handheldPerformanceProfile();
+        if(surface&&!resident&&(bounded||this.playerFrames.size>=64)){
           this.playerFrames.delete(key);
           this.playerFrames.set(key,surface);
         }
@@ -723,7 +737,9 @@ export class Animator {
         const evict=!resident&&!surface&&this.playerFrames.size>=64;
         this.onIdleFrame?.(key,!!surface,resident?!slot:!surface&&!evict);
         if (!surface) {
-          if(evict){
+          if(bounded&&!resident){
+            surface=trimPoseRasters(this.playerFrames,(halfSpan*8)**2*4,HANDHELD_POSE_BYTES.player,64);
+          }else if(evict){
             const oldest=this.playerFrames.keys().next().value;
             surface=this.playerFrames.get(oldest);
             this.playerFrames.delete(oldest);
@@ -732,14 +748,18 @@ export class Animator {
           if(surface)this.cutoutIdentities?.delete(surface);
           surface=healthyActorRaster(surface,halfSpan*8,halfSpan*8,'actor-player-frame');
           const cc = surface.getContext('2d');
-          if(slot||evict)cc.clearRect(0,0,surface.width,surface.height);
+          if(slot||evict||bounded)cc.clearRect(0,0,surface.width,surface.height);
           cc.save();
           try{
             cc.scale(4,4);cc.translate(halfSpan,halfSpan);cc.imageSmoothingEnabled=false;
             rigSubject(nameKey).draw(cc, { ...actor, playerFrame: frame }, time);
           }finally{cc.restore();}
           if(resident){
-            if(!slot&&this.residentFrames.size>=12)this.residentFrames.delete(this.residentFrames.keys().next().value);
+            if(bounded){
+              // Replacing a slot must not count its former pixels twice.
+              this.residentFrames.delete(resident);
+              trimPoseRasters(this.residentFrames,surface.width*surface.height*4,HANDHELD_POSE_BYTES.resident,12,v=>v.surface);
+            }else if(!slot&&this.residentFrames.size>=12)this.residentFrames.delete(this.residentFrames.keys().next().value);
             this.residentFrames.set(resident,{key,surface});
           }else{
             this.playerFrames.set(key, surface);
@@ -938,7 +958,7 @@ export class Animator {
       }
       if(crowd){
         const key=JSON.stringify([nameKey,actor.state,actor.moving,actor.animationAction,actor.tactics?.phase,
-          actor.speciesCombat?.phase,actor.equipment,actor.zombieVariant,actor.skin,actor.slimeVariant,!!actor.nightWildEyes,nameKey==='crab'?crabForm(actor).key:'',
+          actor.speciesCombat?.phase,actor.equipment,actor.zombieVariant,actor.skin,actor.slimeVariant,!!actor.nightWildEyes,nameKey==='crab'?[crabForm(actor).key,actor.crabArmor,actor.crabShellElapsed==null?'':Math.floor(actor.crabShellElapsed*12)]:'',nameKey==='bullywug'?bullywugVariantIndex(actor):-1,
           facingIndex(actor.faceX,actor.faceY),surface.width,outlineWidth()]);
         slot=this.crowdPoses.get(actor.id);
         if(slot?.key===key&&slot.model===subject.data&&time>=slot.time&&time-slot.time<1/12){

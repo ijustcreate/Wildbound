@@ -756,7 +756,7 @@ function paintWildTravelGate(c,at,time,color,scale=WILD_TRAVEL_PORTAL_SCALE){c.s
 export function drawWildLandsGatePortals(c,t,bounds,twilight,sorted=false){
  const d=t.design;
  if(d.activeRoom){
-  if(d.activeRoom===DEN||d.activeRoom==='skull-cove')return;
+  if(d.activeRoom===DEN||d.activeRoom==='skull-cove'||d.activeRoom==='lagoon-waterfall-grotto')return;
   paintWildTravelGate(c,WILD_LANDS_EXIT,t.time,d.activeRoom==='shadow'?'#aa55ff':'#66c6d7',d.activeRoom==='caverns'?WILD_TRAVEL_PORTAL_SCALE:1);
   return;
  }

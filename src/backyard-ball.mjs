@@ -1,4 +1,5 @@
 import {LobbyFireplaceBall} from './lobby-fireplace-ball.mjs';
+import {mapleWestActive} from './car-time.mjs';
 
 const balls=new WeakMap();
 export function backyardBall(house){
@@ -6,15 +7,36 @@ export function backyardBall(house){
  if(house?.name!=='The Garden Villa'||!floor)return null;
  if(!balls.has(floor)){
   const ball=new LobbyFireplaceBall();
-  Object.assign(ball,{x:floor.x+236,y:floor.y-130,fireplaceGoal:false,floating:false});
+  Object.assign(ball,{id:-90401,x:floor.x+236,y:floor.y-130,fireplaceGoal:false,floating:false});
   balls.set(floor,ball);
  }
  return balls.get(floor);
 }
 
+// The private yard prop participates in ordinary player attacks, but never in
+// persistent enemy lists, enemy AI, spawn counts, or body separation.
+export function backyardCombatBall(g,source){
+ if(g.trainTest?.design?.activeRoom||g.house?.name!=='The Garden Villa'||source?.hostile)return null;
+ const player=(g.players||[]).find(p=>p===source||(source?.owner!=null&&p.id===source.owner));
+ if(!player||player.room||mapleWestActive(g,player))return null;
+ if(player===source&&(player.ui||player.vehicleId||player.bedRest||player.hp<=0||player.swimming))return null;
+ return backyardBall(g.house);
+}
+
 export function stepBackyardBall(g,dt){
  const ball=backyardBall(g.house);
  if(!ball||!(dt>0))return;
+ // Match the lobby practice target's hit flash and text lifetime even at rest.
+ ball.reportRemaining=Math.max(0,(ball.reportRemaining||0)-dt);
+ ball.flash=Math.max(0,ball.flash-dt);
+ ball.state='idle';
+ if(ball.combatText.length){
+  for(const [index,line] of ball.combatText.entries()){
+   line.age+=dt;line.life-=dt;
+   line.offset+=(index*19-line.offset)*(1-Math.exp(-dt*24));
+  }
+  ball.combatText=ball.combatText.filter(line=>line.life>0);
+ }
  const f=g.house.floors[0],pools=g.house.pools||[];
  const wet=(x,y)=>pools.some(p=>x>=p.x&&x<p.x+p.w&&y>=p.y&&y<p.y+p.h);
  ball.floating=wet(ball.x,ball.y);

@@ -2,9 +2,9 @@ import {aquariumPoint,MAIN_WILDS_ROUTE,NORTH_RAIL_GATE,NORTH_RAIL_ROUTE,SQUID_HO
 import {trainLocal,trainWorld} from './train-track.mjs';
 import {cancelConductorDestination,CONDUCTOR_THROTTLE} from './train-autostop.mjs';
 import {canSquidReach,canCallSquid,tickPearlwaterSquid} from './northern-squid.mjs';
-import {squidWaterBlocked} from './northern-squid-water.mjs';
+import {squidWaterBlocked,aquariumTrainLanding,resetFooting} from './northern-squid-water.mjs';
 import {tickReefSchools} from './northern-reef-life.mjs';
-import {markRailwayRide,onCurrentRailService} from './railway-dual-service.mjs';
+import {markRailwayRide,onCurrentRailService,railServiceOfRide,trainCarsForService} from './railway-dual-service.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -46,18 +46,32 @@ export function aquariumHatch(t,p,car){
  return Math.abs(ride.y)>car.width*.22&&Math.abs(ride.x)<car.length/2-25;
 }
 
-export function enterAquariumWater(g,p,car,side=Math.sign(p.trainRide?.y||1),agreed=false){
+function landAquariumTrainPassenger(g,p,point){
+ delete p.trainRide;delete p.northernAquarium;
+ resetFooting(p);
+ Object.assign(p,{x:point.x,y:point.y,northernTunnel:true,northernTunnelZ:point.z,trainVisualLift:point.z,
+  swimming:false,diveDepth:0,breathVisible:0,drownClock:0,consumeInput:true,
+  trainBoardAfter:g.trainTest.time+.6});
+ g.onSound?.('door',p);g.persist?.();return true;
+}
+
+export function disembarkAquariumTrain(g,p,car,side=Math.sign(p.trainRide?.y||1),agreed=false){
  const t=g.trainTest;
  if(!surfaceNorth(t)||!aquariumCar(car))return false;
- if(!agreed&&requestPartyTravel(g,p,'aquarium-hatch','swim beside the aquarium',party=>{for(const q of party)enterAquariumWater(g,q,car,side,true);},{canJoin:q=>q.trainRide?.car===car.index&&onCurrentRailService(t,q.trainRide)&&!q.trainRide?.seat&&!q.trainRide?.driving&&!q.trainRide?.gangway}))return true;
- const x=p.trainRide?.x||0;
- const exits=[0,22,-22,44,-44].map(dx=>trainWorld(car,x+dx,(side||1)*(car.width/2+39)));
- const q=exits.find(point=>aquariumPoint(point)&&!squidWaterBlocked(t,point.x,point.y,4))||
-  trainWorld(car,x,(side||1)*(car.width/2+34));
- delete p.trainRide;
- Object.assign(p,{x:q.x,y:q.y,northernAquarium:true,swimming:true,underBridge:false,trainDeck:false,trainGround:0,groundHeight:0,
-  jumpHeight:0,jumpVelocity:0,trainVisualLift:0,diveDepth:.72,charge:0,consumeInput:true,trainBoardAfter:g.trainTest.time+1});
- g.onSound?.('splash',p);setNotice(g.trainTest,'Swim beside the aquarium. The giant squid can lift you back to the train.');
+ const service=railServiceOfRide(t,p.trainRide);
+ if(!agreed&&requestPartyTravel(g,p,'aquarium-hatch','step into the glass tunnel',party=>{
+  // Confirmation can take seconds while the train moves. Resolve the actual
+  // current carriage again and validate every landing before changing riders.
+  const coach=trainCarsForService(t,service)[car.index];
+  const points=party.map(q=>aquariumCar(coach)&&aquariumTrainLanding(t,coach,q.trainRide?.x||0,Math.sign(q.trainRide?.y||side||1)));
+  if(points.some(point=>!point)){setNotice(t,'The train has moved beyond the dry tunnel walkway.');return;}
+  party.forEach((q,i)=>landAquariumTrainPassenger(g,q,points[i]));
+  setNotice(t,'Left the train inside the dry glass tunnel.');
+ },{canJoin:q=>q.trainRide?.car===car.index&&railServiceOfRide(t,q.trainRide)===service&&!q.trainRide?.seat&&!q.trainRide?.driving&&!q.trainRide?.gangway}))return true;
+ const point=aquariumTrainLanding(t,car,p.trainRide?.x||0,side||1);
+ if(!point){if(p.trainRide)p.trainRide.y=Math.sign(side||1)*(car.width/2-8);setNotice(t,'No safe dry tunnel walkway here. Stay aboard a little longer.');return true;}
+ landAquariumTrainPassenger(g,p,point);
+ setNotice(t,'Left the train inside the dry glass tunnel.');
  return true;
 }
 
@@ -82,7 +96,7 @@ function rescueLanding(g,p,cars,blocked){
 
 export function aquariumInteraction(g,p,cars,interiorBlocked){
  const t=g.trainTest,car=cars[p.trainRide?.car];
- if(aquariumHatch(t,p,car))return enterAquariumWater(g,p,car);
+ if(aquariumHatch(t,p,car))return disembarkAquariumTrain(g,p,car);
  const squid=squidFrom(g);
  if(!p.northernAquarium||!aquariumSwimmer(p)||!squid)return false;
  if(togetherParty(g)){setNotice(t,'The squid can carry only one swimmer at a time. Shared screen only prevents splitting the party.');return true;}
@@ -102,7 +116,7 @@ export function aquariumInteraction(g,p,cars,interiorBlocked){
 
 export function northernRailPrompt(g,p,cars){
  const t=g.trainTest,car=cars[p.trainRide?.car];
- if(aquariumHatch(t,p,car))return 'Open swim hatch';
+ if(aquariumHatch(t,p,car))return 'Step into glass tunnel';
  if(!p.northernAquarium||!aquariumSwimmer(p))return '';
  const squid=squidFrom(g);
  if(squid?.anger?.id===p.id)return 'Giant squid · keep clear';

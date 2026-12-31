@@ -200,11 +200,19 @@ export function damageSupplyChestMelee(g,p,damage,range,spin=false){
  }).sort((a,b)=>distance(a)-distance(b))[0];
  return !!chest&&smashChest(g,chest,damage);
 }
+// Preserve progression boundaries, locks and travel anchors in vehicle contact.
+export function vehicleRamTarget(b){
+ return !!b&&b.destructible!==false&&b.solid!==false&&!b.destroyed&&!b.locked&&!b.lock&&!b.lockedBy&&!b.questId&&!b.progressionLocked&&!b.portal&&!b.portalId&&!b.floo&&!b.requiredItem&&!b.requiredKey&&!b.keyId&&!b.transition&&b.kind!=='floo-hearth';
+}
+// Bounded kinetic damage: faster impacts can open a section of wall but
+// still must pass the ordinary collision solver on the next movement step.
+export function vehicleRamDamage(speed){const v=Math.max(0,Number.isFinite(speed)?Math.abs(speed):0);return Math.min(360,10+v*.8+v*v*.010);}
+export const VEHICLE_PUSH_DAMAGE=156;
 // A bumper damages only the exposed cells it actually spans. Kinetic damage
 // scales with speed; sample each lane once so wide cars open a usable gap.
 export function damageStructureVehicle(g,bumper,speed,halfWidth,pushDt=0){
  if(speed<14&&!pushDt)return false;
- const damage=pushDt?90*pushDt:8+speed*.45+speed*speed*.006,hit=new Map(),side={x:-bumper.faceY,y:bumper.faceX};
+ const damage=pushDt?VEHICLE_PUSH_DAMAGE*pushDt:vehicleRamDamage(speed),hit=new Map(),side={x:-bumper.faceY,y:bumper.faceX};
  let crushed=false;
  for(const chest of nearbyChests(g,bumper.x,bumper.y,halfWidth+24)){
   const x=chest.x-bumper.x,y=chest.y-bumper.y;
@@ -217,7 +225,7 @@ export function damageStructureVehicle(g,bumper,speed,halfWidth,pushDt=0){
  for(let offset=-halfWidth;offset<=halfWidth;offset+=Math.max(8,halfWidth/3)){
   const p={x:bumper.x+side.x*offset,y:bumper.y+side.y*offset};let best=null;
   for(const b of query(g,p.x,p.y,18))for(const cell of cells(b,p.x,p.y,18)){
-   if(b.sectionDamage?.[cell.n]?.broken)continue;
+   if(!vehicleRamTarget(b.leafOf||b)||b.sectionDamage?.[cell.n]?.broken)continue;
    const x=clamp(p.x,cell.rect.x,cell.rect.x+cell.rect.w),y=clamp(p.y,cell.rect.y,cell.rect.y+cell.rect.h),d=Math.hypot(x-p.x,y-p.y);
    if(!best||d<best.d)best={b,...cell,d};
   }
@@ -241,7 +249,7 @@ export function damageStructureVehicleContact(g,contacts,bumper,damage,player){
   }
   for(const b of query(g,x,y,r)){
    const asset=b.leafOf||b;
-   if(asset.destructible===false||asset.solid===false||asset.destroyed||asset.wallMounted||asset.kind==='rug')continue;
+   if(!vehicleRamTarget(asset)||asset.wallMounted||asset.kind==='rug')continue;
    const radius=asset.courtKey?probe.r:r;
    for(const cell of cells(b,x,y,radius)){
     const n=asset.fixture||asset.kind==='floo-hearth'||asset.destructionGroup==='doors'&&Math.max(asset.w,asset.h)<80?0:cell.n;

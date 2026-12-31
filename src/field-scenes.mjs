@@ -1,3 +1,4 @@
+import {boardReadingActive} from './board-sequence.mjs';
 import {timeOfDay} from './night-cycle.mjs';
 import {chirp,flutter} from './sparrow-sound.mjs';
 import {activeHostile} from './adaptive-music-threat.mjs';
@@ -93,6 +94,9 @@ function scatter(s,g,dt){
  }
 }
 export function advanceScenes(g,dt,reduced=false){
+ // Scene flocks and boss intros run before Game.update; the reader owns
+ // this phase as well so it cannot start a world cutaway underneath the text.
+ if(boardReadingActive(g))return false;
  let s=scenes.get(g);
  if(!s||s.seed!==g.seed){
   s={seed:g.seed,flocks:[],check:0,vacated:new Map(),seen:new WeakSet()};

@@ -18,11 +18,11 @@ fit('bookcase',24,96,20,64,[688,992],[864,976]);
 fit('bookcase',32,112,72,20,[1040,976,1016,960],[1072,976,1016,960]);
 // Match only the original Villa lamps. Keep the gallery and door approaches open.
 fit('lamp',24,24,24,24,
- [612,636,504,608],[708,492,536,552], // kitchen, beside the counters
+ [612,636,708,640],[708,492,708,640], // kitchen southeast corner, clear of counter and dining aisle
  [964,636,990,516],[1060,508,1012,500], // bedside
  [964,788,1072,700],[1076,692,1072,700], // piano corner
  [708,892,518,834],[692,924,502,834], // beside the sofa
- [612,1068,504,1056],[500,972,552,1060], // west study
+ [612,1068,500,976],[500,972,500,976], // study northwest wall, clear garage approach
  [1072,1072,1076,984],[928,992,1076,984]); // east study
 fit('table',80,48,56,34,[544,576,556,583],[656,560,668,567]);
 fit('table',64,48,44,32,[944,848,954,856]);

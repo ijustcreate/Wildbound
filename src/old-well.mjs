@@ -251,7 +251,7 @@ export function enterOldWell(g, p, d, agreed=false) {
   p.wellReturn = {portalId: d.id, x: p.x, y: p.y, environment: g.generatedEnvironment};
   const entry = wellArrival(d.well);
   p.nativeCryptActive=!!d.mausoleum;
-  spellTransition(g,p);
+  if(!d.mausoleum)spellTransition(g,p);
   p.room = d.id; p.roomX = entry.x; p.roomY = entry.y;p.wellExitArmed=false;if(d.mausoleum){p.cryptSafePosition={x:entry.x,y:entry.y};delete p.cryptPitFall;}
   arrivalGuarded.add(p); revealWell(d.well, entry.x, entry.y);
   p.roomMoving = false; p.roomStep = 0; p.charge = 0; p.ui = null;
@@ -264,7 +264,7 @@ export function enterOldWell(g, p, d, agreed=false) {
   if (d.mausoleum) p.previousInput.use = true;
   g.message?.(d.mausoleum ? CRYPT_TITLE + '. Follow the candles; the entrance stairs lead home.' :
     WELL_TITLE + '. Follow the tunnels; the rope leads home.');
-  g.onSound?.('doorOpen', p); g.persist?.();
+  if(d.mausoleum)spellTransition(g,p,{sound:'stairsDown'});else g.onSound?.('doorOpen', p); g.persist?.();
   return true;
 }
 export function interactOldWell(g, p) {
@@ -275,6 +275,7 @@ export function interactOldWell(g, p) {
 }
 export function leaveOldWell(g, p, agreed=false) {
   const d = wellForPlayer(g, p); if (!d) return false;
+  const stairs=!!d.mausoleum&&p.hp>0;
   if(!agreed&&requestPartyTravel(g,p,'leave-well:'+d.id,'return from the underground passage',party=>{for(const q of party)leaveOldWell(g,q,true);}))return true;
   const anchor = p.wellReturn?.portalId === d.id ? p.wellReturn : {x: d.x, y: d.y + 50};
   const candidates = [anchor, {x: d.x, y: d.y + 50}];
@@ -284,20 +285,20 @@ export function leaveOldWell(g, p, agreed=false) {
     Math.hypot(a.x - d.x, a.y - d.y) >= 36 && !oldWellBlocked(g, a.x, a.y, 10, d));
   if (!spot) {g.message?.(d.mausoleum ? 'The mausoleum stairs are obstructed above.' : 'The rope landing is obstructed. Clear the ground above before climbing.'); return false;}
   delete p.nativeCryptActive;
-  spellTransition(g,p);
+  if(!stairs)spellTransition(g,p);
   p.room = null; p.ui = null; p.x = spot.x; p.y = spot.y;
   p.roomMoving = false; p.charge = 0; p.consumeInput = true;
   Object.assign(p,{jumpHeight:0,jumpVelocity:0,dashTime:0,wingHover:false,attack:0});
   p.interactTime = 0; p.interactUsed = true; p.invuln = Math.max(p.invuln || 0, 1.2);
   p.previousInput = {...p.previousInput, interact: true};
   if (d.mausoleum) p.previousInput.use = true;
-  delete p.wellReturn; delete p.wellAttackCooldown;delete p.wellExitArmed;g.onSound?.('portal',p);
+  delete p.wellReturn; delete p.wellAttackCooldown;delete p.wellExitArmed;if(!stairs)g.onSound?.('portal',p);
   arrivalGuarded.delete(p);
   d.entryReady = d.entryReady.filter(id => id !== p.id); d.closing = null;
   for (const pet of [p.hunterPet, p.ritualPet].filter(a => a?.spiritGhost))
     Object.assign(pet, {room: null, x: p.x, y: p.y});
   g.message?.('You climb back to the ' + (d.mausoleum ? 'graveyard.' : d.sourceEnvironment === 'house' ? 'house grounds.' : 'forest.'));
-  g.onSound?.('doorClose', p); g.persist?.();
+  if(stairs)spellTransition(g,p,{sound:'stairsUp'});else g.onSound?.('doorClose', p); g.persist?.();
   return true;
 }
 export function lootOldWellChest(g, p) {

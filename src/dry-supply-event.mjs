@@ -1,4 +1,5 @@
-import {give} from './items.mjs';
+import {openWorldChest} from './world-chest.mjs';
+import {emitGameplayFx} from './gameplay-fx.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
 import {wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {expeditionPlayers,expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
@@ -18,6 +19,36 @@ const insidePlayer=(h,p)=>(h?.floors||[]).some(f=>floorAllowed(f)&&insideFloor(f
 const onSurface=(g,p)=>p&&p.hp>0&&!expeditionRoom(g,p)&&!expeditionReality(g,p)&&!p.room&&!p.swimming&&!p.vehicleId&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!p.wingHover&&!p.controlledFollowerId&&!p.heldChickenId&&!(p.jumpHeight>2)&&!(p.groundHeight>4);
 const markerClear=p=>{if(p?.carryingItem===marker)delete p.carryingItem;};
 const allQuests=g=>g.trainTest?.homesteadBoard?.quests||[];
+// Seed once per crate. No new loot is generated on reopen, or after an old
+// save has already awarded its original one-shot item.
+export function drySupplyLoot(q,c){
+ if(Array.isArray(c.loot))return c.loot;
+ if(c.opened)return c.loot=[];
+ const shift=((Number(q.group)||0)%3+3)%3;
+ const options=['starter_sword','dagger','apple'];
+ const extra=options[((c.number-1+shift)%3+3)%3];
+ const rewards=[{type:'potion',qty:1},{type:extra,qty:1}];
+ // Honor old unopened one-shot gold rewards; previously claimed ones never reroll.
+ if(c.reward?.type==='gold'&&Number.isFinite(c.reward.qty)&&c.reward.qty>0)
+  rewards.push({type:'gold',qty:Math.min(8,c.reward.qty)});
+ return c.loot=rewards;
+}
+const chestDescriptor=(q,c)=>({kind:'dry-supply',group:q.group,number:c.number});
+const viewingQuest=(g,q)=>(g.players||[]).some(p=>p.ui?.worldChest?.kind==='dry-supply'&&p.ui.worldChest.group===q.group);
+function syncLootProgress(g,q){
+ let changed=false;
+ for(const c of q.drySupplies.crates){
+  if(!c.revealed||!Array.isArray(c.loot))continue;
+  const claimed=!c.loot.some(Boolean);
+  if(c.opened!==claimed){c.opened=claimed;changed=true;}
+ }
+ const n=q.drySupplies.crates.filter(c=>c.opened).length;
+ if(q.index!==n){q.index=n;changed=true;}
+ if(changed)g.persist?.();
+ // Home quests are retired when complete. Do not remove a container from
+ // beneath an active chest UI or any unclaimed loot.
+ return n===q.drySupplies.crates.length&&!viewingQuest(g,q);
+}
 function candidate(g,house,p,inside,used){
  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||used.some(other=>near(p,other,30)))return false;
  if(inside!==drySupplyInside(house,p.x,p.y))return false;
@@ -66,9 +97,8 @@ export function initializeDrySupplies(g,s,q,boardLanding){
   }
  }
  if(points.length!==3)return false;
- const turn=Math.abs(Number(q.group)||0)%3;
- const rewards=[{type:'potion',qty:1},{type:'gold',qty:8},(turn%2)?{type:'potion',qty:1}:{type:'gold',qty:8}];
- q.drySupplies={crates:points.map((p,i)=>({...p,number:i+1,spawnX:p.x,spawnY:p.y,lastX:p.x,lastY:p.y,reward:rewards[(i+turn)%3],opened:false,carrier:null})),unlocked:false};
+ q.drySupplies={crates:points.map((p,i)=>({...p,number:i+1,spawnX:p.x,spawnY:p.y,lastX:p.x,lastY:p.y,opened:false,carrier:null})),unlocked:false};
+ for(const c of q.drySupplies.crates)drySupplyLoot(q,c);
  // Old sequential saves have no real crates or previously distributed loot.
  // Convert once, retaining the encounter ID and victory-mark state.
  delete q.carrier;delete q.dropped;delete q.heldAt;delete q.held;q.index=0;
@@ -84,7 +114,7 @@ function updateUnlock(g,q){
  s.secured=n;
  if(!s.unlocked&&n===3){
   s.unlocked=true;
-  g.message?.('All 3 supply crates sheltered! Open each crate for its reward.');
+  g.message?.('All 3 supply crates sheltered! Open each little chest and collect its supplies.');
   g.onSound?.('magic',q);
   return true;
  }
@@ -129,7 +159,7 @@ export function tickDrySupplies(g,s,q,boardLanding){
   p.carryingItem=marker;
  }
  if(updateUnlock(g,q))g.persist?.();
- return state.crates.every(c=>c.opened);
+ return syncLootProgress(g,q);
 }
 function target(g,p){
  if(!eligible(g,p))return null;
@@ -149,7 +179,7 @@ function target(g,p){
 export function drySupplyPrompt(g,p){
  const t=target(g,p);if(!t)return '';
  const n=t.q.drySupplies.secured??countInside(g,t.q);
- return t.action==='place'?'SET SUPPLY CRATE DOWN':t.action==='open'?'OPEN DRY SUPPLIES':n+'/3 SHELTERED - PICK UP CRATE';
+ return t.action==='place'?'SET SUPPLY CRATE DOWN':t.action==='open'?'OPEN SUPPLY CHEST':n+'/3 SHELTERED - PICK UP CRATE';
 }
 export function interactDrySupplies(g,p){
  const t=target(g,p);if(!t)return false;
@@ -162,14 +192,12 @@ export function interactDrySupplies(g,p){
   g.onSound?.('pickup',c);g.persist?.();return true;
  }
  if(action==='open'){
-  if(!s.unlocked||c.opened)return true;
-  if(c.reward.type==='potion'&&!give(p.inventory,'potion',1)){
-   g.message?.('Make room in your pack for the health potion.');return true;
-  }
-  if(c.reward.type==='gold')p.coins=(p.coins||0)+c.reward.qty;
-  c.opened=true;q.index=s.crates.filter(c=>c.opened).length;
-  g.message?.((c.reward.type==='gold'?c.reward.qty+' gold':'Health potion')+' found. '+q.index+'/3 crates opened.');
-  g.onSound?.('pickup',c);g.persist?.();return true;
+  if(!s.unlocked||c.opened||p.fate==='ghost')return true;
+  drySupplyLoot(q,c);
+  if(!openWorldChest(g,p,chestDescriptor(q,c),'Dry supply chest '+c.number))return true;
+  c.revealed=true;
+  emitGameplayFx(g,'chest',c);
+  g.onSound?.('chestOpen',c);g.persist?.();return true;
  }
  c.carrier=p.id;c.x=p.x;c.y=p.y;p.carryingItem=marker;updateUnlock(g,q);
  g.message?.('Carry this crate inside and set it down.');g.onSound?.('pickup',c);g.persist?.();return true;
@@ -177,7 +205,7 @@ export function interactDrySupplies(g,p){
 export function drySupplyPieces(q){
  const s=q.drySupplies;if(!s)return [];
  return s.crates.map(c=>({...c,drySupply:true,secured:s.secured||0,unlocked:s.unlocked,
-  label:c.opened?'Empty crate':c.carrier!=null?'Carry indoors':s.unlocked?'Open supplies':'Crate '+c.number+' - '+(s.secured||0)+'/3 sheltered'}));
+  label:c.opened?'Empty chest':c.carrier!=null?'Carry indoors':s.unlocked?(c.revealed?'Loot supplies':'Supply chest '+c.number):'Crate '+c.number+' - '+(s.secured||0)+'/3 sheltered'}));
 }
 
 // Runs for each scene: clean abandoned crate pose even if nobody remains in

@@ -1,6 +1,6 @@
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawTreeBranches,drawTreeTrunk,paintTreeFoliage,treeStructure} from './forest-tree-art.mjs';
-import {MOUNTAIN_ASCENT,MOUNTAIN_CAVE_TRAIL,MOUNTAIN_UPPER_HEIGHT,mountainLand,mountainTrail} from './wild-mountain-layout.mjs';
+import {MOUNTAIN_ASCENT,MOUNTAIN_CAVE_TRAIL,MOUNTAIN_UPPER_HEIGHT,mountainLand,mountainTrail,mountainTerrainBlocked} from './wild-mountain-layout.mjs';
 
 const summit=MOUNTAIN_ASCENT.at(-1);
 const summitCairn={x:summit[0]+116,y:summit[1]-72,z:summit[2]};
@@ -39,7 +39,7 @@ function besideProjectedTrail(x,y){
 
 export const mountainPines=pineBeds.flatMap(([x,y,z],bed)=>pineOffsets.flatMap(([dx,dy,baseSize],index)=>{
  const px=x+dx,py=y+dy,screenY=py-z;
- if(!mountainLand(px,py)||!mountainLand(px,screenY)||mountainTrail(px,py,-12)||!besideProjectedTrail(px,screenY))return [];
+ if(!mountainLand(px,py)||!mountainLand(px,screenY)||!mountainTerrainBlocked({},px,py,8)||mountainTrail(px,py,-12)||!besideProjectedTrail(px,screenY))return [];
  const winter=z>=295,size=Math.round((baseSize+(bed+index)%4*4)*(winter?.8:1));
  return [{kind:winter?'snow_tree':'tree',treeType:'pine',season:winter?'winter':'summer',
   x:px,worldY:py,y:screenY,rootY:screenY,z,size,bed,seed:501+37*bed+17*index,procedural:true}];
@@ -187,8 +187,8 @@ export function paintMountainTrailVerges(ctx,trail,high){
     p.poly('#bac9c8',[-15,6],[-11,2],[-4,4],[6,0],[14,3],[17,7],[7,8]);
     p.line('#d6ded7',2,[-5,5],[8,3]);
    }
-   rock(p,-3,4,14+variation*2,7+variation,high&&height>310);
-   rock(p,11,8,6+variation,4+variation*.6,variation%2===0);
+   rock(p,-3,4,9+variation,3+variation*.6,high&&height>310);
+   rock(p,11,8,4+variation*.8,2+variation*.4,variation%2===0);
    if(height>=125&&height<335){
     rock(p,-14,12,5+variation,4,true);rock(p,18,14,7+variation,5,true);
    }

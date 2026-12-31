@@ -11,6 +11,7 @@ const owlLooks={
  hedwig:{...colors,disk:'#fff9e9',feet:'#8f8470',eye:'#e3ad51',mark:'#81919b',beak:'#565447',size:.9},
  pigwidgeon:{ink:'#41352d',black:'#9a7956',shade:'#675449',sheen:'#bb9970',glint:'#e9c493',
   disk:'#f0dec0',feet:'#94775c',eye:'#dba74d',mark:'#6d5344',beak:'#6f5947',barn:true,size:.67},
+ spectacled:{ink:'#332a29',black:'#564136',shade:'#352e29',sheen:'#856957',glint:'#cfb387',disk:'#5a463a',feet:'#bd9d72',eye:'#e7aa46',mark:'#3e352d',beak:'#d4bba0',spectacles:true,size:.9},
  archimedes:{ink:'#41322c',black:'#95663f',shade:'#654833',sheen:'#b58555',glint:'#e1b881',
   disk:'#d5ad78',feet:'#957555',eye:'#ecab4b',mark:'#583e32',beak:'#584435',horns:true,size:1},
 };
@@ -30,7 +31,9 @@ export function drawSnowyOwl(c,a,time=0,size=38,{reflection=false}={}){
  for(const side of [-1,1]){pixelLine(c,p([side*3,0,4]),p([side*3,1,1]),look.glint,3);pixelLine(c,p([side*3,1,0]),p([side*3,4,0]),look.feet);}
  pixelPolygon(c,[p([-5,-6,8]),p([-5,-16,4]),p([5,-16,4]),p([5,-6,8])],look.shade);
  drawRavenWing(c,p,-near,pose,false,look);
- pixelVolume(c,[0,0,13],7,8,8,d,palette);drawRavenWing(c,p,near,pose,true,look);
+ pixelVolume(c,[0,0,13],7,8,8,d,palette);
+ if(look.spectacles&&d!==4){pixelPolygon(c,[p([-5,5,17]),p([5,5,17]),p([6,5,12]),p([3,6,7]),p([-3,6,7]),p([-6,5,12])],'#c7a578');pixelLine(c,p([-4,6,17]),p([4,6,17]),'#e4c69a',1);}
+ drawRavenWing(c,p,near,pose,true,look);
  const z=(pose.flight?18:24)+pose.headTilt,hy=pose.flight?8:5;
  if(look.horns)for(const side of [-1,1]){
   pixelPolygon(c,[p([side*2,hy+1,z+3]),p([side*7,hy-1,z+4]),p([side*8,hy-3,z+10]),p([side*5,hy,z+8])],look.ink);
@@ -43,6 +46,7 @@ export function drawSnowyOwl(c,a,time=0,size=38,{reflection=false}={}){
  }
  if(d!==4){const disk=look.barn?[[-6,3],[-3,5],[0,3],[3,5],[6,3],[6,0],[0,-6],[-6,0]].map(([x,height])=>p([x,hy+4,z+height])):
   [p([-5,hy+4,z+3]),p([5,hy+4,z+3]),p([6,hy+4,z-2]),p([2,hy+5,z-5]),p([-2,hy+5,z-5]),p([-6,hy+4,z-2])];pixelPolygon(c,disk,look.disk);
+ if(look.spectacles){for(const side of [-1,1]){if((d===2||d===3)&&side>0||(d===5||d===6)&&side<0)continue;const eye=p([side*3,hy+5,z+1]);c.fillStyle='#f0d8ab';c.fillRect(Math.round(eye.x)-3,Math.round(eye.y)-3,6,6);c.fillStyle='#5b473b';c.fillRect(Math.round(eye.x)-2,Math.round(eye.y)-2,4,4);}pixelLine(c,p([-1,hy+5,z-1]),p([1,hy+5,z-1]),'#f0d8ab');}
  for(const side of [-1,1]){if((d===2||d===3)&&side>0||(d===5||d===6)&&side<0)continue;const eye=p([side*3,hy+5,z+1]);c.fillStyle=look.eye;c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,3,3);c.fillStyle='#242f39';c.fillRect(Math.round(eye.x),Math.round(eye.y)-1,1,3);}
  pixelPolygon(c,[p([-1,hy+5,z-1]),p([1,hy+5,z-1]),p([0,hy+7,z-4])],look.beak);}
  for(const [x,y,z]of [[-4,-2,17],[3,-4,14],[-3,-2,10],[3,0,9]])pixelLine(c,p([x-1,y,z]),p([x+1,y,z-1]),look.mark);

@@ -1,4 +1,4 @@
-import {summonedSlotOccupied} from './pet-limits.mjs';
+import {companionSlotOccupied} from './pet-limits.mjs';
 import {FOSSIL_HOLLOW,NOSE,CAMP,hollowArtSubjects,drawHollowArt,insideRibs} from './fossil-hollow-art.mjs';
 import {drawCampsite,campsiteSubjects,campsitePrompt,interactCampsite} from './wild-campsite.mjs';
 import {expeditionReality as inTwilightReality,expeditionRoom} from './expedition-player-layers.mjs';
@@ -153,7 +153,7 @@ export function voidMoonveilKill(g,actor){
 }
 export function useVoidCrystal(g,p){
  if(p.hunterPet){if(p.hunterPet.voidFamiliar){p.hunterPet=null;g.message?.('The young Moonveil Cat returns to its crystal.');g.persist?.();return true;}return false;}
- if(summonedSlotOccupied(g,p))return false;
+ if(companionSlotOccupied(p))return false;
  const pet={id:g.nextId++,kind:'graveyard_cat',runeboundCat:true,voidFamiliar:true,name:'Moonveil Kit',owner:p.id,ownerProfileId:p.profileId,
   x:p.x-24,y:p.y+24,hp:90,maxHp:90,speed:128,damage:14,state:'idle',faction:'ally',hunterPet:true,moving:false,step:0,faceX:p.faceX||0,faceY:p.faceY||1,cooldown:0,equipment:{},inventory:[]};
  p.hunterPet=pet;g.message?.(`The ${ITEMS.void_crystal.name} opens. Your Moonveil Kit follows you.`);g.onSound?.('magic',p);g.persist?.();return true;

@@ -1,4 +1,5 @@
 import {noteTwilightFireCoverage} from './twilight-fire-coverage.mjs';
+import {drawStarterChest} from './starter-chest.mjs';
 import {isLightningRodQuest,drawLightningRod} from './homestead-lightning-rod.mjs';
 import {boardMarkerEnabled} from './board-marker-setting.mjs';
 import {compilePixelRecipe} from './pixel-recipe.mjs';
@@ -149,18 +150,16 @@ export function drawHomesteadSuctionActor(c,renderer,p,portal,time,size){
 function drawDrySupply(c,point,labelOffset){
  c.save();
  if(point.carrier==null){
-  objectiveProp(c,'crate',point.x,point.y);
-  c.translate(Math.round(point.x),Math.round(point.y));
-  if(point.opened){
-   // Open lid and dark interior; the contents have already been claimed.
-   c.fillStyle='#35271f';c.fillRect(-8,-14,16,7);c.fillStyle='#a76f3e';c.fillRect(-9,-21,18,7);
-   c.fillStyle='#dec18b';c.fillRect(-8,-21,16,2);c.fillStyle='#593822';c.fillRect(-8,-16,16,2);
+  if(point.unlocked){
+   c.save();c.translate(Math.round(point.x),Math.round(point.y)-4);
+   c.fillStyle='#0005';c.beginPath();c.ellipse(0,6,15,4,0,0,Math.PI*2);c.fill();
+   c.scale(.25,.25);drawStarterChest(c,{x:0,y:0},point.revealed||point.opened?1:0);c.restore();
   }else{
-   c.fillStyle=point.unlocked?'#b3efaa':'#dfc184';c.fillRect(-3,-11,6,6);
-   c.fillStyle='#42382d';c.fillRect(-1,-9,2,3);
-   c.strokeStyle=point.unlocked?'#b3efaa':'#dfc184';c.lineWidth=1;c.beginPath();c.arc(point.unlocked?3:0,-12,2,Math.PI,Math.PI*2);c.stroke();
+   objectiveProp(c,'crate',point.x,point.y);
+   c.save();c.translate(Math.round(point.x),Math.round(point.y));
+   c.fillStyle='#dfc184';c.fillRect(-3,-11,6,6);c.fillStyle='#42382d';c.fillRect(-1,-9,2,3);
+   c.strokeStyle='#dfc184';c.lineWidth=1;c.beginPath();c.arc(0,-12,2,Math.PI,Math.PI*2);c.stroke();c.restore();
   }
-  c.translate(-Math.round(point.x),-Math.round(point.y));
  }
  // The carried crate is painted at the hero's native hand pose, never as a
  // second floating prop. Keep this label above the head.

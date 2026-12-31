@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {SQUID_HOME} from './northern-rail-layout.mjs';
 import {trainLocal} from './train-track.mjs';
 import {NORTHERN_SQUID_EXTENT,northernSquidCrossing,squidWaterBlocked,squidWaterClear,squidWaterPath} from './northern-squid-water.mjs';
@@ -151,7 +152,7 @@ export function tickPearlwaterSquid(g,actor,swimmers,dt){
    actor.mode='squeeze';goal=actor;grip=1;
    // Contact is already validated on the water layer. Generic enemy damage would
    // recheck the passenger deck and mistake it for a wall above this interaction.
-   g.hurt?.(target,26);target.stun=Math.max(target.stun||0,.7);
+   g.hurt?.(target,26);applyTimedStatus(target,'stun',.7);
    g.effects?.push({x:target.x,y:target.y-21,life:.95,text:'Squeezed!',color:'#f8baa0'});
    g.onSound?.('splash',target);
   }

@@ -1,6 +1,6 @@
 import {drawPurpleBloom} from './purple-bloom.mjs';
 import {projectPoint} from './player-motion.mjs';
-import {paintLayers} from './render-order.mjs';
+import {paintLayers,capturingLayers} from './render-order.mjs';
 import {pixelLine,pixelPolygon,pixelVolume} from './pixel-shapes.mjs';
 export function flowerDefaults(legacy){
  const m=structuredClone(legacy);m.artGeneration=2;m.name='Carnivorous bloom / four thorned petals';
@@ -23,11 +23,28 @@ export function drawCarnivorous(c,actor,model,pose,d){
  const wilt=Math.max(.22,Math.min(1,head[2]/31)),radius=s.headRadius*1.65*wilt;
  // A rooted rosette of pointed leaves, not a rectangular base tile.
  add('Root',['pelvis'],()=>{for(let i=0;i<7;i++){const a=i*Math.PI*2/7,base=pose.pelvis,tip=[base[0]+Math.cos(a)*17,base[1]+Math.sin(a)*13,base[2]+1];pixelPolygon(c,[v(base[0],base[1],base[2]),v(base[0]+Math.cos(a+.45)*9,base[1]+Math.sin(a+.45)*7,3),projectPoint(tip,d),v(base[0]+Math.cos(a-.45)*9,base[1]+Math.sin(a-.45)*7,3)],i%2?pal.body:pal.shade);pixelLine(c,p.pelvis,projectPoint(tip,d),pal.light);}},-100);
- for(const [a,b]of [['pelvis','stem1'],['stem1','stem2'],['stem2','neck'],['neck','head']])add('Stem '+b,[b,a],()=>{
-  pixelLine(c,p[a],p[b],pal.outline,s.limbWidth+3);pixelLine(c,p[a],p[b],pal.shade,s.limbWidth+1);pixelLine(c,{x:p[a].x-1,y:p[a].y},{x:p[b].x-1,y:p[b].y},pal.body,s.limbWidth-1);
-  const top=p[b];pixelLine(c,{x:top.x-3,y:top.y},{x:top.x+3,y:top.y},pal.light,2);
-  pixelPolygon(c,[{x:top.x+3,y:top.y+2},{x:top.x+7,y:top.y+4},{x:top.x+3,y:top.y+6}],pal.shade);
- });
+ const stem=[['pelvis','stem1'],['stem1','stem2'],['stem2','neck'],['neck','head']];
+ // A stem is one continuous branch. Paint all outlines before any
+ // interior pixels, so a later bone's cap cannot slice across its neighbor.
+ // Keep explicit per-bone layers when an authored rig overrides their art.
+ const custom=capturingLayers(model)||stem.some(([,b])=>model.boneSprites?.['Stem '+b]?.[d])||
+  model.renderOrder?.[d]?.some(id=>stem.some(([,b])=>id==='Stem '+b));
+ if(custom){
+  for(const [a,b]of stem)add('Stem '+b,[b,a],()=>{
+   pixelLine(c,p[a],p[b],pal.outline,s.limbWidth+3);
+   pixelLine(c,p[a],p[b],pal.shade,s.limbWidth+1);
+   pixelLine(c,{x:p[a].x-1,y:p[a].y},{x:p[b].x-1,y:p[b].y},pal.body,s.limbWidth-1);
+  });
+ }else {
+  add('Stem stem1',['stem1','pelvis','stem2','neck','head'],()=>{
+   const segments=stem.filter(([,b])=>visible(b));
+   for(const [,b] of segments){const top=p[b];pixelPolygon(c,[{x:top.x+3,y:top.y+2},{x:top.x+7,y:top.y+4},{x:top.x+3,y:top.y+6}],pal.shade);}
+   for(const [a,b] of segments)pixelLine(c,p[a],p[b],pal.outline,s.limbWidth+3);
+   for(const [a,b] of segments)pixelLine(c,p[a],p[b],pal.shade,s.limbWidth+1);
+   for(const [a,b] of segments)pixelLine(c,{x:p[a].x-1,y:p[a].y},{x:p[b].x-1,y:p[b].y},pal.body,s.limbWidth-1);
+   for(const [a,b] of segments)pixelLine(c,{x:p[a].x-2,y:p[a].y},{x:p[b].x-2,y:p[b].y},pal.light,1);
+  },-90);
+ }
  for(const n of ['leafL','leafR'])add('Stem '+n,[n,'stem1'],()=>{const q=p[n],a=p.stem1;pixelPolygon(c,[a,{x:q.x-4,y:q.y+2},{x:q.x+(n==='leafL'?-5:5),y:q.y-3},{x:q.x+2,y:q.y-6}],pal.body);pixelLine(c,a,q,pal.light);});
  add('Head',['head'],()=>pixelVolume(c,[head[0],head[1]+2,head[2]],5,3,4,d,{body:pal.face,shade:pal.shade,light:pal.detail,outline:pal.outline}));
  const front=d<3||d>5,count=4;

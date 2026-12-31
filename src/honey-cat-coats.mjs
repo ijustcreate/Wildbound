@@ -47,7 +47,7 @@ function hash(value){
 }
 
 const frodoWhite=fur('#f2eee5','#b8b8b5','#fffdf1','#4d4039');
-const frodoBase=tabby('frodo',fur('#a58a6e','#6f5d4d','#ceb79b','#4d4039'),fur('#675345','#473b35','#99816a','#4d4039'),frodoWhite,'#b2c36b');
+const frodoBase=tabby('frodo',fur('#92938f','#626662','#c3c5bd','#4d4039'),fur('#5c493c','#3e322b','#856b55','#4d4039'),frodoWhite,'#b2c36b');
 const frodoCoat={...frodoBase,bib:frodoWhite,muzzle:frodoWhite,paws:frodoWhite,headPattern:pattern('frodo-white-blaze',(x,y,z)=>Math.abs(x)<.26&&y>.28&&z>-.54?frodoWhite:frodoBase.headPattern.material(x,y,z))};
 export function honeyCatCoat(actor){
  if(actor.catCoat==='frodo-tabby')return frodoCoat;

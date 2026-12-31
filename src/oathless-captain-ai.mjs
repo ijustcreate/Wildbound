@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import { rules } from "./definitions.mjs";
@@ -63,7 +64,7 @@ function swing(g, e, targets, range, mult, stagger = false) {
     if (d > range || ((p.x - e.x) * e.faceX + (p.y - e.y) * e.faceY) / d < 0.35)
       continue;
     if (hit(g, e, p, mult) && stagger && p.hp > 0) {
-      p.stun = Math.max(p.stun || 0, 0.4);
+      applyTimedStatus(p,'stun',.4);
       p.stunMax = p.stun;
       g.moveActor(p, e.faceX * 20, e.faceY * 20);
     }
@@ -91,7 +92,7 @@ export function tickCaptain(g, e, targets, dt, stats = {}, beh = {}) {
     return;
   }
   const trap = g.traps?.find((t) => t.life > 0 && dist(t, e) < 30);
-  if (trap?.variant === "slow") e.rooted = Math.max(e.rooted, 0.5);
+  if (trap?.variant === "slow") applyTimedStatus(e,'rooted',.5);
   else if (trap) {
     trap.life = 0;
     e.attack = 0;

@@ -1,5 +1,7 @@
 import {MAIN_WILDS_ROUTE,NORTH_RAIL_ROUTE,WILDS_JUNCTION_STOPS} from './northern-rail-layout.mjs';
 import {nearestTrainTrack,trainCars} from './train-track.mjs';
+import {railServiceForRoute,railServiceOfRide} from './railway-service-id.mjs';
+export {railServiceForRoute,railServiceOfRide} from './railway-service-id.mjs';
 
 export const RAILWAY_SERVICES=Object.freeze(['A','B']);
 const SERVICE_FIELDS=[
@@ -20,17 +22,6 @@ const cachedCars=new WeakMap();
 const CONSIST_REVISION=2;
 function clearOldCastChatter(state){
  delete state.studentSpeech;delete state.studentConversations;delete state.conductorSpeech;
-}
-
-export function railServiceForRoute(route){
- const id=typeof route==='string'?route:route?.id;
- return id===MAIN_WILDS_ROUTE?'A':id===NORTH_RAIL_ROUTE?'B':null;
-}
-
-export function railServiceOfRide(t,ride){
- if(!ride)return null;
- if(!t?.railServiceState)return t?.railService??railServiceForRoute(t?.route)??'A';
- return ride.service==='A'||ride.service==='B'?ride.service:t.legacyRailService??'A';
 }
 
 export const onCurrentRailService=(t,ride)=>!!ride&&(!t.railServiceState||railServiceOfRide(t,ride)===t.railService);

@@ -1,3 +1,5 @@
+import {GREYHAVEN_CRYSTAL} from './greyhaven-crystal-site.mjs';
+import {divinationCrystalActive} from './hogwarts-divination-interactions.mjs';
 import {paintAOWalls,paintAmbientContact,paintActorAO} from './ambient-occlusion.mjs';
 import {drawKnownHearthRunes} from './floo-travel.mjs';
 import {ALLEY_SHOP_HEARTH as RUNE_SHOP} from './diagon-alley.mjs';
@@ -11,6 +13,7 @@ import {placePlayMap,registerPlayMap} from './play-map-layout.mjs';
 import {drawTrainToast} from './train-toast.mjs';
 import {drawExpeditionCompanion,expeditionCompanionSubjects} from './expedition-companion-art.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
+import {drawStoragePortals} from './storage-portals.mjs';
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {drawTwilightMinimapFrame,twilightMapColors} from './twilight-minimap-style.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
@@ -98,6 +101,10 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  ctx.save();ctx.translate(origin.x,origin.y);drawCastleInteriorGround(ctx,story,g.time,raised);
  if(g.liveEditView?.shadows!==false){const plan=castleInteriorPlan(story);if(plan){paintAOWalls(ctx,plan.walls,plan.floors);for(const f of plan.furniture||[])if(f.w>0&&f.h>0)paintAmbientContact(ctx,{x:f.x+f.w/2,y:f.y+f.h*.67,rx:f.w/2+4,ry:Math.min(24,f.h*.33+5),material:'stone',box:true,opacity:.72});}}
  ctx.restore();
+ // The dedicated castle renderer returns before the generic railway portal
+ // pass. Paint the same current-floor storage portals in world coordinates.
+ const {x:cx,y:cy,zoom=1}=renderer.camera;
+ drawStoragePortals(ctx,g,door=>Math.abs(door.x-cx)<=w/(2*zoom)+90&&Math.abs(door.y-cy)<=h/(2*zoom)+100);
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
  const warden=story===4&&g.enemies.find(e=>e.vigilRole==='warden'&&e.hp>0);
@@ -114,9 +121,15 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  });
  const actors=[...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[])].filter(a=>!a.room&&!a.controlledBy);
  const companions=expeditionCompanionSubjects(g).map(companion=>({companion,depth:companion.depth-origin.y}));
+ const residents=castleResidents(g,story);
+ const coffin=castleInteriorPlan(story)?.furniture.find(f=>f.kind==='coffin');
+ const sleeper=coffin&&residents.find(r=>r.sleeping);
  const subjects=[
-  ...castleInteriorSubjects(story,g.time,raised,flooFireTint(g,GREYHAVEN_HEARTH.id),g.trainTest.vigilSlide,renderer.animator,g.trainTest.vigilStage),
-  ...castleResidents(g,story).map(resident=>({resident,depth:resident.sleeping?resident.y+25:resident.y})),
+  ...castleInteriorSubjects(story,g.time,raised,flooFireTint(g,GREYHAVEN_HEARTH.id),g.trainTest.vigilSlide,renderer.animator,g.trainTest.vigilStage,divinationCrystalActive(g,GREYHAVEN_CRYSTAL.id),!!sleeper),
+  // A sleeping Count paints the occupied coffin, not a standing actor.
+  // Sort it by the same real furniture foot as the open version and never
+  // paint both lids in one frame.
+  ...residents.map(resident=>({resident,depth:resident===sleeper?coffin.y+coffin.h:resident.y})),
   ...greyhavenCastSubjects(g,story,renderer.animator),
   ...actors.map(actor=>({actor,depth:actor.y-origin.y})),
   ...companions,

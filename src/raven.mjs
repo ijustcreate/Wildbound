@@ -1,3 +1,4 @@
+import {} from './train-combat-shelter.mjs';
 import {ITEMS} from './items.mjs';
 import {enemyCanSeeTarget} from './enemy-sight.mjs';
 import {BOUNDLESS_SAFE_RADIUS} from './boundless-world.mjs';
@@ -335,15 +336,15 @@ export function tickRaven(g,e,dt) {
   if (e.hp<=0) return true;
   dt=Math.max(0,finite(dt,0));
   if (g.phase && g.phase!=='play' || g.openingBoard || g.paused) return true;
-  for (const key of ['flash','hit','attack','cooldown','frozen','healEffect','summonPulse']) e[key]=Math.max(0,(e[key]||0)-dt);
+  for (const key of ['flash','hit','attack','cooldown','frozen','stun','healEffect','summonPulse']) e[key]=Math.max(0,(e[key]||0)-dt);
   const s=e.raven;
   // Cache age is time-based even when an attack/recovery stops movement.
   if (s.route) s.route.ttl=Math.max(0,s.route.ttl-dt);
   if (s.failedRoutes) s.failedRoutes=s.failedRoutes.map(r=>({...r,ttl:r.ttl-dt})).filter(r=>r.ttl>0);
-  if (e.frozen>0 || e.stunned>0) return true;
+  if (e.frozen>0 || e.stun>0) return true;
   if (e.state==='snared') {e.timer=Math.max(0,(e.timer||0)-dt);if (!e.timer)e.hp=0;return true;}
   s.phaseTime+=dt;
-  const visible=(g.players || []).filter(p=>enemyCanSeeTarget(e,p));
+  const visible=(g.players || []).filter(p=>enemyCanSeeTarget(e,p,g));
   manageFlock(g,e,dt,visible);
   const f=s.flock;
   let target=null,best=Infinity;

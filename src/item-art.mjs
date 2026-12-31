@@ -22,6 +22,7 @@ import {paintReaperItem} from './reaper-art.mjs';
 import {paintHockeyItem} from './hockey-gear-art.mjs';
 import {HOCKEY_ITEMS} from './hockey-items.mjs';
 import {paintChristmasItem} from './christmas-art.mjs';
+import {paintGeometerCompass} from './geometry-compass-art.mjs';
 import {paintHolidayItem} from './holiday-items.mjs';
 import {paintGhostItem} from './ghost-art.mjs';
 import { ITEMS, itemKind } from "./items.mjs";
@@ -152,6 +153,7 @@ export function paintItem(c, type) {
     return;
   }
   if(paintZonkoConsumableIcon(c,type))return;
+  if(paintGeometerCompass(c,type))return;
   if(paintHolidayItem(c,type))return;
   if(paintPirateCaptainItem(c,type))return;
   if(type==='glaive')return paintGlaiveIcon(c);

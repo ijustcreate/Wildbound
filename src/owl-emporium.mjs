@@ -9,7 +9,9 @@ export const BIRD_CAGES={
  ...EMPORIUM_OWLS,
  [PIRATE_PARROT_CAGE]:{name:'Scarlet Parrot',variant:'parrot',color:'#cc5344'},
 };
-export const emporiumOwlVariant=variant=>Object.values(BIRD_CAGES).find(bird=>bird.variant===variant);
+// Station rescue is not purchasable stock or a cage item.
+export const STATION_OWL=Object.freeze({name:'Spectacled Owl',variant:'spectacled',color:'#bc9562',description:'A dark woodland owl with pale cream spectacles and a warm buff breast.'});
+export const emporiumOwlVariant=variant=>variant===STATION_OWL.variant?STATION_OWL:Object.values(BIRD_CAGES).find(bird=>bird.variant===variant);
 
 export const EMPORIUM_OWL_ITEMS={...Object.fromEntries(Object.entries(EMPORIUM_OWLS).map(([id,owl])=>[
  id,{name:owl.name+' · owl cage',stack:1,rarity:'uncommon',color:owl.color,supplyOnly:true,sellPrice:Math.floor(owl.price/2),

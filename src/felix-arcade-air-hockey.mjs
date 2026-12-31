@@ -1,3 +1,4 @@
+import {handheldProfile} from './handheld-profile.mjs';
 import {arcadeManaged,arcadePlayerPane,prepareArcadeWindow,registerArcadeView,blockingArcadeDialog,arcadeDeviceDialog} from './felix-arcade-session-view.mjs';
 /*! @license Portions adapted from AirHockey, commit 354cf3c7dd8938edf88b45482156b16400bcb699.
 MIT License
@@ -487,15 +488,24 @@ function closeState(s,why){
 export function closeFelixAirHockey(reason='leave'){if(!active)return false;const s=active;if(isArcadeExitRequest(reason)&&isActiveArcadeRound(s.engine.getState().mode)){if(!s.question){clearInput(s);updateHockeySlide(null);stopHockeyEffects();const reset=()=>{s.question=null;clearInput(s);for(const p of s.padSlots)if(p!=null)s.padRelease.add(p);};s.question=createArcadeQuestion(s.dialog,{yes:()=>{reset();closeState(s,'confirmed-exit');},no:reset});}return true;}closeState(s,reason);return true;}
 function place(s){
  const view=globalThis.visualViewport,visible={left:view?.offsetLeft||0,top:view?.offsetTop||0,width:view?.width||innerWidth,height:view?.height||innerHeight};const pane=arcadePlayerPane(s.world,s.hero.id,visible);const v={offsetLeft:pane?.x??visible.left,offsetTop:pane?.y??visible.top},ww=pane?.w??visible.width,hh=pane?.h??visible.height,portrait=hh>ww;
- const margin=ww<450||hh<500?7:13;
- // Allocate only small physical score/control bars; the table takes remaining viewport.
- const chrome=portrait?(hh<620?164:166):(hh<500?103:135);
+ const model=s.engine.getState(),soloPlay=!!handheldProfile()&&!pane?.split&&ww>=440&&hh>=350
+  &&expeditionPlayers(s.world).filter(p=>!p.spectator&&p.hp>0).length===1
+  &&model.match==='solo'&&model.mode!=='lobby';
+ const margin=soloPlay?4:ww<450||hh<500?7:13;
+ // Keep the real scoreboard, not the decorative marquee. Explicit table
+ // bounds preserve both native orientations and pointer coordinates.
+ const chrome=soloPlay?(portrait?118:77):portrait?(hh<620?164:166):(hh<500?103:135);
  const ratio=portrait?H/W:W/H;
- const tableW=Math.max(140,Math.floor(Math.min(ww-2*margin-22,(hh-2*margin-chrome)*ratio,portrait?500:1000)));
- const sig=[portrait,tableW,ww,hh,v?.offsetLeft||0,v?.offsetTop||0].join('|');
+ const unitW=portrait?9:16,unitH=portrait?16:9;
+ const tableW=soloPlay?unitW*Math.floor(Math.min((ww-2*margin-12)/unitW,(hh-2*margin-chrome)/unitH))
+  :Math.max(140,Math.floor(Math.min(ww-2*margin-22,(hh-2*margin-chrome)*ratio,portrait?500:1000)));
+ const sig=[portrait,tableW,ww,hh,v?.offsetLeft||0,v?.offsetTop||0,soloPlay].join('|');
  if(s.layout===sig)return;s.layout=sig;
  if(s.portrait!==portrait){clearInput(s);s.portrait=portrait;}
  s.dialog.dataset.portrait=String(portrait);s.dialog.dataset.compact=String(hh<620||ww<360);
+ s.dialog.classList.toggle('handheld-air-hockey-play',soloPlay);
+ if(soloPlay){s.stage.style.width=tableW+'px';s.stage.style.height=Math.round(tableW/ratio)+'px';s.dialog.style.width=tableW+12+'px';}
+ else {s.stage.style.removeProperty('width');s.stage.style.removeProperty('height');s.dialog.style.removeProperty('width');}
  s.dialog.style.setProperty('--ah-table-w',tableW+'px');
  s.dialog.style.left=Math.round((v?.offsetLeft||0)+ww/2)+'px';s.dialog.style.top=Math.round((v?.offsetTop||0)+hh/2)+'px';
 }
@@ -510,7 +520,7 @@ function clearSecondPlayer(s){s.secondHero=null;s.secondDevice=null;const pad=s.
 function transition(s,fn){persistHockey(s,true);clearInput(s);fn();persistHockey(s,true);sync(s,true);}
 function chargeHockey(s,begin){
  const previous=s.profileSlot,previousFull=s.noCheckpoint;s.profileSlot=freshArcadeSaveSlot('air-hockey',s.hero,{preferLegacy:true});s.noCheckpoint=s.profileSlot==null;
- const result=paidArcadeStart(s.world,s.hero,()=>beginArcadeRecordRun(s,begin),{onDenied:()=>{s.creditDenied=true;s.phase='';sync(s,true);},onPaid:()=>{s.creditDenied=false;}});if(!result){s.profileSlot=previous;s.noCheckpoint=previousFull;}return result;
+ const result=paidArcadeStart(s.world,s.hero,()=>beginArcadeRecordRun(s,begin),{creditAnchor:s.stage,onDenied:()=>{},onPaid:()=>{s.creditDenied=false;}});if(!result){s.profileSlot=previous;s.noCheckpoint=previousFull;}return result;
 }
 function paidHockeyTransition(s,begin){
  persistHockey(s,true);

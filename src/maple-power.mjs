@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {poles,X,Y,poleBroken,courtStructures} from './maple-court.mjs';
 
 // Eight headings in the same screen projection for timber, insulators and wires.
@@ -46,7 +47,7 @@ export function shockContact(g,p){
     const damage=(p.maxHp||100)*(.15+Math.random()*.15);
     g.hurt(p,damage,null,{shieldChecked:true,unmitigated:true});
     if(p.hp>=before||p.hp<=0)return;
-    p.stun=p.stunMax=1;p.wireShockUntil=g.time+1;p.wireSafeUntil=g.time+1.65;
+    applyTimedStatus(p,'stun',1,true);p.stunMax=p.stun;p.wireShockUntil=g.time+1;p.wireSafeUntil=g.time+1.65;
     p.dashTime=0;p.charge=0;p.moving=false;
     delete p.swordDash;delete p.swordStrike;
     for(let j=0;j<6;j++)g.moveActor(p,d?dx/d*4:0,d?dy/d*4:4);

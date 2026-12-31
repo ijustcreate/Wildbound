@@ -1,3 +1,4 @@
+import {trainCombatSheltered} from './train-combat-shelter.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {creatures} from './definitions.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
@@ -35,6 +36,7 @@ function tickFriendly(g,e,dt,cfg){
  e.state=e.attack>0?'attack':'idle';e.animationAction=null;e.poseTime=null;
  // Also migrate already-charmed actors from older saved sessions.
  for(const key of ['playerFrame','animationProgress','animationTime','night'])delete e[key];
+ if(owner&&trainCombatSheltered(g,owner)){delete e.foxAllyAttack;e.attack=0;e.state='idle';e.animationAction=null;e.poseTime=null;return;}
  if(isFox(e)){
   e.foxBiteCooldown=Math.max(0,(e.foxBiteCooldown||0)-dt);
   const a=e.foxAllyAttack;

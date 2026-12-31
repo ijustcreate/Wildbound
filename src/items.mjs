@@ -48,7 +48,9 @@ import {WARDROBE_ITEMS} from './wardrobe-items.mjs';
 import {HOCKEY_ITEMS} from './hockey-items.mjs';
 import {BABBLEFISH_ITEMS} from './babblefish-items.mjs';
 import {LIBRARY_ITEMS} from './library-items.mjs';
+import {FISH_ITEMS,fishingVendorValue} from './fishing-species.mjs';
 export const ITEMS = {
+  geometers_compass:{name:'Geometer’s Compass',stack:1,rarity:'unique',supplyOnly:true,questReward:true,sellPrice:0,color:'#d4a96a',description:'A brass compass enchanted by Professor Septima Venn. Awarded to an explorer who completes the Geometry & Metaphysics exam. A keepsake of careful reasoning.'},
   ...Object.fromEntries(Object.entries(NEFF_BEANIE_ITEMS).map(([id,item])=>[id,{...item}])),
   ...LIBRARY_ITEMS,
   ...BABBLEFISH_ITEMS,
@@ -56,15 +58,13 @@ export const ITEMS = {
   ...WARDROBE_ITEMS,
   ...HOCKEY_ITEMS,
   shadow_kyber_core:{name:'Shadow Kyber Core',base:'dark_essence',stack:999,material:true,supplyOnly:true,questReward:true,sellPrice:0,color:'#b98bf2',description:'The silent heart of your mirror-self’s saber. Combine with 1 Legendary Essence at Old Daka’s temple forge.'},
-  whale_fishing_pole:{name:'Marlow fishing pole',slot:'hand1',eitherHand:true,stack:1,supplyOnly:true,color:'#b99a69',sellPrice:7,description:'Equip in either hand. Face water and interact to cast. Press jump or interact when the float dips.'},
-  silverfin:{name:'Silverfin',stack:10,color:'#a7c4bf',sellPrice:6,description:'A slender silver fish with a forked tail.'},
-  amber_perch:{name:'Amber perch',stack:10,color:'#d6a14d',sellPrice:8,description:'A golden fish with dark bars and a spiny dorsal fin.'},
-  blue_darter:{name:'Blue darter',stack:10,color:'#66b7d0',sellPrice:10,description:'A small blue fish with a bright lateral stripe.'},
+  whale_fishing_pole:{name:'Marlow fishing pole',slot:'hand1',eitherHand:true,stack:1,supplyOnly:true,color:'#b99a69',sellPrice:7,description:'Equip in either hand. Face water and interact to cast. Press jump or interact when the float dips, then reel when the marker reaches green.'},
+  ...FISH_ITEMS,
   white_figure_skates:{name:'White Figure Skates',base:'boots',slot:'feet',stack:1,supplyOnly:true,rarity:'rare',color:'#e5f1f1',artColor:'#e5f1f1',sellPrice:30,description:'White leather figure skates with steel blades. Gain speed, smooth turns and longer glides on intact ice; leave twin blade trails. Found in the Overlook Maze chest.'},
   castaway_boot:{name:'Castaway boot',base:'boots',slot:'feet',singleBoot:true,shallowSpeed:true,stack:1,rarity:'rare',color:'#997047',artColor:'#997047',sellPrice:12,description:'One enchanted boot. Walk at normal speed in shallow water.'},
   ...albumItems,
   ...BRINEBELL_ITEMS,
-  vixen_hide:{name:'Vixen Hide',base:'cloth',material:true,stack:10,rarity:'rare',supplyOnly:true,questReward:true,sellPrice:0,color:'#c66e35',description:'Hide from The Vixen’s Presto in the woodland near Castle Greyhaven. Nella Kett at Brinebell’s Net Loft can turn one hide into Vixen’s Cowl.'},
+  vixen_hide:{name:'Vixen Hide',base:'cloth',material:true,stack:10,rarity:'rare',supplyOnly:true,questReward:true,sellPrice:0,color:'#c66e35',description:'Hide from the Vixen Queen in the woodland near Castle Greyhaven. Nella Kett at Brinebell’s Net Loft can turn one hide into Vixen’s Cowl.'},
   vixen_cowl:{name:'Vixen’s Cowl',base:'hat',slot:'head',style:'hood',stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#c66e35',artColor:'#c66e35',trimColor:'#ecdfc2',speedBonus:.2,dashRechargeBonus:1,description:'A fox-head hood with a short fur cape. Master Movement: +20% running speed and twice-as-fast dash recharge while equipped. Crafted by Nella Kett in Brinebell from Vixen Hide.'},
   phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},
   fallen_star_chunk:{name:'Fallen Star Chunk',stack:1,rarity:'unique',color:'#ffdb8d',questReward:true,supplyOnly:true,sellPrice:0,description:'A warm sliver of the star that fell on the north beach of Hogwarts.'},
@@ -1633,8 +1633,8 @@ export function migrateEquipment(p) {
   }
   p.coins = Math.max(0, Math.floor(Number(p.coins) || 0));
 }
-export const sellValue = (type) =>
-  (type?.startsWith('starter_')&&ITEMS[type]?.slot?3:ITEMS[type]?.sellPrice) ?? (ITEMS[type]?.slot || ITEMS[type]?.relic
+export const sellValue = (type,vendor) =>
+  fishingVendorValue(type,vendor) ?? (type?.startsWith('starter_')&&ITEMS[type]?.slot?3:ITEMS[type]?.sellPrice) ?? (ITEMS[type]?.slot || ITEMS[type]?.relic
     ? { common: 8, uncommon: 14, rare: 24, unique: 60, legendary: 150 }[ITEMS[type].rarity] ||
       8
     : { stamina_potion: 5, potion: 3, trap: 2, arrow: 1, fruit: 1, meat: 1 }[
@@ -1801,7 +1801,7 @@ ITEMS.hot_chocolate={name:'Hot chocolate',base:'potion',stack:10,rarity:'uncommo
 ITEMS.zonko_firework={name:'Zonko’s Whizz-Bang Firework',base:'potion',stack:10,rarity:'uncommon',color:'#da764d',artColor:'#f1a361',supplyOnly:true,description:'Use from firm footing to send up a rocket that bursts in glittering stars.'};
 ITEMS.flaming_footprints={name:'Flaming Footprints',base:'potion',stack:10,rarity:'uncommon',color:'#d8804e',artColor:'#f7b064',food:true,supplyOnly:true,description:'Candy that leaves fading flames as you walk or run for 60 seconds. Grass retains a temporary scorch.'};
 
-ITEMS.caught_snowy_owl.description='Your snowy owl companion in a travel cage. Use outdoors to release it and recover the empty cage. Your released owl follows across visits and saves.';
+ITEMS.caught_snowy_owl.name='Station Owl · travel cage';ITEMS.caught_snowy_owl.description='Legacy rescued station owl. Use outdoors to convert it to a Spectacled Owl in Companion care and recover the empty cage.';
 
 
 // Stable item IDs keep existing equipment artwork and saves intact.

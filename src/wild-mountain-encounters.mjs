@@ -1,3 +1,4 @@
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {tickWildRoam,stopWildRoam} from './wild-roaming.mjs';
 import {actorRadius} from './navigation.mjs';
 import {creatures} from './definitions.mjs';
@@ -63,7 +64,7 @@ export function tickMountainPursuit(g,e,dt,targets){
  if(!e.wildMountain||e.hp<=0||e.attack>0||e.frozen>0||e.stun>0||e.rooted>0)return false;
  const d=g.trainTest?.design;
  if(!d?.wildLands)return false;
- const target=targets.filter(p=>!p.trainRide&&!p.pirateRide&&!p.swimming&&distance(e,p)<740)
+ const target=targets.filter(p=>!trainOutsideCombatBlocked(g,e,p)&&!p.pirateRide&&!p.swimming&&distance(e,p)<740)
   .sort((a,b)=>distance(e,a)-distance(e,b))[0];
  if(!target&&(Math.hypot(e.x-e.homeX,e.y-e.homeY)<12||e.state==='idle'&&Math.hypot(e.x-e.homeX,e.y-e.homeY)<125)){
   tickWildRoam(g,e,dt,creatures[e.kind],(t,x,y)=>!mountainLineOpen(d,e,{x,y},actorRadius(e)));return true;

@@ -12,7 +12,7 @@ export function addSkyDeathFx(list,e,theme,{forceFall=false,dir=0}={}){
  push(list,{kind:fall?'fall':'burst',theme,type:e.type,x:e.x,y:e.y,age:0,life:fall?(e.type==='boss'?1.10:.77)+.62:.40,fallTime:e.type==='boss'?1.10:.77,dir:dir|| (e.bank?Math.sign(e.bank):Math.sign(e.dir)||1),seed:e.uid||0,variant:e.variant||1,surface:null});
 }
 export function addSkyWaterImpactFx(list,x,y){push(list,{kind:'waterBomb',theme:'planes',type:'boss',x,y,age:0,life:.63,surface:'water',impactAt:0});}
-export function tickSkyCombatFx(list,dt,stage,scroll,scrollSpeed,left=83,right=300){
+export function tickSkyCombatFx(list,dt,stage,scroll,scrollSpeed,left=83,right=300,seaStartRow,shieldArena=false){
  for(const f of list){
   f.age+=dt;
   if(f.kind==='waterBomb'){f.y+=dt*scrollSpeed;continue;}
@@ -21,9 +21,76 @@ export function tickSkyCombatFx(list,dt,stage,scroll,scrollSpeed,left=83,right=3
   const u=clamp(f.age/f.fallTime,0,1);
   f.x=clamp(f.x+f.dir*(10+u*16)*dt,left+9,right-9);
   f.y=clamp(f.y+(scrollSpeed+u*65)*dt,20,205);
-  if(f.age>=f.fallTime){f.surface=skySurfaceAt(stage,scroll,f.x,f.y,left,right);f.impactAt=f.age;}
+  if(f.age>=f.fallTime){f.surface=skySurfaceAt(stage,scroll,f.x,f.y,left,right,seaStartRow,shieldArena);f.impactAt=f.age;}
  }
  return list.filter(f=>f.age<f.life);
+}
+// Pixel-aligned flat rings: water expands along its surface, with a
+// connected foam crest and droplets that rise and fall rather than orbit.
+function ripple(c,x,y,rx,ry,col){
+ const h=Math.max(1,Math.round(ry)),inner=Math.max(0,h-1);
+ c.beginPath();c.fillStyle=col;
+ const span=(x,y,w)=>c.rect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),1);
+ for(let j=-h;j<=h;j++){
+  const outer=Math.sqrt(Math.max(0,1-(j/h)**2))*rx;
+  if(inner===0||Math.abs(j)>=inner){span(x-outer,y+j,outer*2+1);continue;}
+  const inside=Math.sqrt(Math.max(0,1-(j/inner)**2))*Math.max(0,rx-1.4);
+  span(x-outer,y+j,Math.max(1,outer-inside));
+  span(x+inside,y+j,Math.max(1,outer-inside));
+ }
+ c.fill();
+}
+function drawDragonWaterCrash(c,f,a,r){
+ // Keep the old impact lifetime. Only the rendered footprint expands 25%.
+ const reach=(r+3)*1.25,fade=Math.max(0,1-a);
+ c.save();
+ c.globalAlpha*=.45+.55*fade;
+ ripple(c,f.x,f.y,reach,reach*.24,'#8fbfc4');
+ ripple(c,f.x,f.y,reach*.70,reach*.17,'#d4eee7');
+ if(a<.72){
+  const p=a/.72,lift=Math.sin(p*Math.PI),spread=.26+.65*p;
+  c.globalAlpha*=1-p*.6;
+  // Brief central white foam and turquoise underside, broken into two lips.
+  const crest=Math.max(1,r*.38*(1-p));
+  disc(c,f.x,f.y-crest,Math.max(1,r*.50*(1-p*.5)),'#8bb9bd',crest);
+  rect(c,f.x-r*.42,f.y-crest-1,r*.34,1,'#f1f5df');
+  rect(c,f.x+r*.08,f.y-crest-1,r*.31,1,'#e1f3ed');
+  // Seven deterministic droplets exactly as the prior dragon spray budget;
+  // the varying arcs make a fan of water, not generic explosion particles.
+  for(let i=0;i<7;i++){
+   const side=i%2?1:-1,q=(i%4+1)/4;
+   const xx=f.x+side*reach*spread*(.45+q*.52),yy=f.y-reach*lift*(.55+q*.50)+p*q;
+   rect(c,xx,yy,1+(i%3===0),1,i%3===0?'#f1f5df':i%3===1?'#cce9df':'#8fbfc4');
+   if(p<.42&&i%3===0)rect(c,xx,yy+1,1,1,'#9dcbd1');
+  }
+ }
+ c.restore();
+}
+function drawDragonGroundCrash(c,f,time,a,r){
+ // The wreck is the original creature, under the dust rather than pasted on
+ // top. Its pose, scale and visibility window remain exactly unchanged.
+ if(a<.45){c.save();c.globalAlpha=.60*(1-a);drawSkyAircraft(c,f.type,f.x,f.y,time,false,false,f.dir,.48,f.dir,0,'dragons',-1,-1);c.restore();}
+ const reach=r*1.18,fade=1-a,early=Math.max(0,1-a/.72);
+ c.save();
+ c.globalAlpha*=.10+.90*fade;
+ // Low warm dust skirts outward; the dark contact patch roots it to land.
+ disc(c,f.x,f.y,Math.max(2,reach*.72),'#776e5e88',Math.max(1,reach*.28));
+ if(a<.82){
+  const lift=Math.sin(Math.min(1,a/.82)*Math.PI),puff=reach*(.23+.12*a);
+  c.globalAlpha*=.55+.45*fade;
+  disc(c,f.x-reach*.38,f.y-reach*.15-lift*reach*.18,Math.max(1,puff),'#9d8d71',Math.max(1,puff*.86));
+  disc(c,f.x+reach*.35,f.y-reach*.09-lift*reach*.20,Math.max(1,puff),'#b9aa87',Math.max(1,puff*.86));
+  disc(c,f.x,f.y-reach*.25-lift*reach*.22,Math.max(1,puff*.92),'#d0c19a',Math.max(1,puff*.66));
+ }
+ // Six little clods follow ballistic-looking arcs, then settle into dust.
+ // No state, gameplay RNG, damage, or new FX entries are allocated.
+ for(let i=0;i<6;i++){
+  const side=i%2?1:-1,q=(i%3+1)/3;
+  const xx=f.x+side*reach*(.42+.56*q)*(.65+.35*a)*.83;
+  const yy=f.y-reach*Math.sin(Math.PI*clamp(a/.85,0,1))*(.25+.30*q)+a*q*2;
+  rect(c,xx,yy,early>.55&&i%3===0?2:1,1,i%3===0?'#665749':i%3===1?'#c6b48d':'#9b8a6e');
+ }
+ c.restore();
 }
 export function drawSkyCombatFx(c,f,time){
  const u=clamp(f.age/f.life,0,1),boss=f.type==='boss',dragon=f.theme==='dragons';
@@ -48,12 +115,12 @@ export function drawSkyCombatFx(c,f,time){
  }
  const a=clamp((f.age-f.impactAt)/.60,0,1),r=(boss?13:7)*(0.5+a);
  if(f.surface==='water'){
-  // Flattening rings, white droplets and disappearing dark silhouette.
+  if(dragon){drawDragonWaterCrash(c,f,a,r);return;}
+  // Original airplane/bomb impacts, unchanged.
   const colors=['#d1eddf','#9ac5c8','#6c9eaa'];for(let i=0;i<2;i++){const rr=r+i*3;rect(c,f.x-rr,f.y-rr*.25,rr*2,1,colors[i]);rect(c,f.x-rr*.7,f.y+rr*.25,rr*1.4,1,colors[i]);}
-  if(a<.65)dust(c,f.x,f.y,a,r+3,colors,dragon?7:11);
+  if(a<.65)dust(c,f.x,f.y,a,r+3,colors,11);
  }else if(dragon){
-  disc(c,f.x,f.y,Math.max(2,r*.64),'#776e5e88',Math.max(1,r*.34));dust(c,f.x,f.y,a,r,['#ab9e80','#c4b99a','#81766a'],6);
-  if(a<.45){c.save();c.globalAlpha=.60*(1-a);drawSkyAircraft(c,f.type,f.x,f.y,time,false,false,f.dir,.48,f.dir,0,'dragons',-1,-1);c.restore();}
+  drawDragonGroundCrash(c,f,time,a,r);
  }else{
   if(a<.55){disc(c,f.x,f.y,r,'#9b5d47',r*.8);disc(c,f.x,f.y,r*.67,'#f0924c');disc(c,f.x,f.y,r*.31,'#ffe5a2');}
   dust(c,f.x,f.y,a,r+4,['#b2a08a','#8b6b59','#525c5d','#e19a5e'],11);

@@ -15,6 +15,26 @@ export function stepSkyCarrier(e,dt,launch,sound){
  if(pose.warning&&!e.carrierWarning)sound('sky-carrier-warning');if(pose.vulnerable&&!e.carrierExposed)sound('sky-carrier-open');e.carrierWarning=pose.warning;e.carrierExposed=pose.vulnerable;
 }
 export function carrierShotHit(e,b){return e.carrierExposed===true&&b.vy<0&&Math.abs(e.x-b.x)<27&&Math.abs(e.y-b.y)<29;}
+// A descending bomb can strike the deck even when the stern firing window is
+// closed. Test actual hull/deck footprint plus modest splash; wakes are not hit.
+export const CARRIER_BOMB_DAMAGE=3;
+export function carrierBombHit(e,b){
+ if(!e?.carrier||e.hp<=0||e.age<0)return false;
+ const dx=Math.max(0,Math.abs(e.x-b.x)-27),dy=Math.max(0,Math.abs(e.y-b.y)-32);
+ return Math.hypot(dx,dy)<9;
+}
+// Rows are world-anchored: origins and shore contours never slide to follow
+// the ship. Reserve an open ocean stretch before the carrier enters; the last
+// existing island has had time to scroll fully off screen by the encounter.
+export function skyCarrierSeaRow(state){
+ if(state.stage!==3)return undefined;
+ if(Number.isSafeInteger(state.carrierSeaStartRow))return state.carrierSeaStartRow;
+ const speed=30,flight=30*speed,margin=340;
+ if(state.phase==='clear')return Math.floor((state.scroll-margin)/112);
+ const age=state.phase==='boss'?Math.max(0,state.enemies?.find(e=>e.carrier)?.age||0):0;
+ const departure=state.scroll-(state.phase==='boss'?flight+age*speed:state.stageTime*speed);
+ return Math.floor((departure+flight-margin)/112);
+}
 export function startCarrierLaunch(e,carrier,side){e.carrierLaunch={x:carrier.x+side*12,y:carrier.y-18,side};e.x=e.carrierLaunch.x;e.y=e.carrierLaunch.y;e.age=0;e.shot=1.4;}
 export function stepCarrierLaunch(e,dt){
  const a=e.carrierLaunch;if(!a)return false;const t=clamp(e.age/2.45,0,1),u=1-t;

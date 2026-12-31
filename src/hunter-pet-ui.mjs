@@ -1,5 +1,6 @@
 import {hasSetSkill} from './items.mjs';
-import {companionReserve,switchHunterCompanion,tamePet,feedPet,renamePet,restoreHunterPet} from './hunter-pets.mjs';
+import {companionReserve,switchHunterCompanion,dismissHunterCompanion,switchToScoobyCompanion,tamePet,feedPet,renamePet,restoreHunterPet} from './hunter-pets.mjs';
+import {ownsScooby,activeScoobyPet} from './scooby-pet.mjs';
 import {drawHunterPet} from './hunter-pet-render.mjs';
 import {openControllerKeyboard} from './controller-keyboard.mjs';
 import {emporiumOwlVariant} from './owl-emporium.mjs';
@@ -82,7 +83,7 @@ export function openPetCare(game,hero,{returnFocus,ownerDevice=hero.device}={}){
  else hints.textContent='Tab · Navigate   Enter · Select   Esc · Back';
 
  function showCompanions(){
-  const pet=p.hunterPet,reserve=companionReserve(p);
+  const pet=p.hunterPet,reserve=companionReserve(p),scooby=ownsScooby(p),scoobyActive=!pet&&scooby&&p.npcQuests.scoobyPet.active;
   content.replaceChildren();status.textContent='';
   let primary;
   if(pet){
@@ -139,9 +140,13 @@ export function openPetCare(game,hero,{returnFocus,ownerDevice=hero.device}={}){
     if(renamePet(g,p,name.value,collar.value))dialog.close();else status.textContent='Enter a name.';
    });
    name.addEventListener('keydown',event=>{if(!padOwned&&event.key==='Enter'){event.preventDefault();save.click();}});
-   actions.append(feed,save);content.append(actions);
+   actions.append(feed,save,button('Send to reserve','dismiss',()=>{if(dismissHunterCompanion(g,p))showCompanions();}));content.append(actions);
    if(pet.hp<=0)content.append(node('p','Hold Interact beside your pet for 1.6 seconds to revive it.','pet-care-empty'));
-  }else if(!reserve.length){
+  }else if(scoobyActive){
+   const active=node('section','','pet-care-active'),profile=node('div','','pet-care-profile'),actor=activeScoobyPet(p)||{kind:'scooby_doo',name:'Scooby',hp:p.npcQuests.scoobyPet.hp??100,maxHp:100};
+   profile.append(node('h3','Scooby'),node('p','Active companion · whistle & snacks'));active.append(portrait(actor,p,96,76,65,'pet-care-portrait'),profile);content.append(active);
+   const dismiss=button('Send to reserve','dismiss',()=>{if(dismissHunterCompanion(g,p))showCompanions();});content.append(dismiss);primary=dismiss;
+  }else if(!reserve.length&&!scooby){
    content.append(node('p','No companions yet. Adopt one or use Ranger gear to tame a wild animal.','pet-care-empty'));
    if(hasSetSkill(p,'tame_pet')){
     const tame=button('Tame nearby animal','tame',async()=>{
@@ -151,7 +156,7 @@ export function openPetCare(game,hero,{returnFocus,ownerDevice=hero.device}={}){
     content.append(tame);primary=tame;
    }
   }
-  if(reserve.length){
+  if(reserve.length||scooby&&!scoobyActive){
    const section=node('section','','pet-care-reserve'),list=node('div','','pet-care-reserve-list');
    section.append(node('h3','Reserve companions'),list);
    for(const [index,record] of reserve.entries()){
@@ -164,6 +169,11 @@ export function openPetCare(game,hero,{returnFocus,ownerDevice=hero.device}={}){
     if(saved)swap.append(portrait(saved,p,40,32,29,'pet-care-reserve-portrait'));
     const info=node('span','','pet-care-reserve-profile');info.append(node('strong',record.name),node('small',species(record)));
     swap.append(info);list.append(swap);primary??=swap;
+   }
+   if(scooby&&!scoobyActive){
+    const swap=button('','switch-scooby',()=>{if(switchToScoobyCompanion(g,p))showCompanions();else status.textContent='Find clear ground and keep Scooby’s whistle before switching.';});
+    swap.setAttribute('aria-label','Switch to Scooby');swap.append(portrait({kind:'scooby_doo',name:'Scooby',hp:100,maxHp:100},p,40,32,29,'pet-care-reserve-portrait'));
+    const info=node('span','','pet-care-reserve-profile');info.append(node('strong','Scooby'),node('small','Whistle companion'));swap.append(info);list.append(swap);primary??=swap;
    }
    content.append(section);
   }

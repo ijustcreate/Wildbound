@@ -8,7 +8,7 @@ import {drawSundaeBody} from './sundae-body.mjs';
 import {carEnamel,drawPixelShadedCar} from './car-pixel-shader.mjs';
 import {drawCarRoof} from './car-roof.mjs';
 import {drawVehicleWater,groundVehicleDeckHeight} from './vehicle-water.mjs';
-import {timeOfDay} from './night-cycle.mjs';
+import {roadHeadlampState} from './vehicle-headlights.mjs';
 import {carCabinWindows,carInteriorImage} from './car-interior.mjs';
 export {carOccupantActor} from './car-interior.mjs';
 import {carProject} from './car-projection.mjs';
@@ -36,14 +36,15 @@ export function drawCar(c,v,g){
    const xs=corners.map(p=>p.x),ys=corners.map(p=>p.y);paintAmbientContact(c,{x:v.x,y:v.y,rx:(Math.max(...xs)-Math.min(...xs))/2+5,ry:(Math.max(...ys)-Math.min(...ys))/2+4,opacity:.64});
   }
   paint(c,[[-w*.39,-h*.5],[w*.39,-h*.5],[w*.47,-h*.43],[w*.47,h*.43],[w*.38,h*.5],[-w*.38,h*.5],[-w*.47,h*.43],[-w*.47,-h*.43]].map(([x,y])=>carProject(v,x+3,y+5,0)),'#10282155');
-  if(timeOfDay(g||{})==='night'&&!(v.sink>0)){c.save();c.globalAlpha*=.10;for(const side of[-1,1]){const x=side*w*.31;paint(c,[[x-4,-h*.515,20],[x-23,-h*1.35,0],[x+23,-h*1.35,0],[x+4,-h*.515,20]].map(p=>carProject(v,...p)),'#f5e4ad');}c.restore();}
+  const lampState=roadHeadlampState(v,g);
+  if(lampState==='on'){c.save();c.globalAlpha*=.10;for(const side of[-1,1]){const x=side*w*.31;paint(c,[[x-4,-h*.515,20],[x-23,-h*1.35,0],[x+23,-h*1.35,0],[x+4,-h*.515,20]].map(p=>carProject(v,...p)),'#f5e4ad');}c.restore();}
   const seats=Object.values(v.seats||v.occupants||{driver:v.occupiedBy}),occupied=g?.players?.some(p=>seats.includes(p.id));
   // Effect timers and tracks change while parked; only shell inputs invalidate it.
   if(v.kind==='rv')v={...v,cooking:v.rvMealAt==null?null:g.time>=v.rvMealAt?'ready':'hot',cutaway:g?.players?.some(p=>ridingDeck(v,p))};
   const timeFx=v.kind==='time-machine'?timeBarrierVisual(v):null;
-  const cacheKey=occupied||v.iceCream&&!v.stop||timeFx?.flux||timeFx?.heat?null:JSON.stringify([v.kind,v.roll,v.pitch,v.cutaway,v.cooking,v.courtCar?v.id:null,v.x,v.y,v.w,v.h,v.heading,v.hoodOpen,v.braking,v.sink,v.wheelAngle,v.wheelRotation,vehicleReflectionColors(v,g)]);
+  const cacheKey=occupied||v.iceCream&&!v.stop||timeFx?.flux||timeFx?.heat?null:JSON.stringify([v.kind,v.roll,v.pitch,v.cutaway,v.cooking,v.courtCar?v.id:null,v.x,v.y,v.w,v.h,v.heading,v.hoodOpen,v.braking,v.sink,lampState,v.wheelAngle,v.wheelRotation,vehicleReflectionColors(v,g)]);
   if(v.kind==='time-machine'){wheelFlames(c,v,g,true);drawTimeBarrierFront(c,v,g,timeFx,true);}
-  drawPixelShadedCar(c,v,g,drawCarShell,{cacheKey});
+  drawPixelShadedCar(c,v,g,(pen,car,world)=>drawCarShell(pen,car,world,lampState),{cacheKey});
   if(v.kind==='time-machine'){drawTimeBarrierFront(c,v,g,timeFx,false);drawTimeBarrierSparks(c,v,g,timeFx);flashCar(c,v,g);wheelFlames(c,v,g,false);}
   if(v.kind==='rv'){
    const riders=g?.players?.filter(p=>onRvRoof(v,p))||[];
@@ -70,7 +71,7 @@ export function drawCar(c,v,g){
  }
  drawVehicleWater(c,v);
 }
-function drawCarShell(c,v,g){const w=v.w||96,h=v.h||144,a=v.heading||0,project=ps=>ps.map(p=>carProject(v,...p));if(v.sink>=1)return;c.save();
+function drawCarShell(c,v,g,lampState){const w=v.w||96,h=v.h||144,a=v.heading||0,project=ps=>ps.map(p=>carProject(v,...p));if(v.sink>=1)return;c.save();
  const sink=v.sink||0;if(sink>0){
   // Fall below the surface first, then progressively hide the hull behind water.
   const extent=(Math.abs(Math.sin(a))*w+Math.abs(Math.cos(a))*h)*.36;
@@ -80,7 +81,7 @@ function drawCarShell(c,v,g){const w=v.w||96,h=v.h||144,a=v.heading||0,project=p
   c.translate(v.x,v.y+depth);c.scale(1,1-.12*fall);c.translate(-v.x,-v.y);
  }
  if(hasDeck(v)||v.kind==='time-machine'){
-  drawCoach(c,v,g);drawCarHood(c,v);c.restore();return;
+  drawCoach(c,v,g,lampState);drawCarHood(c,v);c.restore();return;
  }
  drawCarWheelWells(c,v);drawCarWheels(c,v);
 
@@ -97,7 +98,7 @@ function drawCarShell(c,v,g){const w=v.w||96,h=v.h||144,a=v.heading||0,project=p
 
  drawCarBodySides(c,v,outline);
  drawCarWheelArches(c,v);
- drawCarBumpers(c,v);
+ drawCarBumpers(c,v,lampState);
  // Every visible pane reveals the same fitted cabin and seated actors.
  if(v.iceCream){
   drawSundaeBody(c,v,(corners,seat)=>{
@@ -122,7 +123,7 @@ function drawCarShell(c,v,g){const w=v.w||96,h=v.h||144,a=v.heading||0,project=p
 
  drawCarHood(c,v);c.restore();}
 export function carWheelGeometry(v,side,axle){const w=v.w||96,h=v.h||144,x=side*w*.40,y=axle<0?-h*.3:h*.28,steer=axle<0?v.wheelAngle||0:0;const radius=pickup(v)?14:10;return{steer,radius,halfWidth:pickup(v)?5:3.5,center:{x,y,z:radius},point:(dx,dy,z)=>carProject(v,x+Math.cos(steer)*dx-Math.sin(steer)*dy,y+Math.sin(steer)*dx+Math.cos(steer)*dy,z)};}
-export function drawCarBumpers(c,v){const w=v.w||96,h=v.h||144;for(const end of[-1,1]){
+export function drawCarBumpers(c,v,lampState='day'){const w=v.w||96,h=v.h||144;for(const end of[-1,1]){
  if(Math.cos(v.heading||0)*end<=1e-8)continue;
  const y=end*(h*.5+2),face=([x,z])=>carProject(v,x,y,z),quad=(x,z,width,height,color)=>paint(c,[face([x,z]),face([x+width,z]),face([x+width,z+height]),face([x,z+height])],color);
  if(end<0){
@@ -132,8 +133,8 @@ export function drawCarBumpers(c,v){const w=v.w||96,h=v.h||144;for(const end of[
   quad(-w*.215,17,w*.43,5.5,'#1c302a');
   for(const z of[18,20])quad(-w*.19,z,w*.38,1,'#778c70');
   for(const side of[-1,1]){const x=side<0?-w*.39:w*.235,lampWidth=w*.155;
-   quad(x,16.5,lampWidth,6.5,'#21382e');quad(x+1,17.5,lampWidth-2,4.5,'#e6dfb1');
-   quad(x+2,20,lampWidth-4,1.5,'#fff3cc');
+   quad(x,16.5,lampWidth,6.5,'#21382e');quad(x+1,17.5,lampWidth-2,4.5,lampState==='off'?'#747d70':'#e6dfb1');
+   quad(x+2,20,lampWidth-4,1.5,lampState==='off'?'#9ba395':'#fff3cc');
    quad(side<0?x+1:x+lampWidth-3,17.5,2,3.5,'#c98d4c');
   }
   quad(-w*.415,11,w*.83,4,'#435b49');

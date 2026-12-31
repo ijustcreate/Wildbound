@@ -8,7 +8,12 @@ export function drawSkyCrate(c,t,time,theme){const x=t.x,y=t.y;px(c,x-8,y+4,17,4
 export function drawSkyArmyShot(c,b,theme){const n=Math.hypot(b.vx,b.vy)||1,dx=b.vx/n,dy=b.vy/n;const x=b.x,y=b.y;if(theme==='dragons'){for(let q=0;q<7;q++)px(c,x-dx*q,y-dy*q,1,1,q<2?'#fff0c2':'#c09567');px(c,x-dy,y+dx,1,1,'#fce5af');px(c,x-dx*5+dy,y-dy*5-dx,1,1,'#ede0aa');}else{for(let q=0;q<4;q++)px(c,x-dx*q,y-dy*q,1,1,q<2?'#fff3ad':'#d49759');}}
 
 export const skyShieldBasePositions=Object.freeze([[112,115],[152,138],[192,115],[232,138],[272,115]].map(([x,y])=>Object.freeze({x,y})));
-export function drawSkyShieldBase(c,t,time,theme){const x=t.x,y=t.y,dragon=theme==='dragons',shine=Math.floor(time*8)%3;px(c,x-10,y+5,21,4,'#384653');px(c,x-8,y-7,17,13,'#283743');px(c,x-7,y-6,15,11,dragon?'#91958a':'#657e89');px(c,x-6,y-5,13,2,dragon?'#ceccb6':'#c1d5d3');if(dragon){px(c,x-5,y-9,3,5,'#afbaa8');px(c,x+3,y-9,3,5,'#afbaa8');px(c,x-2,y-12,5,8,'#456f84');}else{px(c,x-6,y-8,13,3,'#9abfc3');px(c,x-4,y-10,9,2,'#4c6378');px(c,x-1,y-12,2,4,'#b5c9d3');}px(c,x-3,y-3,7,6,shine===0?'#c3f7ec':'#80d4d5');px(c,x-1,y-3,3,5,'#e0fcde');px(c,x-9,y+7,3,1,'#a6e8db');px(c,x+7,y+7,3,1,'#a6e8db');}
+export function drawSkyShieldBase(c,t,time,theme){const x=t.x,y=t.y,dragon=theme==='dragons',shine=Math.floor(time*8)%3;px(c,x-10,y+5,21,4,'#384653');px(c,x-8,y-7,17,13,'#283743');px(c,x-7,y-6,15,11,dragon?'#91958a':'#657e89');px(c,x-6,y-5,13,2,dragon?'#ceccb6':'#c1d5d3');if(dragon){px(c,x-5,y-9,3,5,'#afbaa8');px(c,x+3,y-9,3,5,'#afbaa8');px(c,x-2,y-12,5,8,'#456f84');}else{px(c,x-6,y-8,13,3,'#9abfc3');px(c,x-4,y-10,9,2,'#4c6378');px(c,x-1,y-12,2,4,'#b5c9d3');}px(c,x-3,y-3,7,6,shine===0?'#c3f7ec':'#80d4d5');px(c,x-1,y-3,3,5,'#e0fcde');px(c,x-9,y+7,3,1,'#a6e8db');px(c,x+7,y+7,3,1,'#a6e8db');
+ // Number the actual five authored pylons so a missing one is readable and
+ // their distinct bombing objective is never confused with ordinary scenery.
+ const ordinal=Number.isInteger(t.row)&&t.row>=0&&t.row<5?t.row+1:null;
+ if(ordinal){px(c,x-5,y+10,11,9,'#172d38');px(c,x-5,y+10,11,1,'#a7e3dd');c.save();c.font='bold 7px monospace';c.textAlign='center';c.textBaseline='top';c.fillStyle='#d8fff3';c.fillText(String(ordinal),Math.round(x),Math.round(y+11));c.restore();}
+}
 export function drawSkyBombCarrier(c,e,time){const x=e.x,y=e.y;px(c,x-4,y-13,9,7,'#26323e');px(c,x-3,y-12,7,5,'#e5a76e');px(c,x-1,y-11,3,3,'#503841');px(c,x+2,y-13,2,2,'#fff3bd');}
 
 // Five readable, front-facing pixel silhouettes. This is cosmetic arcade art,

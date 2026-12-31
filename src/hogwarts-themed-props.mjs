@@ -69,10 +69,10 @@ const sets=[
     ['Green incantation folio','book','green',10],['Mirror focus tile','mirror','iron',9],['Weighted charm anchor','anchor','stone',8],
     ['Blue scroll of pronunciation','openScroll','blue',10],['Alder telekinesis token','target','oak',8],['Suspension safety cloche','cloche','amber',9],['Soft landing cushion','landingCushion','ruby',10],
   ]],
-  [floor2,'Classroom D',[.24,-.26],['Turn the counting wheel','The brass pointer lands on seven, turns once more, and lands on seven again.','ratchet',4.4],[
+  [floor2,'Classroom D',[.37,-.24],['Turn the counting wheel','The brass pointer lands on seven, turns once more, and lands on seven again.','ratchet',4.4],[
     ['Arithmancy counting wheel','wheel','brass',13,'turn'],['Upward sand counter','glass','teal',9,'sands'],
-    ['Walking sequence quill','quill','iron',8,'write'],['Pigeonholes of number tiles','cubby','oak',10],
-    ['Prime-number practice slate','panel','green',9],['Bound problems in probability','book','blue',9],
+    ['Walking sequence quill','quill','iron',8,'write'],['Pigeonholes of number tiles','cubby','oak',10,null,[414,868,0]],
+    ['Prime-number practice slate','panel','green',9],['Bound problems in probability','book','blue',9,null,[501,890,0]],
   ]],
   [floor3,'Astronomy Tower',[.03,-.29],['Look through the telescope','The brass eyepiece pivots into place.','ratchet',4.8],[
     ['Brass meridian telescope','telescope','brass',17,'turn'],['Lunar phase clock','dial','blue',10,'phase'],['Floating comet fragment','prism','teal',10,'float'],

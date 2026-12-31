@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {nightWildAggro} from './night-wildlife.mjs';
 import {damageDebug,traceDiskIntersection,traceHalfDisk} from './damage-range-debug.mjs';
 import { REED_SHARK_HABITATS, REED_SHARKS_ENABLED, reedShark, reedSharkHabitat } from './reed-shark-data.mjs';
@@ -165,7 +166,7 @@ export function tickReedShark(g,e,targets,dt){
  const trap=nearbyEnemyTrap(g,e);
  if(trap){triggerEnemyTrap(g,e,trap);clearPounce(e);delete e.reedBiteTarget;return;}
  const slow=g.traps?.some(t=>t.variant==='slow'&&t.life>0&&gap(t,e)<30);
- if(slow)e.rooted=.45;
+ if(slow)applyTimedStatus(e,'rooted',.45,true);
  if(e.reedPounce&&e.state==='charge'){tickPounce(g,e,targets,dt);return;}
  const target=targets.reduce((best,p)=>!best||gap(e,p)<gap(e,best)?p:best,null);
  const reach=info.radius+24;

@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {clearShot} from './navigation.mjs';
@@ -13,7 +14,7 @@ export function dragonBreath(g,e,targets,cfg){
  if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,reach,e.faceX,e.faceY,.72,'Dragon breath • center test',e);
  for(const q of targets){const dx=q.x-e.x,dy=q.y-e.y,d=Math.hypot(dx,dy)||1;if(d>=reach||(dx*e.faceX+dy*e.faceY)/d<.72||!clearShot(g,e,q,3))continue;
   const hp=q.hp;g.hurt(q,e.damage,e);if(q.hp>=hp)continue;
-  if(variant==='blue')q.frozen=Math.max(q.frozen||0,1.25);else{q.burning=Math.max(q.burning||0,2);q.burnDamage=cfg.stats.burnDamage;q.burnTick=.5;q.burnEnemyDamageScene=hostileDamageScene(g,e);}
+  if(variant==='blue')applyTimedStatus(q,'frozen',1.25);else{applyTimedStatus(q,'burning',2);q.burnDamage=cfg.stats.burnDamage;q.burnTick=.5;q.burnEnemyDamageScene=hostileDamageScene(g,e);}
  }
  if(variant!=='blue')for(let step=28;step<=reach;step+=28){const x=e.x+e.faceX*step,y=e.y+e.faceY*step;if(g.blocked?.(x,y,3))break;const patch=firePatch(g,x,y,3,cfg.stats.burnDamage,true,e);if(variant==='bone')patch.color='#ac69e3';}
 }

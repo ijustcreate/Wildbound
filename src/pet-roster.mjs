@@ -50,7 +50,7 @@ export function tickPetRoster(g){
   if(checked?.game===g&&checked.room===room&&checked.reality===reality&&now>=checked.at&&now-checked.at<.35)continue;
   checkAfter.set(p,{game:g,room,reality,at:now});
   const entries=ownedWorldPets(g,p);
-  const remaining={debug:DEBUG_CHARM_LIMIT,charm:p.ritualPet&&equippedDagger(p)?0:1,summoned:p.hunterPet||scoobyUsesPetSlot(p)?0:1};
+  const remaining={debug:DEBUG_CHARM_LIMIT,charm:p.ritualPet&&equippedDagger(p)?0:1,summoned:1};
   // Prefer the unit the player is controlling, then keep existing pets in
   // their original order. Reserve entries can rejoin when a slot opens.
   entries.sort((a,b)=>Number(b.actor.controlledBy===p.id)-Number(a.actor.controlledBy===p.id));

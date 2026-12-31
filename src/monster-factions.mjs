@@ -7,7 +7,7 @@ for(const [name,kinds] of Object.entries({
 }))for(const kind of kinds.split(' '))factions.set(kind,name);
 
 export function monsterFaction(e){
- if(!e.wildSpawnKey||e.wildSpawnKey==='homestead-board-encounter'||e.hp<=0||
+ if(e.tikiEncounter||!e.wildSpawnKey||e.wildSpawnKey==='homestead-board-encounter'||e.hp<=0||
     e.faction!=='enemy'||e.pet||e.controlledBy||e.practiceTarget||e.boss||e.unattackable||e.invincible)return;
  return factions.get(e.kind);
 }

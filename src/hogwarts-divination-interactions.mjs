@@ -1,3 +1,4 @@
+import {GREYHAVEN_CRYSTAL,GREYHAVEN_CRYSTAL_ROOM} from './greyhaven-crystal-site.mjs';
 import {hogwartsLocalPoint,hogwartsWorldPoint} from './hogwarts-coordinates.mjs';
 import {drawHogwartsCrystalFortune} from './hogwarts-crystal-fortunes.mjs';
 import {DIVINATION_TOWER_MAP,HOGWARTS_DIVINATION_ROOM,divinationTowerWalkable} from './hogwarts-divination-room.mjs';
@@ -16,6 +17,7 @@ const choices=[{label:'Read another fortune',action:'read-again'},{label:'Step a
 const sessions=new WeakMap();
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const roomActive=g=>g.trainTest?.design.activeRoom===HOGWARTS_DIVINATION_ROOM;
+const greyhavenActive=g=>g.trainTest?.design?.activeRoom===GREYHAVEN_CRYSTAL_ROOM;
 const onFoot=p=>p.hp>0&&!p.room&&!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.swimming&&!p.broomMount&&!p.wingHover&&
   !(p.jumpHeight>0)&&!(p.jumpVelocity>0)&&!(p.dashTime>0)&&!(p.stun>0)&&!(p.frozen>0)&&!(p.sleeping>0)&&
   !isCharmed(p)&&!p.controlledFollowerId;
@@ -48,6 +50,12 @@ export function nearbyDivinationFixture(g,p){
   return nearest;
 }
 
+export function nearbyGreyhavenCrystal(g,p){
+ if(!greyhavenActive(g)||p.ui||!onFoot(p))return null;
+ const gap=distance(p,GREYHAVEN_CRYSTAL);
+ return gap<=40?{crystal:GREYHAVEN_CRYSTAL,label:'Read the crystal ball',reach:40,distance:gap}:null;
+}
+
 function standUp(g,p){
   sessions.get(g.trainTest)?.occupied.delete(p);
   p.consumeInput=true;
@@ -74,7 +82,8 @@ function readFortune(g,p,crystal){
   u.revision=(u.revision??0)+1;
   state.previous.set(p,u.fortune);
   state.litUntil.set(crystal.id,g.trainTest.time+1.8);
-  g.onSound?.('hogwartsSpark',{...hogwartsWorldPoint(crystal),hogwartsRoom:HOGWARTS_DIVINATION_ROOM});
+  const greyhaven=crystal===GREYHAVEN_CRYSTAL;
+  g.onSound?.('hogwartsSpark',{...(greyhaven?crystal:hogwartsWorldPoint(crystal)),hogwartsRoom:greyhaven?GREYHAVEN_CRYSTAL_ROOM:HOGWARTS_DIVINATION_ROOM});
 }
 
 export function interactDivinationFixture(g,p,feature){
@@ -96,13 +105,16 @@ export function interactDivinationFixture(g,p,feature){
 }
 
 function readingCrystal(g,p){
-  if(!p.ui?.hogwartsCrystal||!roomActive(g)||!onFoot(p)||p.ui.ownerDevice!==p.device)return null;
+  if(!p.ui?.hogwartsCrystal||!onFoot(p)||p.ui.ownerDevice!==p.device)return null;
+  if(greyhavenActive(g))return p.ui.hogwartsCrystal===GREYHAVEN_CRYSTAL.id&&distance(p,GREYHAVEN_CRYSTAL)<=45?GREYHAVEN_CRYSTAL:null;
+  if(!roomActive(g))return null;
   const at=hogwartsLocalPoint(p);
   return crystals.find(crystal=>crystal.id===p.ui.hogwartsCrystal&&distance(crystal,at)<=45)||null;
 }
 
 export function divinationCrystalActive(g,id){
-  return roomActive(g)&&(g.players.some(p=>p.ui?.hogwartsCrystal===id&&readingCrystal(g,p))||
+  const here=id===GREYHAVEN_CRYSTAL.id?greyhavenActive(g):roomActive(g);
+  return here&&(g.players.some(p=>p.ui?.hogwartsCrystal===id&&readingCrystal(g,p))||
     (sessions.get(g.trainTest)?.litUntil.get(id)??-Infinity)>g.trainTest.time);
 }
 

@@ -1,6 +1,7 @@
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 // Perception only: hiding never deletes enemies or changes collision geometry.
-export function enemyCanSeeTarget(enemy, target) {
-  if(target.fate==='ghost')return false;
+export function enemyCanSeeTarget(enemy, target,g) {
+  if(target?.fate==='ghost'||trainOutsideCombatBlocked(g,enemy,target))return false;
   if (!target || target.room || target.hp <= 0) return false;
   if (target.underBridge || target.underWildIce || target.quicksandUnder) return false;
   const submerged = target.swimming && (target.diveDepth || 0) > .12;

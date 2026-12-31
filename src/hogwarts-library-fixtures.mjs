@@ -50,6 +50,21 @@ function model(kind,w,d,variant){
  switch(kind){
   case 'readingChair': {
    const cloth=variant%2?red:blue,arm=Math.max(2,Math.min(4,Math.floor(w/5))),leg=w<13?2:3;
+   // Classroom D only: a low wooden slat-back, rather than a library wingback.
+   // The π heading still points the seat north and the identical cushion
+   // height keeps the real train_sit pose planted. Rear rails reveal the pupil.
+   if(variant===10||variant===11){
+    for(const x of [1,w-leg-1])for(const y of [1,d-leg-1])solid(0,5,x,y,leg,leg,oak);
+    solid(4,3,.5,.5,w-1,d-1,oak);
+    solid(7,3,1.5,1.5,w-3,d-3,cloth);
+    for(const x of [1,w-leg-1])solid(8,7,x,1,leg,1.5,oak);
+    solid(12,2,1,1,w-2,1.5,oak);
+    solid(10,1,2,1,w-4,1.2,oak);
+    // Lower rail with a single narrow center rung; no solid block over torso.
+    solid(10,3,w/2-.5,1,1,1.2,oak);
+    ink(14,1.5,1,w-3,.5,oak[3],.5);
+    break;
+   }
    for(const x of [1,w-leg-1])for(const y of [1,d-leg-1])solid(0,5,x,y,leg,leg,oak);
    solid(4,4,1,1,w-2,d-2,oak);
    solid(7,3,arm+1,2,w-2*arm-2,d-4,cloth);

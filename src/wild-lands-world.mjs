@@ -28,6 +28,7 @@ import {HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsMap} from './hogwarts-la
 import {hogwartsTunnelSurface} from './hogwarts-tunnel.mjs';
 import {scoobyCase,scoobyCaseBlocked} from './scooby-case-layout.mjs';
 import {enableExpeditionLayers,expeditionRoom,switchPartitionedExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
+import {LAGOON_GROTTO,LAGOON_GROTTO_GATE,LAGOON_GROTTO_EXIT,LAGOON_GROTTO_ARRIVAL,nearLagoonGrotto,lagoonGrottoBlocked} from './lagoon-traversal.mjs';
 import {coastalSiteBlocked,coastalSiteGround,coastalSiteSurface} from './wild-coastal-sites.mjs';
 import {isLighthouseRoom,twilightLighthouseSurface} from './wildbound-twilight-lighthouse.mjs';
 import {REDWOOD_LAKE,REDWOOD_SITE} from './redwood-layout.mjs';
@@ -53,9 +54,11 @@ export const WILD_LANDS_REDWOOD_DESTINATIONS=[REDWOOD_SITE,{...REDWOOD_LAKE,appr
 export const WILD_LANDS_EXIT={x:8000,y:5600};
 export const wildHash=(x,y)=>{let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
 export const wildLandsBiome=sketchBiome;
+import {ASHEN_ROOM} from './ashen-duel.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
+import {LOBBY_VISIT_ROOM} from './lobby-floo-visit-layout.mjs';
 function resolveWildLandsSurface(d,x,y,sketch){
- if(d.activeRoom===FELIX_ARCADE_ROOM)return 'grass';
+ if([FELIX_ARCADE_ROOM,ASHEN_ROOM,LAGOON_GROTTO,LOBBY_VISIT_ROOM].includes(d.activeRoom))return 'grass';
  if(d.activeRoom===COVE)return pool(x,y)<1?'water':'grass';
  if(d.activeRoom===COTTAGE||d.activeRoom===VAULTS||d.activeRoom===DEN||scoobyCase(d.activeRoom))return 'grass';
  if(isLighthouseRoom(d))return 'grass';
@@ -151,7 +154,9 @@ export function nearbyShadowGate(g,p){
 function nearbyWildGate(g,p){
  const shadow=nearbyShadowGate(g,p);if(shadow)return shadow;
  const t=g.trainTest,d=t?.design;
- if(!d?.wildLands||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===COTTAGE||d.activeRoom===VAULTS||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
+ if(!d?.wildLands||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LOBBY_VISIT_ROOM||d.activeRoom===COTTAGE||d.activeRoom===VAULTS||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
+ if(d.activeRoom===LAGOON_GROTTO)return nearLagoonGrotto(t,p)?LAGOON_GROTTO_EXIT:null;
+ if(!d.activeRoom&&nearLagoonGrotto(t,p))return LAGOON_GROTTO_GATE;
  if(d.activeRoom){
   if(d.activeRoom==='shadow')return null;
   const exit=d.activeRoom===HOLLOW_ROOM?HOLLOW_EXIT:WILD_LANDS_EXIT;
@@ -169,7 +174,7 @@ export function wildLandsGatePrompt(g,p){
  if(g.trainTest?.design.activeRoom===COVE)return covePrompt(g,p)||(near(p,WILD_LANDS_EXIT,65)?'CLIMB OUT OF SKULL ROCK':'');
  if(nearbyWildGate(g,p)===ladder)return 'CLIMB DOWN INTO SKULL ROCK';
  const gate=nearbyWildGate(g,p);
- return gate===HOLLOW_EXIT?'LEAVE SMUGGLERS’ HOLLOW':gate===WILD_LANDS_EXIT?'RETURN TO THE WILD LANDS':gate?'ENTER '+gate.name.toUpperCase():'';
+ return gate===LAGOON_GROTTO_EXIT?'LEAVE WATERFALL GROTTO':gate===HOLLOW_EXIT?'LEAVE SMUGGLERS’ HOLLOW':gate===WILD_LANDS_EXIT?'RETURN TO THE WILD LANDS':gate?'ENTER '+gate.name.toUpperCase():'';
 }
 const roomActors=['enemies','loot','pickups','baits','spells','arrows','traps','effects','xpOrbs','ghosts','villageFollowers','boomerangs','rifleShots'];
 function currentActors(g){return Object.fromEntries(roomActors.map(key=>[key,g[key]||[]]));}
@@ -193,9 +198,9 @@ export function switchWildLandsLayer(g,room){
  const t=g.trainTest,previous=t.design.activeRoom||null;
  if(previous===(room||null))return;
  if(previous===HOLLOW_ROOM)crossHollow(g,t,false);
- else if(previous===COVE||previous===DEN||previous==='caverns'||previous==='shadow'||castleStory(previous)||hogwartsMap(previous))crossBiomeRoom(g,t,previous,false);
+ else if(previous===LAGOON_GROTTO||previous===COVE||previous===DEN||previous==='caverns'||previous==='shadow'||castleStory(previous)||hogwartsMap(previous))crossBiomeRoom(g,t,previous,false);
  if(room===HOLLOW_ROOM)crossHollow(g,t,true);
- else if(room===COVE||room===DEN||room==='caverns'||room==='shadow'||castleStory(room)||hogwartsMap(room))crossBiomeRoom(g,t,room,true);
+ else if(room===LAGOON_GROTTO||room===COVE||room===DEN||room==='caverns'||room==='shadow'||castleStory(room)||hogwartsMap(room))crossBiomeRoom(g,t,room,true);
  t.design.activeRoom=room||undefined;
 }
 import {requestPartyTravel} from './party-travel.mjs';
@@ -229,9 +234,24 @@ export function wildLandsInteract(g,p,agreed=false){
  if(!gate)return false;
  if(!agreed&&requestPartyTravel(g,p,'wild-gate:'+gate.id,'travel through the portal',()=>wildLandsInteract(g,p,true)))return true;
  const t=g.trainTest;
+ if(gate===LAGOON_GROTTO_GATE||gate===LAGOON_GROTTO_EXIT){
+  const leaving=gate===LAGOON_GROTTO_EXIT;
+  const travelers=agreed?[...g.players]:[p,...g.players.filter(q=>q!==p&&!q.ui&&nearLagoonGrotto(t,q))];
+  enableExpeditionLayers(g);
+  // A late-joining explorer must retain their current scene rather than
+  // inherit the new active room through the fallback in expeditionRoom.
+  for(const q of g.players)if(q.wildLandsRoom===undefined)q.wildLandsRoom=t.design.activeRoom||null;
+  withExpeditionTravellers(g,travelers,()=>switchPartitionedExpeditionLayer(g,leaving?null:LAGOON_GROTTO));
+  const at=leaving?LAGOON_GROTTO_GATE:LAGOON_GROTTO_ARRIVAL;
+  for(const [i,q] of travelers.entries()){
+   delete q.floatingPlatformId;delete q.lagoonHop;
+   Object.assign(q,{x:at.x+(i%2?15:-15),y:at.y+(i<2?0:9),swimming:false,underBridge:false,trainDeck:false,trainGround:0,trainVisualLift:0,jumpHeight:0,jumpVelocity:0,groundHeight:0,moving:false,dashTime:0,dashRecovery:0,slideX:0,slideY:0,attack:0,charge:0,consumeInput:true});
+  }
+  spellTransition(g,travelers);g.persist?.();return true;
+ }
  if(gate===WILD_LANDS_EXIT||gate===HOLLOW_EXIT){
   const outside=t.wildLandsReturn;
-  switchWildLandsLayer(g,null);spellTransition(g);
+  switchWildLandsLayer(g,null);spellTransition(g,null,{sound:gate===HOLLOW_EXIT?'stairsUp':'portal'});
   for(const [i,q]of g.players.entries()){
    const entry=outside.entryPoints?.find(point=>point.id===q.id);
    const position=entry??(outside.entrance?{x:outside.x+i*19,y:outside.y}:{
@@ -244,14 +264,15 @@ export function wildLandsInteract(g,p,agreed=false){
  }
  t.wildLandsReturn=gate.entrance?{...gate,entryPoints:g.players.map(({id,x,y})=>({id,x,y}))}:gate;
  const hollow=gate===HOLLOW_GATE,arrival=hollow?HOLLOW_ARRIVAL:{x:8000,y:5450};
- switchWildLandsLayer(g,gate.id);spellTransition(g);
+ switchWildLandsLayer(g,gate.id);spellTransition(g,null,{sound:hollow?'stairsDown':'portal'});
  for(const [i,q]of g.players.entries())Object.assign(q,{x:arrival.x+i*(hollow?19:35),y:arrival.y,swimming:false,underBridge:false,trainGround:0,jumpHeight:0});
 
  g.persist?.();
  return true;
 }
 
-export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overFence=false,from=null){
+export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overFence=false,from=null,height=0){
+ if(d.activeRoom===LAGOON_GROTTO)return lagoonGrottoBlocked(x,y,radius);
  if(d.activeRoom===COTTAGE)return cottageBlocked(x,y,radius);
  if(d.activeRoom===VAULTS)return vaultBlocked(x,y,radius);
  if(d.activeRoom===COVE)return coveBlocked(x,y,radius);
@@ -264,7 +285,7 @@ export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overF
  if(scoobyCase(d.activeRoom))return scoobyCaseBlocked(d.activeRoom,x,y,radius);
  if(holidayRoom(d.activeRoom))return holidayWorldBlocked(d.activeRoom,x,y,radius);
  if(!d.activeRoom&&holidayHubBlocked(x,y,radius))return true;
- if(!d.activeRoom&&coastalSiteBlocked(x,y,radius,overSmallRock))return true;
+ if(!d.activeRoom&&coastalSiteBlocked(x,y,radius,overSmallRock,height,from))return true;
  if(!d.activeRoom&&x>15520&&x<17200&&TIDEGLASS_BLOCKERS.some(s=>((x-s.x)/(s.rx+radius))**2+((y-s.y)/(s.ry+radius))**2<1))return true;
  if(d.activeRoom===HOLLOW_ROOM||!d.activeRoom)return mountainTerrainBlocked(d,x,y,radius);
  if(x<6530||x>9470||y<3930||y>5870)return true;

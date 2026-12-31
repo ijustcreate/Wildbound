@@ -36,12 +36,14 @@ export function tickMerchant(g,dt){
 }
 export function openMerchant(g,p){if(p.fate)return false;const m=g.merchant;if(!m||p.room||Math.hypot(p.x-m.x,p.y-m.y)>65)return false;p.ui={shop:'merchant',panel:'stock',index:0,page:0,notice:'“Mind the horse. She counts your change.”'};return true;}
 export const merchantFor=(g,p)=>p.ui?.sundae?g.trainTest?.finalGame?.scoopMerchant:p.ui?.alleyShop?g.trainTest?.alleyMerchants?.[p.ui.alleyShop]:p.ui?.trainTailor?g.trainTest?.tailor:g.merchant;
+// Only Marlow's existing free-roaming camp explicitly offers a fish premium.
+const vendorFor=(g,p)=>merchantFor(g,p)===g.merchant&&g.merchant?.name==='Marlow Moss'?'marlow':undefined;
 export function merchantRows(g,p){
  const mode=p.ui?.panel,owner=p.profileId||p.id;
  return (mode==='pack'?p.inventory:merchantFor(g,p)?.stock||[]).flatMap((entry,index)=>{
   const item=mode==='pack'?entry:entry?.item;
   if(!item||mode!=='pack'&&(mode==='buyback'?entry.seller!==owner:entry.seller!=null))return [];
-  return [{index,item,price:mode==='pack'?sellValue(item.type)*item.qty:entry.price}];
+  return [{index,item,price:mode==='pack'?sellValue(item.type,vendorFor(g,p))*item.qty:entry.price}];
  });
 }
 export function merchantPurchaseReason(p,item,price,g){
@@ -67,7 +69,7 @@ export function merchantAction(g,p,action){
    const item=p.inventory[u.index];if(!item)return true;
    if(ITEMS[item.type]?.libraryBook||ITEMS[item.type]?.libraryCard){u.notice='Return library items directly to the librarian.';return true;}
    if(protectedItem(p,item.type)){u.notice='Unlock this item in Field Kit first.';return true;}
-   const price=sellValue(item.type)*item.qty;m.stock.push({item:structuredClone(item),price,seller:p.profileId||p.id});p.inventory[u.index]=null;p.coins=(p.coins||0)+price;u.notice=`Sold for ${price} gold. Buy it back for exactly ${price}.`;
+   const price=sellValue(item.type,vendorFor(g,p))*item.qty;m.stock.push({item:structuredClone(item),price,seller:p.profileId||p.id});p.inventory[u.index]=null;p.coins=(p.coins||0)+price;u.notice=`Sold for ${price} gold. Buy it back for exactly ${price}.`;
    if(m.alleyShop&&ITEMS[item.type]?.owlCage){
     const receipt=((g.trainTest.alleyPurchases??={})[p.id]??={spent:0,gold:0,items:[],delta:{}});
     receipt.gold+=price;receipt.delta[item.type]=(receipt.delta[item.type]||0)-item.qty;

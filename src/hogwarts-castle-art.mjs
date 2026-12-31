@@ -11,6 +11,7 @@ import {paintHogwartsServiceFixture} from './hogwarts-service-fixtures-art.mjs';
 import {paintAstronomyTowerFixture,paintAstronomyTowerFloor} from './hogwarts-astronomy-tower-art.mjs';
 import {duellingClubFixtures,paintDuellingClubFloor,paintDuellingClubSubject} from './hogwarts-duelling-club-art.mjs';
 import {paintPotionsClassroomFloor,paintPotionsClassroomSubject} from './hogwarts-potions-classroom-art.mjs';
+import {geometryClassroomFixtures} from './hogwarts-geometry-layout.mjs';
 import {potionsClassroomFixtures} from './hogwarts-potions-classroom.mjs';
 
 const materials = {
@@ -283,6 +284,7 @@ function decorateServiceRoom(room,objects){
 }
 
 function decorateRoom(room, objects, rooms) {
+  if(room.name==='Classroom D'){objects.push(...geometryClassroomFixtures());return;}
   if(room.feature==='potions-classroom'){
     objects.push(...potionsClassroomFixtures());
     return;

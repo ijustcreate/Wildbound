@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {FERN_GLADE_HUNT,isFernGladeHunt,summonFernGladePack,fernGladeActors,fernGladePackReady} from './fern-glade-pack.mjs';
 import {isLightningRodQuest,ensureLightningRod,lightningRodPoint,interactLightningRod,tickLightningRod} from './homestead-lightning-rod.mjs';
@@ -285,7 +286,7 @@ export function tickBoardEncounters(g,s,dt,inputs){
   }
   if(mech==='decoy'&&active.some(p=>inputs[p.device]?.attack&&near(p,boardQuestPoint(q),100))&&q.time>(q.decoyUntil||0)){
    const point=boardQuestPoint(q);q.decoyUntil=q.time+2.5;
-   for(const actor of actors){actor.stun=2.5;actor.faceX=Math.sign(point.x-actor.x);}
+   for(const actor of actors){applyTimedStatus(actor,'stun',2.5,true);actor.faceX=Math.sign(point.x-actor.x);}
    g.onSound?.('hit',point);
   }
   if(mech==='offering'&&!enemies){complete(g,q);continue;}

@@ -1,5 +1,6 @@
 import {chessShieldView,chessShieldWoodPalette} from './wildbound-chess-shield-view.mjs';
 import {ellipse,limb} from './player-motion.mjs';
+import {pixelPolygon} from './pixel-shapes.mjs';
 
 // Dusk Coven. All equipment follows the chess rig, including its death pose.
 // Native single-pixel silhouettes. The narrow top of each hood leaves a
@@ -113,8 +114,8 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
   const role=unit.piece.toLowerCase(),ghost=role==='p',guard=role==='r',royal='qk'.includes(role);
   const back=direction>=3&&direction<=5,side=direction===0||direction===4?0:direction>4?1:-1;
   const wave=Math.sin((unit.phase??unit.idle??0)*Math.PI*2),hit=unit.strike||0;
-  const ink='#20152d',cloth='#641d35',mint='#ff615d',ivory='#fff1ca',gold='#e9ab4e';
-  const colors={...chessShieldWoodPalette,'#':ink,x:cloth,g:gold,H:ivory,h:'#ffffff',w:'#ffd6b4',m:'#b6adc4',v:'#645477',d:dark,t:dye,L:mint};
+  const ink='#271737',cloth=ghost?'#7040a1':role==='q'?'#a1293b':role==='k'?'#782e38':'#a83a62',mint='#ff9776',ivory='#fff0d5',gold='#ffcc5f';
+  const colors={...chessShieldWoodPalette,'#':ink,x:cloth,g:gold,H:ivory,h:'#ffffff',w:'#ffd6b4',m:'#d0c4f8',v:'#8761b8',d:dark,t:dye,L:mint,...(royal?{R:'#d95652',r:'#9d3445',a:'#542139',s:'#f6f5fd',c:'#c8b8c5',A:'#765866',B:'#dfd4c5',E:'#aa8a70',F:'#ffebbd',e:'#9dd9a3'}:{})};
   const at=(a,x,y)=>({x:a.x+x,y:a.y+y});
   const dot=(a,w,h,color)=>ellipse(c,a.x,a.y,w,h,color);
   const bar=(a,b,w,color)=>{limb(c,a,b,w+2,ink);limb(c,a,b,w,color);};
@@ -122,6 +123,60 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
     if(colors[key]){c.fillStyle=colors[key];c.fillRect(Math.round(a.x)+x-8,Math.round(a.y)+y,1,1);}
   }));
   const {head,chest,pelvis}=p;
+  const centerStamp=(rows,a,dy)=>stamp(rows,at(a,8-(rows[0].length>>1),dy));
+  const poly=(a,points,color)=>pixelPolygon(c,points.map(([x,y])=>at(a,x,y)),color);
+  // Existing Wildbound Reedwatch character designs adapted to native chess
+  // dimensions. Queen: Mother Talzin's two-thorn hood and ritual mantle.
+  // King: Old Daka's white waves, aged face, bone fan and reliquary robe.
+  function royalHead(){
+    const profile=direction===2||direction===6;
+    if(role==='q'){
+      dot(head,9,9,ink);dot(head,8,8,'#6b2038');
+      centerStamp(profile?[
+        '...#......','..#R#.....','..#Rr#....','..#rrr#...','.#Rrrrr#..','#Rrrrrra#.','#rrrraaa#.'
+      ]:[
+        '..##.......##..','..#R#.....#r#..','..#Rr#...#rr#..','...#Rr###rr#...','..#RRrrrrrra#..','.#RRrrrrrrrra#.','#Rrrrrrrrrraaa#'
+      ],head,-14);
+      if(back){
+        centerStamp(['.rrrrrrrrr.','Rrrrrrrrrra','RrrrRRrrraa','.rrrRrrraa.','..rrRraaa..','...Raaa....'],head,-2);
+        bar(at(head,0,-5),at(head,0,5),1,'#e3544e');
+      }else{
+        const face=at(head,side*(profile?4:2),1);
+        dot(face,profile?4:5,6,ink);
+        dot(at(face,0,1),profile?3:5,5,'#f6f5fd');
+        centerStamp(profile?['.Ass.','A#ss.','A#Rss','.csA.','..AA.']:['A.s.s.A','A#s.s#A','A#RsR#A','.AsssA.','..AsA..'],face,-3);
+        dot(at(face,side||0,4),1,1,'#9e405a');
+        for(const k of profile?[side||1]:[-1,1])bar(at(head,k*6,-1),at(head,k*6,7),2,'#9d3445');
+      }
+    }else{
+      for(const k of profile?[side||1]:[-1,1]){
+        const hair=at(head,k*6-side*2,0),tip=at(hair,wave*k,12);
+        bar(hair,tip,4,'#a199a5');
+        bar(at(hair,-1,0),at(tip,-1,0),2,'#dfd4c5');
+        dot(at(tip,0,-1),2,1,'#fff0d5');
+      }
+      dot(head,9,8,ink);dot(head,8,7,'#dfd4c5');
+      if(back){
+        centerStamp(['BBBBBBBBBBB','BFBFBBFBBBE','BBBFBBFBBEE','.BBBFBFBEE.','..BEBBBEE..','...BBBBE...'],head,-3);
+      }else{
+        const face=at(head,side*(profile?3:2),2);
+        dot(face,profile?4:5,6,'#765866');
+        dot(at(face,0,-1),profile?3:4,5,'#f6f5fd');
+        centerStamp(profile?['.css.','.#ss.','.Ass.','..Ac.','..AA.']:['.ccccc.','c#sss#c','.AsssA.','.csssc.','..AAA..'],face,-2);
+        dot(at(face,side||0,3),1,1,'#765866');
+      }
+      const spread=profile?7:10,fanBase=at(head,side,-7);
+      const ribs=Array.from({length:profile?5:7},(_,i)=>{
+        const n=profile?5:7,angle=(i/(n-1)-.5)*2.5;
+        return {root:at(fanBase,Math.sin(angle)*spread*.35,0),tip:at(fanBase,Math.round(Math.sin(angle)*spread),-Math.round(Math.cos(angle)*11)-1)};
+      });
+      for(const {root,tip} of ribs)bar(root,tip,2,'#d8bb90');
+      for(let i=1;i<ribs.length;i++)bar(ribs[i-1].tip,ribs[i].tip,1,'#d8bb90');
+      for(const {tip} of ribs)dot(tip,1,1,'#fff4d6');
+      bar(at(fanBase,-spread*.55,1),at(fanBase,spread*.55,1),3,'#9b765a');
+      limb(c,at(fanBase,-spread*.52,0),at(fanBase,spread*.55,0),1,'#ffebbd');
+    }
+  }
   if(ghost){
     c.translate(0,-2+wave*2);
     c.globalAlpha*=.89;
@@ -148,6 +203,7 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
     bar(elbow,hand,guard?5:3,ghost?mint:guard?'#b6adc4':dye);
     dot(at(shoulder,0,2),guard?5:4,guard?4:3,ink);
     dot(at(shoulder,0,2),guard?4:3,guard?3:2,guard?ivory:dye);
+    dot(at(shoulder,-1,1),guard?2:1,1,guard?gold:light);
     if(role==='n'){
       const angle=sign*(.48+(id==='L'?hit*1.65:-hit*1.45));
       const tip=at(hand,Math.sin(angle)*16,-Math.cos(angle)*16);
@@ -167,10 +223,10 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
       const tip=at(hand,sign*(3+hit*6),-19+hit*5);
       bar(at(hand,-sign*2,9),tip,2,gold);
       if(role==='k'){
-        dot(tip,6,6,ink);dot(tip,5,5,gold);
-        dot(at(tip,sign*2,-1),4,4,cloth);dot(at(tip,sign*2,-1),2,2,mint);
+        bar(at(tip,-3,3),at(tip,-2,-4),2,ivory);bar(at(tip,3,3),at(tip,2,-4),2,ivory);
+        dot(tip,4,4,ink);dot(tip,3,3,gold);dot(tip,2,2,'#f9c980');
       }else{
-        dot(tip,5,5,ink);dot(tip,4,4,dye);dot(tip,2,3,mint);
+        centerStamp(['..g.gg...','.ggggggg.','#gtetetg#','#gteetg.#','#gtetett#','.ggggggg.','..ggggg..'],tip,-4);
       }
       dot(at(tip,0,-6-wave),1,1,ivory);
     }else if(guard&&id==='L'){
@@ -192,19 +248,48 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
   bar(pelvis,chest,guard?15:11,guard?ivory:cloth);
   if(royal||role==='b'){
     const hem=at(pelvis,-side*2+wave,royal?8:3);
-    bar(pelvis,hem,royal?14:11,dark);
+    bar(pelvis,hem,royal?15:11,dark);
+    if(royal){
+      poly(pelvis,[[-5,-1],[4,-1],[7,hem.y-pelvis.y],[1,hem.y-pelvis.y],[-6,hem.y-pelvis.y]],cloth);
+      limb(c,at(pelvis,-3,0),at(hem,-5,-1),2,'#df5752');
+      limb(c,at(pelvis,3,1),at(hem,5,-1),2,dye);
+    }
+    limb(c,at(pelvis,-3,0),at(hem,-4,-1),royal?5:3,dye);
+    limb(c,at(pelvis,-4,1),at(hem,-5,-1),1,light);
     bar(at(hem,-7,0),at(hem,7,0),2,gold);
   }
   bar(at(chest,0,-2),at(pelvis,0,2),guard?6:7,dye);
   dot(chest,3,3,ink);dot(chest,2,2,ghost?mint:light);
-  for(const id of arms)if(near(id))arm(id);
-  if(role==='k'){
-    for(const sign of [-1,1]){
-      const hair=at(head,sign*6-side*3,0);
-      bar(hair,at(hair,wave*2,16),4,'#b2a5cd');
-      for(let i=0;i<4;i++)dot(at(hair,wave*i*.5,i*4+3),2,2,i===3?gold:ivory);
+  const plating=ghost?
+    ['..HHHHH..','.gttLLtgg.','gtLHLTtgg','gtLLLttgg','.gtttTTg.','..ggGgg..','...g.g...']:
+    guard?['..HmmmmmmH..','.Hmmmmmmmmv.','HmgLtTgtgmvS','mvgLhLgttgvS','mvgLtTgggmvS','mvggGgggmvvS','.vmmmmmmmvS.','..vgggggv..']:
+    role==='n'?['..HH...HH..','.ggg...ggg.','#gttLLtggg#','gtggHLggTgg','gtgttttgTgg','.gttTTTTgg.','..ggGggg...']:
+    role==='b'?['..gHHHHg..','.gttLLtTgg','gttgHLgTgg','gtgttttgTg','.gttTTTgg.','..ggGggg..','...g.g....']:
+    role==='q'?['..gHHHHg..','.gGttLtggg','ggtLHLTggg','gttLgLtTgg','gttttLtTgg','.gttTTTgg.','..ggGggg..']:
+    ['..gHHHHHHg..','.gGgggggggg.','ggtLLhLTTggg','gttLgLgTTTgg','gttLHLgTTTgg','.gggtLTTggg.','..gggGgggg..'];
+  // Native stamp palette uses letters already present in this painter.
+  const trim=plating.map(row=>row.replaceAll('T','t').replaceAll('G','g').replaceAll('S','v'));
+  const plates=back?trim.map(row=>row.replace(/[HL]/g,'g')):trim;
+  const visiblePlates=(direction===2||direction===6)?plates.map(row=>row.slice(2,-2)):plates;
+  stamp(visiblePlates,at(chest,8-(visiblePlates[0].length>>1),0));
+
+  if(royal){
+    for(const k of [-1,1]){
+      const joint=p[k<0?'shoulderL':'shoulderR'];
+      if(role==='q'){
+        poly(joint,[[k*-3,1],[k*4,-6],[k*9,-9],[k*7,-1],[k*2,4]],ink);
+        poly(joint,[[k*-2,1],[k*4,-5],[k*8,-7],[k*6,-1],[k*2,2]],'#a1293b');
+        limb(c,at(joint,k*2,-3),at(joint,k*6,-6),1,'#e3544e');
+      }else{
+        for(let i=0;i<3;i++)dot(at(joint,k*(i+1),2+i*3),1,1,'#ffebbd');
+      }
+    }
+    if(!back&&role==='k'){
+      dot(at(chest,0,3),3,3,ink);dot(at(chest,0,3),2,2,'#eda747');dot(at(chest,0,3),1,1,'#782e38');
     }
   }
+  for(const id of arms)if(near(id))arm(id);
+  if(royal){royalHead();return bow;}
   dot(head,9,9,ink);dot(head,8,8,guard?ivory:ghost?dark:cloth);
   if(!guard&&!back){
     const face=at(head,side*3,1);
@@ -217,7 +302,7 @@ export function drawCoven(c,unit,[dark,dye,light],{points:p,direction}){
       c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,ghost?3:2,2);
     }
   }
-  const hat=hats[role];
+  const hat=hats[role].map((row,y)=>[...row].map((key,x)=>key==='m'&&x<row.length*.4?'H':key==='g'&&x<row.length*.4?'H':key==='t'&&x<row.length*.3&&y<7?'L':key).join(''));
   stamp(hat,at(head,0,guard? -9: -hat.length-1));
   if(back){
     dot(head,7,6,guard?'#b6adc4':ghost?dye:role==='k'?'#b2a5cd':cloth);

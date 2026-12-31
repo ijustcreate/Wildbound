@@ -67,7 +67,21 @@ function stamp(c,x,y,rows,[dark,dye,light]){
     if(key!=='.'){c.fillStyle=ink[key];c.fillRect(Math.round(x)+i-(row.length>>1),Math.round(y)+j,1,1);}
   }));
 }
-export function drawCourt(c,unit,colors,monsterWolf=false,shadow=false){
+// Court creatures have a richer, distinctly lit material palette. These are
+// per-creature pigments: never tint another army, the board, or live wildlife.
+// Keep the six team dyes on their existing role emblems and on slime gel.
+const courtMaterials={
+  n:{body:'#7696cb',shade:'#3b4f84',head:'#c1defa',legs:'#5775a8',tail:'#829ddd',cream:'#dfe9ef',outline:'#202b45'},
+  b:{body:'#70459c',bodyShade:'#3f235e',head:'#a368c9',wing:'#db63af',wingShade:'#823873',bone:'#f2afd0',ears:'#ed8dc9',outline:'#332143',eyes:'#ffef85'},
+  r:{body:'#ce7134',shade:'#6c343d',light:'#ffc763',face:'#ef923f',eye:'#fff0a0',outline:'#39273c',fur:'#ffdc88',fang:'#fff3dd'},
+  q:{body:'#584d9c',bodyShade:'#2d285e',head:'#7866b7',headShade:'#3b346e',mane:'#584d9c',maneShade:'#3b346e',legs:'#695caa',legShade:'#332c67',tail:'#4a407f',outline:'#241931',muzzle:'#b39ae1',highlight:'#c0adf6',rosette:'#443477',claw:'#efdeb7',eye:'#deff91'},
+  k:{body:'#d79a38',shade:'#9d502b',head:'#ffd072',legs:'#ca812e',tail:'#d99a3a',cream:'#fff0bc',eyes:'#ffe57e',outline:'#452b30',mane:'#8c3d35',maneShade:'#502738',maneLight:'#c66d3f',maneHighlight:'#f99f50'}
+};
+function tint(color,other,amount){
+  const a=parseInt(color.slice(1),16),b=parseInt(other.slice(1),16);
+  return '#'+[16,8,0].map(shift=>Math.round(((a>>shift)&255)*(1-amount)+((b>>shift)&255)*amount).toString(16).padStart(2,'0')).join('');
+}
+export function drawCourt(c,unit,colors,monsterWolf=false,shadow=false,paintRider=null){
   const role=unit.piece.toLowerCase(),[base,draw,attack,scale,lift]=rigs[role];
   const [dark,dye,light]=colors;
   let action=unit.clip||'idle';
@@ -80,7 +94,11 @@ export function drawCourt(c,unit,colors,monsterWolf=false,shadow=false){
   const [faceX,faceY]=directionVector(unit.direction??0);
   const actor={faceX,faceY,hp:1,animationAction:action,playerFrame:frame,kind:base.type,
     appearance:{shirt:dye,pants:dark,eyeColor:light},moving:action==='walk'||action==='run',step:phase*9};
-  const palette={p:{body:dye,shade:dark,light,highlight:'#ffffff'},r:{band:dye},n:monsterWolf?{eyes:'#ff9a40',body:'#514253',legs:'#312635'}:{eyes:light,body:'#778793',legs:'#52616d'},q:{outline:'#1c1428',eye:'#abf580'}}[role];
+  const palette=monsterWolf
+    ? {eyes:'#ff9a40',body:'#514253',legs:'#312635'}
+    : role==='p'
+      ? {body:tint(dye,light,.16),shade:tint(dark,dye,.25),light:tint(dye,light,.72),highlight:'#ffffdf',outline:tint(dark,'#25152f',.42),eyes:'#fff4bf',mouth:dark,accent:light}
+      : {...courtMaterials[role],...(role==='r'?{band:dye}:role==='n'?{eyes:light}:{})};
   const model=palette?{...base,palette:{...base.palette,...palette}}:base;
   const pose=poseAt(model,action,frame);
   c.save();
@@ -107,7 +125,23 @@ export function drawCourt(c,unit,colors,monsterWolf=false,shadow=false){
     const band=Math.abs(faceX)<.95?tiara:faceX<0?tiaraLeft:tiaraRight;
     stamp(c,(p.head.x+faceX)*scale,(p.head.y-(front?12:10))*scale-1,band,colors);
   }
-  if(role==='b')stamp(c,0,-8,['.#.#.','#TLT#','.###.'],colors);
+  // Rank-specific creature barding: follow the moving native joints.
+  // Slime and imp retain their creature silhouettes instead of human armor.
+  if(role==='p')emblem(p.core,-2,['..HH..','.GFFG.','#GTTG#','.BGGB.','..DD..']);
+  if(role==='b')emblem(p.chest,1,['..HGGH..','.#GTTG#.','.#BFFB#.','..GTTG..','...DD...']);
+  if(role==='r')emblem(p.pelvis,-4,['..HGH..','.#GTFG#.','#GTTTTG#','.BGFFGB.','..BDB..']);
+  if(role==='q'||role==='k')emblem(p.pelvis,-2,role==='k'?['.HGGGH.','#GTTTFG#','.GBDBG.']:['.HG.','#GFG#','.GFG.','..D..']);
+  if(role==='n'){
+    emblem(p.spine,-2,monsterWolf?['.HGGH.','#GTFTG#','.GBDBG.']:['..HGGH..','.#GTTG#.','#GTTFTG#','.GBFFBG.','..BDB...']);
+    if(monsterWolf&&paintRider){
+      // Seat is the actual animated wolf spine. A saddle remains attached
+      // to the wolf across every facing, bite, walk and fall.
+      const seat={x:p.spine.x*scale,y:(p.spine.y-4)*scale};
+      paintRider(seat);
+    }
+  }
+  // The bat's rank insignia rides on its animated chest; do not leave a
+  // second unattached stamp floating below the creature.
   c.restore();
   if(role==='b')return {x:faceX*6,y:-lift-11};
 }

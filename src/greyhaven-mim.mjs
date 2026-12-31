@@ -11,6 +11,7 @@ const FROG = {x: 480, y: 263};
 const GIANT = {x: 480, y: 258};
 const CROCKS = [{x: 429, y: 300}, {x: 531, y: 300}];
 const SCREENS = [{x: 416, y: 332}, {x: 544, y: 332}];
+const FROG_CORD_SECONDS = 3.7;
 const SLAM_RADIUS = 37;
 const MOTH_CYCLE = 4.4;
 const MOTH_PERCH_AT = 2.8;
@@ -77,8 +78,8 @@ function tickMoth(state, dt) {
 
 function startFrog(g, state, p) {
   Object.assign(state, {form: 'frog', age: 0, marks: 0, cooldown: 2.7,
-    crocks: CROCKS.map(q => ({...q, used: false})), strike: null, open: 0});
-  say(g, 'Mim crouches as a frog. Rattle a crock, then snip the spell cord while her tongue is tangled.');
+    crocks: CROCKS.map(q => ({...q, used: false, cut: false})), strike: null, open: 0, snaggedCrock: null});
+  say(g, 'Frog: interact at a gold-marked crock, wait for her tongue to snag, then rush to Mim and interact to cut the cord. Cut both cords.');
   g.onSound?.('magic', p);
 }
 
@@ -113,9 +114,11 @@ function tickFrog(g, state, party, dt) {
   if (state.open > 0) {
     state.open = Math.max(0, state.open - dt);
     if (state.open <= 0) {
-      state.crocks.forEach(crock => { crock.used = false; });
+      // Restore only the current uncut trap; a completed cord stays cut.
+      if (state.snaggedCrock && !state.snaggedCrock.cut) state.snaggedCrock.used = false;
+      state.snaggedCrock = null;
       state.cooldown = 1.9;
-      say(g, 'The cord slipped away. The crocks rise back into place.');
+      say(g, 'The cord slipped away. Rattle that crock again. Cords cut: ' + state.marks + '/2.');
     }
     return;
   }
@@ -134,8 +137,9 @@ function tickFrog(g, state, party, dt) {
   state.cooldown = 2.3;
   if (strike.crock) {
     strike.crock.used = true;
-    state.open = 3.7;
-    say(g, 'The crock snagged her tongue. Get close and snip the spell cord.');
+    state.snaggedCrock = strike.crock;
+    state.open = FROG_CORD_SECONDS;
+    say(g, 'Tongue snagged! Rush to the frog and interact to cut the gold cord before the timer empties.');
     g.onSound?.('drop', toCastleWorld(strike.crock));
   }
 }
@@ -197,9 +201,9 @@ function actionFor(g, p) {
     return {kind: 'lantern', prompt: mothPerched(state) ? 'FLASH THE LANTERN NOW' : 'WAIT FOR THE MOTH TO SETTLE'};
   }
   if (state.form === 'frog') {
-    if (state.open > 0 && distance(q, FROG) <= 36) return {kind: 'cord', prompt: 'SNIP THE SPELL CORD'};
+    if (state.open > 0 && distance(q, FROG) <= 36) return {kind: 'cord', prompt: 'SNIP CORD NOW · ' + state.open.toFixed(1) + 's'};
     const crock = state.crocks.find(c => !c.used && distance(q, c) <= 32);
-    if (crock && !state.strike && state.open <= 0) return {kind: 'crock', crock, prompt: 'RATTLE THE CROCK'};
+    if (crock && !state.strike && state.open <= 0) return {kind: 'crock', crock, prompt: 'RATTLE CROCK · ' + state.marks + '/2 CUT'};
   }
   if (state.form === 'giant') {
     if (state.screens.every(screen => screen.broken) && distance(q, GIANT) <= 40) {
@@ -217,7 +221,9 @@ export function greyhavenMimPrompt(g, p) {
   const state = attempt(g);
   if (!state || !inDuel(p) || p.ui || p.jumpHeight > 0) return '';
   const text = state.form === 'moth' ? 'WATCH THE BRASS RING FROM THE LANTERN' :
-    state.form === 'frog' ? (state.open ? 'GET CLOSE TO THE TANGLED FROG' : state.strike ? 'WATCH THE TONGUE' : 'FIND A CROCK') :
+    state.form === 'frog' ? (state.open ? 'GO TO FROG · ' + state.open.toFixed(1) + 's LEFT' :
+      state.strike?.crock ? 'WAIT FOR TONGUE TO SNAG' : state.strike ? 'DODGE TONGUE · WAIT FOR GOLD' :
+        'GO TO GOLD CROCK · ' + state.marks + '/2 CUT') :
     state.screens.every(screen => screen.broken) ? 'APPROACH THE MOSS SIGIL' : state.strike ? 'DODGE THE SLAM RING' : 'FIND A WOODEN SCREEN';
   return {text, interact: false};
 }
@@ -248,12 +254,17 @@ export function interactGreyhavenMim(g, p) {
       g.onSound?.('ui', p);
       break;
     case 'cord':
+      if (state.snaggedCrock) {
+        state.snaggedCrock.cut = true;
+        state.snaggedCrock.used = true;
+      }
+      state.snaggedCrock = null;
       state.marks++;
       state.open = 0;
       state.cooldown = 2.25;
       if (state.marks >= 2) startGiant(g, state, p);
       else {
-        say(g, 'One cord cut. Rattle the other crock to catch her again.');
+        say(g, '1/2 cords cut. Rattle the remaining gold-marked crock, then return to the frog.');
         g.onSound?.('magic', p);
       }
       break;
@@ -458,6 +469,39 @@ function drawFrog(c, state) {
   }
 }
 
+function drawFrogTargets(c, state) {
+  c.save();
+  // The gold rings are a readiness signal: never show them during a tongue strike.
+  const ready = !state.strike && state.open <= 0;
+  for (const crock of state.crocks) {
+    if (crock.cut) {
+      drawRing(c, crock, 11, '#30544760', '#78a88b', .64);
+      c.strokeStyle = '#b8e6aa'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(crock.x - 4, crock.y - 1);
+      c.lineTo(crock.x - 1, crock.y + 2); c.lineTo(crock.x + 5, crock.y - 5); c.stroke();
+    } else if (!crock.used && ready) {
+      drawRing(c, crock, 13, '#e0ad4835', '#ffd87c', .64);
+    }
+  }
+  if (state.open > 0) drawRing(c, FROG, 20, '#f4d36b35', '#ffd87c', .64);
+  c.restore();
+}
+
+function drawFrogCordCue(c, state) {
+  if (state.open <= 0) return;
+  const {x, y} = FROG;
+  const remaining = clamp(state.open / FROG_CORD_SECONDS, 0, 1);
+  // A high-contrast pixel-meter above the frog also points to the exposed gold cord.
+  c.save();
+  c.fillStyle = '#3d2932'; c.fillRect(x - 15, y - 37, 30, 5);
+  c.fillStyle = remaining <= .25 ? '#ed9566' : '#ffe5a1';
+  c.fillRect(x - 14, y - 36, Math.ceil(28 * remaining), 3);
+  c.fillStyle = '#ffe5a1'; c.beginPath();
+  c.moveTo(x - 4, y - 30); c.lineTo(x + 4, y - 30); c.lineTo(x, y - 24);
+  c.closePath(); c.fill();
+  c.restore();
+}
+
 function drawGiant(c, state) {
   const {x, y} = GIANT, strike = state.strike;
   const brace = strike ? strike.elapsed / strike.duration : 0;
@@ -484,9 +528,10 @@ export function greyhavenMimSubjects(g, story) {
     subject(state.position.y, c => drawMoth(c, state)),
   ];
   if (state.form === 'frog') return [
+    subject(0, c => drawFrogTargets(c, state)),
     ...state.crocks.filter(crock => !crock.used && (state.strike?.crock !== crock ||
       state.strike.elapsed < state.strike.warnsFor)).map(crock => subject(crock.y, c => drawCrock(c, crock))),
-    subject(FROG.y, c => drawFrog(c, state)),
+    subject(FROG.y, c => { drawFrog(c, state); drawFrogCordCue(c, state); }),
     ...(state.strike ? [subject(FROG.y + 1, c => drawFrogTongue(c, state.strike))] : []),
   ];
   return [

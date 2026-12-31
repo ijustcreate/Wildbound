@@ -7,7 +7,7 @@ import {drawEnemyAwareness} from './enemy-awareness.mjs';
 import {beginBabblefishFrame,finishBabblefishFrame,cancelBabblefishFrame} from './babblefish-emotes.mjs';
 import {damageDebug,drawDamageDebug} from './damage-range-debug.mjs';
 import {shotLift} from './ranged-launch.mjs';
-import {drawFishingLine,drawFishingPrompt} from './water-fishing.mjs';
+import {drawFishingLine,drawFishingPrompt,drawFishingSchool,drawFishingHud,fishingPole} from './water-fishing.mjs';
 import {fruitSize} from './sparrow-foraging.mjs';
 import {drawFlocks,focusBoss} from './field-scenes.mjs';
 import {carActorDepth} from './car-surface.mjs';
@@ -391,7 +391,10 @@ export class Renderer {
     drawImpGround(ctx,game);
     drawWildFaunaTells(ctx,game,p=>canSee(game,p)&&this.visible(p,w,h,90));
   }
-  drawCombatGround(game,w,h,{omitTelegraphs=false,paintWaterDonors,skipReflections=false}={}){const ctx=this.ctx;
+  drawPlantTendrils(game,w,h){
+    drawHousePlantTendrils(this.ctx,game,(point,padding)=>this.visible(point,w,h,padding));
+  }
+  drawCombatGround(game,w,h,{omitTelegraphs=false,paintWaterDonors,skipReflections=false,deferPlantTendrils=false}={}){const ctx=this.ctx;
     if(!skipReflections){
       this.waterInteractions ||= new WaterInteractionRenderer();
       this.waterInteractions.draw(ctx,game,this,w,h,paintWaterDonors);
@@ -402,7 +405,7 @@ export class Renderer {
     }
     if(hasIceSkateTracks(game))drawIceSkateTracks(ctx,game,(p,pad)=>this.visible(p,w,h,pad),(x,y)=>game.trainTest?nativeIceAt(game.trainTest,x,y):classicIceAt(game,x,y));
     drawHoles(ctx,game);
-    drawHousePlantTendrils(ctx,game,(point,padding)=>this.visible(point,w,h,padding));
+    if(!deferPlantTendrils)this.drawPlantTendrils(game,w,h);
     drawStarfall(ctx,game,(point,padding)=>this.visible(point,w,h,padding));
     drawStormglass(ctx,game,(point,padding)=>this.visible(point,w,h,padding));
     drawEnergyBladeMarks(ctx,game,(point,pad)=>this.visible(point,w,h,pad));
@@ -684,7 +687,7 @@ export class Renderer {
     if(!sealCapture)this.playHudBounds=[];
     if(!this.splitChild&&!sealCapture){this.minimapTravelTargets=[];beginMapHudFrame(this,game);}
     if(!this.splitChild&&!sealCapture)beginHeadwearFrame(game);
-    if(!this.splitChild&&!sealCapture&&!this.lanPainting&&preserveDiagnosticLighting(this.ctx,()=>this.drawMultiplayer(game,dt)))return;
+    if(!this.splitChild&&!sealCapture&&preserveDiagnosticLighting(this.ctx,()=>this.drawMultiplayer(game,dt)))return;
     beginBabblefishFrame(this,game,sealCapture);
     this.animator.beginCrowd(game,this);
     this.animator.twilightReality=twilightActorView(this,game);
@@ -1099,7 +1102,7 @@ export class Renderer {
       ctx.save();
       ctx.globalAlpha *= player || a.isGhostActor ? (a.isGhostActor&&!a.crownSkeleton ? .78 : 1) : enemySightOpacity(game,a,rules.visionRadius)*Math.min(enemyVisibility(game, a), nightEnemyOpacity(game, a));
       if(a.isGhostActor&&!a.crownSkeleton)ctx.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';
-      const rigged=player||!!rigSubject(a.kind)||!!(a.sprite&&rigSubject(a.sprite))||WILD_FAUNA_KINDS.includes(a.kind);
+      const tikiArt=a.kind==='tiki_crab_witch_doctor'||a.kind==='drowned_reef',rigged=player||tikiArt||!!rigSubject(a.kind)||!!(a.sprite&&rigSubject(a.sprite))||WILD_FAUNA_KINDS.includes(a.kind);
       const contact=actorContact(game,a,size,rigged);contact.material=aoMaterial(game.generatedEnvironment);
       const floating=waterAt(game,a.x,a.y)==='water'&&!a.holidayReindeer&&!reindeerFrostAt(game,a.x,a.y)&&!(a.jumpHeight>0)&&!(a.groundHeight>0);
       const snowShadow=snowShadowFactor(game,a.x,a.y);
@@ -1190,6 +1193,8 @@ export class Renderer {
           ctx.fill();
         }
       }
+      if(player&&fishingPole(a))drawFishingSchool(ctx,game,a);
+      if(player&&a.waterFishing)drawFishingLine(ctx,a,game.time,{layer:'back',size});
       ctx.save();
       const grounded=!['bat','wasp','bee','dragon','pelican'].includes(a.kind),snowBase=a.y+(player||rigSubject(a.kind)?1:14);
       if(grounded)clipSnow(ctx,game,a.x,snowBase,200,a.kind==='dreadmane_lion'?560:300);
@@ -1212,7 +1217,7 @@ export class Renderer {
       const dead = !player && a.hp <= 0;
       if (!player&&(a.enemySand||a.sandLost))drawEnemySand(ctx,a,size,game.time,actor=>this.animator.draw(ctx,actor,game.time,size),sandCollisionOffset(game,a));
       else if (dead) {
-        const draw=()=>drawCorpse(ctx,a,actorMotionSubject(a)?.data,contact,size,
+        const draw=()=>tikiArt?this.animator.draw(ctx,a,game.time,size):drawCorpse(ctx,a,actorMotionSubject(a)?.data,contact,size,
           (actor,time,scale)=>this.animator.draw(ctx,actor,time,scale));
         drawCorpseCleanup(ctx,a,contact,size,()=>{
           if(floating)drawWaterline(ctx,a,game.time,draw,{radius:18});else draw();
@@ -1232,7 +1237,8 @@ export class Renderer {
       } else if (player&&waterAt(game,a.x,a.y)==='mud'&&!(a.jumpHeight>0)&&!(a.groundHeight>0)) {
         ctx.beginPath();ctx.rect(a.x-100,a.y-180,200,181);ctx.clip();
         this.animator.draw(ctx,{...a,y:a.y+3},game.time,size);
-      } else if(drawGraveEmergence(ctx,a,game.time,size)) {
+      } else if(tikiArt){this.animator.draw(ctx,a,game.time,size);}
+      else if(drawGraveEmergence(ctx,a,game.time,size)) {
         // Authored crawl-up pose is clipped to the attached grave's soil plane.
       } else if (a.kind === "tsetse") {
         this.animator.draw(ctx,a,game.time,size);
@@ -1252,7 +1258,7 @@ export class Renderer {
         drawChristmasSpirit(ctx,a,game.time);
       }
       ctx.restore();
-      if(player&&a.waterFishing)drawFishingLine(ctx,a,game.time);
+      if(player&&a.waterFishing)drawFishingLine(ctx,a,game.time,{layer:'front',size});
       if(player)drawFishingPrompt(ctx,game,a);
       if(a.kind==='golem'&&(a.rockGrabCharge||0)>.28){
         const x=a.x+(a.faceX||0)*11,y=a.y+(a.faceY||0)*11-34-(a.rockGrabCharge||0)*10;
@@ -1539,6 +1545,8 @@ export class Renderer {
       preserveDiagnosticLighting(ctx,()=>drawVisiblePlayMap(this,game,w,h,(r,mw,mh)=>r.minimap(r.ctx,game,mw,mh)));
       preserveDiagnosticLighting(ctx,()=>drawNightStatus(ctx,game,w,h,this.playHudMap));
     }
+    const fishOwners=game.players.filter(p=>!p.room&&(!this.cameraOwnerIds||this.cameraOwnerIds.includes(p.id)));
+    fishOwners.forEach((p,slot)=>preserveDiagnosticLighting(ctx,()=>drawFishingHud(ctx,game,p,w,h,{slot,count:fishOwners.length,camera:this.camera})));
     finishSharedCamera(this,game,w,h);
     this.drawRoomWindows(ctx,game,w,h);
     applyCelShading(ctx);

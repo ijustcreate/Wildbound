@@ -5,7 +5,9 @@ import {castleInteriorPlan,GREYHAVEN_KITCHEN_FIREPLACE} from './wild-castle-inte
 import {GREYHAVEN,castleDeckAt} from './wild-castle-site.mjs';
 import {isCharmed} from './succubus-charm.mjs';
 
-export const CASTLE_INTERIOR_ORIGIN={x:16000,y:5200};
+import {CASTLE_INTERIOR_ORIGIN} from './greyhaven-crystal-site.mjs';
+import {interactDivinationFixture,nearbyGreyhavenCrystal} from './hogwarts-divination-interactions.mjs';
+export {CASTLE_INTERIOR_ORIGIN};
 const ROOM_PREFIX='castle-greyhaven-';
 const storyNames=['Great Hall','Gallery','High Solar','Vigil Crypt'];
 const BRIDGE_TIME=1.25;
@@ -161,6 +163,8 @@ function castleAction(g,p){
  const sitting=seatAction(g,p,story,x,y);
  if(sitting?.kind==='standSeat')return sitting;
  if(sitting)actions.push(sitting);
+ const crystal=story===3&&!castleInteriorBlocked(story,p.x,p.y,6)&&nearbyGreyhavenCrystal(g,p);
+ if(crystal)actions.push({kind:'crystal',feature:crystal,prompt:crystal.label.toUpperCase(),reach:crystal.reach,distance:crystal.distance});
  if(plan.lever)actions.push({kind:'lever',distance:Math.hypot(x-plan.lever.x,y-plan.lever.y),reach:33,prompt:targetRaised(t)?'LOWER DRAWBRIDGE':'RAISE DRAWBRIDGE'});
  if(plan.entrance)actions.push({kind:'exit',distance:Math.hypot(x-plan.entrance.x,y-plan.entrance.y),reach:40,prompt:'STEP OUTSIDE'});
  const stairs=story===1&&t.vigilSlide===slideLimit?[...plan.stairs,cellarStair]:plan.stairs;
@@ -191,12 +195,12 @@ function placeCastleParty(g,story,anchor){
  }
 }
 
-function moveParty(g,story,anchor,switchRoom){
+function moveParty(g,story,anchor,switchRoom,sound='portal'){
  delete g.trainTest.greyhavenSeats;
  switchRoom(g,story?`${ROOM_PREFIX}${story}`:null);
  g.scenery=[];
  placeCastleParty(g,story,anchor);
- spellTransition(g);
+ spellTransition(g,null,{sound});
  g.persist?.();
 }
 
@@ -204,6 +208,7 @@ export function interactCastle(g,p,switchRoom){
  const action=castleAction(g,p);
  if(!action)return false;
  const t=g.trainTest;
+ if(action.kind==='crystal')return interactDivinationFixture(g,p,action.feature);
  if(action.kind==='takeSeat'){
   const occupants=castleSeats(g,castleStory(t.design.activeRoom),true);
   if(!occupants.has(action.seat.id)){
@@ -253,7 +258,7 @@ export function interactCastle(g,p,switchRoom){
  else{
   const other=action.stair.link===cellarStair.link&&action.next===1?cellarStair:castleInteriorPlan(action.next).stairs.find(stair=>stair.link===action.stair.link&&stair.direction===-action.stair.direction);
   const landing=other?.spawn??action.stair.spawn??{x:action.stair.x+action.stair.w/2,y:action.stair.y+action.stair.h/2};
-  moveParty(g,action.next,toCastleWorld(landing),switchRoom);
+  moveParty(g,action.next,toCastleWorld(landing),switchRoom,action.stair.direction===1||action.stair.direction==='up'?'stairsUp':'stairsDown');
  }
  return true;
 }

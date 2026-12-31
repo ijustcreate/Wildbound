@@ -1,3 +1,4 @@
+import {trainCombatSheltered} from './train-combat-shelter.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {hasSetSkill,take} from './items.mjs';
 import {creatures} from './definitions.mjs';
@@ -7,13 +8,13 @@ import {damageEnemy} from './enemy-damage.mjs';
 import {nearbyRoost,moveBatToRoost} from './bat-roost.mjs';
 import {companionMovement} from './companion-locomotion.mjs';
 import {controlledUnit} from './controlled-unit.mjs';
-import {BIRD_CAGES,emporiumOwlVariant} from './owl-emporium.mjs';
+import {BIRD_CAGES,STATION_OWL,emporiumOwlVariant} from './owl-emporium.mjs';
 import {waterAt} from './environment.mjs';
-import {activeScoobyPet,dismissScooby,ensureScoobyPet,scoobyArrivalPoint,scoobyFollowPoint,scoobyIsSummoned,scoobyOrderTarget,scoobySnackDamage,tickScoobySnackSparkles} from './scooby-pet.mjs';
+import {activeScoobyPet,dismissScooby,ensureScoobyPet,ownsScooby,hasScoobyWhistle,useScoobyWhistle,scoobyArrivalPoint,scoobyFollowPoint,scoobyIsSummoned,scoobyOrderTarget,scoobySnackDamage,tickScoobySnackSparkles} from './scooby-pet.mjs';
 import {samePirateCombatFloor} from './pirate-combat-floor.mjs';
 import {scoobyShaggyReunion} from './mystery-inc.mjs';
 import {updateSwimSurface} from './swimming.mjs';
-import {hasCharmedFollower,summonedSlotOccupied} from './pet-limits.mjs';
+import {hasCharmedFollower,companionSlotOccupied} from './pet-limits.mjs';
 import {recallCompanion,tickPetRoster} from './pet-roster.mjs';
 
 export const TAMABLE_KINDS=['lion','wolf','bat','panther','tiger'];
@@ -65,6 +66,7 @@ export function ownsCompanionVariant(p,variant){
 export function activateHunterCompanion(p,pet){
  const active=petRecord(p.hunterPet);
  if(active)reserveList(p).push(active);
+ if(p.npcQuests?.scoobyPet?.active)dismissScooby(p);
  p.hunterPet=pet;
 }
 
@@ -86,13 +88,14 @@ export function transferPreviewCompanions(original,preview,receipt){
  const live=companionRoster(preview),all=[live.active,...live.companions].filter(Boolean);
  const updated=record=>record&&(all.find(pet=>pet.kind===record.kind&&pet.owlVariant===record.owlVariant)||record);
  original.hunterPet=restoreHunterPet(updated(roster.active));
+ if(original.hunterPet&&original.npcQuests?.scoobyPet?.active)dismissScooby(original);
  const reserve=reserveList(original);
  reserve.splice(0,reserve.length,...roster.companions.map(updated));
 }
 
 export function switchHunterCompanion(g,p,index){
  const reserve=companionReserve(p),pet=Number.isInteger(index)?restoreHunterPet(reserve[index]):null;
- if(!pet||p.controlledFollowerId||(!p.hunterPet&&summonedSlotOccupied(g,p)))return false;
+ if(!pet||p.controlledFollowerId||p.hp<=0)return false;
  reserve.splice(index,1);
  activateHunterCompanion(p,pet);
  recordPreviewCompanions(g,p);
@@ -101,6 +104,40 @@ export function switchHunterCompanion(g,p,index){
  return true;
 }
 
+export function dismissHunterCompanion(g,p){
+ if(p.controlledFollowerId||p.hp<=0)return false;
+ const active=petRecord(p.hunterPet);
+ if(active){reserveList(p).push(active);p.hunterPet=null;}
+ else if(p.npcQuests?.scoobyPet?.active)dismissScooby(p);
+ else return false;
+ recordPreviewCompanions(g,p);g.uiRevision=(g.uiRevision||0)+1;g.persist?.();return true;
+}
+export function switchToScoobyCompanion(g,p){
+ if(!ownsScooby(p)||!hasScoobyWhistle(g,p)||p.controlledFollowerId||p.hp<=0)return false;
+ if(!p.hunterPet&&p.npcQuests.scoobyPet.active)return true;
+ const old=p.hunterPet,record=petRecord(old),reserve=reserveList(p);if(record)reserve.push(record);p.hunterPet=null;
+ if(p.npcQuests.scoobyPet.active)dismissScooby(p);
+ useScoobyWhistle(g,p);
+ if(!p.npcQuests.scoobyPet.active){p.hunterPet=old;if(record)reserve.pop();return false;}
+ recordPreviewCompanions(g,p);g.uiRevision=(g.uiRevision||0)+1;g.persist?.();return true;
+}
+export function ownStationOwl(p,{name,activate=true}={}){
+ if(ownsCompanionVariant(p,STATION_OWL.variant))return false;
+ const pet=restoreHunterPet({kind:'great_owl',owlVariant:STATION_OWL.variant,name:name&&name!=='Snowy Owl'?name:STATION_OWL.name,collar:p.color});
+ if(activate&&!companionSlotOccupied(p))p.hunterPet=pet;
+ else reserveList(p).push(petRecord(pet));
+ return true;
+}
+export function migrateStationOwl(p){
+ if(p.hunterPet&&p.npcQuests?.scoobyPet?.active)dismissScooby(p);
+ const legacy=p.npcQuests?.snowy_owl;
+ if(!legacy?.active)return false;
+ ownStationOwl(p,{name:legacy.name});
+ // Idempotent: the old actor is no longer spawned, the owned menu record
+ // and any deliberately selected primary companion stay intact.
+ legacy.active=false;legacy.migrated=true;
+ return true;
+}
 export function migrateEmporiumOwl(p){
  const legacy=p.npcQuests?.owl_emporium;
  if(!legacy?.active)return false;
@@ -108,7 +145,7 @@ export function migrateEmporiumOwl(p){
  if(!pet)return false;
  if(!ownsCompanionVariant(p,pet.owlVariant)){
   if(!Array.isArray(p.inventory)||!take(p.inventory,legacy.active))return false;
-  if(p.hunterPet)reserveList(p).push(petRecord(pet));
+  if(companionSlotOccupied(p))reserveList(p).push(petRecord(pet));
   else p.hunterPet=pet;
  }
  delete legacy.active;
@@ -122,7 +159,7 @@ export function nearestTamable(g,p){
 export function tamePet(g,p,target=nearestTamable(g,p)){
  if(!hasSetSkill(p,'tame_pet')){g.message('Equip all five Ranger pieces to use Tame.');return false;}
  if(p.hp<=0)return false;
- if(summonedSlotOccupied(g,p)){g.message('This hero already has an active pet.');return false;}
+ if(companionSlotOccupied(p)){g.message('This hero already has an active pet.');return false;}
  if(target?.ritualTiger&&target.wildTiger&&g.ghosts?.includes(target)){
   const d=p.room&&target.room===p.room?Math.hypot(target.roomX-p.roomX,target.roomY-p.roomY):!p.room&&!target.room?distance(p,target):Infinity;
   if(d>90){g.message('Get closer to the ghost tiger to tame it.');return false;}
@@ -252,7 +289,7 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
   const rival=g.players.find(q=>q.id===pet.pvpTarget);
   if(!g.pvp||!rival||rival.hp<=0||rival.room||distance(p,rival)>220||p.hp<=0)pet.pvpTarget=null;
   const hostile=g.enemies.filter(e=>e.hp>0&&!e.smokeMonsterRole&&(!scooby||!e.defeated&&samePirateCombatFloor(p,e)&&samePirateCombatFloor(pet,e))&&!e.practiceTarget&&e.faction!=='ally'&&e.faction!=='neutral'&&creatures[e.kind]?.faction!=='neutral'&&distance(p,e)<180);
-  const target=p.hp>0?(pet.pvpTarget?rival:hostile.sort((a,b)=>distance(pet,a)-distance(pet,b))[0]):null;
+  const target=p.hp>0&&!trainCombatSheltered(g,p)?(pet.pvpTarget?rival:hostile.sort((a,b)=>distance(pet,a)-distance(pet,b))[0]):null;
   pet.animationAction=null;pet.roostHeight=0;pet.moving=false;
   const order=scooby&&scoobyOrderTarget(g,p,pet,()=>!p.swimming&&!pet.swimming&&clearShot(g,pet,p));
   if(order){
@@ -335,7 +372,7 @@ export function tickRitualPets(g,dt,followTrain){
    pet.state='hunt';pet.animationAction=pet.attack>0?'bite':null;continue;
   }
   recallCompanion(g,p,pet,{range:240});
-  const target=g.enemies.filter(e=>e.hp>0&&!e.smokeMonsterRole&&!e.defeated&&e.faction!=='ally'&&e.faction!=='neutral'&&distance(p,e)<200&&(e.killedBy===p.id||e.id===p.ritualAttackerId)).sort((a,b)=>distance(pet,a)-distance(pet,b))[0];
+  const target=g.enemies.filter(e=>!trainCombatSheltered(g,p)&&e.hp>0&&!e.smokeMonsterRole&&!e.defeated&&e.faction!=='ally'&&e.faction!=='neutral'&&distance(p,e)<200&&(e.killedBy===p.id||e.id===p.ritualAttackerId)).sort((a,b)=>distance(pet,a)-distance(pet,b))[0];
   const grouped=p.hunterPet||scoobyIsSummoned(p),fx=p.faceX??0,fy=p.faceY??1,facing=Math.hypot(fx,fy)||1;
   const trail=grouped?{x:p.x-fx*80/facing,y:p.y-fy*80/facing}:{x:p.x-(p.faceX||0)*40,y:p.y-(p.faceY||1)*40};
   const goal=target||trail,d=distance(pet,goal)||1;

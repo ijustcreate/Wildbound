@@ -3,7 +3,7 @@ import {locationMarker} from './location-designs.mjs';
 import {catchChocolateFrog} from './chocolate-frogs.mjs';
 import {roomBlocked,ROOM_STATIONS,storageChestPoints} from './shops.mjs';
 import {nearOutfitKeeper} from './outfit-keeper-station.mjs';
-import {tickRobotRepair,storageOwner,robotOnline,nearStorageRobot,openRobotIntroduction} from './storage-repair.mjs';
+import {tickRobotRepair,storageOwner,robotOnline,nearStorageRobot,openRobotIntroduction,ROBOT_REPAIR_SECONDS} from './storage-repair.mjs';
 import {storageRoomLoot} from './room-loot-data.mjs';
 import {frightenRoomLootScavengers} from './room-loot-scavengers.mjs';
 import {collectRoomLoot,nearbyRoomLoot} from './room-loot.mjs';
@@ -19,9 +19,15 @@ export function resetStorageJump(p){
   p.roomJumpHeight=0;p.roomJumpVelocity=0;p.roomJumpAge=0;p.roomLandTime=0;p.roomJumpHeld=false;
 }
 export function storageVisualActor(p){
-  return {...p,x:p.roomX,y:p.roomY,moving:!!p.roomMoving,step:p.roomStep||0,
+  const repair=p.robotRepair,repairing=repair&&repair.room===p.room&&p.hp>0&&!p.ui&&!p.roomJumpHeight&&repair.visualAge>0&&nearStorageRobot(p);
+  const visual={...p,x:p.roomX,y:p.roomY,moving:!!p.roomMoving||!!(repair?.room===p.room&&repair?.visualMoving),step:p.roomStep||0,
     jumpHeight:p.roomJumpHeight||0,jumpVelocity:p.roomJumpVelocity||0,jumpAge:p.roomJumpAge||0,
     groundHeight:0,landTime:p.roomLandTime||0,swimming:false,wingHover:false};
+  return repairing?{...visual,moving:false,animationAction:'idle',playerFrame:0,poseTime:undefined,
+    locomotionTransition:undefined,locomotionVisualDirection:undefined,locomotionHeadDirection:undefined,
+    attack:0,charge:0,blocking:false,bowAiming:false,equipment:{...p.equipment,hand1:null,hand2:null},
+    storageRepairPose:{age:repair.visualAge,progress:repair.progress,duration:ROBOT_REPAIR_SECONDS,
+      distance:Math.hypot(ROOM_STATIONS.robot.x-p.roomX,ROOM_STATIONS.robot.y-p.roomY)}}:visual;
 }
 function tickStorageJump(game,p,input,dt){
   p.roomLandTime=Math.max(0,(p.roomLandTime||0)-dt);
@@ -61,7 +67,15 @@ export function tickStorageRoom(game,p,input,dt,interact=false,loot=input.loot&&
     }
   }
   if(interact&&nearStorageRobot(p)&&openRobotIntroduction(game,p))return;
-  if(tickRobotRepair(game,p,!!(input.interact||input.lobbyInteract||p.robotRepairPointer),dt))return;
+  if(tickRobotRepair(game,p,!!(input.interact||input.lobbyInteract||p.robotRepairPointer),dt)){
+    // Movement remains available during the hold. Do not paint a crouching
+    // hero sliding across the floor; start the squat when their feet settle.
+    if(p.robotRepair){
+      p.robotRepair.visualMoving=distance>.05;
+      p.robotRepair.visualAge=p.robotRepair.visualMoving?0:(p.robotRepair.visualAge||0)+Math.max(0,Math.min(.1,dt));
+    }
+    return;
+  }
   const exit=locationMarker('storage','exit',{x:160,y:214});
   if(Math.hypot(p.roomX-exit.x,p.roomY-exit.y)<18){game.leaveRoom(p);return;}
   if(!interact)return;

@@ -1,3 +1,4 @@
+import {GREYHAVEN_HIGH_SOLAR_ORB} from './greyhaven-crystal-site.mjs';
 import {cryptPlan,cryptGround,cryptSubjects,cellarCrates,drawHatch} from './vigil-crypt.mjs';
 import {castleFurniture,castleWall,drawCastleFloor} from './wild-castle-interior-art.mjs';
 
@@ -103,7 +104,7 @@ const solar={
  furniture:[GREYHAVEN_THRONE,{...rect(421,116,9,9,'sconce'),blocking:false},{...rect(531,116,9,9,'sconce'),blocking:false},
   rect(362,145,56,22,'shelves'),rect(356,164,18,63,'shelves'),rect(542,145,56,22,'shelves'),rect(586,164,18,63,'shelves'),
   rect(362,383,25,23,'plant'),rect(573,379,25,23,'plant'),rect(405,428,16,15,'post'),rect(539,428,16,15,'post'),
-  rect(179,312,104,18,'shelves'),rect(158,347,16,88,'shelves'),rect(210,369,52,52,'orb'),rect(272,435,22,21,'plant'),
+  rect(179,312,104,18,'shelves'),rect(158,347,16,88,'shelves'),GREYHAVEN_HIGH_SOLAR_ORB,rect(272,435,22,21,'plant'),
   rect(677,313,104,19,'shelves'),rect(790,349,16,85,'shelves'),rect(684,370,85,42,'desk'),
   {...chair(719,428,0,-1),variant:'stool'},rect(669,438,21,19,'plant'),
   rect(414,525,132,47,'dining'),
@@ -132,7 +133,7 @@ export function drawCastleInteriorGround(c,story){
  drawCastleFloor(c,plan);
 }
 
-export function castleInteriorSubjects(story,time=0,bridgeRaised=false,flooGreen=false,slide=0,animator,stage){
+export function castleInteriorSubjects(story,time=0,bridgeRaised=false,flooGreen=false,slide=0,animator,stage,crystalActive=false,coffinOccupied=false){
  const plan=castleInteriorPlan(story);
  if(!plan)return [];
  if(story===4)return cryptSubjects(time,animator,stage);
@@ -147,6 +148,6 @@ export function castleInteriorSubjects(story,time=0,bridgeRaised=false,flooGreen
    const jamb=rect(x-1,edge,w+2,4,'jamb');
    return {depth:edge+4,paint:c=>castleWall(c,jamb)};
   })),
-  ...plan.furniture.map(f=>({depth:f.y+f.h,paint:c=>castleFurniture(c,f,time,bridgeRaised,f===GREYHAVEN_KITCHEN_FIREPLACE&&flooGreen)})),
+  ...plan.furniture.filter(f=>!coffinOccupied||f.kind!=='coffin').map(f=>({depth:f.y+f.h,paint:c=>castleFurniture(c,f,time,bridgeRaised,f===GREYHAVEN_KITCHEN_FIREPLACE&&flooGreen,f===GREYHAVEN_HIGH_SOLAR_ORB&&crystalActive)})),
  ];
 }

@@ -1,5 +1,6 @@
+import {handheldPadText,handheldProfile} from './handheld-profile.mjs';
 import {arcadeManaged,registerArcadeView,arcadePlayerPane,prepareArcadeWindow,blockingArcadeDialog} from './felix-arcade-session-view.mjs';
-import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,mountArcadeTerminal,setArcadeResultNotice,refreshArcadeResult} from './felix-arcade-results.mjs';
+import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,mountArcadeTerminal,refreshArcadeResult} from './felix-arcade-results.mjs';
 import {skyThemeTitle} from './felix-arcade-sky-theme.mjs';
 import {createArcadeFoley,ARCADE_FOLEY_GAMES} from './felix-arcade-audio.mjs';
 import {applyCelShading} from './cel-shading.mjs';
@@ -39,7 +40,7 @@ import {stationaryChess} from './chess-suspension.mjs';
 import {
   FELIX_ARCADE_DIALOG,FELIX_ARCADE_MOVE_KEYS,
   cabinetKeyVector,cabinetPadVector,cabinetMenuDirection,cabinetStrongestVector,
-  cabinetJoystickVector,cabinetOwnerPane,cabinetLayout,paintCabinetStick,
+  cabinetJoystickVector,cabinetOwnerPane,cabinetLayout,handheldCabinetLayout,paintCabinetStick,
 } from './felix-arcade-cabinet-input.mjs';
 
 const GAMES=Object.freeze({
@@ -162,11 +163,23 @@ function place(state,renderer){
   }
 
   const coop=expeditionPlayers(state.world).filter(p=>!p.spectator&&p.hp>0).length>1;
-  const key=[layout.width,layout.height,Math.round(layout.left),Math.round(layout.top),layout.compact,layout.tiny,layout.split,coop,count,inviting].join('|');
+  const d=state.dialog,phase=d.dataset.phase;
+  // Do not change title selection, shared/score-race boards, touch versus,
+  // or split-screen cabinet ownership. Keep the large frame through pause
+  // and results so gameplay does not jump in and out of a small viewport.
+  const soloPlay=!!handheldProfile()&&!coop&&!pane.split&&count===1&&!state.party?.count()&&!inviting
+    &&d.dataset.duelTwo!=='true'&&['playing','paused','upgrade','map','won','lost'].includes(phase);
+  if(soloPlay)layout=handheldCabinetLayout(pane)||layout;
+  const key=[layout.width,layout.height,Math.round(layout.left),Math.round(layout.top),layout.compact,layout.tiny,layout.split,coop,count,inviting,!!layout.handheldPlay].join('|');
   if(key===state.placementKey)return;
   state.placementKey=key;
-  const d=state.dialog;d.dataset.coop=String(coop);d.dataset.compact=String(layout.compact);
+  d.dataset.coop=String(coop);d.dataset.compact=String(layout.compact);
   d.dataset.tiny=String(layout.tiny);d.dataset.split=String(layout.split);
+  d.classList.toggle('handheld-arcade-play',!!layout.handheldPlay);
+  const crt=state.canvas.parentElement;
+  if(layout.handheldPlay){crt.style.width=layout.screenWidth+'px';crt.style.height=layout.screenHeight+'px';}
+  else {crt.style.removeProperty('width');crt.style.removeProperty('height');}
+
   d.style.setProperty('--cab-width',layout.width+'px');
   d.style.setProperty('--cab-height',layout.height+'px');
   d.style.left=Math.round(layout.left)+'px';d.style.top=Math.round(layout.top)+'px';
@@ -203,10 +216,7 @@ function restoreCheckpoint(state,saved){
 }
 function startCredit(state,begin){
  if(state.config.single)return begin()!==false; // Prize Claw pays per actual drop.
- return paidArcadeStart(state.world,state.hero,()=>beginArcadeRecordRun(state,begin),{onDenied:message=>{
-   state.creditDenied=true;state.coin.querySelector('.cab-coin-light').textContent='NEED 1G';
-   state.saveStatus.textContent='NEED 1 GOLD';state.screenAccess.textContent=message;
- },onPaid:()=>{state.creditDenied=false;state.coin.querySelector('.cab-coin-light').textContent='1 GOLD';state.saveStatus.textContent=saveNotice(state);}});
+ return paidArcadeStart(state.world,state.hero,()=>beginArcadeRecordRun(state,begin),{creditAnchor:state.canvas.parentElement,onDenied:message=>{state.screenAccess.textContent=message;},onPaid:()=>{state.creditDenied=false;state.coin.querySelector('.cab-coin-light').textContent='1 GOLD';state.saveStatus.textContent=saveNotice(state);}});
 }
 function startEngine(state){
  const m=state.engine.getState();
@@ -225,7 +235,7 @@ function finishResult(state){
 }
 function buyResultCredit(state){
  if(!state.result?.payable)return false;
- return payArcadeContinuation(state,state.world,state.hero,()=>{state.creditDenied=true;setArcadeResultNotice(state,'NEED 1 GOLD');},()=>{state.creditDenied=false;clearMotion(state);state.padNeedsRelease=state.ownerDevice.startsWith('pad:');state.sync(true);checkpoint(state);});
+ return payArcadeContinuation(state,state.world,state.hero,()=>{},()=>{state.creditDenied=false;clearMotion(state);state.padNeedsRelease=state.ownerDevice.startsWith('pad:');state.sync(true);checkpoint(state);},state.canvas.parentElement);
 }
 function confirm(state){
   const mode=state.engine?.getState()?.mode;
@@ -602,8 +612,8 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   center.append(coin,element('span','cab-control-caption','COIN / PAUSE'));
 
   const right=element('div','cab-face-buttons');
-  const startCol=element('div','cab-face-column'),exitCol=element('div','cab-face-column');
-  const start=button('cab-face cab-start','A','Start or select',e=>{
+  const startCol=element('div','cab-face-column cab-face-start-column'),exitCol=element('div','cab-face-column cab-face-exit-column');
+  const start=button('cab-face cab-start',handheldPadText('A',ownerDevice),'Start or select',e=>{
     if(state.engine.getState().mode==='playing'&&config.action){
       if(e?.detail===0)state.pendingAction=true;
     }else confirm(state);
@@ -614,8 +624,8 @@ export function openFelixArcadeCabinet({game,playerId,controllerIndex,onClose,se
   right.append(startCol);
   let secondary=null,secondaryCaption=null;
   if(config.secondary){
-    const column=element('div','cab-face-column');
-    secondary=button('cab-face cab-secondary','X',config.secondaryHelp||config.secondary,e=>{if(state.result)return;const mode=state.engine.getState().mode;if(mode==='playing'&&config.secondaryHeld&&e.detail!==0)return;if(config.titleSelect&&['won','lost'].includes(mode)){state.engine.returnToTitle?.();state.sync(true);}else if(mode==='playing'||mode==='title'&&config.titleSelect&&!frontTitle(state))state.pendingSecondary=true;});
+    const column=element('div','cab-face-column cab-face-secondary-column');
+    secondary=button('cab-face cab-secondary',handheldPadText('X',ownerDevice),config.secondaryHelp||config.secondary,e=>{if(state.result)return;const mode=state.engine.getState().mode;if(mode==='playing'&&config.secondaryHeld&&e.detail!==0)return;if(config.titleSelect&&['won','lost'].includes(mode)){state.engine.returnToTitle?.();state.sync(true);}else if(mode==='playing'||mode==='title'&&config.titleSelect&&!frontTitle(state))state.pendingSecondary=true;});
     secondaryCaption=element('span','cab-control-caption',config.secondary);column.append(secondary,secondaryCaption);right.append(column);
   }
   let dropButton=null;

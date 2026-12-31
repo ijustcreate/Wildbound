@@ -1,3 +1,4 @@
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {clearShot,segmentOpen} from './navigation.mjs';
 import {damageDebug,traceCircle,traceContact} from './damage-range-debug.mjs';
 import {isCharmed} from './succubus-charm.mjs';
@@ -19,7 +20,7 @@ const open=(g,e,a,b)=>segmentOpen(a,b,(x,y)=>blocked(g,e,x,y),SAMPLE);
 const planBlocked=(g,e,x,y)=>g.blocked?.(x,y,ROOT_RADIUS+2,false,false,false,0,0,false,e)||false;
 const planOpen=(g,e,a,b)=>segmentOpen(a,b,(x,y)=>planBlocked(g,e,x,y),2);
 const routeLength=path=>path.reduce((n,p,i)=>n+(i?dist(path[i-1],p):0),0);
-const targets=(g,e,eligible)=>(g.players||[]).filter(p=>!eligible||eligible.includes(p)).filter(p=>p.hp>0&&sameRoom(e,p)&&!isCharmed(p)&&!p.room).sort((a,b)=>dist(e,a)-dist(e,b));
+const targets=(g,e,eligible)=>(g.players||[]).filter(p=>!eligible||eligible.includes(p)).filter(p=>p.hp>0&&sameRoom(e,p)&&!isCharmed(p)&&!p.room&&!trainOutsideCombatBlocked(g,e,p)).sort((a,b)=>dist(e,a)-dist(e,b));
 const time=g=>Number(g.time)||0;
 const pathBudgets=new WeakMap();
 function canPlan(g){const now=time(g);if(pathBudgets.get(g)===now)return false;pathBudgets.set(g,now);return true;}
@@ -45,15 +46,21 @@ export function findHouseTendrilPath(g,e,from,goal,maxLength){
  if(planOpen(g,e,from,dest))return [point(from),dest];
  const ax=Math.round(from.x/GRID),ay=Math.round(from.y/GRID),key=(x,y)=>x+','+y,at=(x,y)=>({x:x*GRID,y:y*GRID});
  const frontier=[],nodes=new Map;let best=null,bestDist=dist(from,dest);
- const push=(x,y,cost,parent)=>{const k=key(x,y);if(cost>maxLength||nodes.get(k)?.cost<=cost)return;const p=at(x,y);if(planBlocked(g,e,p.x,p.y))return;const h=dist(p,dest),node={x,y,p,cost,parent,h};nodes.set(k,node);frontier.push(node);};
- for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const p=at(ax+dx,ay+dy);if(planOpen(g,e,from,p))push(ax+dx,ay+dy,dist(from,p),null);}
+ const neighbours=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+ // Reject routes that cannot improve the current search before sampling
+ // their collision edges. Preserve the original endpoint check too: exact
+ // coordinates matter at boundaries even when the sampled edge is clear.
+ const tryPush=(x,y,cost,parent,start,p)=>{const k=key(x,y);if(cost>maxLength||nodes.get(k)?.cost<=cost)return;
+  if(!planOpen(g,e,start,p)||planBlocked(g,e,p.x,p.y))return;const h=dist(p,dest),node={x,y,p,cost,parent,h};nodes.set(k,node);frontier.push(node);
+ };
+ for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const p=at(ax+dx,ay+dy);tryPush(ax+dx,ay+dy,dist(from,p),null,from,p);}
  let complete=false;
  for(let i=0;i<MAX_SEARCH&&frontier.length;i++){
   let k=0;for(let j=1;j<frontier.length;j++)if(frontier[j].cost+frontier[j].h<frontier[k].cost+frontier[k].h)k=j;
   const n=frontier.splice(k,1)[0];if(nodes.get(key(n.x,n.y))!==n)continue;
   const improves=n.h<bestDist;if(improves){best=n;bestDist=n.h;}
   if((improves||n.h<48)&&n.cost+n.h<=maxLength&&planOpen(g,e,n.p,dest)){best=n;complete=true;break;}
-  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const p=at(n.x+dx,n.y+dy);if(planOpen(g,e,n.p,p))push(n.x+dx,n.y+dy,n.cost+dist(n.p,p),n);}
+  for(const [dx,dy] of neighbours){const x=n.x+dx,y=n.y+dy,p=at(x,y);tryPush(x,y,n.cost+dist(n.p,p),n,n.p,p);}
  }
  if(!best)return [point(from)];
  const raw=[];for(let n=best;n;n=n.parent)raw.unshift(n.p);raw.unshift(point(from));if(complete)raw.push(dest);
@@ -204,7 +211,7 @@ export function tickHousePlantTendrils(g,e,dt,eligible){
    v.wait-=dt;if(v.wait<=0)retract(v);
   }else if(v.phase==='holding'){
    const p=(g.players||[]).find(a=>a.id===v.targetId),tip=v.path.at(-1),strong=e.wildPlantRole==='giant';
-   if(!p||p.hp<=0||p.dashTime>0||(p.jumpHeight||0)>14||p.swimming||p.vehicleId||p.broomMount||isCharmed(p)||(e.wildPlantRole&&!eligible?.includes(p))||!sameRoom(p,e)||dist(p,tip)>(strong?76:48)||v.hold<=0){retract(v);continue;}
+   if(!p||trainOutsideCombatBlocked(g,e,p)||p.hp<=0||p.dashTime>0||(p.jumpHeight||0)>14||p.swimming||p.vehicleId||p.broomMount||isCharmed(p)||(e.wildPlantRole&&!eligible?.includes(p))||!sameRoom(p,e)||dist(p,tip)>(strong?76:48)||v.hold<=0){retract(v);continue;}
    v.hold-=dt;
    // The tether follows normal input but retracts against it. Subtract the
    // outward movement already performed this tick, then apply the slow pull

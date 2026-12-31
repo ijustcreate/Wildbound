@@ -1,3 +1,5 @@
+import {wakeTikiBeach,tikiBeachTargets} from './tiki-crab-encounter.mjs';
+import {trainCombatSheltered,trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {WILD_PLANT_ROLES, WILD_PLANT_LAYOUT, isWildPlant, initializeWildPlant, woodlandPlantPack, woodlandPlantEdge, woodlandPlantViewClear, upgradeLegacyWildPlants} from './wild-plant-colonies.mjs';
 import {tickHousePlantTendrils,plantSenseRange} from './house-plant-tendrils.mjs';
 import {mawHomeOccupant} from './maw-openings.mjs';
@@ -28,6 +30,7 @@ import {initializeImp} from './imps.mjs';
 import {initializeZombie} from './zombies.mjs';
 import {zombieRole,equipBellkeeper} from './zombie-roles.mjs';
 import {tideglassIntersects,tideglassSafePoint} from './tideglass-layout.mjs';
+import {coastalCrabArmor} from './crab-shell-defense.mjs';
 import {stopCrabPincer} from './crab-pincer.mjs';
 import {wildHomesteadAt,wildHomesteadBackyardAt} from './wild-homestead-layout.mjs';
 import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
@@ -279,6 +282,11 @@ function spawn(g,plan,member,point,record,healthScale=1){
  }
  if(kind==='slime'){enemy.slimeBiome=member.slimeBiome;enemy.slimeVariant=member.slimeVariant;}
  g.configureCreature(enemy,false);
+ if(kind==='crab'&&!enemy.rigOverride){
+  const armor=coastalCrabArmor(key,plan.biome);
+  // Keep stable home identity and normal crabs, not extra spawn slots.
+  if(armor){enemy.crabArmor=armor;enemy.displayName=armor==='conch'?'Conchback crab':'Spiralback crab';}
+ }
  if(enemy.faction!=='enemy'&&!(kind==='skunk'&&enemy.faction==='neutral'))return null;
  if(kind==='skunk')Object.assign(enemy,{state:'idle',animationAction:'freeze',faction:'neutral',damage:0});
  if(member.wildPlantRole)initializeWildPlant(enemy,member.wildPlantRole);
@@ -579,6 +587,7 @@ export function tickWildBiomeSpawns(g){
  }
  const active=new Set(live.map(e=>e.wildSpawnKey)),area=new Map(),room=roomKey(d);
  if(groundAnchors.length){
+  wakeTikiBeach(g,t,groundAnchors,live,active,limits,fixedPlacement);
   wakeFieldSharks(g,t,groundAnchors,live,active,spawn,limits.maxLive,FIELD_SHARK_WHEAT_HABITATS,wildLandsSurfaceAt,streamRegion);
   wakeCemeterySkull(g,t,groundAnchors,live,active);
   wakeSwampAnaconda(g,t,groundAnchors,live,active);
@@ -718,15 +727,19 @@ export function tickWildBiomeSpawns(g){
  for(const plan of plans)if(plan.slime&&placeMember(plan,plan.slime))return;
 }
 
+const combatGround=(g,p)=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.pirateRide&&!trainCombatSheltered(g,p)&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&!p.broomMount&&!p.wingHover&&!p.swimming;
 export function wildBiomeTargets(g,enemy,targets){
- if(enemy.kind===FIELD_SHARK_KIND)return fieldSharkTargets(g,enemy,targets.filter(onFoot),FIELD_SHARK_WHEAT_HABITATS);
- if(reedShark(enemy.kind))return reedSharkTargets(g,enemy,targets.filter(onFoot));
- if(enemy.reedwatchFighter)return targets.filter(p=>onFoot(p)&&reedwatchArenaAt(p.x,p.y,16));
+ targets=targets.filter(p=>!trainOutsideCombatBlocked(g,enemy,p));
+ if(enemy.kind===FIELD_SHARK_KIND)return fieldSharkTargets(g,enemy,targets.filter(p=>combatGround(g,p)),FIELD_SHARK_WHEAT_HABITATS);
+ if(reedShark(enemy.kind))return reedSharkTargets(g,enemy,targets.filter(p=>combatGround(g,p)));
+ if(enemy.reedwatchFighter)return targets.filter(p=>combatGround(g,p)&&reedwatchArenaAt(p.x,p.y,16));
+ const beachTargets=tikiBeachTargets(g,enemy,targets.filter(p=>combatGround(g,p)));
+ if(beachTargets)return beachTargets;
  const tier=enemy.redwoodTier||0;
  if(tier||targets.some(p=>p.redwoodTier>0))targets=targets.filter(p=>(p.redwoodTier||0)===tier);
  if(!enemy.wildSpawnKey&&!enemy.wildMountain)return targets;
  const t=g.trainTest,camp=merlockCampOf(enemy);
- const shore=['shore_goblin','bullywug'].includes(enemy.kind),eligible=p=>(shore?shoreTarget(p):onFoot(p))||combatFlight(p),mult=nightWildAggro(g,enemy);
+ const shore=['shore_goblin','bullywug'].includes(enemy.kind),eligible=p=>(combatGround(g,p)&&(!shore||!p.vehicleId&&!(p.diveDepth>.12)))||combatFlight(p),mult=nightWildAggro(g,enemy);
  const retaliation=enemy.wildRetaliation;
  if(retaliation){
   const attacker=targets.find(p=>p.id===retaliation.owner&&eligible(p)&&distance(p,enemy)<CHASE_RADIUS*mult);
@@ -822,7 +835,7 @@ export function tickWildBiomeLeash(g,e,dt,targets){
   // Root vibration senses nearby living explorers even behind obstacles; actual
   // vine pathfinding and final contact still enforce solid geometry.
   const held=new Set(e.houseVines?.filter(v=>v.phase==='holding').map(v=>v.targetId));
-  const sensed=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&onFoot(p)&&(p.redwoodTier||0)===(e.redwoodTier||0)&&Math.hypot(p.x-e.x,p.y-e.y)<plantSenseRange(e)+(held.has(p.id)&&e.wildPlantRole==='giant'?88:0)&&(!wildBiomeSafe(g.trainTest,p.x,p.y,e.wildSpawnKey)||mawHomeOccupant(g,p)));
+  const sensed=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&combatGround(g,p)&&(p.redwoodTier||0)===(e.redwoodTier||0)&&Math.hypot(p.x-e.x,p.y-e.y)<plantSenseRange(e)+(held.has(p.id)&&e.wildPlantRole==='giant'?88:0)&&(!wildBiomeSafe(g.trainTest,p.x,p.y,e.wildSpawnKey)||mawHomeOccupant(g,p)));
   tickHousePlantTendrils(g,e,dt,sensed);return true;
  }
  if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;

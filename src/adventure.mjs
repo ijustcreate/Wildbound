@@ -1,3 +1,4 @@
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {sustainedFlight,hostileArrowCanHitFlight} from './enemy-flight-combat.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
@@ -757,9 +758,9 @@ export const adventureMethods = {
     if(door?.forestTravel)return false; // Legacy journey portals are retired.
     if(door?.bankVault&&door.owner!==p.id)return false;
     if (p.hp <= 0 || p.room || dist(p, door) > 26) return false;
-    spellTransition(this,p);
+    if(door.id!=='temple-upper')spellTransition(this,p);
     p.room = door.id;
-    if(door.id==='temple-upper'){p.rainwheelNote='The valley is dry, but water still roars above. Search the expedition desk and the jade chest.';p.rainwheelNoteUntil=this.time+7;}
+    if(door.id==='temple-upper'){spellTransition(this,p,{sound:'stairsUp'});p.rainwheelNote='The valley is dry, but water still roars above. Search the expedition desk and the jade chest.';p.rainwheelNoteUntil=this.time+7;}
     p.roomX = 160;
     p.roomY = 158;
     p.roomMoving = false;
@@ -796,13 +797,14 @@ export const adventureMethods = {
       if(!forced&&p.hp>0&&Math.hypot(p.roomX-d.well.exit.x,p.roomY-d.well.exit.y)>=36){this.message(d.mausoleum?'Find the entrance stairs and use Interact to return.':'Find the shaft of light and climb the rope to return.');return false;}
       return leaveOldWell(this,p);
     }
-    spellTransition(this,p);
+    if(d.id!=='temple-upper'||forced)spellTransition(this,p);
     p.room = null;
     p.ui = null;
     resetStorageJump(p);
     cancelRobotRepair(p);
     p.x = d.x;
     p.y = d.y;
+    if(d.id==='temple-upper'&&!forced)spellTransition(this,p,{sound:'stairsDown'});
     for(const pet of [p.hunterPet,p.ritualPet].filter(Boolean)){
       pet.room=null;pet.x=d.x-24;pet.y=d.y+12;
     }
@@ -1710,7 +1712,7 @@ export const adventureMethods = {
         continue;
       }
       const allTargets=bolt.hostile
-        ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].filter(p=>!p.room&&!isCharmed(p)&&(p.jumpHeight||0)<24&&samePirateCombatFloor(bolt,p))
+        ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].filter(p=>!p.room&&!isCharmed(p)&&!trainOutsideCombatBlocked(this,bolt,p)&&(p.jumpHeight||0)<24&&samePirateCombatFloor(bolt,p))
         : playerCombatTargets(this,bolt,bolt.telequaryBat||bolt.swarm?this.enemies:nearShot(bolt,16+(bolt.size||6)/2+(Math.hypot(bolt.vx,bolt.vy)||260)*dt));
       const targets=bolt.swarm&&bolt.swarmCenter?allTargets.filter(e=>Math.hypot(e.x-bolt.swarmCenter.x,e.y-bolt.swarmCenter.y)<=180):allTargets;
       bolt.age=(bolt.age||0)+dt;
@@ -1745,7 +1747,7 @@ export const adventureMethods = {
         const target = targets.find(
           (e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,bolt,(bolt.size||6)/2):e.hp > 0 &&
             (e.smokeMonsterRole?smokeMonsterProjectileHit(e,bolt,16,(bolt.size||6)/2):dist(e,bolt)<
-            (e.tickTockCrocodile?48:e.wildSlimeRole==='boss'||e.practiceHitHeight!==undefined?e.hitRadius:16)+(bolt.size||6)/2)&&clearShot(this,bolt,e),
+            (e.tickTockCrocodile?48:e.wildSlimeRole==='boss'||e.kind==='tiki_crab_witch_doctor'||e.practiceHitHeight!==undefined?e.hitRadius:16)+(bolt.size||6)/2)&&clearShot(this,bolt,e),
         );
         if (target) {
           const side=bolt.hostile?'enemy':'player';
@@ -1832,7 +1834,7 @@ export const adventureMethods = {
         recordArrowTrail(a,this.time-dt+(n+1)*s);
         if(a.z<38&&damageDebug[a.hostile?'enemy':'player'])traceCircle(this,a.hostile?'enemy':'player',a.x,a.y,a.hostile?16:19,'Arrow • standard center probe, z < 38',a,'sample');
         const target = a.hostile
-          ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].find((p) => !p.room && p.hp > 0 && !isCharmed(p) && samePirateCombatFloor(a,p) && hogwartsDuelTargetRule(this,a,p)!==false && dist(p, a) < 16 && (sustainedFlight(p)?hostileArrowCanHitFlight(a,p):a.z<38) && clearShot(this,a,p))
+          ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].find((p) => !p.room && p.hp > 0 && !isCharmed(p) && !trainOutsideCombatBlocked(this,a,p) && samePirateCombatFloor(a,p) && hogwartsDuelTargetRule(this,a,p)!==false && dist(p, a) < 16 && (sustainedFlight(p)?hostileArrowCanHitFlight(a,p):a.z<38) && clearShot(this,a,p))
           : playerCombatTargets(this,a,nearShot(a,19)).find((e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,a,1,a.z):e.hp > 0 &&
             (e.kind==='bee_hive'&&e.lavenderHiveKey ? lavenderHiveArrowHit(e,a) : e.smokeMonsterRole ? a.z>0&&smokeMonsterProjectileHit(e,a,a.z,1) : e.practiceTarget
               ? a.z>0 && Math.hypot(a.x-e.x,(a.y-a.z)-(e.y-(e.practiceHitHeight??18)))<(e.practiceHitHeight===undefined?23:e.hitRadius)

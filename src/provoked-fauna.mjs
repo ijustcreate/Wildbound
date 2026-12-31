@@ -1,3 +1,5 @@
+import {applyTimedStatus} from './timed-status.mjs';
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {clearShot,navigateEnemy,actorRadius,flies} from './navigation.mjs';
 import {creatures} from './definitions.mjs';
@@ -6,7 +8,7 @@ import {isCharmed} from './succubus-charm.mjs';
 const kinds=new Set(['rhino','zebra','pelican']);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const enabled=(e,key)=>(e.behaviors?.[key]??creatures[e.kind]?.behaviors?.[key])!==false;
-const valid=(e,p)=>p?.hp>0&&!isCharmed(p)&&(p.room||null)===(e.room||null);
+const valid=(g,e,p)=>p?.hp>0&&!trainOutsideCombatBlocked(g,e,p)&&!isCharmed(p)&&(p.room||null)===(e.room||null);
 function face(e,p,reverse=false){const d=distance(e,p)||1,s=reverse?-1:1;e.faceX=(p.x-e.x)/d*s;e.faceY=(p.y-e.y)/d*s;}
 function walk(g,e,p,dt,speed){
  if(!enabled(e,'hunt'))return;
@@ -15,7 +17,7 @@ function walk(g,e,p,dt,speed){
 function phase(e,s,name,time){s.phase=name;s.timer=time;e.state=name==='windup'?'windup':name==='charge'?'charge':name==='recover'?'recover':'hunt';e.attack=name==='windup'?time:0;}
 function hit(g,e,s,targets,range,backward=false){
  if(damageDebug.enemy){if(backward)traceCone(g,'enemy',e.x,e.y,range,s.dx,s.dy,.55,'Provoked fauna kick',e);else traceCircle(g,'enemy',e.x,e.y,range,'Provoked fauna contact',e);}
- for(const p of targets){const d=distance(e,p)||1;if(!valid(e,p)||(p.jumpHeight||0)>(e.kind==='pelican'?42:20)||d>range||s.hits.includes(p.id)||!clearShot(g,e,p))continue;
+ for(const p of targets){const d=distance(e,p)||1;if(!valid(g,e,p)||(p.jumpHeight||0)>(e.kind==='pelican'?42:20)||d>range||s.hits.includes(p.id)||!clearShot(g,e,p))continue;
   if(backward&&((p.x-e.x)*s.dx+(p.y-e.y)*s.dy)/d<.55)continue;
   s.hits.push(p.id);if(g.shieldBlocks?.(p,e))continue;g.hurt(p,e.damage||9,e,{shieldChecked:true});
  }
@@ -38,9 +40,9 @@ export function tickProvokedFauna(g,e,target,dt){
  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
  if(e.frozen>0||e.stun>0){e.stun=Math.max(0,(e.stun||0)-dt);s.phase='recover';s.timer=.7;e.attack=0;return true;}
  const trap=(g.traps||[]).find(t=>t.life>0&&distance(e,t)<30);
- if(trap){e.attack=0;if(trap.variant==='slow'){e.rooted=Math.max(e.rooted||0,.5);phase(e,s,'recover',.4);return true;}triggerEnemyTrap(g,e,trap,1.2);s.phase='recover';s.timer=1.2;s.cooldown=1.5;return true;}
+ if(trap){e.attack=0;if(trap.variant==='slow'){applyTimedStatus(e,'rooted',.5);phase(e,s,'recover',.4);return true;}triggerEnemyTrap(g,e,trap,1.2);s.phase='recover';s.timer=1.2;s.cooldown=1.5;return true;}
  s.timer-=dt;s.cooldown=Math.max(0,s.cooldown-dt);
- const targets=(g.players||[]).filter(p=>valid(e,p));if(valid(e,target)&&!targets.includes(target))targets.push(target);
+ const targets=(g.players||[]).filter(p=>valid(g,e,p));if(valid(g,e,target)&&!targets.includes(target))targets.push(target);
  const p=targets.find(p=>p.id===s.targetId&&distance(e,p)<800)||targets.reduce((a,b)=>!a||distance(e,b)<distance(e,a)?b:a,null);
  if(!p){phase(e,s,'recover',.5);s.targetId=null;return true;}
  if(s.targetId!==p.id){s.targetId=p.id;phase(e,s,'approach',0);s.cooldown=.4;}

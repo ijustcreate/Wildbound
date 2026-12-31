@@ -1,5 +1,3 @@
-import {lanSoloTarget} from './lan-second-screen.mjs';
-import {playCameraZoom} from './render-settings.mjs';
 import {arcadeSplitActive} from './felix-arcade-session-view.mjs';
 import {drawSpeedometer,mapleActive,withMapleView} from './car-time.mjs';
 import {cameraParty} from './camera-party.mjs';
@@ -7,6 +5,9 @@ import {celShadingEnabled} from './cel-shading.mjs';
 import {multiplayerViewMode,effectiveMultiplayerViewMode} from './multiplayer-view-setting.mjs';
 import {MultiplayerCamera,cameraSettings,cameraFit} from './multiplayer-camera.mjs';
 import {drivingCameraTarget} from './driving-camera.mjs';
+import {trainCameraTarget} from './train-camera.mjs';
+import {railwayServiceCars} from './railway-dual-service.mjs';
+import {trainCars} from './train-track.mjs';
 import {SplitScreenMotion,drawSplitSeams,smooth,pointInCell,splitViewZoomFactor} from './split-screen-motion.mjs';
 import {DecorationCache,ActorPoseCache} from './render-lod.mjs';
 import {GrassFieldRenderer} from './grass-field.mjs';
@@ -39,30 +40,7 @@ function drawSharedLayer(root,game,dt,player,partitioned){
 }
 const withPlayerScene=(game,player,paint)=>withExpeditionLayer(game,expeditionRoom(game,player),()=>withMapleView(game,player,paint),expeditionReality(game,player));
 
-function drawLanSolo(root,game,dt){
- const owner=game.players.find(p=>p.id===root.lanOwnerId);
- if(!owner)return false;
- const {w,h}=root.resize();
- root.clearSplitRenderers();root.splitViews=null;root.fadingSeams=null;root.topologyFrame=null;
- if(!root.lanAuxiliary)game.multiplayerViewBounds={w,h};
- root.cameraOwnerIds=[owner.id];root.cameraFollowSpeed=8;
- const target=lanSoloTarget(owner,playCameraZoom([owner]));
- target.x-=(root.uiPlayArea.x-.5)*w/target.zoom;target.y-=(root.uiPlayArea.y-.5)*h/target.zoom;
- const sceneKey=[owner.id,expeditionSceneFor(game,owner),owner.room,owner.whaleCabin,owner.mapleWest].join(':');
- if(root.lanScene!==sceneKey){Object.assign(root.camera,target);root.lanScene=sceneKey;}
- root.cameraOverride=game.openingBoard&&!game.trainTest?null:target;
- if(owner.room===WHALE_ROOM){drawWhaleRoom(root.ctx,game,owner,root.animator,{width:w,height:h,fullScreen:true});return true;}
- const skip=root.skipRoomWindows;root.lanPainting=true;root.skipRoomWindows=true;
- try{
-  withPlayerScene(game,owner,()=>root.draw(game,dt));
- }finally{root.lanPainting=false;root.skipRoomWindows=skip;}
- if(owner.room){root.drawRoomWindows(root.ctx,game,w,h,{roomId:owner.room});}
- return true;
-}
-
 export function drawMultiplayerFrame(root,game,dt,Renderer){
- if(root.lanOwnerId!=null&&drawLanSolo(root,game,dt))return true;
- if(root.lanScene!=null){root.lanScene=null;root.cameraOverride=null;root.cameraOwnerIds=null;}
  const trainMotion=root.trainMotionFrame?.train===game.trainTest?root.trainMotionFrame:null;
  const cameraPlayers=cameraParty(game.players);
  const whaleScene=p=>p.room===WHALE_ROOM?'whale:'+(p.whaleCabin?'cabin':'belly'):null;
@@ -117,12 +95,21 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
  const sharedFit=cameraFit(players,s.sharedWidth,h,s);
  const roadShared=!differentMaps&&players.some(p=>p.vehicleId)?
   drivingCameraTarget(game,players,sharedFit,s.sharedWidth,h,{minZoom:s.minZoom}):null;
- const shared={...(roadShared||sharedFit)};
- shared.x-=(area.x-.5)*w/shared.zoom;
+ const railGroups=game.trainTest&&players.some(p=>p.trainRide)?
+  (trainMotion?.groups||railwayServiceCars(game.trainTest)||{A:trainCars(game.trainTest)}):null;
+ const railShared=!differentMaps&&railGroups?trainCameraTarget(game.trainTest,players,sharedFit,s.sharedWidth,h,railGroups,{minZoom:s.minZoom}):null;
+ const shared={...(railShared||roadShared||sharedFit)};
+ const sharedOffsetX=-(area.x-.5)*w;
+ shared.x+=sharedOffsetX/shared.zoom;
+ if(railShared)shared.railFrame={...railShared.railFrame,offsetX:sharedOffsetX};
  const raw=together?[]:root.multiplayerPolicy.update(players,w,h,dt,s,partitioned||whaleMixed||aquariumMixed?roomFor:()=>null);
  if(together){root.multiplayerPolicy=new MultiplayerCamera();if(!game.players.some(p=>p.room)){
   // Follow the whole party immediately, so camera lag cannot leave a member behind.
-  shared.zoom=Math.min(sharedFit.zoom,shared.zoom,sharedFit.needed);shared.x=sharedFit.x-(area.x-.5)*w/shared.zoom;shared.y=sharedFit.y-(area.y-.5)*h/shared.zoom;
+  shared.zoom=Math.min(sharedFit.zoom,shared.zoom,sharedFit.needed);
+  if(railShared){
+   const offsetY=-(area.y-.5)*h;shared.x=railShared.x+sharedOffsetX/shared.zoom;shared.y=railShared.y+offsetY/shared.zoom;
+   shared.railFrame={...shared.railFrame,offsetY};
+  }else{shared.x=sharedFit.x-(area.x-.5)*w/shared.zoom;shared.y=sharedFit.y-(area.y-.5)*h/shared.zoom;}
   root.camera={...shared};
  }}
  root.cameraFollowSpeed=s.followSpeed;root.cameraZoomFloor=s.minZoom;root.cameraOwnerIds=players.map(p=>p.id);
@@ -153,6 +140,15 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
    const road=drivingCameraTarget(game,cell.players,base,width,height,{minZoom:s.minZoom});
    if(road){const zoom=road.zoom*splitViewZoomFactor(cells);target={...road,zoom,x:road.x+(cell.x+cell.w/2-cell.centroid.x)/zoom,y:road.y+(cell.y+cell.h/2-cell.centroid.y)/zoom};}
   }
+  if(railGroups&&cell.players.some(p=>p.trainRide)){
+   const width=s.dynamicSplit?cell.safe:cell.w,height=s.dynamicSplit?cell.safe:cell.h;
+   const base=cameraFit(cell.players,width,height,s);
+   const rail=trainCameraTarget(game.trainTest,cell.players,base,width,height,railGroups,{minZoom:s.minZoom});
+   if(rail){
+    const zoom=rail.zoom*splitViewZoomFactor(cells),offsetX=cell.x+cell.w/2-cell.centroid.x,offsetY=cell.y+cell.h/2-cell.centroid.y;
+    target={...rail,zoom,x:rail.x+offsetX/zoom,y:rail.y+offsetY/zoom,railFrame:{...rail.railFrame,offsetX,offsetY}};
+   }
+  }
   if(root.splitFrom&&(reveal<1||zoomReveal<1)){const from=globalToCell(root.splitFrom,cell,w,h);target.x=blend(from.x,target.x,reveal);target.y=blend(from.y,target.y,reveal);target.zoom=blend(from.zoom,target.zoom,zoomReveal);}
   if(merge>0){const joined=globalToCell(shared,cell,w,h);for(const k of ['x','y','zoom'])target[k]=blend(target[k],joined[k],merge);}
   const cut=cell.players.some(p=>root.splitMotion.cuts.has(p.id)),ownerIds=cell.players.map(p=>p.id);
@@ -161,7 +157,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
   child.trainRenderFrame=trainRenderFrame;
   child.trainMotionFrame=trainMotion;
   child.nothingScreen=nothingScreen;
-  child.frameSerial=root.frameSerial;child.cell={x:cell.x,y:cell.y,w:cell.w,h:cell.h,poly:cell.poly};child.sharedGrass=true;child.dynamicCell=s.dynamicSplit;child.cameraOwnerIds=ownerIds;child.grassField=root.grassField;child.railwayGrass=root.railwayGrass;child.setDynamicShadows(root.dynamicShadows);child.decorationCache=root.decorationCache;child.actorPoseCache=root.actorPoseCache;child.groundChunks=root.groundChunks;child.cacheWorld=root.cacheWorld;child.cameraViewId=cell.key;child.showLootDetails=root.showLootDetails;child.cameraOverride=target;child.cameraFollowSpeed=merge>0||reveal<1?9:target.roadCamera?Math.max(8,s.followSpeed):s.followSpeed;child.cameraZoomFloor=s.minZoom;
+  child.frameSerial=root.frameSerial;child.cell={x:cell.x,y:cell.y,w:cell.w,h:cell.h,poly:cell.poly};child.sharedGrass=true;child.dynamicCell=s.dynamicSplit;child.cameraOwnerIds=ownerIds;child.grassField=root.grassField;child.railwayGrass=root.railwayGrass;child.setDynamicShadows(root.dynamicShadows);child.decorationCache=root.decorationCache;child.actorPoseCache=root.actorPoseCache;child.groundChunks=root.groundChunks;child.cacheWorld=root.cacheWorld;child.cameraViewId=cell.key;child.showLootDetails=root.showLootDetails;child.cameraOverride=target;child.cameraFollowSpeed=merge>0||reveal<1?9:(target.roadCamera||target.railCamera)?Math.max(8,s.followSpeed):s.followSpeed;child.cameraZoomFloor=s.minZoom;
   const radius=(cell.safe||Math.min(cell.w,cell.h))/.99;child.hudAnchor=s.dynamicSplit?{x:cell.centroid.x-cell.x+radius*.16,y:cell.centroid.y-cell.y+radius*.2}:null;
   // Direct clipped rendering avoids a GPU synchronization/copy for every pane.
   // Cel shading and Twilight refraction sample an isolated pane.

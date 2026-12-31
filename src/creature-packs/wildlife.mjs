@@ -3,13 +3,15 @@ import {requestEnemyGroupTurn} from '../enemy-group-combat.mjs';
 import {chooseEnemyTarget} from '../enemy-systems.mjs';
 import {otterMotion,defaultOtterMotion,replaceOtterMotion,drawOtterRig} from '../otter-motion.mjs';
 import {defaultSquirrelMouseMotion,drawSquirrelMouse} from '../squirrel-mouse-motion.mjs';
-import {isNaturalSquirrel,squirrelGroundStep,squirrelDryGround} from '../squirrel-canopy.mjs';
+import {isNaturalSquirrel,moveNaturalSquirrelGround,squirrelGroundPointOpen} from '../squirrel-canopy.mjs';
 import {defaultCatSkunk,drawCatSkunk} from '../skunk-cat-rig.mjs';
 // Native, editable wildlife additions. Most clips are authored Wildbound
 // motion; selected species use mapped donor M2 tracks on editable parts. The
 // turkey uses donor Stand and retains its native grounded strut/actions.
 import { poseAt, projectPoint, facingIndex } from '../player-motion.mjs';
 import {crabPalette,crabPincerRanges} from '../crab-variants.mjs';
+import {armoredCrabForm,crabShellPhase} from '../crab-shell-defense.mjs';
+import {crabShellAnchor,drawArmoredCrabShell,tuckArmoredCrabPose} from '../crab-shell-art.mjs';
 import {CRAB_PINCER_PHASES,stopCrabPincer} from '../crab-pincer.mjs';
 import {crabScuttleClip,upgradeCrabGait,crabBodyFacing} from '../crab-scuttle.mjs';
 import { pixelLine, pixelPolygon, pixelVolume } from '../pixel-shapes.mjs';
@@ -294,7 +296,7 @@ function paintWildlife(c,actor,time,model,suppliedPose){
   if(kind==='fox_kit')return drawNightRig(c,{...actor,kind:'fox',sprite:'fox'},time,{...model,type:'fox'},suppliedPose);
   const action=actor.animationAction||actor.state,clip=model.clips[action]||model.clips[actor.moving?'run':'idle']||model.clips.idle;
   const frame=Number.isFinite(actor.playerFrame)?actor.playerFrame:Number.isFinite(actor.poseTime)?actor.poseTime*(clip.length-1):actor.moving?(actor.step||0)/14*clip.length:time*clip.fps;
-  const pose=suppliedPose||poseAt(model,model.clips[action]?action:actor.moving?'run':'idle',frame),d=facingIndex(actor.faceX,actor.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=kind==='sheep'&&actor.blackWool?{...model.palette,body:'#55545a',shade:'#35373b',light:'#85818a',wool:'#65616a'}:kind==='crab'?crabPalette(actor,model.palette):model.palette,shape=model.shape,layers=[];
+  const rawPose=suppliedPose||poseAt(model,model.clips[action]?action:actor.moving?'run':'idle',frame),pose=kind==='crab'?tuckArmoredCrabPose(rawPose,actor):rawPose,d=facingIndex(actor.faceX,actor.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=kind==='sheep'&&actor.blackWool?{...model.palette,body:'#55545a',shade:'#35373b',light:'#85818a',wool:'#65616a'}:kind==='crab'?crabPalette(actor,model.palette):model.palette,shape=model.shape,layers=[];
   const volume=(id,bone,rx,ry,rz,colors=pal,markings)=>layers.push({id,bone,bones:[bone],depth:p[bone]?.depth||0,fn:()=>pixelVolume(c,pose[bone],rx,ry,rz,d,colors,markings)});
   const line=(id,bones,points,color,width)=>layers.push({id,bone:bones[0],bones,depth:points[0].depth,fn:()=>pixelLine(c,points[0],points[1],color,width)});
   if(kind==='golden_retriever'){
@@ -401,6 +403,12 @@ function paintWildlife(c,actor,time,model,suppliedPose){
       }});
     }
   }else if(s.form==='crab'){
+    const armor=armoredCrabForm(actor),shellPhase=armor?crabShellPhase(actor):null;
+    if(armor){
+      const anchor=crabShellAnchor(rawPose,d,shellPhase?.tuck||0);
+      if(shellPhase?.tuck>=.86){drawArmoredCrabShell(c,actor,rawPose,d);return p;}
+      layers.push({id:'carried hermit shell',bone:'pelvis',bones:['pelvis'],depth:anchor.depth+.3,fn:()=>drawArmoredCrabShell(c,actor,rawPose,d)});
+    }
     const opening=crabJawOpening(action,frame,clip);
     for(const side of ['L','R'])for(let i=0;i<3;i++){
       const root=`leg${i}${side}`,knee=`knee${i}${side}`,foot=`foot${i}${side}`;
@@ -779,39 +787,46 @@ const eventFlavor={
   baby_triceratops:['A tiny horned shape stays near its herd.','It bolts when startled or approached too fast.'],
   turkey:['A broad fan rustles in the undergrowth.','The bird pecks, then flaps clear of danger.'],
 };
-const events=Object.entries(specs).map(([kind,s])=>({name:s.behavior==='bond-with-bone-follow'?'A golden friend':kind==='jumping_spider'?'Bouncer in the brush':kind==='territorial-telegraphed-charge'?'The old horned guardian':kind==='side-scuttle-pincher'?'Pinchers at the tide line':s.name+' encounter',kind,count:kind==='crab'?4:kind==='penguin'?3:kind==='sheep'?4:kind==='turkey'?3:1,hp:s.stats[0],speed:s.stats[1],damage:s.stats[2],environment:s.habitat==='house'?'house':s.habitat==='ice-water-edge'?'ice':s.habitat==='beach'?'beach':s.habitat==='swamp'?'swamp':undefined,weight:kind==='crab'?5:kind==='golden_retriever'?3:0,devOnly:kind!=='crab'&&kind!=='golden_retriever',wildlifePackKind:kind,verse:eventFlavor[kind].join('\n'),tip:kind==='jumping_spider'?'Watch its crouch, dodge the leap, and punish its landing. It does not spin webs.':kind==='golden_retriever'?'Offer a bone to earn a loyal house companion.':kind==='penguin'?'These peaceful birds gather along the ice-water edge.':kind==='river_otter'?'Watch it swim and waddle between the bank and the reeds.':kind==='crab'?'Give the pincher room to wind up, then step behind its claws.':kind==='triceratops'?'The head lowers before its charge; sidestep its path.':`Watch how the ${s.name.toLowerCase()} moves, and give its warning behavior room.`}));
+const events=Object.entries(specs).map(([kind,s])=>({name:s.behavior==='bond-with-bone-follow'?'A golden friend':kind==='jumping_spider'?'Bouncer in the brush':kind==='territorial-telegraphed-charge'?'The old horned guardian':kind==='side-scuttle-pincher'?'Pinchers at the tide line':s.name+' encounter',kind,count:kind==='crab'?4:kind==='penguin'?3:kind==='sheep'?4:kind==='turkey'?3:1,hp:s.stats[0],speed:s.stats[1],damage:s.stats[2],environment:s.habitat==='house'?'house':s.habitat==='ice-water-edge'?'ice':s.habitat==='beach'?'beach':s.habitat==='swamp'?'swamp':undefined,weight:kind==='crab'?5:kind==='golden_retriever'?3:0,devOnly:kind!=='crab'&&kind!=='golden_retriever',wildlifePackKind:kind,verse:eventFlavor[kind].join('\n'),tip:kind==='jumping_spider'?'Watch its crouch, dodge the leap, and punish its landing. It does not spin webs.':kind==='golden_retriever'?'Offer a bone to earn a loyal house companion.':kind==='penguin'?'These peaceful birds gather along the ice-water edge.':kind==='river_otter'?'Watch it swim and waddle between the bank and the reeds.':kind==='crab'?'Give the pincher room to wind up. Shelled crabs tuck away; wait for them to emerge, then strike.':kind==='triceratops'?'The head lowers before its charge; sidestep its path.':`Watch how the ${s.name.toLowerCase()} moves, and give its warning behavior room.`}));
 
 function nearestLiving(game,actor,targets){return chooseEnemyTarget(game,actor,targets);}
 function moveActor(game,actor,dx,dy,dt,speedScale=1){
   const distance=Math.hypot(dx,dy)||1,speed=Math.max(0,Number(actor.speed)||40)*speedScale;
   const step=Math.min(distance,speed*dt);let mx=dx/distance*step,my=dy/distance*step;
-  if(isNaturalSquirrel(actor)&&!squirrelGroundStep(game,actor,actor.x+mx,actor.y+my)){
-    // Woodland critters turn at snow boundaries; other species are unchanged.
-    const angle=Math.atan2(my,mx);let next=null;
-    for(const turn of [.8,-.8,1.6,-1.6,Math.PI]){
-      const x=Math.cos(angle+turn)*step,y=Math.sin(angle+turn)*step;
-      if(squirrelGroundStep(game,actor,actor.x+x,actor.y+y)){next={x,y};break}
-    }
-    if(!next&&actor.wildlifeBehaviorPhase==='flee'&&squirrelGroundStep(game,actor,actor.x+mx,actor.y+my,true))next={x:mx,y:my};
-    mx=next?.x||0;my=next?.y||0;actor.wildlifeWanderTime=0;
-  }
   const ox=actor.x,oy=actor.y;
-  if(game.moveActor)game.moveActor(actor,mx,my);else {actor.x+=mx;actor.y+=my;}
+  if(isNaturalSquirrel(actor))moveNaturalSquirrelGround(game,actor,mx,my,dt,actor.wildlifeBehaviorPhase==='flee'?'flee':'roam',actor.wildlifeBehaviorPhase==='flee');
+  else if(game.moveActor)game.moveActor(actor,mx,my);else {actor.x+=mx;actor.y+=my;}
   const moved=Math.hypot(actor.x-ox,actor.y-oy);
   actor.moving=moved>0.1;
   if(moved>0.1){actor.faceX=(actor.x-ox)/moved;actor.faceY=(actor.y-oy)/moved;if(actor.kind==='crab'){const f=crabBodyFacing(actor);actor.crabBodyFaceX=f.faceX;actor.crabBodyFaceY=f.faceY;}}
   return moved;
 }
+const checkedWanderTargets=new WeakMap();
 function roam(game,actor,dt,rate=.18){
   actor.homeX??=actor.x;actor.homeY??=actor.y;
   actor.wildlifeWanderTime=(actor.wildlifeWanderTime||0)-dt;
   if(actor.wildlifeWanderTime<=0){const seed=(Math.abs(actor.id||1)*.137+(game.time||0)*.071)%1,a=seed*Math.PI*2;actor.wildlifeWanderTarget={x:actor.homeX+Math.cos(a)*66,y:actor.homeY+Math.sin(a)*48};actor.wildlifeWanderTime=3+seed*3;}
-  if(isNaturalSquirrel(actor)&&actor.wildlifeWanderTarget&&!squirrelDryGround(game,actor.wildlifeWanderTarget.x,actor.wildlifeWanderTarget.y)){
-    const target=actor.wildlifeWanderTarget;for(const factor of [.75,.45,.2,0]){const x=actor.homeX+(target.x-actor.homeX)*factor,y=actor.homeY+(target.y-actor.homeY)*factor;if(squirrelDryGround(game,x,y)){actor.wildlifeWanderTarget={x,y};break;}}
-    if(!squirrelDryGround(game,actor.wildlifeWanderTarget.x,actor.wildlifeWanderTarget.y))actor.wildlifeWanderTarget={x:actor.x,y:actor.y};
+  const natural=isNaturalSquirrel(actor),chosen=actor.wildlifeWanderTarget;
+  if(natural&&chosen&&checkedWanderTargets.get(actor)!==chosen&&!squirrelGroundPointOpen(game,actor,chosen.x,chosen.y)){
+    // A random target can land inside a tent. Pick dry unoccupied space
+    // rather than spending the entire wander timer pressing against it.
+    const target=actor.wildlifeWanderTarget,angle=Math.atan2(target.y-actor.y,target.x-actor.x);
+    let choice=null;
+    choose:for(const turn of [.7,-.7,1.4,-1.4,Math.PI,0])for(const r of [45,28,16]){
+      const x=actor.x+Math.cos(angle+turn)*r,y=actor.y+Math.sin(angle+turn)*r;
+      if(Math.hypot(x-actor.homeX,y-actor.homeY)>110||!squirrelGroundPointOpen(game,actor,x,y))continue;
+      choice={x,y};break choose;
+    }
+    actor.wildlifeWanderTarget=choice||{x:actor.x,y:actor.y};
+    if(!choice)actor.wildlifeWanderTime=Math.min(actor.wildlifeWanderTime,.6);
   }
+  if(natural&&actor.wildlifeWanderTarget)checkedWanderTargets.set(actor,actor.wildlifeWanderTarget);
   const target=actor.wildlifeWanderTarget||actor;
-  if(Math.hypot(target.x-actor.x,target.y-actor.y)>6){moveActor(game,actor,target.x-actor.x,target.y-actor.y,dt,rate);actor.animationAction=actor.speed>75?'walk':'walk';actor.state='wander';}
+  if(Math.hypot(target.x-actor.x,target.y-actor.y)>6){
+    const moved=moveActor(game,actor,target.x-actor.x,target.y-actor.y,dt,rate);
+    if(isNaturalSquirrel(actor)&&moved<.03)actor.wildlifeWanderTime=Math.min(actor.wildlifeWanderTime,.35);
+    actor.animationAction='walk';actor.state='wander';
+  }
   else {actor.moving=false;actor.animationAction='idle';actor.state='idle';}
 }
 function tickPincher(game,actor,target,dt){
@@ -926,7 +941,11 @@ function onSpawn(game,event,groupActors=[]){
   for(const actor of groupActors){actor.wildlifePackKind=kind;actor.wildlifeMoodTime=kind==='golden_retriever'?1.4:0;actor.wildlifeCooldown=kind==='jumping_spider'?1.1:0;actor.homeX=actor.x;actor.homeY=actor.y;}
   if(kind==='penguin')for(const actor of groupActors){actor.iceShoreWander=true;actor.swimCapable=true;actor.faction='neutral';}
   if(kind==='river_otter')for(const actor of groupActors){actor.swimCapable=true;actor.faction='neutral';}
-  if(kind==='crab')groupActors.forEach((actor,index)=>{actor.crabGroupIndex=index;actor.faction='enemy';});
+  if(kind==='crab')groupActors.forEach((actor,index)=>{actor.crabGroupIndex=index;actor.faction='enemy';
+    // Only new coastal encounters introduce the two optional art/AI variants.
+    if(event?.environment==='beach'&&index===2){actor.crabArmor='conch';actor.displayName='Conchback crab';}
+    if(event?.environment==='beach'&&index===3){actor.crabArmor='spiral';actor.displayName='Spiralback crab';}
+  });
   if(kind==='golden_retriever')for(const actor of groupActors){actor.houseCompanionOffer=true;actor.faction='neutral';actor.animationAction='sit';}
   if(kind==='baby_triceratops'){const adult=groupActors.find(a=>a.kind==='triceratops');for(const actor of groupActors)if(actor!==adult)actor.parentCreatureId=adult?.id;}
 }

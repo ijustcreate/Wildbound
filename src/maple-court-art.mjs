@@ -309,6 +309,23 @@ export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},anim
  }
  if(!mini&&!western)objects.push({depth:Infinity,courtPaint:pen=>wires(pen,g,bounds,animator?.lighting)});
 }
+// Public terrain only: no objects, hidden landmarks, loot, cars or markers.
+function paintCourtFogTerrain(western){
+ const layer=document.createElement('canvas');layer.width=384;
+ layer.height=Math.ceil(layer.width*(court.bottom-court.top)/(court.right-court.left));
+ const pen=layer.getContext('2d');
+ pen.scale(layer.width/(court.right-court.left),layer.height/(court.bottom-court.top));pen.translate(-court.left,-court.top);
+ const g={time:0,players:[],trainTest:{finalGame:{western}}};
+ drawTerrain(pen,western);drawCourtCreek(pen,court,g,true);drawNorthRiver(pen,court,g,true);
+ pen.setTransform(1,0,0,1,0,0);
+ const pixels=pen.getImageData(0,0,layer.width,layer.height),d=pixels.data;
+ for(let i=0;i<d.length;i+=4){
+  const gray=49+(d[i]*.2126+d[i+1]*.7152+d[i+2]*.0722)*.46;
+  d[i]=gray;d[i+1]=gray+3;d[i+2]=gray+5;
+ }
+ pen.putImageData(pixels,0,0);return layer;
+}
+function hasCourtDiscovery(cells){for(const key in cells)if(cells[key])return true;return false;}
 export function paintCourtMap(c,g,left,top,width,height){
  const western=!!g.trainTest?.finalGame?.western;
  let mapLayer=mapLayers.get(western);
@@ -320,15 +337,20 @@ export function paintCourtMap(c,g,left,top,width,height){
   drawCourt(pen,court,objects,true,{time:0,players:[],trainTest:{finalGame:{western}}});
   objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.courtPaint(pen));
   if(g.house)drawHouseRoof(pen,{house:g.house,players:[]},undefined,false);
-  mapLayer={house:g.house,layer};
+  mapLayer={house:g.house,layer,fogLayer:paintCourtFogTerrain(western)};
   mapLayers.set(western,mapLayer);
  }
  c.save();c.beginPath();c.rect(left,top,width,height);c.clip();
  c.translate(left,top);c.scale(width/(court.right-court.left),height/(court.bottom-court.top));c.translate(-court.left,-court.top);
- c.save();clipCourtMap(c,g);
- c.drawImage(mapLayer.layer,court.left,court.top,court.right-court.left,court.bottom-court.top);
- if(!c.radarCapture)for(const v of g.trainTest.finalGame.courtCars||[])streetVehicle(c,v,g);
- c.restore();
+ c.drawImage(mapLayer.fogLayer,court.left,court.top,court.right-court.left,court.bottom-court.top);
+ // Empty clip behavior differs across limited native Canvas implementations.
+ // Skip the rich layer outright when no outside ground or house is known.
+ if(g.house?.floors?.length||hasCourtDiscovery(g.trainTest.finalGame.courtCells)){
+  c.save();clipCourtMap(c,g);
+  c.drawImage(mapLayer.layer,court.left,court.top,court.right-court.left,court.bottom-court.top);
+  if(!c.radarCapture)for(const v of g.trainTest.finalGame.courtCars||[])streetVehicle(c,v,g);
+  c.restore();
+ }
  if(!c.radarCapture)for(const p of g.players)if(!p.room&&!p.spectator){
   const r=Math.max(33,4*(court.right-court.left)/width);
   disc(c,'#203040',p.x,p.y,r);disc(c,p.color||'#ffcf49',p.x,p.y,r*.68);

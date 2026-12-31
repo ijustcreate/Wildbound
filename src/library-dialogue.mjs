@@ -28,7 +28,9 @@ export function libraryDialogueView(g,p){
  const {npc,title,greeting,lore=[]}=identity;
  if(u.node==='greeting'){
   text=greeting+' '+(u.notice?u.notice+' ':'')+(s.card?'Your card is welcome here. You may borrow two books at a time.':'A free library card is needed for borrowing.');
-  const reading=u.libraryShelfOnly?null:libraryLibrarianReading(g,p),invitation=libraryReadingInvitation(p,reading),discussion=libraryDiscussionOffer(p,reading);
+  // Keep the recommendation stable while this conversation remains open.
+  if(!u.libraryShelfOnly&&!Object.hasOwn(u,'conversationReadingId'))u.conversationReadingId=libraryLibrarianReading(g,p)?.id??null;
+  const reading=u.libraryShelfOnly?null:portableLibraryBook(u.conversationReadingId),invitation=libraryReadingInvitation(p,reading),discussion=libraryDiscussionOffer(p,reading);
   if(invitation.text)text+=' '+invitation.text;
   choices=[choice('Browse the shelves','library:browse'),choice('My books / return a book','library:loans',suffix(p)),...invitation.choices,
    ...(discussion?[choice('Discuss '+discussion.title,'library:discuss:'+discussion.id,'One thought to ponder; no test')]:[]),...lore.map((l,i)=>choice(l.question,'library:lore:'+i)),choice('Goodbye','close')];

@@ -1,6 +1,7 @@
 import {grass,obstacle} from './wildbound-chess-terrain.mjs';
 import {forestHash,forestNoise} from './forest-landscape.mjs';
 import {vegetationWind} from './vegetation-motion.mjs';
+import {bladeColors} from './meadow-art.mjs';
 
 const WIDTH=536,HEIGHT=358,LEFT=-72,TOP=-44;
 const cache=new Map();
@@ -25,7 +26,7 @@ function meadowAtlas() {
   sheet.width=STRIDE;sheet.height=32*14;
   const ctx=sheet.getContext('2d');
   for(let row=0;row<32;row++)for(let col=0;col<32;col++)
-    ctx.drawImage(grass(col-12,row-12,4271),col*20,row*14);
+    ctx.drawImage(grass(col-12,row-12,4271,true),col*20,row*14);
   const field=new Uint32Array(ctx.getImageData(0,0,sheet.width,sheet.height).data.buffer);
   ctx.fillStyle='#314322aa';
   ctx.fillRect(0,0,sheet.width,sheet.height);
@@ -116,7 +117,7 @@ function bladeSheet(){
   const ctx=canvas.getContext('2d'),image=ctx.createImageData(WIDTH,HEIGHT);
   const pixels=new Uint32Array(image.data.buffer);
   const rgba=rgb=>new Uint32Array(Uint8Array.of(rgb>>16,rgb>>8,rgb,255).buffer)[0];
-  const colors=[[0x8daa43,0xaccb59,0xd4e97a],[0x2f6036,0x508442,0x83ad55],[0x456626,0x79a337,0xb3cf57]];
+  const colors=[1.22,.94,1.08].map(light=>bladeColors.map(rgb=>rgb.reduce((value,ch)=>value*256+Math.min(255,Math.round(ch*light*255)),0)));
   const stamps=[];
   for(let row=0;row<6;row++){
     const [base,leaf,tip]=colors[row%3].map(rgba);
@@ -137,7 +138,7 @@ function bladeSheet(){
   return {canvas,ctx,image,pixels,stamps,petal:rgba(0xfff7c7),pollen:rgba(0xdc8728)};
 }
 
-function grassRoots(view,rx,ry,props,clip){
+export function grassRoots(view,rx,ry,props=[],clip=null){
   const roots=[];
   for(let row=0;row<8;row++)for(let col=0;col<8;col++){
     const id=row*8+col;
@@ -146,7 +147,7 @@ function grassRoots(view,rx,ry,props,clip){
       const a=col+.12+.76*forestHash(id,j+63),b=row+.12+.76*forestHash(j+77,id);
       const [x,y]=view.point(a,b);
       const tone=((row+col)&1)+(forestHash(j+43,id)>.52?3:0);
-      roots.push({x:Math.round(x),y:Math.round(y),tone});
+      roots.push({x:Math.round(x),y:Math.round(y),tone,a,b});
     }
   }
   for(let i=0;i<640;i++){
@@ -156,34 +157,67 @@ function grassRoots(view,rx,ry,props,clip){
     if(Math.hypot((x-196)/rx,(y-135)/ry)>.94)continue;
     if(clip&&(x<clip.left+9||x>clip.right-9||y<clip.top+12||y>clip.bottom-8))continue;
     if(props.some(({rect:r})=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom))continue;
-    roots.push({x,y,tone:i%3?2:5,flower:i%9===0});
+    roots.push({x,y,tone:i%3?2:5,flower:i%9===0,a,b});
   }
   return roots;
 }
 
-function drawGrass(c,roots,now){
-  blades??=bladeSheet();
-  // Stamp every clump into one reusable native buffer per grass beat.
-  const tick=now==null?null:Math.floor(now/100);
-  if(blades.roots!==roots||blades.tick!==tick){
-    const {ctx,image,pixels,stamps,petal,pollen}=blades;
-    pixels.fill(0);
-    const t=tick/10;
-    for(const {x,y,tone,flower} of roots){
-      const bend=tick==null?0:Math.round(vegetationWind(x*3,y*4,t)*2.6+.55*Math.sin(t*2.1-x*.042-y*.036));
-      const stamp=stamps[tone*7+bend+3],root=(y-TOP)*WIDTH+x-LEFT;
-      for(let j=0;j<stamp.length;j+=2)pixels[root+stamp[j]]=stamp[j+1];
-      if(flower){
-        const bud=root-4*WIDTH+bend;
-        pixels[bud-1]=pixels[bud+1]=pixels[bud-WIDTH]=petal;
-        pixels[bud]=pollen;
-      }
-    }
-    ctx.putImageData(image,0,0);
-    blades.roots=roots;
-    blades.tick=tick;
+// Grass follows board-world roots but lives on the upright screen grid.
+// One cached full native buffer draws the field, as before. Only clumps
+// whose root is in front of a just-painted actor's contact point and whose
+// short blade footprint could overlap the actor are redrawn. A nearer actor
+// will subsequently cover any clump behind them, preserving correct depth
+// with a handful of extra sprites rather than a full set of scanline layers.
+export function meadowGrassBend(root,tick){
+ if(tick==null)return 0;
+ const t=tick/10,x=(root.a??root.x)*20,y=(root.b??root.y)*14;
+ return Math.max(-3,Math.min(3,Math.round(vegetationWind(x*3,y*4,t)*2.6+.55*Math.sin(t*2.1-x*.042-y*.036))));
+}
+function drawGrassBase(c,roots,now){
+ blades??=bladeSheet();
+ const tick=now==null?null:Math.floor(now/100);
+ if(blades.roots!==roots||blades.tick!==tick){
+  const {ctx,image,pixels,stamps,petal,pollen}=blades;pixels.fill(0);blades.bends=new Map();
+  for(const root of roots){
+   const {x,y,tone,flower}=root,bend=meadowGrassBend(root,tick);
+   blades.bends.set(root,bend);const stamp=stamps[tone*7+bend+3],offset=(y-TOP)*WIDTH+x-LEFT;
+   for(let j=0;j<stamp.length;j+=2)pixels[offset+stamp[j]]=stamp[j+1];
+   if(flower){const bud=offset-4*WIDTH+bend;pixels[bud-1]=pixels[bud+1]=pixels[bud-WIDTH]=petal;pixels[bud]=pollen;}
   }
-  c.drawImage(blades.canvas,LEFT,TOP);
+  ctx.putImageData(image,0,0);blades.roots=roots;blades.tick=tick;
+ }
+ c.drawImage(blades.canvas,LEFT,TOP);return tick;
+}
+const clumpCache=new Map();
+function grassClump(root,tick){
+ const bend=blades.bends?.get(root)??meadowGrassBend(root,tick),key=[root.tone,bend,!!root.flower].join(':');
+ if(clumpCache.has(key))return clumpCache.get(key);
+ const canvas=document.createElement('canvas');canvas.width=15;canvas.height=7;
+ const ctx=canvas.getContext('2d'),image=ctx.createImageData(15,7),pixels=new Uint32Array(image.data.buffer);
+ const set=(dx,dy,col)=>{const x=7+dx,y=6+dy;if(x>=0&&x<15&&y>=0&&y<7)pixels[y*15+x]=col;};
+ const st=blades.stamps[root.tone*7+bend+3];
+ for(let i=0;i<st.length;i+=2){const dy=Math.floor((st[i]+WIDTH/2)/WIDTH),dx=st[i]-dy*WIDTH;set(dx,dy,st[i+1]);}
+ if(root.flower){set(bend-1,-4,blades.petal);set(bend+1,-4,blades.petal);set(bend,-5,blades.petal);set(bend,-4,blades.pollen);}
+ ctx.putImageData(image,0,0);clumpCache.set(key,canvas);return canvas;
+}
+let rootIndex;
+function indexedGrass(roots){
+ if(rootIndex?.roots===roots)return rootIndex.bins;
+ const bins=new Map();
+ for(const root of roots){const row=Math.floor(root.y/8);if(!bins.has(row))bins.set(row,[]);bins.get(row).push(root);}
+ rootIndex={roots,bins};return bins;
+}
+export function meadowGrassDepth(c,roots,now){
+ const tick=drawGrassBase(c,roots,now),bins=indexedGrass(roots);
+ return Object.freeze({after(actor){
+  if(!actor||!Number.isFinite(actor.x)||!Number.isFinite(actor.y))return;
+  const role=String(actor.piece||'p').toLowerCase(),large='nrqk'.includes(role);
+  const reach=(large?10:7)*(actor.boardScale??1)+4,ahead=6;
+  for(let row=Math.floor(actor.y/8);row<=Math.floor((actor.y+ahead)/8);row++)for(const root of bins.get(row)||[]){
+   if(root.y<=actor.y||root.y>actor.y+ahead||Math.abs(root.x-actor.x)>reach)continue;
+   c.drawImage(grassClump(root,tick),root.x-7,root.y-6);
+  }
+ }});
 }
 
 // Cull a whole prop if its upright silhouette would cover a playable square.
@@ -207,7 +241,16 @@ export function visibleMeadowProps(view,rx=246,ry=116){
   }).sort((a,b)=>a.y-b.y);
 }
 
-export function drawMeadowBoard(c,view,availableWidth,portrait,turning=false,now=null,clip=null){
+export function meadowPropContact(prop){
+ const tree=prop.kind==='tree',sw=tree?76:40,sh=tree?82:42;
+ const w=Math.round(prop.w),h=Math.round(prop.h),left=Math.round(prop.x-prop.w/2),top=Math.round(prop.y-prop.h+3);
+ // Rock bottom spans x=10..29 at source y=37..39; pine base is
+ // x=30..46, y=75..78. The actual scaled ground-contact point is
+ // independent of Camera angle; no detached rightward ellipse.
+ const u=tree?38:19.5,v=tree?77:38;
+ return {x:left+u*w/sw,y:top+v*h/sh,rx:(tree?8:10)*w/sw,ry:(tree?3:2.4)*h/sh};
+}
+export function drawMeadowBoard(c,view,availableWidth,portrait,turning=false,now=null,clip=null,{deferGrass=false}={}){
   // Leave room for the transparent fringe without changing tile size.
   const rx=Math.max(171,Math.min(246,Math.floor(availableWidth/2)-20));
   const ry=portrait?152:116;
@@ -223,7 +266,9 @@ export function drawMeadowBoard(c,view,availableWidth,portrait,turning=false,now
       r.left>=clip.left&&r.right<=clip.right&&r.top>=clip.top&&r.bottom<=clip.bottom);
     for(const prop of props){
       const sprite=obstacle(prop.kind,prop.variant);
-      ctx.fillStyle='#1b332957';ctx.beginPath();ctx.ellipse(prop.x+5,prop.y+1,prop.w*.4,3,0,0,Math.PI*2);ctx.fill();
+      const contact=meadowPropContact(prop);
+      ctx.fillStyle='#1b332957';ctx.beginPath();ctx.ellipse(contact.x,contact.y,contact.rx+1.5,contact.ry+1,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#1d302777';ctx.beginPath();ctx.ellipse(contact.x,contact.y,contact.rx,contact.ry,0,0,Math.PI*2);ctx.fill();
       ctx.drawImage(sprite,Math.round(prop.x-prop.w/2),Math.round(prop.y-prop.h+3),Math.round(prop.w),Math.round(prop.h));
     }
     frame={canvas,roots:grassRoots(view,rx,ry,props,clip)};
@@ -233,6 +278,6 @@ export function drawMeadowBoard(c,view,availableWidth,portrait,turning=false,now
     }
   }
   c.drawImage(frame.canvas,LEFT,TOP);
-  drawGrass(c,frame.roots,now);
-  return {rx,ry};
+  const grass=meadowGrassDepth(c,frame.roots,now);
+  return deferGrass?{rx,ry,grass}:{rx,ry};
 }

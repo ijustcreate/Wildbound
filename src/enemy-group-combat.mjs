@@ -1,3 +1,4 @@
+import {trainCombatSheltered,trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {combatPhase} from './enemy-combat-catalog.mjs';
 import {crowdGrid} from './crowd-grid.mjs';
 
@@ -29,18 +30,18 @@ export function maintainEnemyGroupCombat(g){
  if(pass?.turnsUpdated)return;
  if(pass)pass.turnsUpdated=true;
  const now=g.time||0,actors=g.enemies||[],players=g.players||[];
- const s=state(g);s.targets=s.targets.filter(t=>players.some(p=>p.id===t.id&&p.hp>0&&!p.room));
+ const s=state(g);s.targets=s.targets.filter(t=>players.some(p=>p.id===t.id&&p.hp>0&&!p.room&&!trainCombatSheltered(g,p)));
  for(const e of actors){
   // A pre-existing tell from an older save must also block fresh attacks.
   if(!e.groupTurn&&e.groupLastAttackAt==null&&valid(e)&&!disabled(e)&&active(e)&&!['bee_hive','spider_egg'].includes(e.kind)){
    const id=e.tactics?.targetId??e.speciesCombat?.targetId??e.night?.targetId??e.packTargetId;
-   const candidates=players.filter(p=>p.hp>0&&!p.room&&sameFloor(e,p)&&distance(e,p)<750);
+   const candidates=players.filter(p=>p.hp>0&&!p.room&&!trainOutsideCombatBlocked(g,e,p)&&sameFloor(e,p)&&distance(e,p)<750);
    const p=candidates.find(p=>p.id===id)||candidates.sort((a,b)=>distance(e,a)-distance(e,b))[0];
    if(p)e.groupTurn={targetId:p.id,mode:e.speciesCombat?.support&&e.speciesCombat.support!=='bolt'?'support':'attack',startedAt:now,expiresAt:now+8,committed:true};
   }
   const turn=e.groupTurn;if(!turn)continue;
-  const p=players.find(p=>p.id===turn.targetId&&p.hp>0&&!p.room);
-  const canceled=!valid(e)||disabled(e)||!p||!sameFloor(e,p)||distance(e,p)>750;
+  const p=players.find(p=>p.id===turn.targetId&&p.hp>0&&!p.room&&!trainOutsideCombatBlocked(g,e,p));
+  const canceled=!valid(e)||disabled(e)||!p||trainOutsideCombatBlocked(g,e,p)||!sameFloor(e,p)||distance(e,p)>750;
   const attacking=!canceled&&!!active(e);
   if(attacking)turn.committed=true;
   // A granted turn must actually start its tell. Abandoned reservations expire.
@@ -71,7 +72,7 @@ export function enemyGroupBusy(g,e,p,mode='attack'){
 export function requestEnemyGroupTurn(g,e,p,{mode='attack',rush=false,flightSpeed=0}={}){
  if(!valid(e)||!p||!(g.enemies||[]).includes(e)||!(g.players||[]).some(a=>a.id===p.id))return true;
  maintainEnemyGroupCombat(g);
- if(disabled(e))return false;
+ if(disabled(e)||trainOutsideCombatBlocked(g,e,p))return false;
  if(e.groupTurn)return e.groupTurn.targetId===p.id&&e.groupTurn.mode===mode;
  const now=g.time||0;
  if(e.groupWait?.targetId!==p.id||e.groupWait?.mode!==mode||now-e.groupWait.seenAt>.22)e.groupWait={targetId:p.id,mode,since:now,seenAt:now};

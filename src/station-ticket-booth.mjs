@@ -39,7 +39,8 @@ export function makeStationTicketBooth(station,x,y,inside){
   x,y:y-9,faceX:0,faceY:1,moving:false,equipment:{},appearance:{...DEFAULT_APPEARANCE,
    trainTicketSeller:true,hair,hairColor,skin,shirt,pants,face,shoes:'#373132'}};
  return {id,stationId,stationName:station.name||'Lakewood',x,y,inside,seller,
-  ...(station.platform?{platform:station.platform,routeId:station.routeId}:{}),
+  ...(station.routeId?{routeId:station.routeId}:{}),
+  ...(station.platform?{platform:station.platform}:{}),
   theme:stationVisualTheme(station),footprint:ticketBoothFootprint(x,y),approach:{x,y:y+30}};
 }
 

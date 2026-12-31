@@ -1,9 +1,11 @@
+import {handheldPerformanceProfile} from './handheld-profile.mjs';
+import {paintHandheldLobbyProp,LOBBY_CACHED_PROP_BOUNDS} from './handheld-lobby-prop-cache.mjs';
 import {drawWorldSpeech} from './pixel-chat.mjs';
 import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {lootScavengerPresentation,lootScavengerSubjects} from './loot-scavengers.mjs';
 import {drawLootScavengerRat,drawLootScavengerHoles,drawScavengerLootTwinkle} from './loot-scavenger-art.mjs';
-import {mountUniversalDialogue,dialogueFooter,dialogueDimensions,universalDialoguePanel} from './universal-dialogue.mjs';
+import {mountUniversalDialogue,dialogueFooter,dialogueDimensions,universalDialoguePanel,captureDialogueRead,restoreDialogueRead,revealDialogueChoice} from './universal-dialogue.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
 import {LOBBY_VICTORY_CHEST,LOBBY_VICTORY_FOOTPRINT} from './classic-victory-lobby.mjs';
 import {paintVictoryChest} from './victory-chest-art.mjs';
@@ -26,7 +28,7 @@ import {drawTracks} from './environment.mjs';
 import {drawRealmSprite,REALM_COLORS} from './realm-art.mjs';
 import { buildCreationMenu } from './creation-menu.mjs';
 import {drawLobbyBackdrop} from './lobby-backdrop.mjs';
-import {paintAORoomRim} from './ambient-occlusion.mjs';
+import {paintAORoomRim,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {drawLobbyCeilingWash,drawLobbyCastShadow,drawLobbyActorShadow} from './lobby-lighting.mjs';
 import {LOBBY_CHESS_TABLE,LOBBY_TARGET_LEVER,LOBBY_DESK_BELL,LOBBY_FLOOR} from './lobby-geometry.mjs';
 import {LOBBY_OUTSIDE,LOBBY_ROOM_ART_BOUNDS} from './lobby-room-art.mjs';
@@ -168,7 +170,7 @@ export function lobbyCamera(width,height,players=[]){
 }
 export class LobbyState {
   constructor(){
-    this.members=new Map();this.countdown=null;this.started=false;
+    this.members=new Map();this.countdown=null;this.started=false;this.frodoFarewell=null;
     this.fireplaceBall=new LobbyFireplaceBall();
     this.flooMouse=newFlooMouse();this.frodo=newFrodo();this.frodoFriendship={};
     this.furnitureStreaks=new LobbyFurnitureStreaks();
@@ -187,9 +189,17 @@ export class LobbyState {
   nearest(p,controllers,extra=[]){const s=this.members.get(p.id);return s?.spawned?[...LOBBY_OBJECTS,...extra].filter(o=>lobbyObjectInReach(o,s,controllers)).sort((a,b)=>Math.hypot(s.x-a.x,s.y-a.y)-Math.hypot(s.x-b.x,s.y-b.y))[0]:null;}
   tick(dt,players){
     const ready=players.length>0&&players.every(p=>p.ready&&p.profileId&&this.members.get(p.id)?.spawned&&!this.members.get(p.id)?.panel&&!p.ui&&!p.room&&!p.lobbyDisconnected);
-    if(!ready){this.countdown=null;return false;}
+    if(!ready){this.countdown=null;this.frodoFarewell=null;return false;}
     if(this.started)return false;
+    if(this.countdown===null)this.frodoFarewell=null;
     this.countdown=(this.countdown??3)-dt;
+    // A single short world bubble during the existing countdown. A hidden
+    // cat can emerge naturally; never delay a launch or summon him through
+    // the room just for this farewell.
+    if(this.frodoFarewell===null&&frodoVisible(this.frodo)&&this.frodo.stage!=='emerging'&&players.some(p=>{
+      const member=this.members.get(p.id);
+      return Math.hypot(member.x-this.frodo.x,member.y-this.frodo.y)<220;
+    }))this.frodoFarewell=this.countdown;
     if(this.countdown<=0){this.started=true;return true;}
     return false;
   }
@@ -284,7 +294,7 @@ export class PlayableLobby {
     if(!current||current.disabled){this.showFlooError(player,current?.detail||'That destination is no longer linked.');return;}
     destination=current;
     if(!lobbyFlooUnlocked(this.getGame()))return this.showFlooError(player,lobbyFlooRequirement);
-    if(players.some(p=>!p.profileId||!this.state.members.get(p.id)?.spawned||p.lobbyDisconnected)){
+    if(players.some(p=>!p.profileId||!this.state.members.get(p.id)?.spawned||p.lobbyDisconnected||p.device?.startsWith('net:'))){
       this.showFlooError(player,'Every local explorer needs a selected character and an active controller or keyboard.');
       return;
     }
@@ -361,7 +371,7 @@ export class PlayableLobby {
     for(const [id,node] of this.nodes)if(!players.some(p=>p.id===id)){node.remove();this.nodes.delete(id);}
     for(const p of players){
       const {panel}=this.state.members.get(p.id),node=this.nodes.get(p.id);
-      if(panel&&(!node||(panel==='environment'&&(node.wildsLocked!==!wildsUnlocked(this.getGame())||node.classicKey!==partyClassicAreas(this.getGame().players).join(',')))))this.renderPanel(p);
+      if(panel&&(!node||(panel==='choose'&&!!node._idlePreview?.soloPortrait!==(globalThis.wildboundHandheld?.enabled===true&&this.getGame().players.length===1))||(panel==='environment'&&(node.wildsLocked!==!wildsUnlocked(this.getGame())||node.classicKey!==partyClassicAreas(this.getGame().players).join(',')))))this.renderPanel(p);
     }
     if(this.boardReadyMenuOpen&&!this.boardReadyNode)this.renderBoardReadyMenu();
     if(this.boardReadyMenuOpen)this.syncBoardReadyMenu();
@@ -370,7 +380,7 @@ export class PlayableLobby {
     this.root.querySelector('#party-status').textContent=players.length?`${count} / ${players.length} ready · Walk to an object to interact`:'Press Enter or a controller button to join';
   }
   playView(width,height){
-    const members=this.getGame().players.filter(p=>!p.room&&!p.lobbyDisconnected&&(this.lanOwnerId==null||p.id===this.lanOwnerId)).map(p=>this.state.members.get(p.id)).filter(s=>s?.spawned);
+    const members=this.getGame().players.filter(p=>!p.room&&!p.lobbyDisconnected).map(p=>this.state.members.get(p.id)).filter(s=>s?.spawned);
     return lobbyCamera(width,height,members);
   }
   positionPanels(){
@@ -471,7 +481,7 @@ export class PlayableLobby {
   }
   open(p,panel){
     const s=this.state.members.get(p.id);if(!s?.spawned||p.ui)return;
-    if(['board','television','chess-table','environment','dice-count','character-station','starter-chest','hop-stool','hop-ottoman','hop-bench'].includes(panel))interruptFrodoFurniture(this.state.frodo);
+    if(['board','television','chess-table','environment','dice-count','character-station','starter-chest','hop-stool','hop-ottoman','hop-bench'].includes(panel)&&!(panel==='television'&&this.state.frodo.furniturePlay?.scene==='television'))interruptFrodoFurniture(this.state.frodo);
     if(panel==='board-cat'){if(!frodoCanSpeak(this.state.frodo,s,this.state.nearest(p,this.television?.controllers)))return;s.frodoTopic='hello';delete s.frodoNotice;frodoEmote(this.state.frodo);}
     if(panel==='floo-witch'){const mouse=flooMouseInteraction(this.state.flooMouse);if(!mouse||!lobbyObjectInReach(mouse,s))return;setMouseEmote(this.state.flooMouse,'!');delete s.witchNotice;delete s.mouseTradeMenu;}
     if(panel==='floo-destinations'){
@@ -672,6 +682,7 @@ export class PlayableLobby {
   available(p){return this.profiles.data.heroes.filter(h=>!this.getGame().players.some(q=>q!==p&&q.profileId===h.id));}
   renderPanel(p){
     const s=this.state.members.get(p.id),previousPanel=this.nodes.get(p.id);
+    const readState=captureDialogueRead(previousPanel);
     const panel=document.createElement('section');panel.className='lobby-player-panel';panel.classList.toggle('board-menu',s.panel==='board');panel.classList.toggle('character-select',s.panel==='choose');panel.classList.toggle('delete-confirmation',s.panel==='confirm-delete');panel.dataset.ownerDevice=p.device;panel.style.setProperty('--player-color',p.color);panel.setAttribute('aria-label',p.name+' lobby controls');
     panel.classList.toggle('map-menu',s.panel==='environment');
     panel.classList.toggle('dice-menu',s.panel==='dice-count');
@@ -685,8 +696,11 @@ export class PlayableLobby {
       const h=heroes[s.choice];
       panel.classList.toggle('empty-chooser',!h);
       const stage=document.createElement('div');stage.className='lobby-character-stage';
-      const preview=document.createElement('canvas');preview.width=260;preview.height=208;stage.append(preview);panel.append(stage);
-      panel._idlePreview={canvas:preview,hero:h||blankExplorerPreview(),direction:s.previewDirection||0};
+      const preview=document.createElement('canvas'),handheld=globalThis.wildboundHandheld?.enabled===true;
+      const soloPortrait=handheld&&this.getGame().players.length===1;
+      panel.classList.toggle('handheld-large-portrait',soloPortrait);
+      preview.width=soloPortrait?360:handheld?300:260;preview.height=soloPortrait?400:handheld?280:208;stage.append(preview);panel.append(stage);
+      panel._idlePreview={canvas:preview,hero:h||blankExplorerPreview(),direction:s.previewDirection||0,soloPortrait};
       this.paintIdlePreview(panel);
       const turns=[-1,1].map(rotate=>{
         const control=button(rotate<0?'↶':'↷',()=>this.navigate(p,{rotate}),stage);
@@ -716,14 +730,16 @@ export class PlayableLobby {
         if(heroes.length>1)arrow('›',1);
       }
       if(s.focus===null)s.focus=panel.querySelectorAll('button').length;
+      const actions=soloPortrait?document.createElement('nav'):panel;
+      if(soloPortrait){actions.className='handheld-explorer-actions';actions.setAttribute('aria-label','Explorer actions');panel.append(actions);}
       if(h)button('Choose',()=>{
         if(!this.available(p).some(q=>q.id===h.id)){this.renderPanel(p);return;}
         this.profiles.assign(p,h);s.spawned=true;this.state.invalidate(this.getGame().players);this.close(p);this.refreshChoosers();this.onExplorerSelected(p);
-      }).dataset.confirmExplorer='';
-      button('+ New character',()=>{s.panel='create';s.focus=0;this.renderPanel(p);}).classList.add('choice-new');
-      button(s.spawned?'Close':'Back',()=>this.closeCharacterPicker(p)).classList.add('choice-close');
-      if(h)button('Delete',()=>{s.panel='confirm-delete';s.deleteHeroId=h.id;s.focus=0;this.renderPanel(p);});
-      if(h&&s.spawned)button('Drop from game',()=>this.leave(p));
+      },actions).dataset.confirmExplorer='';
+      button('+ New character',()=>{s.panel='create';s.focus=0;this.renderPanel(p);},actions).classList.add('choice-new');
+      button(s.spawned?'Close':'Back',()=>this.closeCharacterPicker(p),actions).classList.add('choice-close');
+      if(h)button('Delete',()=>{s.panel='confirm-delete';s.deleteHeroId=h.id;s.focus=0;this.renderPanel(p);},actions);
+      if(h&&s.spawned)button('Drop from game',()=>this.leave(p),actions);
     }else if(s.panel==='confirm-delete'){
       const hero=this.profiles.data.heroes.find(h=>h.id===s.deleteHeroId);
       if(!hero||!this.available(p).some(h=>h.id===hero.id)){s.panel='choose';s.focus=null;this.renderPanel(p);return;}
@@ -959,7 +975,7 @@ export class PlayableLobby {
     }else panel.append(error);
     if(previousPanel?.isConnected)previousPanel.replaceWith(panel);
     else this.panels.append(panel);
-    this.nodes.set(p.id,panel);this.panelLayoutKey=null;this.positionPanels();this.highlight(p);
+    this.nodes.set(p.id,panel);this.panelLayoutKey=null;this.positionPanels();restoreDialogueRead(panel,readState);this.highlight(p);
   }
   refreshChoosers(){for(const p of this.getGame().players)if(this.state.members.get(p.id)?.panel==='choose')this.renderPanel(p);}
   mapTooltip(panel,button){
@@ -981,6 +997,7 @@ export class PlayableLobby {
     // Reveal the owner's current choice without scrolling or moving another
     // player's panel. Native scrollbar chrome is hidden throughout the UI.
     const selected=buttons[s.focus];
+    if(universalDialoguePanel(panel)){revealDialogueChoice(panel,selected);return;}
     if(s.panel==='environment'&&!panel?.classList.contains('expedition-menu'))this.mapTooltip(panel,selected);
     const scroller=selected?.closest('.ud-content,.map-choices,.hearth-mouse-choices')||panel;
     if(selected&&scroller.scrollHeight>scroller.clientHeight){
@@ -1192,7 +1209,7 @@ export class PlayableLobby {
       const busy=party.some(p=>p.panel||p.ui||p.ready),near=party.some(p=>Math.hypot(p.x-FRODO.x,p.y-FRODO.y)<170||Math.hypot(p.x-335,p.y-139)<145);
       const clear=(x,y,r)=>this.practice.blocked(x,y,r),purr=a=>this.sound?.('hogwartsCat',a);
       const ball=this.state.fireplaceBall,bat=(a,b)=>this.sound?.('lobbyKick',b||ball);
-      const furniture={furniture:this.practice.house?.furniture||[],blocked:clear};
+      const furniture={furniture:this.practice.house?.furniture||[],blocked:clear,tvPlaying:!!this.television?.players.size};
       if(blocked){interruptFrodoFurniture(cat);tickFrodoFurniture(cat,dt,party,furniture);}
       else if(!tickLobbyFriendship(friend,dt,party,{cat,mouse,ball,blocked:clear,onBat:bat})){
         tickFlooMouse(mouse,dt,party,{visitorTarget:{x:664,y:390},visitingAllowed:!busy&&!near&&!friend.wake&&!frodoVisiting(cat),guest:cat.stage==='visit-wait'||friend.wake});
@@ -1201,7 +1218,7 @@ export class PlayableLobby {
         // otherwise human ball, follower and talking always take priority.
         if(playingBall){}
         else if((cat.stage==='furniture-play'||(!friend.wake&&cat.followOwner==null))&&tickFrodoFurniture(cat,dt,party,furniture)){}
-        else tickFrodo(cat,dt,party,{visitingAllowed:!busy&&!near&&!friend.wake&&!mouse.stage.startsWith('visit'),guest:mouse.stage==='visit-wait'||friend.wake,blocked:clear,onPurr:purr});
+        else tickFrodo(cat,dt,party,{visitingAllowed:!busy&&!near&&!friend.wake&&!mouse.stage.startsWith('visit'),guest:mouse.stage==='visit-wait'||friend.wake,watchTV:!!cat.furniturePlay?.tvPending&&furniture.tvPlaying,blocked:clear,onPurr:purr});
       }
     }
     if(!blocked){
@@ -1312,10 +1329,17 @@ export class PlayableLobby {
     const view=panel._idlePreview;if(!view)return;
     const {canvas,hero}=view,c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);c.imageSmoothingEnabled=false;
     const angle=view.direction*Math.PI/4;
-    c.save();c.translate(130,178);
+    const handheld=globalThis.wildboundHandheld?.enabled===true;
+    // Use one fixed portrait composition for all eight facings. Gear/undead
+    // have more generous bounds; never resize the world/player model itself.
+    const soloPortrait=handheld&&view.soloPortrait;
+    const largeGear=!!(hero.fate==='zombie'||hero.equipment?.head||hero.equipment?.hand1||hero.equipment?.hand2||hero.equipment?.back||hero.equipment?.cape);
+    const previewScale=soloPortrait?Math.min((canvas.height-22)/(largeGear?64:50),(canvas.width-22)/(largeGear?58:48)):handheld?Math.min(4.5,(canvas.height-30)/56):3.5;
+    c.save();c.translate(handheld?canvas.width/2:130,soloPortrait?canvas.height-52:handheld?canvas.height-28:178);
+    c.save();if(soloPortrait)c.scale(1.25,1.25);
     if(hero.hardcore)drawHardcorePedestal(c,0,0,104);
     else drawExplorerStand(c);
-    c.scale(3.5,3.5);
+    c.restore();c.scale(previewScale,previewScale);
     if(hero.fate==='ghost')c.globalAlpha=.52;
     if(hero.fate==='zombie')drawFateAura(c,{...hero,x:0,y:0},time,48);
     (hero.fate==='zombie'?drawZombie:drawPlayer)(c,{...hero,stockExplorerPreview:true,faceX:Math.sin(angle),faceY:Math.cos(angle),bowVisualAngle:undefined,animationAction:'idle',moving:false,playerFrame:undefined,poseTime:undefined,charge:0,explorerIdle:explorerIdleBeat(time)},time);c.restore();
@@ -1339,13 +1363,6 @@ export class PlayableLobby {
       animator.localPose=null;
       animator.scenePoses.clear();
     }
-  }
-  drawLanView(canvas,ownerId){
-    const c=canvas.getContext('2d'),owner=this.lanOwnerId,view=this.view,labels=this.labels;
-    this.lanOwnerId=ownerId;c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;
-    const a=this.animator;
-    try{a.beginCrowd(this.practice,this);a.scenePass=true;a.poseHits=0;this.drawLobbyScene(c,canvas.width,canvas.height,1);}
-    finally{a.scenePass=false;a.localPose=null;a.scenePoses.clear();this.lanOwnerId=owner;this.view=view;this.labels=labels;}
   }
   drawLobbyScene(c,w,h,scale){
     // Fit the walls and interactive floor to the lobby canvas with a narrow outer gutter.
@@ -1413,6 +1430,7 @@ export class PlayableLobby {
         continue;
       }
       const o=entry.object;
+      const staticProp=(parts,paint)=>handheldPerformanceProfile()?paintHandheldLobbyProp(this,c,o.id,o,LOBBY_CACHED_PROP_BOUNDS[o.id],[ambientOcclusionStrength(),...parts],paint):paint(c);
       if(o.furniture){drawLobbyHopFurniture(c,o.furniture,chairShadows.get(o.id)||[],this.practice.time,LOBBY_PLAYER_SIZE,this.animator);continue;}
       if(o.id==='fireplace'){
         const hearth=this.state.fireplaceBall;
@@ -1430,13 +1448,13 @@ export class PlayableLobby {
       }
       if(o.id==='starter-chest')drawLobbyCastShadow(c,o.x,o.y+12,112,22);
       if(o.id==='environment'){
-        drawLobbyMapTable(c,o,this.mapPreviewEnvironment());
+        const value=this.mapPreviewEnvironment();staticProp([value],pen=>drawLobbyMapTable(pen,o,value));
       }else if(o.id==='difficulty'){
-        drawLobbyDifficultyTotem(c,o,document.getElementById('difficulty').value);
+        const value=document.getElementById('difficulty').value;staticProp([value],pen=>drawLobbyDifficultyTotem(pen,o,value));
       }else if(o.id==='chess-table'){
-        drawLobbyChessTable(c,o);
+        staticProp([],pen=>drawLobbyChessTable(pen,o));
       }else if(o.id==='dice-count'){
-        drawLobbyDiceTray(c,o,document.getElementById('dice-count').value);
+        const value=document.getElementById('dice-count').value;staticProp([value],pen=>drawLobbyDiceTray(pen,o,value));
       }else if(o.id==='starter-chest'){
         const art=this.starterChestArt||={lid:0,last:this.practice.time},open=this.getGame().players.some(p=>p.ui?.storage==='starter');
         art.lid+=(Number(open)-art.lid)*(1-Math.exp(-10*Math.max(0,this.practice.time-art.last)));art.last=this.practice.time;
@@ -1446,7 +1464,7 @@ export class PlayableLobby {
       }else if(o.id==='television'){
         drawLobbyTelevision(c,this.television,o);drawLobbyControllers(c,this.television,actors);
       }else if(o.id==='character-station'){
-        drawLobbyExplorerStation(c,o);
+        staticProp([],pen=>drawLobbyExplorerStation(pen,o));
       }else if(o.id==='desk-bell'){
         drawLobbyDeskBell(c,o,this.practice.time-this.state.bellRangAt);
       }else{
@@ -1481,8 +1499,10 @@ export class PlayableLobby {
     // friend's next layout. They remain small and do not become UI panels.
     const speechBounds={left:view.x-w/view.zoom,top:view.y-h/view.zoom,right:view.x+w/view.zoom,bottom:view.y+h/view.zoom},avoid=[];
     for(const resident of [{actor:this.state.frodo,visible:frodoVisible(this.state.frodo),lift:29},{actor:this.state.flooMouse,visible:flooMouseVisible(this.state.flooMouse),lift:31}]){
-      const a=resident.actor;if(!resident.visible||a.emoteTime<=0||!a.emote)continue;
-      const speech=drawWorldSpeech(c,{text:a.emote,anchorX:a.x,anchorY:a.y-(a.elevation||0)-resident.lift,bounds:speechBounds,maxWidth:110,maxLines:2,avoid});
+      const a=resident.actor,goodLuck=a===this.state.frodo&&this.state.countdown!==null&&Number.isFinite(this.state.frodoFarewell)&&this.state.frodoFarewell-this.state.countdown<1.6;
+      const text=goodLuck?'Good luck!':a.emoteTime>0?a.emote:'';
+      if(!resident.visible||!text)continue;
+      const speech=drawWorldSpeech(c,{text,anchorX:a.x,anchorY:a.y-(a.elevation||0)-resident.lift,bounds:speechBounds,maxWidth:110,maxLines:2,avoid});
       if(speech)avoid.push(speech);
     }
     applyCelShading(c);

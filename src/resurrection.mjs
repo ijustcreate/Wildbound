@@ -1,3 +1,4 @@
+import {clearPoison,clearBurn} from './timed-status.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {hostileEnemy} from './enemy-systems.mjs';
 import {record} from './field-systems.mjs';
@@ -114,6 +115,7 @@ export function tickPartyResurrections(game, dt, inputs) {
     record(helper,'rescues');
     Object.assign(body,{hp:body.maxHp,revive:0,deathTime:0,getUpTime:.4,hit:0,stun:0,frozen:0,sleeping:0,ui:null,
       invuln:RESURRECTION_SECONDS+dt});
+    clearPoison(body);clearBurn(body);body.bansheeIce=0;body.jumanjiVines=0;body.rooted=0;delete body.stunMax;
     startResurrectionLight(game,body);
     shockwave(game,body,helper);
     game.onSound('heal',body);

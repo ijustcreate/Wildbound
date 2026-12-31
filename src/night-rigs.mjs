@@ -22,7 +22,7 @@ import {drawPelicanPixels} from './pelican-pixels.mjs';
 import {requestedCreatureDefaults,upgradeRequestedCreature} from './requested-creature-transfer.mjs';
 import {drawFoxPixels} from './fox-pixels.mjs';
 import {ensureFoxSwipe,FOX_KINDS} from './fox-attack-motion.mjs';
-import {defaultForestFoxMotion} from './forest-fox-rig.mjs';
+import {defaultForestFoxMotion,activeVixenLeap} from './forest-fox-rig.mjs';
 import {drawForestFoxPixels} from './forest-fox-pixels.mjs';
 import {defaultReedSharkFieldMotion,drawReedSharkFieldPixels} from './reed-shark-field-art.mjs';
 import {humanoidBaseMaterials} from './default-explorer-art.mjs';
@@ -255,6 +255,15 @@ export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
     if(actor.state==='bite'||actor.animationAction==='bite')return 'bite';
     if(actor.state==='recover')return 'recover';
   }
+  if(kind==='forest_fox'&&actor.vixenPresto&&!actor.controlledAttack&&!(actor.animationAction&&(Number.isFinite(actor.playerFrame)||Number.isFinite(actor.poseTime)||actor.rigOverride||actor.layerPreview))){
+    const phase=actor.night?.phase;
+    if(phase==='windup')return valid('ready')||'idle';
+    if(phase==='bite'&&activeVixenLeap(actor))return valid('vixen_leap')||'bite';
+    if(phase==='bite'||phase==='swipe')return valid(phase)||'idle';
+    if(phase==='recover')return 'idle';
+    if(actor.moving||Math.hypot(actor.vx||0,actor.vy||0)>2)
+      return valid(actor.movementGait==='walk'?'walk':'run')||'walk';
+  }
   if (actor.animationAction) return valid(actor.animationAction) || 'idle';
   if (actor.hp <= 0 || actor.dead) return plantKinds.includes(kind) && model.clips.wilt ? 'wilt' : 'death';
   if (actor.hit > 0 || actor.flash > 0) return 'hit';
@@ -316,6 +325,23 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
   // countdowns, finish the collapse once, then hold until corpse removal.
   if (['death', 'wilt'].includes(action) && Number.isFinite(actor.deathTimer))
     return Math.min(clip.length - 1, Math.max(0, actor.deathTimer) * clip.fps);
+  if(kind==='forest_fox'&&actor.vixenPresto){
+    if(action==='vixen_leap')return Math.max(0,Math.min(1,actor.vixenLeapProgress))*(clip.length-1);
+    if(actor.moving&&['walk','run'].includes(action)&&Number.isFinite(actor.step)){
+      // Actual distance drives the imported contact cycle; gameplay pauses
+      // hold the pose rather than sliding an idle fox across the floor.
+      const stride=(action==='walk'?34:52)*creatureRenderSize(kind)*1.65/48;
+      return actor.step/.13*clip.length/stride+(Number.isFinite(actor.id)?actor.id*.73:0);
+    }
+    if(action==='bite'&&actor.night?.phase==='bite'&&Number.isFinite(actor.night.timer)){
+      // After the .40s leap, begin the ordinary bite from its planted start;
+      // retain the existing 0.60s contact moment (40% of 1.5s).
+      const elapsed=actor.night.duration-actor.night.timer;
+      const t=actor.night.duration*.4;
+      const progress=elapsed<=t?.4*Math.max(0,(elapsed-.4)/Math.max(.01,t-.4)):.4+.6*Math.min(1,(elapsed-t)/Math.max(.01,actor.night.duration-t));
+      return progress*(clip.length-1);
+    }
+  }
   if(kind==='werewolf'&&actor.moving&&['walk','run'].includes(action)&&Number.isFinite(actor.step)){
     // Core moveActor increments step by actual displacement * .13. The
     // imported contact motions have approximately 48/60 model-unit strides.
@@ -344,6 +370,7 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
 
 export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] || nightMotions[actor.kind], suppliedPose = null) {
   const kind = model.type, d = facingIndex(actor.faceX, actor.faceY), pal = model.palette, s = model.shape;
+  if(kind==='forest_fox'&&actor.vixenPresto&&!activeVixenLeap(actor,time))actor={...actor,vixenLeapProgress:null,vixenLeapLift:0};
   const base = suppliedPose || poseAt(model, nightAction(kind, actor, model), nightFrame(kind, actor, time, model)),pose=suppliedPose?base:wildDrinkPose(base,actor);
   if(kind==='reed_shark_field')return drawReedSharkFieldPixels(c,model,pose,d,actor);
   if(kind==='forest_fox')return drawForestFoxPixels(c,actor.vixenPresto?{...model,palette:{...model.palette,body:'#bb5735',light:'#d47743',shade:'#87402d',cream:'#f5dfbd'},shape:{...model.shape,tailWidth:model.shape.tailWidth*1.15,headRadius:model.shape.headRadius*1.08}}:model,pose,d,actor);

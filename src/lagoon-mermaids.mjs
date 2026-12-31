@@ -1,3 +1,4 @@
+import {lagoonShelfRider} from './lagoon-traversal.mjs';
 const cast=[
  {id:'vespera',name:'Vespera',title:'Mermaid Lagoon',x:17345,y:5368,depth:5389,talkY:5398,
   mermaidPose:'brush',mermaidStyle:0,faceX:-.7,faceY:1,size:35,mermaidPhase:.3,
@@ -64,12 +65,25 @@ const stories={
  },
 };
 
-export function lagoonMermaids(t){
+export function lagoonMermaids(t,players=[]){
  if(!t?.design?.wildLands||t.design.activeRoom||t.wildLandsOverview)return [];
  const drift=(t.time||0)*.55+swimmer.mermaidPhase;
  const x=swimmer.x+9*Math.sin(drift),y=swimmer.y+5*Math.cos(drift);
  const dx=lounger.x-x,dy=lounger.y-y,distance=Math.hypot(dx,dy);
- return [brush,harp,lounger,{...swimmer,x,y,depth:y,faceX:dx/distance,faceY:dy/distance}];
+ const npcs=[brush,harp,lounger,{...swimmer,x,y,depth:y,faceX:dx/distance,faceY:dy/distance}];
+ // A player landing on one of the authored shelves draws the cast's attention.
+ // Never target a rider still over the log/water or someone in another room.
+ const visitors=players.filter(p=>p.hp>0&&(p.jumpHeight||0)<=.5&&lagoonShelfRider(t,p));
+ if(!visitors.length)return npcs;
+ return npcs.map(npc=>{
+  let target=null,range=220;
+  for(const player of visitors){
+   const distance=Math.hypot(player.x-npc.x,player.y-npc.y);
+   if(distance<range){target=player;range=distance;}
+  }
+  if(!target||range<1)return npc;
+  return {...npc,headFaceX:(target.x-npc.x)/range,headFaceY:(target.y-npc.y)/range};
+ });
 }
 
 function talkDistance(actor,p){

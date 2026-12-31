@@ -1,5 +1,10 @@
 import {yardBroken} from './maple-court.mjs';
-import {facingIndex,directionVector} from './player-motion.mjs';
+import {facingIndex,directionVector,playerModelFor,playerProjector} from './player-motion.mjs';
+import {scooterRiderGeometry} from './scooter-rider-pose.mjs';
+import {pixelPolygon} from './pixel-shapes.mjs';
+import {championPower} from './arena-drink-state.mjs';
+import {shrinkingScale} from './shrinking-candy.mjs';
+import {growthScale} from './strange-mushroom.mjs';
 import {borrower,parking,activity,pongBall} from './maple-yard-play.mjs';
 import {drawFurniture} from './house-render.mjs';
 import {residents} from './maple-court-people.mjs';
@@ -88,19 +93,12 @@ function rollingRide(c,a,s,color,rider){
  }
  tire(y>=0?axle:-axle);
  put(project(axle,0,r+4),3,2,'#ffe3a4');put(project(-axle,0,r+3),3,2,'#df604e');
- if(!rider)return;
+ if(!rider||scoot)return;
  const leg=(hip,knee,foot)=>{stroke(hip,knee,ink,4);stroke(knee,foot,ink,4);stroke(hip,knee,steel,2);stroke(knee,foot,steel,2);put(project(...foot),4,2,wood);};
- if(scoot){
-  // Alternate a ground push and glide, then settle both feet when stopped.
-  const push=a.moving?Math.max(0,Math.sin(cycle*1.7)):0;
-  leg([-3,-2,18],[0,-3,11],[0,-2,6]);
-  leg([-3,2,18],[-4-4*push,3,10],[-4-9*push,3,6-5*push]);
- }else{
   for(const side of [-1,1].sort((a,b)=>(a-b)*x)){
    const phase=cycle+(side>0?Math.PI:0),pedal=[1+4*Math.cos(phase),side*3,9+4*Math.sin(phase)];
    leg([-6,side*3,22],[(pedal[0]+1)/2+1,side*4,17],pedal);
   }
- }
 }
 function surface(b,w,h){
  const {plank,box}=b;
@@ -355,11 +353,62 @@ export function drawYard(c,l,g,queue,mini){
  }
 }
 
+// The vehicle is one rigid 3D object, projected through the actual rider's
+// projector. Paint its shadow on the floor, then the raised scooter BEFORE
+// the actual player, so the grip and deck can never paint fake arms/legs
+// over the player's clothing or hands.
+export function paintYardScooter(c,a,posed){
+ const g=posed?.scooterRidePose;if(!g)return false;
+ const model=playerModelFor(posed),projector=playerProjector(model);
+ const size=(a.shackBoggart?(a.boggartSize??a.size):a.size)||43;
+ const scale=size*championPower(a)*shrinkingScale(a)*growthScale(a)/48*(model.gameplayScale??1);
+ const to=p=>{const o=projector([p[0]*g.width,p[1],p[2]],g.direction);return{x:o.x*scale,y:o.y*scale,depth:o.depth};};
+ const {box,line,oval}=brush(c),q=(p,w,h,col)=>{const at=to(p);box(at.x-w/2,at.y-h/2,w,h,col);};
+ const stroke=(u,v,col,w=1)=>{const p=to(u),n=to(v);line(p.x-w/2,p.y-w/2,n.x-w/2,n.y-w/2,col,w);};
+ const poly=(pts,col)=>pixelPolygon(c,pts.map(to),col);
+ const lift=(a.jumpHeight||0)+(a.groundHeight||0),color=a.yardUse?.f.kind==='repair'?teal:red;
+ c.save();c.translate(Math.round(a.x),Math.round(a.y-(a.groundHeight||0)));
+ c.save();c.globalAlpha*=Math.max(.22,.62-lift*.012);
+ const end=to([0,g.axle,0]);oval(0,1,Math.max(4,Math.round(Math.abs(end.x)+4)),Math.max(2,Math.round(Math.abs(end.y)+2)),'#24222b55');c.restore();
+ c.translate(0,-Math.round(a.jumpHeight||0));
+ const z=g.deckZ,h=g.deckHalf,r=g.radius,ax=g.axle;
+ function tire(y){
+  const verts=[];for(let i=0;i<20;i++){const u=i*Math.PI/10;verts.push([0,y+Math.cos(u)*r,r+Math.sin(u)*r]);}
+  // Wheel tire stays readable on front/back views, including narrow edges.
+  for(let i=0;i<verts.length;i++)stroke(verts[i],verts[(i+1)%verts.length],ink,3);
+  for(let i=0;i<verts.length;i++)stroke(verts[i],verts[(i+1)%verts.length],steel,1);
+  for(let i=0;i<3;i++){const t=g.spin+i*Math.PI*2/3;stroke([0,y,r],[0,y+r*.73*Math.cos(t),r+r*.73*Math.sin(t)],silver,1);}
+  q([0,y,r],3,3,gold);
+ }
+ const rear=to([0,-ax,r]),front=to([0,ax,r]),back=rear.depth<=front.depth?-ax:ax;
+ tire(back);
+ const bottom=z-r*.26,tip=g.stemY;
+ poly([[-h,-ax,bottom],[h,-ax,bottom],[h,ax,bottom],[-h,ax,bottom]],ink);
+ poly([[-h,-ax,z],[h,-ax,z],[h,ax,z],[-h,ax,z]],color);
+ for(const side of [-1,1])stroke([side*h,-ax,z],[side*h,ax,z],ink,1);
+ stroke([-h*.65,-ax,z+.18],[-h*.65,ax,z+.18],'#ef936c',1);
+ stroke([0,ax,r],[0,tip,g.barZ],ink,4);
+ stroke([0,ax,r],[0,tip,g.barZ],steel,2);
+ stroke([0,ax,r*.9],[0,tip,g.barZ],silver,1);
+ // The handlebar itself is a depth-sorted rig prop under the real hand layers.
+ tire(-back);
+ q([0,ax,r*1.6],3,2,'#ffe3a4');q([0,-ax,r*1.5],3,2,'#df604e');
+ c.restore();return true;
+}
 export function yardPose(a,t){
  const job=a.yardUse;
  if(!job)return;
  if(job.f.kind==='chair')return {actor:houseSeatPose(a,job.f,a.size),depth:houseSeatDepth(job.f)};
- if(job.action==='ride'||job.action==='scoot'){
+ if(job.action==='scoot'){
+  const [faceX,faceY]=rideView(a),direction=facingIndex(faceX,faceY);
+  const equipment={...a.equipment,hand1:null,hand2:null};
+  const rider={...a,equipment,faceX,faceY,moving:false,walking:false,animationAction:'idle',
+   charge:0,attack:0,blocking:false,bowAiming:false,carryingItem:null,heldChickenId:null,shoulderBroom:null,
+   locomotionTransition:null,locomotionTurning:false,locomotionVisualDirection:direction,locomotionHeadDirection:direction};
+  const model=playerModelFor(rider),scooterRidePose=scooterRiderGeometry(model,a,job,direction);
+  return {actor:{...rider,scooterRidePose},depth:a.y};
+ }
+ if(job.action==='ride'){
   const [faceX,faceY]=rideView(a);
   const seated=job.action==='ride',lift=seated?18:5;
   const bob=a.moving?Math.sin((job.spin||0)*(seated?2:1.7))*(seated?1:2):0;
@@ -371,7 +420,8 @@ export function yardPose(a,t){
 }
 export function yardAction(c,a,t){
  if(!a.yardUse)return;
- const {action,f}=a.yardUse,b=brush(c),{box,line,oval,plank}=b;
+ const {action,f}=a.yardUse;if(action==='scoot')return;
+ const b=brush(c),{box,line,oval,plank}=b;
  const sway=action==='rally'&&a.yardUse.swing?-6:Math.round(4*Math.sin(t*4));
  const anchor=f.kind==='chair'?houseSeatPose(a,f,a.size):a;
  c.translate(Math.round(anchor.x),Math.round(anchor.y));
@@ -406,7 +456,7 @@ export function drawYardPlayer(c,g,p,animator,size){
  const yardUse=activity(g,g.players.find(q=>q.id===p.id)??p);
  if(!yardUse)return false;
  const a={...p,size,yardUse},pose=yardPose(a,g.time).actor;
- c.save();animator.draw(c,pose,g.time,size);yardAction(c,a,g.time);c.restore();
+ c.save();if(yardUse.action==='scoot')paintYardScooter(c,a,pose);animator.draw(c,pose,g.time,size);yardAction(c,a,g.time);c.restore();
  return true;
 }
 export function drawParked(c,g,objects){

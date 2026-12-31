@@ -20,6 +20,6 @@ export function crabForm(actor){
  if(cache.size>=512)cache.delete(cache.keys().next().value);cache.set(identity,form);return form;
 }
 export const crabScale=actor=>crabForm(actor).scale;
-export const crabPalette=(actor,base)=>{const pal=crabForm(actor).palette;return pal?{...base,...pal}:base;};
+export const crabPalette=(actor,base)=>{const armor=actor?.kind==='crab'&&!actor.rigOverride?actor.crabArmor:null;const pal=armor==='conch'?CRAB_FORMS[1].palette:armor==='spiral'?CRAB_FORMS[2].palette:crabForm(actor).palette;return pal?{...base,...pal}:base;};
 // Scale extension from crab center but not the target's own body allowance.
 export function crabPincerRanges(actor){const scale=crabScale(actor);return {approach:12+40*scale,hit:12+42*scale};}

@@ -1,3 +1,4 @@
+import {OCEAN_SWELL,oceanArrivalPhase,shoreArrival,shoreExposure,advanceShoreWave,shoreCrestLife,offshoreRippleLife,waveFraction} from './ocean-swell.mjs';
 import {beachSandColor,drawBeachSandFlecks} from './beach-sand.mjs';
 import {shoreStarfishAt,drawShoreStarfish} from './shore-starfish-art.mjs';
 
@@ -144,15 +145,28 @@ export function createBeachSurfChunk(x0,y0,size,kindAt,seed=0,nativeCoast){
     });
     if(star)drawShoreStarfish(groundContext,{...star,x:star.x-x0,y:star.y-y0});
   }
+  // Derive exposure and arrival from the same cached rounded coast field.
+  // Additional arrays are restricted to animated chunks and no geometry is
+  // recomputed per frame. Border samples use the halo, so neighbours agree.
+  const arrival=new Float32Array(oceanDepth.length),exposure=new Uint8Array(oceanDepth.length);
+  for(let y=0;y<resolution;y++)for(let x=0;x<resolution;x++){
+    const i=y*resolution+x,d=coastDistance[i];if(d<=-115||d>26)continue;
+    const wx=x0+x*pixel+1,wy=y0+y*pixel+1;
+    const a=x?coastDistance[i-1]:field.distanceAt(wx-pixel,wy),b=x+1<resolution?coastDistance[i+1]:field.distanceAt(wx+pixel,wy);
+    const c=y?coastDistance[i-resolution]:field.distanceAt(wx,wy-pixel),e=y+1<resolution?coastDistance[i+resolution]:field.distanceAt(wx,wy+pixel);
+    const gx=b-a,gy=e-c,n=Math.hypot(gx,gy),ix=n>1e-4?gx/n:0,iy=n>1e-4?gy/n:1;
+    arrival[i]=oceanArrivalPhase(wx-d*ix,wy-d*iy);
+    exposure[i]=Math.round(shoreExposure(-ix,-iy)*255);
+  }
   const surface=canvas(resolution),pen=surface.getContext('2d');
-  return {x0,y0,ground,surface,pen,frame:pen.createImageData(resolution,resolution),coastDistance,oceanDepth,texture};
+  return {x0,y0,ground,surface,pen,frame:pen.createImageData(resolution,resolution),coastDistance,oceanDepth,texture,arrival,exposure};
 }
 
 export function paintBeachSurfChunk(chunk,time){
   const stamp=Math.floor(time*18);
   if(chunk.stamp===stamp)return;
   chunk.stamp=stamp;
-  const t=stamp/18,{x0,y0,pen,frame,coastDistance,oceanDepth,texture}=chunk;
+  const t=stamp/18,{x0,y0,pen,frame,coastDistance,oceanDepth,texture,arrival,exposure}=chunk;
   const {width,data}=frame;
   for(let y=0;y<width;y++)for(let x=0;x<width;x++){
     const i=y*width+x,offset=i*4,distance=coastDistance[i];
@@ -173,28 +187,31 @@ export function paintBeachSurfChunk(chunk,time){
       }
     }
     let foam=0;
+    if(distance<-28){
+      // Faint sweeping open-water crests. Absolute phase follows the same
+      // prevailing direction as the mainland ocean; keep caustics visible.
+      const p=waveFraction(t/OCEAN_SWELL.period-(wx*OCEAN_SWELL.x+wy*OCEAN_SWELL.y)/OCEAN_SWELL.spacing+.063*wave(wx*.018-wy*.009)+.016*wave(wx*.052-wy*.017));
+      const ridge=Math.max(0,1-Math.min(p,1-p)/.017);
+      foam=ridge*.36*clamp((.38+wave(wx*.076+wy*.101)*.48+grain*.14)*1.45);
+    }
     if(distance>-115){
-      const phase=t*.91+wave(wx*.013+wy*.008)*.30+wave(wy*.018-wx*.009+Math.PI/2)*.24;
-      const swell=(1+wave(phase))*.5;
-      const curl=wave(wx*.095+wy*.058+phase)*2.3+wave(wy*.171-wx*.070-phase)*1.3;
-      const front=-11+27*smooth(swell)+curl;
+      const phase=shoreArrival(arrival?.[i]??oceanArrivalPhase(wx,wy-distance),t);
+      const reach=(exposure?.[i]??255)/255,life=shoreCrestLife(phase),travel=advanceShoreWave(phase);
+      const curl=wave(wx*.095+wy*.058+phase*6.28)*2.1+wave(wy*.171-wx*.070-phase*6.28)*1.1;
+      const front=-34+(34+10*reach)*travel+curl;
       const fromFront=front-distance;
-      const pulse=.53+wave(wx*.317+wy*.381+phase*1.2)*.24+grain*.22;
-      if(fromFront>=-1&&fromFront<3.7){
-        const breakup=swell>.35?clamp(.59+pulse):clamp(pulse*1.7);
-        foam=(.72+swell*.23)*breakup*clamp((fromFront+1.5)/2);
-      }else if(fromFront>=3.7&&fromFront<20){
-        const spread=4+12*swell;
-        foam=clamp(1-(fromFront-3.7)/spread)*clamp((pulse+.35)*1.25)*(.31+swell*.59);
+      const pulse=.53+wave(wx*.317+wy*.381+phase*7.5)*.24+grain*.22;
+      const crestWidth=1.7+reach*2.3;
+      if(fromFront>=-1&&fromFront<crestWidth){
+        foam=Math.max(foam,life*(.62+reach*.34)*clamp(.62+pulse)*clamp((fromFront+1.5)/2));
+      }else if(fromFront>=crestWidth&&fromFront<crestWidth+15){
+        const spread=5+10*reach;
+        foam=Math.max(foam,life*clamp(1-(fromFront-crestWidth)/spread)*clamp((pulse+.35)*1.25)*(.26+reach*.48));
       }
-      // Successive offshore ripples break apart before the next wash arrives.
-      const wake=front-33-17*(1-swell)+wave(wx*.051-wy*.023-phase)*3;
-      const outer=wake-32+wave(wy*.046+wx*.026+phase)*4;
-      const ripple=Math.max(0,1-Math.abs(distance-wake)/2.6)*.25+
-        Math.max(0,1-Math.abs(distance-outer)/2.3)*.19;
-      foam=Math.max(foam,ripple*clamp(pulse*1.8));
+      const outer=-42+25*travel+curl*.5;
+      foam=Math.max(foam,Math.max(0,1-Math.abs(distance-outer)/2.1)*.32*offshoreRippleLife(phase)*reach*clamp(pulse*1.8));
       if(distance>0&&distance>front&&distance<front+9){
-        const damp=(1-(distance-front)/9)*.22*swell;
+        const damp=(1-(distance-front)/9)*.22*travel*reach;
         data[offset]=158;data[offset+1]=116;data[offset+2]=72;
         data[offset+3]=damp*255;
         continue;

@@ -170,11 +170,50 @@ function paintFluke(c,base,tip,width,colors,near){
  polygon(c,[at(.18,0),at(.45,w*.15),at(.67,w*.59),at(.87,w*.13),at(.68,-w*.13),at(.42,-w*.12)],near?light:fill);
  line(c,at(.27,w*.12),at(.71,w*.14),near?glint:light);
 }
-function paintUnderwater(c,swim,paint){
- if(!swim){paint();return;}
- c.save();c.beginPath();c.rect(-110,-110,220,110);c.clip();paint();c.restore();
- c.save();c.beginPath();c.rect(-110,0,220,110);c.clip();
- c.globalAlpha*=.59;paint();c.restore();
+// The world swimmer's waist sits just under the surface. Keep the line
+// horizontal in world space regardless of facing and animation bob; the
+// submerged tail is compressed in projected depth, not turned up into air.
+const WATERLINE=-7;
+function submergedTail(p){
+ const out={...p};
+ for(const [i,name] of ['tailBase','tailMid','tailTip','flukeL','flukeR'].entries()){
+  const q=p[name],depth=i===0?3:i===1?6:9;
+  out[name]={...q,y:WATERLINE+depth+Math.abs(q.y-WATERLINE)*.43};
+ }
+ return out;
+}
+function surfaceClip(c,below,paint){
+ c.save();c.beginPath();
+ c.rect(-110,below?WATERLINE:-110,220,below?110:110+WATERLINE);c.clip();
+ if(below)c.globalAlpha*=.35;
+ paint();c.restore();
+}
+function waterBody(c,paint){
+ surfaceClip(c,false,paint);
+ surfaceClip(c,true,paint);
+}
+function waterTail(c,paint){
+ // A faint silhouette under the lagoon, not a fully exposed purple tail.
+ c.save();c.globalAlpha*=.6;surfaceClip(c,true,paint);c.restore();
+}
+function waterSurface(c,time,front){
+ const wave=Math.sin(time*2.1),drift=Math.round(Math.sin(time*1.5));
+ const ink='#438b9994',glint='#a9d7cfad',foam='#d5ece1a3';
+ if(!front){
+  line(c,[-14-drift,WATERLINE+2],[-10,WATERLINE],ink);
+  line(c,[10,WATERLINE],[15+drift,WATERLINE+2],ink);
+  rect(c,-11,WATERLINE-1,6,1,glint);
+  rect(c,4,WATERLINE-1,5,1,glint);
+  return;
+ }
+ // Broken, shallow oval with little pixel glints, not a white belt.
+ line(c,[-15,WATERLINE+3],[-10,WATERLINE+6],ink);
+ line(c,[10,WATERLINE+6],[15,WATERLINE+3],ink);
+ rect(c,-10,WATERLINE+6,7+drift,1,glint);
+ rect(c,1,WATERLINE+7,7-drift,1,glint);
+ rect(c,-3,WATERLINE+2,5,1,foam);
+ rect(c,-19+Math.round(wave*2),WATERLINE+10,5,1,'#8bbfc27c');
+ rect(c,15-Math.round(wave*2),WATERLINE+11,6,1,'#8bbfc27c');
 }
 function paintNecklace(c,chest,d,style){
  if(backView(d))return;
@@ -248,19 +287,36 @@ export function drawLagoonMermaid(c,npc,time=0,{portrait=false,model=lagoonMerma
  const frame=mermaidFrame(npc,time,clip),swim=!portrait&&(action==='swim'||action==='swim_idle');
  const bones=pose||withPlayerPoseCache(()=>poseAt(model,action,frame));
  const p=Object.fromEntries(Object.entries(bones).map(([name,pos])=>[name,projectPoint(pos,d)]));
- const s=model.shape;
- placeSprite(c,npc,(npc.size||48)/48);
- const parts=[];
- function add(id,bone,bones,depth,draw){
-  if(model.visibility?.[bone]?.[d]!==false)parts.push({id,bone,bones,depth,draw});
+ // A visitor can catch her eye without rotating the sitting/playing rig.
+ // Keep the skull attached to the authored head pivot; only local facial
+ // projections and front/rear hair orientation follow the visitor.
+ const requestedHead=!portrait&&Number.isFinite(npc.headFaceX)&&Number.isFinite(npc.headFaceY)?
+  facingIndex(npc.headFaceX,npc.headFaceY):d;
+ const turn=(requestedHead-d+12)%8-4;
+ const headDirection=(d+Math.max(-1,Math.min(1,turn))+8)%8;
+ let head=p;
+ if(headDirection!==d){
+  const origin=projectPoint(bones.head,headDirection);
+  head={...p};
+  for(const name of ['head','eyeL','eyeR','nose','mouth']){
+   const local=projectPoint(bones[name],headDirection);
+   head[name]={...local,x:p.head.x+local.x-origin.x,y:p.head.y+local.y-origin.y};
+  }
  }
- add('rear hair','head',['head','neck'],-12,()=>hairPart(c,p.head,d,style,frame,true,s.headScale));
+ const s=model.shape,tail=swim?submergedTail(p):p;
+ placeSprite(c,npc,(npc.size||48)/48);
+ if(swim)waterSurface(c,time,false);
+ const parts=[];
+ function add(id,bone,bones,depth,draw,underwater=false){
+  if(model.visibility?.[bone]?.[d]!==false)parts.push({id,bone,bones,depth,
+   draw:swim?()=>underwater?waterTail(c,draw):waterBody(c,draw):draw});
+ }
+ add('rear hair','head',['head','neck'],-12,()=>hairPart(c,p.head,headDirection,style,frame,true,s.headScale));
  for(const [n,depth] of [['flukeL',-11],['flukeR',-10]]){
-  add('tail '+n,n,['tailTip',n],depth,()=>paintUnderwater(c,swim,
-   ()=>paintFluke(c,p.tailTip,p[n],s.flukeWidth,style.tail,n==='flukeR')));
+  add('tail '+n,n,['tailTip',n],depth,()=>paintFluke(c,tail.tailTip,tail[n],s.flukeWidth,style.tail,n==='flukeR'),true);
  }
  add('tail body','tailBase',['pelvis','tailBase','tailMid','tailTip'],-9,
-  ()=>paintUnderwater(c,swim,()=>paintTail(c,p,s,style.tail,d)));
+  ()=>paintTail(c,tail,s,style.tail,d),true);
  const far=p.shoulderL.depth>p.shoulderR.depth?'R':'L';
  for(const side of ['L','R']){
   add('arm '+side,'hand'+side,['shoulder'+side,'elbow'+side,'hand'+side],side===far?-8:4,
@@ -271,10 +327,11 @@ export function drawLagoonMermaid(c,npc,time=0,{portrait=false,model=lagoonMerma
   paintNecklace(c,p.chest,d,style);
  });
  if(action==='harp')add('harp','harp',['harp'],3,()=>paintHarp(c,p,d,frame));
- add('face','head',['head','eyeL','eyeR','earL','earR','nose','mouth'],7,()=>drawFace(c,p,d,style,frame,s.headScale,npc));
- add('front hair','head',['head','neck'],8,()=>hairPart(c,p.head,d,style,frame,false,s.headScale));
+ add('face','head',['head','eyeL','eyeR','earL','earR','nose','mouth'],7,()=>drawFace(c,head,headDirection,style,frame,s.headScale,npc));
+ add('front hair','head',['head','neck'],8,()=>hairPart(c,p.head,headDirection,style,frame,false,s.headScale));
  if(action==='brush')add('shell comb','comb',['comb','handR'],9,()=>paintComb(c,p,d,(frame%clip.length)/clip.length));
  paintLayers(parts,model,d,c,p);
+ if(swim)waterSurface(c,time,true);
  c.restore();
 }
 export const drawLagoonMermaidRig=(c,npc,time,model,pose)=>drawLagoonMermaid(c,npc,time,{model,pose});

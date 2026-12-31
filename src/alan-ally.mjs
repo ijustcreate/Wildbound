@@ -1,3 +1,4 @@
+import {trainCombatSheltered} from './train-combat-shelter.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
@@ -38,6 +39,7 @@ export function tickAlan(g,e,dt){
   if(talk){const d=distance(e,talk)||1;e.faceX=(talk.x-e.x)/d;e.faceY=(talk.y-e.y)/d;e.animationAction='idle';return;}
   const owner=e.allyMode==='follow'?g.players.find(p=>p.id===e.allyOwner&&p.hp>0&&!p.room):null;
   if(e.allyMode==='follow'&&!owner){e.allyMode='patrol';e.allyOwner=null;}
+  if(owner&&trainCombatSheltered(g,owner)){e.attack=0;e.animationAction='idle';e.poseTime=null;return;}
   let target=null,nearest=Infinity;
   for(const q of g.enemies){
     if(q===e||q.hp<=0||q.defeated||q.practiceTarget||['ally','neutral'].includes(q.faction)||['ally','neutral'].includes(creatures[q.kind]?.faction))continue;

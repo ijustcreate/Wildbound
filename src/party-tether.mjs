@@ -6,7 +6,7 @@ import {playCameraZoom} from './render-settings.mjs';
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const living=p=>p&&!(p.hp<=0)&&Number.isFinite(p.x)&&Number.isFinite(p.y);
 const sceneOf=(g,p)=>expeditionSceneFor(g,p)+'|'+(p.room||'world')+'|'+(p.mapleWest?'west':'east')+'|'+(p.pirateRide?.level==='hold'?'hold':'surface')+'|'+(p.trainRide?'train':'outside')+'|'+(p.northernAquarium||p.northernTunnel?'aquarium':'world');
-export function partyTetherEnabled(game){return !game.lanLinkActive&&multiplayerViewMode()==='together'&&expeditionPlayers(game).filter(living).length>1;}
+export function partyTetherEnabled(game){return multiplayerViewMode()==='together'&&expeditionPlayers(game).filter(living).length>1;}
 
 // Camera units, not physical pixels. The same minimum zoom and padding used
 // by cameraFit determine how far a party may spread. This keeps both axes

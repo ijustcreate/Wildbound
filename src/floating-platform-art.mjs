@@ -83,9 +83,42 @@ export function drawPoolFloatWake(c,g,f,height,pool){
  c.fillRect(Math.round(x-f.rx*.45),Math.round(y+f.ry),Math.round(f.rx*.9),1);
  c.restore();
 }
+// Only the wetted part of the native log sprite is seen through the lagoon's
+// water. The dry top keeps its exact authored bob height and footprint.
+function drawLagoonLog(c,g,f,height,x,y){
+ const time=g.trainTest.time||0,s=sprite(f),left=x-f.rx-3,top=y-height-f.ry-4;
+ const split=Math.max(0,Math.min(s.height,y-top));
+ c.save();
+ // Soft dark trough and broken ripples remain on the water plane.
+ c.globalAlpha*=.28;c.strokeStyle='#376e7b';c.lineWidth=2;c.beginPath();
+ c.ellipse(x,y+3,f.rx+3,Math.max(4,f.ry*.52),0,.14,Math.PI-.14);c.stroke();
+ c.restore();
+ if(split<s.height){
+  c.save();c.globalAlpha*=.36;
+  c.drawImage(s,0,split,s.width,s.height-split,left,y,s.width,s.height-split);
+  c.restore();
+ }
+ if(split>0)c.drawImage(s,0,0,s.width,split,left,top,s.width,split);
+ // Short intermittent reflective wet rim, never a white stripe across the
+ // entire log. It stays at water height when riders depress the float.
+ c.save();const rimAlpha=c.globalAlpha;
+ for(let i=0;i<6;i++){
+  const pulse=.5+.5*Math.sin(time*2.6+i*2.3),px=Math.round(x-f.rx+6+i*(f.rx*2-12)/6);
+  c.fillStyle=i%2?'#a6d5c9':'#beded1';
+  c.globalAlpha=rimAlpha*(.20+pulse*.25);
+  c.fillRect(px,y+(i%3===1?1:0),4+Math.round(pulse*4),1);
+ }
+ c.restore();
+ c.save();c.globalAlpha*=.24;c.strokeStyle='#a8dbd5';c.lineWidth=1;
+ const pulse=(time*.55)%1;
+ c.beginPath();c.ellipse(x,y+3,f.rx+3+pulse*8,Math.max(4,f.ry*.53)+pulse*3,0,.25,1.27);c.stroke();
+ c.beginPath();c.ellipse(x,y+3,f.rx+3+pulse*8,Math.max(4,f.ry*.53)+pulse*3,0,1.9,2.89);c.stroke();
+ c.restore();
+}
 export function drawFloatingPlatform(c,g,f){
  const height=Math.round(floatingPlatformHeight(g,f)),x=Math.round(f.x),y=Math.round(f.y);
  c.save();c.imageSmoothingEnabled=false;
+ if(f.kind==='log'&&f.site==='Mermaid Lagoon'){drawLagoonLog(c,g,f,height,x,y);c.restore();return;}
  // Short low-opacity waterline strokes give contact without particle churn.
  if(f.kind==='raft'){
   const pool=wildHomestead(g.trainTest.design)?.pools.find(p=>f.x>=p.x&&f.x<p.x+p.w&&f.y>=p.y&&f.y<p.y+p.h);

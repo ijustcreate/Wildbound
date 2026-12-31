@@ -1,3 +1,4 @@
+import {applyTimedStatus} from '../timed-status.mjs';
 import {hostileDamageScene} from '../twilight-enemy-damage.mjs';
 import {navigateCreature as navigateEnemy,creatureClearShot as clearShot} from '../creature-navigation.mjs';
 import {requestEnemyGroupTurn} from '../enemy-group-combat.mjs';
@@ -763,7 +764,7 @@ function shove(g,actor,target,amount){const dx=target.x-actor.x,dy=target.y-acto
 function damageArea(g,actor,targets,radius,amount,{root=0,knockback=0,kind='clubSlam'}={}){
   let hits=0;
   for(const target of targets){if(!finiteActorTarget(g,target,actor)||distance(actor,target)>radius)continue;
-    if(deal(g,target,actor,amount)){hits++;if(root>0&&!g.rootResists?.(target))target.rooted=Math.max(target.rooted||0,root);if(knockback)shove(g,actor,target,knockback);}
+    if(deal(g,target,actor,amount)){hits++;if(root>0&&!g.rootResists?.(target))applyTimedStatus(target,'rooted',root);if(knockback)shove(g,actor,target,knockback);}
   }
   pulse(g,kind,actor.x,actor.y,Math.round(actor.x+actor.y));return hits;
 }
@@ -785,7 +786,7 @@ function resolveSpecial(g,actor,target,targets,s,n){
     return;
   }
   if(b.curse){
-    if(d<=122&&deal(g,target,actor,Math.max(5,s.stats.damage*.62))){target.rooted=Math.max(target.rooted||0,1.35);}
+    if(d<=122&&deal(g,target,actor,Math.max(5,s.stats.damage*.62))){applyTimedStatus(target,'rooted',1.35);}
     pulse(g,'curse',target.x,target.y,actor.id||0);n.specialCooldown=4.4;return;
   }
   if(b.dive){
@@ -795,7 +796,7 @@ function resolveSpecial(g,actor,target,targets,s,n){
   if(b.clubSlam){damageArea(g,actor,targets,91,s.stats.damage+9,{knockback:24,kind:'clubSlam'});n.specialCooldown=4.6;return;}
   if(b.feint){n.phase='feint';n.timer=.3;n.feintTarget=target;n.specialCooldown=3.4;pulse(g,'feint',actor.x,actor.y,actor.id||0);return;}
   if(b.sweep){damageArea(g,actor,targets,82,s.stats.damage+4,{knockback:29,kind:'sweep'});n.specialCooldown=3.8;return;}
-  if(b.rootSnare){const hits=damageArea(g,actor,targets,98,s.stats.damage+3,{root:1.65,kind:'rootSnare'});if(!hits&&d<s.stats.attackRange+22&&deal(g,target,actor,s.stats.damage+3))target.rooted=Math.max(target.rooted||0,1.65);n.specialCooldown=4.8;return;}
+  if(b.rootSnare){const hits=damageArea(g,actor,targets,98,s.stats.damage+3,{root:1.65,kind:'rootSnare'});if(!hits&&d<s.stats.attackRange+22&&deal(g,target,actor,s.stats.damage+3))applyTimedStatus(target,'rooted',1.65);n.specialCooldown=4.8;return;}
   if(d<=s.stats.attackRange+24)deal(g,target,actor,s.stats.damage);
   n.specialCooldown=3.6;
 }

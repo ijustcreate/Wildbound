@@ -59,13 +59,19 @@
     <link rel="stylesheet" href="src/portable-library-reader.css" />
     <link rel="stylesheet" href="src/library-ui.css" />
     <link rel="stylesheet" href="src/field-guide.css" />
-      <link rel="stylesheet" href="src/coop-menu.css" />
+    <link rel="stylesheet" href="src/loading-progress.css" />
   </head>
   <body>
     <div id="loading">
       <canvas id="infinity" width="220" height="100"></canvas>
       <p>THE WILDS ARE WAKING</p>
+      <section id="loading-progress" aria-label="Game loading status">
+        <div id="loading-stage">Starting game engine</div>
+        <div id="loading-progress-track" role="progressbar" aria-label="Completed startup stages" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><i id="loading-progress-fill"></i></div>
+        <div id="loading-stage-count">0 of 8 stages complete</div>
+      </section>
     </div>
+    <script src="src/loading-progress.js"></script>
     <script src="src/boot.js"></script>
     <header id="site-header">
       <a class="brand" href="#" id="home-link"
@@ -475,7 +481,7 @@
         <button id="defeat-confirm-restart">Restart expedition</button>
       </div>
       <p id="defeat-status" class="defeat-status" role="status"></p>
-      <p class="defeat-help">↑ / ↓ choose · Enter select</p>
+      <p class="defeat-help">D-pad / ↑ ↓ choose · Confirm / Enter select</p>
     </dialog>
     <div id="pvp-safe-indicator" role="status" aria-label="PvP off: players cannot damage each other" hidden></div>
     <dialog id="victory-results" aria-labelledby="victory-title" tabindex="-1">

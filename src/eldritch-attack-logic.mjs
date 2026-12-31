@@ -1,3 +1,5 @@
+import {applyPoison,applyTimedStatus} from './timed-status.mjs';
+import {stat} from './items.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {requestEnemyGroupTurn,enemyGroupBusy,enemyGroupPosition} from './enemy-group-combat.mjs';
 import {navigateCreature as navigateEnemy} from './creature-navigation.mjs';
@@ -22,9 +24,9 @@ function visible(g,a,b){if(!g.projectileBlocked)return true;const n=Math.ceil(di
 function hit(g,e,q,s){
  const hp=q.hp;g.hurt?.(q,e.damage??e.stats?.damage??10,e);
  if(!(q.hp<hp))return;
- if(s.root)q.rooted=Math.max(q.rooted||0,s.root);
- if(s.burn){q.burning=Math.max(q.burning||0,s.burn);q.burnEnemyDamageScene=hostileDamageScene(g,e);}
- if(s.poison)q.poisoned=Math.max(q.poisoned||0,s.poison);
+ if(s.root)applyTimedStatus(q,'rooted',s.root);
+ if(s.burn){applyTimedStatus(q,'burning',s.burn);q.burnEnemyDamageScene=hostileDamageScene(g,e);}
+ if(s.poison)applyPoison(q,s.poison*Math.max(0,1-stat(q,'poisonResist')),2,hostileDamageScene(g,e));
 }
 function footprint(e,q,s,aim){
  const x=q.x-e.x,y=q.y-e.y,d=Math.hypot(x,y),along=x*aim.dx+y*aim.dy;

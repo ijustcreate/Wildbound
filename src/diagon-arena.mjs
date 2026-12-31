@@ -68,7 +68,7 @@ export function enterDiagonArena(g,p,entranceId,agreed=false){
   settle(q,ARENA_ARRIVAL,i);
   q.arenaVisit=visit;
  }
- spellTransition(g,g.players);
+ spellTransition(g,g.players,{sound:'stairsDown'});
  g.persist?.();
  return true;
 }
@@ -87,7 +87,7 @@ export function leaveDiagonArena(g,p=g.players[0],agreed=false){
   delete p.arenaVisit;
   settle(p,door.arrival,i);
  }
- spellTransition(g,g.players);
+ spellTransition(g,g.players,{sound:'stairsUp'});
  g.persist?.();
  return true;
 }

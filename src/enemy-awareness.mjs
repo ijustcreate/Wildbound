@@ -1,3 +1,4 @@
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {crowdGrid} from './crowd-grid.mjs';
 // Awareness is transient, not an actor reference in a saved or streamed world.
 // Native target filters and leash remain authoritative; an alert uses the
@@ -48,10 +49,10 @@ export function observeEnemyAggro(g,e,targets,detection=190){
  if(!valid(e)||!targets?.length)return false;
  const wild=!!(e.wildSpawnKey||e.wildMountain);
  let near=null,limit=wild?Infinity:Math.min(600,Math.max(1,detection||190));
- for(const p of targets){if(!livePlayer(g,p)||!sameLayer(e,p))continue;const d=distance(e,p);if(d<limit){limit=d;near=p;}}
+ for(const p of targets){if(!livePlayer(g,p)||trainOutsideCombatBlocked(g,e,p)||!sameLayer(e,p))continue;const d=distance(e,p);if(d<limit){limit=d;near=p;}}
  return !!near&&begin(g,e,near);
 }
-export function enemyStruckAlert(g,e,source){return valid(e)&&livePlayer(g,source)&&sameLayer(e,source)&&begin(g,e,source);}
+export function enemyStruckAlert(g,e,source){return valid(e)&&livePlayer(g,source)&&!trainOutsideCombatBlocked(g,e,source)&&sameLayer(e,source)&&begin(g,e,source);}
 export function enemyAlertVisible(g,e){const a=state.get(e);return valid(e)&&a?.world===g&&(g.time||0)<a.markedUntil;}
 export function drawEnemyAwareness(c,g,e,size=32){
  if(!enemyAlertVisible(g,e))return false;

@@ -10,10 +10,10 @@ function tail(c,time,submerged){
  if(!submerged){curve(c,'#506b71',[[-50+sway,126],[-30+sway,126],[sway,116],[31+sway,127],[50+sway,125]],2);curve(c,'#1c3344',[[-36+sway,135],[sway,119],[35+sway,135]],2);}
 }
 export function whaleBreachPose(age){
- const rise=Math.max(0,Math.min(1,(age-13.5)/4));
- const open=Math.max(0,Math.min(1,(age-13.65)/2.5));
- const bite=Math.max(0,Math.min(1,(age-16.65)/1.1));
- return {rise,jaw:open*open*(3-2*open)*(1-bite*.91)};
+ const rise=Math.max(0,Math.min(1,age/.38));
+ const open=Math.max(0,Math.min(1,(age-.08)/.48));
+ const bite=Math.max(0,Math.min(1,(age-.78)/.34));
+ return {rise,jaw:open*open*(3-2*open)*(1-bite*.94)};
 }
 function body(c,time,rise,jaw){
  tail(c,time,rise<.1);
@@ -80,35 +80,55 @@ function bubbles(c,age,amount,depth,surfaced=false){
   oval(c,x,y+1,Math.max(1,radius-1),Math.max(1,radius-1),'#315866');r(c,x-1,y-radius,1,1,'#d2e0cd');
  }c.globalAlpha=1;
 }
-export function drawOceanWhale(c,g){
+// A travelling wake follows the actual whale centre and heading, rather
+// than a circular timer/orbit around the swimmer.
+function pursuitWake(c,angle,age,opacity,speed){
+ c.save();c.rotate(angle);c.globalAlpha=opacity*.63;
+ const flow=Math.max(.35,Math.min(1,(speed||0)/49));
+ for(const side of [-1,1])for(let i=0;i<3;i++){
+  const phase=(age*.62+i/3)%1,trail=35+phase*76,spread=22+phase*37;
+  c.globalAlpha=opacity*(1-phase)*.46*flow;
+  curve(c,i===0?'#a0d4d2':'#629d9f',[[-trail,side*spread],[-trail-13,side*(spread+2)],[-trail-32,side*(spread+11)]],2);
+ }
+ c.globalAlpha=opacity*.5*flow;
+ for(const side of [-1,1])curve(c,'#91c3c1',[[52,0],[43,side*18],[28,side*27],[8,side*33]],1.8);
+ c.restore();
+}
+export function drawOceanWhale(c,g,{layer='all'}={}){
  for(const p of g.players||[]){
-  const hunt=p.whaleHunt;if(!(hunt?.age>=3)||p.room||p.hp===0)continue;
-  const {age,depth,opacity,scale}=whaleShadowPose(hunt);if(opacity<.018)continue;
-  const {rise,jaw}=whaleBreachPose(age),a=age*.57;
-  const radius=(1-rise)*115,x=hunt.x??p.x+Math.cos(a)*radius,y=hunt.y??p.y+Math.sin(a)*radius*.48;
-  const angle=hunt.angle??(rise?-.15:a+Math.PI/2),near=Math.max(0,Math.min(1,(age-3)/10.5));
+  const hunt=p.whaleHunt;if(!hunt||p.room||p.hp===0||!Number.isFinite(hunt.x)||!Number.isFinite(hunt.y))continue;
+  const {age,depth,opacity,scale,breachAge}=whaleShadowPose(hunt);if(opacity<.018)continue;
+  const surfaced=hunt.phase==='breach';
+  if(layer==='shadow'&&surfaced||layer==='surface'&&!surfaced)continue;
+  const {rise,jaw}=whaleBreachPose(breachAge);
+  const x=hunt.x,y=hunt.y,angle=hunt.angle??Math.atan2(p.y-y,p.x-x),near=Math.max(0,Math.min(1,age/4));
   const canvas=surface(c),pen=canvas.getContext('2d');pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,320,320);pen.translate(160,150);
   c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);
-  if(rise===0){
-   drawWhaleRig(pen,{faceX:Math.cos(angle),faceY:Math.sin(angle),moving:true,submerged:true,reveal:near*.25},age);
-   c.save();c.filter='blur('+(7-5.5*near+depth*3).toFixed(2)+'px)';c.globalAlpha=(.14+near*.48)*opacity;c.drawImage(canvas,-160,-150);c.restore();
-   if(age>8)bubbles(c,age,14,(age-8)/6*opacity);
+  if(!surfaced){
+   drawWhaleRig(pen,{faceX:Math.cos(angle),faceY:Math.sin(angle),moving:true,submerged:true,reveal:near*.26},age);
+   c.save();c.filter='blur('+(2.1-near*1.1+depth*2.8).toFixed(2)+'px)';
+   c.globalAlpha=(.48+near*.25)*opacity;c.drawImage(canvas,-160,-150);c.restore();
+   pursuitWake(c,angle,age,opacity,hunt.speed);
+   if(age>.55)bubbles(c,age,9,Math.min(1,age/2)*opacity*.8);
   }else{
-   body(pen,age,rise,jaw);c.globalAlpha=Math.min(1,.5+rise*2)*opacity;c.drawImage(canvas,-160,-150);c.globalAlpha=opacity;
-   // Travelling spray fans peel away from the rising head, then fall back.
+   // Body artwork's nose points up; rotate that axis into the actual
+   // pursuit heading so its open mouth approaches the swimmer.
+   c.rotate(angle+Math.PI/2);
+   body(pen,age,Math.max(.035,rise),jaw);
+   c.globalAlpha=Math.min(1,.57+rise*1.6)*opacity;c.drawImage(canvas,-160,-150);c.globalAlpha=opacity;
    for(const side of [-1,1])for(let j=0;j<3;j++){
-    const t=(age*1.25+j*.33)%1,spread=18+t*34;
-    curve(c,j===0?'#d2e2cfaa':'#81b7b066',[[side*(51+spread*.2),-24+t*29],[side*(63+spread*.6),-9+t*37]],1);
-    if(j===1)curve(c,'#a8ccc088',[[side*(55+spread),18+t*24],[side*(45+spread),31+t*19]],2);
+    const t=(breachAge*1.8+j*.33)%1,spread=18+t*34;
+    curve(c,j===0?'#e0eedfbb':'#9fd2ce99',[[side*(51+spread*.2),-24+t*29],[side*(63+spread*.6),-9+t*37]],2);
+    if(j===1)curve(c,'#b8ded6aa',[[side*(55+spread),18+t*24],[side*(45+spread),31+t*19]],2);
    }
    for(let i=0;i<30;i++){
-    const t=(age*.95+i*.137)%1,side=i%2?1:-1,speed=30+(i%7)*6;
+    const t=(breachAge*1.6+i*.137)%1,side=i%2?1:-1,speed=30+(i%7)*6;
     const xx=side*(45+speed*t),yy=10-(42+i%5*9)*t+90*t*t;
     r(c,xx,yy,1+(i%3===0?1:0),2+(t<.3?3:0),i%3?'#9bcac5':'#e0e6cd');
    }
-   for(let j=0;j<3;j++){const t=(age*.65+j/3)%1;c.globalAlpha=(1-t)*.5*opacity;
-    for(const side of [-1,1])curve(c,'#a4d0c4',[[side*(75+t*20),35+t*27],[side*(47+t*15),57+t*25],[side*16,65+t*23]],1);
-   }c.globalAlpha=1;bubbles(c,age,20,.85*opacity,true);
+   for(let j=0;j<3;j++){const t=(breachAge*1.45+j/3)%1;c.globalAlpha=(1-t)*.75*opacity;
+    for(const side of [-1,1])curve(c,'#b7e1d5',[[side*(75+t*20),35+t*27],[side*(47+t*15),57+t*25],[side*16,65+t*23]],2);
+   }c.globalAlpha=1;bubbles(c,age+breachAge,20,.85*opacity,true);
   }
   c.restore();
  }

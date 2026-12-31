@@ -1,6 +1,6 @@
 import {ellipse,limb} from './player-motion.mjs';
 
-const ink='#20182b', gold='#ffca55', brass='#b4702c', ivory='#fff4d5', red='#d32e40';
+const ink='#20182b', gold='#ffca55', brass='#b4702c', ivory='#fff4d5', red='#ee3447';
 const at=(a,x,y)=>({x:a.x+x,y:a.y+y});
 const arms=['L','R'];
 
@@ -28,8 +28,8 @@ export function drawHolidayGuard(c,unit,[dark,dye,light],{points:p,direction}) {
     const body=at(chest,0,5-fallen*9);
     const snowball=(center,w,h)=>{
       dot(center,w,h,ink);
-      dot(center,w-1,h-1,'#7192bd');
-      dot(at(center,-1,-1),w-2,h-2,'#bedbea');
+      dot(center,w-1,h-1,'#6592d0');
+      dot(at(center,-1,-1),w-2,h-2,'#c4e8fc');
       dot(at(center,-2,-2),w-3,h-3,'#fffdf4');
     };
     const twig=id=>{
@@ -44,6 +44,14 @@ export function drawHolidayGuard(c,unit,[dark,dye,light],{points:p,direction}) {
     for(const id of arms)if(p['hand'+id].depth<chest.depth)twig(id);
     snowball(base,12,9);
     snowball(body,10,9);
+    // Wide crystal-blue facet planes distinguish the snowman's rolling armor.
+    box(body,-6,-5,10,3,'#a6d9f8');
+    box(body,-5,-5,8,2,'#e5f8ff');
+    box(body,3,-1,5,4,'#9bc6eb');
+    box(base,-7,0,12,2,'#b9e5fa');
+    box(base,-6,-1,9,1,'#f2fcfe');
+    // Ice-lamella edge follows the snowman's armored middle ball.
+    for(const dx of [-1,1]){box(body,dx*6-2,-4,4,2,'#a7c9dd');box(body,dx*6-1,-4,2,1,'#eef7f9');}
     if(!back)for(const y of [-1,4,10])dot(at(body,8*dx,y),1.6,1.6,ink);
     for(const id of arms)if(p['hand'+id].depth>=chest.depth)twig(id);
     const collar=at(head,0,7-fallen*9),knot=at(collar,5*front+4*dx,1);
@@ -73,12 +81,13 @@ export function drawHolidayGuard(c,unit,[dark,dye,light],{points:p,direction}) {
     const hat=at(head,0,-5);
     dot(hat,11,2.5,ink);
     box(hat,-7,-10,15,10,ink);
-    box(hat,-6,-9,11,6,'#393650');
-    box(hat,-5,-9,2,6,'#615d74');
+    box(hat,-6,-9,11,6,'#294b70');
+    box(hat,-5,-9,3,6,'#71a7d8');
     box(hat,-6,-3,13,3,dye);
     box(hat,-6,-3,5,1,light);
     dot(at(hat,0,-10),7.5,2.5,ink);
     dot(at(hat,-1,-10),5.5,1.5,'#5b5876');
+    box(hat,-4,-10,5,1,'#a6a1ba');
     if(!back){
       box(hat,dx*5-2,-4,5,4,brass);
       box(hat,dx*5-1,-4,3,3,gold);
@@ -120,6 +129,7 @@ export function drawHolidayGuard(c,unit,[dark,dye,light],{points:p,direction}) {
     bar(elbow,hand,4,dye);
     dot(shoulder,4,3,brass);
     dot(at(shoulder,0,-1),4,1.8,gold);
+    dot(at(shoulder,-1,-2),2,1,ivory);
     dot(hand,3,3,ink);
     dot(hand,2,2,ivory);
   };
@@ -128,6 +138,14 @@ export function drawHolidayGuard(c,unit,[dark,dye,light],{points:p,direction}) {
   for(const id of arms)if(!near(id))arm(id);
   bar(at(chest,0,-1),at(pelvis,0,1),12,dark);
   limb(c,at(chest,-1,-1),at(pelvis,-1,1),9,dye);
+  // Broad lacquered ceremonial cuirass, polished brass edging.
+  box(chest,-6,-2,13,9,ink);box(chest,-5,-1,11,8,brass);
+  box(chest,-4,-1,9,7,gold);box(chest,-3,0,7,6,'#277c70');
+  box(chest,-3,0,2,5,'#8be5bf');box(chest,2,0,2,5,dye); 
+  // Brass centerline and two enamel plates on the nutcracker coat.
+  box(chest,dx*2-1,0,3,7,brass);box(chest,dx*2-1,0,2,6,gold);
+  box(chest,dx*2,1,1,4,light);
+
   if(!back&&!profile){
     for(const y of [2,5])box(chest,dx*3-3,y,7,1,gold);
   }else if(back){
@@ -178,9 +196,10 @@ export function drawHolidayGuard(c,unit,[dark,dye,light],{points:p,direction}) {
   }
   const cap=at(head,0,-5);
   box(cap,-8,-10,17,12,ink);
-  box(cap,-7,-10,15,8,dark);
-  box(cap,-6,-10,10,8,dye);
-  box(cap,-6,-9,2,7,light);
+  box(cap,-7,-10,15,8,'#224f58');
+  box(cap,-6,-10,10,8,'#268d75');
+  box(cap,-6,-9,2,7,'#9ceec8');
+  box(cap,3,-9,3,6,dye);
   box(cap,-7,-2,15,1,gold);
   dot(at(cap,0,-10),9,2.5,ink);
   dot(at(cap,0,-10),8,1.6,gold);

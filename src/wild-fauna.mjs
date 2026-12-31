@@ -1,3 +1,4 @@
+import {applyPoison} from './timed-status.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {nightWildAggro} from './night-wildlife.mjs';
 import {damageDebug,traceCone} from './damage-range-debug.mjs';
@@ -128,7 +129,7 @@ export function tickWildFauna(g,e,dt,targets=[]){
    if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,range,e.attackX,e.attackY,.3,'Wild fauna strike',e);
    for(const p of targets){const dist=distance(e,p)||1;if(p.hp<=0||p.room||(p.jumpHeight||0)>18||dist>range||((p.x-e.x)*e.attackX+(p.y-e.y)*e.attackY)/dist<.3||!clearShot(g,e,p))continue;
     const hp=p.hp;g.hurt(p,e.damage,e);
-    if(scorpion&&p.hp<hp&&p.hp>0){const resistance=Math.max(0,1-stat(p,'poisonResist'));p.poison=Math.max(p.poison||0,3*resistance);p.poisonDamage=1;p.poisonTick=1;p.poisonEnemyDamageScene=hostileDamageScene(g,e);}
+    if(scorpion&&p.hp<hp&&p.hp>0){const resistance=Math.max(0,1-stat(p,'poisonResist'));applyPoison(p,3*resistance,1,hostileDamageScene(g,e));}
    }
    e.attack=.22;e.state='recover';e.timer=scorpion?.7:.5;e.cooldown=scorpion?1.9:1.4;
   }return true;

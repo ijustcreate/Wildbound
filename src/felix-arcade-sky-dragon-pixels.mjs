@@ -24,6 +24,11 @@ function buildPose(type,angle,face,flap,flash,res,spanPose,tailPose,tailLag,mout
  const [dark,mid,light,crest,wingDark,wingMid,wingLight]=type==='boss'&&BOSS_COLORS[variant]?BOSS_COLORS[variant]:spec.colors;
  const palette={i:'#172630',d:dark,m:mid,h:light,c:crest,n:wingDark,v:wingMid,w:wingLight,e:'#f5dcaa',s:'#50363b',t:'#b37d57',g:'#d7b77e',k:'#29465c',j:'#a9c1ad',q:'#e1c39a',r:'#a34b48',a:'#512a35',f:'#ed824b',u:'#fff3ba',o:'#9a513e',z:'#29404b'};
  if(flash)for(const k of ['d','m','h','c','n','v','w'])palette[k]=k==='d'||k==='n'?'#b6a8a6':'#f4d7bd';
+ // Wing-only pigments: membrane values share the existing species colors,
+ // with warm dark edges and restrained ridges instead of neon body trim.
+ const tone=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
+ Object.assign(palette,{I:tone(palette.n,'#211d25',.62),A:tone(palette.n,palette.v,.40),B:tone(palette.n,palette.v,.78),C:tone(palette.v,palette.w,.27),D:tone(palette.v,palette.w,.60),R:tone(palette.n,palette.v,.16),S:tone(palette.v,palette.w,.33),G:tone(palette.d,palette.m,.67),H:tone(palette.m,palette.h,.56)});
+
  const half=res>=2?32:36,grid=half*2*res,rows=Array.from({length:grid},()=>Array(grid).fill('.'));
  const project=([x,y,z=0])=>[(half+x*co-z*si)*res,(half+face*(y+(x*si+z*co)*.38))*res];
  function poly(points,color){
@@ -52,31 +57,48 @@ function buildPose(type,angle,face,flap,flash,res,spanPose,tailPose,tailLag,mout
  const wing=(side,pts,col)=>poly(pts.map(([x,y])=>wp(side,x,y)),col);
  function drawWing(side){
   const root=boneRoot,lead=spec.lead,depth=spec.chord;
-  // Arm, elbow, hooked wrist, long tapered distal finger and three
-  // scalloped trailing fingers, each separated by a deliberate curved notch.
-  const shoulder=[root,-5],elbow=[w*.33,-8+lead*.65],wrist=[w*.61,-11+lead],tip=[w,-5+lead],
-   outer=[w*.86,8.8*depth],notch1=[w*.735,4.7*depth],middle=[w*.60,11.2*depth],
-   notch2=[w*.475,6.8*depth],inner=[w*.34,9.6*depth],base=[root,5];
-  const contour=[shoulder,elbow,wrist,[w*.66,-12+lead],tip,[w*.97,-.2+lead*.4],outer,[w*.80,6.3*depth],notch1,[w*.67,6.0*depth],middle,[w*.54,8.2*depth],notch2,[w*.40,7.8*depth],inner,[w*.23,7.2*depth],base];
-  wing(side,contour,'i');
-  const inset=contour.map(([x,y])=>[root+(x-root)*.945,y*.91]);
-  const nearer=side*si>.18,mem=bottom?'n':nearer?'v':'w';
-  wing(side,inset,mem);
-  const wd=bottom?'d':'n',wm=bottom?'n':'v',wl=bottom?'v':'w';
-  wing(side,[shoulder,elbow,wrist,tip,[w*.72,-2],notch1,[w*.42,0],base],wm);
-  wing(side,[wrist,tip,[w*.94,.5],outer,[w*.80,6.3*depth],notch1],wl);
-  wing(side,[wrist,notch1,[w*.67,6.0*depth],middle,[w*.54,8.2*depth],notch2,[w*.43,1]],bottom?'n':'v');
-  wing(side,[wrist,[w*.43,1],notch2,inner,[w*.23,7.2*depth],base],bottom?'d':'n');
-  wing(side,[[root,-2],[w*.34,-5],[w*.48,-2],[w*.34,2],[root,3]],bottom?'m':'w');
-  // Actual membrane rays connect wrist to fingers. Fine inner shadow
-  // leaves open triangular sail planes, not a stack of decorative stripes.
-  for(const target of [outer,middle,inner])line(wp(side,...wrist),wp(side,...target),wd,.58);
-  line(wp(side,...shoulder),wp(side,...elbow),'i',1.8);
-  line(wp(side,...shoulder),wp(side,...elbow),bottom?'m':'h',1.05);
-  line(wp(side,...elbow),wp(side,...wrist),'i',1.7);
-  line(wp(side,...elbow),wp(side,...wrist),bottom?'m':'h',.95);
-  line(wp(side,...wrist),wp(side,...tip),bottom?'m':'c',.75);
-  const thumb=wp(side,w*.65,-12+lead);line(wp(side,...wrist),thumb,'e',.7);
+  // The real shoulder, bent elbow and hooked wrist anchor a continuous
+  // bat-like sail. Subdividing the concave lobes makes round scallops at
+  // sprite resolution without a forest of thin, jagged spike polygons.
+  const shoulder=[root,-4.7],elbow=[w*.30,-6.9+lead*.42],wrist=[w*.57,-10.0+lead*.72],
+   bow=[w*.80,-7.6+lead*.82],tip=[w,-3.7+lead],outer=[w*.79,7.6*depth+lead*.12],
+   middle=[w*.55,11.4*depth],inner=[w*.31,9.7*depth],base=[root,5.3];
+  const lerp2=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const scallop=(a,b,c)=>[0,.25,.50,.75,1].map(t=>lerp2(lerp2(a,c,t),lerp2(c,b,t),t));
+  const outerArc=scallop(tip,outer,[w*.73,-.9+lead*.4]),midArc=scallop(outer,middle,[w*.61,3.8*depth]),
+   innerArc=scallop(middle,inner,[w*.40,5.0*depth]),rootArc=scallop(inner,base,[w*.22,4.7*depth]);
+  const leading=[shoulder,elbow,wrist,bow,tip];
+  const contour=[...leading,...outerArc.slice(1),...midArc.slice(1),...innerArc.slice(1),...rootArc.slice(1)];
+  const nearer=side*si>.18;
+  wing(side,contour,bottom?'A':nearer?'B':'C');
+  // Four contiguous membrane planes with broad, low-contrast values.
+  // Each wing digit shares the exact same geometry as its scalloped edge.
+  const planes=[{arc:outerArc,fill:bottom?'B':'D',shade:bottom?'A':'C'},
+    {arc:midArc,fill:bottom?'A':'C',shade:bottom?'R':'B'},
+    {arc:innerArc,fill:bottom?'A':'B',shade:bottom?'R':'A'},
+    {arc:rootArc,fill:bottom?'R':'A',shade:bottom?'I':'R'}];
+  for(const {arc,fill,shade} of planes){
+   wing(side,[wrist,...arc],fill);
+   // A soft clustered fold along the finger, integrated into the membrane
+   // instead of a bright line cutting the full panel into two flat shapes.
+   const a=arc[0],b=arc.at(-1),m=arc[2],low=lerp2(wrist,b,.80);
+   wing(side,[wrist,lerp2(wrist,b,.43),low,lerp2(m,low,.60),lerp2(wrist,m,.34)],shade);
+  }
+  wing(side,[shoulder,elbow,wrist,[w*.43,-1.5],[w*.25,2.8],base],bottom?'A':'B');
+  wing(side,[shoulder,elbow,[w*.43,-5.5],[w*.30,-2],base],bottom?'G':'H');
+  // Trace the true outer silhouette once, all the ink warm and restrained.
+  // Color/geometry on the rest of the dragon is deliberately untouched.
+  for(let i=0;i<contour.length;i++)line(wp(side,...contour[i]),wp(side,...contour[(i+1)%contour.length]),'I',.78);
+  const rib=(target,curve)=>{const a=wp(side,...wrist),v=wp(side,...curve),b=wp(side,...target);line(a,v,bottom?'R':'A',.83);line(v,b,bottom?'R':'A',.56);};
+  for(const target of [outer,middle,inner]){const mid=lerp2(wrist,target,.52);mid[1]-=.75;rib(target,mid);}
+  // Forearm narrows at each joint. No white/cyan frame around the wing.
+  line(wp(side,...shoulder),wp(side,...elbow),'I',1.62);
+  line(wp(side,...shoulder),wp(side,...elbow),bottom?'G':'H',1.00);
+  line(wp(side,...elbow),wp(side,...wrist),'I',1.43);
+  line(wp(side,...elbow),wp(side,...wrist),bottom?'G':'H',.83);
+  line(wp(side,...wrist),wp(side,...bow),bottom?'G':'S',.75);
+  line(wp(side,...bow),wp(side,...tip),bottom?'A':'C',.54);
+  const thumb=wp(side,w*.59,-11.4+lead*.72);line(wp(side,...wrist),thumb,bottom?'G':'H',.75);
   if(type==='boss'){
    // Arcane wing-bend harness is part of the same deforming wing skeleton.
    const wx=w*.60,wy=-8+lead,at=(dx,dy,dz=0)=>{const a=wp(side,wx+dx,wy+dy);a[2]+=dz;return a};

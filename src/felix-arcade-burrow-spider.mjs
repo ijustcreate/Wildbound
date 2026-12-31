@@ -133,10 +133,19 @@ export function drawBurrowSpider(c,e,x,y,scale,time,surface=null){
  const eyes=plus(head,frontT,1.2*k);
  for(const sign of [-1,1]){const op=plus(eyes,frontN,sign*.95*k);R(c,op.x,op.y,1,1,eye);const palp=plus(plus(head,frontT,2.8*k),frontN,sign*.8*k);R(c,palp.x,palp.y,1,1,leg);}
 }
-export function drawBurrowWallSilk(c,x,y,wall=0){
- const a=wall*Math.PI/2,n=normal(a),t={x:n.y,y:-n.x},at=plus({x,y},n,6),pt=(along,off)=>plus(plus(at,t,along),n,off);
- L(c,pt(-7,0),pt(7,0),'#b4d0ce');for(const v of [-6,-2,2,6])L(c,pt(v,0),pt(0,-6),'#dfebe4');
- for(const [a,b] of [[-4,-1],[-1,2],[2,4]])L(c,pt(a,-2.5),pt(b,-4),'#acc8c7');
- for(const [a,b] of [[-5,-1],[-1,4]])L(c,pt(a,-1),pt(b,-2.1),'#c3dbd5');
- R(c,pt(0,-6).x,pt(0,-6).y,1,1,'#eff8e7');
+export function drawBurrowWallSilk(c,x,y,wall=0,grid=null,gx=0,gy=0){
+ // Silk hugs straight surfaces. At a real adjoining wall it grows into the
+ // corner, anchored at both earth faces instead of a floating triangular net.
+ const a=wall*Math.PI/2,n=normal(a),t={x:n.y,y:-n.x},at=plus({x,y},n,7),pt=(along,off)=>plus(plus(at,t,along),n,off);
+ L(c,pt(-7,0),pt(7,0),'#b4d0ce');L(c,pt(-6,-2),pt(6,-2),'#dbe9df');
+ for(const v of [-6,-2,2,6])L(c,pt(v,0),pt(v===6?5:v+1,-2),'#c3dbd5');
+ for(const sign of [-1,1]){
+  if(!grid||grid.isEmpty(gx+Math.round(t.x)*sign,gy+Math.round(t.y)*sign))continue;
+  const corner=pt(sign*7,0);
+  for(const depth of [3,6,9]){
+   L(c,pt(sign*(7-depth),0),pt(sign*7,-depth),'#c3dbd5');
+  }
+  for(const v of [3,7])L(c,corner,pt(sign*(7-v),-v),'#dfebe4');
+  R(c,corner.x,corner.y,1,1,'#eff8e7');
+ }
 }

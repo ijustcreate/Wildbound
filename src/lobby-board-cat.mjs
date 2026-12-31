@@ -3,6 +3,7 @@ import {drawHoneyCat,drawCatTreatHearts,honeyCatMotion} from './honey-cat.mjs';
 import {take} from './items.mjs';
 import {poseAt} from './player-motion.mjs';
 import {knownClassicAreas,characterWildsUnlocked} from './classic-discovery.mjs';
+import {clearFrodoGaze,frodoSeatedHead,tickFrodoGaze} from './frodo-gaze.mjs';
 
 // Frodo sleeps beneath the board, then trots to a safe west-side spot.
 // Guide reach is strictly disjoint from the board radius of 100.
@@ -22,7 +23,7 @@ function move(s,to,dt,speed){
  const gap=dist(s,to);
  if(gap<.05){s.x=to.x;s.y=to.y;s.moving=false;return true;}
  const dx=(to.x-s.x)/gap,dy=(to.y-s.y)/gap,step=Math.min(gap,dt*speed);
- s.x+=dx*step;s.y+=dy*step;s.faceX=dx;s.faceY=dy;s.phase+=step*.06;s.moving=step>0;
+ s.x+=dx*step;s.y+=dy*step;s.faceX=dx;s.faceY=dy;s.phase+=step*.06;s.moving=step>0;if(s.moving)clearFrodoGaze(s);
  return step>=gap;
 }
 // Small bounded path search only when beginning an affection walk or visit;
@@ -63,10 +64,11 @@ function toStand(s,blocked){
  s.stage='back-to-stand';s.affection=null;s.rub=0;
  if(!startPath(s,FRODO,blocked))s.moving=false;
 }
-export function tickFrodo(s,dt,party,{visitorTarget={x:365,y:151},visitingAllowed=false,guest=false,blocked=()=>false,onPurr=()=>{}}={}){
+export function tickFrodo(s,dt,party,{visitorTarget={x:365,y:151},visitingAllowed=false,guest=false,watchTV=false,blocked=()=>false,onPurr=()=>{}}={}){
  if(!(dt>0))return s;
+ if(!['active','following','visit-wait'].includes(s.stage)||s.moving)clearFrodoGaze(s);
  s.elapsed+=dt;s.hearts=Math.max(0,s.hearts-dt);s.emoteTime=Math.max(0,s.emoteTime-dt);
- const talking=party.find(p=>p.panel==='board-cat'),nearby=party.filter(p=>dist(p,center)<=165||dist(p,FRODO)<=75),present=!!talking||nearby.length>0||guest;
+ const talking=party.find(p=>p.panel==='board-cat'),nearby=party.filter(p=>dist(p,center)<=165||dist(p,FRODO)<=75),present=!!talking||nearby.length>0||guest||watchTV;
  const busy=party.some(p=>p.panel||p.ui||p.ready);
  const ids=new Set(party.map(p=>p.id));
  for(const id of s.players.keys())if(!ids.has(id))s.players.delete(id);
@@ -84,7 +86,7 @@ export function tickFrodo(s,dt,party,{visitorTarget={x:365,y:151},visitingAllowe
   return s;
  }
  if(s.stage==='emerging'){
-  if(move(s,FRODO,dt,96)){s.stage='active';s.moving=false;if(present)frodoEmote(s,guest?'Hello, Ashwick!':'Hello!');}
+  if(move(s,FRODO,dt,96)){s.stage='active';s.moving=false;if(present&&!watchTV)frodoEmote(s,guest?'Hello, Ashwick!':'Hello!');}
   return s;
  }
  if(s.stage==='returning'){
@@ -97,7 +99,7 @@ export function tickFrodo(s,dt,party,{visitorTarget={x:365,y:151},visitingAllowe
    s.stage='visit-return';startPath(s,FRODO,blocked);return s;
   }
   if(s.stage==='visiting'&&follow(s,dt)){s.stage='visit-wait';s.wait=3;s.hearts=3;frodoEmote(s,'Hello, Ashwick!');}
-  if(s.stage==='visit-wait'){s.moving=false;s.wait-=dt;s.faceX=-1;s.faceY=0;if(s.wait<=0){s.stage='visit-return';startPath(s,FRODO,blocked);}}
+  if(s.stage==='visit-wait'){s.moving=false;s.wait-=dt;const friend={id:'ashwick',x:visitorTarget.x-30,y:visitorTarget.y};tickFrodoGaze(s,dt,[friend],friend);if(s.wait<=0){s.stage='visit-return';startPath(s,FRODO,blocked);}}
   return s;
  }
  if(s.stage==='visit-return'||s.stage==='back-to-stand'){
@@ -123,21 +125,21 @@ export function tickFrodo(s,dt,party,{visitorTarget={x:365,y:151},visitingAllowe
   if(s.stage==='following'){
   const target=party.find(p=>p.id===s.followOwner);
   if(!target||s.elapsed>=s.followUntil){s.followOwner=null;toStand(s,blocked);return s;}
-  if(target.panel||target.ui||target.ready||busy){s.moving=false;return s;}
+  if(target.panel||target.ui||target.ready||busy){s.moving=false;tickFrodoGaze(s,dt,[target],target);return s;}
   const gap=dist(s,target);
   if(gap>22){
    const u=Math.max(1,gap),spot={x:target.x+(s.x-target.x)*18/u,y:target.y+(s.y-target.y)*18/u};
    if(!blocked(spot.x,spot.y,6)&&direct(s,spot,blocked))move(s,spot,dt,115);
    else if(!s.followPlanAt||s.elapsed>=s.followPlanAt){s.followPlanAt=s.elapsed+.5;startPath(s,spot,blocked);}
    else if(s.path?.length)follow(s,dt,105);
-  }else {s.moving=false;s.faceX=target.x-s.x;s.faceY=target.y-s.y;}
+  }else {s.moving=false;tickFrodoGaze(s,dt,[target],target);}
   return s;
  }
  if(s.stage==='active'){
   if(s.followOwner!=null&&!talking){s.stage='following';s.path=null;return s;}
   if(s.followOwner!=null&&s.elapsed>=s.followUntil)s.followOwner=null;
-  if(guest){s.hearts=Math.max(s.hearts,.7);s.faceX=1;s.faceY=0;}
-  if(talking){s.moving=false;s.faceX=talking.x-s.x;s.faceY=talking.y-s.y;return s;}
+  if(guest)s.hearts=Math.max(s.hearts,.7);
+  if(talking){s.moving=false;tickFrodoGaze(s,dt,nearby,talking);return s;}
   if(s.idleVisit>=62&&visitingAllowed&&startPath(s,visitorTarget,blocked)){
    s.stage='visiting';s.idleVisit=0;return s;
   }
@@ -150,7 +152,7 @@ export function tickFrodo(s,dt,party,{visitorTarget={x:365,y:151},visitingAllowe
   }
   s.away=present?0:s.away+dt;
   if(s.away>=FRODO_LEAVE){s.stage='returning';s.moving=true;s.emoteTime=0;}
-  else {const target=nearby[0];if(target&&dist(target,s)>1){s.faceX=target.x-s.x;s.faceY=target.y-s.y;}s.moving=false;}
+  else {s.moving=false;const guestTarget=guest&&!nearby.length?{id:'ashwick',x:664,y:390}:null;tickFrodoGaze(s,dt,nearby,guestTarget);}
  }
  return s;
 }
@@ -180,7 +182,7 @@ export function frodoView(p,topic='hello',s=null){
  if(hasFrodoTreat(p)&&s?.followOwner==null)choices.push({label:'Offer a meat treat',action:'treat'});
  return {text:lines[topic]||lines.hello,choices};
 }
-const actor=s=>({...s,hp:1,catCoat:'frodo-tabby',treatHearts:s.hearts,moving:s.moving,idle:s.perchPose==='drape'||s.perchPose==='sleep'||s.friendPose==='sleep'?'sleep':s.moving?'walk':'sit',...(Number.isFinite(s.ballPaw)?{animationAction:'attack',playerFrame:s.ballPaw*(honeyCatMotion.clips.attack.length-1)}:{})});
+const actor=s=>({...s,hp:1,catCoat:'frodo-tabby',frodoHeadTurn:frodoSeatedHead(s).turn,frodoHeadLift:frodoSeatedHead(s).lift,treatHearts:s.hearts,moving:s.moving,idle:s.perchPose==='drape'||s.perchPose==='sleep'||s.friendPose==='sleep'?'sleep':s.moving?'walk':'sit',...(Number.isFinite(s.ballPaw)?{animationAction:'attack',playerFrame:s.ballPaw*(honeyCatMotion.clips.attack.length-1)}:{})});
 export const FRODO_WORLD_SCALE=1.07;
 const SPRITE_SIZE=64,SPRITE_X=32,SPRITE_Y=46;
 let sprite,mask,drawn,drawnTime,drawnKey,points;
@@ -189,12 +191,15 @@ function frodoPose(s){
  const pose=poseAt(honeyCatMotion,'sleep',honeyCatMotion.clips.sleep.length-1);
  if(s.perchPose==='drape'){
   pose.frontPawL[1]+=1.8;pose.frontPawL[2]-=3.7;pose.elbowL[2]-=1.6;
+ }
+ if(s.perchPose==='drape'||(s.perchPose==='sleep'&&s.furniturePlay?.tvWatch)){
   const flick=Math.sin((s.tailFlick||0)*Math.PI*2);pose.tailMid[0]+=flick;pose.tailTip[0]+=2.5*flick;pose.tailTip[2]+=1.3*Math.abs(flick);
  }
  return pose;
 }
 function frodoSprite(s,time){
- const key=[s.faceX,s.faceY,s.moving,s.perchPose,s.friendPose,s.tailFlick,s.ballPaw].join('|');
+ const gaze=frodoSeatedHead(s);
+ const key=[s.faceX,s.faceY,gaze.turn,gaze.lift,s.moving,s.perchPose,s.friendPose,s.tailFlick,s.ballPaw].join('|');
  if(sprite&&drawn===s&&drawnTime===time&&drawnKey===key)return;
  if(!sprite){
   sprite=document.createElement('canvas');mask=document.createElement('canvas');

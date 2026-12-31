@@ -4,6 +4,7 @@ import {HOGWARTS_APPROACH,CAMPUS_SIDE_DOORS} from './wild-north-geography.mjs';
 import {SHACK_TRAPDOOR} from './hogsmeade-boggart.mjs';
 import {HOGWARTS_GROUND_FLOOR,HOGWARTS_SECOND_FLOOR,HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsMap,hogwartsWorldPoint} from './hogwarts-layout.mjs';
 import {spellTransition} from './portal-transition.mjs';
+import {hogwartsStairCue} from './stair-step-sound.mjs';
 import {syncStationAssets} from './railway-station.mjs';
 import {switchWildLandsLayer} from './wild-lands-world.mjs';
 import {placeWildTraveler,planWildGroundArrivals} from './wrong-turn-travel.mjs';
@@ -94,7 +95,7 @@ function crossPassage(g,p,port,agreed=false){
  syncStationAssets(g);
  t.wildLandsOverview=false;t.noticeUntil=0;g.scenery=[];
  for(const [i,player] of travellers.entries())placeWildTraveler(g,player,{position:arrivals[i]});
- spellTransition(g,travellers);
+ spellTransition(g,travellers,{sound:hogwartsStairCue(port)});
  g.persist?.();
  return true;
 }

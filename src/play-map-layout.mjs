@@ -1,3 +1,4 @@
+import {handheldMapHud,handheldRadarY} from './handheld-map-hud.mjs';
 import {drawRadarMinimap} from './radar-minimap.mjs';
 import {radarMinimapEnabled} from './radar-minimap-setting.mjs';
 import {radarPlayer} from './radar-minimap.mjs';
@@ -63,7 +64,7 @@ export function placePlayMap(renderer, width, height, mapWidth, mapHeight, {bord
   const y = renderer.webPopupMap?Math.max(edge+above,(height-mapHeight-below)/2):renderer.hudAnchor?.y ?? dock?.top ?? Math.max(edge + above, height - touchClearance - mapHeight - edge - below);
   recordPlayHud(renderer, x - border, y - above, mapWidth + border * 2, mapHeight + above + below,'map');
   if (!renderer.hudAnchor && !renderer.splitChild) {
-    renderer.playHudMap = {left:x-border, right:x+mapWidth+border, top:y-above, bottom:y+mapHeight+below, docked:!!dock};
+    renderer.playHudMap = {left:x-border, right:x+mapWidth+border, top:y-above, bottom:y+mapHeight+below, mapBottom:y+mapHeight, docked:!!dock};
   }
   return {x, y};
 }
@@ -106,7 +107,9 @@ const sharedMapScope='shared';
 const gHasClock=g=>!!g.trainTest?.design.wildLands&&g.phase==='play';
 function ensureMapState(root,game){
   if(!root.mapHudState||root.mapHudState.game!==game){
-    root.mapHudState={game,sharedOpen:true,privateOpen:new Map(),owners:new Map(),separate:false};
+    // A new expedition starts with the local compact radar, not a large
+    // unexplored map slab. Explicit map choices remain per-session/scope.
+    root.mapHudState={game,sharedOpen:false,privateOpen:new Map(),owners:new Map(),separate:false};
   }
   return root.mapHudState;
 }
@@ -152,15 +155,17 @@ export function drawVisiblePlayMap(renderer,game,w,h,paint,hiddenPaint=null){
   }else{
     renderer.playHudMap=null;
     hiddenPaint?.();
+    const hiddenClockBounds=renderer.playHudMap;
     if(radarMinimapEnabled(radarPlayer(game,renderer))){
       const real=root.canvas?.getBoundingClientRect?.(),ratio=real?.width&&root.viewport?.w?real.width/root.viewport.w:2;
       const dock=!pane&&touchMapDock(renderer,w,h),clearance=!pane?touchHudClearance(renderer,h):0;
       const diameter=Math.max(24,Math.floor(Math.min(116/ratio,w*.31,h*.33,dock?.size??Infinity)));
       const below=gHasClock(game)?26:8;
       const x=Math.max(4,(dock?.right??w-edge)-diameter-2);
-      const y=dock?.top??Math.max(4,h-clearance-diameter-below-18);
+      const quiet=handheldMapHud(renderer)&&gHasClock(game)&&game.trainTest?.finalGame;
+      const y=dock?.top??(quiet?handheldRadarY(h,diameter,clearance):Math.max(4,h-clearance-diameter-below-18));
       if(drawRadarMinimap(renderer,game,{x,y,diameter},paint)){
-        renderer.playHudMap={left:x,right:x+diameter,top:y,bottom:y+diameter,docked:!!dock,radar:true};
+        renderer.playHudMap={left:quiet?Math.min(x,hiddenClockBounds?.left??x):x,right:quiet?Math.max(x+diameter,hiddenClockBounds?.right??x+diameter):x+diameter,top:y,bottom:y+diameter,docked:!!dock,radar:true};
         recordPlayHud(renderer,x,y,diameter,diameter,'radar');
       }
     }
@@ -169,10 +174,27 @@ export function drawVisiblePlayMap(renderer,game,w,h,paint,hiddenPaint=null){
   const bounds=renderer.playHudMap;
   const dock=!pane&&touchMapDock(renderer,w,h);
   const clearance=!pane?touchHudClearance(renderer,h):0;
+  const anchor=mapHudAnchor(bounds,{visible,handheld:handheldMapHud(renderer),dock,clearance,w,h});
+  const {x,y,bottomAnchor}=anchor;
+  (root.mapHudButtons??=new Map()).set(key,{key,visible,radar:!!bounds?.radar,bottomAnchor,x:x+(pane?.x||0),y:y+(pane?.y||0),left:pane?.x||0,top:pane?.y||0,right:pane?(pane.x+w):w,bottom:pane?(pane.y+h):h,label:pane?.label||'',quiet:handheldMapHud(renderer)});
+}
+// Use the painted map rectangle, not the explored footprint or a clock's
+// combined HUD bounds. The collapse button follows its bottom edge even when
+// the revealed terrain occupies only a tiny region of the full map.
+export function mapHudAnchor(bounds,{visible,handheld=false,dock=null,clearance=0,w,h}){
   const right=bounds?.right??dock?.right??w-6;
-  const top=bounds?(bounds.radar?bounds.bottom+2:bounds.top+1):dock?.top??Math.max(2,h-clearance-64);
-  const x=Math.max(4,Math.min(w-6,right)),y=Math.max(2,Math.min(h-18,top));
-  (root.mapHudButtons??=new Map()).set(key,{key,visible,radar:!!bounds?.radar,x:x+(pane?.x||0),y:y+(pane?.y||0),left:pane?.x||0,top:pane?.y||0,right:pane?(pane.x+w):w,bottom:pane?(pane.y+h):h,label:pane?.label||''});
+  const bottomAnchor=!!(visible&&bounds&&!bounds.radar&&Number.isFinite(bounds.mapBottom));
+  // The compact H700 radar sits immediately above its clock; an actually
+  // visible Map button belongs to the left of that HUD, not over either.
+  if(!visible&&handheld&&bounds)return {x:Math.max(4,Math.min(w-6,bounds.left-3)),y:Math.max(2,Math.min(h-18,bounds.top+1)),bottomAnchor:false};
+  const target=bottomAnchor?bounds.mapBottom:bounds?(bounds.radar&&!handheld?bounds.bottom+2:bounds.top+1):dock?.top??Math.max(2,h-clearance-64);
+  return {x:Math.max(4,Math.min(w-6,right)),y:Math.max(2,Math.min(h-(bottomAnchor?2:18),target)),bottomAnchor};
+}
+export function mapHudButtonPosition(view,d,sx,sy,width,height){
+  const left=Math.max(view.left+d.left*sx+2,Math.min(view.left+d.x*sx-width,view.left+d.right*sx-width-2));
+  const wantedTop=view.top+d.y*sy-(d.bottomAnchor?height+2:0);
+  const top=Math.max(view.top+d.top*sy+2,Math.min(wantedTop,view.top+d.bottom*sy-height-2));
+  return {left,top};
 }
 export function syncMapHudButtons(play,renderer){
   if(!play||!renderer?.viewport)return;
@@ -199,10 +221,13 @@ export function syncMapHudButtons(play,renderer){
       play.append(button);buttons.set(key,button);
     }
     const label=(d.visible?'Hide map':'Show map')+(d.label?' for '+d.label:'');
-    if(button.getAttribute('aria-label')!==label){button.setAttribute('aria-label',label);button.setAttribute('aria-expanded',String(d.visible));button.title=label+' (M / D-pad Down)';button.textContent=d.visible?'−':'Map';}
+    if(button.getAttribute('aria-label')!==label){button.setAttribute('aria-label',label);button.setAttribute('aria-expanded',String(d.visible));button.title=label+' (M / D-pad Down)';}
+    // The compact view must visibly advertise the expand action, even
+    // on handheld; the former quiet badge hid the only Map button.
+    button.classList.remove('handheld-quiet-map');
+    const text=d.visible?'−':'Map';if(button.textContent!==text)button.textContent=text;
     const touch=doc.body.classList.contains('touch-input-playing')||doc.body.classList.contains('portrait-web-game')||doc.defaultView?.matchMedia?.('(pointer: coarse)').matches;const width=d.visible?(touch?44:36):48,height=d.radar?(touch?30:25):touch?44:36;
-    const left=Math.max(view.left+d.left*sx+2,Math.min(view.left+d.x*sx-width,view.left+d.right*sx-width-2));
-    const top=Math.max(view.top+d.top*sy+2,Math.min(view.top+d.y*sy,view.top+d.bottom*sy-height-2));
+    const {left,top}=mapHudButtonPosition(view,d,sx,sy,width,height);
     const pos=Math.round(left)+':'+Math.round(top)+':'+width+':'+height;
     if(button.dataset.pos!==pos){button.dataset.pos=pos;button.style.left=Math.round(left)+'px';button.style.top=Math.round(top)+'px';button.style.width=width+'px';button.style.height=height+'px';}
   }

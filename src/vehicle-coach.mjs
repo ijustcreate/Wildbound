@@ -59,7 +59,7 @@ function tire(p,v,x,y,r,heat=0){
  }
 }
 
-export function drawCoach(c,v,g){
+export function drawCoach(c,v,g,lampState='day'){
  const p=coachPixels(v),{s,e,face,box,top,side,end,line,label}=p;
  const rv=v.kind==='rv',time=v.kind==='time-machine',truck=!rv&&!time;
  const flux=time?timeBarrierVisual(v):null;
@@ -124,13 +124,13 @@ export function drawCoach(c,v,g){
   for(let z=18;z<belt-3;z+=5)end(y,-grill,z,grill,z+2,time?0x494e52:steel);
   for(const k of [-1,1]){
    end(y,k*(grill+2),time?16:18,k*(w-4),belt-5,chrome);
-   end(y,k*(grill+3),time?17:19,k*(w-5),belt-6,white);
+   end(y,k*(grill+3),time?17:19,k*(w-5),belt-6,lampState==='off'?0x747d70:white);
    end(y,k*(w-5),18,k*(w-2),belt-5,amber);
    end(y-2,k*(w-10),11,k*(w-5),13,amber);
   }
   end(y,1-w,belt-3,w-1,belt-1,shade);
   for(const k of [-1,1]){
-   end(y,k*(grill+4),belt-9,k*(w-6),belt-7,0xfffbed);
+   end(y,k*(grill+4),belt-9,k*(w-6),belt-7,lampState==='off'?0x9ba395:0xfffbed);
    if(!time)end(y,k*(grill+4),18,k*(w-6),20,0xe7bb73);
   }
   if(!time)end(y-2,-7,9,7,14,chrome);

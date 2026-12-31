@@ -2,7 +2,15 @@
 
 A pixel adventure for one to four local players. Gather your party, roll the living board, explore connected worlds and create your own characters, creatures and places.
 
-**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/)
+**[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Play Handheld Alpha](https://ijustcreate.github.io/Wildbound-Handheld/alpha-handheld/) · [Handheld repository](https://github.com/ijustcreate/Wildbound-Handheld) · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/)
+
+## Current Alpha · evening playtest update (alphav0.313)
+
+**[Regular Web Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · **[Handheld Web Alpha](https://ijustcreate.github.io/Wildbound-Handheld/alpha-handheld/)** · [Handheld repository](https://github.com/ijustcreate/Wildbound-Handheld)
+
+The evening cumulative Alpha includes the Burrow Blitz and beach encounter revisions, companion/status-effect fixes, map/fog and dialogue/reader improvements, RV and scooter controls, mountain and Mermaid Lagoon art and traversal, Vixen Queen animation and hood improvements, controller navigation and chess result corrections, staircase sound, shoreline camp clearance, plant pathing work, Bullywug variations, lobby Floo visits and explorer-change warnings, castle rendering/interaction, and clearer frog-duel cues.
+
+The game is an AI-assisted independent project by Felix Embree. It remains an **active Alpha**: reference-system and browser QA do not imply every device is performance-certified. The handheld edition targets 720 × 480, with a separate save namespace and dedicated browser/release channel; the regular Alpha remains available at the same link. The aim is to make original work freely shareable, but third-party content and licensing terms are not represented as a blanket open-source license.
 
 ## Getting started and local co-op
 
@@ -59,7 +67,7 @@ Clone or download the [Wildbound_worlds source branch](https://github.com/ijustc
 
 ## Saves and editions
 
-Characters, expeditions, worlds and editor libraries are saved on the device and profile where you play. Electron, localhost and GitHub Pages have separate saves. The current Pages editions share a browser storage namespace, and the preserved original keeps its historical keys. Clearing site data removes browser saves. Play requires no account.
+Characters, expeditions, worlds and editor libraries are saved on the device and profile where you play. Electron, localhost and GitHub Pages have separate saves. The current regular Pages releases share the wildbound-current browser namespace; the dedicated handheld Web Alpha uses a separate wildbound-handheld-alpha namespace. The preserved original keeps its historical keys. These are key namespaces, not separate browser security origins. Clearing site data removes browser saves. Play requires no account.
 
 ## Run the Windows desktop game
 

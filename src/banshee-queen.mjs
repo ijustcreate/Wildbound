@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {BANSHEE_EQUIPMENT,stat} from './items.mjs';
@@ -74,5 +75,5 @@ export function bansheeArrowImpact(g,a,target){
  if(a.bansheeFreezeRolled||a.hostile||target.practiceTarget||target.hp<=0||['ally','neutral'].includes(target.faction)||!g.enemies.includes(target)||!(a.bansheeFreezeChance>0))return false;
  a.bansheeFreezeRolled=true;
  if(g.random()>=a.bansheeFreezeChance)return false;
- target.frozen=Math.max(target.frozen||0,1.5);return true;
+ applyTimedStatus(target,'frozen',1.5);return true;
 }

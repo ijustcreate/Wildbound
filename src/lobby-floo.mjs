@@ -17,7 +17,7 @@ export const lobbyFlooRequirement="Each explorer must complete Wildbound, use it
 export const lobbyFlooUnlocked=game=>game.players.length>0&&game.players.every(p=>p.profileId&&(characterWildsUnlocked(p)||p.field?.debugFlooAll===true));
 
 export function lobbyFlooDestinations(player, party = player ? [player] : []) {
-  return flooHearths(null, ALLEY_SHOP_HEARTH).filter(h=>flooDestinationKnown(player,h)).map(hearth => {
+  return flooHearths(null, ALLEY_SHOP_HEARTH).filter(h=>h.id!=='lobby'&&flooDestinationKnown(player,h)).map(hearth => {
     const blocked = party.find(traveler => flooNeedsWand(hearth, traveler)||flooDigitalAccessBlocked(traveler,hearth));
     return { id: hearth.id, label: flooHearthName(hearth), disabled: !!blocked,
       detail: blocked ? `${blocked === player ? 'You' : blocked.name} must carry ${flooDigitalAccessBlocked(blocked,hearth)?'Real-world pixels to tune in to the arcade':'a wand to visit the inn'}.` : hearth.id===FELIX_ARCADE_ROOM?(player.field?.debugFlooAll?'Mouse’s debug signal; only powder is spent.':'Tune in with Real-world pixels; only powder is spent.'):'' };
@@ -34,7 +34,7 @@ export function enterWildLandsByFloo(game, player, destinationId, party = game.p
 
   const design = wildLandsDesign();
   const hearth = flooHearths(design, ALLEY_SHOP_HEARTH).find(hearth => hearth.id === destinationId);
-  if (!hearth || !flooDestinationKnown(player,hearth)) return { ok: false, message: 'That fireplace is no longer linked to the Floo network.' };
+  if (!hearth || hearth.id==='lobby' || !flooDestinationKnown(player,hearth)) return { ok: false, message: 'That fireplace is no longer linked to the Floo network.' };
   if(party.some(traveler=>flooDigitalAccessBlocked(traveler,hearth)))return {ok:false,message:'Every explorer needs Real-world pixels to tune in to the arcade.'};
   if (party.some(traveler => flooNeedsWand(hearth, traveler))) {
     return { ok: false, message: 'Every explorer needs a wand to visit the inn.' };

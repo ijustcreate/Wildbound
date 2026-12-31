@@ -19,13 +19,14 @@ export function meadowTuft(x,y,n,add,height=7){
 // Cached scenery uses the meadow's two-unit pixel grid at rest.
 const bladeShades=[.9,.98,1.06].map(light=>bladeColors.map(rgb=>
   'rgb('+rgb.map(v=>Math.round(v*255*light)).join(',')+')'));
-export function drawMeadowPatch(c,x,y,w,h,seed){
+export function drawMeadowPatch(c,x,y,w,h,seed,{blades=true}={}){
   const ox=Math.floor(forestHash(seed,11)*100)*tuftSpacing;
   const oy=Math.floor(forestHash(seed,23)*100)*tuftSpacing;
   for(let dy=0;dy<h;dy+=4)for(let dx=0;dx<w;dx+=4){
     c.fillStyle=meadowColors[meadowTone(ox+dx,oy+dy,seed)];
     c.fillRect(x+dx,y+dy,4,4);
   }
+  if(!blades)return; // Chess camera rotates ground, not vertical foliage.
   function blade(px,py,height,width,lean){
     const colors=bladeShades[Math.min(2,Math.floor(forestNoise(px*.018,py*.018,seed)*3))];
     for(let row=0;row<height;row+=2){

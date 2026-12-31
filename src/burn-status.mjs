@@ -1,3 +1,4 @@
+import {activeStatusActors,applyTimedStatus,clearBurn} from './timed-status.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {actorCanTouchWater,actorWaterContact} from './actor-water-contact.mjs';
 import {actorWet, inRainPuddle, rainExposed, sheltered, WET_ACTOR_SECONDS} from './wet-weather.mjs';
@@ -6,8 +7,7 @@ import {wildWeatherAt} from './wild-weather.mjs';
 const BURN_PERIOD=.5;
 
 export function extinguishBurn(actor){
- actor.burning=0;
- for(const key of ['burnDamage','burnTick','burnOwner','burnEnemyDamageScene','burnParticleTimer','energyBladeBurnUntil'])delete actor[key];
+ clearBurn(actor);
 }
 
 function frozen(actor){
@@ -16,7 +16,7 @@ function frozen(actor){
 
 export function ignite(actor,duration=2,damage=3,enemyDamageScene){
  if(actor.swimming&&actorCanTouchWater(actor)||frozen(actor)){extinguishBurn(actor);return;}
- actor.burning=Math.max(Number.isFinite(actor.burning)?actor.burning:0,duration);
+ if(!applyTimedStatus(actor,'burning',duration))return;
  if(damage>=(actor.burnDamage||0))actor.burnEnemyDamageScene=enemyDamageScene;
  actor.burnDamage=Math.max(actor.burnDamage||0,damage);
  actor.burnTick??=BURN_PERIOD;
@@ -39,8 +39,9 @@ function wetFromWeather(game,actor){
  return !game.trainTest?.design?.activeRoom&&!actor.trainRide&&rainExposed(game,actor);
 }
 
-function stepBurn(game,actor,dt,isPlayer){
- const active=Number.isFinite(actor.burning)&&actor.burning>0;
+function stepBurn(game,actor,dt,isPlayer,dealDamage=true){
+ if(actor.hp<=0){if(actor.burning||actor.burnTick!==undefined)extinguishBurn(actor);return;}
+ const active=Number.isFinite(actor.burning)&&actor.burning>1e-9;
  const time=game.time||0;
  if((isPlayer||active)&&Number.isFinite(actor.x)&&Number.isFinite(actor.y)&&
    (waterContact(game,actor)||wetFromWeather(game,actor)))actor.burnWetUntil=time+WET_ACTOR_SECONDS;
@@ -57,15 +58,15 @@ function stepBurn(game,actor,dt,isPlayer){
  actor.burning=Math.max(0,actor.burning-elapsed);
  actor.burnTick=(Number.isFinite(actor.burnTick)?actor.burnTick:BURN_PERIOD)-elapsed;
  if(actor.burnTick<=0){
-  if(actor.hp>0){
+  if(actor.hp>0&&dealDamage){
    if(isPlayer)game.hurt(actor,actor.burnDamage||3,undefined,{damageOrigin:actor.burnEnemyDamageScene});
    else damageEnemy(actor,actor.burnDamage||3,'fire');
   }
   actor.burnTick=Math.max(0,actor.burnTick+BURN_PERIOD);
  }
- if(actor.burning<=0){extinguishBurn(actor);return;}
+ if(actor.burning<=1e-9){extinguishBurn(actor);return;}
  // The Wild Lands render fire directly on the actor. Legacy smoke lives in the Classic scene.
- if(game.trainTest)return;
+ if(game.trainTest||!dealDamage)return;
  actor.burnParticleTimer=(actor.burnParticleTimer||0)-elapsed;
  if(actor.burnParticleTimer<=0){
   actor.burnParticleTimer=.07;
@@ -75,10 +76,12 @@ function stepBurn(game,actor,dt,isPlayer){
 }
 
 export function tickActorBurns(game,dt){
- for(const actor of game.players||[])stepBurn(game,actor,dt,true);
- for(const actor of game.enemies||[])stepBurn(game,actor,dt,false);
- // Some active mobs (companions/ghosts) live outside the enemy list. Quench
- // their existing fire on real immersion without changing their damage rules.
- for(const actor of new Set([...(game.ghosts||[]),...(game.villageFollowers||[])]))
-  if(actor.burning>0)quenchActorInWater(game,actor);
+ const players=new Set(game.players||[]),enemies=new Set(game.enemies||[]);
+ for(const actor of activeStatusActors(game)){
+  if(players.has(actor))stepBurn(game,actor,dt,true);
+  else if(enemies.has(actor))stepBurn(game,actor,dt,false);
+  // Keep existing companion/ghost burn immunity to periodic damage, but
+  // advance and clear the status even when the companion never enters water.
+  else if(actor.burning||actor.burnTick!==undefined)stepBurn(game,actor,dt,false,false);
+ }
 }

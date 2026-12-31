@@ -1,3 +1,4 @@
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {damageDebug,traceCircle,traceCapsule} from './damage-range-debug.mjs';
 import {defeatTrialMember} from './expedition-trials.mjs';
@@ -247,7 +248,7 @@ export function tickSmokeMonster(g,actor,dt){
   const immobilized=core.frozen>0||core.rooted>0||core.stun>0||core.sleeping>0;
   for(const key of ['frozen','rooted','stun','sleeping','jumanjiVines'])core[key]=Math.max(0,(core[key]||0)-dt);
   const eligible=g.players.filter(p=>p.hp>0&&!p.room&&!p.spectator&&!p.disconnected&&!p.lobbyDisconnected&&
-    !p.unavailable&&(core.ritualTrail||(!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover)));
+    !p.unavailable&&!trainOutsideCombatBlocked(g,core,p)&&(core.ritualTrail||(!p.pirateRide&&!p.vehicleId&&!p.broomMount&&!p.wingHover)));
   const players=eligible, sanctuary=core.smokeMonsterSource==='sanctuary';
   const target=sanctuary?core.smokePursuitGoal:players.reduce((best,p)=>!best||distance(core,p)<distance(core,best)?p:best,null);
   let pathGame=g;

@@ -1,5 +1,5 @@
 import {aquariumPoint} from './northern-rail-layout.mjs';
-import {northernAquariumRoute,northernAquariumTube,squidWaterBlocked,NORTHERN_TUBE_HALF_WIDTH} from './northern-squid-water.mjs';
+import {northernAquariumRoute,northernAquariumTube,squidWaterBlocked,NORTHERN_TUBE_HALF_WIDTH,tunnelProjection,resetFooting} from './northern-squid-water.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {BREATH_SECONDS,tickSwimBreath,splashOnWaterLanding} from './swimming.mjs';
 import {washAshore} from './whale.mjs';
@@ -8,6 +8,7 @@ import {spellTransition} from './portal-transition.mjs';
 import {controlledFollower,syncControlledFollower} from './follower-control.mjs';
 
 const TUBE_INSET=24, MOUTH_RANGE=62;
+export {tunnelProjection} from './northern-squid-water.mjs';
 export const AQUARIUM_DIVE_SECONDS=3;
 const diveHolds=new WeakMap();
 const surface=t=>t?.design?.wildLands&&!t.design.activeRoom&&!t.activeTwilightReality;
@@ -28,11 +29,6 @@ export function nearestReefSwimPoint(t,p){
   if(validWater(t,x,y))return {x,y};
  }
  return null;
-}
-function resetFooting(p){
- Object.assign(p,{jumpHeight:0,jumpVelocity:0,groundHeight:0,trainGround:0,trainVisualLift:0,trainDeck:false,underBridge:false,charge:0,moving:false,walking:false});
- p.slideX=p.slideY=p.dashTime=p.dashRecovery=0;
- delete p.underWildIce;delete p.northernSquidLift;delete p.queuedAttack;delete p.swordStrike;delete p.swordFacing;
 }
 function clearSquidLift(g,p){
  const squid=g.enemies?.find(e=>e.northernSquid);
@@ -95,17 +91,6 @@ export function tryEnterNorthernTunnel(g,p,input,explicit=false){
  p.trainVisualLift=q.z;
  transfer(g,p);g.persist?.();return true;
 }
-// Locate the exact nearest point on the same polyline used to draw the rails
-// and glass. No full-world track scan, and only while traversing the tunnel.
-export function tunnelProjection(t,x,y){
- const tube=tubeFor(t);let best=null;
- for(let i=1;i<tube.length;i++){
-  const a=tube[i-1],b=tube[i],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(!d2)continue;
-  const u=clamp(((x-a.x)*dx+(y-a.y)*dy)/d2,0,1),px=a.x+dx*u,py=a.y+dy*u,distance=length(x-px,y-py);
-  if(!best||distance<best.distance)best={x:px,y:py,z:a.z+(b.z-a.z)*u,distance};
- }
- return best;
-}
 function leaveTunnel(g,p,mouth){
  const {q,sign}=mouth,t=g.trainTest;
  const points=[42,64,90,120,160].map(d=>trainWorld(q,-sign*d,0));
@@ -115,11 +100,35 @@ function leaveTunnel(g,p,mouth){
  Object.assign(p,point,{swimming:railwaySurface(t.design,point.x,point.y)==='water',diveDepth:0,tunnelMouthAfter:t.time+1});
  transfer(g,p);g.persist?.();return true;
 }
+// No passive water entry through intact glass. Only a deliberate outward
+// attack while beside a submerged pane can open this short-lived escape.
+export function aquariumGlassExit(t,p,aimX=p.faceX,aimY=p.faceY){
+ const q=tunnelProjection(t,p.x,p.y);
+ if(!q||q.z>=-18||q.distance<NORTHERN_TUBE_HALF_WIDTH-25||q.distance>NORTHERN_TUBE_HALF_WIDTH-10)return null;
+ const nx=-Math.sin(q.a),ny=Math.cos(q.a),side=Math.sign((p.x-q.x)*nx+(p.y-q.y)*ny);
+ if(!side||side*(nx*(aimX||0)+ny*(aimY||0))<.35)return null;
+ for(let d=NORTHERN_TUBE_HALF_WIDTH+12;d<=NORTHERN_TUBE_HALF_WIDTH+62;d+=6){
+  const point={x:q.x+nx*side*d,y:q.y+ny*side*d};
+  if(validWater(t,point.x,point.y))return {point,x:q.x+nx*side*NORTHERN_TUBE_HALF_WIDTH,y:q.y+ny*side*NORTHERN_TUBE_HALF_WIDTH,z:q.z,side,segment:q.segment,a:q.a};
+ }
+ return null;
+}
+function shatterTunnelPane(g,p,aimX,aimY){
+ const t=g.trainTest,exit=aquariumGlassExit(t,p,aimX,aimY);
+ if(!exit)return false;
+ if(togetherParty(g)){t.notice='Use the tunnel mouth to leave together, or switch to separate views.';t.noticeUntil=t.time+5;return true;}
+ const {point,...pane}=exit;t.aquariumGlassBreach={...pane,at:t.time};
+ delete p.northernTunnel;delete p.northernTunnelZ;
+ resetFooting(p);Object.assign(p,point,{northernAquarium:true,swimming:true,diveDepth:1,breath:BREATH_SECONDS,breathVisible:1,drownClock:0,consumeInput:true});
+ g.onSound?.('glassBreak',{x:pane.x,y:pane.y});splashOnWaterLanding(g,p,'deep');
+ t.notice='Glass shattered. Swim alongside the aquarium; the glass seals behind you.';t.noticeUntil=t.time+5;g.persist?.();return true;
+}
 function walkTunnel(g,p,input,old,dt){
  const t=g.trainTest,blocked=p.stun>0||p.frozen>0||p.sleeping>0||p.ui||p.hp<=0;
  const mx=blocked?0:clamp(input.x||0,-1,1),my=blocked?0:clamp(input.y||0,-1,1),norm=Math.max(1,length(mx,my));
  const speed=133,dx=mx*speed*dt/norm,dy=my*speed*dt/norm;
  const use=input.interact&&!old.interact;
+ if(!blocked&&input.attack&&!old.attack&&shatterTunnelPane(g,p,length(mx,my)>.2?mx/norm:p.faceX,length(mx,my)>.2?my/norm:p.faceY))return true;
  for(const mouth of mouths(t)){
   const {q,sign}=mouth,local=trainLocal(q,p);
   const toward=sign*(Math.cos(q.a)*mx+Math.sin(q.a)*my);

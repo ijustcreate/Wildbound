@@ -1,13 +1,13 @@
 import {drawDigitalFlooFlash,digitalFlooReducedMotion} from './digital-floo-art.mjs';
 import {DIGITAL_FLOO_EFFECT} from './digital-floo.mjs';
 // One discontinuity timestamp, scoped to the travelers. Observers never restart it.
-export function spellTransition(g,travelers=null,{effect}={}){
+export function spellTransition(g,travelers=null,{effect,sound='portal'}={}){
  const ids=travelers==null?null:(Array.isArray(travelers)?travelers:[travelers]).map(p=>typeof p==='object'?p.id:p),now=performance.now();
  // A different explicit effect is a distinct trip even within one frame.
  // A just-finished whole-party door must not widen a traveler's Portkey cut.
  const recent=g.portalTransition&&now-g.portalTransition.at<20&&(!effect||g.portalTransition.effect===effect);
  const combined=recent&&(g.portalTransition.ids==null||ids==null)?null:recent?[...new Set([...g.portalTransition.ids,...ids])]:ids;
- g.portalTransition={serial:(g.portalTransition?.serial||0)+1,at:now,ids:combined,effect:effect||(recent?g.portalTransition.effect:undefined)};g.onSound?.('portal',g.players?.find(p=>ids?.includes(p.id))||g.players?.[0]);
+ g.portalTransition={serial:(g.portalTransition?.serial||0)+1,at:now,ids:combined,effect:effect||(recent?g.portalTransition.effect:undefined)};g.onSound?.(sound,g.players?.find(p=>ids?.includes(p.id))||g.players?.[0]);
 }
 export function snapPortalCamera(renderer,g,target){
  const actors=new Map((g.players||[]).map(p=>[p.id,{x:p.x,y:p.y,room:p.room||null}])),changedIds=[];

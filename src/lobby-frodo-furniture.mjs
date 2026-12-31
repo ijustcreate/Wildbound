@@ -5,6 +5,7 @@ import {LOBBY_TV} from './lobby-geometry.mjs';
 import {FRODO,frodoRoute} from './lobby-board-cat.mjs';
 
 const RADIUS=6,QUIET_SECONDS=24,COOLDOWN_SECONDS=32;
+export const FRODO_TV_WATCH_CHANCE=.82;
 const SCENES=['board','chairs','television'];
 const CHAIR_IDS=['hop-stool','hop-ottoman','hop-bench'];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -35,7 +36,7 @@ function finish(s,a,blocked){
  const route=frodoRoute(s,FRODO,blocked);
  if(!route){a.phase='return-wait';a.wait=.4;return true;}
  s.path=route;s.stage='back-to-stand';
- Object.assign(a,{phase:'',interrupted:false,cooldown:COOLDOWN_SECONDS,quiet:0,path:null,support:null,flight:null});
+ Object.assign(a,{phase:'',interrupted:false,cooldown:COOLDOWN_SECONDS,quiet:0,path:null,support:null,flight:null,tvWatch:false,watchTarget:null});
  return true;
 }
 function groundSpots(f){
@@ -75,10 +76,15 @@ function groundFlight(s,f,party,blocked){
  }
  return null;
 }
-function approachFor(s,f,party,blocked){
- const dest=supportCenter(f);
+function approachFor(s,f,party,blocked,watch=false){
+ const center=supportCenter(f);
+ const choices=groundSpots(f);
+ // Near-side floor route first. Land safely inside the back edge of the top
+ // cap rather than hanging across the active picture.
+ const spots=watch?[...choices.slice(1,3).sort((a,b)=>distance(s,a)-distance(s,b)),...choices.slice(0,1),...choices.slice(3)]:choices;
+ const dest=watch?{x:center.x+(s.x<center.x?-1:1)*Math.min(32,f.w*.28),y:f.y+1}:center;
  if(occupied(dest,party,18))return null;
- for(const from of groundSpots(f)){
+ for(const from of spots){
   if(blocked(from.x,from.y,RADIUS)||occupied(from,party))continue;
   const flight=makeFlight(from,dest,null,f,blocked);
   if(!flight)continue;
@@ -125,25 +131,45 @@ export function interruptFrodoFurniture(s){
  * including during a human UI while stage=furniture-play, so a pending
  * dismount is not starved by the menu.
  */
-export function tickFrodoFurniture(s,dt,party,{furniture=[],blocked=()=>false}={}){
+export function tickFrodoFurniture(s,dt,party,{furniture=[],blocked=()=>false,tvPlaying=false,random=Math.random}={}){
  if(!s||!(dt>0))return false;
  const a=stateFor(s),idle=quiet(party);
  dt=Math.min(.1,dt);
  a.cooldown=Math.max(0,a.cooldown-dt);
+ a.tvRetry=Math.max(0,(a.tvRetry||0)-dt);
+ // A single strong preference per continuous TV session, never a per-frame
+ // chance. Existing rub, treat, ball and friendship scenes may finish first.
+ if(tvPlaying&&!a.tvSession){
+  a.tvPending=random()<FRODO_TV_WATCH_CHANCE;a.tvRetry=.65;
+  if(a.tvPending&&s.stage==='furniture-play'&&a.scene==='television'&&a.phase!=='return-wait'&&a.phase!=='dismount-wait'&&!(a.phase==='flight'&&!a.flight?.dest)){
+   a.tvWatch=true;a.tvPending=false;a.interrupted=false;a.watchTarget=null;
+   if(['rest','tv-pace'].includes(a.phase))a.phase='tv-watch-settle';
+  }else if(s.stage==='furniture-play'&&a.scene==='television')a.interrupted=true;
+ }else if(!tvPlaying&&a.tvSession){a.tvPending=false;if(a.tvWatch)a.interrupted=true;}
+ a.tvSession=tvPlaying;
  if(s.stage!=='furniture-play'){
   if(a.phase){resetPose(s);Object.assign(a,{phase:'',interrupted:false,support:null,flight:null,path:null});}
   a.quiet=idle&&!s.followOwner?a.quiet+dt:0;
-  if(s.stage!=='active'||s.followOwner!=null||!idle||a.cooldown>0||a.quiet<QUIET_SECONDS||occupied(s,party,21))return false;
+  if(s.stage!=='active'||s.followOwner!=null||occupied(s,party,21))return false;
   const find=id=>furniture.find(f=>f.id===id&&f.surfaceHeight>0);
+  if(a.tvPending&&tvPlaying){
+   if(a.tvRetry>0||party.some(p=>p.panel||p.ui||p.ready))return false;
+   const tv=find('television'),initial=tv&&approachFor(s,tv,party,blocked,true);
+   if(!initial){a.tvRetry=1;return false;}
+   Object.assign(a,{scene:'television',perches:[tv],index:0,path:initial.path,flight:initial.flight,phase:'approach',interrupted:false,quiet:0,support:null,pace:0,tvWatch:true,tvPending:false,watchTarget:null});
+   s.stage='furniture-play';s.moving=true;return true;
+  }
+  if(!idle||a.cooldown>0||a.quiet<QUIET_SECONDS)return false;
   const scene=SCENES[a.round%SCENES.length];
+  if(tvPlaying&&scene==='television'){a.round++;a.cooldown=8;return false;}
   const perches=scene==='chairs'?CHAIR_IDS.map(find).filter(Boolean):[find(scene)].filter(Boolean);
   if(!perches.length){a.round++;a.cooldown=8;return false;}
   const initial=approachFor(s,perches[0],party,blocked);
   if(!initial){a.round++;a.cooldown=8;return false;}
-  Object.assign(a,{scene,perches,index:0,path:initial.path,flight:initial.flight,phase:'approach',interrupted:false,quiet:0,support:null,pace:0});
+  Object.assign(a,{scene,perches,index:0,path:initial.path,flight:initial.flight,phase:'approach',interrupted:false,quiet:0,support:null,pace:0,tvWatch:false,watchTarget:null});
   a.round++;s.stage='furniture-play';s.moving=true;return true;
  }
- if(!idle||occupied(s,party,22))a.interrupted=true;
+ if((a.tvWatch?(!tvPlaying||party.some(p=>p.panel||p.ui||p.ready)):!idle)||occupied(s,party,22))a.interrupted=true;
  if(a.phase==='approach'){
   if(a.interrupted)return finish(s,a,blocked);
   if(a.path.length){const p=a.path[0];if(blocked(p.x,p.y,RADIUS)||occupied(p,party,14))return finish(s,a,blocked);if(move(s,p,dt))a.path.shift();return true;}
@@ -165,8 +191,16 @@ export function tickFrodoFurniture(s,dt,party,{furniture=[],blocked=()=>false}={
    if(flight){a.index++;setFlight(s,a,flight);return true;}
    return dismount(s,a,party,blocked);
   }
-  if(a.scene==='television'){a.phase='tv-pace';a.pace=0;return true;}
+  if(a.scene==='television'){a.phase=a.tvWatch?'tv-watch-settle':'tv-pace';a.pace=0;return true;}
   a.phase='rest';a.wait=a.scene==='board'?2.5:1.6;s.perchPose='sit';s.faceX=0;s.faceY=1;return true;
+ }
+ if(a.phase==='tv-watch-settle'){
+  const f=a.support,center=supportCenter(f);
+  const to=a.watchTarget??={x:center.x+(s.x<center.x?-1:1)*Math.min(32,f.w*.28),y:f.y+1};
+  if(move(s,to,dt,38)){
+   a.phase='rest';s.moving=false;s.perchPose='sleep';s.tailFlick=0;s.faceX=to.x<center.x?1:-1;s.faceY=.1;
+  }
+  return true;
  }
  if(a.phase==='tv-pace'){
   const f=a.support;
@@ -176,7 +210,9 @@ export function tickFrodoFurniture(s,dt,party,{furniture=[],blocked=()=>false}={
   return true;
  }
  if(a.phase==='rest'){
-  s.moving=false;a.wait-=dt;
+  s.moving=false;
+  if(a.tvWatch){s.perchPose='sleep';s.tailFlick=((s.tailFlick||0)+dt*.5)%1;return true;}
+  a.wait-=dt;
   if(a.scene==='television'){s.tailFlick=((s.tailFlick||0)+dt*.65)%1;s.perchPose='drape';}
   if(a.wait<=0)return dismount(s,a,party,blocked);
   return true;

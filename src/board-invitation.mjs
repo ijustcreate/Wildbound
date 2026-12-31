@@ -47,9 +47,10 @@ function clearing(c,fill){
 
 // Keep the illustration and typography at their authored logical size but
 // reserve meaningful world space around the centered dialog.
-export function boardInvitationLayout(viewport,partyCount){
+export function boardInvitationLayout(viewport,partyCount,profile=globalThis.wildboundHandheld){
  const {w,h}=viewport,compact=w/h<1.12,width=compact?308:494,height=242+partyCount*38;
- const scale=Math.max(.1,Math.min(.95,(w-16)/width,(h-16)/height,w*(compact?.90:.72)/width,h*.73/height));
+ const handheld=profile?.enabled===true&&profile.panelWidth===720&&profile.panelHeight===480;
+ const scale=handheld?Math.max(.1,Math.min(1,(w-8)/width,(h-8)/height)):Math.max(.1,Math.min(.95,(w-16)/width,(h-16)/height,w*(compact?.90:.72)/width,h*.73/height));
  return {compact,width,height,scale,left:Math.round((w-width*scale)/2),top:Math.round((h-height*scale)/2)};
 }
 export function boardInvitationLabels(p){

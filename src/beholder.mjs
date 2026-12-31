@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 // Beholder combat is an original Wildbound adaptation of the classic
@@ -92,10 +93,10 @@ export function tickBeholder(g, e, p, dt, stats = {}) {
 
 function applyRay(g, e, p, ray, stats) {
   const damage = stats.damage || e.damage || 16;
-  if (ray === 'fear') { p.stun = Math.max(p.stun || 0, 1.1); p.stunMax = p.stun; return; }
-  if (ray === 'sleep') { p.sleeping = Math.max(p.sleeping || 0, 2.2); return; }
-  if (ray === 'petrify') { p.rooted = Math.max(p.rooted || 0, 1.5); return; }
+  if (ray === 'fear') { applyTimedStatus(p,'stun',1.1); p.stunMax = p.stun; return; }
+  if (ray === 'sleep') { applyTimedStatus(p,'sleeping',2.2); return; }
+  if (ray === 'petrify') { applyTimedStatus(p,'rooted',1.5); return; }
   if (ray === 'slow') { p.slowUntil = Math.max(p.slowUntil || 0, g.time + 2.8); return; }
   g.hurt(p, ray === 'death' ? damage * 1.5 : damage, e);
-  if (ray === 'disintegrate') {p.burning = Math.max(p.burning || 0, 1.5);p.burnEnemyDamageScene=hostileDamageScene(g,e);}
+  if (ray === 'disintegrate') {applyTimedStatus(p,'burning',1.5);p.burnEnemyDamageScene=hostileDamageScene(g,e);}
 }

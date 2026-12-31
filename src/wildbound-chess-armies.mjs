@@ -1,6 +1,6 @@
 import {chessShieldWoodPalette} from './wildbound-chess-shield-view.mjs';
 import {carving,crumbleCarving} from './wildbound-chess-carvings.mjs';
-import {drawChessCrest,drawChessFaceplate,drawChessPauldron,drawChessShield} from './wildbound-chess-heraldry.mjs';
+import {drawChessCrest,drawChessFaceplate,drawChessPauldron,drawChessShield,drawChessRankArmor} from './wildbound-chess-heraldry.mjs';
 import {drawCoven} from './wildbound-chess-coven.mjs';
 import {drawChristmasCourt} from './wildbound-chess-christmas.mjs';
 import {drawHolidayGuard} from './wildbound-chess-holiday-guard.mjs';
@@ -23,9 +23,9 @@ export const teamColors = {
 
 const teamMidtones={Azure:'#2856b6',Crimson:'#b1233a',Jade:'#0f8266',Amber:'#c76623',Violet:'#7334ba',Rose:'#be3b7e'};
 const monsterSkin={
-  p:['#476638','#97ce53','#d3ef72'], n:['#25544b','#52a36b','#a2d873'],
+  p:['#3d743c','#9be94a','#dcfa81'], n:['#2d5040','#75b56b','#c5e0a0'],
   b:['#375b39','#7ba453','#c9dc88'], r:['#314d38','#69935b','#a5bd77'],
-  q:['#405a36','#78a655','#bfdc7c'], k:['#3f5129','#83a151','#bcd476']
+  q:['#3c713b','#92ce5e','#d3f794'], k:['#53652a','#a1bd46','#e1ea83']
 };
 const monsterGear={p:'blade',n:'axe',b:'wand',r:'greatsword',q:'staff',k:'axe'};
 // One source cell per pixel. The pole or blade runs down the middle,
@@ -304,8 +304,9 @@ function paintRig(c,unit,team) {
   const role=unit.piece.toLowerCase(), monster=team.monster, dead=team.undead, royal='kq'.includes(role);
   const [d,t,L]=teamColors[team.color];
   const ink='#1c182b', gold=dead?'#d89a55':'#ffca55', bone='#fff2cc';
-  const metal=dead?'#9586b0':'#bcd4e1', shade=dead?'#463456':'#475778';
-  const colors={...chessShieldWoodPalette,'#':ink,h:'#fffcf0',m:metal,v:shade,S:dead?'#31223f':'#2d3754',g:gold,G:'#ffe6a0',
+  const protectedMonster=monster&&'nbr'.includes(role);
+  const metal=dead?'#b6a9d4':protectedMonster?'#bcd4e1':'#b1d8ef', shade=dead?'#58427e':protectedMonster?'#475778':'#375979';
+  const colors={...chessShieldWoodPalette,'#':ink,h:'#fffcf0',m:metal,v:shade,S:dead?'#39264f':'#2d3754',g:gold,G:'#ffe6a0',
     u:'#88432e',o:'#dabb92',d,t,L,T:teamMidtones[team.color],A:'#a53437'};
   const [hide,skin,light]=monsterSkin[role];
   if(monster)Object.assign(colors,{a:'#ed5944',s:skin,z:hide,f:light});
@@ -360,6 +361,10 @@ function paintRig(c,unit,team) {
     const hip=p['hip'+id],knee=p['knee'+id],foot=p['foot'+id];
     plate(hip,knee,heavy?6:dead?2:4,dead?bone:d);
     plate(knee,foot,heavy?5:dead?2:4,dead?metal:shade);
+    if(!protectedMonster&&!dead){
+      plate(knee,offset(foot,side*1,-1),heavy?5:4,metal);
+      limb(c,offset(knee,-1,1),offset(foot,side-1,-1),1,bone);
+    }
     disc(knee,heavy?3:2,2,metal);
     if(!dead || heavy)disc(offset(knee,-1,-1),1,1,bone);
     plate(foot,offset(foot,side*3,0),3,dead?shade:'#844034');
@@ -369,6 +374,12 @@ function paintRig(c,unit,team) {
     plate(shoulder,elbow,heavy?7:dead?2:4,dead?bone:d);
     plate(elbow,hand,heavy?6:dead?2:3,monster?skin:dead?metal:shade);
     drawChessPauldron(stamp,shoulder,heavy,monster);
+    if(!protectedMonster&&!dead){
+      // Bracer and cuff follow the near/far forearm layering.
+      const cuff=offset(hand,(elbow.x-hand.x)*.45,(elbow.y-hand.y)*.45);
+      disc(cuff,heavy?4:3,2,ink);disc(cuff,heavy?3:2,1.5,metal);
+      disc(offset(cuff,-1,-1),1,1,bone);
+    }
     if(id==='L' && 'prn'.includes(role))drawChessShield(stamp,hand,role,team,direction);
     else disc(hand,2,2,dead?bone:metal);
   };
@@ -451,11 +462,16 @@ function paintRig(c,unit,team) {
     if(!back)stamp(role==='k'?['ggddddddgg','ggttggttgg','gGgggggggg']:['...ggg...','..ggtgg..','.ggtttgg.'],p.pelvis.x-5,p.pelvis.y-1,1);
   }
   if(heavy && !dead && !back)stamp(['hhmhhmmmvvvmm','vmGGggggggumv','.vmgggLgggmv.','..vggLtTggv..','...vvgggvv...','.....vgv.....'],p.chest.x-6,p.chest.y-3,1);
+  drawChessRankArmor(stamp,p.chest,role,team,direction);
   for(const id of legs)if(!behind(id))arm(id);
 
   const head=p.head;
   if(monster){
-    const w=heavy?10:role==='k'?9:7;
+    const w=heavy?8:role==='k'?9:7;
+    // Keep the rook's existing body palette; green head has the same light
+    // and skin material as the other goblins so it reads under the hat.
+    const [headHide,headSkin,headLight]=heavy?['#3d703c','#99d25c','#def38a']:[hide,skin,light];
+    if(heavy)Object.assign(colors,{z:headHide,s:headSkin,f:headLight});
     const face=offset(head,side*3,1);
     for(const sign of [-1,1]){
       if(side&&side===sign&&role!=='k')continue;
@@ -464,6 +480,12 @@ function paintRig(c,unit,team) {
         '........####','......##ffz#','....##ffsz#.','..##ffsszz#.',
         '##ffszuzz#..','#fszuuzz#...','#sszzz##....','#sszz#......','.zzz#.......'
       ],3,-6,1);
+      // A goblin rook wears the stone battlements as a hat. The compact
+      // pointed ears emerge below its brim instead of extending the square.
+      if(heavy)stamp([
+        '.....###.','...##ffz#','..#ffsz#.',
+        '#ffsszz#.','#sszz##..','.zz##....'
+      ],5,-2,1);
       if(role==='k'&&(!side||sign!==side))stamp([
         '.........##..','.........#h#.','.........#Gh#','........#hGG#',
         '.......#hhGo#','......#hhGGo#','...###hhGGo#.', '###hhhGGGo#..',
@@ -471,16 +493,29 @@ function paintRig(c,unit,team) {
       ],5,-13,1);
       c.restore();
     }
-    disc(head,w+1,8,ink);disc(head,w,7,hide);disc(offset(head,0,-1),w-1,6,skin);
+    // The hat is still the original, flat stone battlement crest. Under
+    // it the rook has a green, rounded goblin head and recognizable jaw.
+    disc(head,w+1,8,ink);disc(head,w,7,headHide);disc(offset(head,0,-1),w-1,6,headSkin);
     if(back){
-      stamp(heavy?['zsssvvvsssz','zzsvmfvmssz','.zzvmvvmzz.','...vvvvv...']:['fffssssszz','.fssssszzz','..sssszzz.','...zzzzz..'],head.x-5,head.y,1);
+      stamp(heavy?['fffsssssszz','.fsssssszzz','..sssszzzz.','...zzzzzz..']:['fffssssszz','.fssssszzz','..sssszzz.','...zzzzz..'],head.x-5,head.y,1);
     }else{
-      disc(face,w-2,5,skin);
-      if(heavy)stamp([
-        '#zzzzzzzzzzz#','.#zz##L##zz#.','..zz#LhL#zz..','..zsz###zsz..',
-        '...zzsszzz...','.hzzzzzzzzh..','.hG######Gh..','..GGzzzzGG...'
-      ],face.x-6,face.y-2,1);
-      else{
+      disc(face,w-2,5,headSkin);
+      if(heavy){
+        // Long nose and small bone tusks, no stone visor. At a profile only
+        // the near eye is visible, and the nose follows the actual facing.
+        const profile=direction===2||direction===6;
+        const eyes=profile?[side*1]:[-3,3];
+        for(const dx of eyes){
+          disc(offset(face,dx,-1),2,2,ink);
+          disc(offset(face,dx,-1),1,1,'#ffdd63');
+          c.fillStyle=headHide;c.fillRect(Math.round(face.x+dx-1),Math.round(face.y-3),3,1);
+        }
+        const nose=offset(face,side*2,2);
+        disc(nose,3,2,headHide);
+        disc(offset(nose,side,-1),2,1,headLight);
+        const jaw=offset(face,side,4);
+        stamp(profile?['..zzzz..','.G####z.','.zzsszz.','..zzzz..']:['.zzzzzz.','h######h','GsszzssG','.GzzzzG.','..zzzz..'],jaw.x-4,jaw.y-2,1,profile&&side<0);
+      }else{
         for(const dx of (Math.abs(side)&&direction%2===0?[side*2]:[-3,3])){
           disc(offset(face,dx,-1),2,2,ink);
           disc(offset(face,dx,-1),1,1,role==='b'?L:'#ffdd63');
@@ -499,7 +534,8 @@ function paintRig(c,unit,team) {
     }
     if(!back&&'qkb'.includes(role))stamp(['h...h','.h#h.'],face.x-5,face.y+4,1);
     drawChessCrest(stamp,head,role,team);
-    if(heavy&&back)stamp(['..vvLvv..','.vmLtTmv.','vmmgtgmvv','.vvgTgvv.','..vvvvv..'],head.x-4,head.y-2);
+    // No metal visor at the rear: the goblin's green neck remains visible.
+    if(heavy)Object.assign(colors,{z:hide,s:skin,f:light});
   }else{
     disc(head,7,7,ink);
     disc(head,6,6,dead?bone:royal?'#a65535':shade);
@@ -702,14 +738,14 @@ function paintCoven(c,unit,team){
 function paintChristmas(c,unit,team){
   const colors=teamColors[team.color],role=unit.piece.toLowerCase();
   if(role==='n'){
-    drawChessReindeer(c,unit,colors,seat=>{
+    drawChessReindeer(c,unit,colors,(seat,target)=>{
       const rider={...unit,mounted:true,clip:['attack','death','block','hurt'].includes(unit.clip)?unit.clip:'idle'};
       const pose=soldierPose(rider,team);
-      c.save();
-      c.translate(Math.round(seat.x),Math.round(seat.y));
-      c.translate(-Math.round(pose.points.pelvis.x),-Math.round(pose.points.pelvis.y));
-      drawChristmasCourt(c,rider,colors,pose);
-      c.restore();
+      target.save();
+      target.translate(Math.round(seat.x),Math.round(seat.y));
+      target.translate(-Math.round(pose.points.pelvis.x),-Math.round(pose.points.pelvis.y));
+      drawChristmasCourt(target,rider,colors,pose);
+      target.restore();
     });
     return;
   }
@@ -727,13 +763,43 @@ function paintChristmas(c,unit,team){
   }
 }
 
+// One restrained silhouette edge from the actual animated Court sprite.
+// At native board scale this is a roughly one-pixel dark keyline. Cached
+// idle / walk poses reuse the result; projectiles remain unmodified.
+let courtPoseBrush,courtOutlineBrush;
 function paintCourt(c,unit,team){
   const colors=teamColors[team.color];
-  const tip=drawCourt(c,unit,colors,false,unit.shadow===true);
+  const pen=courtPoseBrush??=poseBrush(160,160,80,104);
+  pen.clearRect(-80,-104,160,160);
+  pen.save();
+  const tip=drawCourt(pen,unit,colors,false,unit.shadow===true);
+  pen.restore();
+  const mask=courtOutlineBrush??=poseBrush(160,160,80,104);
+  mask.clearRect(-80,-104,160,160);
+  mask.save();
+  mask.drawImage(pen.canvas,-80,-104);
+  mask.globalCompositeOperation='source-in';
+  mask.fillStyle='#211d30';
+  mask.fillRect(-80,-104,160,160);
+  mask.restore();
+  c.save();
+  c.imageSmoothingEnabled=false;
+  for(const [x,y] of [[-2,0],[2,0],[0,-2],[0,2],[-1,-1],[1,-1],[-1,1],[1,1]]){
+    c.drawImage(mask.canvas,x-80,y-104);
+  }
+  c.drawImage(pen.canvas,-80,-104);
+  c.restore();
   if(unit.spell)drawBolt(c,unit,tip,colors[1],colors[2],'#fff6ca');
 }
 
-function paintMonsterWolf(c,unit,team){drawCourt(c,unit,teamColors[team.color],true);}
+function paintMonsterWolf(c,unit,team){
+ drawCourt(c,unit,teamColors[team.color],true,unit.shadow===true,seat=>{
+  const rider={...unit,mounted:true,clip:['attack','death','block','hurt'].includes(unit.clip)?unit.clip:'idle'};
+  const {points}=soldierPose(rider,team);
+  c.save();c.translate(Math.round(seat.x),Math.round(seat.y));
+  c.translate(-Math.round(points.pelvis.x),-Math.round(points.pelvis.y));paintRig(c,rider,team);c.restore();
+ });
+}
 
 export function drawSoldier(c,unit,team,shadow=false) {
   const {piece,x,y,fall=0}=unit;

@@ -11,10 +11,10 @@ function sprite(w,h,paint){
   paint(canvas.getContext('2d'));
   return canvas;
 }
-export function grass(x,y,seed){
-  const tone=(x+y)&1,variant=noise(seed,x,y)%12,key=variant*2+tone;
+export function grass(x,y,seed,groundOnly=false){
+  const tone=(x+y)&1,variant=noise(seed,x,y)%12,key=variant*2+tone+(groundOnly?24:0);
   if(!tiles.has(key)){
-    const patch=sprite(80,56,c=>drawMeadowPatch(c,0,0,80,56,variant+17));
+    const patch=sprite(80,56,c=>drawMeadowPatch(c,0,0,80,56,variant+17,{blades:!groundOnly}));
     tiles.set(key,sprite(20,14,c=>{
       c.drawImage(patch,0,0,20,14);
       c.fillStyle=tone?'#19463080':'#e3ee888c';

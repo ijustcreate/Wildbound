@@ -331,7 +331,7 @@ export function brinebellDialogueAction(g,p,action){
   if(!choices.some(c=>c.action===action))return true;
   const q=records(p),errand=BRINEBELL_ERRANDS[npc.brinebellSpec.key];
   delete ui.notice;
-  if(action==='fox-cowl-info')ui.notice='The Vixen’s Presto prowls the woods southwest of Castle Greyhaven. Bring me one Vixen Hide and I’ll sew a fox-head hood with a short cape: +20% running speed and twice-as-fast dash recharge.';
+  if(action==='fox-cowl-info')ui.notice='Vixen Queen prowls the woods southwest of Castle Greyhaven. Bring me one Vixen Hide and I’ll sew a fox-head hood with a short cape: +20% running speed and twice-as-fast dash recharge.';
   if(action==='fox-cowl-craft'&&reward(g,p,'vixen_cowl',1,{item:'vixen_hide',qty:1})){
     q.foxCowlCrafted=true;ui.notice='Vixen’s Cowl is ready. Equip it in the head slot for Master Movement: +20% running speed and twice-as-fast dash recharge.';
     g.onSound?.('loot',p);

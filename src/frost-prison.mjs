@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 const controlled=p=>p?.succubusCharm?.remaining>0;
 export function friendlyIceTarget(g,source,target){
@@ -12,7 +13,7 @@ export function breakFriendlyIce(g,source,target){
 }
 export function freezeBansheeTarget(g,p){
  if(p.hp<=0||p.room||p.invincible)return false;
- p.bansheeIce=3;p.frozen=Math.max(p.frozen||0,3);p.charge=0;p.bowAiming=false;p.blocking=false;p.moving=false;p.dashTime=0;p.slideX=p.slideY=0;p.previousInput={};delete p.queuedAttack;
+ applyTimedStatus(p,'bansheeIce',3,true);applyTimedStatus(p,'frozen',3);p.charge=0;p.bowAiming=false;p.blocking=false;p.moving=false;p.dashTime=0;p.slideX=p.slideY=0;p.previousInput={};delete p.queuedAttack;
  g.message?.(p.name+' is frozen! A friendly hit breaks the ice.');return true;
 }
 export function tickPlayerIce(p,dt){

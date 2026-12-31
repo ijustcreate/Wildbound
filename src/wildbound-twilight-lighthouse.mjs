@@ -160,7 +160,7 @@ export function interactLighthouse(game, p, agreed=false) {
     const arrival = target.to === -1 ? { x: DOOR.x, y: DOOR.y + 32 } : old === -1 ? { x: DOOR.x, y: DOOR.y - 17 }
       : target.to > old ? { x: DOWN.x + 22, y: DOWN.y - 3 } : { x: UP.x - 22, y: UP.y + 5 };
     for(const [i,q] of travellers.entries())Object.assign(q, arrival, {x:arrival.x+i*16, jumpHeight: 0, jumpVelocity: 0, swimming: false, moveSpeed: 0, moving: false });
-    spellTransition(game, travellers);
+    spellTransition(game,travellers,{sound:old>=0&&target.to>=0?(target.to>old?'stairsUp':'stairsDown'):'portal'});
   }
   game.persist?.();
   return true;

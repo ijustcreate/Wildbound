@@ -1,5 +1,6 @@
 import {FELIX_ARCADE_ROOM,FELIX_ARCADE_BOUNDS,FELIX_ARCADE_CABINETS,FELIX_ARCADE_FURNITURE,FELIX_ARCADE_FELIX_BED,arcadeCabinetAccess,nearestArcadeCabinet,felixArcadeBlocked} from './felix-arcade-layout.mjs';
-import {expeditionRoom} from './expedition-player-layers.mjs';
+import {expeditionRoom,expeditionPlayers} from './expedition-player-layers.mjs';
+import {arcadeGold} from './felix-arcade-credit.mjs';
 import {createResidentNavigation} from './resident-navigation.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {ITEMS} from './items.mjs';
@@ -123,16 +124,23 @@ const lines={
 };
 const labels={arrival:'How did you get here?',floo:'Why doesn’t the fireplace work for you?',help:'Can I help you find a way out?',visitors:'Has anyone else come through?',time:'How long have you been here?',construct:'What do you mean, a construct?',games:'What should I play?',feedback:'How should I test a game?',art:'What makes good pixel art?',favorites:'What are you into lately?',experiments:'What are you tinkering with?'};
 export function openArcadeFelixDialogue(g,p){
+ // A fresh, deliberate talk in the arcade is the only gift trigger. Never
+ // mint gold in the repeatedly evaluated dialogue view or choice handler.
+ if(!p||p.ui||p.hp<=0||p.room||p.lobbyDisconnected||!expeditionPlayers(g).includes(p)||expeditionRoom(g,p)!==FELIX_ARCADE_ROOM)return false;
  const a=arcadeFelixResident(g);if(!a||!nearArcadeFelix(g,p))return false;
  stand(a);a.phase='wander';a.timer=2;a.cabinet=null;a.target=null;delete a.inspectSpeech;face(a,p);
- p.ui={shop:'npc-dialogue',arcadeFelix:true,ownerDevice:p.device,index:0,node:'hello'};p.consumeInput=true;p.interactUsed=true;p.moving=false;p.charge=0;return true;
+ const gold=arcadeGold(p),gift=!p.spectator&&!p.device?.startsWith('net:')?Math.max(0,5-gold):0;
+ p.ui={shop:'npc-dialogue',arcadeFelix:true,ownerDevice:p.device,index:0,node:'hello',...(gift?{arcadeGoldGift:gift,revision:gift}:{})};p.consumeInput=true;p.interactUsed=true;p.moving=false;p.charge=0;
+ if(gift){p.coins=5;g.persist?.();}
+ return true;
 }
 export function arcadeFelixDialogueView(g,p){
  const a=arcadeFelixResident(g);if(!p.ui?.arcadeFelix||!a)return null;
- const [text,branches]=lines[p.ui.node]||lines.hello;
+ const [normalText,branches]=lines[p.ui.node]||lines.hello;
+ const gift=p.ui.node==='hello'?p.ui.arcadeGoldGift:0,text=gift?'Hey man, do you need some spare change? Here you go.':normalText;
  // A clarification can refer only to the concept this line actually introduced.
  const choices=branches.filter(id=>id!=='construct'||/\bconstruct\b/i.test(text));
- return {title:'Felix',npc:a,text,choices:[...choices.map(id=>({label:labels[id],action:'felix:'+id})),{label:'See you around.',action:'close'}]};
+ return {title:'Felix',npc:a,text,...(gift?{notice:'+'+gift+' gold · '+arcadeGold(p)+' gold available'}:{}),choices:[...choices.map(id=>({label:labels[id],action:'felix:'+id})),{label:'See you around.',action:'close'}]};
 }
 export function arcadeFelixDialogueAction(g,p,action){
  if(!p.ui?.arcadeFelix)return false;

@@ -9,7 +9,7 @@ import {cameraSettings} from './multiplayer-camera.mjs';
 import {withWhaleBoat,whaleInflow} from './whale-fluid.mjs';
 import {drawWhaleWaterSurface,drawWhaleInflow,drawWhaleWake,drawWhaleReflections,drawWhaleDrips} from './whale-water-art.mjs';
 import {drawWhaleLining,drawLiningGlints} from './whale-chamber-detail.mjs';
-import {drawFishingLine,fishingBobbing} from './water-fishing.mjs';
+import {drawFishingLine,drawFishingSchool,drawFishingResult,drawFishingHud,fishingPromptLabel,fishingFeedbackLabel,fishingPole} from './water-fishing.mjs';
 import {cabinPoint,withCabinProjection} from './wayfarer-cutaway.mjs';
 export {drawOceanWhale} from './ocean-whale-art.mjs';
 const roomSurfaces=new WeakMap();
@@ -26,9 +26,11 @@ function sceneActors(c,g,p,animator,time,bob){
    for(const side of [-1,1]){const wave=Math.sin(time*4+side)*2;line(c,'#9cbcb0aa',a.x+side*7,a.y+2,a.x+side*(16+wave),a.y,1);}
   }else{animator?.drawPlayerShadow?.(c,a,time,43);animator?.draw(c,a,time,43);}
   };
+  if(q&&!p.whaleCabin&&fishingPole(q))drawFishingSchool(c,g,q,{whale:true});
+  if(q&&!p.whaleCabin)drawFishingLine(c,q,time,{whale:true,layer:'back'});
   if(p.whaleCabin)withWhaleBoat(c,time,paint);
   else if(!q||q.whaleDeck||q.whaleClimb)withWhaleBoat(c,time,paint);else paint();
-  if(q&&!p.whaleCabin)drawFishingLine(c,q,time,{whale:true});
+  if(q&&!p.whaleCabin){drawFishingLine(c,q,time,{whale:true,layer:'front'});drawFishingResult(c,g,q,{whale:true});}
  }
 }
 function hud(c,g,p,w,h,time,tide){
@@ -44,7 +46,8 @@ function hud(c,g,p,w,h,time,tide){
  const prompt=whalePrompt(p),use=actionInputLabel(g,p,'interact');
  let text=prompt?use+' · '+prompt.toLowerCase():'';
  if(p.whaleClimb)text='Climbing '+(p.whaleClimb.up?'aboard…':'down…');
- if(p.waterFishing)text=fishingBobbing(p.waterFishing)?actionInputLabel(g,p,'jump')+' / '+use+' · Reel in': 'Watch the bobber';
+ if(p.waterFishing)text=fishingPromptLabel(g,p);
+ else text=fishingFeedbackLabel(g,p)||text;
  if(p.whaleEscapeSequence)text='Pepper smoke curls up the chimney…';
  if(p.whaleFall)text='The current pulls you into darkness…';
  if(text){c.font='12px system-ui';const width=Math.min(w-24,Math.max(150,c.measureText(text).width+28));r(c,w/2-width/2,h-39,width,26,'#101e25ed');c.textAlign='center';c.fillStyle='#e4d4ae';c.fillText(text,w/2,h-22,w-40);}
@@ -82,13 +85,13 @@ export function drawWhaleRoom(out,g,p,animator,view={width:640,height:480}){
  out.save();out.imageSmoothingEnabled=false;r(out,0,0,w,h,'#101821');out.save();
  out.translate(w/2,h/2);out.rotate(reduced?0:Math.sin(time*.61)*.008+Math.sin(time*.97)*.003);out.scale(1.025,1.025);out.translate(-w/2,-h/2);
  out.translate(Math.round(w/2-cx*zoom+shake),Math.round(h/2-cy*zoom));out.scale(zoom,zoom);out.drawImage(surface,0,0);out.restore();
- hud(out,g,p,w,h,time,tide);
+ hud(out,g,p,w,h,time,tide);drawFishingHud(out,g,p,w,h,{whale:true,camera:{x:cx,zoom}});
  const fade=Math.max(p.whaleFade||0,p.whaleFall?Math.min(1,p.whaleFall.age/1.1):0,p.whaleEscapeSequence?Math.max(0,(p.whaleEscapeSequence.age-2)/.9):0);
  if(fade>0){out.globalAlpha=fade;r(out,0,0,w,h,'#090f18');}
  out.restore();
 }
 export function drawWhaleTransition(c,g,w,h,ownerIds){
  const players=(g.players||[]).filter(p=>!ownerIds?.length||ownerIds.includes(p.id));
- const alpha=Math.max(0,...players.map(p=>p.room?0:Math.max(p.whaleFade||0,Math.min(1,(whaleShadowPose(p.whaleHunt).age-17)*1.1))));
+ const alpha=Math.max(0,...players.map(p=>p.room?0:Math.max(p.whaleFade||0,Math.max(0,Math.min(1,(whaleShadowPose(p.whaleHunt).breachAge-.80)/.32)))));
  if(alpha>0){c.save();c.globalAlpha=alpha;r(c,0,0,w,h,'#090f18');c.restore();}
 }

@@ -110,7 +110,7 @@ export function createClawGame({canvas=null,game=null,hero=null,playerId=null,se
  }
  function restart(){return start()}
  function setPaused(value=true){if(disposed)return false;if(value&&mode==='playing'){pausedFrom=mode;mode='paused';sound('stop');notify(true);return true}if(!value&&mode==='paused'){mode=pausedFrom;notify(true);return true}return false}
- function prepDrop(){if(phase!=='aim'||!live().length)return false;if(clawChuteContains(x,z)){sound('deny');note('MOVE OVER THE PRIZE BED',2);return false;}return paidArcadeStart(game,owner,()=>{attempts++;record.dropSerial=((record.dropSerial||0)+1)>>>0;slipOutcome=clawSlipOutcome(record.seed,record.dropSerial);wiggle=0;lastAim={x,z};target=null;picked=null;pickInfo=null;slip=false;phase='lowering';elapsed=0;descent=0;close=0;lastResult=null;sound('lower');note('CLAW DESCENDING',2);return true},{onDenied:()=>{sound('deny');note('NEED 1 GOLD PER DROP',4)}})}
+ function prepDrop(){if(phase!=='aim'||!live().length)return false;if(clawChuteContains(x,z)){sound('deny');note('MOVE OVER THE PRIZE BED',2);return false;}return paidArcadeStart(game,owner,()=>{attempts++;record.dropSerial=((record.dropSerial||0)+1)>>>0;slipOutcome=clawSlipOutcome(record.seed,record.dropSerial);wiggle=0;lastAim={x,z};target=null;picked=null;pickInfo=null;slip=false;phase='lowering';elapsed=0;descent=0;close=0;lastResult=null;sound('lower');note('CLAW DESCENDING',2);return true},{creditAnchor:canvas?.parentElement,onDenied:()=>{sound('deny')}})}
  function chooseOnClose(){
   const h=hook(),pickedInfo=clawGripTarget(live(),h.x,h.z);
   if(pickedInfo){picked=pickedInfo.p;

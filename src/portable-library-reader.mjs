@@ -23,6 +23,11 @@ const element=(tag,cls='',text='')=>{
   return n;
 };
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
+// Exact landscape H700 profile; normal desktop/mobile/split layouts retain
+// their original chrome and page count. Also used by HeroUI's outer reader.
+export function handheldReaderChrome(w,h,profile=globalThis.wildboundHandheld){
+  return profile?.enabled===true&&w>=650&&w<=760&&h>=390&&h<=520&&w>h;
+}
 const button=(caption,action,cls='')=>{
   const n=element('button',cls,caption);n.type='button';n.addEventListener('click',action);return n;
 };
@@ -50,7 +55,7 @@ function appendProse(parent,p,chapter) {
     for(const part of text.trim().split(/\n\s*\n/))parent.append(element('p','',part.replace(/\s*\n\s*/g,' ')));
   }
 }
-function pageLeaf(record,index,jump) {
+function pageLeaf(record,index,jump,showBlankNote=false) {
   const leaf=element('article','plr-leaf');
   if(!record.pages[index]){leaf.classList.add('plr-blank');return leaf;}
   leaf.dataset.page=String(index);
@@ -86,6 +91,11 @@ function pageLeaf(record,index,jump) {
     }
   }
   appendProse(body,p,chapter);
+  if(showBlankNote&&!body.children.length){
+    const empty=element('div','plr-empty-leaf-note');
+    empty.append(element('strong','','Blank page in the original edition'),element('small','','Turn to the next page to continue.'));
+    body.append(empty);
+  }
   return leaf;
 }
 export function createPortableLibraryReader({container=document.body,onClose,onPageChange,loadBook=loadPortableLibraryBook,focusOnOpen=true,mode:initialMode='book',onModeChange}={}) {
@@ -118,19 +128,26 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
   const pointers=new Map();
   const padHelp='Up: view mode | Down: controls | LB/RB: pages | LT/RT: zoom | Y: tools | B: back/close';
   const readerHelp=help.textContent,physicalHelp='Drag a page corner · L / R turn · LT / RT zoom · Right stick pan · View mode · B close';
-  const wide=()=>root.clientWidth>=690;
+  const compactChrome=()=>root.classList.contains('plr-h700-compact');
+  function syncHandheldChrome(){
+    const compact=handheldReaderChrome(root.clientWidth,root.clientHeight);
+    root.classList.toggle('plr-h700-compact',compact);
+    return compact;
+  }
+  const wide=()=>root.clientWidth>=690&&!(mode==='ereader'&&compactChrome());
   const portraitPhysical=()=>root.clientWidth<690&&root.clientHeight>root.clientWidth*1.07;
   const portraitHelp='Swipe left or right · Pinch to zoom · Pan when zoomed';
   function refreshSize(){
     if(!active)return;
-    const isSingle=!wide();
-    if(single!==isSingle){single=isSingle;if(mode==='ereader')render();}if(mode==='book'){syncPageFocus();fitPhysical();}else fitEreader();
+    const wasCompact=compactChrome(),compact=syncHandheldChrome(),isSingle=!wide();
+    if(single!==isSingle||wasCompact!==compact){single=isSingle;if(mode==='ereader')render();}
+    if(mode==='book'){syncPageFocus();fitPhysical();}else{updateHelp();fitEreader();}
   }
   if(typeof ResizeObserver!=='undefined') {
     blurResize=new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(refreshSize,0);});blurResize.observe(root);
   }
   function syncModeClass(){
-    const real=mode==='book';if(!real){pageFocus=false;root.classList.remove('plr-page-focus');}root.classList.toggle('plr-physical-mode',real);root.classList.toggle('plr-one-page',!real&&single);root.dataset.readerMode=mode;
+    const real=mode==='book';syncHandheldChrome();single=!wide();if(!real){pageFocus=false;root.classList.remove('plr-page-focus');}root.classList.toggle('plr-physical-mode',real);root.classList.toggle('plr-one-page',!real&&single);root.dataset.readerMode=mode;
     modeButton.textContent=real?'E-reader':'Physical book';modeButton.setAttribute('aria-label',real?'Switch to E-reader':'Switch to physical book');
     // Only the physical view uses a unified bottom bar. E-reader keeps its
     // original navigation DOM and accessible controls.
@@ -206,13 +223,20 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     }
     physicalCanvas.style.width=canvasWidth+'px';physicalCanvas.style.height=canvasHeight+'px';physicalCanvas.style.marginTop='0';
   }
-  function updateHelp(){help.textContent=padActive?padHelp:mode==='book'?(pageFocus?portraitHelp:physicalHelp):readerHelp;root.dataset.padActive=String(padActive);}
+  function updateHelp(){
+    // Existing positional actions, not new bindings. Correct physical
+    // handheld labels while retaining desktop help.
+    const h700=compactChrome();
+    help.textContent=padActive&&h700?'↑ Mode · ↓ Controls · L1/R1 Page · L2/R2 Zoom · X Tools · A Back':padActive?padHelp:mode==='book'?(pageFocus?portraitHelp:physicalHelp):readerHelp;
+    coverView.title=h700?'Cover (Y)':'Cover (X)';minus.title=h700?'Zoom out (L2)':'Zoom out (LT)';plus.title=h700?'Zoom in (R2)':'Zoom in (RT)';modeButton.title=h700?'View mode (Select / Start)':'View mode (View / Select)';
+    root.dataset.padActive=String(padActive);
+  }
   function activeZoom(){return mode==='book'?zoom:ereaderZoom;}
   function syncZoomControls(){
     const z=activeZoom();physicalView.classList.toggle('plr-zoomed',zoom>1);
     plus.disabled=z>=3;minus.disabled=z<=1;minus.textContent=mode==='ereader'?'A−':'−';plus.textContent=mode==='ereader'?'A+':'+';
     minus.setAttribute('aria-label',mode==='ereader'?'Decrease text size':'Zoom out');plus.setAttribute('aria-label',mode==='ereader'?'Increase text size':'Zoom in');
-    reset.textContent=z===1?'Fit':Math.round(z*100)+'%';root.style.setProperty('--plr-ereader-zoom',String(ereaderZoom));
+    reset.textContent=z===1?'Fit':Math.round(z*100)+'%';root.style.setProperty('--plr-ereader-zoom',String(ereaderZoom));root.style.setProperty('--plr-h700-text-size',Math.round(170*ereaderZoom)/10+'px');
     repairPadFocus();
   }
   function setZoom(value){
@@ -320,6 +344,13 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
   // page rectangle is never stretched into the surrounding game panel.
   function fitEreader(){
     if(!record||mode!=='ereader'||spread.hidden)return;
+    if(compactChrome()){
+      // E-reader is a scrolling text leaf, not a reduced paper simulation.
+      // Fill the stage and retain the original leaf and page index.
+      const w=stage.clientWidth-4,h=stage.clientHeight-4;if(w<=30||h<=30)return;
+      spread.style.width=Math.floor(w)+'px';spread.style.height=Math.floor(h)+'px';
+      spread.style.justifySelf='center';spread.style.alignSelf='center';return;
+    }
     const raw=Number(record.format?.widthPt)/Number(record.format?.heightPt),ratio=Number.isFinite(raw)?clamp(raw,.55,.9):.72;
     const count=single?1:2,w=stage.clientWidth-8,h=stage.clientHeight-11;if(w<=30||h<=30)return;
     const frameX=18+(count-1),frameY=21;
@@ -331,8 +362,8 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
   function render(direction=0) {
     if(!record||mode!=='ereader')return;
     root.classList.toggle('plr-one-page',single);
-    spread.replaceChildren(pageLeaf(record,index,jump));
-    if(!single)spread.append(pageLeaf(record,index+1,jump));
+    spread.replaceChildren(pageLeaf(record,index,jump,compactChrome()));
+    if(!single)spread.append(pageLeaf(record,index+1,jump,compactChrome()));
     if(direction&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const moving=spread.children[direction>0?Math.max(0,spread.children.length-1):0];
       moving?.animate?.([{transform:'perspective(900px) rotateY('+(-direction*12)+'deg)',opacity:.35,filter:'brightness(.75)'},{transform:'perspective(900px) rotateY(0)',opacity:1,filter:'brightness(1)'}],{duration:280,easing:'ease-out'});
@@ -347,7 +378,7 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     if(!meta)return false;
     const token=++request;active=true;selected=meta;record=null;tocOpen=false;index=0;padActive=false;setPadFocus(null);axisX=axisY=0;priorButtons=[];triggerState=[{held:false,next:0},{held:false,next:0}];zoom=ereaderZoom=1;
     stopNarration();manualFocus=false;stopPhysical();localClose=options.onClose;localPageChange=options.onPageChange;localModeChange=options.onModeChange;localBookmarkChange=options.onBookmarkChange;markedPage=Number.isInteger(options.bookmark)?options.bookmark:null;mode=(options.mode??initialMode)==='ereader'?'ereader':'book';syncModeClass();
-    root.hidden=false;
+    root.hidden=false;syncHandheldChrome();updateHelp();
     root.style.setProperty('--plr-cover',meta.coverColor);
     title.textContent=meta.title;author.textContent=meta.author;cover.textContent=glyphs[meta.motif]||'✦';
     status.hidden=false;physicalView.hidden=physicalTools.hidden=true;status.textContent='Opening the book…';spread.hidden=true;
@@ -485,5 +516,5 @@ export function createPortableLibraryReader({container=document.body,onClose,onP
     if(left)move(-1);else if(right)move(1);else if(up)focusNavigate('up');else if(down)focusNavigate('down');else if(pressed(0))move(1);
     return true;
   }
-  return {open,close,destroy,controller,goTo:jump,move,toggleContents,setMode,get mode(){return mode;},get zoom(){return activeZoom();},get pageFocus(){return pageFocus&&mode==='book';},get physicalState(){return physical?.state()||null;},get active(){return active;},get book(){return selected;},get page(){return index;},get element(){return root;}};
+  return {open,close,destroy,controller,refreshSize,goTo:jump,move,toggleContents,setMode,get mode(){return mode;},get zoom(){return activeZoom();},get pageFocus(){return pageFocus&&mode==='book';},get physicalState(){return physical?.state()||null;},get active(){return active;},get book(){return selected;},get page(){return index;},get element(){return root;}};
 }

@@ -1,3 +1,4 @@
+import {handheldPadText} from './handheld-profile.mjs';
 import {observeArcadeResult,arcadeResultPending,expireArcadeResult,payArcadeContinuation,mountArcadeResult,mountArcadeTerminal,setArcadeResultNotice,refreshArcadeResult} from './felix-arcade-results.mjs';
 import {isActiveArcadeRound} from './felix-arcade-question.mjs';
 import {skyThemeTitle} from './felix-arcade-sky-theme.mjs';
@@ -41,11 +42,11 @@ export function createArcadeParty({world,hero,dialog,stage,invites,config,gameId
  function valid(p){return expeditionPlayers(world).includes(p)&&p.hp>0&&!p.spectator&&!p.lobbyDisconnected&&expeditionRoom(world,p)===expeditionRoom(world,hero)&&expeditionReality(world,p)===expeditionReality(world,hero)&&p.device===((pending.get(p.id)||joined.get(p.id))?.device);}
  function clear(r){r.keys.clear();r.pad=neutral();r.pointer=neutral();r.fire=false;r.action=false;r.drop=false;r.duelAttack=null;r.secondary=false;r.secondaryDown=false;r.actionDown=false;r.pointerTap=null;r.direction=0;}
  function select(r,n,v){if(r.profileEditor){r.profileEditor.navigate(n,v);return;}if(!r.choices.length)return;do{r.selection=(r.selection+n+r.choices.length)%r.choices.length;}while(n&&r.choices[r.selection]?.disabled&&r.choices.some(b=>!b.disabled));if(r.engine.getState().mode==='upgrade')setHuntUpgradeSelection(r.engine,r.choices,r.selection);else r.choices.forEach((b,i)=>b.classList.toggle('cab-selected',i===r.selection));}
- function pay(r,begin){return paidArcadeStart(world,r.player,()=>beginArcadeRecordRun(r,begin),{onDenied:()=>{r.creditDenied=true;r.score.textContent='NEED 1 GOLD';},onPaid:()=>{r.creditDenied=false;}});}
+ function pay(r,begin){return paidArcadeStart(world,r.player,()=>beginArcadeRecordRun(r,begin),{creditAnchor:r.canvas.parentElement,onDenied:()=>{},onPaid:()=>{r.creditDenied=false;}});}
  function begin(r){const m=r.engine.getState();if(r.engine.confirmStart&&(m.freeStart??!m.heroChoosing))return r.engine.confirmStart()!==false;return pay(r,()=>r.engine.confirmStart?r.engine.confirmStart():r.engine.start());}
  function restart(r){const old=r.profileSlot,full=r.noCheckpoint;if(r.engine.getState().mode==='paused')fresh(r);if(r.engine.getState().freeRestart){if(beginArcadeRecordRun(r,()=>r.engine.restart())===false){r.profileSlot=old;r.noCheckpoint=full;return false;}}else if(!pay(r,()=>r.engine.restart())){r.profileSlot=old;r.noCheckpoint=full;return false;}sync(r);checkpoint(r);return true;}
  function finishResult(r){const result=r.result;if(!result)return false;result.ending=true;checkpoint(r,true);if(result.mode==='won'&&r.engine.getState().campaignWon&&r.engine.returnToMap){r.engine.returnToMap();sync(r);checkpoint(r);return true;}clear(r);r.engine.dispose?.();r.engine=null;r.result=null;r.recordRunId=null;r.creditDenied=false;r.profileEditing=false;r.key='';r.engine=r.createEngine();r.engine.setControlLayout?.(r.device);r.needsRelease=true;sync(r);return true;}
- function buyResultCredit(r){return payArcadeContinuation(r,world,r.player,()=>{r.creditDenied=true;setArcadeResultNotice(r,'NEED 1 GOLD');},()=>{r.creditDenied=false;clear(r);r.needsRelease=true;sync(r);checkpoint(r);});}
+ function buyResultCredit(r){return payArcadeContinuation(r,world,r.player,()=>{},()=>{r.creditDenied=false;clear(r);r.needsRelease=true;sync(r);checkpoint(r);},r.canvas.parentElement);}
  function confirm(r){
   const mode=r.engine.getState().mode;
   if(r.result){if(!r.result.payable)finishResult(r);return;}

@@ -17,7 +17,7 @@ export function rvEntry(g,v,p){
   if(q.along>=-79&&q.along<=-22&&Math.abs(Math.abs(q.side)-(v.w||96)*.54)<25){
    const id=q.side<0?'driver':'front';
    if(v.seats?.[id]==null&&(id!=='driver'||v.occupiedBy==null))
-    return {vehicle:v,seat:{id,label:id==='driver'?'Drive RV':'Ride in cab'},cab:true,distance:-4};
+    return {vehicle:v,seat:{id,label:id==='driver'?'Drive RV':'Ride in cab'},point:carProject(v,(id==='driver'?-1:1)*(v.w||96)*.54,-51),cab:true,distance:-4};
   }
   return;
  }
@@ -26,7 +26,7 @@ export function rvEntry(g,v,p){
  if(q.along<=19&&Math.abs(q.side)>=7){
   const seat=q.side<0?'driver':'front';
   if(v.seats?.[seat]==null&&(seat!=='driver'||v.occupiedBy==null))
-   return {vehicle:v,seat:{id:seat,label:seat==='driver'?'Drive RV':'Ride in cab'},cab:true,distance:-4};
+   return {vehicle:v,seat:{id:seat,label:seat==='driver'?'Drive RV':'Ride in cab'},point:carProject(v,seat==='driver'?-12:12,12),cab:true,distance:-4};
  }
  if(q.along<=20&&Math.abs(q.side)<7)return action('bed','Rest in loft bed');
  let best=null,range=34;

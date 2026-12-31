@@ -1,7 +1,7 @@
 import {guardianIcons} from './guardian-icons.mjs';
 import {shieldIcon,shieldIds} from './shield-art.mjs';
 import {snackPainters,paintSmallSnack} from './maple-snack-icons.mjs';
-import {paintFishingItem} from './fishing-item-art.mjs';
+import {paintFishingItem,FISH_ART_IDS} from './fishing-item-art.mjs';
 import {rainwrightIcons} from './rainwright-icons.mjs';
 import {safariIcons} from './safari-hunter-icons.mjs';
 import {vixenIcons} from './vixen-cowl-art.mjs';
@@ -337,7 +337,7 @@ function paintFishingPole(c){
  r(33,16,3,6,'#aa5441');r(33,16,3,2,'#ecd3ac');
 }
 PAINTERS.whale_fishing_pole=paintFishingPole;
-for(const type of ['silverfin','amber_perch','blue_darter','castaway_boot'])
+for(const type of [...FISH_ART_IDS,'castaway_boot'])
  PAINTERS[type]=c=>paintFishingItem(c,type);
 
 PAINTERS.broken_phylactery=c=>{

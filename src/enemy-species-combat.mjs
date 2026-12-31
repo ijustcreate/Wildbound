@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
 import {hornedPriestCanHeal,hornedPriestHealAmount} from './horned-king-phase.mjs';
@@ -232,7 +233,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
      s.hits.push(q.id);const hp=q.hp,impact=g.hurt(q,e.damage,e,{charge:true});
      if(impact==='caught'){blocker=q;break;}
      if(impact==='hit'||impact==='blocked')s.rushContact=true;
-     if(e.kind==='tsetse'&&q.hp<hp&&q.hp>0)q.sleeping=Math.max(q.sleeping||0,2);
+     if(e.kind==='tsetse'&&q.hp<hp&&q.hp>0)applyTimedStatus(q,'sleeping',2);
     }
     // Solid bodies can stop a rush on the same step that makes contact.
     if(stopped){wall=!s.rushContact&&!(beh.jump&&e.jumpHeight>0&&e.jumpVelocity>0);break;}

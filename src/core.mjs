@@ -1,3 +1,5 @@
+import {applyTimedStatus,captureTimedStatusFrame,finishTimedStatusFrame} from './timed-status.mjs';
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {frightenLootScavengers} from './loot-scavengers.mjs';
 import {hitLighthouseRailing} from './wildbound-twilight-lighthouse.mjs';
 import {expeditionRoom} from './expedition-player-layers.mjs';
@@ -26,6 +28,8 @@ import {tickSpeciesCombat,speciesPhase} from './enemy-species-combat.mjs';
 import {tickHornedKingPhase} from './horned-king-phase.mjs';
 import {reedShark} from './reed-shark-data.mjs';
 import {tickReedShark} from './reed-shark-encounters.mjs';
+import {tickArmoredCrabDefense} from './crab-shell-defense.mjs';
+import {tickTikiBeachCombat} from './tiki-crab-encounter.mjs';
 import {tickWildBiomeLeash,tickWildSkirmish,wildBiomeTargets,applyNortheastShoreSpecies} from './wild-biome-spawns.mjs';
 import {tickWildSlimeBoss,wildSlimeTargets} from './wild-slime-boss-combat.mjs';
 import {voidMoonveilKill} from './void-moonveil-quest.mjs';
@@ -126,6 +130,7 @@ import {tickHovercars,tickHovercarPlayer,hovercarsFor} from './museum-hovercar.m
 import {tickMoonwalk} from './wildbound-desktop-moonwalk.mjs';
 import {arenaCanFight,arenaFighter,arenaPlayerSource,inDiagonArena} from './diagon-arena-layout.mjs';
 import {arenaKnockout} from './diagon-arena.mjs';
+import {ashenPlayerDamageAllowed,ashenKnockout} from './ashen-duel.mjs';
 import {hogwartsDuelKnockout} from './hogwarts-duelling-club.mjs';
 import {hogwartsDuelAttackAllowed,hogwartsDuelTargetRule} from './hogwarts-duelling-rules.mjs';
 import {scoobyCaseKnockout} from './scooby-tunnel-cases.mjs';
@@ -150,7 +155,8 @@ import {tickControlledWater} from './controlled-water.mjs';
 import {houseKeepsWorld} from './house-victory.mjs';
 import {tickQuicksand,tickQuicksandLoot} from './quicksand.mjs';
 import {tickEnemyQuicksand,skirtEnemySand,sandStepClear,rescueSandLoot} from './enemy-quicksand.mjs';
-import {tickBoardSequence} from './board-sequence.mjs';
+import {boardReadingActive,rememberBoardReaderInput,releaseBoardReaderInput,tickBoardSequence} from './board-sequence.mjs';
+import {tickHomesteadBoardRead} from './homestead-board.mjs';
 import {skipFinishedBoardTurns} from './board-turns.mjs';
 import {canHitEventTestBoard,hitEventTestBoard,tickEventTestBoardPresentation} from './event-test-board.mjs';
 import {tickWolf, wolfPack} from './wolf-pack.mjs';
@@ -1041,8 +1047,10 @@ export class Game {
     this.log = this.log.slice(0, 5);
   }
   hurt(p, amount, source, {charge = false,shieldChecked=false,reportBlock=false,unmitigated=false,damageOrigin} = {}) {
+    if(!ashenPlayerDamageAllowed(this,p,source))return;
     if(expeditionRoom(this,p)==='felix-arcade')return; // Safe practice room, even when PvP is enabled.
     if(p.fate==='ghost'||source?.fate==='ghost')return;
+    if(source&&!this.players.includes(source)&&trainOutsideCombatBlocked(this,source,p))return;
     if(hogwartsDuelTargetRule(this,source,p)===false)return;
     const realmDamage=twilightEnemyDamageFactor(this,p,source,damageOrigin);
     if(p.lupinWerewolf){
@@ -1118,6 +1126,7 @@ export class Game {
     }
     if(p.hp===0)p.deathFall=deathDirection(p,source);
     if(p.hp===0&&scoobyCaseKnockout(this,p))return charge?'hit':undefined;
+    if(p.hp===0&&ashenKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&hogwartsDuelKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&inDiagonArena(this)&&arenaKnockout(this,p,source))return charge?'hit':undefined;
     if(resolveHardcoreDeath(this,p))return charge?'hit':undefined;
@@ -1356,7 +1365,7 @@ export class Game {
         if(e.rainwright&&dealtDamage>0&&hands.some(({item})=>item===ITEMS.ritual_dagger))brakeRainwright(this,p,e);
         if(p.equipment.hand1==='reaper_scythe'&&livingDamage>0)p.hp=Math.min(p.maxHp||100,p.hp+livingDamage*stat(p,'reaperLifeSteal'));
         if(livingDamage>0&&(p.equipment.hand1==='alan_jungle_knife'||p.equipment.hand2==='alan_jungle_knife')&&stat(p,'jumanjiVines')>0&&(p.jumanjiVineCooldown||0)<=0){
-          e.frozen=Math.max(e.frozen||0,2);e.jumanjiVines=2;
+          applyTimedStatus(e,'frozen',2);applyTimedStatus(e,'jumanjiVines',2,true);
           p.hp=Math.min(p.maxHp||100,p.hp+8);p.jumanjiVineCooldown=12;
           this.effects.push({x:e.x,y:e.y-25,text:'JUNGLE’S CALL',color:'#8fcf70',life:1.2});
         }
@@ -1941,8 +1950,9 @@ export class Game {
       }
       if(e.kind==='skeleton_boss'&&tickHornedKingPhase(this,e,dt,speciesPhase))continue;
       if(e.kind==='squirrel'&&(e.hp<=0||e.faction==='ally'||e.allyOwner!=null||e.controlledBy!=null))clearSquirrelCanopy(this,e);
+      if(tickArmoredCrabDefense(e,dt))continue;
       if(launched?.has(e))continue;
-      if(e.kind==='squirrel'&&tickSquirrelTree(this,e,dt,targets))continue;
+      if(e.kind==='squirrel'&&tickSquirrelTree(this,e,dt,targets.filter(p=>!trainOutsideCombatBlocked(this,e,p))))continue;
       if(tickEnemyQuicksand(this,e,dt))continue;
       if(tickEnemyIceWater(this,e,dt))continue;
       if((e.kind==='shore_goblin'||e.kind==='bullywug')&&tickMurlocFireEscape(this,e,dt,true))continue;
@@ -1958,11 +1968,11 @@ export class Game {
       if(e.hp>0&&tickRaven(this,e,dt))continue;
       if(e.kind==='spider_egg'&&e.wildSpawnKey){tickSpider(this,e,dt);continue;}
       // Skunks flee local players and predators before enemy leash/tactics can take control.
-      if(e.kind==='skunk'&&e.hp>0&&!e.frozen&&!e.stun&&tickCreaturePackActor(this,e,dt,targets))continue;
+      if(e.kind==='skunk'&&e.hp>0&&!e.frozen&&!e.stun&&tickCreaturePackActor(this,e,dt,targets.filter(p=>!trainOutsideCombatBlocked(this,e,p))))continue;
       const lupinTarget=lupinTargetForEnemy(lupin,e);
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
-      let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p)&&(e.kind==='succubus'||!isCharmed(p))));
+      let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p,this)&&(e.kind==='succubus'||!isCharmed(p))));
       alive=overlookGhostTargets(this,e,alive);
       observeEnemyAggro(this,e,alive,creatures[e.kind]?.stats?.detection);
       if(e.trialRole==='shadow'||e.trialRole==='spirit'||e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}
@@ -1972,6 +1982,7 @@ export class Game {
         if(e.wildSlimeReadyAt>this.time){e.moving=false;continue;}
       }
       if(reedShark(e.kind)&&e.faction!=='ally'){tickReedShark(this,e,alive,dt);continue;}
+      if(tickTikiBeachCombat(this,e,dt,alive))continue;
       if(e.wildSpawnKey&&tickWildSkirmish(this,e,dt,alive,damageEnemy))continue;
       if(tickFoxSquirrelChase(this,e,dt,alive,{surface:waterAt,radius:actorRadius,offset:collisionOffset}))continue;
       if(tickWildBiomeLeash(this,e,dt,alive))continue;
@@ -2035,7 +2046,7 @@ export class Game {
           e.timer-=dt;if(e.timer<=0){e.humanoidTrapRecovery=false;e.state='hunt';}continue;
         }
         const trap=e.state!=='snared'&&this.traps.find(t=>t.life>0&&distance(t,e)<30);
-        if(trap?.variant==='slow')e.rooted=Math.max(e.rooted,.5);
+        if(trap?.variant==='slow')applyTimedStatus(e,'rooted',.5);
         else if(trap){
           e.humanoidTrapRecovery=triggerEnemyTrap(this,e,trap);
           e.succubusAttack=null;e.succubusWindup=0;e.succubusAim=null;e.succubusFlightHeight=0;
@@ -2379,7 +2390,7 @@ export class Game {
       }
       const trap = this.traps.find((t) => t.life > 0 && distance(t, e) < 30);
       if (trap && trap.variant === "slow") {
-        e.rooted = Math.max(e.rooted || 0, 0.5);
+        applyTimedStatus(e,'rooted',.5);
         this.moveActor(e, (trap.x - e.x) * dt * 0.1, (trap.y - e.y) * dt * 0.1);
       }
       if (trap && trap.variant !== "slow") {
@@ -2412,7 +2423,7 @@ export class Game {
                 const before = q.hp;
                 this.hurt(q, e.damage, e);
                 if (aiKind === "golem" && q.hp < before && q.hp > 0) {
-                  q.stun = cfg?.stats.stunDuration ?? 1.5;
+                  applyTimedStatus(q,'stun',cfg?.stats.stunDuration??1.5,true);
                   q.stunMax = q.stun;
                   const d = distance(e, q) || 1;
                   this.moveActor(
@@ -2421,7 +2432,7 @@ export class Game {
                     ((q.y - e.y) / d) * (cfg?.stats.knockback ?? 85),
                   );
                 }
-                if (beh.root && !stat(q, "rootResist")) q.rooted = 1.5;
+                if (beh.root && !stat(q, "rootResist")) applyTimedStatus(q,'rooted',1.5,true);
               }
             if (aiKind === "vine")
               this.baits = this.baits.filter((b) => distance(e, b) > 130);
@@ -2470,7 +2481,7 @@ export class Game {
           const impact=this.hurt(q,e.damage,e,{charge:true});
           if(impact==='caught'){blocker=q;break;}
           if(impact==='hit'||impact==='blocked')e.chargeContact=true;
-          if (aiKind === "tsetse" && q.hp < before && q.hp > 0 && !(q.sleeping > 0)) q.sleeping = 3;
+          if (aiKind === "tsetse" && q.hp < before && q.hp > 0 && !(q.sleeping > 0)) applyTimedStatus(q,'sleeping',3,true);
         }
         if (e.timer <= 0 || blocker) {
           e.state = "recover";
@@ -2667,8 +2678,20 @@ export class Game {
     tickCharmStatuses(this,0); // Owner death/friendship breaks the spell this frame.
   }
   update(dt, inputs = {}) {
+    // Board reading owns the simulation boundary, not only the roller.
+    // No fates, trains, ecology, combat, pocket tools or tether can advance
+    // while the mandatory result is up; the presentation has its own clock.
+    if(boardReadingActive(this)){
+      if(this.trainTest)tickHomesteadBoardRead(this,dt,inputs);
+      else tickBoardSequence(this,Math.max(0,Math.min(dt,.05)),inputs);
+      rememberBoardReaderInput(this,inputs);
+      return;
+    }
+    inputs=releaseBoardReaderInput(this,inputs);
+    const statusFrame=captureTimedStatusFrame(this);
     tickPartyTravel(this);
-    return withPartyTether(this,()=>this.updateUntethered(dt,inputs));
+    try{return withPartyTether(this,()=>this.updateUntethered(dt,inputs));}
+    finally{finishTimedStatusFrame(this,statusFrame,dt,clearCharm);}
   }
   updateUntethered(dt, inputs = {}) {
     tickPocketClocks(this);

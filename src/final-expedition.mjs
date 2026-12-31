@@ -1,8 +1,22 @@
 import {onCourt,offCourt,court} from './maple-court.mjs';
+import {radarHouseScope,revealRadarInterior} from './radar-house-interior.mjs';
 import {WILD_HOMESTEAD as home} from './overlook-maze-layout.mjs';
 
 const CELL=112;
 const discoveryPaths=new WeakMap();
+// Runtime-only stamps track the actual mutable discovery dictionaries, not
+// the size of a nonexistent exploration Set. No save fields or per-draw scans.
+const discoveryStamps=new WeakMap(),emptyStamp=Object.freeze({id:0,revision:0});
+let nextDiscoveryId=0;
+function discoveryStamp(cells){
+ if(!cells)return emptyStamp;
+ let stamp=discoveryStamps.get(cells);
+ if(!stamp){stamp={id:++nextDiscoveryId,revision:0};discoveryStamps.set(cells,stamp);}
+ return stamp;
+}
+export function finalMapDiscovery(t){
+ return discoveryStamp(onCourt(t)?t?.finalGame?.courtCells:t?.finalGame?.cells);
+}
 const yard={left:home.x-512,top:home.y-688,right:home.x+512,bottom:home.y+720};
 export {yard as homesteadWard};
 export const firstHunt={id:'final-first-hunt',name:'Three Knocks at the Treeline',site:'well',mode:'defeat',actors:['wolf','wolf','wolf','wolf'],
@@ -11,16 +25,17 @@ export function revealFinalGround(state,x,y){
  revealCells(state.cells,x,y,!state.opened);
 }
 function revealCells(cells,x,y,limitToYard){
- const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL);
+ const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL);let changed=false;
  for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){
   if(Math.abs(i)+Math.abs(j)>2)continue;
   if(limitToYard&&((cx+i+1)*CELL<yard.left||(cx+i)*CELL>yard.right||(cy+j+1)*CELL<yard.top||(cy+j)*CELL>yard.bottom))continue;
   const key=(cx+i)+','+(cy+j);
   if(!cells[key]){
-   cells[key]=true;
+   cells[key]=true;changed=true;
    discoveryPaths.get(cells)?.rect((cx+i)*CELL,(cy+j)*CELL,CELL,CELL);
   }
  }
+ if(changed)discoveryStamp(cells).revision++;
 }
 const ripple=(along,phase)=>8*Math.sin(along*.022+phase)+5*Math.sin(along*.059+phase);
 export function wardPressure(x,y){
@@ -46,10 +61,11 @@ export function updateFinalExploration(g,dt=.016,inputs={}){
    const last=s.last[p.id]||home;
    Object.assign(p,{x:last.x,y:last.y,trainRide:null,vehicleId:null,moving:false});
   }
+  const interior=radarHouseScope(g,p);if(interior)revealRadarInterior(g,p,interior);
   if(onCourt(t)){
    s.last[p.id]={x:p.x,y:p.y};
    // The two maps overlap in world space. Only outdoor steps uncover the court.
-   if(!g.house?.floors?.some(f=>p.x>=f.x&&p.x<f.x+f.w&&p.y>=f.y&&p.y<f.y+f.h)){
+   if(!interior&&!g.house?.floors?.some(f=>p.x>=f.x&&p.x<f.x+f.w&&p.y>=f.y&&p.y<f.y+f.h)){
     const cell=Math.floor(p.x/CELL)+','+Math.floor(p.y/CELL);
     if(s.lastCourtCell?.[p.id]!==cell){
      revealCells(s.courtCells??={},p.x,p.y,false);
@@ -89,9 +105,26 @@ function discoveryPath(cells){
  }
  return mask;
 }
+// Round only exposed corners within the previously explored cell union.
+const courtVisualPaths=new WeakMap();
+function courtVisualPath(cells){
+ const revision=discoveryStamp(cells).revision,old=courtVisualPaths.get(cells);
+ if(old?.revision===revision)return old.mask;
+ const mask=new Path2D(),has=(x,y)=>!!cells[x+','+y],r=38;
+ for(const key of Object.keys(cells)){
+  if(!cells[key])continue;
+  const [x,y]=key.split(',').map(Number),l=x*CELL,t=y*CELL,h=l+CELL,b=t+CELL;
+  const tl=!has(x-1,y)&&!has(x,y-1)?r:0,tr=!has(x+1,y)&&!has(x,y-1)?r:0;
+  const bl=!has(x-1,y)&&!has(x,y+1)?r:0,br=!has(x+1,y)&&!has(x,y+1)?r:0;
+  mask.moveTo(l+tl,t);mask.lineTo(h-tr,t);mask.quadraticCurveTo(h,t,h,t+tr);
+  mask.lineTo(h,b-br);mask.quadraticCurveTo(h,b,h-br,b);mask.lineTo(l+bl,b);
+  mask.quadraticCurveTo(l,b,l,b-bl);mask.lineTo(l,t+tl);mask.quadraticCurveTo(l,t,l+tl,t);mask.closePath();
+ }
+ courtVisualPaths.set(cells,{revision,mask});return mask;
+}
 export function clipCourtMap(c,g){
  const cells=g.trainTest.finalGame.courtCells;
- const mask=cells?new Path2D(discoveryPath(cells)):new Path2D();
+ const mask=cells?new Path2D(courtVisualPath(cells)):new Path2D();
  for(const f of g.house?.floors||[])mask.rect(f.x-16,f.y-58,f.w+32,f.h+58);
  c.clip(mask);
 }

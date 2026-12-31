@@ -11,6 +11,9 @@ const roles=['melee','spear','healer','melee','spear'];
 const relocatedCamps={
  'north-flotsam':{x:6998,y:674},
  'east-flotsam':{x:15082,y:4980},
+ // Move complete authored frogfolk camps clear of both Northwind bridge approaches.
+ 'bullywug-south':{x:13988,y:-3066},
+ 'bullywug-west':{x:11974,y:-5440},
 };
 
 // Hand-picked stretches of dry beach with open ground between the camp and the shore.
@@ -29,8 +32,8 @@ export const MERLOCK_CAMPS=[
  ['bullywug-north',13904,-7718,3],
  ['bullywug-northeast',15186,-7336,3],
  ['bullywug-east',17154,-4976,3],
- ['bullywug-south',13988,-3066,3],
- ['bullywug-west',11974,-5440,3]
+ ['bullywug-south',13652,-3206,3],
+ ['bullywug-west',12282,-5396,3]
 ].map(([id,x,y,count],i)=>{
  const key='merlock-camp:'+id;
  const members=ring.slice(0,count).map(([dx,dy],index)=>{
@@ -49,10 +52,11 @@ export const MERLOCK_CAMP_AGGRO=204;
 
 export function restoreRelocatedMerlockCamps(g){
  const t=g.trainTest;
- for(const layer of [g,t.alleyActors,t.hollowSurfaceActors,t.wildBiomeRoomActors?.surface]){
+ for(const layer of new Set([g,t.alleyActors,t.hollowSurfaceActors,t.wildBiomeRoomActors?.surface,
+  t.expeditionRoomActors?.surface,t.expeditionRoomActors?.['twilight:surface']])){
   for(const enemy of layer?.enemies??[]){
    const former=formerCampCenters.get(enemy.merlockCamp);
-   if(!former||enemy.faction!=='enemy'||enemy.hp<=0||enemy.wildSpawnLayout!=null)continue;
+   if(!former||enemy.faction!=='enemy'||enemy.hp<=0||enemy.controlledBy||enemy.wildSpawnLayout!=null)continue;
    const camp=byCamp.get(enemy.merlockCamp);
    const post=camp.members[enemy.merlockPost];
    if(!post||enemy.wildSpawnKey!==post.key)continue;

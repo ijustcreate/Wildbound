@@ -1,5 +1,5 @@
 import {dispatchDialogueInput} from './dialogue-input.mjs';
-import {steerOceanWhale,initialWhalePursuit} from './ocean-whale-pursuit.mjs';
+import {steerOceanWhale,initialWhalePursuit,WHALE_PURSUIT} from './ocean-whale-pursuit.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {whaleDeepWater,whaleWaterRegion,WHALE_WATERS,randomWhaleShore,isWhaleShore} from './whale-waters.mjs';
 import {whaleBoatBlocked,whaleWaterWalkable,whaleDeckWalkable,whaleCabinWalkable,WHALE_LADDER,WHALE_DOOR,WHALE_FISHING,WHALE_BARREL} from './whale-layout.mjs';
@@ -74,76 +74,96 @@ export function washAshore(g,p,dead=false,{source='whale',safeOverride=null,pers
  delete p.whaleFall;delete p.whaleEscapeSequence;delete p.whaleClimb;delete p.whaleFishing;delete p.waterFishing;delete p.whaleDeck;delete p.whaleCabin;delete p.whaleReturn;delete p.whaleHunt;
  g.message?.(source==='aquarium'?'You run out of breath and awaken washed up on shore.':dead?'The current takes you over the drop. You awaken washed up on shore.':'A tremendous sneeze! You tumble into the surf and reach shore alive.');if(persist)g.persist?.();return true;
 }
-// A whale belongs to its ocean and player. A brief loss of water contact is
-// a dive, not a new creature. Retain its chase until the swimmer truly leaves
-// the local waters/plane, dies, or begins a different encounter.
+// Encounters are triggered by the marked waters, never by a roaming whale.
+// Live identity is ephemeral: a saved/reloaded hunt cannot silently resume
+// halfway through the lethal animation.
+const liveWhaleHunts=new WeakSet();
 function oceanWhaleScene(g,p){
  const d=g.trainTest?.design;
  return !!d?.wildLands&&!d.activeRoom&&!p.twilightReality&&!p.room&&p.hp>0;
 }
-function localWhaleHunt(p,hunt){
- const r=WHALE_WATERS.find(w=>w.id===hunt.region);
- return !!r&&p.x>=r.left-640&&p.x<=r.right+640&&p.y>=r.top-640&&p.y<=r.bottom+640&&Math.hypot(p.x-hunt.x,p.y-hunt.y)<1800;
-}
 const clamp01=v=>Math.max(0,Math.min(1,v));
+export const whaleOceanCommitted=p=>p.whaleHunt?.phase==='breach'&&liveWhaleHunts.has(p.whaleHunt);
 export function whaleShadowPose(hunt){
- const depth=clamp01(Number(hunt?.depth)||0),age=Number(hunt?.age)||0;
- // Rewind only the *visible* rise, never the hunt's progress. Deep water
- // reduces contrast and apparent size; eased reversal is continuous.
- const visibleAge=age-Math.max(0,age-3)*depth;
- return {age:visibleAge,depth,opacity:1-depth,scale:(.58+visibleAge*.075)*(1-depth*.48)};
+ const depth=clamp01(Number(hunt?.depth)||0),age=Math.max(0,Number(hunt?.age)||0);
+ const breachAge=hunt?.phase==='breach'?Math.max(0,Number(hunt.breachAge)||0):0;
+ const visibleAge=age-Math.max(0,age-2)*depth;
+ return {age:visibleAge,depth,opacity:1-depth,scale:(.76+.30*clamp01(age/5))*(1-depth*.30),breachAge};
+}
+function retreatWhale(g,p,hunt,step,water,reason){
+ if(hunt.phase!=='retreat'){
+  hunt.phase='retreat';hunt.retreating=true;hunt.depth=clamp01(hunt.depth||0);hunt.breachAge=0;
+  if(reason)g.message?.(reason);
+ }
+ hunt.depth=clamp01(hunt.depth+step*.66);
+ if(water(hunt.x,hunt.y))steerOceanWhale(hunt,p,step,{retreat:true,water});
+ if(hunt.depth>=1){delete p.whaleHunt;p.whaleCooldown=clock(g)+16;}
 }
 export function tickWhaleOcean(g,p,dt,{evade=false}={}){
  const step=Math.max(0,Math.min(Number(dt)||0,.1));
- if(p.whaleFade>0)p.whaleFade=Math.max(0,p.whaleFade-dt*.7);
- const d=g.trainTest?.design;
- // The longest legitimate cooldown is sixty expedition seconds, on
- // washout. Older saves can contain a timestamp from a previous run whose
- // clock was reset. Reject that impossible future timestamp, while keeping
- // actual same-run cooldowns (e.g. immediate re-entry after escape).
- const now=clock(g),cooldown=Number(p.whaleCooldown||0);
+ if(p.whaleFade>0)p.whaleFade=Math.max(0,p.whaleFade-step*.7);
+ const d=g.trainTest?.design,now=clock(g),cooldown=Number(p.whaleCooldown||0);
  if(!Number.isFinite(cooldown)||cooldown-now>60.1)delete p.whaleCooldown;
  if(!oceanWhaleScene(g,p)||now<(p.whaleCooldown||0)){delete p.whaleHunt;return;}
  if(!p.swimming&&!p.trainRide&&!p.pirateRide&&!p.broomMount&&!wildLandsOpenOcean(p.x,p.y)&&wildLandsCoastDistance(p.x,p.y)<220&&railwaySurface(d,p.x,p.y)==='grass')
   p.whaleShore={x:p.x,y:p.y};
- const region=whaleWaterRegion(p.x,p.y),eligible=!evade&&oceanWhaleEligible(g,p);
+ const region=whaleWaterRegion(p.x,p.y),water=(x,y)=>whaleDeepWater(d,x,y);
+ const eligible=oceanWhaleEligible(g,p);
  let hunt=p.whaleHunt;
+ if(hunt&&!liveWhaleHunts.has(hunt)){
+  // Preserve an in-progress valid V2 approach/dive, but a restored breach
+  // returns to a clearly visible approach before it can catch.
+  if(hunt.version===2&&region?.id===hunt.region&&water(hunt.x,hunt.y)&&Math.hypot(p.x-hunt.x,p.y-hunt.y)<WHALE_PURSUIT.escapeDistance){
+   if(hunt.phase==='breach'){hunt.phase='approach';hunt.breachAge=0;hunt.age=0;hunt.depth=Math.max(.1,hunt.depth||0);}
+   hunt.speed=Math.max(0,Math.min(WHALE_PURSUIT.speed,Number(hunt.speed)||0));liveWhaleHunts.add(hunt);
+  }else{delete p.whaleHunt;hunt=null;}
+ }
  if(hunt){
-  // Old checkpoints had no region/depth; recover identity from the shadow itself.
-  hunt.region??=whaleWaterRegion(hunt.x,hunt.y)?.id||region?.id;
-  hunt.depth=clamp01(Number(hunt.depth)||0);
-  if(!localWhaleHunt(p,hunt)||(eligible&&region?.id!==hunt.region)){delete p.whaleHunt;hunt=null;}
- }
- if(!eligible){
-  if(hunt){
-   // Maintain a slow residual glide while diving. Brief jumps never make
-   // the whole whale vanish; airborne players cannot be swallowed.
-   hunt.depth=clamp01(hunt.depth+step*.28);
-   hunt.retreating=true;
-   steerOceanWhale(hunt,p,step,{retreat:true,water:(x,y)=>whaleDeepWater(d,x,y)});
+  if(!region||region.id!==hunt.region||!water(hunt.x,hunt.y)||!water(p.x,p.y)||p.vehicleId||p.trainRide||p.pirateRide||p.broomMount||p.wingHover){
+   retreatWhale(g,p,hunt,step,water);return;
   }
-  return;
+  if(hunt.phase==='retreat'){retreatWhale(g,p,hunt,step,water);return;}
+  if(hunt.phase==='breach'){
+   // Once its face breaks the water the swimmer is caught. The engine
+   // suspends their own movement for this short animation; scene exits
+   // or external position changes still cancel safely.
+   if(!eligible||Math.hypot(p.x-hunt.targetX,p.y-hunt.targetY)>24){retreatWhale(g,p,hunt,step,water);return;}
+   hunt.breachAge+=step;steerOceanWhale(hunt,p,step,{water});
+   const distance=Math.hypot(p.x-hunt.x,p.y-hunt.y);
+   if(hunt.breachAge>=WHALE_PURSUIT.swallowAt&&distance<=38){
+    if(togetherParty(g)){delete p.whaleHunt;p.whaleCooldown=clock(g)+20;g.message?.('The whale slips into deep water. The party stays together.');}
+    else{g.onSound?.('splash',p);enterWhale(g,p);}
+   }else if(hunt.breachAge>=WHALE_PURSUIT.breachTimeout)retreatWhale(g,p,hunt,step,water,'The whale misses and sinks away.');
+   return;
+  }
+  if(!eligible||evade){
+   // A brief jump retains the same shadow and steering momentum, but
+   // cannot trigger a swallow. A sustained break fades it safely.
+   hunt.depth=clamp01((hunt.depth||0)+step*.32);hunt.retreating=true;
+   steerOceanWhale(hunt,p,step,{retreat:true,water});
+   if(hunt.depth>=1){delete p.whaleHunt;p.whaleCooldown=clock(g)+16;}
+   return;
+  }
+ }else{
+  if(!eligible||evade)return;
+  const start=initialWhalePursuit(p,water);if(!start)return;
+  if(!p.whaleShore||!isWhaleShore(d,p.whaleShore)){p.whaleShore=randomWhaleShore(g,p);if(!p.whaleShore)return;}
+  hunt=p.whaleHunt={version:2,phase:'approach',age:0,...start,region:region.id,depth:0,breachAge:0};
+  liveWhaleHunts.add(hunt);
+  g.message?.('A tremendous shadow approaches beneath the water. Keep swimming toward the shallows!');
  }
- // A shore return is captured before committing a swallow; no teleport into unknown terrain.
- if(!p.whaleShore||!isWhaleShore(d,p.whaleShore)){p.whaleShore=randomWhaleShore(g,p);if(!p.whaleShore)return;}
- const water=(x,y)=>whaleDeepWater(d,x,y);
- hunt=p.whaleHunt??={age:0,...initialWhalePursuit(p,water),region:region.id,depth:0};
- // On re-entry re-emerge from the same position/depth; only resume the timed
- // attack after reaching the prior presentation, never a sudden lethal jump.
- const reemerging=hunt.depth>0;
- hunt.depth=clamp01(hunt.depth-step*.58);hunt.retreating=false;
+ const reemerging=(hunt.depth||0)>0;
+ hunt.depth=clamp01((hunt.depth||0)-step*.65);hunt.retreating=false;
  if(!reemerging)hunt.age+=step;
  steerOceanWhale(hunt,p,step,{water});
  if(reemerging)return;
- if(hunt.age>=5&&!hunt.warned){hunt.warned=true;g.message?.('Something enormous is approaching below. Swim for the shallows!');}
- if(hunt.age>=13.5&&!hunt.breached){hunt.breached=true;g.onSound?.('splash',p);g.message?.('The shadow rises. Its jaws open beneath you!');}
- if(hunt.age>=18&&Math.hypot(p.x-hunt.x,p.y-hunt.y)<=38){
-  if(togetherParty(g)){delete p.whaleHunt;p.whaleCooldown=clock(g)+20;g.message?.('The whale slips into deep water. The party stays together.');}
-  else{g.onSound?.('splash',p);enterWhale(g,p);}
- }else if(hunt.age>=23){
-  // A fast swimmer can actually outrun the lunge. Never swallow from
-  // a timer alone when the mouth has not reached them.
-  delete p.whaleHunt;p.whaleCooldown=clock(g)+16;g.message?.('The whale misses you and sinks back into the depths.');
+ const distance=Math.hypot(p.x-hunt.x,p.y-hunt.y);
+ if(hunt.age>WHALE_PURSUIT.timeout||(hunt.age>3&&distance>WHALE_PURSUIT.escapeDistance)){
+  retreatWhale(g,p,hunt,step,water,'You outswim the whale. It sinks into the depths.');return;
+ }
+ if(hunt.age>=WHALE_PURSUIT.settleAge&&distance<=WHALE_PURSUIT.commitDistance){
+  hunt.phase='breach';hunt.breachAge=0;hunt.targetX=p.x;hunt.targetY=p.y;
+  g.onSound?.('splash',p);g.message?.('The whale breaks the surface!');
  }
 }
 export function whalePrompt(p){
@@ -216,7 +236,7 @@ export function whaleRoomStep(g,p,input,old,dt){
    const rod=fishingPole(p);
    if(!rod)g.message?.('Equip a fishing pole in either hand.');
    else if(clock(g)<(p.whaleFishAt||0))g.message?.('Give the fish a moment to return.');
-   else{p.faceX=1;p.faceY=.3;if(castFishing(g,p,{whale:true})){g.message?.('Watch the float. Press jump or interact when it dips!');return true;}}
+   else{p.faceX=1;p.faceY=.3;if(castFishing(g,p,{whale:true})){g.message?.('Watch the float. Hook when it dips, then reel when the marker reaches green!');return true;}}
   }
   else if(prompt){p.ui={shop:'npc-dialogue',npcId:'whale-resident',whale:true,hearth:prompt==='TEND FIREPLACE',index:0,ownerDevice:p.device};discoverFloo(g,p,WHALE_HEARTH.id);}
  }

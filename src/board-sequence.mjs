@@ -4,6 +4,45 @@ export const BOARD_REVEAL_SECONDS=5;
 export const EVENT_DURATIONS=[1,3,5,7,12,20];
 export const eventDuration=value=>EVENT_DURATIONS.includes(Number(value))?Number(value):BOARD_REVEAL_SECONDS;
 
+// Only the mandatory board closeup owns a simulation pause. A pinned board,
+ // free-standing encounter card, portal suction and unrelated dialogs do not.
+export function boardReadingActive(g){
+ if(!['play','won'].includes(g.phase))return false;
+ if(!g.trainTest)return !!g.roll&&!g.worldTravel;
+ const t=g.trainTest,s=t.homesteadBoard;
+ if(!t.design?.wildLands||!s?.roll||s.roll.teleported)return false;
+ if(s.finale)return !s.finale.released;
+ return !s.portal||Number.isFinite(s.portal.startsAt)&&s.portal.startsAt>t.time;
+}
+
+// The reader uses the same physical buttons as combat. Do not let a held
+// confirm/attack/jump from that screen become a fresh action after it closes.
+// Axis motion is not latched, so movement returns on the very next world tick.
+const readerHeld=new WeakMap();
+export function rememberBoardReaderInput(g,inputs={}){
+ const held=new Map();
+ for(const p of g.players){
+  const input=inputs[p.device]||{};
+  const keys=Object.keys(input).filter(key=>input[key]===true);
+  if(keys.length)held.set(p.device,new Set(keys));
+  p.charge=0;p.moving=false;p.walking=false;p.moveSpeed=0;
+  p.previousInput={};
+  if(g.trainTest?.previous instanceof Map)g.trainTest.previous.set(p.id,{});
+ }
+ if(held.size)readerHeld.set(g,held);else readerHeld.delete(g);
+}
+export function releaseBoardReaderInput(g,inputs={}){
+ const held=readerHeld.get(g);if(!held?.size)return inputs;
+ const filtered={...inputs};
+ for(const [device,keys] of held){
+  const input=inputs[device]||{},copy={...input};
+  for(const key of keys){if(input[key])copy[key]=false;else keys.delete(key);}
+  if(keys.size)filtered[device]=copy;else held.delete(device);
+ }
+ if(!held.size)readerHeld.delete(g);
+ return filtered;
+}
+
 export function dismissBoardResult(g){
  const r=g.roll;
  if(!r?.resolved)return false;

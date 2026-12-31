@@ -2,7 +2,7 @@ import {winterHead} from './christmas-resident-art.mjs';
 import {box,oval,poly} from './holiday-pixel-art.mjs';
 import {limb} from './player-motion.mjs';
 
-const ink='#20182b', ruby='#98243b', red='#d32e40', rose='#ff7760', fir='#126044', leaf='#27a259';
+const ink='#20182b', ruby='#ae223c', red='#ef3946', rose='#ff9272', fir='#075a49', leaf='#35d595';
 const gold='#ffca55', cream='#fff4d5', ice='#b3c4dd', skin='#ffc28d';
 const at=(p,x,y)=>({x:p.x+x,y:p.y+y});
 const bar=(c,a,b,w,color)=>{
@@ -157,18 +157,44 @@ export function drawChristmasCourt(c,unit,colors,{points:p,direction}){
   coat(1,ink);
   coat(0,elf?fir:ruby);
   limb(c,at(chest,-1,0),at(hem,-2,-2),w+1,elf?leaf:red);
+  // Broad edge-lit coat folds, sewn into the existing coat shape.
+  limb(c,at(chest,-w+2,1),at(hem,-flare+3,-3),3,elf?gold:rose);
+  limb(c,at(chest,w-2,2),at(hem,flare-3,-3),3,elf?fir:ruby);
+  if(elf){
+    box(c,hem.x-flare+2,hem.y-4,flare*2-3,2,cream);
+    box(c,hem.x-flare+3,hem.y-5,flare*2-5,1,gold);
+    const pack=at(chest,-side*2,3);
+    box(c,pack.x-4,pack.y,9,4,ink);box(c,pack.x-3,pack.y,7,3,gold);
+    box(c,pack.x-2,pack.y,5,2,light);box(c,pack.x-1,pack.y+1,3,2,dye);
+  }else if(queen){
+    box(c,chest.x-5,chest.y+2,11,3,ice);box(c,chest.x-4,chest.y+1,9,2,cream);
+  }else if(santa){
+    // White fur breast facing reads as plush, with a bright inner edge.
+    box(c,chest.x-5+side*2,chest.y+1,11,5,ice);
+    box(c,chest.x-4+side*2,chest.y+1,9,4,cream);
+  }
   box(c,hem.x-flare+1,hem.y-2,flare*2-1,3,elf?gold:ice);
   if(!elf)box(c,hem.x-flare+1,hem.y-2,flare*2-4,2,cream);
   const x=pelvis.x+side*(w-2);
   if(queen&&!back){
     poly(c,[[x-3,pelvis.y],[x+3,pelvis.y],[x+5,hem.y-3],[x-5,hem.y-3]],cream);
     box(c,x-3,hem.y-5,7,1,red);
+    box(c,x-3,hem.y-7,7,1,ice);
+    box(c,x-1,hem.y-6,3,2,gold);
   }
   box(c,pelvis.x-w,pelvis.y-1,2*w+1,3,ink);
   if(!back){
     box(c,x-2,pelvis.y-2,5,4,gold);
     box(c,x-1,pelvis.y-1,3,2,ink);
   }
+  // Reinforced coat seams and enamel clasp distinguish the festive ranks
+  // without replacing the existing gift packs, apron or Santa silhouette.
+  for(const dx of [-1,1]){
+    const shoulder=at(chest,dx*(elf?4:6),1);
+    box(c,shoulder.x-1,shoulder.y,3,2,ink);
+    box(c,shoulder.x-1,shoulder.y,2,1,gold);
+  }
+  if(!back){const bx=Math.round(chest.x+side*2);box(c,bx-1,chest.y+4,3,2,elf?gold:cream);box(c,bx,chest.y+4,1,1,ink);}
   // Team scarf and gift pack are visible even when the army faces away.
   bar(c,at(chest,-w,0),at(chest,w,0),4,dye);
   if(back&&!unit.mounted){
@@ -176,6 +202,7 @@ export function drawChristmasCourt(c,unit,colors,{points:p,direction}){
     box(c,bx-6,by-2,13,11,ink);
     box(c,bx-5,by-1,11,9,dark);
     box(c,bx-5,by-1,9,8,dye);
+    box(c,bx-5,by+4,11,3,santa?cream:elf?'#2ae1a6':ice);
     box(c,bx-5,by,10,1,light);
     box(c,bx-1,by-1,2,9,gold);
     box(c,bx-5,by+2,11,2,gold);
@@ -202,4 +229,8 @@ export function drawChristmasCourt(c,unit,colors,{points:p,direction}){
     }
     c.restore();
   }else holidayHead(c,head,direction,queen,side,back,colors,wave);
+  // Silk or polished enamel catchlight on the cap/bun, visible at every
+  // bearing and attached to the actual animated head pivot.
+  const sparkleX=Math.round(head.x)-2,sparkleY=Math.round(head.y)-(santa?12:queen?10:10);
+  box(c,sparkleX,sparkleY,3,1,queen?cream:gold);
 }

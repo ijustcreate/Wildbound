@@ -8,6 +8,23 @@
     mode: "worker",
   });
   let worker, fallbackTimer, resolvePaint;
+  const stage=document.getElementById('loading-stage'),track=document.getElementById('loading-progress-track'),
+    fill=document.getElementById('loading-progress-fill'),count=document.getElementById('loading-stage-count'),panel=document.getElementById('loading-progress');
+  const progress=globalThis.WildboundLoadingProgress?.createLoadingProgress(state=>{
+    if(!stage||!track||!fill||!count||!panel)return;
+    stage.textContent=state.label;
+    const later=state.mode!=='startup';
+    track.hidden=later;count.hidden=later;
+    count.textContent=state.count+' of '+state.total+' stages complete';
+    track.setAttribute('aria-valuenow',String(state.count));
+    fill.style.transform='scaleX('+state.ratio+')';
+    panel.dataset.failed=String(state.failed);
+  });
+  boot.reportPhase=phase=>progress?.mark(phase);
+  boot.beginWarmup=()=>progress?.warmup();
+  boot.finishWarmup=()=>progress?.finish();
+  boot.failLoading=()=>{progress?.fail();boot.stopAnimation?.();};
+  progress?.state();
   const firstPaint = new Promise((resolve) => (resolvePaint = resolve));
   function painted(data) {
     boot.painted = true;
@@ -85,7 +102,7 @@
         boot.finished = performance.now();
       } catch (error) {
         boot.error = String(error);
-        boot.stopAnimation();
+        boot.failLoading();
         loader.querySelector("p").textContent =
           `Could not start Wildbound: ${error?.message || error}. Restart the app.`;
         console.error(error);

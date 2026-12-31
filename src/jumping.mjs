@@ -15,6 +15,7 @@ import {trainSupportHeight} from './train-surfaces.mjs';
 import {houseSofaSupport} from './house-furniture-collision.mjs';
 import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
 import {floatingSupport,syncFloatingPlatform,landOnFloatingPlatform} from './floating-platforms.mjs';
+import {lagoonShelfSupport} from './lagoon-traversal.mjs';
 export const CHICKEN_GLIDE_FALL_SPEED=32;
 export const chickenGliding=a=>!!a.heldChickenId&&a.hp>0&&a.jumpHeight>0&&a.jumpVelocity<=0&&!a.swimming&&!a.wingHover&&!a.broomMount&&!a.vehicleId&&!a.room;
 function houseFurnitureSupport(house,x,y){
@@ -30,7 +31,7 @@ function houseFurnitureSupport(house,x,y){
 export function supportHeight(g,a,offset=0){
  if(a.room)return 0;
  if(g?.trainTest){
-  const rail=Math.max(trainSupportHeight(g,a),carSupport(g,a),miniSupport(g,a),floatingSupport(g,a)?.height||0);
+  const rail=Math.max(trainSupportHeight(g,a),carSupport(g,a),miniSupport(g,a),floatingSupport(g,a)?.height||0,lagoonShelfSupport(g.trainTest,a));
   if(a.trainRide||!wildHomesteadAt(g.trainTest.design,a.x,a.y))return rail;
   return Math.max(rail,boardTableSupport(g,a.x,a.y),houseFurnitureSupport(wildHomestead(g.trainTest.design),a.x,a.y+offset));
  }
@@ -104,6 +105,7 @@ export function tickJump(a,dt,g=null,offset=0){
    if(landedFloat)emitGameplayFx(g,'splash',{x:a.x,y:a.y,id:a.id},{scale:.07+.1*weight,life:.2+.12*weight});
    else if(!a.swimming&&((support>0)||(!g.terrain&&!g.trainTest?.design)||!['water','shallow'].includes(waterAt(g,a.x,a.y))))emitGameplayFx(g,'debris',point,{landingDust:weight,life:.18+.1*weight});
   }
+  delete a.lagoonHop;
   a.groundHeight=landed?support:0;a.jumpHeight=0;a.jumpVelocity=0;a.jumpHoldTime=0;a.jumpCut=false;
   a.landTime=CONTACT_TIME;
   const carry=a.jumpMoveInitialized&&landingStrength(a)>0;
@@ -116,7 +118,7 @@ export function tickJump(a,dt,g=null,offset=0){
 export function jumpMotion(a,mx,my,speed,dt){
  const vx=mx*speed,vy=my*speed;
  if(a.jumpHeight>0&&!a.wingHover){
-  const reach=1.15*(a.heldChickenId ? .78 : 1);
+  const reach=(a.lagoonHop?1.55:1.15)*(a.heldChickenId ? .78 : 1);
   if(!a.jumpMoveInitialized){
    const moving=Math.hypot(a.jumpGroundVX||0,a.jumpGroundVY||0)>1;
    a.jumpAirVX=(moving?a.jumpGroundVX:vx)*reach;a.jumpAirVY=(moving?a.jumpGroundVY:vy)*reach;a.jumpMoveInitialized=true;

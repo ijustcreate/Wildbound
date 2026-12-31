@@ -1,12 +1,13 @@
 import {aquariumPoint,NORTHERN_AQUARIUM,NORTH_RAIL_ROUTE,PEARLWATER_PORTAL,WEST_RAIL_PORTAL} from './northern-rail-layout.mjs';
 import {NORTHERN_REEF_SCENERY} from './northern-reef-layout.mjs';
-import {nearestTrainTrack,railwayWater,sampleTrainRoute,trainWorld} from './train-track.mjs';
+import {nearestTrainTrack,railwayWater,sampleTrainRoute,trainWorld,trainLocal} from './train-track.mjs';
 
 export const NORTHERN_TUBE_HALF_WIDTH=73;
 export const NORTHERN_SQUID_EXTENT=Object.freeze({body:19,assist:145,strike:96});
 
 const tubeCache=new WeakMap(), meshCache=new WeakMap(), crossingCache=new WeakMap();
 const cellSize=24;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const meshBounds={
  left:NORTHERN_AQUARIUM.left-168,right:NORTHERN_AQUARIUM.right+168,
  top:NORTHERN_AQUARIUM.top+16,bottom:NORTHERN_AQUARIUM.bottom+70,
@@ -138,4 +139,38 @@ export function squidWaterPath(t,from,goal){
   if(i===start)break;
  }
  return path.reverse();
+}
+
+// Locate the exact nearest point on the same polyline used to draw the rails
+// and glass. No full-world track scan, and only while traversing the tunnel.
+export function tunnelProjection(t,x,y){
+ const tube=northernAquariumTube(northernAquariumRoute(t));let best=null;
+ for(let i=1;i<tube.length;i++){
+  const a=tube[i-1],b=tube[i],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(!d2)continue;
+  const u=clamp(((x-a.x)*dx+(y-a.y)*dy)/d2,0,1),px=a.x+dx*u,py=a.y+dy*u,distance=Math.hypot(x-px,y-py);
+  if(!best||distance<best.distance)best={x:px,y:py,z:a.z+(b.z-a.z)*u,a:Math.atan2(dy,dx),distance,segment:i};
+ }
+ return best;
+}
+// Land on the dry catwalk beside the *actual* carriage inside the same tube.
+// Both the tube boundary and carriage footprint must allow the landing.
+export function aquariumTrainLanding(t,car,localX,side){
+ if(!t?.design?.wildLands||t.design.activeRoom||t.activeTwilightReality||!car||!aquariumPoint(car))return null;
+ for(const dx of [0,12,-12,24,-24,36,-36]){
+  const x=clamp(localX+dx,-car.length/2+4,car.length/2-4);
+  const trial=trainWorld(car,x,(side||1)*(car.width/2+7)),q=tunnelProjection(t,trial.x,trial.y);
+  if(!q||q.distance>100)continue;
+  const n={x:-Math.sin(q.a),y:Math.cos(q.a)},sign=Math.sign((trial.x-q.x)*n.x+(trial.y-q.y)*n.y)||side||1;
+  for(const offset of [Math.min(q.distance,NORTHERN_TUBE_HALF_WIDTH-13),NORTHERN_TUBE_HALF_WIDTH-13,NORTHERN_TUBE_HALF_WIDTH-16]){
+   const point={x:q.x+n.x*sign*offset,y:q.y+n.y*sign*offset},projected=tunnelProjection(t,point.x,point.y),rel=trainLocal(car,point);
+   if(projected?.distance<=NORTHERN_TUBE_HALF_WIDTH-12&&Math.abs(rel.y)>=car.width/2+3&&Math.sign(rel.y)===(side||1))return {...point,z:projected.z};
+  }
+ }
+ return null;
+}
+
+export function resetFooting(p){
+ Object.assign(p,{jumpHeight:0,jumpVelocity:0,groundHeight:0,trainGround:0,trainVisualLift:0,trainDeck:false,underBridge:false,charge:0,moving:false,walking:false});
+ p.slideX=p.slideY=p.dashTime=p.dashRecovery=0;
+ delete p.underWildIce;delete p.northernSquidLift;delete p.queuedAttack;delete p.swordStrike;delete p.swordFacing;
 }

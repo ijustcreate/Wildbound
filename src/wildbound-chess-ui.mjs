@@ -305,11 +305,13 @@ function drawBoard(state, now = performance.now()) {
     piece?originalSlot(game,inspect):undefined);
   const boardType=meadow?'meadow':'carved';
   if(state.dialog.dataset.chessBoard!==boardType)state.dialog.dataset.chessBoard=boardType;
+  let meadowDepth=null;
   if(meadow){
     const scale=canvas.getBoundingClientRect().width/width;
     const breeze=matchMedia('(prefers-reduced-motion: reduce)').matches?null:now;
-    const extent=drawMeadowBoard(c,view,scale?state.board.clientWidth/scale:width,portrait||view.rankScale>1.05,turning,breeze,phone?state.railBounds:null);
-    if(state.railBounds)state.railBounds.meadow=extent;
+    const extent=drawMeadowBoard(c,view,scale?state.board.clientWidth/scale:width,portrait||view.rankScale>1.05,turning,breeze,phone?state.railBounds:null,{deferGrass:true});
+    meadowDepth=extent.grass;
+    if(state.railBounds)state.railBounds.meadow={rx:extent.rx,ry:extent.ry};
   }else carvedBoardFrame(c, view, phone);
   const recent = game.moves[game.cursor - 1];
   const showCheck = !staging && !motion && state.checkedKing >= 0;
@@ -451,6 +453,7 @@ function drawBoard(state, now = performance.now()) {
     if(item.spectator)drawSpectator(c,state,item);
     else if (wizardView) drawSoldier(c,item.hop?{...item,y:item.y-item.hop}:item,state.teams[sideOf(item.piece)]);
     else carving(c,item.piece,item.x,item.y);
+    meadowDepth?.after(item);
   }
   if(ceremony?.handshake)drawHandshake(c,view,ceremony.handshake);
   if(ceremony)for(const unit of cart)if(unit.emote==='kindly')

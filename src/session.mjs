@@ -1,4 +1,5 @@
 import {retireReedSharks} from './reed-shark-data.mjs';
+import {normalizeVixenQueenSaves} from './forest-fox-habitat.mjs';
 import {ensureOutfits} from './outfit-keeper.mjs';
 import {hydrateHockeyChestLegacy} from './hockey-rink.mjs';
 import {restoreWildLands, snapshotWildLands} from './wild-lands-session.mjs';
@@ -21,19 +22,20 @@ import {ensureOldWells} from './old-well.mjs';
 import {houseKeepsWorld} from './house-victory.mjs';
 import {upgradeCemeteryFeatures} from './graveyard-world.mjs';
 import {trialState} from './expedition-trials.mjs';
-import {migrateEmporiumOwl} from './hunter-pets.mjs';
+import {migrateStationOwl,migrateEmporiumOwl} from './hunter-pets.mjs';
 import {restoreMoonveilSanctuary} from './wild-runic-sanctuary.mjs';
 import {restoreRelocatedMerlockCamps} from './wild-merlock-camps.mjs';
 import {redwoodCheckpointPlayer,restoreRedwoodFooting} from './redwood-traversal.mjs';
 import {expeditionPlayers,focusExpeditionLayer} from './expedition-player-layers.mjs';
 import {retireLegacyBackyardSpawns} from './wild-biome-spawns.mjs';
 import {discardStalledWildLandsLobs} from './imps.mjs';
+import {ashenSnapshotPlayer,ashenSnapshotActors} from './ashen-duel.mjs';
 import {hogwartsDuelMatch,hogwartsDuelSnapshotActors,hogwartsDuelSnapshotPlayer,inHogwartsDuellingFloor} from './hogwarts-duelling-rules.mjs';
 export function saveSession(game) {
   if(game.trainTest?.persistent){
     const duel=inHogwartsDuellingFloor(game)&&hogwartsDuelMatch(game);
-    const snapshotGame={...game,...hogwartsDuelSnapshotActors(game,duel),
-      players:expeditionPlayers(game).map(p=>redwoodCheckpointPlayer(game.trainTest,hogwartsDuelSnapshotPlayer(p)))};
+    const snapshotGame={...game,...hogwartsDuelSnapshotActors(game,duel),...ashenSnapshotActors(game,game.trainTest),
+      players:expeditionPlayers(game).map(p=>redwoodCheckpointPlayer(game.trainTest,ashenSnapshotPlayer(hogwartsDuelSnapshotPlayer(p),game.trainTest)))};
     const state=snapshot(snapshotGame);
     delete state.trainTest;
     state.house=null;
@@ -125,7 +127,7 @@ export function restoreSession(saved) {
     if (p.jumpImpulse === undefined || p.jumpImpulse === 125 || p.jumpImpulse === 180 || p.jumpImpulse === 205) p.jumpImpulse = 230;
     if (p.jumpGravity === undefined || p.jumpGravity === 360 || p.jumpGravity === 720) p.jumpGravity = 1200;
     migrateEquipment(p);ensureOutfits(p);
-    migrateEmporiumOwl(p);
+    migrateEmporiumOwl(p);migrateStationOwl(p);
     if(p.field?.gardenManaWard!==undefined)refreshVitals(p);
     p.previousInput = {};
     p.charge = 0;clearSwordPolish(p);
@@ -150,5 +152,7 @@ export function restoreSession(saved) {
   tickCharmStatuses(g,0);
   if(!saved.wilds){ensureOldWells(g);upgradeCemeteryFeatures(g);}
   retireReedSharks(g,true);
+  if(g.stationOwls?.length)g.stationOwls=g.stationOwls.filter(a=>a.kind!=='snowy_owl'||a.owlVariant);
+  normalizeVixenQueenSaves(g);
   return g;
 }

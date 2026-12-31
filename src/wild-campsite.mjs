@@ -5,7 +5,8 @@ import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 
-const tents=[[-54,-44,.92],[0,-76,1],[53,-52,.95]];
+// Lower the east tent eight pixels so its player-width route to the rear tent matches the west passage.
+const tents=[[-54,-44,.92],[0,-76,1],[53,-44,.95]];
 const logs=[[-43,21,28,17],[15,40,38,-9]];
 const firePokes=new WeakMap();
 // This surveyed native clearing just east of the Homestead had its northern
@@ -165,12 +166,17 @@ export function nearbyCampsite(game,player){
 export function findPlayerCamp(game,player,accept){
  const t=game.trainTest;
  if(t?.nativeCollision&&t.nativeCollisionRoom===(t.design.activeRoom||'surface')){
+  // The same camp may appear in adjacent native collision buckets and the
+  // authored scenery list. Evaluate its eligibility only once per query.
+  let seen=null;
+  const test=p=>{if(seen?.has(p))return false;(seen??=new Set()).add(p);return accept(p);};
   for(let cy=Math.floor((player.y-110)/256);cy<=Math.floor((player.y+110)/256);cy++){
    for(let cx=Math.floor((player.x-100)/256);cx<=Math.floor((player.x+100)/256);cx++){
-    const site=t.nativeCollision.get(cx+':'+cy)?.find(p=>p.kind==='wild_campsite'&&accept(p));
+    const site=t.nativeCollision.get(cx+':'+cy)?.find(p=>p.kind==='wild_campsite'&&test(p));
     if(site)return site;
    }
   }
+  return sceneryCamps(game.scenery).find(test);
  }
  return sceneryCamps(game.scenery).find(accept);
 }
@@ -223,7 +229,14 @@ export function drawCampsite(c,p,time,game={},showPrompt=true,part=null,index=0)
   c.restore();
  }
  }
- const player=(!part||part==='fire')&&showPrompt&&game.players?.find(a=>!a.room&&!a.trainRide&&a.hp>0&&(nearTent(p,a)||campsitePrompt(game,a,p,time)));
- if(player){c.font='bold 9px monospace';c.textAlign='center';c.fillStyle='#192a25';c.fillRect(-47,-33,94,13);c.fillStyle='#f0d79b';c.fillText(nearTent(p,player)?actionInputLabel(game,player,'interact')+' · SLEEP':campsitePrompt(game,player,p,time),0,-23);}
+ // Resolve once, rather than repeat nearTent/campsitePrompt and action
+ // input label work for the selected player on every draw.
+ let prompt='';
+ if((!part||part==='fire')&&showPrompt)for(const a of game.players||[]){
+  if(a.room||a.trainRide||a.hp<=0)continue;
+  prompt=nearTent(p,a)?actionInputLabel(game,a,'interact')+' · SLEEP':campsitePrompt(game,a,p,time);
+  if(prompt)break;
+ }
+ if(prompt){c.font='bold 9px monospace';c.textAlign='center';c.fillStyle='#192a25';c.fillRect(-47,-33,94,13);c.fillStyle='#f0d79b';c.fillText(prompt,0,-23);}
  c.restore();
 }

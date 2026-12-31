@@ -1,5 +1,6 @@
 import {voidMazeAudioStrength} from './void-maze-layout.mjs';
 import {synthesizeGoldPickup} from './gold-pickup-sound.mjs';
+import {synthesizeStairSteps} from './stair-step-sound.mjs';
 import {courtMaterial} from './maple-ground.mjs';
 import {forestHowlListener,nextForestHowl} from './night-forest-atmosphere.mjs';
 import {onCourt} from './maple-court.mjs';
@@ -430,6 +431,7 @@ export class GameAudio {
    if(!buffer){
     if(cue.synthesis==='flame-skull-laugh')buffer=synthesizeSkullLaugh(this.ctx);
     else if(cue.synthesis==='gold-pickup')buffer=synthesizeGoldPickup(this.ctx);
+    else if(cue.synthesis==='stairs-up'||cue.synthesis==='stairs-down')buffer=synthesizeStairSteps(this.ctx,cue.synthesis==='stairs-down'?'down':'up');
     else if(cue.synthesis==='bullywug-croak')buffer=synthesizeBullywugCroak(this.ctx);
     else if(cue.synthesis==='hogwarts-purr')buffer=hogwartsPurrBuffer(this.ctx);
     else if(cue.synthesis==='holiday-carol')buffer=synthesizeHolidayCarol(this.ctx);

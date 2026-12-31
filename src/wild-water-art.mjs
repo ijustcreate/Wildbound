@@ -1,11 +1,12 @@
 import {drawShoreRockFoam} from './shore-rock-foam.mjs';
+import {drawDirectionalOceanCrests} from './ocean-swell.mjs';
 
 import {beats} from './pixel-beats.mjs';
 import {drawShoreStarfish} from './shore-starfish-art.mjs';
 import {fillStrips,washColors,oceanWashPaths} from './ocean-wash.mjs';
 import {bankRibbon,prepareBankRun,paintBankRun,touchesBlock,bankViewport} from './rendering/railway/bank-geometry.mjs';
 import {brinebellAt,harborDepth} from './brinebell-layout.mjs';
-import {drawWaterSurface} from './water-surface.mjs';
+import {drawWaterSurface,waterShaderStatus} from './water-surface.mjs';
 import {EAST_WOODLAND_LAKE_BOUNDS,eastWoodlandLakeDepth,wildLandsCoastDistance,wildLandsOpenOcean,wildLandsRiverDistance} from './wild-lands-geography.mjs';
 import {tideglassEdge,tideglassLagoonAt} from './tideglass-layout.mjs';
 import {greywakeShoreDepth} from './wild-mountain-shore.mjs';
@@ -416,6 +417,49 @@ function woodlandLakeTone(x,y,col,row){
  const index=Math.round(Math.min(9,Math.max(0,Math.sqrt(Math.max(0,depth)/172)*8.5+mottling)));
  return woodlandLakeColors[index];
 }
+// The opaque lagoon depth tint used to cover the shared surface shader.
+ // Reapply only a translucent surface layer after the bottom, within the
+ // existing mask. The original shader's frame and texture are already
+ // cached; low-profile/software paths reuse the bounded caustic texture.
+let lagoonCausticRaster;
+function paintLagoonCaustics(c,g,bounds){
+ const bottom=waterBottoms.get(bounds);if(!bottom)return;
+ const step=4;
+ if(!lagoonCausticRaster){
+  causticTexture??=createCausticTexture();
+  const canvas=document.createElement('canvas');canvas.width=bottom.width;canvas.height=bottom.height;
+  const pen=canvas.getContext('2d'),pattern=pen.createPattern(causticTexture,'repeat');
+  lagoonCausticRaster={canvas,pen,pattern,frame:-1};
+ }
+ const raster=lagoonCausticRaster,{canvas,pen,pattern}=raster,frame=Math.floor((g.time||0)*5);
+ if(raster.frame!==frame){
+  const t=frame/5;
+  pen.clearRect(0,0,canvas.width,canvas.height);pen.save();
+  pen.imageSmoothingEnabled=false;pen.globalAlpha=.8+.2*Math.sin(t*.96);
+  pattern.setTransform({a:2/step,b:0,c:0,d:2/step,e:(Math.floor(t*2.1)%240-bounds.left)/step,f:(Math.floor(t*1.2)%240-bounds.top)/step});
+  pen.fillStyle=pattern;pen.fillRect(0,0,canvas.width,canvas.height);
+  pen.globalAlpha=1;pen.globalCompositeOperation='destination-in';pen.drawImage(bottom,0,0);pen.restore();
+  raster.frame=frame;
+ }
+ c.imageSmoothingEnabled=false;
+ c.drawImage(canvas,bounds.left,bounds.top,canvas.width*step,canvas.height*step);
+}
+function drawLagoonSurface(c,g,area,mask){
+ const bounds=MERMAID_LAGOON_BOUNDS;
+ const left=Math.max(area.left,bounds.left),top=Math.max(area.top,bounds.top);
+ const right=Math.min(area.left+area.width,bounds.right),bottom=Math.min(area.top+area.height,bounds.bottom);
+ if(right<=left||bottom<=top)return;
+ const width=right-left,height=bottom-top;
+ c.save();c.clip(mask);
+ if(waterShaderStatus()==='webgl'){
+  c.globalAlpha*=.32;
+  drawWaterSurface(c,g,left,top,width,height,{shallow:false,shoreRipples:false});
+ }else{
+  c.globalAlpha*=.45;
+  paintLagoonCaustics(c,g,bounds);
+ }
+ c.restore();
+}
 function lagoonTone(x,y){
  const color=mermaidLagoonWaterTone(x,y);
  if(!color)return null;
@@ -455,7 +499,7 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
  if(ocean){
   c.fillStyle=oceanTint;
   c.fill(ocean);
-  drawWaterGlints(c,area,ocean,time,true);
+  drawDirectionalOceanCrests(c,area,ocean,Math.floor(time*beats.water)/beats.water);
  }
  if(inland){
   c.fillStyle='#6e805fce';
@@ -482,6 +526,7 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
  }
  if(lagoon){
   drawWaterBottom(c,lagoon,MERMAID_LAGOON_BOUNDS,lagoonTone);
+  drawLagoonSurface(c,g,area,lagoon);
   drawWaterGlints(c,area,lagoon,time,false);
  }
 

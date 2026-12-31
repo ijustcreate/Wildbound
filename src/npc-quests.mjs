@@ -8,6 +8,7 @@ import {openTwilightMumble,twilightMumbleAction,twilightMumbleView,twilightSpeak
 import {openBoneCarver,boneCarverView,boneCarverAction,tickBoneCarver,drawBoneCarver} from './bone-carver.mjs';
 import {openVillagerDialogue,villagerDialogueView,villagerDialogueAction} from './villagers.mjs';
 import {bellglassDialogueAction,bellglassDialogueView} from './divination.mjs';
+import {geometryDialogueAction,geometryDialogueView} from './hogwarts-geometry-classroom.mjs';
 import {divinationCrystalAction,divinationCrystalDialogue} from './hogwarts-divination-interactions.mjs';
 import {getNpcQuestConfig} from './npc-quest-data.mjs';
 import {ITEMS,give,take,refreshVitals} from './items.mjs';
@@ -27,6 +28,7 @@ import {quidditchDialogueAction,quidditchDialogueView} from './quidditch-dialogu
 import {trainTicketDialogueAction,trainTicketDialogueView} from './train-ticket-dialogue.mjs';
 import {hogsmeadeDialogueAction,hogsmeadeDialogueView} from './hogsmeade.mjs';
 import {arenaBarAction,arenaBarView} from './diagon-arena.mjs';
+import {ashenMenuAction,ashenMenuView} from './ashen-duel.mjs';
 import {hogwartsDuelingMenuAction,hogwartsDuelingMenuView} from './hogwarts-duelling-club.mjs';
 import {meridianClueAction,meridianClueView} from './diagon-meridian-clue.mjs';
 import {gringottsAction,gringottsView} from './gringotts-dialogue.mjs';
@@ -187,6 +189,7 @@ function ordinaryDialogueView(g,p){
   if(p.ui?.castleResident)return castleResidentDialogue(g,p);
   if(p.ui?.hogwartsResident)return hogwartsResidentDialogue(g,p);
   if(p.ui?.hogwartsPortrait)return hogwartsPortraitDialogue(g,p);
+  if(p.ui?.geometryClass)return geometryDialogueView(g,p);
   if(p.ui?.hogwartsCrystal)return divinationCrystalDialogue(p);
   if(p.ui?.brinebell)return brinebellDialogue(g,p);
   if(p.ui?.reedwatch)return reedwatchDialogue(g,p);
@@ -202,6 +205,7 @@ function ordinaryDialogueView(g,p){
   if(p.ui?.bellglassDivination)return bellglassDialogueView(g,p);
   if(p.ui?.meridianClerk)return meridianClueView(g,p);
   if(p.ui?.arenaBar)return arenaBarView(g,p);
+  if(p.ui?.ashenDuelMenu)return ashenMenuView(g,p);
   if(p.ui?.hogwartsDuelMenu)return hogwartsDuelingMenuView(g,p);
   if(p.ui?.hogsmeadeNpc)return hogsmeadeDialogueView(g,p);
   if(p.ui?.hockeyCoach)return hockeyCoachDialogueView(g,p);
@@ -287,6 +291,7 @@ export function npcDialogueAction(g,p,action){
   if(u.castleResident)return castleResidentDialogueAction(g,p,action);
   if(u.hogwartsResident)return hogwartsResidentDialogueAction(g,p,action);
   if(u.hogwartsPortrait)return hogwartsPortraitDialogueAction(g,p,action);
+  if(u.geometryClass){dialogueChoice(p,action);return geometryDialogueAction(g,p,action);}
   if(u.hogwartsCrystal)return divinationCrystalAction(g,p,action);
   if(u.brinebell)return brinebellDialogueAction(g,p,action);
   if(u.reedwatch)return reedwatchDialogueAction(g,p,action);
@@ -302,6 +307,7 @@ export function npcDialogueAction(g,p,action){
   if(u.trainConductor)return trainConductorDialogueAction(g,p,action);
   if(u.hogsmeadeNpc)return hogsmeadeDialogueAction(g,p,action,give);
   if(u.arenaBar)return arenaBarAction(g,p,action,give);
+  if(u.ashenDuelMenu)return ashenMenuAction(g,p,action);
   if(u.hogwartsDuelMenu)return hogwartsDuelingMenuAction(g,p,action);
   if(u.meridianClerk)return meridianClueAction(g,p,action);
   if(u.gringotts)return gringottsAction(g,p,action,take,give);

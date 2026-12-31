@@ -52,6 +52,54 @@ export function squirrelDryGround(g,x,y){return !['water','shallow','quicksand']
 export function squirrelGroundStep(g,a,x,y,allowShallow=false){
  const surface=squirrelGroundSurface(g,x,y);return surface!=='water'&&surface!=='quicksand'&&(allowShallow||surface!=='shallow')&&!squirrelSnowHabitat(g,x,y);
 }
+// Bounded local obstacle recovery for natural ground squirrels. Movement
+// remains native collision movement (including tents, bodies and water).
+// Weak state is intentionally transient and never alters saved actors.
+const groundDetours=new WeakMap();
+export function squirrelGroundPointOpen(g,a,x,y,allowShallow=false,escaping=false){
+ return squirrelGroundStep(g,a,x,y,allowShallow)&&!g.blocked?.(x,y,8,false,false,false,0,0,false,escaping?a:null);
+}
+export function moveNaturalSquirrelGround(g,a,dx,dy,dt,mode='roam',allowShallow=false){
+ const step=Math.hypot(dx,dy);if(step<.0001)return 0;
+ if(!isNaturalSquirrel(a))return g.moveActor?.(a,dx,dy)||0;
+ const angle=Math.atan2(dy,dx),originX=a.x,originY=a.y;
+ let detour=groundDetours.get(a);
+ if(detour?.game!==g||detour?.mode!==mode||Number.isFinite(g.time)&&g.time-detour.lastTime>1)detour=null;
+ if(detour){detour.remaining-=dt;if(detour.remaining<=0)detour=null;}
+ const approachShallow=allowShallow&&mode==='approach';
+ const attempt=(heading,budget,shallow=approachShallow)=>{
+  if(budget<.001)return 0;
+  const x=Math.cos(heading)*budget,y=Math.sin(heading)*budget;
+  if(!squirrelGroundStep(g,a,a.x+x,a.y+y,shallow))return 0;
+  const ox=a.x,oy=a.y;
+  if(g.moveActor)g.moveActor(a,x,y);else if(squirrelGroundPointOpen(g,a,a.x+x,a.y+y,shallow,true)){a.x+=x;a.y+=y;}
+  return Math.hypot(a.x-ox,a.y-oy);
+ };
+ // Try a committed short detour instead of oscillating toward the same
+ // blocking tent every tick. On open ground retain the original route.
+ let heading=detour?.heading??angle;
+ let travel=attempt(heading,step);
+ if(travel>=step*.3){
+  if(detour){detour.lastTime=g.time;groundDetours.set(a,detour);}else groundDetours.delete(a);
+  return Math.hypot(a.x-originX,a.y-originY);
+ }
+ const remaining=Math.max(0,step-travel);
+ const side=(Math.abs(Number(a.id)||0)&1)?1:-1;
+ // Test only after a failed movement. Longer lookahead ranks a path around
+ // an edge over a one-pixel nudge straight back into the obstruction.
+ for(const turn of [.72,-.72,1.35,-1.35,2.12,-2.12,Math.PI]){
+  const candidate=angle+turn*side,probe=Math.max(remaining,Math.min(12,step*4));
+  if(!squirrelGroundPointOpen(g,a,a.x+Math.cos(candidate)*probe,a.y+Math.sin(candidate)*probe,approachShallow,true))continue;
+  const moved=attempt(candidate,Math.max(0,remaining));travel+=moved;
+  if(moved>remaining*.12){groundDetours.set(a,{game:g,mode,heading:candidate,remaining:.7,lastTime:g.time});break;}
+  // Never exceed the requested movement budget even when an axis slides.
+  if(moved>.001)break;
+ }
+ // Only the threat-driven fallback can cross shallows when dry movement failed.
+ if(travel<.001&&allowShallow&&!approachShallow)travel=attempt(angle,step,true);
+ if(travel<step*.12)groundDetours.delete(a);
+ return Math.hypot(a.x-originX,a.y-originY);
+}
 function dryBank(g,a,threat){
  let best=null;
  for(const r of [12,24,40,60,84,112,144]){
@@ -350,13 +398,9 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
  }
  if(s.phase==='escape'){
   s.elapsed+=dt;const angle=s.escapeAngle??0,step=(a.speed||112)*dt;
-  let moved=0;
-  for(const turn of [0,.65,-.65,1.3,-1.3]){
-   const dx=Math.cos(angle+turn),dy=Math.sin(angle+turn);
-   if(!squirrelGroundStep(g,a,a.x+dx*step,a.y+dy*step,turn!==0&&!!threat))continue;
-   moved=g.moveActor?.(a,dx*step,dy*step)||0;
-   if(moved>step*.15){face(a,dx,dy);s.escapeAngle=angle+turn;break}
-  }
+  const ox=a.x,oy=a.y;
+  const moved=moveNaturalSquirrelGround(g,a,Math.cos(angle)*step,Math.sin(angle)*step,dt,'escape',!!threat);
+  if(moved>.01)face(a,a.x-ox,a.y-oy);
   pose(a,'scamper',moved>0);
   if(s.elapsed>=s.duration){a.squirrelTree={phase:'ground',wait:3,serial:s.serial,lastTree:s.lastTree};return false;}
   return true;
@@ -386,10 +430,12 @@ export function tickSquirrelTree(g,a,dt,targets=[]){
   if(!alert&&!s.rockCasual&&!(night&&s.nightRoost)){setPhase(s,'ground',.1);s.wait=.4;return false;}
   const dx=s.ground.x-a.x,dy=s.ground.y-a.y,d=Math.hypot(dx,dy),step=Math.min(d,(a.speed||112)*dt*(threat?1.2:.65));
   if(d<3){beginClimb(a,s);return true;}
-  if(!squirrelGroundStep(g,a,a.x+dx/d*step,a.y+dy/d*step,!!threat)){setPhase(s,'ground',.1);s.retry=2.5;s.lastTree=anchor.tree;return false;}
-  const moved=g.moveActor?.(a,dx/d*step,dy/d*step)||0;
-  if(moved<step*.15){s.stuck+=dt;if(s.stuck>.4||u===1){setPhase(s,'ground',.1);s.retry=2;s.lastTree=anchor.tree;return false;}}else s.stuck=0;
-  face(a,dx,dy);pose(a,'scamper',moved>0);return true;
+  const ox=a.x,oy=a.y;
+  const moved=moveNaturalSquirrelGround(g,a,dx/d*step,dy/d*step,dt,'approach',!!threat);
+  // A detour must not keep an unreachable refuge episode alive forever.
+  if(moved<step*.15)s.stuck+=dt;else s.stuck=0;
+  if(s.stuck>.7||u===1){setPhase(s,'ground',.1);s.retry=2;s.lastTree=anchor.tree;return false;}
+  face(a,a.x-ox,a.y-oy);pose(a,'scamper',moved>0);return true;
  }
  if(s.phase==='climb'&&anchor.kind==='rock'){
   const t=ease(u),arc=Math.sin(u*Math.PI)*10;

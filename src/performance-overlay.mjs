@@ -1,3 +1,4 @@
+import {createRailwayDiagnosticHistory} from './railway-render-diagnostic.mjs';
 import {currentExpeditionRoom,expeditionRoom} from './expedition-player-layers.mjs';
 import {pointInCell} from './split-screen-motion.mjs';
 import {sketchBiome} from './wild-lands-geography.mjs';
@@ -96,6 +97,7 @@ export function createPerformanceOverlay(metrics) {
   report.style.cssText='margin:0;padding:8px 10px;max-height:calc(50vh - 36px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;pointer-events:auto;';
   header.append(handle,copy);panel.append(header,report);document.body.append(panel);
   let last=-Infinity,lastDialog=null,position,drag,copyTimer;
+  const railwayHistory=createRailwayDiagnosticHistory();
   function setPosition(left,top){
     position={left:Math.max(0,Math.min(left,innerWidth-panel.offsetWidth)),top:Math.max(0,Math.min(top,innerHeight-panel.offsetHeight))};
     Object.assign(panel.style,{left:position.left+'px',top:position.top+'px',bottom:'auto'});
@@ -111,10 +113,12 @@ export function createPerformanceOverlay(metrics) {
   window.addEventListener('resize',()=>{if(position&&!panel.hidden)setPosition(position.left,position.top);});
   copy.onclick=async()=>{
     clearTimeout(copyTimer);
+    const history=railwayHistory.text();
     try{
-      await navigator.clipboard.writeText(`Wildbound diagnostics · ${new Date().toISOString()}\n${report.textContent}`);
+      await navigator.clipboard.writeText(`Wildbound diagnostics · ${new Date().toISOString()}\n${report.textContent}${history&&!report.textContent.includes("Railway render history")?"\n\n"+history:""}`);
       copy.textContent='Copied';
     }catch{
+      if(history&&!report.textContent.includes('Railway render history'))report.textContent+='\n\n'+history;
       const range=document.createRange(),selection=getSelection();
       range.selectNodeContents(report);selection.removeAllRanges();selection.addRange(range);
       copy.textContent='Press Ctrl+C';
@@ -122,14 +126,14 @@ export function createPerformanceOverlay(metrics) {
     copyTimer=setTimeout(()=>{copy.textContent='Copy report';},2500);
   };
   return {panel,tick(now,context){
-    panel.hidden=!metrics.enabled;if(!metrics.enabled){if(panel.matches(':popover-open'))panel.hidePopover();last=-Infinity;return;}
+    panel.hidden=!metrics.enabled;if(!metrics.enabled){if(panel.matches(':popover-open'))panel.hidePopover();if(last!==-Infinity)railwayHistory.clear();last=-Infinity;return;}
     const dialog=document.querySelector('dialog[open]');
     if(panel.showPopover){
       if(dialog!==lastDialog&&panel.matches(':popover-open'))panel.hidePopover();
       if(!panel.matches(':popover-open'))panel.showPopover();
     }
     lastDialog=dialog;
-    if(now-last<500)return;last=now;
+    if(now-last<500)return;last=now;railwayHistory.record(context,now);
     report.textContent=performanceLines(metrics,context).join('\n');
     if(position)setPosition(position.left,position.top);
   }};

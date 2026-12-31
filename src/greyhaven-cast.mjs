@@ -25,7 +25,7 @@ const close = {label: 'I’ll see you around Greyhaven.', action: 'close'};
 const conversations = {
   'greyhaven-mim': {
     greeting: 'Merlin thinks a spell gets better if you write it down. I think it gets better if it grows legs. Fancy letting me prove it?',
-    lesson: 'When I’m small, light will catch me. When I’m hungry, put something between me and yourself. And when I get too big, watch where I’m about to put my feet.',
+    lesson: 'Flash the lantern twice when the moth settles. For the frog, interact with a gold-marked crock, wait for the tongue to snag, then rush to me and interact to cut each cord before time runs out. Finally, bait a slam at each wooden screen, dodge, and break the exposed moss sigil.',
     challenge: 'Accept Mim’s shapeshifting challenge',
     question: 'What are the rules?',
   },

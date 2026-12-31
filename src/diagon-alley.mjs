@@ -40,7 +40,9 @@ import {placeWildTraveler,planWildGroundArrivals,travelThroughWrongTurn} from '.
 import {switchWildLandsLayer} from './wild-lands-world.mjs';
 import {hogwartsMap} from './hogwarts-layout.mjs';
 import {expeditionLayersActive,switchPartitionedExpeditionLayer,enableExpeditionLayers,expeditionReality,switchExpeditionFlooReality} from './expedition-player-layers.mjs';
+import {ASHEN_ROOM,ashenBeforeTravel} from './ashen-duel.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
+import {LOBBY_VISIT_ROOM} from './lobby-floo-visit-layout.mjs';
 import {EMPORIUM_OWL_STOCK} from './owl-emporium.mjs';
 import {transferPreviewCompanions} from './hunter-pets.mjs';
 import {NOCTURNE_REAR_AREAS,nocturneGraveBlocked,nocturneCemeteryInteraction,interactNocturneCemetery,restoreNocturneCemeteryGhosts} from './diagon-nocturne-rear.mjs';
@@ -198,7 +200,7 @@ export function switchAlleyLayer(g,room){
 }
 function travel(g,room,point,travellers=g.players,effect){
  const t=g.trainTest,source=t.design.activeRoom||null;
- const castlePassage=hogwartsMap(source)||hogwartsMap(room),arcadePassage=source===FELIX_ARCADE_ROOM||room===FELIX_ARCADE_ROOM;
+ const castlePassage=hogwartsMap(source)||hogwartsMap(room),arcadePassage=[FELIX_ARCADE_ROOM,ASHEN_ROOM,LOBBY_VISIT_ROOM].includes(source)||[FELIX_ARCADE_ROOM,ASHEN_ROOM,LOBBY_VISIT_ROOM].includes(room);
  if(source!==(room||null)){
   if(expeditionLayersActive(g)){
    if(room==='diagon')switchAlleyLayer(g,room);
@@ -362,7 +364,8 @@ export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=tru
  }
  const companions=captureFlooCompanions(g,travellers);
  if(twilight!==expeditionReality(g))switchExpeditionFlooReality(g,twilight);
- if(hearth.room===FELIX_ARCADE_ROOM||t.design.activeRoom===FELIX_ARCADE_ROOM)enableExpeditionLayers(g);
+ ashenBeforeTravel(g,travellers,hearth);
+ if([FELIX_ARCADE_ROOM,ASHEN_ROOM,LOBBY_VISIT_ROOM].includes(hearth.room)||[FELIX_ARCADE_ROOM,ASHEN_ROOM,LOBBY_VISIT_ROOM].includes(t.design.activeRoom))enableExpeditionLayers(g);
  travel(g,hearth.room,{arrivals},travellers,digital?DIGITAL_FLOO_EFFECT:'floo');
  releaseFlooCompanions(g,hearth,companions);
  t.notice=hearth.name||(hearth.id==='three-broomsticks'?'The Three Broomsticks':hearth.room==='diagon'?'Nocturne Curios':'Wilds Homestead');

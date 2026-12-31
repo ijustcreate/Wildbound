@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {damageDebug,traceCone,traceCapsule} from './damage-range-debug.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import { rules } from "./definitions.mjs";
@@ -125,7 +126,7 @@ export function tickDreadmaneLion(
     return;
   }
   const trap = g.traps?.find((t) => t.life > 0 && distance(t, e) < 30);
-  if (trap?.variant === "slow") e.rooted = Math.max(e.rooted, 0.5);
+  if (trap?.variant === "slow") applyTimedStatus(e,'rooted',.5);
   else if (trap) {
     trap.life = 0;
     e.dreadAction = null;
@@ -189,7 +190,7 @@ export function tickDreadmaneLion(
           damage(g, e, q, 0.55)
         ) {
           if (q.hp > 0) {
-            q.stun = Math.max(q.stun || 0, 0.55);
+            applyTimedStatus(q,'stun',.55);
             q.stunMax = q.stun;
             const d = distance(e, q) || 1;
             g.moveActor(q, ((q.x - e.x) / d) * 30, ((q.y - e.y) / d) * 30);

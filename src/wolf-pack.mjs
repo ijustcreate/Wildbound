@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {enemyPursuitGoal} from './enemy-systems.mjs';
 import {approachDelta} from './crowd-grid.mjs';
@@ -20,7 +21,7 @@ export function tickWolf(g,e,alive,dt) {
   if(e===alpha){e.howlCooldown=(e.howlCooldown??0)-dt;if(e.howlCooldown<=0){g.onSound(creatureCue('wolf','spawn'),e);e.howlCooldown=12;}}
   if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return;}
   const trap=g.traps.find(t=>t.life>0&&Math.hypot(t.x-e.x,t.y-e.y)<30);
-  if(trap){if(trap.variant==='slow')e.rooted=Math.max(e.rooted||0,.5);else {triggerEnemyTrap(g,e,trap,2);return;}}
+  if(trap){if(trap.variant==='slow')applyTimedStatus(e,'rooted',.5);else {triggerEnemyTrap(g,e,trap,2);return;}}
   const d=Math.hypot(target.x-e.x,target.y-e.y)||1;
   e.faceX=(target.x-e.x)/d;e.faceY=(target.y-e.y)/d;
   if(e.state==='windup'){

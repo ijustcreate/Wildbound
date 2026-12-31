@@ -681,7 +681,7 @@ function lever(c,p,raised){
  fill(c,'#562d28',end-3,sy-12,6,5);fill(c,'#c67b54',end-3,sy-12,5,2);
  fill(c,'#f0b086',end-2,sy-12,2,1);
 }
-function orb(c,p,time){
+function orb(c,p,time,active=false){
  const {x,y,w,h}=p;
  const cx=x+w/2,cy=y+h/2;
  drawGreyhavenFixture(c,p,'orb');
@@ -691,13 +691,14 @@ function orb(c,p,time){
   fill(c,'#a5daee',px+(index%2?1:-1),py-2,1,3);
  }
  const oy=cy-13-Math.floor((Math.sin(time*2.1)+1)*2);
- radialLight(c,cx,oy,21,'#79c8ff68');
+ radialLight(c,cx,oy,active?29:21,active?'#a9e6ffc0':'#79c8ff68');
  fill(c,'#a7deec',cx-5,cy-4,9,1);
  foot(c,'#315481',cx,oy,11,10);foot(c,'#497db5',cx,oy-1,9,8);foot(c,'#80bbe4',cx-1,oy-2,7,6);
  foot(c,'#b3e4f4',cx-2,oy-4,4,3);fill(c,'#e0f3f3',cx-4,oy-6,3,2);
+ if(active){fill(c,'#f0ffff',cx-5,oy-7,3,2);fill(c,'#cdefff',cx+6,oy-2,2,2);}
 }
 import {drawCoffin} from './dracula-art.mjs';
-export function castleFurniture(c,p,time,bridgeRaised,flooGreen=false){
+export function castleFurniture(c,p,time,bridgeRaised,flooGreen=false,crystalActive=false){
  switch(p.kind){
   case 'shelves': drawGreyhavenFixture(c,p,'shelves',Number(p.x>480));break;
   case 'barrels': case 'crates': stores(c,p);break;
@@ -722,7 +723,7 @@ export function castleFurniture(c,p,time,bridgeRaised,flooGreen=false){
   case 'banner': banner(c,p);break;
   case 'sconce': sconce(c,p,time);break;
   case 'throne': throne(c,p);break;
-  case 'orb': orb(c,p,time);break;
+  case 'orb': orb(c,p,time,crystalActive);break;
   case 'post': post(c,p.x,p.y,p.w,p.h);break;
  }
 }

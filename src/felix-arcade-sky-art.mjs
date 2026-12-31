@@ -12,24 +12,25 @@ const PALETTES=[['#245668','#326f7f','#497f87','#ccbb80','#7d984e','#456b49','#9
 // preventing round stamp islands and water/sand seams as the ground scrolls.
 function coast(c,x,y,rx,ry,col,key,pad=0){const hh=Math.max(2,ry+pad),ww=Math.max(2,rx+pad),phase=hash(key*91)*6.28;for(let v=-Math.floor(hh);v<=hh;v++){const q=v/hh,shape=Math.sqrt(Math.max(0,1-q*q)),lobe=.85+.18*Math.sin(q*5+phase)+.12*Math.sin(q*11+phase*.7),shift=Math.sin(q*4+phase)*ww*.13,half=ww*shape*lobe;rect(c,x+shift-half,y+v,Math.max(1,2*half),1,col);}}
 function island(c,x,y,rx,ry,p,key){coast(c,x,y+2,rx,ry,p[1],key,7);coast(c,x,y,rx,ry,p[2],key,3);coast(c,x,y,rx,ry,p[3],key);coast(c,x-1,y-2,rx,ry,p[4],key,-5);coast(c,x+4,y+3,Math.max(2,rx*.48),Math.max(2,ry*.55),p[5],key+17);for(let j=0;j<18;j++){const a=hash(key*211+j*17)*Math.PI*2,r=Math.sqrt(hash(key*83+j*73)),xx=x+Math.cos(a)*rx*.57*r,yy=y+Math.sin(a)*ry*.65*r,sz=2+Math.floor(hash(key+j*997)*5);disc(c,xx+1,yy+1,sz,sz*.7,p[5]);disc(c,xx,yy,sz-1,sz-1,p[4]);rect(c,xx-sz+2,yy-sz+2,2,1,p[6]);}for(let j=0;j<7;j++){const a=hash(key*9+j*33)*Math.PI*2,xx=x+Math.cos(a)*rx*.69,yy=y+Math.sin(a)*ry*.73;rect(c,xx,yy+1,3,2,'#6a6555');rect(c,xx-1,yy,3,1,'#8e8c72');rect(c,xx-1,yy-1,2,1,'#b9b49a');}if(rx>21&&key%4===0){rect(c,x-10,y-ry+12,20,5,'#5c5d57');rect(c,x-8,y-ry+13,16,1,'#c7b78c');for(let i=-7;i<=7;i+=5)rect(c,x+i,y-ry+16,3,2,'#ab9b7a');}}
-function terrainRows(stage,scroll,left,right){
+function terrainRows(stage,scroll,left,right,seaStartRow){
  const w=right-left,base=Math.floor(scroll/112),off=scroll%112,rows=[],islands=[];
- for(let row=-2;row<4;row++){const k=base-row,yy=row*112+off;rows.push({k,yy});for(let j=0;j<2;j++){const n=k*19+j*37+stage*101;if(j&&hash(n)<.52)continue;
+ for(let row=-2;row<4;row++){const k=base-row,yy=row*112+off;rows.push({k,yy});if(stage===3&&Number.isInteger(seaStartRow)&&k>=seaStartRow)continue;for(let j=0;j<2;j++){const n=k*19+j*37+stage*101;if(j&&hash(n)<.52)continue;
  const side=hash(k*71+stage*53)>.5?1:-1;
  const x=j?left+w*(side>0?.18:.82):left+w*(.5+side*(.12+hash(n*27)*.08)),y=yy+48+hash(n*31)*16,rx=j?15+hash(n*13)*16:55+hash(n*13)*15,ry=j?19+hash(n*41)*16:40+hash(n*41)*16;
  islands.push({id:'land:'+stage+':'+k+':'+j,row:k,key:n,x,y,rx,ry});}}return {rows,islands};
 }
 // Same seeded shoreline formula as coast(): ground impacts use the visible
 // sand/land extent, not a rectangular island approximation or biome name.
-export function skySurfaceAt(stage,scroll,x,y,left=83,right=300){
- const {islands}=terrainRows(stage,scroll,left,right);
+export function skySurfaceAt(stage,scroll,x,y,left=83,right=300,seaStartRow,shieldArena=false){
+ if(stage===4&&shieldArena)return skyShieldLandAt(x,y)?'land':'water';
+ const {islands}=terrainRows(stage,scroll,left,right,seaStartRow);
  for(const a of islands){const v=y-a.y,hh=Math.max(2,a.ry),ww=Math.max(2,a.rx);if(Math.abs(v)>hh)continue;
   const q=v/hh,shape=Math.sqrt(Math.max(0,1-q*q)),phase=hash(a.key*91)*6.28,lobe=.85+.18*Math.sin(q*5+phase)+.12*Math.sin(q*11+phase*.7),shift=Math.sin(q*4+phase)*ww*.13,half=ww*shape*lobe;
   if(x>=a.x+shift-half&&x<=a.x+shift+half)return 'land';}
  return 'water';
 }
-export function skySurfaceLayout(stage,scroll,left=83,right=300){
- const {rows,islands}=terrainRows(stage,scroll,left,right),out=[];
+export function skySurfaceLayout(stage,scroll,left=83,right=300,seaStartRow){
+ const {rows,islands}=terrainRows(stage,scroll,left,right,seaStartRow),out=[];
  // Use the actual island centers and retain their row identity as they scroll.
  // One fort per row, with adequate land footprint; no floating structures.
  for(const {k,yy} of rows){const possible=islands.filter(a=>a.row===k&&a.x>left+15&&a.x<right-15&&a.rx>20&&a.ry>23);
@@ -68,15 +69,33 @@ function drawIsland(c,a,p,stage){
  }
  c.imageSmoothingEnabled=false;c.drawImage(entry.surface,Math.round(a.x-entry.w/2),Math.round(a.y-entry.h/2));}catch{islandCache.delete(key);paintIsland(c,a,p);}
 }
-export function drawSkyScene(c,stage,scroll,left=83,right=300){const p=PALETTES[Math.max(0,Math.min(4,stage-1))],w=right-left,{rows,islands}=terrainRows(stage,scroll,left,right);
+export function drawSkyScene(c,stage,scroll,left=83,right=300,seaStartRow,shieldArena=false){const p=PALETTES[Math.max(0,Math.min(4,stage-1))],w=right-left,{rows,islands}=terrainRows(stage,scroll,left,right,seaStartRow);
  rect(c,left,0,w,216,p[0]);for(const {k,yy} of rows){for(let j=0;j<21;j++){const x=left+hash(k*73+j*7+stage*331)*w,y=yy+hash(k*991+j*97)*112;rect(c,x,y,3+hash(k+j*59)*12,1,j%4===0?p[2]:p[1]);if(j%9===0)rect(c,x+4,y+2,3,1,p[1]);}}
- for(const a of islands)drawIsland(c,a,p,stage);
+ if(!(stage===4&&shieldArena))for(const a of islands)drawIsland(c,a,p,stage);
  const s=scroll*.46,b=Math.floor(s/118),o=s%118;for(let row=-1;row<3;row++){const n=b-row+stage*53;if(hash(n)>.55){const x=left+hash(n*11)*w,y=row*118+o+23;disc(c,x,y,22,7,'#d9e5d521');disc(c,x+11,y-3,18,6,'#d9e5d51d');}}
 }
-// A stationary siege island beneath Frostmere's shield boss, separate from scrolling scenery.
-const SHIELD_ISLAND={x:192,y:126,rx:160,ry:64,key:904};
-export function drawSkyShieldIsland(c){drawIsland(c,SHIELD_ISLAND,PALETTES[3],4);}
-export function skyShieldLandAt(x,y){const a=SHIELD_ISLAND,v=y-a.y,q=v/a.ry;if(Math.abs(q)>1)return false;const phase=hash(a.key*91)*6.28,shape=Math.sqrt(Math.max(0,1-q*q)),lobe=.85+.18*Math.sin(q*5+phase)+.12*Math.sin(q*11+phase*.7),shift=Math.sin(q*4+phase)*a.rx*.13;return Math.abs(x-a.x-shift)<=a.rx*shape*lobe;}
+// A dedicated stationary Frostmere arena: a compact glacial shelf fits the
+// viewport, leaves a visible water border, and seats all five pylons on land.
+// The exact authored polygon also drives impact classification.
+const SHIELD_SHORE=[[88,125],[95,104],[104,89],[121,80],[148,85],[173,74],[209,78],[235,84],[267,80],[285,91],[296,113],[293,137],[280,155],[248,171],[213,180],[182,173],[150,177],[118,163],[98,151],[91,138]];
+const SHIELD_LAND=[[94,125],[101,108],[109,94],[122,86],[148,91],[174,80],[208,84],[235,90],[266,86],[280,96],[290,114],[286,134],[275,150],[246,165],[212,174],[182,167],[150,171],[121,157],[103,147],[97,136]];
+export function skyShieldLandAt(x,y){
+ let inside=false;for(let i=0,j=SHIELD_LAND.length-1;i<SHIELD_LAND.length;j=i++){
+  const [ax,ay]=SHIELD_LAND[i],[bx,by]=SHIELD_LAND[j];
+  if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+ }return inside;
+}
+export function drawSkyShieldIsland(c){
+ poly(c,SHIELD_SHORE,'#6b9caf');poly(c,SHIELD_SHORE.map(([x,y])=>[x,Math.min(181,y+2)]),'#adc7ce');
+ poly(c,SHIELD_LAND,'#8eaab3');
+ const shelf=[[104,122],[112,101],[129,95],[150,99],[174,88],[209,91],[232,99],[263,94],[276,104],[282,119],[276,137],[255,151],[226,159],[207,164],[181,158],[151,164],[127,151],[112,144]];
+ poly(c,shelf,'#bbcfd0');
+ // A glacial plateau with sparse rock seams, never loud decoration near bases.
+ poly(c,[[103,137],[118,151],[151,166],[183,161],[209,168],[246,160],[275,149],[284,137],[277,151],[246,166],[212,174],[182,167],[150,171],[121,157],[103,147]],'#748f9e');
+ for(const [x,y] of [[120,97],[145,111],[170,89],[213,97],[250,101],[281,125],[101,130],[130,151],[178,157],[216,150],[262,148]]){
+  rect(c,x,y,5,2,'#789aa7');rect(c,x+1,y-1,3,1,'#e1e8dc');rect(c,x+7,y+4,3,1,'#92abb7');
+ }
+}
 export function drawSkyGroundTarget(c,t,time,theme='planes'){
  if(t.type==='shieldbase')return drawSkyShieldBase(c,t,time,theme);
  if(t.type==='army')return drawSkyArmy(c,t,time,theme);

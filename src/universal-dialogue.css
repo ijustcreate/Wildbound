@@ -86,3 +86,48 @@
 #hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-speaker,#lobby .universal-dialogue-panel.ud-measuring .ud-speaker,#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-copy,#lobby .universal-dialogue-panel.ud-measuring .ud-copy{max-height:none!important}
 #hero-overlays .hero-panel.universal-dialogue-panel.ud-travel .ud-portrait{background:radial-gradient(ellipse,#345d46,#17291f)!important;border-color:#8da984!important}
 #hero-overlays .hero-panel.universal-dialogue-panel.ud-twilight .ud-portrait{background:radial-gradient(ellipse,#544465,#231a36)!important;border-color:#917cb2!important}
+
+/* Universal conversation reading layout: stable portrait slot at the upper
+   left, independently scrollable narration, full-width scrollable choices. */
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-shell,
+#lobby .universal-dialogue-panel .ud-shell {padding:0!important;gap:6px!important;}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-speaker,
+#lobby .universal-dialogue-panel .ud-speaker {
+ position:static!important;display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:9px!important;flex:0 0 auto!important;min-height:0!important;overflow:hidden!important;
+}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-portrait,
+#lobby .universal-dialogue-panel .ud-portrait {
+ position:static!important;box-sizing:border-box!important;flex:0 0 96px!important;width:96px!important;height:104px!important;max-height:104px!important;min-height:0!important;align-self:flex-start!important;padding:4px!important;overflow:hidden!important;
+}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-narrow .ud-portrait,
+#lobby .universal-dialogue-panel.ud-narrow .ud-portrait {width:64px!important;height:72px!important;max-height:72px!important;flex-basis:64px!important;}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-portrait figure,
+#lobby .universal-dialogue-panel .ud-portrait figure {display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-portrait canvas,
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-portrait img,
+#lobby .universal-dialogue-panel .ud-portrait canvas,
+#lobby .universal-dialogue-panel .ud-portrait img {display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;image-rendering:pixelated!important;}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-copy,
+#lobby .universal-dialogue-panel .ud-copy {flex:1 1 auto!important;min-width:0!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-content,
+#lobby .universal-dialogue-panel .ud-content {flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button,
+#lobby .universal-dialogue-panel .ud-choices button {
+ min-width:0!important;max-width:100%!important;max-height:none!important;height:auto!important;flex:0 0 auto!important;box-sizing:border-box!important;
+ white-space:normal!important;overflow:visible!important;overflow-wrap:break-word!important;word-break:break-word!important;line-height:1.3!important;
+}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button strong,
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button small,
+#lobby .universal-dialogue-panel .ud-choices button strong,
+#lobby .universal-dialogue-panel .ud-choices button small {
+ min-width:0!important;max-width:100%!important;max-height:none!important;height:auto!important;white-space:normal!important;overflow:visible!important;overflow-wrap:break-word!important;word-break:break-word!important;
+}
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button.selected,
+#hero-overlays .hero-panel.universal-dialogue-panel .ud-choices button.controller-focus,
+#lobby .universal-dialogue-panel .ud-choices button.lobby-focus {
+ outline:2px solid #ffdc78!important;outline-offset:-2px!important;
+}
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-speaker,
+#lobby .universal-dialogue-panel.ud-measuring .ud-speaker,
+#hero-overlays .hero-panel.universal-dialogue-panel.ud-measuring .ud-copy,
+#lobby .universal-dialogue-panel.ud-measuring .ud-copy {max-height:none!important;overflow:visible!important;}

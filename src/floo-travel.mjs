@@ -1,4 +1,6 @@
+import {ASHEN_ROOM,ASHEN_HEARTH} from './ashen-duel.mjs';
 import {togetherParty} from './party-travel.mjs';
+import {LOBBY_VISIT_ROOM,LOBBY_VISIT_HEARTH,lobbyVisitReturn,rememberLobbyVisitReturn,forgetLobbyVisitReturn} from './lobby-floo-visit-layout.mjs';
 import {FELIX_ARCADE_HEARTH,FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
 import {beginDigitalFlooScan,digitalFlooTrip,digitalFlooAccessHint,flooDigitalAccessBlocked,flooFireTint,canTuneDigitalFloo,DIGITAL_FLOO_EFFECT} from './digital-floo.mjs';
@@ -25,13 +27,13 @@ const cancel={label:'Stay here',action:'close'};
 let castleHearths;
 export function flooHearths(design,shop){
  castleHearths??=hogwartsHearths();
- return [WHALE_HEARTH,wildHomesteadHearth(design),shop,THREE_BROOMSTICKS_HEARTH,GREYHAVEN_HEARTH,...castleHearths,brinebellHearth(design),FELIX_ARCADE_HEARTH,iriTwilightHearth(design)].filter(h=>!h?.destroyed);
+ return [LOBBY_VISIT_HEARTH,WHALE_HEARTH,wildHomesteadHearth(design),shop,THREE_BROOMSTICKS_HEARTH,GREYHAVEN_HEARTH,...castleHearths,brinebellHearth(design),FELIX_ARCADE_HEARTH,ASHEN_HEARTH,iriTwilightHearth(design)].filter(h=>!h?.destroyed);
 }
 const network=(g,shop)=>flooHearths(g.trainTest.design,shop);
 const hearthName=hearth=>hearth.name||names[hearth.id];
 // Ordinary explorers need a real-world pixel; the mouse carries an explicit debug override.
 // Other known addresses remain ordinary journal discoveries.
-export const flooDestinationKnown=(p,dest)=>dest?.id===FELIX_ARCADE_ROOM?canTuneDigitalFloo(p):knowsFloo(p,dest?.id);
+export const flooDestinationKnown=(p,dest)=>dest?.id===ASHEN_ROOM|| (dest?.id===FELIX_ARCADE_ROOM?canTuneDigitalFloo(p):knowsFloo(p,dest?.id));
 export function flooLandingOptions(g,hearth){
  if(hearth.id!==IRI_TWILIGHT_HEARTH_ID)return {};
  const home=brinebellBuildings({...g.trainTest.design,activeRoom:undefined}).find(h=>h.key==='herbs');
@@ -39,11 +41,20 @@ export function flooLandingOptions(g,hearth){
 }
 export const flooArrivalReality=(from,to,origin=false)=>to?.twilight===true?true:from?.id===IRI_TWILIGHT_HEARTH_ID||to?.id==='brinebell-sedge-salve'?false:origin;
 const hearthInRealm=(h,twilight)=>h.id===IRI_TWILIGHT_HEARTH_ID?twilight:h.id==='brinebell-sedge-salve'?!twilight:true;
-const arcadeReturn=(from,to)=>from?.id===FELIX_ARCADE_ROOM&&to?.id==='homestead';
+const arcadeReturn=(from,to)=>[FELIX_ARCADE_ROOM,ASHEN_ROOM].includes(from?.id)&&to?.id==='homestead';
 const freeArcadeReturn=(p,from,to)=>arcadeReturn(from,to)&&!hasPowder(p);
+function lobbyReturnHearth(g,p,shop){
+ const record=lobbyVisitReturn(g.trainTest,p),all=network(g,shop);
+ return all.find(h=>h.id===record?.id&&!accessBlocked(h,p))||all.find(h=>h.id==='homestead');
+}
+// Always offer the homestead as a safe fallback, even if the original hearth
+// is obstructed or later destroyed. Ordinary destination powder rules remain.
+const lobbyReturn=(g,p,shop,from,to)=>from?.id==='lobby'&&(to?.id==='homestead'||to?.id===lobbyReturnHearth(g,p,shop)?.id);
+const courtesyReturn=(g,p,shop,from,to)=>freeArcadeReturn(p,from,to)||lobbyReturn(g,p,shop,from,to)&&!hasPowder(p);
+
 
 function reachableHearth(g,p,shop,nearby=false){
- if(g.trainTest?.finalGame?.neighborhood)return;
+ if(g.trainTest?.finalGame?.neighborhood&&!g.trainTest.finalGame.opened)return;
  const train=g.trainTest;
  if(inWhale(p))return p.whaleCabin&&p.hp>0&&Math.hypot(p.roomX-440,p.roomY-245)<38?WHALE_HEARTH:null;
  if(!shop||!train?.design.wildLands||p.hp<=0||p.trainRide||p.pirateRide||p.room||p.vehicleId||p.stableHorseId||p.broomMount||
@@ -72,7 +83,7 @@ export function flooPrompt(g,p,shop){
  if(!hearth)return null;
  discoverFloo(g,p,hearth.id);
  if(g.trainTest.flooTransfer)return '';
- if(!hasPowder(p))return hearth.id===FELIX_ARCADE_ROOM?'RETURN BY FLOO':'TEND FIREPLACE';
+ if(!hasPowder(p))return [FELIX_ARCADE_ROOM,ASHEN_ROOM,'lobby'].includes(hearth.id)?'RETURN BY FLOO':'TEND FIREPLACE';
  return 'USE FLOO POWDER';
 }
 
@@ -99,12 +110,12 @@ export function flooDialogueView(g,p,shop){
  const ui=p.ui,from=reachableHearth(g,p,shop,ui?.flooFromPack);
  const hearth=from?.id===ui?.flooHearth&&ui?.ownerDevice===p.device?from:null;
  const title=hearth&&hearthName(hearth);
- const choices=hearth?network(g,shop).filter(dest=>dest.id!==hearth.id&&(flooDestinationKnown(p,dest)||arcadeReturn(hearth,dest))).map(dest=>({
-  label:freeArcadeReturn(p,hearth,dest)?'Return to Wilds Homestead · free':hearthName(dest),action:'floo:'+dest.id,
-  disabled:accessBlocked(dest,p)||(togetherParty(g)&&expeditionPlayers(g).some(other=>flooDigitalAccessBlocked(other,dest)))||(!freeArcadeReturn(p,hearth,dest)&&(!hasPowder(p)||!hearthLit(g,p,hearth))),
-  detail:freeArcadeReturn(p,hearth,dest)?'Courtesy return for explorers without Floo Powder.':needsWand(dest,p)?'Carry a wand to visit the inn.':dest.id===FELIX_ARCADE_ROOM&&togetherParty(g)&&expeditionPlayers(g).some(other=>flooDigitalAccessBlocked(other,dest))?'Every explorer needs Real-world pixels for this signal.':dest.id===FELIX_ARCADE_ROOM?(p.field?.debugFlooAll?'Mouse’s debug signal; only powder is spent.':'Tune in with your Real-world pixels; only powder is spent.'):expeditionPlayers(g).length>1?'Other explorers can choose whether to join.':'',
+ const choices=hearth?network(g,shop).filter(dest=>dest.id!==hearth.id&&(flooDestinationKnown(p,dest)||arcadeReturn(hearth,dest)||lobbyReturn(g,p,shop,hearth,dest))).map(dest=>({
+  label:courtesyReturn(g,p,shop,hearth,dest)?'Return to '+hearthName(dest)+' · free':lobbyReturn(g,p,shop,hearth,dest)?'Return to '+hearthName(dest):hearthName(dest),action:'floo:'+dest.id,
+  disabled:accessBlocked(dest,p)||(togetherParty(g)&&expeditionPlayers(g).some(other=>flooDigitalAccessBlocked(other,dest)))||(!courtesyReturn(g,p,shop,hearth,dest)&&(!hasPowder(p)||!hearthLit(g,p,hearth))),
+  detail:courtesyReturn(g,p,shop,hearth,dest)?'Courtesy return for explorers without Floo Powder.':dest.id==='lobby'?'Visit while this expedition remains active. Return through the fireplace.':needsWand(dest,p)?'Carry a wand to visit the inn.':dest.id===FELIX_ARCADE_ROOM&&togetherParty(g)&&expeditionPlayers(g).some(other=>flooDigitalAccessBlocked(other,dest))?'Every explorer needs Real-world pixels for this signal.':dest.id===FELIX_ARCADE_ROOM?(p.field?.debugFlooAll?'Mouse’s debug signal; only powder is spent.':'Tune in with your Real-world pixels; only powder is spent.'):expeditionPlayers(g).length>1?'Other explorers can choose whether to join.':'',
  })): [];
- return {hearth,npc:{name:'Floo Powder',title},text:ui?.notice||(hearth?(hearth.id===FELIX_ARCADE_ROOM&&!hasPowder(p)?'The arcade offers a free return to Wilds Homestead if your powder is gone.':'Choose a known fireplace. Each journey uses one pinch.'):
+ return {hearth,npc:{name:'Floo Powder',title},text:ui?.notice||(hearth?(hearth.id==='lobby'?'Your expedition is still active. Return to the fireplace you came from, or choose another known hearth. A return is free if you have no powder.':hearth.id===FELIX_ARCADE_ROOM&&!hasPowder(p)?'The arcade offers a free return to Wilds Homestead if your powder is gone.':'Choose a known fireplace. Each journey uses one pinch.'):
   'Step back beside a linked fireplace to choose a destination.'),choices:[...choices,...(hearth?[{label:hearthLit(g,p,hearth)?'Poke the fire':'Light fireplace · stick + torch',action:'poke'}]:[]),cancel]};
 }
 
@@ -128,10 +139,10 @@ export function flooDialogueAction(g,p,shop,action){
   if(hearth.id===WHALE_HEARTH.id)p.whalePoke=g.trainTest.time-(g.trainTest.whaleStartedAt||0);
   ui.notice='You turn the coals. The flame climbs again.';g.trainTest.hearthPoke={id:hearth.id,until:g.trainTest.time+1.4};g.onSound?.('fire',p);return true;}
  const t=g.trainTest,to=network(g,shop).find(dest=>'floo:'+dest.id===action);
- const freeReturn=freeArcadeReturn(p,hearth,to);
+ const freeReturn=courtesyReturn(g,p,shop,hearth,to);
  if(!to||t.flooTransfer||(!hasPowder(p)&&!freeReturn))return true;
  const twilight=expeditionReality(g,p);
- const invites=expeditionPlayers(g).filter(other=>other!==p&&other.hp>0&&expeditionReality(g,other)===twilight&&!flooDigitalAccessBlocked(other,to))
+ const invites=expeditionPlayers(g).filter(other=>other!==p&&other.hp>0&&expeditionReality(g,other)===twilight&&(hearth.id!=='lobby'||expeditionRoom(g,other)===LOBBY_VISIT_ROOM)&&!flooDigitalAccessBlocked(other,to))
   .map(other=>({id:other.id,answer:null,shown:false}));
  t.flooInviteSerial=(t.flooInviteSerial||0)+1;
  t.flooTransfer={id:t.flooInviteSerial,player:p.id,from:hearth,to,nearby:ui.flooFromPack,twilight,
@@ -197,7 +208,7 @@ export function tickFlooTravel(g,shop,plan,complete){
  if(transfer.unanimousIds&&(transfer.unanimousIds.length!==party.length||transfer.unanimousIds.some(id=>!party.some(p=>p.id===id)))){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: the party changed. Your powder is safe.');return false;}
  if(!player||(inWhale(player)?WHALE_HEARTH.room:expeditionRoom(g,player))!==transfer.from.room||expeditionReality(g,player)!==transfer.twilight){clearFlooTransfer(g,transfer);return false;}
  if(!inWhale(player)&&(t.design.activeRoom||null)!==transfer.from.room||expeditionReality(g)!==transfer.twilight)return false;
- const freeReturn=transfer.freeReturn===true&&arcadeReturn(transfer.from,transfer.to);
+ const freeReturn=transfer.freeReturn===true&&(arcadeReturn(transfer.from,transfer.to)||lobbyReturn(g,player,shop,transfer.from,transfer.to));
  if(reachableHearth(g,player,shop,transfer.nearby)?.id!==transfer.from.id||player.ui||
    (!freeReturn&&(!hasPowder(player)||!hearthLit(g,player,transfer.from)))||accessBlocked(transfer.to,player)){clearFlooTransfer(g,transfer);return false;}
  offerFlooInvites(g,transfer);
@@ -208,7 +219,8 @@ export function tickFlooTravel(g,shop,plan,complete){
  const travellers=[player,...joined];
  if((transfer.unanimousIds||togetherParty(g))&&travellers.length!==party.length){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: everyone must agree. Your powder is safe.');return false;}
  clearFlooTransfer(g,transfer);
- const destinationReality=flooArrivalReality(transfer.from,transfer.to,transfer.twilight);
+ const returnRecord=lobbyVisitReturn(t,player);
+ const destinationReality=transfer.to.id==='lobby'?false:transfer.from.id==='lobby'&&transfer.to.id===returnRecord?.id?returnRecord.twilight===true:flooArrivalReality(transfer.from,transfer.to,transfer.twilight);
  const crossRealm=destinationReality!==transfer.twilight;
  if(crossRealm)enableExpeditionLayers(g);
  const landing=transfer.to.id===WHALE_HEARTH.id?travellers.map((p,i)=>({x:440+i*20,y:275})):crossRealm?withExpeditionLayer(g,transfer.to.room,()=>withExpeditionTravellers(g,travellers,()=>plan(transfer.to,travellers)),destinationReality):plan(transfer.to,travellers);
@@ -217,11 +229,14 @@ export function tickFlooTravel(g,shop,plan,complete){
   return false;
  }
  if(!freeReturn&&!take(player.inventory,'floo_powder',1))return false;
+ if(transfer.to.id==='lobby')for(const p of travellers)rememberLobbyVisitReturn(t,p,transfer.from,transfer.twilight);
+ if(transfer.from.id==='lobby')for(const p of travellers)forgetLobbyVisitReturn(t,p);
+
  if(transfer.to.id!==WHALE_HEARTH.id&&transfer.from.id!==WHALE_HEARTH.id&&transfer.from.room!==transfer.to.room&&travellers.length<party.length)enableExpeditionLayers(g);
  const digital=digitalFlooTrip(transfer.from,transfer.to);
  t.flooGlow={id:transfer.to.id,until:t.time+.85,digital};
  if(transfer.to.id===FELIX_ARCADE_ROOM)beginDigitalFlooScan(t,travellers);
- for(const p of travellers)discoverFloo(g,p,transfer.to.id);
+ for(const p of travellers)discoverFloo(transfer.to.id==='lobby'||transfer.from.id==='lobby'?null:g,p,transfer.to.id);
  if(transfer.to.id===WHALE_HEARTH.id){for(const [index,p] of travellers.entries()){p.twilightReality=destinationReality;delete p.twilightConsumption;enterWhale(g,p,{visit:true,index});}if(digital)spellTransition(g,travellers,{effect:DIGITAL_FLOO_EFFECT});return true;}
  for(const p of travellers)if(inWhale(p)){p.room=null;p.whaleCabin=false;p.whaleDeck=false;p.swimming=false;}
  withExpeditionTravellers(g,travellers,()=>complete(transfer.to,player,travellers,landing,{powder:!freeReturn,digital,twilight:destinationReality}));

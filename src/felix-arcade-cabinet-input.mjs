@@ -92,6 +92,19 @@ export function cabinetLayout(pane){
   return {width:Math.floor(width),height:Math.floor(availableH),left:pane.x+pane.w/2,top:pane.y+pane.h/2,compact,tiny,split:pane.split};
 }
 
+// Dedicated solo handheld play surface. Leave enough height for actual
+// compact controls and a readable wrapping score/hint strip. Use integer
+// 16:9 dimensions, rather than object-fit letterboxing an arbitrary box.
+export function handheldCabinetLayout(pane){
+ const margin=4,availableW=Math.max(0,pane.w-margin*2),availableH=Math.max(0,pane.h-margin*2);
+ if(pane.split||availableW<440||availableH<350)return null;
+ const frame=12,chrome=92;
+ const units=Math.floor(Math.min((availableW-frame)/16,(availableH-chrome)/9));
+ if(units<14)return null;
+ return {width:units*16+frame,height:Math.floor(availableH),screenWidth:units*16,screenHeight:units*9,
+  left:pane.x+pane.w/2,top:pane.y+pane.h/2,compact:true,tiny:false,split:false,handheldPlay:true};
+}
+
 // Physical face buttons can differ from a game's historical semantic engine
 // API. The host and joined board share the remap, keeping menu A confirmation
 // and both held inputs independent (including simultaneous presses).

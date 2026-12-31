@@ -1,3 +1,4 @@
+import {mapLabelSpace} from './handheld-map-hud.mjs';
 import {hollowdeepContourDistance} from './hollowdeep-contour.mjs';
 import {HOLLOWDEEP_CHAMBERS} from './hollowdeep-gallery.mjs';
 import {COTTAGE,cottageBounds,cottageBlocked,threshold} from './keeper-cottage.mjs';
@@ -108,7 +109,7 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  const palette=twilight?twilightPalette:normal;
  const showClock=g.phase==='play',finalClock=showClock&&t.finalGame;
  const mw=renderer.webPopupMap?Math.min(w*.8,(h-62)*width/height):Math.min(renderer.splitChild?74:116,Math.round(w*.26),room===DEN||room==='caverns'?h*.24*width/height:Infinity),mh=mw*height/width;
- const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE+MAP_LABEL_SPACE:23});
+ const {x,y}=placePlayMap(renderer,w,h,mw,mh,{above:17,below:finalClock?FINAL_CLOCK_SPACE+mapLabelSpace(renderer,MAP_LABEL_SPACE):23});
  const ctx=renderer.ctx,{bitmap,regions}=realmBitmap(t,room,palette,twilight,geometry);
  const scale=mw/width,mapX=wx=>x+(wx-left)*scale,mapY=wy=>y+(wy-top)*scale;
  registerPlayMap(renderer,{x,y,w:mw,h:mh},{left,top,width,height},
@@ -137,7 +138,7 @@ export function drawWildLandsRealmMap(renderer,g,w,h){
  if(marker)drawMinimapTurnPulse(ctx,marker.x,marker.y,fallen,t.time);
  ctx.restore();
  if(twilight)drawTwilightMinimapFrame(ctx,x-3,y-16,mw+6,mh+19,t.time);
- if(finalClock)drawPlayMapLabel(ctx,x,y+mh,mw);
- if(showClock)drawWildHudClock(renderer,g,x+mw+3,finalClock?y+mh+MAP_LABEL_SPACE+FINAL_CLOCK_SPACE:y-18,mw+6,!!finalClock);
+ if(finalClock&&mapLabelSpace(renderer,MAP_LABEL_SPACE))drawPlayMapLabel(ctx,x,y+mh,mw);
+ if(showClock)drawWildHudClock(renderer,g,x+mw+3,finalClock?y+mh+mapLabelSpace(renderer,MAP_LABEL_SPACE)+FINAL_CLOCK_SPACE:y-18,mw+6,!!finalClock);
  return true;
 }

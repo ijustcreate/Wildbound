@@ -1,3 +1,4 @@
+import {ashenPresentation} from './ashen-duel.mjs';
 import {snapshotWildLands,restoreWildLands} from './wild-lands-session.mjs';
 import {activeCounterOpening} from './counterattack.mjs';
 import {activeLevelUp} from './level-up.mjs';
@@ -33,8 +34,8 @@ export function snapshot(g, {combatPresentation = false} = {}) {
     state.wildsRoomState=snapshotWildLands(g.trainTest);
     delete state.trainTest;
   }
-  if(combatPresentation)state.campSleep=g.campSleep||null;
-  else delete state.campSleep;
+  if(combatPresentation){state.campSleep=g.campSleep||null;state.ashenDuelPresentation=ashenPresentation(g);}
+  else {delete state.ashenDuelPresentation;delete state.campSleep;}
   if (state.pocketConsole) {
     const { players, readyAt, ...placement } = state.pocketConsole;
     state.pocketConsole = placement;
@@ -92,12 +93,11 @@ export function cleanInput(input) {
   const aimLength = Math.max(1, Math.hypot(aimX, aimY));
   for (const [key, v] of Object.entries(input || {})) {
     if (key === 'aimX' || key === 'aimY') out[key] = (key === 'aimX' ? aimX : aimY) / aimLength;
-    else if (["x", "y","walkX","walkY"].includes(key))
+    else if (["x", "y"].includes(key))
       out[key] = Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
     else if (
       [
         "attack",
-        "lobbyInteract","holdPosition","tvA","tvX","tvLeft","tvRight","tvUp","tvDown","broomDescend",
         "summon",
         "dodge",
         "jump",
@@ -144,12 +144,11 @@ export class Rooms {
   send(data) {
     window.desktop?.sendRoom(data);
   }
-  async host(address) {
+  async host() {
     await this.stop();
-    const result = await window.desktop.hostRoom(address);
+    const result = await window.desktop.hostRoom();
     this.role = "host";
-    this.lanThin=true;
-    return result;
+    return result.address;
   }
   async join(address, name) {
     await this.stop();
@@ -164,7 +163,7 @@ export class Rooms {
   tick(g, dt, inputs) {
     if (this.role === "host") {
       this.age += dt;
-      if (!this.lanThin && this.age > 0.1) {
+      if (this.age > 0.1) {
         this.send({ type: "state", state: snapshot(g, {combatPresentation:true}) });
         this.age = 0;
       }
@@ -183,5 +182,5 @@ export class Rooms {
     }
     return inputs;
   }
-  async stop(){this.role=null;this.lanThin=false;this.peer=null;this.inputs={};this.playerId=null;await window.desktop?.stopRoom?.();}
+  async stop(){this.role=null;this.peer=null;this.inputs={};this.playerId=null;await window.desktop?.stopRoom?.();}
 }

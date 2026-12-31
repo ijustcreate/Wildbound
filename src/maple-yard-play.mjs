@@ -3,6 +3,7 @@ import {yardBroken} from './maple-court.mjs';
 import {give} from './items.mjs';
 import {lots,onCourt} from './maple-court.mjs';
 import {onHomesteadProperty} from './wild-homestead-layout.mjs';
+import {startJump,releaseJump,tickJump} from './jumping.mjs';
 
 // Equipment belongs to the current expedition, never to a saved character.
 const sessions=new WeakMap();
@@ -116,7 +117,8 @@ export function beginYard(g,p,f,actors){
   p.faceX=0;p.faceY=s.direction;
  }else if(mobile(s)){
   parking(g).delete(f);
-  g.message('Steer with movement. Interact to park.'+(onCourt(g.trainTest)?' Park at your house to keep it. Elsewhere it returns in 30 seconds.':''));
+  if(action==='scoot')Object.assign(s,{vx:0,vy:0,speed:0,throttle:0,kickBlend:0,safeX:p.x,safeY:p.y});
+  g.message((action==='scoot'?'Steer and coast with movement. Jump to hop aboard. Interact to park.':'Steer with movement. Interact to park.')+(onCourt(g.trainTest)?' Park at your house to keep it. Elsewhere it returns in 30 seconds.':''));
  }else{
   const dx=f.cx-p.x,dy=f.cy-p.y,len=Math.hypot(dx,dy)||1;
   Object.assign(p,{faceX:dx/len,faceY:dy/len});
@@ -142,6 +144,46 @@ function drive(g,p,s,input,dt,blocked){
  const moved=dist(p,startX,startY);
  s.spin+=moved/10;p.moving=moved>.01;p.moveSpeed=moved/(dt||1);
  p.step=(p.step||0)+moved/8;
+}
+// Scooter motion is session-local: no saved ride schema or shared rider state.
+const SCOOT_SPEED=144,SCOOT_ACCEL=720,SCOOT_COAST=360;
+function driveScooter(g,p,s,input,jump,dt,blocked){
+ const x=input.x||0,y=input.y||0,n=Math.hypot(x,y),throttle=n>.14?Math.min(1,n):0;
+ s.throttle=throttle;
+ if(jump)startJump(p);
+ if(!input.jump)releaseJump(p);p.jumpHeld=!!input.jump;
+ const wasAir=p.jumpHeight>0;
+ tickJump(p,dt,g);
+ const air=p.jumpHeight>0,carry=wasAir||air;
+ // Preserve takeoff speed through the hop when the player releases steering.
+ // In-flight steering is deliberately gentle; ordinary ground coasting brakes.
+ if(!carry||throttle){
+  const tx=throttle?x/n*SCOOT_SPEED*throttle:0,ty=throttle?y/n*SCOOT_SPEED*throttle:0;
+  const dx=tx-s.vx,dy=ty-s.vy,d=Math.hypot(dx,dy);
+  const rate=(throttle?SCOOT_ACCEL:SCOOT_COAST)*(carry?.25:1),ratio=d>0?Math.min(1,rate*dt/d):0;
+  s.vx+=dx*ratio;s.vy+=dy*ratio;
+ }
+ const h=p.jumpHeight||p.groundHeight||0;
+ // A landing on a blocking wall is not permitted. Restore the most recent
+ // legal ground position if the normal collision query now rejects contact.
+ if(wasAir&&!air&&blocked(p.x,p.y,h)&&!blocked(s.safeX,s.safeY,0)){
+  p.x=s.safeX;p.y=s.safeY;s.vx=s.vy=0;
+ }
+ const sx=p.x,sy=p.y,dist=Math.hypot(s.vx,s.vy)*dt,steps=Math.max(1,Math.ceil(dist/3));
+ for(let i=0;i<steps;i++){
+  const dx=s.vx*dt/steps,dy=s.vy*dt/steps;
+  if(dx&&!blocked(p.x+dx,p.y,h))p.x+=dx;else if(dx)s.vx=0;
+  if(dy&&!blocked(p.x,p.y+dy,h))p.y+=dy;else if(dy)s.vy=0;
+  if(!blocked(p.x,p.y,0)){s.safeX=p.x;s.safeY=p.y;}
+ }
+ s.speed=Math.hypot(s.vx,s.vy);
+ const kickTarget=!air&&s.speed>1?throttle:0;
+ s.kickBlend+=(kickTarget-s.kickBlend)*Math.min(1,8*dt);
+ if(s.kickBlend<.001)s.kickBlend=0;
+ if(s.speed>.01){p.faceX=s.vx/s.speed;p.faceY=s.vy/s.speed;}
+ else if(throttle){p.faceX=x/n;p.faceY=y/n;}
+ const moved=Math.hypot(p.x-sx,p.y-sy);
+ s.spin+=moved/10;p.moving=moved>.01;p.walking=false;p.moveSpeed=moved/(dt||1);p.step=(p.step||0)+moved/8;
 }
 export function pongBall(s){
  const k=Math.min(1,s.phase);
@@ -180,13 +222,15 @@ export function tickYard(g,p,input,use,jump,dt,blocked){
  s.age+=dt;
  const {f,action}=s;
  if(mobile(s)){
-  if(use||jump){
+  if(action==='scoot'&&use&&p.jumpHeight>0)s.parkOnLanding=true;
+  if((action==='ride'&&(use||jump))||(action==='scoot'&&!p.jumpHeight&&(use||s.parkOnLanding))){
    const pose={x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY};
    parking(g).set(f,retained?Object.assign(f,pose):{...pose,until:g.time+30});
    stop(g,p);
   }else{
-   drive(g,p,s,input,dt,blocked);
-   if(retained)Object.assign(f,{x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY});
+   if(action==='scoot')driveScooter(g,p,s,input,jump,dt,blocked);
+   else drive(g,p,s,input,dt,blocked);
+   if(retained&&(action!=='scoot'||(!p.jumpHeight&&!blocked(p.x,p.y,0))))Object.assign(f,{x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY});
   }
  }else if(jump){stop(g,p);}
  else if(action==='rally')rally(g,p,s,input,use,dt,blocked);

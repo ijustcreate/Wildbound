@@ -1,4 +1,5 @@
 // Original Burrow cutaway art, isolated from gameplay and saves.
+import {burrowTimeBonus} from './felix-arcade-burrow-rules.mjs';
 import {drawArcadeSprite} from './felix-arcade-sprite-art.mjs';
 import {drawBurrowSpider,drawBurrowWallSilk} from './felix-arcade-burrow-spider.mjs';
 import {BURROW_DOWN_SECONDS,drawBurrowHose,burrowFallPose} from './felix-arcade-burrow-hose.mjs';
@@ -30,7 +31,7 @@ function fallbackActor(ctx,id,x,y,dir=0,frame=0,scale=1){
 export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRATA}){
  const ctx=canvas?.getContext?.('2d'),T=rules.tile,ROWS=rules.rows,COLS=rules.cols,FY=rules.fieldY,W=COLS*T;
  const valid=(x,y)=>x>=0&&x<COLS&&y>=0&&y<ROWS,center=(x,y)=>({x:(x+.5)*T,y:(y+.5)*T}),tileAt=(x,y)=>({x:Math.floor(x/T),y:Math.floor(y/T)});
- let s,p,grid,atlas,foes,rocks,ore,ladders,treasure,trails,particles,hose,best,attract,cache=null,cacheVersion=-1,cacheGrid=null,cacheWave=-1,cacheTiles=null,disposed=false;
+ let s,p,grid,atlas,foes,rocks,ore,ladders,treasure,trails,dens,particles,hose,best,attract,cache=null,cacheVersion=-1,cacheGrid=null,cacheWave=-1,cacheTiles=null,disposed=false;
  const undulateAt=Int8Array.from({length:W},(_,x)=>Math.round(Math.sin(x*.039)*3+Math.sin(x*.013+1.3)*5));
  function paintTerrain(){
   if(!ctx)return;
@@ -90,14 +91,15 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
  // over an uninterrupted turf cap; recessed dark mouths below it invite Down.
  function paintSurface(g,offset){
   const snow=s.wave===4,colors=[['#42695a','#82a56a','#b1c67d'],['#665643','#9a8753','#c7b369'],['#47545e','#889c9e','#a9b9ad'],['#446877','#b8d7d6','#ecf3e1'],['#66484b','#a67d54','#d8a96a']][s.wave-1];
-  rect(g,0,offset+13,W,2,snow?'#d4e7e5':'#73945d');
+  rect(g,0,offset+12,W,3,colors[0]);rect(g,0,offset+11,W,2,colors[1]);rect(g,0,offset+11,W,1,colors[2]);
   const open=x=>valid(x,1)&&grid.isEmpty(x,1);
   for(let col=0;col<COLS;col++){
    const x=col*T;const hole=open(col);
    if(hole){
     rect(g,x,offset+15,T,1,'#17252e'); // contiguous, even when shafts meet
-    if(!open(col-1)){rect(g,x,offset+14,3,2,colors[0]);rect(g,x,offset+13,2,1,colors[2]);}
-    if(!open(col+1)){rect(g,x+T-3,offset+14,3,2,colors[0]);rect(g,x+T-2,offset+13,2,1,colors[2]);}
+    // Readable wider grass brim, no collision change to a dug shaft.
+    if(!open(col-1)){rect(g,x,offset+11,6,5,colors[0]);rect(g,x,offset+10,6,2,colors[1]);rect(g,x,offset+10,4,1,colors[2]);}
+    if(!open(col+1)){rect(g,x+T-6,offset+11,6,5,colors[0]);rect(g,x+T-6,offset+10,6,2,colors[1]);rect(g,x+T-4,offset+10,4,1,colors[2]);}
     continue;
    }
    const safe=!open(col-1)&&!open(col+1)&&Math.abs(col-11)>1;
@@ -179,22 +181,42 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
   if(warn){const f=Math.floor(s.time*12)%3;rect(ctx,x-5,y+8,2,1,'#d2ae7a');rect(ctx,x+4,y+8,2,1,'#d2ae7a');polygon(ctx,[[x-4,y-12-f],[x+4,y-12-f],[x,y-8-f]],'#ffdb8c');}
  }
  function warning(e){
-  if(e.attackWindup>0){const f=1-clamp(e.attackWindup/(e.attackMax||.3),0,1),x=e.x,y=e.y+FY;ctx.save();ctx.globalAlpha=.6+.4*f;rect(ctx,x-6,y-8,3,1,'#ebaa75');rect(ctx,x+4,y-8,3,1,'#ebaa75');rect(ctx,x-1,y-10,2,3,'#fbcf85');ctx.restore();}
+  if(e.breach){const x=e.x,y=e.y+FY;rect(ctx,x-6,y-34,12,12,'#25212c');pxText(ctx,'!',x,y-34,'#ffe791',11,'center');const bx=e.breach.x*T,by=e.breach.y*T+FY-T,depth=1-e.breach.t/1.15;ctx.save();ctx.globalAlpha=.25+depth*.45;rect(ctx,bx+1,by+1,T-2,2*T-2,'#241e29');ctx.restore();for(let i=0;i<Math.ceil(depth*7);i++)rect(ctx,bx+6+i%3,by+3+i*4,2,2,'#e7b07b');}
+  else if(e.mageCast){const x=e.x,y=e.y+FY,d=DIRS[e.mageCast.dir],f=1-e.mageCast.t/.65;pxText(ctx,'!',x,y-16,'#dac7ff',9,'center');for(let j=1;j<=Math.ceil(5*f);j++)sparkle(x+d.x*j*3,y+d.y*j*3,'#cdaaff',.7);}
+  else if(e.attackWindup>0){const f=1-clamp(e.attackWindup/(e.attackMax||.3),0,1),x=e.x,y=e.y+FY;ctx.save();ctx.globalAlpha=.6+.4*f;rect(ctx,x-6,y-8,3,1,'#ebaa75');rect(ctx,x+4,y-8,3,1,'#ebaa75');rect(ctx,x-1,y-10,2,3,'#fbcf85');ctx.restore();}
   else if(e.id==='ghost'&&!e.phase&&e.phaseClock<1.2&&Math.floor(s.time*7)%2)sparkle(e.x,e.y+FY-7,'#9ee7cd',.8);
  }
+ function denDressing(){
+  // Low, subdued native-pixel den motifs hug the background floor.
+  // Never paint over a solid wall or interfere with a ladder/relic.
+  for(const d of dens||[]){
+   const cy=d.y*T+FY,kind=d.kind,col=DEPTHS[s.wave-1];
+   for(let x=d.left;x<=d.right;x++){
+    if(!grid.isEmpty(x,d.y)||grid.isEmpty(x,d.y+1)||ladders.has(x+','+d.y))continue;
+    const cx=x*T+8;
+    if(kind==='skeleton'||kind==='skeleton_wizard'||kind==='zombie'){rect(ctx,cx-5,cy+11,10,2,'#534b54');rect(ctx,cx-4,cy+10,3,1,'#b4a59b');rect(ctx,cx+2,cy+12,2,1,'#b4a59b');}
+    else if(kind==='golem'){rect(ctx,cx-5,cy+10,10,4,col[3]);rect(ctx,cx-3,cy+9,4,1,col[4]);rect(ctx,cx+2,cy+12,3,1,col[4]);}
+    else if(kind==='slime'){rect(ctx,cx-5,cy+12,10,2,'#416e57');rect(ctx,cx-2,cy+11,4,1,'#71986c');}
+    else if(kind==='spider'&&(x===d.left||x===d.right||(x-d.left)%3===0)){ctx.save();ctx.globalAlpha=.6;drawBurrowWallSilk(ctx,cx,cy+8,0,grid,x,d.y);ctx.restore();}
+    else if(kind==='bat'){rect(ctx,cx-4,cy+12,3,1,'#77717a');rect(ctx,cx+2,cy+13,3,1,'#6d6271');}
+    else if(kind==='imp'){rect(ctx,cx-4,cy+12,8,2,'#75463e');rect(ctx,cx-2,cy+11,3,1,'#aa7154');}
+    else if(kind==='ghost'){rect(ctx,cx-4,cy+12,8,1,'#6e8684');rect(ctx,cx-1,cy+11,2,1,'#a0b9aa');}
+   }
+  }
+ }
  function scene(){
-  paintTerrain();
+  paintTerrain();denDressing();
   // Local pixel lamp lives only in open corridors; the tile cache remains static.
   if(!s.down&&p.entering<=0){ctx.save();ctx.beginPath();for(let yy=p.gy-2;yy<=p.gy+2;yy++)for(let xx=p.gx-2;xx<=p.gx+2;xx++)if(grid.isEmpty(xx,yy))ctx.rect(xx*T,yy*T+FY,T,T);ctx.clip();
    const d=DIRS[p.dir],x=p.x+d.x*8,y=p.y+FY+d.y*8;for(const [radius,alpha] of [[16,.06],[11,.07],[6,.10]]){ctx.globalAlpha=alpha;polygon(ctx,[[x-radius,y],[x-radius*.7,y-radius*.5],[x+radius*.7,y-radius*.5],[x+radius,y],[x+radius*.7,y+radius*.5],[x-radius*.7,y+radius*.5]],'#f2bc75');}ctx.restore();}
-  for(const t of trails){const a=center(t.x,t.y),y=a.y+FY+6;ctx.globalAlpha=Math.min(1,t.t);if(t.kind==='web'){drawBurrowWallSilk(ctx,a.x,a.y+FY,t.wall??0);}else{rect(ctx,a.x-7,y,15,2,'#477b57');rect(ctx,a.x-5,y-1,10,1,'#9ed486');rect(ctx,a.x+2,y-2,4,1,'#d6e99f');}ctx.globalAlpha=1;}
+  for(const t of trails){const a=center(t.x,t.y),y=a.y+FY+6;ctx.globalAlpha=Math.min(1,t.t);if(t.kind==='web'){drawBurrowWallSilk(ctx,a.x,a.y+FY,t.wall??0,grid,t.x,t.y);}else{rect(ctx,a.x-7,y,15,2,'#477b57');rect(ctx,a.x-5,y-1,10,1,'#9ed486');rect(ctx,a.x+2,y-2,4,1,'#d6e99f');}ctx.globalAlpha=1;}
   for(const key of ladders)ladder(key);
   if(treasure&&!treasure.claimed)relic(treasure);
   for(const o of ore)if(!o.claimed)gemstone(o);
   for(const r of rocks)if(r.mode!=='gone')rock(r);
   if(s.bonus){const {x,y}=s.bonus;polygon(ctx,[[x,y+FY-8],[x+6,y+FY-2],[x,y+FY+8],[x-6,y+FY-2]],'#ffd278');rect(ctx,x-1,y+FY-5,2,4,'#fff5cf');}
   for(const e of foes)if(!e.dead){
-   if(e.id==='spider'&&e.rappel>0&&Number.isFinite(e.rappelAnchor)){rect(ctx,e.x,e.rappelAnchor+FY-5,1,Math.max(1,e.y-e.rappelAnchor+4),'#d8e3dc');}const a=e.phase?.65:1,scale=(e.id==='spider'?1.12:.98)+e.pressure*.48,strike=s.down?.attacker===e.uid;drawActor(strike?{...e,dir:toward(e,p)}:e,e.id,scale,a,strike?'attack':null);
+   if(e.id==='spider'&&e.rappel>0&&Number.isFinite(e.rappelAnchor)){rect(ctx,e.x,e.rappelAnchor+FY-5,1,Math.max(1,e.y-e.rappelAnchor+4),'#d8e3dc');}const a=e.phase?.65:1,scale=(e.id==='golem'&&e.large?1.65:e.id==='spider'?1.12:.98)+e.pressure*.48,strike=s.down?.attacker===e.uid;drawActor(strike?{...e,dir:toward(e,p)}:e,e.id,scale,a,strike||e.breach||e.mageCast?'attack':null);
    warning(e);if(e.pressure>.02){rect(ctx,e.x-8,e.y+FY-12,16,4,'#201b2b');rect(ctx,e.x-7,e.y+FY-11,14*e.pressure,2,e.pressure>.8?'#ffb485':'#f9d382');if(e.pressure>.8)sparkle(e.x+6,e.y+FY-13,'#fff2c6',.9);}
    if(e.phase){const x=e.x,y=e.y+FY;rect(ctx,x-3,y-1,2,2,'#d3eee6');rect(ctx,x+2,y-1,2,2,'#d3eee6');for(let i=0;i<3;i++)rect(ctx,x+(i-1)*4,y+5+(i+Math.floor(s.time*7))%3,2,1,'#7fa4ac');}
   }
@@ -215,7 +237,7 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
   }
   for(const k of particles){ctx.save();ctx.globalAlpha=Math.min(1,k.t*4);rect(ctx,k.x,k.y+FY,k.t>.35?2:1,k.t>.35?2:1,k.c);ctx.restore();}
   if(s.roundDelay>0&&s.mode==='playing'){const palette=DEPTHS[s.wave-1];rect(ctx,105,72,174,65,'#141e2ceb');rect(ctx,105,72,174,2,palette[5]);rect(ctx,105,135,174,2,palette[3]);pxText(ctx,'STRATUM  '+String(s.wave).padStart(2,'0')+' / 05',192,80,palette[5],9,'center');pxText(ctx,STRATA[s.wave-1].name,192,97,'#fff1c4',15,'center');pxText(ctx,['ROOTWAYS & STONE','CLAY SEAMS & FALLING ROCK','CRYSTAL POCKETS','FROZEN TUNNELS','THE EMBER LODE'][s.wave-1],192,119,palette[5],8,'center');}
-  if(s.stageClear!=null&&s.stageClear>0){rect(ctx,103,80,178,34,'#19242cea');pxText(ctx,'STRATUM SECURED',192,85,'#ffe2a1',11,'center');pxText(ctx,treasure?.claimed?'RELIC RECOVERED':'SALVAGE REMAINING '+Math.ceil(s.stageClear)+'s',192,100,'#b9e6c5',8,'center');}
+  if(s.stageClear!=null&&s.stageClear>0){rect(ctx,91,76,202,48,'#19242cea');pxText(ctx,'STRATUM SECURED',192,80,'#ffe2a1',11,'center');pxText(ctx,'TIME '+Math.floor(s.clearTime??s.levelTime)+'s   BONUS +'+(s.timeBonus||0),192,94,'#f8d491',9,'center');pxText(ctx,treasure?.claimed?'RELIC RECOVERED':'SALVAGE REMAINING '+Math.ceil(s.stageClear)+'s',192,110,'#b9e6c5',8,'center');}
   else if(s.messageTime>0&&s.message&&s.roundDelay<=0){rect(ctx,103,42,178,13,'#1c2836c8');pxText(ctx,s.message,192,44,'#f5d39b',9,'center');}
  }
  function hud(){
@@ -224,7 +246,7 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
   pxText(ctx,'SCORE',7,3,p[5],7);pxText(ctx,String(s.score).padStart(6,'0'),7,10,'#fff1be',10);
   rect(ctx,92,4,1,14,p[3]);pxText(ctx,'BEST',99,3,'#a9c8bd',7);pxText(ctx,String(best).padStart(6,'0'),99,10,'#e0e6c1',9);
   rect(ctx,177,4,1,14,p[3]);pxText(ctx,STRATA[s.wave-1].name,184,4,p[5],8);for(let i=0;i<5;i++){rect(ctx,184+i*10,14,8,3,i<s.wave?p[5]:p[2]);if(i===s.wave-1)rect(ctx,184+i*10,13,8,1,'#fff3c0');}
-  pxText(ctx,'FOES',275,3,p[5],7);pxText(ctx,String(foeCount).padStart(2,'0'),275,10,'#ffe6ba',10);
+  pxText(ctx,'FOES',275,3,p[5],7);pxText(ctx,String(foeCount).padStart(2,'0'),275,10,'#ffe6ba',10);pxText(ctx,'TIME',304,3,p[5],7);const seconds=Math.floor(s.clearTime??s.levelTime);pxText(ctx,String(Math.floor(seconds/60))+':'+String(seconds%60).padStart(2,'0'),304,10,burrowTimeBonus(s.wave,seconds).points>0?'#b9e6c5':'#d8a993',8);
   for(let i=0;i<3;i++){const x=340+i*13,y=6,on=i<s.lives,lit=on?'#e68b83':'#4b4350';rect(ctx,x,y+1,10,5,'#171c27');rect(ctx,x+2,y,2,1,lit);rect(ctx,x+6,y,2,1,lit);rect(ctx,x+1,y+1,8,3,lit);rect(ctx,x+2,y+4,6,1,lit);rect(ctx,x+4,y+5,2,1,lit);if(on)rect(ctx,x+2,y+1,2,1,'#ffbeb0');}
   rect(ctx,0,198,W,18,p[0]);rect(ctx,0,198,W,1,p[4]);
   pxText(ctx,'A',7,201,'#f4edc1',10);pxText(ctx,'PUMP',18,203,'#a7e1c0',8);pxText(ctx,'X',61,201,'#f4edc1',10);pxText(ctx,'LADDER',72,203,'#f0d591',8);
@@ -247,8 +269,8 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
   }
   scene();hud();
   if(s.mode==='paused')card('PAUSED','Catch your breath, miner.','PRESS START TO RESUME');
-  if(s.mode==='won')card('BURROW CLEARED','Score '+String(s.score).padStart(6,'0')+' · '+s.kills+' foes','PRESS START TO PLAY AGAIN');
+  if(s.mode==='won')card('BURROW CLEARED','Score '+String(s.score).padStart(6,'0')+' · Time +'+(s.totalTimeBonus||0),'PRESS START TO PLAY AGAIN');
   if(s.mode==='lost')card('GAME OVER','Score '+String(s.score).padStart(6,'0')+' · Wave '+s.wave,'PRESS START TO TRY AGAIN');
  }
- return {draw(frame){if(disposed||!ctx)return;({state:s,player:p,foes,rocks,ore,ladders,treasure,trails,particles,hose,atlas,grid,attract,best}=frame);draw();},dispose(){disposed=true;cache=null;cacheGrid=null;cacheTiles=null;}};
+ return {draw(frame){if(disposed||!ctx)return;({state:s,player:p,foes,rocks,ore,ladders,treasure,trails,dens,particles,hose,atlas,grid,attract,best}=frame);draw();},dispose(){disposed=true;cache=null;cacheGrid=null;cacheTiles=null;}};
 }

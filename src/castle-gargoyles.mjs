@@ -1,3 +1,4 @@
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {GREYHAVEN} from './wild-castle-site.mjs';
 import {daylight,DAY_LENGTH} from './night-cycle.mjs';
 import {spawnParticleEffect} from './particles.mjs';
@@ -122,6 +123,6 @@ export function tickCastleGargoyles(g,dt){
    if(!near)continue;
    g.enemies.push(e);
   }
-  tickCastleGargoyle(g,e,players,dt,dark);
+  tickCastleGargoyle(g,e,players.filter(p=>!trainOutsideCombatBlocked(g,e,p)),dt,dark);
  }
 }

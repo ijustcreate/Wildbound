@@ -1,4 +1,5 @@
-import {DAY_LENGTH, timeOfDay} from './night-cycle.mjs';
+import {DAY_LENGTH, timeOfDay} from './day-clock-phase.mjs';
+import {handheldMapHud,HANDHELD_CLOCK_WIDTH} from './handheld-map-hud.mjs';
 import {recordPlayHud} from './play-hud-bounds.mjs';
 import {portraitTouchCanvas} from './touch-controls.mjs';
 
@@ -29,11 +30,11 @@ export function wildClockReading(g) {
   return {time: `${hour}:${minute}`, phase: timeOfDay(g), progress: cycleTime / DAY_LENGTH};
 }
 
-export function drawWildClock(ctx, g, right, bottom, mapWidth, compact = false) {
+export function drawWildClock(ctx, g, right, bottom, mapWidth, compact = false, handheld = false) {
   const {time, phase, progress} = wildClockReading(g);
   const twilight = g.trainTest?.activeTwilightReality === true;
   const {label, color} = twilight ? {label: 'Twilight', color: '#cdb4f9'} : PHASES[phase];
-  const width = Math.max(compact ? 50 : 84, Math.round(mapWidth));
+  const width = handheld ? HANDHELD_CLOCK_WIDTH : Math.max(compact ? 50 : 84, Math.round(mapWidth));
   const height = compact ? FINAL_CLOCK_HEIGHT : 22;
   const left = Math.round(right) - width;
   const top = Math.round(bottom) - height;
@@ -59,7 +60,11 @@ export function drawWildClock(ctx, g, right, bottom, mapWidth, compact = false) 
       }
     }
   }
-  if (!compact || width >= 86) {
+  if (handheld) {
+    ctx.font = '8px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, left + 47, textY);
+  } else if (!compact || width >= 86) {
     ctx.font = '8px monospace';
     ctx.textAlign = 'right';
     ctx.fillText(label, left + width - 6, textY);
@@ -89,11 +94,12 @@ export function drawWildHudClock(renderer, g, right, bottom, width, compact = fa
   const dock = portraitClockDock(renderer);
   const clock = dock
     ? drawWildClock(renderer.ctx, g, dock.right, dock.bottom, 50, true)
-    : drawWildClock(renderer.ctx, g, right, bottom, width, compact);
+    : drawWildClock(renderer.ctx, g, right, bottom, width, compact, compact&&handheldMapHud(renderer));
   recordPlayHud(renderer, clock.x, clock.y, clock.width, clock.height, 'clock');
   if (compact && !dock && !renderer.hudAnchor && !renderer.splitChild) {
     const map = renderer.playHudMap;
     renderer.playHudMap = {
+      ...map,
       left: Math.min(clock.x, map?.left ?? clock.x),
       right: clock.x + clock.width,
       top: map?.top ?? clock.y,

@@ -19,14 +19,14 @@ export function expireArcadeResult(owner,dt,finish){
  if(r.remaining>0){refreshArcadeResult(owner);return false;}
  r.ending=true;finish();return true;
 }
-export function payArcadeContinuation(owner,world,player,onDenied=()=>{},onPaid=()=>{}){
+export function payArcadeContinuation(owner,world,player,onDenied=()=>{},onPaid=()=>{},creditAnchor=null){
  const r=owner.result,engine=owner.engine;if(!arcadeResultPending(owner)||r.busy||engine?.getState()?.mode!=='lost'||typeof engine.continueRun!=='function')return false;
  r.busy=true;
  try{return paidArcadeStart(world,player,()=>{
   // Do not allocate a new run ID or save slot; all persistent stats remain
   // with the same started run. Engine continuation must be synchronous.
   return engine.continueRun()!==false&&engine.getState().mode==='playing';
- },{onDenied,onPaid});}finally{r.busy=false;}
+ },{onDenied,onPaid,creditAnchor});}finally{r.busy=false;}
 }
 export function arcadeResultStats(m,id){
  const out=[],put=(label,value)=>{if(value!==undefined&&value!==null&&value!=='')out.push([label,String(value)]);},

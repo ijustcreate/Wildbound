@@ -13,6 +13,8 @@ import {CONTACT_TIME,landingDuration,landingStrength} from './landing.mjs';
 import {drawFittedHarborHead,harborHeadReady} from './brinebell-cast-art.mjs';
 import {addCarSeats} from './car-clips.mjs';
 import {applyTvCrouch} from './tv-crouch.mjs';
+import {applyStorageRepairPose} from './storage-repair-pose.mjs';
+import {applyScooterRiderPose} from './scooter-rider-pose.mjs';
 import {addChickenClips,isDefaultChickenClip} from './chicken-clips.mjs';
 import {drawCarverClaws} from './carver-claw-shader.mjs';
 import {drawCarverVest,drawCarverMantle,drawCarverDress} from './bone-carver-art.mjs';
@@ -953,6 +955,7 @@ export function playerPose(actor,time,model=playerMotion){
   fitIdleArms(pose,model,arms,1);
  }
  if(actor.arcadeFelixPlaying&&action==='idle'){const phase=time*9;fitIdleArms(pose,model,{L:{hand:[.5,5.1,-4.6],elbow:[1.1,.2,-4.1]},R:{hand:[.6,5.1+.3*Math.sin(phase),-4.9+.45*Math.sin(phase)],elbow:[1.1,.3,-4.1]}},1);}
+ if(actor.storageRepairPose)applyStorageRepairPose(pose,actor.storageRepairPose);
  const fitted=fitPlayerHeight(pose,actor.appearance);
  if(actor.chessSeat&&action==='train_sit'){
   // Keep the thighs on the cushion and let the shins hang below the knees.
@@ -985,6 +988,7 @@ export function playerPose(actor,time,model=playerMotion){
      if(fitted.neck)for(let i=0;i<3;i++)fitted.neck[i]+=correction[i]*.6;
    }
  }
+ if(actor.scooterRidePose)applyScooterRiderPose(fitted,actor.scooterRidePose);
  return fitted;
 }
 // Carry props outside the torso silhouette. Keep the authored motion for actions.
@@ -1317,6 +1321,7 @@ let broomPassengerPainter=null;
 export function registerBroomPassengerPainter(paint){broomPassengerPainter=paint;}
 
 function visualFacingFor(actor) {
+  if(actor.scooterRidePose)return actor.scooterRidePose.direction;
   if(Number.isInteger(actor.liveHeadwearPreviewView))return actor.liveHeadwearPreviewView;
   if(itemKind(actor.equipment?.hand1)==='bow'&&Number.isFinite(actor.bowVisualAngle))return ((actor.bowVisualAngle*4/Math.PI)%8+8)%8;
   const facing=Number.isFinite(actor.locomotionVisualDirection)?actor.locomotionVisualDirection:null;
@@ -1326,6 +1331,7 @@ function visualFacingFor(actor) {
 
 const facingBucket = direction => ((Math.round(direction)%8)+8)%8;
 function headVisualFacingFor(actor,bodyFacing) {
+  if(actor.scooterRidePose)return bodyFacing;
   if(Number.isInteger(actor.liveHeadwearPreviewView))return actor.liveHeadwearPreviewView;
   if(actor.iceSpinJump&&actor.jumpHeight>0)return bodyFacing;
   return Number.isFinite(actor.locomotionHeadDirection)?actor.locomotionHeadDirection:bodyFacing;
@@ -1582,7 +1588,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   if(gear.head==='vixen_cowl')gear.cape='vixen_cowl';
   // In the relaxed diagonal stance the far wrist and ankle project into
   // the trunk. Keep the offsets local to the render pose, away from grips.
-  if(model.gameplayScale&&(d===1||d===7)&&propAction==='idle'&&!actor.moving){
+  if(model.gameplayScale&&(d===1||d===7)&&propAction==='idle'&&!actor.moving&&!actor.scooterRidePose){
     const sign=d===7?1:-1,far=d===7?'R':'L';
     const spread=(joint,amount)=>{
       const delta=screenDelta(sign*amount,0,visualDirection??d);
@@ -3230,6 +3236,24 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     }
     for(const q of [a,b]){pixel(q.x-1,q.y-1,3,2,gear.gloves?gearPalette(gear.gloves).base:pal.head);}
   },'Interaction prop');
+  if(actor.scooterRidePose){
+    // Shared rigid grip endpoints are exactly the actual posed hand joints.
+    // Place each bar half independently behind its corresponding forearm,
+    // while physically forward grips remain visible over the torso in the
+    // front view. The rider's own palms (skin/gloves) occlude the metal ends.
+    const center={x:(p.handL.x+p.handR.x)*.5,y:(p.handL.y+p.handR.y)*.5,depth:(p.handL.depth+p.handR.depth)*.5};
+    for(const side of ['L','R']){
+      const hand=p['hand'+side],arm=queue.find(q=>q.id==='Forearm '+side||q.id==='Arm '+side);
+      const depth=Math.min((center.depth+hand.depth)*.5,(arm?.depth??hand.depth)-.075);
+      add(depth,()=>{
+        const cap={x:hand.x+(hand.x-center.x)*.06,y:hand.y+(hand.y-center.y)*.06};
+        limb(c,center,cap,4.1,'#332832');limb(c,center,cap,2.5,'#367974');
+        const tip={x:center.x+(cap.x-center.x)*.8,y:center.y+(cap.y-center.y)*.8};
+        limb(c,{x:tip.x,y:tip.y-.5},{x:cap.x,y:cap.y-.5},1,'#83aaa1');
+        if(side==='L')limb(c,center,{x:center.x,y:center.y+2.8},2.5,'#596574');
+      },'Scooter grip '+side,['hand'+side]);
+    }
+  }
   if(sculpted&&actor.tradeGesture){
     const hand=actor.tradeGesture.kind==='satchel'?'handL':'handR';
     add(p[hand].depth+.3,()=>paintTradeProp(pixel,actor.tradeGesture,p.handL,p.handR,d),'Trade prop',[hand]);
@@ -3289,7 +3313,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     const paint=part.fn;
     if(paint)part.fn=()=>{paint();c.__partPass(part.id,p)};
   }
-  try{paintLayers(drawQueue, model, d, c, p,!!fallOrder||itemKind(gear.hand1)==='bow',legacyItemSprites,sharedHead,
+  try{paintLayers(drawQueue, model, d, c, p,!!fallOrder||!!actor.scooterRidePose||itemKind(gear.hand1)==='bow',legacyItemSprites,sharedHead,
     actor.collectHeldTorch?order=>{torchLayerOrder=order;}:undefined);}
   finally{c.__humanoidDetail=previousDetail;c.__humanoidMaterials=previousMaterials;}
   if(scuff)drawScuffDust(c,scuff,positions.footR,project,visualDirection??d);

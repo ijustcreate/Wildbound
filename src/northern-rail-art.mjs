@@ -316,16 +316,26 @@ function tubeFrames(c,tube,bounds,time,foreground=false,travellers=[]){
  }
 }
 
-function tubeGlass(c,tube,bounds,time){
+function tubeGlass(c,tube,bounds,time,breach){
  const ribs=tube.map(q=>tubeShape.map(([side,height])=>point(q,side,height)));
  const first=tube.findIndex(q=>visible(bounds,q.x,q.y,205));
  if(first<0)return;
  let last=first;
  for(let i=first+1;i<tube.length;i++)if(visible(bounds,tube[i].x,tube[i].y,205))last=i;
- const panes=ribs.slice(Math.max(0,first-1),last+2);
+ const start=Math.max(0,first-1),end=last+2,panes=ribs.slice(start,end),gap=breach?.segment;
+ const brokenFace=breach?.side<0?0:6;
  for(let face=0;face<tubeTints.length;face++){
-  const lower=panes.map(rib=>rib[face]),upper=panes.map(rib=>rib[face+1]);
-  smooth(c,[...lower,...upper.reverse()],tubeTints[face]);
+  const sections=breach&&face===brokenFace&&gap>start&&gap<end?[ribs.slice(start,gap),ribs.slice(gap,end)]:[panes];
+  for(const section of sections){if(section.length<2)continue;const lower=section.map(rib=>rib[face]),upper=section.map(rib=>rib[face+1]);smooth(c,[...lower,...upper.reverse()],tubeTints[face]);}
+ }
+ // At the struck pane, show a dark open gap edged with pale glass and a
+ // short deterministic shard spray. The rest of the tube is untouched.
+ if(breach&&visible(bounds,breach.x,breach.y,100)){
+  const age=Math.max(0,time-breach.at),x=breach.x,y=breach.y-breach.z-19,spread=Math.min(20,age*36);
+  c.save();c.globalAlpha=Math.max(0,1-age/1.35);
+  poly(c,[[x-8,y-11],[x+5,y-15],[x+12,y-3],[x+4,y+10],[x-11,y+5]],'#204d63d0');
+  path(c,[[x-8,y-11],[x+5,y-15],[x+12,y-3],[x+4,y+10],[x-11,y+5],[x-8,y-11]],'#bfe9e1',1.7);
+  for(let i=0;i<7;i++){const dx=Math.cos(i*2.4)*spread,dy=Math.sin(i*2.4)*spread;path(c,[[x+dx,y+dy],[x+dx+3,y+dy-4],[x+dx+5,y+dy+2]],'#c3f9f0',1.4);}c.restore();
  }
  for(let i=1;i<tube.length;i++){
   const a=tube[i-1],b=tube[i];if(!visible(bounds,a.x,a.y,205))continue;
@@ -452,7 +462,8 @@ export function drawAquariumRailway(renderer,g,w,h,bounds,party,cars,prompt){
  // jamb and rib descend in front. Floor and back walls never cover a walker.
  tubeFrames(c,tube,bounds,time);
  paintLayer(layers[1]);
- tubeGlass(c,tube,bounds,time);
+ const breach=t.aquariumGlassBreach,activeBreach=breach&&time>=breach.at&&time-breach.at<1.35?breach:null;
+ tubeGlass(c,tube,bounds,time,activeBreach);
  tubeFrames(c,tube,bounds,time,true,participants.filter(p=>p.northernTunnel));
  if(tube.length>1){if(visible(bounds,tube[0].x,tube[0].y,150))tubeMouth(c,tube[0],false,time,true);const end=tube.at(-1);if(visible(bounds,end.x,end.y,150))tubeMouth(c,end,true,time,true);}
  paintLayer(layers[2]);

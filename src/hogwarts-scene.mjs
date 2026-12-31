@@ -37,6 +37,8 @@ import {drawMovingGalleryGround,drawMovingGalleryMinimap,drawMovingGalleryMinima
  movingGalleryEntranceSubject,movingGallerySubjects} from './hogwarts-moving-gallery-art.mjs';
 import {DIVINATION_CLASSROOM,HOGWARTS_DIVINATION_ROOM} from './hogwarts-divination-room.mjs';
 import {divinationTowerEntranceSubject,divinationTowerSubjects,drawDivinationTowerGround,drawDivinationTowerMinimap} from './hogwarts-divination-art.mjs';
+import {geometryTeacherActor,geometrySeatedSubject} from './hogwarts-geometry-classroom.mjs';
+import {geometryClassroomSubjects} from './hogwarts-geometry-art.mjs';
 import {activeDivinationSeat,divinationCrystalActive,divinationSeatedSubject} from './hogwarts-divination-interactions.mjs';
 import {hogwartsBalconyPose} from './hogwarts-balcony-travel.mjs';
 import {hogwartsBalconyPetPose} from './hogwarts-balcony-companions.mjs';
@@ -138,6 +140,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
  const actors=[...party,...followingHeroes,...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[]),...hogwartsCastActors(g),...hogwartsDuellingActors(g),...libraryWorldActors(g)];
+ const geometryTeacher=geometryTeacherActor(g);if(geometryTeacher)actors.push(geometryTeacher);
  const museum=museumPresentation(g);
  if(museum)actors.push(museum.attendant);
  const visible=actor=>!actor.room&&(!actor.controlledBy||actor.isPlayer)&&actor.x>=bounds.left-96&&actor.x<=bounds.right+96&&
@@ -155,6 +158,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   ...hogwartsCastleSubjects(room,g.time,id=>flooFireTint(g,id),view,id=>hogwartsPropActive(g,id),g.trainTest.design,g.liveEditView?.shadows!==false),
   ...hogwartsCritterSubjects(g,view,renderer.animator),
  ];
+ props.push(...geometryClassroomSubjects(g,view));
  props.push(...starGlobeSubjects(g,room,view,party,renderer.cameraOwnerIds));
  props.push(...libraryShelfSubjects(room,view,g.trainTest.design),...libraryFurnitureSubjects(g,room,view));
  if(tunnel)props.push(...tunnelLibraryHearthSubject(g,view));
@@ -168,6 +172,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   if(visible(exhibit))props.push({depth:exhibit.y-y,paint:c=>drawMuseumExhibit(c,exhibit)});
  }
  const subjects=[...props,...pets,...hovercarsFor(g).filter(visible).map(hovercar=>({hovercar,depth:hovercar.y-y})),...actors.filter(actor=>visible(actor)&&!actor.vehicleId).map(actor=>{
+  const geometrySeat=geometrySeatedSubject(g,actor);if(geometrySeat)return geometrySeat;
   const seat=divination&&activeDivinationSeat(g,actor);
   if(seat)return divinationSeatedSubject(actor,seat);
   const librarySeat=librarySeatedSubject(g,actor);if(librarySeat)return librarySeat;
@@ -217,7 +222,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  }
  drawCastlePrompts(ctx,renderer,w,h,party.filter(player=>player!==observer).map(player=>{
   const seat=divination&&activeDivinationSeat(g,player);
-  return {player:seat?divinationSeatedSubject(player,seat).actor:librarySeatedSubject(g,player)?.actor||player,prompt:promptFor(g,player)};
+  return {player:geometrySeatedSubject(g,player)?.actor||(seat?divinationSeatedSubject(player,seat).actor:librarySeatedSubject(g,player)?.actor||player),prompt:promptFor(g,player)};
  }));
  if(!viewing)drawRailwayRoomNotice(ctx,renderer,g.trainTest,w,h);
  if(!viewing){

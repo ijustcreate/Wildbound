@@ -53,8 +53,8 @@ const CARVINGS = {
 };
 const CARVING_INK = 'sdmlhg';
 const CARVING_COLORS = [
-  ['#222a2a','#38534a','#557c68','#79a08d','#b6cdb1','#e0ba77'],
-  ['#563e34','#966e4d','#c29560','#eac68c','#fff0bf','#568d87'],
+  ['#142f38','#246a70','#39a29a','#8aded0','#e0ffdd','#ffcb70'],
+  ['#442d35','#a1644b','#e6a767','#ffe09c','#fff5d8','#248b88'],
 ];
 const carvings = new Map();
 
@@ -70,7 +70,18 @@ export function carvingSprite(piece,dye) {
   const colors=dye?['#211d2a',dye[0],dye[1],dye[2],'#fff8df',original[5]]:original;
   for (const [y, row] of rows.entries()) {
     for (const [x, pixel] of [...row].entries()) {
-      const shade = CARVING_INK.indexOf(pixel);
+      let shade = CARVING_INK.indexOf(pixel);
+      // Individual sculpted ornament bands follow the existing solid mask,
+      // never changing collision, fracture region or original silhouette.
+      const role=piece.toLowerCase();
+      const shoulder=role==='p'?7:role==='n'?9:role==='b'?10:role==='r'?5:role==='q'?7:11;
+      if(shade>=2&&y===shoulder&&x>=5&&x<=11)shade=(x===7||x===8||x===9)?5:4;
+      if(shade>=2&&y===shoulder+1&&x===8)shade=5;
+      if(shade>=2&&y===rows.length-4&&x>=4&&x<=11)shade=x===8?5:3;
+      if(shade>=2&&y===rows.length-2&&(x===4||x===5||x===6))shade=4;
+      if(shade>=2&&y===rows.length-2&&(x===8||x===9))shade=5;
+      // The slim plinth's bevel is lit, with a tiny inlaid metal badge; no
+      // changed silhouette, footprint, hitbox, or camera invariance.
       if (shade >= 0) rectangle(c, x, y, 1, 1, colors[shade]);
     }
   }

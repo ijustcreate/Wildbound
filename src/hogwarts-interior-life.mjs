@@ -6,6 +6,7 @@ import {HOGWARTS_OBSERVATORY_TELESCOPE} from './hogwarts-observatory-room.mjs';
 import {openObservatory} from './observatory-ui.mjs';
 import {nearbyHogwartsPortrait,openHogwartsPortrait} from './hogwarts-portraits.mjs';
 import {interactDivinationFixture,nearbyDivinationFixture} from './hogwarts-divination-interactions.mjs';
+import {interactGeometryTarget,nearbyGeometryTarget} from './hogwarts-geometry-classroom.mjs';
 import {POTIONS_CLASSROOM} from './hogwarts-potions-classroom.mjs';
 import {craft,protectedItem,RECIPES} from './field-systems.mjs';
 import {nearbyLibraryTarget,openLibraryTarget} from './hogwarts-library.mjs';
@@ -22,6 +23,8 @@ function nearestFeature(g,p) {
   const critter=nearbyHogwartsCritter(g,p);
   const portrait=nearbyHogwartsPortrait(g,p);
   const features=[];
+  const geometry=nearbyGeometryTarget(g,p);
+  if(geometry)features.push({geometry,label:geometry.label,distance:geometry.distance});
   const library=nearbyLibraryTarget(g,p);
   if(library)features.push({library,label:library.label,distance:library.distance});
   const divination=nearbyDivinationFixture(g,p);
@@ -68,6 +71,7 @@ export function interactHogwartsLife(g,p) {
   const feature=nearestFeature(g,p);
   if (!feature) return false;
   if (feature.library) return openLibraryTarget(g,p,feature.library);
+  if (feature.geometry) return interactGeometryTarget(g,p,feature.geometry);
   if (feature.divination) return interactDivinationFixture(g,p,feature.divination);
   if (feature.actor) return openHogwartsResident(g,p,feature.actor);
   if (feature.portrait) return openHogwartsPortrait(g,p,feature.portrait);

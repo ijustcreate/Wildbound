@@ -11,13 +11,14 @@ import {ensureNorthernRailStops} from './wild-lands.mjs';
 import {restoreRailwayServices,snapshotRailwayServices,withRailService} from './railway-dual-service.mjs';
 import {buildTrainRoute,nearestTrainTrack,sampleTrainRoute} from './train-track.mjs';
 import {trainRouteStations} from './train-autostop.mjs';
+import {ASHEN_ROOM,ashenSnapshotActors} from './ashen-duel.mjs';
 import {hogwartsDuelSnapshotActors} from './hogwarts-duelling-rules.mjs';
 import {HOGWARTS_DUELLING_CLUB} from './hogwarts-duelling-club-layout.mjs';
 import {sanitizeDesktopRips} from './wildbound-desktop-rifts.mjs';
 import {migrateSavedChestAnchors} from './wild-chest-placement.mjs';
 
 const TRAIN_PROGRESS=[
- 'whaleStartedAt','whaleBarrelSearched','hearthLit','felixArcadeClaw',
+ 'whaleStartedAt','whaleBarrelSearched','hearthLit','felixArcadeClaw','lobbyFlooReturns',
  'cove','digging','brinebell','cutHarborPlants','liveBrinebellRoutes','greyhavenHorses','reedwatch',
  'distance','speed','throttle','engine','time','driver','doors','roof','derailed','emergencyBrake','homeStart','finalGame',
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',
@@ -38,6 +39,7 @@ export function snapshotWildLands(train) {
  const club=HOGWARTS_DUELLING_CLUB.room,match=train.hogwartsDuellingClub?.match,layer=progress.expeditionRoomActors?.[club];
  if(match&&layer)progress.expeditionRoomActors={...progress.expeditionRoomActors,
   [club]:{...layer,...hogwartsDuelSnapshotActors(layer,match)}};
+ if(progress.expeditionRoomActors)for(const key of [ASHEN_ROOM,'twilight:'+ASHEN_ROOM]){const a=progress.expeditionRoomActors[key];if(a)progress.expeditionRoomActors={...progress.expeditionRoomActors,[key]:{...a,...ashenSnapshotActors(a,train)}};}
  return {
   version:1,
   design:packTrainDesign(train.design),

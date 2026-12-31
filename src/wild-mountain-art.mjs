@@ -1,10 +1,10 @@
-import {HOLLOW_BOUNDS,HOLLOW_EXIT,HOLLOW_NAV,HOLLOW_OUTLINE,HOLLOW_ROCKS,HOLLOW_WATER,HOLLOW_GATE,MOUNTAIN_ASCENT,MOUNTAIN_BOUNDS,MOUNTAIN_CAVE_TRAIL,MOUNTAIN_DESCENTS,MOUNTAIN_OCEAN_DESCENT,MOUNTAIN_OUTLINE,MOUNTAIN_SUMMIT,MOUNTAIN_UPPER_HEIGHT,MOUNTAIN_UPPER_START,mountainHeight} from './wild-mountain-layout.mjs';
+import {HOLLOW_BOUNDS,HOLLOW_EXIT,HOLLOW_NAV,HOLLOW_OUTLINE,HOLLOW_ROCKS,HOLLOW_WATER,HOLLOW_GATE,MOUNTAIN_ASCENT,MOUNTAIN_BOUNDS,MOUNTAIN_CAVE_TRAIL,MOUNTAIN_DESCENTS,MOUNTAIN_OCEAN_DESCENT,MOUNTAIN_OUTLINE,MOUNTAIN_SUMMIT,MOUNTAIN_UPPER_HEIGHT,MOUNTAIN_UPPER_START,mountainHeight,mountainTerrainBlocked,mountainLand,mountainTrail} from './wild-mountain-layout.mjs';
 import {drawMountainPennant,mountainPines,paintHollowPathDetails,paintMountainPines,paintMountainSlopeDetails,paintMountainTrailDetails,paintMountainTrailVerges} from './wild-mountain-details.mjs';
 import {railwayStream,streamImage} from './railway-stream.mjs';
 import {drawGreywakeShore,drawGreywakeShoreMap,GREYWAKE_SHORE_BOUNDS,greywakeShoreProfile} from './wild-mountain-shore.mjs';
 import {twilightMapColors} from './twilight-minimap-style.mjs';
 
-const mountainStone=['#27353a','#34434a','#3f5054','#475a56','#526360','#5f6b66'];
+const mountainStone=['#3d5351','#435b56','#4c625a','#586e63','#61766a','#6d8072'];
 const caveStone=['#192b33','#203840','#28454a','#355258','#426267','#4d6f71'];
 const mountainRidges=[
  [[14960,6530],[15680,6180],[15970,6650],[15610,7400],[15360,7670]],
@@ -56,7 +56,7 @@ function trailStrip(trail,start,end,offset=0){
  const nx=(ay-by)/length,ny=(bx-ax)/length;
  return [[ax+nx*aw,ay-az+ny*aw+offset],[bx+nx*bw,by-bz+ny*bw+offset],[bx-nx*bw,by-bz-ny*bw+offset],[ax-nx*aw,ay-az-ny*aw+offset]];
 }
-const trailTop=(height,high)=>high?(height>430?'#95a5a6':height>375?'#9b9e92':height>330?'#a2947b':height>130?'#9a8266':'#93795a'):'#977758';
+const trailTop=(height,high)=>high?(height>430?'#9eb4b7':height>375?'#a9b2a4':height>330?'#ac9c81':height>130?'#a18a6d':'#a48761'):'#a58b65';
 
 function trailTexture(c,a,b,high){
  const [ax,ay,az,aw]=a,[bx,by,bz,bw]=b,dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy);
@@ -71,12 +71,12 @@ function trailTexture(c,a,b,high){
    const offset=(lane*.276+(grain(d,lane+ax)-.5)*.31)*insideWidth;
    const x=Math.round((rootX+nx*offset)/2)*2,y=Math.round((rootY+ny*offset)/2)*2;
    if(Math.abs(lane)>=2&&n>.74){
-    const w=5+Math.floor(grain(x,y)*12),h=3+Math.floor(grain(y,x)*6);
-    fill(c,[[x-w,y+1],[x-w+4,y-h],[x+2,y-h-2],[x+w,y-2],[x+w-3,y+h],[x-3,y+h+1]],'#675a4e');
+    const w=3+Math.floor(grain(x,y)*7),h=2+Math.floor(grain(y,x)*3);
+    fill(c,[[x-w,y+1],[x-w+2,y-h],[x+1,y-h-1],[x+w,y-1],[x+w-2,y+h],[x-2,y+h+1]],'#846e58');
     const stone=frost?(n>.83?'#b3c4c2':'#a0afb0'):(n>.83?'#baa589':'#a99277');
     const crest=frost?(n>.83?'#d4deda':'#bccdcc'):(n>.83?'#cfb99a':'#bda385');
-    fill(c,[[x-w+1,y],[x-w+5,y-h],[x+2,y-h-2],[x+w,y-2],[x+w-4,y+h-3],[x-3,y+h-2]],stone);
-    line(c,[[x-w+6,y-h+1],[x+1,y-h-1]],2,crest);
+    fill(c,[[x-w+1,y],[x-w+2,y-h],[x+1,y-h-1],[x+w,y-1],[x+w-2,y+h-1],[x-2,y+h-1]],stone);
+    line(c,[[x-w+2,y-h+1],[x+1,y-h-1]],2,crest);
     if(n>.89)line(c,[[x+1,y-h+1],[x+4,y],[x+1,y+3]],1,'#83725d');
    }else if(frost&&n>.73&&Math.abs(lane)>1){
     box(c,x-6,y,14,4,'#b4c5c4');
@@ -84,7 +84,11 @@ function trailTexture(c,a,b,high){
     box(c,x+5,y+2,7,2,'#859a9b');
    }else{
     box(c,x,y,2+Math.floor(n*4)*2,n>.8?4:2,n>.6?(frost?'#bdccca':high?'#baa78e':'#bb9c75'):'#756554');
-    if(n>.74)box(c,x+2,y+2,2,2,'#635a4e');
+    if(n>.74)box(c,x+2,y+2,2,2,'#836c57');
+    if(n>.83&&Math.abs(lane)<2){
+     box(c,x-6,y+3,5+Math.floor(n*10),2,frost?'#cdcebd66':'#b3966f99');
+     box(c,x-3,y+5,4+Math.floor(grain(y,x)*8),2,frost?'#8ba3a177':'#987f6299');
+    }
    }
   }
  }
@@ -95,18 +99,26 @@ function paintTrail(c,trail,high){
   const a=trail[i-1],b=trail[i],strip=trailStrip(trail,i-1,i);
   const north=strip[0][1]+strip[1][1]<strip[2][1]+strip[3][1];
   const [p,q]=north?[strip[3],strip[2]]:[strip[0],strip[1]];
-  const height=(a[2]+b[2])*.5,depth=high?18+height*.25:11;
-  fill(c,[p,q,[q[0]-13,q[1]+depth+12],[p[0]-15,p[1]+depth+12]],high?'#20302d7c':'#394638');
-  fill(c,[p,q,[q[0]-6,q[1]+depth],[p[0]-8,p[1]+depth]],high?'#313f3e':'#495346');
-  if(high&&depth>24){
-   const layers=[{at:.18,color:'#829184',w:3},{at:.4,color:'#576661',w:7},{at:.68,color:'#46554e',w:6}];
-   for(const {at,color,w}of layers)line(c,[[p[0],p[1]+depth*at],[q[0],q[1]+depth*at-4]],w,color);
-   const segments=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/49);
-   for(let j=1;j<segments;j++){
-    const fraction=j/segments,x=p[0]+(q[0]-p[0])*fraction,y=p[1]+(q[1]-p[1])*fraction;
-    const n=grain(x,y);
-    line(c,[[x,y+depth*.09],[x-10+n*9,y+depth*.48],[x-5,y+depth*(.55+n*.34)]],2+n*4,n>.53?'#293a37':'#65736a');
-   }
+  const height=(a[2]+b[2])*.5,depth=high?Math.min(94,height*.24):0;
+  // A trail at world ground level is a worn path, not an artificial raised road.
+  // Elevated runs have fractured natural rock faces, facing screen south.
+  if(depth<5){
+   fill(c,[p,q,[q[0],q[1]+5],[p[0],p[1]+5]],'#4b584a69');
+   continue;
+  }
+  fill(c,[p,q,[q[0]-11,q[1]+depth+10],[p[0]-13,p[1]+depth+10]],'#263b3a85');
+  const len=Math.hypot(q[0]-p[0],q[1]-p[1]),parts=Math.max(1,Math.ceil(len/36));
+  for(let j=0;j<parts;j++){
+   const t=j/parts,u=(j+1)/parts,x=p[0]+(q[0]-p[0])*t,y=p[1]+(q[1]-p[1])*t;
+   const ex=p[0]+(q[0]-p[0])*u,ey=p[1]+(q[1]-p[1])*u,n=grain(x,y),m=grain(ex,ey);
+   const a0=[x,y],b0=[ex,ey],a1=[x-4,y+depth*(.75+n*.23)],b1=[ex-4,ey+depth*(.75+m*.23)];
+   fill(c,[a0,b0,b1,a1],n>.62?'#526762':n>.25?'#40534f':'#344947');
+   const mid=[(x+ex)*.5-3,(y+ey)*.5+depth*(.38+n*.12)];
+   fill(c,[a0,b0,mid,a1],n>.55?'#61736b':'#4d6259');
+   fill(c,[mid,b1,a1],n>.55?'#344846':'#2e403f');
+   line(c,[[x+2,y+2],[ex-3,ey+3]],3,height>375?'#b4c8c6':'#9c9b7c');
+   line(c,[[x-1,y+depth*.21],[mid[0],mid[1]],[a1[0]+7,a1[1]-3]],2,'#293d3c');
+   if(n>.48)line(c,[[mid[0]-5,mid[1]+4],[b1[0]-7,b1[1]-depth*.3]],3,'#849085');
   }
  }
  for(let i=1;i<trail.length;i++){
@@ -116,7 +128,7 @@ function paintTrail(c,trail,high){
    const length=Math.hypot(v[0]-u[0],v[1]-u[1]);
    for(let j=0;j<length;j+=8){
     const k=j/length,x=u[0]+k*(v[0]-u[0]),y=u[1]+k*(v[1]-u[1]),n=grain(x,y);
-    const w=5+Math.floor(n*10),h=4+Math.floor(grain(y,x)*10);
+    const w=4+Math.floor(n*7),h=height<20?2+Math.floor(grain(y,x)*4):3+Math.floor(grain(y,x)*7);
     fill(c,[[x-w,y],[x-5,y-h],[x+5,y-h+2],[x+w,y+2],[x+4,y+h],[x-6,y+h-2]],height>399?'#94a8ac':n>.55?'#716955':'#7e755f');
     box(c,x-4,y-h,9,2,height>399?'#d2e4de':'#bda586');
    }
@@ -145,10 +157,10 @@ function paintTrail(c,trail,high){
   }
  }
  worn.push(center.at(-1));center.splice(0,center.length,...worn);
- line(c,center,high?82:73,high?'#927c63':'#967455');
- line(c,center,high?66:57,high?'#a38a6c':'#a6805f');
+ line(c,center,high?88:83,high?'#a99377':'#aa906c');
+ line(c,center,high?66:64,high?'#b29d80':'#b49a74');
  c.lineCap='round';
- line(c,center,high?53:44,high?'#ad9073':'#ad8966');
+ line(c,center,high?48:40,high?'#b8a183':'#bc9f78');
  const frostStart=trail.findIndex(point=>point[2]>=399);
  if(frostStart>=0&&frostStart<trail.length-1){
   const frozenTread=center.slice(center.findIndex(([x,y])=>x===trail[frostStart][0]&&y===trail[frostStart][1]-trail[frostStart][2]));
@@ -236,15 +248,140 @@ function slopeBoulder(c,x,y,w){
   fill(c,[[u-9,y+2],[u-3,y-8],[u+9,y-5],[u+2,y]],'#647164');
  }
 }
+// Greywake's open lower approach must read as ground, not an impassable
+// rock face. The same collision predicate as locomotion defines this mask.
+const foothillBounds={left:MOUNTAIN_BOUNDS.left,right:15732,top:MOUNTAIN_BOUNDS.top,bottom:MOUNTAIN_BOUNDS.bottom};
+const foothillOpen=(x,y)=>mountainLand(x,y)&&!mountainTerrainBlocked({},x,y,0)&&mountainHeight({},x,y)<1;
+let foothillPath;
+function mountainFoothillPath(){
+ if(foothillPath)return foothillPath;
+ const step=12,{left,right,top,bottom}=foothillBounds,path=new Path2D();
+ // Only lower western land is painted here. Greywake's separate shore layer
+ // is drawn afterwards and retains its actual swimming/land boundaries.
+ for(let y=top;y<bottom;y+=step){
+  let run=null;
+  for(let x=left;x<=right;x+=step){
+   const valid=x<right&&foothillOpen(x+step*.5,y+step*.5);
+   if(valid&&run===null)run=x;
+   if(!valid&&run!==null){path.rect(run,y,x-run,step);run=null;}
+  }
+ }
+ return foothillPath=path;
+}
+function paintMountainFoothills(c){
+ const step=12,{left,right,top,bottom}=foothillBounds,path=mountainFoothillPath(),d={},open=foothillOpen;
+ c.save();c.clip(path);
+ box(c,left,top,right-left,bottom-top,'#546f45');
+ for(let y=top;y<bottom;y+=36)for(let x=left;x<right;x+=42){
+  const n=grain(x,y),m=grain(y,x);
+  if(n<.27)continue;
+  const col=n>.83?'#718451':n>.63?'#647a4b':n>.40?'#4e6842':'#496343',w=40+n*43,h=20+m*26;
+  fill(c,[[x-8,y+7],[x+w*.25,y-6],[x+w*.73,y-3],[x+w,y+h*.45],[x+w*.62,y+h],[x+7,y+h*.77]],col);
+ }
+ scree(c,{left,top,right,bottom},['#526f46','#61764a','#728351','#435f3e'],18,109);
+ // Fine grass tips and flat pebble clusters will not read as obstacles that
+ // require collision. No tree trunks or high boulders inside this mask.
+ for(let y=top;y<bottom;y+=32)for(let x=left;x<right;x+=34){
+  const n=grain(x+9,y),u=x+Math.floor(n*13)*2,v=y+Math.floor(grain(y,x+7)*11)*2;
+  if(n>.54){
+   line(c,[[u-4,v],[u-1,v-4],[u+2,v]],2,'#3f5a3b');
+   line(c,[[u+2,v],[u+5,v-6]],2,'#80915a');
+   if(n>.84)line(c,[[u+8,v+3],[u+10,v-2]],2,'#6b8650');
+  }else if(n<.07){box(c,u,v,7,4,'#69745e');box(c,u+1,v,6,2,'#94967b');}
+ }
+ c.restore();
+ // The abrupt actual western slope boundary is a rocky foot rather than a
+ // fake fence. Mark its blocked side only, with broken talus and dark seams.
+ for(let y=top+12;y<bottom-12;y+=24)for(let x=15488;x<right;x+=step){
+  if(!mountainLand(x,y)||!mountainTerrainBlocked(d,x,y,0)||mountainTrail(x,y))continue;
+  const near=[[-step,0],[step,0],[0,-step],[0,step]].some(([dx,dy])=>open(x+dx,y+dy));
+  if(!near)continue;
+  const n=grain(x,y),w=10+n*15,h=8+grain(y,x)*13;
+  const edge=open(x-step,y)?1:open(x+step,y)?-1:0,dx=edge*w*.45;
+  fill(c,[[x-5+dx,y],[x-7+dx,y-h*.55],[x+w*.12+dx,y-h],[x+w*.55+dx,y-h*.4],[x+w*.45+dx,y+9],[x+dx,y+12]],'#30463e');
+  fill(c,[[x-7+dx,y-h*.55],[x+w*.12+dx,y-h],[x+w*.55+dx,y-h*.4],[x+w*.16+dx,y+3],[x-3+dx,y+4]],n>.57?'#687c68':'#536b5c');
+  line(c,[[x-4+dx,y-h*.48],[x+w*.12+dx,y-h+2]],2,'#899482');
+ }
+}
+// Broad eroded strata and fractured rock ribs replace the giant, featureless
+// flat polygons. All relief is baked once in the existing 2-unit raster.
+function paintMountainRelief(c){
+ for(const [i,r]of mountainRidges.entries()){
+  const shade=mountainStone[(i+2)%mountainStone.length],a=r[0],b=r[1],tip=r[Math.min(2,r.length-1)],toe=r.at(-1);
+  fill(c,r,shade);
+  c.save();trace(c,r);c.clip();
+  const minX=Math.min(...r.map(p=>p[0])),maxX=Math.max(...r.map(p=>p[0])),minY=Math.min(...r.map(p=>p[1])),maxY=Math.max(...r.map(p=>p[1]));
+  // Break long slopes with tapered, slanted geological bands, then split
+  // their faces into uneven blocks; palette expresses light from upper left.
+  for(let y=minY-100,k=0;y<maxY+170;y+=88,k++){
+   const band=[];
+   for(let x=minX-30;x<maxX+95;x+=62){
+    const t=(x-minX)/(maxX-minX||1),n=grain(x,y+i*177);
+    band.push([x,y-t*94+(n-.5)*32]);
+   }
+   const n=grain(i,k),width=12+Math.floor(n*29);
+   fill(c,[...band,...band.map(([x,y],j)=>[x-3,y+width+(grain(j,k)-.5)*14]).reverse()],k%3===0?'#293f4060':'#9b9f8750');
+   line(c,band,3,k%3===0?'#485d58':'#8b978375');
+   if(k%2===0){
+    for(let j=1;j<band.length-1;j++){
+     if(grain(j,k+i)<.23)continue;
+     const [x,y]=band[j],size=26+grain(x,y)*39,lean=(grain(y,x)-.5)*26;
+     fill(c,[[x,y],[x+size*.63,y-7],[x+size,y+size*.44],[x+lean+size*.4,y+size*.8],[x+lean-8,y+size*.5]],'#273c3d48');
+     fill(c,[[x,y],[x+size*.63,y-7],[x+size*.48,y+size*.21],[x+lean-8,y+size*.5]],'#a7a68b33');
+     line(c,[[x+size*.48,y+size*.21],[x+lean+size*.4,y+size*.8]],2,'#2d4243');
+    }
+   }
+  }
+  // Main ridge folds; softened transition into surrounding scree.
+  line(c,[a,b,tip],6,'#9aa59166');line(c,[tip,toe],5,'#293d40b0');
+  c.restore();
+ }
+}
+// Larger crag silhouettes and ledge shelves add a genuinely mountainous
+// depth cue to blocked rock, rather than additional walkable-looking dirt.
+function paintMountainCrags(c){
+ const d={};
+ for(let y=5624;y<8180;y+=166)for(let x=15600;x<18780;x+=190){
+  const n=grain(x+46,y),m=grain(y,x+29);
+  if(n<.42)continue;
+  const u=x+(m-.5)*78,v=y+(n-.5)*62;
+  if(!mountainLand(u,v)||!mountainTerrainBlocked(d,u,v,12)||mountainTrail(u,v,-74))continue;
+  const w=48+Math.floor(n*84),h=38+Math.floor(m*82),ice=v<6370;
+  const a=[u-w*.62,v-3],b=[u-w*.46,v-h*.72],cc=[u-w*.09,v-h],e=[u+w*.2,v-h*.94],f=[u+w*.59,v-h*.42],g=[u+w*.56,v+4],foot=[u-w*.03,v+18];
+  fill(c,[a,b,cc,e,f,g,foot],ice?'#3e565b':'#304540');
+  fill(c,[a,b,cc,e,[u+w*.14,v-h*.48],[u-w*.2,v-h*.19]],ice?'#819b9a':'#7b8b77');
+  fill(c,[[u-w*.2,v-h*.19],[u+w*.14,v-h*.48],e,f,g,foot],ice?'#627b7d':'#50685f');
+  fill(c,[[u+w*.14,v-h*.48],e,f,g,[u+w*.34,v-h*.12]],ice?'#344e55':'#344b45');
+  line(c,[b,cc,e],4,ice?'#beced0':'#a2a891');
+  line(c,[[u-w*.41,v-h*.4],[u-w*.18,v-h*.47],[u+w*.14,v-h*.48],[u+w*.41,v-h*.29]],3,ice?'#a1bbbf':'#91a092');
+  line(c,[[u-w*.2,v-h*.19],[u-w*.07,v-h*.09],foot],3,'#304540');
+  if(ice&&m>.38){
+   fill(c,[b,cc,e,[u+w*.09,v-h*.73],[u-w*.15,v-h*.67],[u-w*.36,v-h*.52]],'#b5c9cc');
+   line(c,[b,cc,e],3,'#e1ebe6');
+  }
+  if(!ice&&m>.35){
+   const k=u-w*.39;fill(c,[[k-14,v+5],[k-8,v-4],[k+7,v-6],[k+16,v+4],[k+2,v+12]],'#536e4d');
+   line(c,[[k-6,v-3],[k+5,v-5]],3,'#8d9b69');
+  }
+ }
+}
+// Snow creeps down rock folds independently of the traversable tread. It
+// is painted as broken deposits and never fills off-trail as a new route.
+function paintMountainSnowfield(c){
+ for(let y=5680;y<6440;y+=92)for(let x=16450;x<18360;x+=95){
+  const n=grain(x+71,y),m=grain(y,x);
+  if(n<.48+(y-5680)*.00034||!mountainLand(x,y)||!mountainTerrainBlocked({},x,y,10)||mountainTrail(x,y,-42))continue;
+  const w=24+Math.floor(n*80),h=14+Math.floor(m*38);
+  fill(c,[[x-w,y],[x-w*.62,y-h*.68],[x-w*.16,y-h],[x+w*.33,y-h*.63],[x+w*.77,y-h*.79],[x+w,y+3],[x+w*.46,y+h*.25],[x-w*.37,y+h*.37]],'#789497');
+  fill(c,[[x-w*.57,y-h*.16],[x-w*.17,y-h*.78],[x+w*.25,y-h*.49],[x+w*.65,y-h*.68],[x+w*.77,y],[x+w*.12,y+h*.11],[x-w*.29,y+h*.16]],'#adbec1');
+  line(c,[[x-w*.35,y-h*.38],[x-w*.17,y-h*.78],[x+w*.25,y-h*.49]],3,'#d4dedb');
+ }
+}
 function mountainBase(c){
  mountainFoot(c);
  fill(c,MOUNTAIN_OUTLINE,'#4a5a4e');
  c.save();trace(c,MOUNTAIN_OUTLINE);c.clip();
- for(const [i,r]of mountainRidges.entries()){
-  fill(c,r,mountainStone[(i+2)%mountainStone.length]);
-  line(c,r.slice(0,5),10,mountainStone[(i+1)%mountainStone.length]);
-  for(let j=0;j<4;j++)line(c,r.slice(1,5).map(([x,y],k)=>[x-16-j*15-((j+k)%3)*7,y+12+j*21]),6,j%2?'#77827333':'#1f302d55');
- }
+ paintMountainRelief(c);
  for(const [i,ledge]of [
   [[15760,6060],[16340,5790],[16730,5770],[17110,5910],[16700,5965],[16290,6020]],
   [[17360,5900],[17790,5870],[18250,6190],[18340,6360],[17940,6200],[17540,6110]],
@@ -267,6 +404,9 @@ function mountainBase(c){
   slopeBoulder(c,x,y,21+grain(j,41)*43);
  }
  paintMountainSlopeDetails(c);
+ paintMountainSnowfield(c);
+ paintMountainCrags(c);
+ paintMountainFoothills(c);
  c.restore();
  paintTrail(c,MOUNTAIN_CAVE_TRAIL,false);paintTrail(c,lowerAscent,true);
  // Carry the lower tread through both verge passes at the fork.
@@ -396,17 +536,46 @@ function paintHollowExit(c){
  }
  c.restore();
 }
-function paintMouth(c,{x,y}){
+const gateMouthBounds={left:HOLLOW_GATE.x-136,right:HOLLOW_GATE.x+136,top:HOLLOW_GATE.y-182,bottom:HOLLOW_GATE.y+58};
+let gateMouthArt;
+function paintMouth(c){
+ gateMouthArt??=insideRaster(gateMouthBounds,pen=>paintGateMouth(pen,HOLLOW_GATE));
+ paintRaster(c,gateMouthBounds,gateMouthArt);
+}
+function paintGateMouth(c,{x,y}){
  c.save();c.translate(x,y);
  fill(c,[[-114,33],[-111,-60],[-69,-139],[-13,-168],[70,-145],[115,-89],[124,-3],[94,28]],'#293539');
  fill(c,[[-107,-18],[-93,-81],[-69,-139],[-13,-168],[-15,-124],[-62,-102],[-83,-22]],'#596760');
  fill(c,[[-13,-168],[70,-145],[115,-89],[124,-3],[89,11],[67,-78],[32,-113],[-15,-124]],'#43524f');
+ // The arch retains its actual aperture and position. Fractured hanging
+ // shelves replace the featureless polygon roof and lead the eye to entry.
+ for(const [i,slab] of [
+ [[-105,-19],[-101,-47],[-85,-73],[-72,-35],[-80,-9]],
+ [[-98,-77],[-91,-103],[-68,-140],[-58,-108],[-74,-75]],
+ [[-73,-123],[-42,-151],[-13,-168],[9,-143],[-18,-122]],
+ [[-21,-143],[8,-165],[43,-151],[67,-140],[45,-117],[12,-118]],
+ [[46,-132],[70,-145],[92,-122],[98,-88],[66,-86]],
+ [[83,-91],[107,-110],[119,-68],[124,-28],[93,-26]],
+ [[93,-25],[124,-32],[124,-3],[99,20],[86,7]],
+ ].entries()){
+  fill(c,slab,i<3?'#728378':i===3?'#64766e':'#4f625b');
+  line(c,slab.slice(0,3),3,i<4?'#9aab96':'#829485');
+  const a=slab[1],b=slab[3];line(c,[a,[(a[0]+b[0])*.5-6,(a[1]+b[1])*.5+3],b],2,'#354b45');
+ }
+ fill(c,[[-92,-2],[-84,-42],[-56,-95],[-7,-121],[47,-117],[79,-68],[92,-1],[86,31],[-87,31]],'#384b47');
  fill(c,[[-81,31],[-78,-40],[-49,-91],[-5,-112],[46,-105],[76,-58],[82,30]],'#091920');
  fill(c,[[-65,27],[-62,-24],[-36,-66],[3,-85],[38,-66],[61,-31],[62,27]],'#071419');
  fill(c,[[-90,31],[-72,13],[76,13],[97,32],[72,50],[-78,47]],'#706b58');
  line(c,[[-110,-43],[-91,-38],[-74,-59]],4,'#718276');
  line(c,[[79,-92],[99,-80],[110,-53]],5,'#58685e');
  line(c,[[-79,29],[-34,32],[64,28]],4,'#a59b7f');
+ // Broken stone threshold, subtle approach scuffs and moss on the arch foot.
+ for(let i=0;i<10;i++){
+  const tx=-67+i*14,ty=34+grain(i,44)*11;
+  box(c,tx,ty,8+Math.floor(grain(i,43)*6),3,i%3===0?'#aca189':'#5a5c50');
+  if(i<2||i>7){box(c,tx-7,ty-1,12,3,'#65714e');box(c,tx-5,ty-3,6,2,'#829060');}
+ }
+ line(c,[[-62,-67],[-48,-90],[-5,-112],[17,-108]],2,'#6d8276');
  c.restore();
 }
 // Horizontal fractures on the same two-unit grid as the cached cave floor.
@@ -648,6 +817,7 @@ export function drawMountainMap(c){
   [18280,6550],[18140,6700],[17940,6605],[17770,6630],[17670,6450],[17510,6380],[17400,6220],[17080,6115]],'#879da0');
  fill(c,[[17100,5800],[17340,5850],[17230,6020],[17010,6060],[16880,5980]],'#a7bec2');
  fill(c,[[17790,5930],[18010,6050],[18235,6260],[18260,6490],[18110,6590],[17880,6480],[17750,6260]],'#adbec0');
+ c.save();c.clip(mountainFoothillPath());box(c,foothillBounds.left,foothillBounds.top,foothillBounds.right-foothillBounds.left,foothillBounds.bottom-foothillBounds.top,'#769367');c.restore();
  for(const tree of mountainPines){
   const {x,worldY:y}=tree;
   fill(c,[[x-22,y+11],[x,y-35],[x+21,y+11]],tree.season==='winter'?'#719398':'#374e43');

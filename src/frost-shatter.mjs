@@ -1,3 +1,4 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {spawnProtected} from './combat-fairness.mjs';
 import {encounterRole} from './expedition-trials.mjs';
@@ -56,7 +57,7 @@ export function planFrostFinisher(target, amount, type, context) {
 export function applyCombatFrost(game, target, duration, ownerId) {
   const existing = target.frozen || 0;
   const owner = game.players?.find(player => player.id === ownerId && player.hp > 0);
-  target.frozen = Math.max(existing, duration);
+  applyTimedStatus(target,'frozen',duration);
   if (owner && !(duration < existing && frostOwners.get(target)?.until > game.time)) {
     frostOwners.set(target, {game, id:owner.id, until:(game.time || 0)+duration});
   }

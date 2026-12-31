@@ -1,4 +1,5 @@
 import {getGamepads} from './gamepads.mjs';
+import {railServiceOfRide} from './railway-service-id.mjs';
 export const PAD_NAMES = [
   "A",
   "B",
@@ -18,22 +19,33 @@ export const PAD_NAMES = [
   "D-right",
 ];
 export const DEFAULT_MAPPING = {attack:2,jump:0,dodge:7,loot:1,trap:10,interact:3,pause:9,board:14,potion:4,block:6,controlCycle:5,inventory:8,portal:12,map:13,field:11};
-const TRAIN_CAB_ACTIONS=['jump','attack','dodge','interact','pause'];
 export const isDpadButton=index=>index>=12&&index<=15;
 
-export function trainCabButtons(mapping=DEFAULT_MAPPING){
-  const bindings={},used=new Set();
-  for(const action of TRAIN_CAB_ACTIONS){
-    const index=mapping[action]??DEFAULT_MAPPING[action];
-    if(!isDpadButton(index)&&!used.has(index)&&!(action==='attack'&&index===7)){bindings[action]=index;used.add(index);}
-  }
-  for(const action of TRAIN_CAB_ACTIONS){
-    if(bindings[action]!==undefined)continue;
-    // A direction remapped elsewhere still cannot take over the cab's D-pad.
-    const index=[DEFAULT_MAPPING[action],0,2,3,7,9,4,5,6,8,10,11].find(i=>!used.has(i)&&!(action==='attack'&&i===7));
+// Cab-specific controls follow the printed buttons. In particular Switch and
+// RG34XXSP are ABXY, so their A/X are different *positions* from Xbox A/X.
+// Only the cab reserves these three actions; never rewrite combat mappings.
+export function trainCabButtons(mapping=DEFAULT_MAPPING,family='xbox'){
+  const abxy=family==='switch'||family==='handheld';
+  const bindings={jump:abxy?1:0,attack:abxy?3:2,dodge:7};
+  const used=new Set(Object.values(bindings));
+  for(const action of ['interact','pause']){
+    const candidates=[mapping[action]??DEFAULT_MAPPING[action],action==='interact'?(abxy?2:3):9,9,0,1,2,3,4,5,6,8,10,11];
+    const index=candidates.find(i=>Number.isInteger(i)&&i>=0&&i<12&&!used.has(i));
     bindings[action]=index;used.add(index);
   }
   return bindings;
+}
+export function trainCabOwnsControls(train,player){
+  if(!player?.trainRide?.driving||!train)return false;
+  const service=railServiceOfRide(train,player.trainRide);
+  const state=train.railServiceState&&train.railService!==service?train.railServiceState[service]:train;
+  return state?.driver===player.id;
+}
+export function trainCabPrompt(player,mapping=DEFAULT_MAPPING,{touch=false}={}){
+  if(player.device==='keyboard')return touch?'STICK ↑↓ SPEED · DASH BRAKE · ATTACK WHISTLE · JUMP LEAVE':'W/S ↑↓ SPEED · SPACE BRAKE · F WHISTLE · J LEAVE';
+  const family=player.controllerFamily||'generic',buttons=trainCabButtons(mapping,family),names=controllerButtonNames(family);
+  const label=action=>names[buttons[action]]||'BTN '+buttons[action],brake=label('dodge'),attack=label('attack');
+  return '↑↓ SPEED · '+brake+' BRAKE · '+attack+' WHISTLE · '+brake+'+'+attack+' BELL · '+label('jump')+' LEAVE';
 }
 
 // The physical right trigger is also the momentary bell modifier in a cab.
@@ -80,6 +92,7 @@ const FACE_NAMES = {
 };
 export function controllerButtonNames(padOrFamily) {
   const family = typeof padOrFamily === 'string' ? padOrFamily : controllerFamily(padOrFamily);
+  if(family==='handheld')return {0:'B',1:'A',2:'Y',3:'X',4:'L1',5:'R1',6:'L2',7:'R2',8:'Select',9:'Start',10:'L3',11:'R3',12:'D-up',13:'D-down',14:'D-left',15:'D-right'};
   const faces = FACE_NAMES[family] || FACE_NAMES.generic;
   const extra=family==='switch'?{4:'L',5:'R',6:'ZL',7:'ZR',8:'−',9:'+'}:family==='playstation'?{4:'L1',5:'R1',6:'L2',7:'R2',8:'Share',9:'Options'}:{};
   return { ...Object.fromEntries(faces.map((name, i) => [i, name])), 4:'LB', 5:'RB', 6:'LT', 7:'RT', 8:'View', 9:'Menu', 10:'L3', 11:'R3', 12:'D-up', 13:'D-down', 14:'D-left', 15:'D-right', ...extra };

@@ -1,4 +1,4 @@
-import {yardPose,yardAction} from './maple-yard-art.mjs';
+import {yardPose,yardAction,paintYardScooter} from './maple-yard-art.mjs';
 import {pioneerDress} from './maple-trade-art.mjs';
 import {breadSign,lemonSign,bakeryMat} from './maple-court-trim.mjs';
 import {drawVisits} from './maple-visit-art.mjs';
@@ -67,7 +67,7 @@ export function drawMarket(bounds,g,objects,mini,animator){
   const speech=lines[a.id]?.until>=t.time||a.job?null:a.speech||homeSpeech(neighbors[i],a,actors,(g.sky?.elapsed||0)%480);
   queue(home?.depth??(seat?.swing?seat.base+7:a.y),c=>{
    const speaker=speech?{...pose,speechMouth:speechMouth(speech,g.time%3)}:pose;
-   c.save();paintResident(c,speaker,g.time,animator);
+   c.save();if(a.yardUse?.action==='scoot')paintYardScooter(c,a,speaker);paintResident(c,speaker,g.time,animator);
    if(a.job)pioneerDress(c,a);else yardAction(c,a,g.time);
    c.restore();
   });

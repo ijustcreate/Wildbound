@@ -1,3 +1,6 @@
+import {damageAshenBoss} from './ashen-duel.mjs';
+import {crabShellDamage,crabShellGuarded,noteArmoredCrabHit} from './crab-shell-defense.mjs';
+import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {enemyStruckAlert} from './enemy-awareness.mjs';
 import {anacondaContact} from './anaconda-body.mjs';
 import {damageDebug,traceContact} from './damage-range-debug.mjs';
@@ -21,17 +24,20 @@ import {angerNorthernSquid} from './northern-rail.mjs';
 import {spawnParticleEffect} from './particles.mjs';
 export const DAMAGE_COLORS={physical:'#fff2cf',magic:'#c6a3ff',fire:'#ff9b57',ice:'#7ee5ff',poison:'#ade96e',spectral:'#7ebaff'};
 export function damageEnemy(target,amount,type='physical',context){
+  const ownerSource=context?.p||context?.g?.players?.find(p=>p.id===context?.shot?.owner);
+  if(!context?.shot&&trainOutsideCombatBlocked(context?.g,ownerSource,target))return 0;
+  if(target.ashenDuelBoss)return damageAshenBoss(target,amount,context);
   if(target.kind==='hunter'&&target.night?.phase==='departing')return 0;
   if(target.northernSquid&&amount>0)return angerNorthernSquid(context?.g,target,context?.p||context?.g?.players.find(p=>p.id===context?.shot?.owner));
   if(target.holidayReindeer||target.holidayTurkeyResident)return 0;
   if(!Number.isFinite(amount)||amount<=0)return;
-  if((target.wildSlimeRole||target.smokeMonsterRole)&&target.unattackable)return 0;
+  if((target.wildSlimeRole||target.smokeMonsterRole||target.kind==='drowned_reef'&&Number.isFinite(target.tikiRiseAge))&&target.unattackable)return 0;
   const raw=tacticalDamage(target,amount,type,context);
   amount=reactSpeciesHit(context?.g,target,Math.max(enemyOpeningDamage(context?.g,target,raw),speciesOpeningDamage(context?.g,target,raw)),type,context);
   const game=context?.g;
   const source=context?.p||game?.players?.find(p=>p.id===context?.shot?.owner);if(source?.happyUntil>(game?.time??Infinity))amount*=1.1;
   amount*=championPower(source);
-  const guarded=type==='physical'&&(target.tacticalBlocked||context?.glancing);
+  const guarded=type==='physical'&&(target.tacticalBlocked||context?.glancing||crabShellGuarded(target));
   const direct=game&&!context.secondary;
   const showHit=()=>{
     if(!direct)return null;
@@ -60,6 +66,7 @@ export function damageEnemy(target,amount,type='physical',context){
       amount=Math.min(amount,Math.max(0,target.hp-floor));
     }
     if(target.denQueen)amount=Math.min(amount,Math.max(0,target.hp-target.maxHp*(2-target.wave)/3));
+    amount=crabShellDamage(target,amount,type);
     const dealt=Math.min(Math.max(0,target.hp),amount);if(!dealt)return 0;
     if(target.kind==='anaconda'){
       const point=context?.contact||context?.shot||source||target,hit=anacondaContact(target,point,0);
@@ -83,6 +90,7 @@ export function damageEnemy(target,amount,type='physical',context){
       target.fleeTime=Math.max(target.fleeTime||0,3.2);target.fleeFromX=source?.x??target.x-(target.faceX||0)*32;target.fleeFromY=source?.y??target.y-(target.faceY||1)*32;
     }
     interruptShoreGoblin(target);interruptReaper(target);if(target.kind==='ghost'){interruptGhost(target);if(target.state==='windup'){target.state='recover';target.timer=.4;target.cooldown=.5;}}target.hp=Math.max(0,target.hp-amount);
+    noteArmoredCrabHit(target,dealt);
     if(plant&&!target.hp){delete target.houseVines;delete target.animationAction;delete target.poseTime;target.attack=0;}
     if(game&&(damageDebug.player||damageDebug.enemy)){
       const side=context?.shot?.hostile||source?.faction==='enemy'&&!source?.allyOwner?'enemy':'player';

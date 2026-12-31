@@ -1,3 +1,4 @@
+import {activeStatusActors,applyPoison,clearPoison} from './timed-status.mjs';
 import {noteTwilightFireCoverage} from './twilight-fire-coverage.mjs';
 import {damageDebug,traceCircle,traceRect} from './damage-range-debug.mjs';
 import {tickSnow,drawBlizzard} from './ice-world.mjs';
@@ -216,19 +217,25 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
 }
 
 // Expedition scenes advance player statuses without running Classic hazards.
-export function tickPlayerPoison(g, dt) {
-  for (const p of g.players) {
-    if (!(p.poison > 0)) continue;
-    const elapsed = Math.min(dt, p.poison);
-    p.poison -= elapsed;
-    p.poisonTick = (p.poisonTick ?? 1) - elapsed;
-    if (p.poisonTick <= 1e-9 && p.hp > 0) {
-      g.hurt(p, p.poisonDamage || 2,undefined,{damageOrigin:p.poisonEnemyDamageScene});
-      p.poisonTick += 1;
+export function tickPlayerPoison(g,dt){
+  if(!Number.isFinite(dt)||dt<0)return;
+  const enemies=new Set(g.enemies||[]);
+  const active=new Set([...(g.players||[]),...(g.ghosts||[]),...(g.villageFollowers||[]),
+    ...(g.players||[]).filter(p=>!p.room).flatMap(p=>[p.hunterPet,p.ritualPet,p.npcQuests?.scoobyPet?.active&&!p.scoobyPet?.mysteryMachineAboard?p.scoobyPet:null]).filter(Boolean)]);
+  for(const p of activeStatusActors(g)){
+    delete p.poisoned; // obsolete unused spore field; do not resurrect a legacy dose
+    if(!(Number.isFinite(p.poison)&&p.poison>1e-9)||p.hp<=0){
+      if(p.poison||p.poisonTick||p.poisonDamage||p.poisonEnemyDamageScene!==undefined)clearPoison(p);
+      continue;
     }
-    if (p.poison < 1e-9 || p.hp <= 0) {
-      p.poison = p.poisonTick = p.poisonDamage = 0;delete p.poisonEnemyDamageScene;
+    const elapsed=Math.min(dt,p.poison);p.poison-=elapsed;
+    p.poisonTick=(Number.isFinite(p.poisonTick)&&p.poisonTick>0?p.poisonTick:1)-elapsed;
+    if(p.poisonTick<=1e-9&&p.hp>0){
+      if(enemies.has(p))damageEnemy(p,p.poisonDamage||2,'poison',{g});
+      else if(active.has(p))g.hurt(p,p.poisonDamage||2,undefined,{damageOrigin:p.poisonEnemyDamageScene});
+      p.poisonTick+=1;
     }
+    if(p.poison<1e-9||p.hp<=0)clearPoison(p);
   }
 }
 
@@ -346,9 +353,7 @@ export function tickHazards(g, dt) {
       ) {
         if (!g.shieldBlocks(p, b) && p.invuln <= 0) {
           const resist = Math.max(0, 1 - stat(p, "poisonResist"));
-          p.poison = Math.max(p.poison || 0, b.duration * resist);
-          p.poisonDamage = b.damage;p.poisonEnemyDamageScene=hostileDamageScene(g,b);
-          p.poisonTick = 1;
+          applyPoison(p,b.duration*resist,b.damage,hostileDamageScene(g,b));
           g.hurt(p, b.damage, b, {shieldChecked:true});
         }
         b.life = 0;

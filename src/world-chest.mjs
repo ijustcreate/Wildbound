@@ -2,6 +2,10 @@
 export function worldChestFor(game, descriptor) {
   if (!descriptor) return null;
   const {kind,index}=descriptor;
+  if(kind==='dry-supply'){
+    const q=game.trainTest?.homesteadBoard?.quests?.find(q=>q.card?.id==='wild-6'&&!q.done&&q.group===descriptor.group&&q.drySupplies?.unlocked);
+    return q?.drySupplies.crates?.find(c=>c.number===descriptor.number&&c.carrier==null)||null;
+  }
   if(kind==='site')return game.trainTest?.wildExploration?.chests?.[index];
   if(kind==='supply')return game.supplyChests?.[index];
   if(kind==='house')return game.house?.furniture?.[index];

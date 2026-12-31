@@ -1,10 +1,11 @@
+import {applyTimedStatus} from './timed-status.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {BOARD_FINALE_EVENT,boardFinaleHoldLabel} from './board-finale-art.mjs';
 import {awardHomeChest} from './treasure-workshop.mjs';
 import {onCourt} from './maple-court.mjs';
 import {syncCourtCars} from './maple-court-life.mjs';
 import {firstHunt,revealFinalGround} from './final-expedition.mjs';
-import {dismissBoardResult,tickBoardSequence} from './board-sequence.mjs';
+import {boardReadingActive,dismissBoardResult,tickBoardSequence} from './board-sequence.mjs';
 import {wildHomestead,wildHomesteadAt,wildHomesteadBoardTable} from './wild-homestead-layout.mjs';
 import {WILD_LANDS_STOPS,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {spellTransition} from './portal-transition.mjs';
@@ -371,7 +372,7 @@ export function homesteadBoardHolds(g,p){
 
 export function homesteadBoardView(g,closeup=false){
  const t=g.trainTest;
- if(!t?.design.wildLands||t.design.activeRoom)return null;
+ if(!t?.design.wildLands||(t.design.activeRoom&&!(closeup&&boardReadingActive(g))))return null;
  const s=t.homesteadBoard;
  const roll=closeup&&(s?.portal&&t.time>=s.portal.startsAt||s?.roll?.teleported)?null:s?.roll||null;
  if(closeup&&!roll)return null;
@@ -381,7 +382,10 @@ export function homesteadBoardView(g,closeup=false){
 
 export function dismissHomesteadBoardResult(g){
  const t=g.trainTest,s=t?.homesteadBoard;
- if(!t?.design.wildLands||t.design.activeRoom||!s?.roll?.resolved||s.portal||s.finale||s.roll.centerLanding||s.roll.teleported)return false;
+ if(!t?.design.wildLands||!s?.roll?.resolved||s.portal||s.finale||s.roll.centerLanding||s.roll.teleported)return false;
+ // A second local player can own the currently focused interior layer while
+ // the roller remains at the surface board. Dismiss in the roller's world.
+ if(t.design.activeRoom)return boardReadingActive(g)?inBoardRoom(g,null,()=>dismissHomesteadBoardResult(g)):false;
  const view=nativeView(g,s),result=s.roll;
  if(!dismissBoardResult(view))return false;
  sync(s,view);
@@ -413,6 +417,46 @@ export function homesteadBoardSuction(g,playerId){
  return {table,color:portal.site?.color||boardSites[portal.card?.site]?.color||s.follow?.color,playerId:portal.playerId,x,y,u,actorX:portal.fromX+(x-portal.fromX)*pull,actorY:portal.fromY+(y-portal.fromY-table.surfaceHeight)*pull-24*Math.sin(Math.PI*u),scale:1-.85*pull};
 }
 
+// Advance only the board. Called by the exclusive reader before world ticks
+// and by the original portal suction path after the closeup has disappeared.
+function advanceHomesteadRoll(g,s,dt,inputs){
+ let dismissedPlayerId;
+  const view=nativeView(g,s),wasResolved=s.roll.resolved,oldRoll=s.roll;
+  const pawn=s.pawns.find(p=>p.id===oldRoll.playerId);
+  const player=g.players.find(p=>p.id===oldRoll.playerId);
+  const input=player&&available(player)&&inputs[player.device];
+  if(pawn&&player)pawn.device=player.device;
+  // The portal hides the closeup and runs to completion independently.
+  const controls=input&&!s.portal&&!oldRoll.teleported?{[player.device]:{...input,use:input.use||input.interact||input.close}}:{};
+  if(s.portal?.card&&oldRoll.resolved)oldRoll.elapsed=Math.min(oldRoll.elapsed,oldRoll.landingAt+.5);
+  tickBoardSequence(view,dt,controls);sync(s,view);
+  if(oldRoll.centerLanding&&!wasResolved&&s.roll){
+   s.finale={owner:oldRoll.playerId,age:0,hold:0,released:false};
+   s.event={...BOARD_FINALE_EVENT};
+  }
+  if(!s.roll){dismissedPlayerId=oldRoll.playerId;beginHomeResult(g,s,oldRoll);}
+  if(wasResolved!==oldRoll.resolved||!s.roll)g.persist?.();
+ return dismissedPlayerId;
+}
+export function tickHomesteadBoardRead(g,dt,inputs={}){
+ if(!g.trainTest||!boardReadingActive(g))return false;
+ const t=g.trainTest,s=t.homesteadBoard;
+ const elapsed=Math.max(0,Math.min(dt,.05));
+ // The portal's existing startsAt is a world-clock value. Move its deadline
+ // toward the frozen clock instead of moving the world through the reading.
+ // The existing UI computes reveal age from that deadline and the portal
+ // starts suction on the next simulation tick, with the normal full duration.
+ if(s.portal&&s.roll.resolved){
+  s.portal.startsAt=Math.max(t.time,s.portal.startsAt-elapsed);
+  s.roll.elapsed=Math.min(s.roll.elapsed+elapsed,s.roll.landingAt+.5);
+  if(s.portal.startsAt<=t.time)g.persist?.();
+ }else inBoardRoom(g,null,()=>{
+  if(s.finale)tickHomesteadBoard(g,elapsed,inputs);
+  else advanceHomesteadRoll(g,s,elapsed,inputs);
+ });
+ return true;
+}
+
 export function tickHomesteadBoard(g,dt,inputs={}){
  const t=g.trainTest,s=t?.homesteadBoard;
  if(!s)return;
@@ -439,7 +483,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
      const home=center(board),pull=1-Math.exp(-dt*(2+f.after*3));
      for(const actor of g.enemies)if(actor.fromWildboundBoard){
       actor.x+=(home.x-actor.x)*pull;actor.y+=(home.y-actor.y)*pull;
-      actor.stun=Math.max(actor.stun||0,.15);
+      applyTimedStatus(actor,'stun',.15);
      }
     }
     return;
@@ -498,23 +542,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
  trimTurn(g,s);
  let dismissedPlayerId;
  if(!s.roll)s.rollCooldown=Math.max(0,s.rollCooldown-dt);
- else{
-  const view=nativeView(g,s),wasResolved=s.roll.resolved,oldRoll=s.roll;
-  const pawn=s.pawns.find(p=>p.id===oldRoll.playerId);
-  const player=g.players.find(p=>p.id===oldRoll.playerId);
-  const input=player&&available(player)&&inputs[player.device];
-  if(pawn&&player)pawn.device=player.device;
-  // The portal hides the closeup and runs to completion independently.
-  const controls=input&&!s.portal&&!oldRoll.teleported?{[player.device]:{...input,use:input.use||input.interact||input.close}}:{};
-  if(s.portal?.card&&oldRoll.resolved)oldRoll.elapsed=Math.min(oldRoll.elapsed,oldRoll.landingAt+.5);
-  tickBoardSequence(view,dt,controls);sync(s,view);
-  if(oldRoll.centerLanding&&!wasResolved&&s.roll){
-   s.finale={owner:oldRoll.playerId,age:0,hold:0,released:false};
-   s.event={...BOARD_FINALE_EVENT};
-  }
-  if(!s.roll){dismissedPlayerId=oldRoll.playerId;beginHomeResult(g,s,oldRoll);}
-  if(wasResolved!==oldRoll.resolved||!s.roll)g.persist?.();
- }
+ else dismissedPlayerId=advanceHomesteadRoll(g,s,dt,inputs);
  const portal=s.portal;
  if(portal?.card&&t.time>=portal.startsAt&&!portal.sounded){portal.sounded=true;g.onSound?.(portal.timing?.sound||'portal',portal.home);}
  if(!portal||t.time-portal.startsAt<(portal.timing?.suctionSeconds||SUCTION_SECONDS))return dismissedPlayerId;

@@ -1,18 +1,23 @@
 import {fieldGuide} from './observatory-guide.mjs';
+import {fieldGuideDetails} from './observatory-node-details.mjs';
 import {meteorFrame,witnessMeteor} from './observatory-meteors.mjs';
 import {cameraSettings} from './multiplayer-camera.mjs';
 import {controllerButtonNames} from './controls.mjs';
 import {openControllerKeyboard} from './controller-keyboard.mjs';
 import {expeditionPlayers,expeditionRoom} from './expedition-player-layers.mjs';
 import {OBSERVATORY_REFERENCE_SITE,observeSky,visibleSkyLessons} from './observatory-sky.mjs';
-import {renderObservatoryEyepiece,makeEyepieceProjection,rotatedLensPoint} from './observatory-eyepiece.mjs';
+import {renderObservatoryEyepiece,makeEyepieceProjection,rotatedLensPoint,northRimPoint} from './observatory-eyepiece.mjs';
 import {deviceSkyOrientation,motionOffsets,motionAim,smoothMotionAim,shortestAngle} from './observatory-motion-view.mjs';
 import {OBSERVATORY_LOCATIONS} from './observatory-locations.mjs';
 import {observatoryLocalDate,observatoryPreviewInstant} from './observatory-clock.mjs';
+import {createObservatoryDatePicker,dateInObservatoryRange,OBSERVATORY_DATE_MIN,OBSERVATORY_DATE_MAX} from './observatory-date-picker.mjs';
 
 const locationKey='wildbound-observatory-location';
 const reference={...OBSERVATORY_REFERENCE_SITE,id:'highlands',label:'Hogwarts Highlands',timeZone:'Europe/London'};
 const presets=new Map(OBSERVATORY_LOCATIONS.map(site=>[site.id,site]));
+// Keep canonical location objects untouched; only sort the displayed choices.
+const cityOrder=new Intl.Collator('en',{sensitivity:'base'});
+const cityChoices=[...OBSERVATORY_LOCATIONS].sort((a,b)=>cityOrder.compare(a.label,b.label)||cityOrder.compare(a.id,b.id));
 presets.set(reference.id,reference);
 const bezelArt=new URL('../assets/astronomy/telescope-bezel.png',import.meta.url).href;
 const hour=60*60*1000;
@@ -242,6 +247,8 @@ function frame(state,now) {
   if(impact&&weatherVisible)witnessMeteor(state.game,state.owner);
   const preview=state.previewInstant!==null||state.offset!==0;
   state.time.textContent=`${formatTime(sky.date,state.site)} · ${skyPhase(sky)}${preview?' · Preview':''}`;
+  const north=northRimPoint(state.az,state.roll||0);
+  state.northMarker.style.left=north.x+'%';state.northMarker.style.top=north.y+'%';
   const heading=`${compass(state.az)} ${Math.round(state.az)%360}°`;
   state.heading.textContent=`${heading} · Alt ${Math.round(state.alt)}°`;
   state.view.textContent=`${heading} · Alt ${Math.round(state.alt)}° · ${Math.round(state.fov)}° field · ${(wide/state.fov).toFixed(1)}×`;
@@ -258,46 +265,109 @@ function frame(state,now) {
  }
 }
 
+function revealCity(state,item) {
+ if(!item)return;
+ const list=state.cityList,box=list.getBoundingClientRect(),row=item.getBoundingClientRect();
+ const top=box.top+list.clientTop+2,bottom=box.top+list.clientTop+list.clientHeight-2;
+ // Move only the inner list. Keep the title, more-options button and footer
+ // in place, including when RetSurf does not auto-pan focused descendants.
+ if(row.top<top)list.scrollTop+=row.top-top;
+ else if(row.bottom>bottom)list.scrollTop+=row.bottom-bottom;
+}
+function focusCity(state,item) {
+ if(!item)return;
+ item.focus({preventScroll:true});
+ for(const city of state.cityButtons)city.classList.toggle('is-city-focused',city===item);
+ revealCity(state,item);
+}
 function locationFocus(state,key) {
  const seats=state.cityButtons;
  const focused=document.activeElement;
  const index=seats.indexOf(focused);
  if(key==='Home'||key==='End'){
-  seats[key==='Home'?0:seats.length-1]?.focus();return true;
+  focusCity(state,seats[key==='Home'?0:seats.length-1]);return true;
  }
- const columns=getComputedStyle(state.cityList).gridTemplateColumns.split(' ').length;
- const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[key];
+ const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[key];
  if(delta===undefined)return false;
  if(index>=0){
   if(index+delta<0)state.close.focus();
   else if(index+delta>=seats.length)state.more.focus();
-  else seats[index+delta]?.focus();
+  else focusCity(state,seats[index+delta]);
  }else{
   const controls=[...state.dialog.querySelectorAll('button:not(:disabled),input')]
    .filter(node=>!node.closest('[hidden]')&&!seats.includes(node));
   const activeIndex=controls.indexOf(focused);
-  if(focused===state.close&&delta>0)seats[0]?.focus();
-  else if(focused===state.more&&delta<0)seats.at(-1)?.focus();
+  if(focused===state.close&&delta>0)focusCity(state,seats[0]);
+  else if(focused===state.more&&delta<0)focusCity(state,seats.at(-1));
   else controls[clamp(activeIndex+Math.sign(delta),0,controls.length-1)]?.focus();
  }
  return true;
 }
 
 function closeGuide(state) {
- state.guide.hidden=true;state.canvas.focus({preventScroll:true});
+ state.guide.hidden=true;state.guideSelection=null;state.guideCopy=null;state.guideRepeat=null;
+ state.canvas.focus({preventScroll:true});
+}
+function focusGuideButton(state,node){
+ if(!node)return;
+ for(const item of state.guideButtons||[])item.classList.toggle('is-guide-focused',item===node);
+ node.focus({preventScroll:true});
+}
+function guideNavigate(state,key){
+ const list=state.guideButtons||[],copy=state.guideCopy;
+ const index=Math.max(0,list.indexOf(document.activeElement));
+ if(key==='ArrowLeft'||key==='ArrowRight'){
+  const step=key==='ArrowLeft'?-1:1;
+  focusGuideButton(state,list[(index+step+list.length)%list.length]);return true;
+ }
+ const steps={ArrowUp:-52,ArrowDown:52,PageUp:-(copy?.clientHeight||0)*.8,PageDown:(copy?.clientHeight||0)*.8};
+ if(key==='Home'||key==='End'){
+  if(copy)copy.scrollTop=key==='Home'?0:copy.scrollHeight;return true;
+ }
+ if(!(key in steps))return false;
+ if(copy&&copy.scrollHeight>copy.clientHeight+1)copy.scrollTop+=steps[key];
+ else if(list.length>1)focusGuideButton(state,list[(index+Math.sign(steps[key])+list.length)%list.length]);
+ return true;
+}
+function showGuidePage(state,detail=false){
+ const selected=state.guideSelection;
+ if(!selected)return;
+ const info=detail?fieldGuideDetails(selected.target,selected.constellation):fieldGuide(selected.target,selected.constellation);
+ if(!info)return;
+ const title=el('h3','',info.title);title.id='observatory-guide-title';
+ const copy=state.guideCopy=el('div','observatory-guide-copy');
+ copy.setAttribute('role','region');copy.setAttribute('aria-label',detail?'Detailed reading':'Object summary');copy.tabIndex=0;
+ if(info.subtitle)copy.append(el('strong','observatory-guide-subtitle',info.subtitle));
+ if(info.body)for(const part of String(info.body).split(/\n+/).filter(Boolean))copy.append(el('p','',part));
+ if(info.facts?.length){
+  const list=el('ol','');list.append(...info.facts.map(fact=>el('li','',fact)));copy.append(list);
+ }
+ if(info.source)copy.append(el('small','observatory-guide-source',info.source));
+ if(detail&&info.sourceLinks?.length){
+  const references=el('p','observatory-guide-references','References: '+info.sourceLinks.map(link=>link.label).filter(Boolean).join(' · '));copy.append(references);
+ }
+ const actions=el('div','observatory-guide-actions'),back=button('guide-close','Back to telescope',()=>closeGuide(state));
+ const more=detail?null:button('guide-more','More information',()=>showGuidePage(state,true));
+ state.guideButtons=more?[more,back]:[back];
+ actions.append(...state.guideButtons);
+ for(const item of state.guideButtons)item.addEventListener('focus',()=>{for(const b of state.guideButtons)b.classList.toggle('is-guide-focused',b===item);});
+ const help=el('p','observatory-guide-help','Up / Down scroll · Left / Right buttons');
+ state.guide.dataset.guidePage=detail?'details':'summary';
+ state.guide.setAttribute('aria-labelledby',title.id);
+ state.guide.replaceChildren(title,copy,help,actions);
+ state.guide.hidden=false;copy.scrollTop=0;state.guideRepeat=null;
+ focusGuideButton(state,detail?back:more);
 }
 function openGuide(state) {
  const selected=state.selection;
- if(!selected)return;
- const info=fieldGuide(selected.target,selected.constellation);
- if(!info)return;
- const list=el('ol','');
- list.append(...info.facts.map(fact=>el('li','',fact)));
- const back=button('guide-close','Back to telescope',()=>closeGuide(state));
- state.guide.replaceChildren(el('h3','',info.title),el('strong','',info.subtitle),el('p','',info.body),list,el('small','',info.source),back);
- state.guide.hidden=false;back.focus({preventScroll:true});
+ if(!selected||(!selected.target&&!selected.constellation))return;
+ // Keep the summary and reading attached to the exact object inspected,
+ // even while the background sky continues to update.
+ state.guideSelection={target:selected.target,constellation:selected.constellation};
+ state.keys.clear();showGuidePage(state,false);
 }
 function goBack(state) {
+ if(state.datePicker?.isOpen){state.datePicker.back();return;}
  if(!state.guide.hidden){closeGuide(state);return;}
  if(state.dialog.dataset.mode==='sky'&&!state.settings.hidden){state.settingsButton.click();return;}
  if(state.dialog.dataset.mode==='location'&&state.siteChosen){
@@ -310,8 +380,13 @@ function keyboard(state) {
  dialog.addEventListener('keydown',event=>{
   const key=event.code;
   if(key==='Escape'){event.preventDefault();goBack(state);return;}
+  if(state.datePicker?.isOpen&&state.datePicker.key(key,event.shiftKey)){event.preventDefault();return;}
   if(dialog.dataset.mode==='location'){
    if(!event.target.matches('input')&&locationFocus(state,key))event.preventDefault();
+   return;
+  }
+  if(!state.guide.hidden){
+   if(guideNavigate(state,key))event.preventDefault();
    return;
   }
   if(event.target!==canvas)return;
@@ -372,6 +447,21 @@ function controller(state,pad,previous,menuButtons) {
   return Math.abs(value)<.17?0:Math.sign(value)*(Math.abs(value)-.17)/.83;
  };
  const accept=newly(menuButtons.confirm);
+ if(state.datePicker?.isOpen){
+  const dx=axis(0),dy=axis(1);
+  const direction=pad.buttons[12]?.pressed?'ArrowUp':pad.buttons[13]?.pressed?'ArrowDown':
+   pad.buttons[14]?.pressed?'ArrowLeft':pad.buttons[15]?.pressed?'ArrowRight':
+   Math.abs(dy)>.42?'Arrow'+(dy<0?'Up':'Down'):Math.abs(dx)>.42?'Arrow'+(dx<0?'Left':'Right'):null;
+  if(!direction)state.dateRepeat=null;
+  else if(state.dateRepeat?.direction!==direction||now>=state.dateRepeat.next){
+   const first=state.dateRepeat?.direction!==direction;
+   state.dateRepeat={direction,next:now+(first?330:105)};state.datePicker.key(direction);
+  }
+  if(newly(4)||newly(6))state.datePicker.page(-1);
+  if(newly(5)||newly(7))state.datePicker.page(1);
+  if(accept&&state.datePicker.panel.contains(document.activeElement))document.activeElement.click?.();
+  return;
+ }
  if(dialog.dataset.mode==='location'){
   const dx=axis(0),dy=axis(1);
   const direction=pad.buttons[12]?.pressed?'ArrowUp':pad.buttons[13]?.pressed?'ArrowDown':
@@ -391,7 +481,20 @@ function controller(state,pad,previous,menuButtons) {
   return;
  }
  if(!state.guide.hidden){
-  if(accept)closeGuide(state);
+  const dx=axis(0),dy=axis(1);
+  const direction=pad.buttons[12]?.pressed?'ArrowUp':pad.buttons[13]?.pressed?'ArrowDown':
+   pad.buttons[14]?.pressed?'ArrowLeft':pad.buttons[15]?.pressed?'ArrowRight':
+   Math.abs(dy)>.42?'Arrow'+(dy<0?'Up':'Down'):Math.abs(dx)>.42?'Arrow'+(dx<0?'Left':'Right'):null;
+  if(!direction)state.guideRepeat=null;
+  else if(state.guideRepeat?.direction!==direction||now>=state.guideRepeat.next){
+   const first=state.guideRepeat?.direction!==direction;
+   state.guideRepeat={direction,next:now+(first?330:105)};
+   guideNavigate(state,direction);
+  }
+  if(accept){
+   const current=document.activeElement;
+   (state.guideButtons?.includes(current)?current:state.guideButtons?.[0])?.click();
+  }
   return;
  }
  if(newly(2)){state.settingsButton.click();return;}
@@ -490,11 +593,12 @@ function showPicker(state) {
  state.locationTools.hidden=true;state.more.setAttribute('aria-expanded','false');
  for(const item of state.cityButtons)item.setAttribute('aria-pressed',String(item.dataset.siteId===state.site.id));
  updateHelp(state);
- (state.cityButtons.find(item=>item.dataset.siteId===state.site.id)||state.cityButtons[0])?.focus();
+ focusCity(state,state.cityButtons.find(item=>item.dataset.siteId===state.site.id)||state.cityButtons[0]);
 }
 
 function showView(state,focus) {
  state.dialog.dataset.mode='sky';
+ state.dialog.toggleAttribute('data-settings-open',!state.settings.hidden);
  state.title.textContent='Astronomy Tower';
  state.viewPanel.hidden=false;state.picker.hidden=true;
  state.lastPaint=-Infinity;
@@ -508,11 +612,16 @@ function locationPicker(state) {
  panel.append(el('p','observatory-picker-intro','Choose a nearby city to set your sky.'));
  const list=state.cityList=el('div','observatory-city-list');
  list.setAttribute('role','group');list.setAttribute('aria-label','Cities in alphabetical order');
- state.cityButtons=OBSERVATORY_LOCATIONS.map(site=>{
+ state.cityButtons=cityChoices.map(site=>{
   const item=button('city',site.label,()=>applySite(state,site));
   item.dataset.siteId=site.id;return item;
  });
  list.append(...state.cityButtons);
+ list.addEventListener('focusin',event=>{if(state.cityButtons.includes(event.target)){
+  for(const city of state.cityButtons)city.classList.toggle('is-city-focused',city===event.target);
+  revealCity(state,event.target);
+ }});
+ list.addEventListener('focusout',event=>{if(!list.contains(event.relatedTarget))event.target.classList.remove('is-city-focused');});
  state.locationTools=locationTools(state);
  state.more=button('location-options','More location options',()=>{
   state.locationTools.hidden=!state.locationTools.hidden;
@@ -529,45 +638,48 @@ function settingsPanel(state) {
  panel.setAttribute('aria-label','Sky settings');
  state.changeLocation=button('change-location','Change location',()=>showPicker(state));
  panel.append(state.changeLocation);
- const time=el('div','observatory-preview-clock');
- const form=el('form','observatory-calendar');
- const label=el('label','','Preview local date and time');
+ const options=el('div','observatory-date-options'),modes=el('div','observatory-date-modes'),time=el('div','observatory-preview-clock');
+ const form=el('form','observatory-calendar'),label=el('label','','Local date & time');
  const input=el('input');input.type='text';input.placeholder='YYYY-MM-DD HH:MM';input.maxLength=16;
  input.autocomplete='off';input.spellcheck=false;input.setAttribute('aria-label','Preview local date and time');
  const notice=el('p','observatory-location-message');notice.setAttribute('role','status');
- label.append(input);
- const apply=button('preview-date','View date');apply.type='submit';form.append(label,apply);
+ const limits=el('small','observatory-date-limits',`Approximate sky · ${OBSERVATORY_DATE_MIN}–${OBSERVATORY_DATE_MAX}. Historical local time and distant star positions are estimates.`);
+ label.append(input);const apply=button('preview-date','View date');apply.type='submit';form.append(label,apply);
  state.syncPreview=()=>{
   const date=new Date(observingInstant(state)),zone=siteTimeZone(state.site);
-  input.value=observatoryLocalDate(date,zone);
-  input.title=`Enter YYYY-MM-DD HH:MM in ${zone}`;
-  notice.textContent='';
+  input.value=observatoryLocalDate(date,zone);input.title=`Enter YYYY-MM-DD HH:MM in ${zone}`;notice.textContent='';
  };
- const live=button('live','Live sky',()=>{
-  state.offset=0;state.previewInstant=null;updateClock();
- });
+ const live=button('live','Live sky',()=>{state.offset=0;state.previewInstant=null;updateClock();});
+ const specific=button('specific-date','Specific date',()=>{
+  state.dateRepeat=null;options.hidden=true;panel.dataset.calendarOpen='';state.datePicker.open(input.value);
+ });state.liveModeButton=live;
  const updateClock=()=>{
-  live.setAttribute('aria-pressed',String(!state.offset&&state.previewInstant===null));
-  live.textContent=state.previewInstant!==null?'Live sky · date preview':
-   state.offset?`Live sky · ${state.offset<0?'−':'+'}${Math.abs(state.offset)/hour} h preview`:'Live sky';
-  state.syncPreview();
-  state.lastPaint=-Infinity;
+  live.setAttribute('aria-pressed',String(state.previewInstant===null&&state.offset===0));
+  specific.setAttribute('aria-pressed',String(state.previewInstant!==null));
+  const fixed=state.previewInstant!==null;
+  form.hidden=!fixed;time.hidden=!fixed;state.syncPreview();state.lastPaint=-Infinity;
  };
- const step=direction=>{
-  if(state.previewInstant!==null)state.previewInstant+=direction*hour;
-  else state.offset+=direction*hour;
-  updateClock();
- };
- form.onsubmit=event=>{
-  event.preventDefault();
+ const showOptions=(restore=true)=>{options.hidden=false;delete panel.dataset.calendarOpen;if(restore)specific.focus({preventScroll:true});};
+ const applyReading=()=>{
+  if(!dateInObservatoryRange(input.value)){notice.textContent=`Choose a date from ${OBSERVATORY_DATE_MIN} through ${OBSERVATORY_DATE_MAX}.`;return false;}
   const parsed=observatoryPreviewInstant(input.value,siteTimeZone(state.site));
-  if(parsed===null){notice.textContent='Enter a valid local date and time as YYYY-MM-DD HH:MM.';return;}
-  state.offset=0;state.previewInstant=parsed;updateClock();
+  if(parsed===null){notice.textContent='Invalid or skipped local time. Use YYYY-MM-DD HH:MM.';return false;}
+  state.offset=0;state.previewInstant=parsed;updateClock();return true;
  };
- time.append(button('earlier','−1 h',()=>step(-1),'Preview one hour earlier'),live,
-  button('later','+1 h',()=>step(1),'Preview one hour later'));
- live.setAttribute('aria-pressed','true');
- panel.append(time,form,notice);
+ state.datePicker=createObservatoryDatePicker({
+  onClose:showOptions,
+  onUse:value=>{input.value=value;form.hidden=false;time.hidden=false;applyReading();input.focus({preventScroll:true});}
+ });
+ const step=direction=>{
+  const next=observingInstant(state)+direction*hour,local=observatoryLocalDate(new Date(next),siteTimeZone(state.site));
+  if(!dateInObservatoryRange(local)){notice.textContent='Date range limit reached.';return;}
+  state.offset=0;state.previewInstant=next;updateClock();
+ };
+ form.onsubmit=event=>{event.preventDefault();applyReading();};
+ time.append(button('earlier','−1 h',()=>step(-1),'One hour earlier'),button('later','+1 h',()=>step(1),'One hour later'));
+ modes.append(live,specific);options.append(modes,time,form,limits,notice);
+ panel.append(options,state.datePicker.panel);
+ updateClock();
  return panel;
 }
 
@@ -595,9 +707,11 @@ export function openObservatory(g,p) {
  bezel.addEventListener('error',()=>{bezel.hidden=true;});
  state.aim=el('span','observatory-aim');state.aim.hidden=true;
  state.heading=el('span','observatory-compass');
+ const northMarker=state.northMarker=el('span','observatory-north-marker','N');
+ northMarker.setAttribute('role','img');northMarker.setAttribute('aria-label','North direction on telescope rim');
  const zoomControls=el('div','observatory-zoom');
  zoomControls.append(button('in','+',()=>zoom(state,-1),'Zoom in'),button('out','−',()=>zoom(state,1),'Zoom out'));
- lens.append(canvas,bezel,state.aim,state.heading,zoomControls);
+ lens.append(canvas,bezel,state.aim,state.heading,zoomControls,northMarker);
  const reading=el('div','observatory-reading');
  state.target=el('span','observatory-target');state.view=el('span','observatory-view');
  state.view.title='Azimuth, altitude and angular field measured from the geometric horizon';
@@ -619,10 +733,11 @@ export function openObservatory(g,p) {
  state.changeLocation.after(lines);
  state.settingsButton=button('settings','',()=>{
   state.settings.hidden=!state.settings.hidden;
+  dialog.toggleAttribute('data-settings-open',!state.settings.hidden);
   if(!state.settings.hidden){
    state.syncPreview();
-   state.settingsButton.focus({preventScroll:true});
-  }else state.canvas.focus({preventScroll:true});
+   state.liveModeButton.focus({preventScroll:true});
+  }else {state.datePicker?.cancel(false);state.canvas.focus({preventScroll:true});}
   state.settingsButton.setAttribute('aria-expanded',String(!state.settings.hidden));
  },'Sky settings');state.settingsButton.setAttribute('aria-expanded','false');
  state.settingsButton.setAttribute('aria-controls',state.settings.id);
@@ -701,6 +816,15 @@ export function placeObservatoryOverlay(g,renderer) {
   delete dialog.dataset.paneLayout;
   dialog.style.removeProperty('--pane-width');
   dialog.style.removeProperty('--pane-height');
+ }
+ // The solo H700 instrument belongs in the middle of its screen, not
+ // displaced beside an avatar. The split-screen placement stays unchanged.
+ if(!split&&dialog.dataset.mode==='sky'&&document.documentElement.dataset.wildboundHandheld==='rg34xxsp'){
+  const w=dialog.offsetWidth,h=dialog.offsetHeight;
+  dialog.style.left=Math.round((window.innerWidth-w)/2)+'px';
+  dialog.style.top=Math.round((window.innerHeight-h)/2)+'px';
+  dialog.style.margin='0';dialog.style.transform='none';
+  return;
  }
  const point=renderer.worldToClient(owner,referenceClient);
  if(!point)return;

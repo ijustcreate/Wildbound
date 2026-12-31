@@ -1,3 +1,4 @@
+import {drawGeometryLessonPanel} from './hogwarts-geometry-art.mjs';
 import {drawCemeteryResident} from './cemetery-resident-art.mjs';
 import {mountUniversalDialogue} from './universal-dialogue.mjs';
 import {npcDialogueView, npcDialogueAction} from './npc-quests.mjs';
@@ -95,6 +96,9 @@ export function npcDialoguePanel(panel, g, p, button) {
     box.setAttribute('aria-describedby',description.id);
   }
   body.append(heading,description);
+  if(u.geometryClass&&['lesson','answer','exam','examFeedback','finished','result'].includes(u.node)){
+    const board=el('canvas','','npc-geometry-board');board.width=160;board.height=72;board.style.cssText='display:block;width:100%;max-width:256px;max-height:116px;object-fit:contain;image-rendering:pixelated;margin:4px auto';board.setAttribute('role','img');board.setAttribute('aria-label','Animated enchanted chalkboard showing the current geometry lesson');body.append(board);
+  }
   if (view?.quest) {
     const quest = view.quest, card = el('section', '', 'npc-dialogue-quest');
     card.setAttribute('aria-label', 'Quest');
@@ -175,6 +179,7 @@ export function drawNpcDialoguePortraits(panel, g, p, animator) {
   // Wall time keeps idle breathing live even when the adventure clock pauses.
   const time = performance.now() / 1000;
   const turn=dialogueTurn(p,panel.npcDialogueView,time);
+  const board=panel.querySelector('.npc-geometry-board');if(board&&p.ui.geometryClass)drawGeometryLessonPanel(board.getContext('2d'),g,p,time);
   for (const canvas of panel.querySelectorAll('.npc-dialogue-portrait')) {
     const player = canvas.dataset.portrait === 'player'||(!panel.npcDialogueView?.forge&&!panel.npcDialogueView?.tarot&&turn?.player);
     const actor=player?p:npc;

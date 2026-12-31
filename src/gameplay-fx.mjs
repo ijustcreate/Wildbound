@@ -1,3 +1,4 @@
+import {timedStatusActive} from './timed-status.mjs';
 import {drawParticleEffect,effects,particleFrameStats} from './particles.mjs';
 import {GAMEPLAY_FX} from './gameplay-fx-presets.mjs';
 import {ITEMS,RARITIES} from './items.mjs';
@@ -128,7 +129,7 @@ export function drawGameplayTransient(c,g,fx){
 }
 export function actorGameplayStatuses(a,time){
  if(a.hp<=0)return [];
- return [['burning',a.burning>0],['poison',a.poison>0],['frozen',a.frozen>0||a.bansheeIce>0],['stunned',a.stun>0],['sleep',a.sleeping>0&&!a.bedRest],['charm',a.succubusCharm?.remaining>0],['slow',a.slowUntil>time]].filter(([,on])=>on).map(([id])=>id);
+ return [['burning',timedStatusActive(a,'burning')],['poison',timedStatusActive(a,'poison')],['frozen',timedStatusActive(a,'frozen')||timedStatusActive(a,'bansheeIce')],['stunned',timedStatusActive(a,'stun')],['sleep',(a.sleeping===true||timedStatusActive(a,'sleeping'))&&!a.bedRest],['charm',!a.room&&Number.isFinite(a.succubusCharm?.remaining)&&a.succubusCharm.remaining>1e-9],['slow',Number.isFinite(a.slowUntil)&&a.slowUntil>time]].filter(([,on])=>on).map(([id])=>id);
 }
 export function drawActorLevelUp(c,g,a,x,y,layer='both'){
  drawResurrectionLight(c,a,g.time,x,y,layer);

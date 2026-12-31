@@ -353,7 +353,14 @@ function dialRim(m,r) {
   return rim;
 }
 
-function dial(c, m, r, bearing, illustratedBezel) {
+// Compass orientation is independent of the sky's tangent-plane projection.
+ // North is at the top for bearing 0, left for 90, bottom for 180, and right
+ // for 270. Optical roll rotates this heading indicator with the viewed sky.
+ export function northRimPoint(bearing=0,roll=0){
+  const angle=(-(Number.isFinite(bearing)?bearing:0)-90+(Number.isFinite(roll)?roll:0))*DEG;
+  return {x:50+Math.cos(angle)*46,y:50+Math.sin(angle)*46};
+ }
+ function dial(c, m, r, illustratedBezel) {
   if(!illustratedBezel)c.drawImage(dialRim(m,r),0,0);
   for (let index = 0; !illustratedBezel && index < 24; index++) {
     const angle = index * TAU / 24 - Math.PI / 2;
@@ -362,8 +369,6 @@ function dial(c, m, r, bearing, illustratedBezel) {
     const outer = {x: m + Math.cos(angle) * (r - 1), y: m + Math.sin(angle) * (r - 1)};
     pixelLine(c, inner, outer, index % 6 === 0 ? '#d2aa74' : '#8c745f');
   }
-  const north = (-bearing - 90) * DEG;
-  px(c, m + Math.cos(north) * (r - 6) - 1, m + Math.sin(north) * (r - 6) - 1, 3, 3, '#8ed2d7');
   for (const sign of [-1, 1]) {
     px(c, m + (sign > 0 ? 7 : -12), m, 5, 1, '#bad9d9');
     px(c, m, m + (sign > 0 ? 7 : -12), 1, 5, '#bad9d9');
@@ -412,7 +417,7 @@ export function renderObservatoryEyepiece(canvas, sky, {
   }
   if (!scene) px(c, m, m, 1, 1, INK);
   c.restore();
-  dial(c, m, rad, az, illustratedBezel);
+  dial(c, m, rad, illustratedBezel);
   targetContext.save();
   targetContext.setTransform(1, 0, 0, 1, 0, 0);
   targetContext.clearRect(0, 0, canvas.width, canvas.height);

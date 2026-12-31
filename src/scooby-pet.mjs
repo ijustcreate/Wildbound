@@ -1,7 +1,7 @@
 import {count,give,take} from './items.mjs';
 import {waterAt} from './environment.mjs';
 import {waterBelowBridge} from './swimming.mjs';
-import {scoobyUsesPetSlot,summonedSlotOccupied} from './pet-limits.mjs';
+import {scoobyUsesPetSlot,companionSlotOccupied} from './pet-limits.mjs';
 
 export const SCOOBY_SNACK = 'scooby_snack';
 export const SCOOBY_WHISTLE = 'scooby_whistle';
@@ -230,7 +230,7 @@ export function befriendScooby(g,p) {
 
 export function recruitScooby(g,p) {
   if (ownsScooby(p)) return false;
-  if(summonedSlotOccupied(g,p)){tell(g,p,'Return your active pet before calling Scooby.');return false;}
+  if(companionSlotOccupied(p)){tell(g,p,'Return your active pet before calling Scooby.');return false;}
   const inventory = structuredClone(p.inventory);
   const recovery=p.npcQuests?.lostScoobyWhistle;
   if (!scoobyLikesExplorer(p)&&!take(inventory,snack)) return false;
@@ -264,7 +264,7 @@ export function useScoobyWhistle(g,p) {
     dismissScooby(p);
     tell(g,p,'Scooby heads off to rest.');
   } else {
-    if(summonedSlotOccupied(g,p)){tell(g,p,'Return your active pet before calling Scooby.');return;}
+    if(companionSlotOccupied(p)){tell(g,p,'Return your active pet before calling Scooby.');return;}
     const point = spawnPoint(g,p);
     if (!point) {
       tell(g,p,'Find clear ground to call Scooby.');

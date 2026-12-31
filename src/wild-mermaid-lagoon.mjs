@@ -1,6 +1,7 @@
 import {drawPalmTree} from './forest-tree-art.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {tideglassEdge} from './tideglass-layout.mjs';
+import {lagoonThreshold,lagoonShelfClears,drawLagoonGrottoMouth,LAGOON_GROTTO_GATE} from './lagoon-traversal.mjs';
 import {lagoonMermaids} from './lagoon-mermaids.mjs';
 import {drawLagoonMermaid} from './lagoon-mermaid-art.mjs';
 
@@ -72,6 +73,7 @@ export function mermaidLagoonSurface(x,y){
   if(edge>-54&&y>5180&&tideglassEdge(x,y)<0)return 'shallow';
   return null;
  }
+ if(lagoonThreshold(x,y))return 'grass';
  const depth=mermaidLagoonDepth(x,y);
  return depth<0?'grass':depth<47?'shallow':'water';
 }
@@ -137,9 +139,11 @@ const palms=[
  {x:17474,rootY:5598,size:95,seed:22},{x:17684,rootY:5527,size:109,seed:26},
 ];
 const hardRock=[...pillars,...rocks];
-export function mermaidLagoonBlocked(x,y,radius=0,overSmallRock=false){
+export function mermaidLagoonBlocked(x,y,radius=0,overSmallRock=false,height=0,from=null){
  if(!mermaidLagoonIntersects(x-radius,y-radius,x+radius,y+radius))return false;
- for(const {x:cx,y:cy,w,base} of overSmallRock?pillars:hardRock){
+ for(const rock of overSmallRock?pillars:hardRock){
+  const {x:cx,y:cy,w,base}=rock;
+  if(rock.sunning&&lagoonShelfClears(rock,x,y,height,from))continue;
   if(((x-cx)/(w*.42+radius))**2+((y-cy)/(base*.68+radius))**2<1)return true;
  }
  return palms.some(p=>Math.hypot(x-p.x,y-p.rootY)<p.size*.068+radius);
@@ -294,29 +298,68 @@ export function drawMermaidLagoonGround(c,bounds){
  groundRaster??=lagoonRaster(c,MERMAID_LAGOON_BOUNDS,lagoonGround);
  showRaster(c,groundRaster,MERMAID_LAGOON_BOUNDS);
 }
-function waterfall(c,{x,start,end,width,seed},time){
- const half=width/2,height=end-start;
- shape(c,[[x-half,start],[x+half-4,start+3],[x+half+9,end],[x-half-5,end+3]],'#71b8be86');
- shape(c,[[x-half+5,start],[x+half-8,start+1],[x+half+1,end],[x-half+1,end]],'#a6d7d7a9');
+// Impact coordinates follow the authored pool, not the bottom of an
+// unrelated sprite. Cache the small shoreline lookup once per fall.
+const fallContacts=new WeakMap();
+function fallContact(prop,worldX){
+ let points=fallContacts.get(prop);
+ if(!points){points=new Map();fallContacts.set(prop,points);}
+ const x=Math.round(worldX/3)*3;
+ if(points.has(x))return points.get(x);
+ let y=prop.end;
+ while(y<prop.end+36&&mermaidLagoonDepth(x,y)<2)y+=2;
+ const contact=mermaidLagoonDepth(x,y)>=0?y:prop.end;
+ points.set(x,contact);
+ return contact;
+}
+function waterfall(c,prop,time){
+ const {x,start,end,width,seed}=prop,half=width/2,height=end-start;
+ const left=x-half-5,right=x+half+9,fringeStart=end-11;
+ // The broad descending sheet is still the same original size. Its last
+ // pixels split into independent, animated fingers at the actual waterline.
+ shape(c,[[x-half,start],[x+half-4,start+3],[right,fringeStart+1],[left,fringeStart+1]],'#71b8be86');
+ shape(c,[[x-half+5,start],[x+half-8,start+1],[x+half+1,fringeStart+1],[x-half+1,fringeStart+1]],'#a6d7d7a9');
+ for(let px=Math.round(left),i=0;px<right;px+=3,i++){
+  const contact=fallContact(prop,px+1),w=Math.min(3,Math.ceil(right-px));
+  const uneven=Math.round(Math.sin(time*(3.1+pigment(i,seed)) + pigment(seed,i)*7)*2.4+(pigment(i+81,seed)-.5)*4);
+  const tip=contact+uneven,inner=px>x-half&&px<x+half+2;
+  rect(c,px,fringeStart,w,Math.max(1,tip-fringeStart),'#71b8be86');
+  if(inner){
+   rect(c,px,fringeStart,w,Math.max(1,tip-fringeStart-1),'#a6d7d7a9');
+   if(i%3!==1)rect(c,px+1,Math.max(fringeStart,tip-8-i%4),1,Math.min(8,Math.max(1,tip-fringeStart)),'#e5f8ebaa');
+  }
+  // Broken foam at the collision plane, never a rigid disconnected line.
+  const foam=Math.round(1+pigment(i,seed+8)*3+(1+Math.sin(time*4+i*1.6)));
+  if(i%4!==2)rect(c,px,contact-1,w,foam,i%3?'#d4f2e8b5':'#f3fff0db');
+ }
  for(let i=0;i<Math.floor(width/3);i++){
   const shift=(pigment(i,seed)-.5)*width,rate=1.4+pigment(seed,i)*.65;
   const movement=(time*rate+pigment(i+31,seed))%1;
   for(let stripe=0;stripe<3;stripe++){
    const y=start+(movement+stripe)%1*height/3+stripe*height/3;
-   rect(c,x+shift+(y-start)*.024,y,2+i%3,Math.min(end-y,13+i%19),
+   const px=x+shift+(y-start)*.024,tip=fallContact(prop,px)-1;
+   const length=Math.min(tip-y,13+i%19);
+   if(length>0)rect(c,px,y,2+i%3,length,
     i%3===0?'#e6f8ebba':i%2?'#d8eeea8e':'#7db7c371');
   }
  }
  rect(c,x-half+3,start-2,width-6,4,'#c8eee5cb');
- for(let i=0;i<25;i++){
+ // Spray starts inside the foot of the falls and travels outward on a
+ // short ballistic-looking arc. Every particle lands on the pool surface.
+ c.save();const sprayAlpha=c.globalAlpha,sprayCount=globalThis.wildboundHandheld?.enabled?16:25;
+ for(let i=0;i<sprayCount;i++){
   const p=pigment(i,seed),age=(time*.8+p)%1,sign=i%2?1:-1;
-  rect(c,x+sign*(3+age*(width*.85+p*18)),end+7-age*(1-age)*40+pigment(i,seed+5)*9,
-   2+i%6,2+i%3,i%3?'#cfefe8a2':'#f4fff2d5');
+  const origin=x+sign*(width*.14+p*width*.28),px=origin+sign*age*(width*.68+p*15);
+  const from=fallContact(prop,origin),to=fallContact(prop,px);
+  const py=from+(to-from)*age+age*5-age*(1-age)*(50+p*27);
+  c.globalAlpha=sprayAlpha*(1-age*.64);
+  rect(c,px,py,2+i%4,1+i%3,i%3?'#cfefe8c2':'#f4fff2ee');
  }
+ c.restore();
  for(let j=0;j<3;j++){
-  const age=(time*.54+j/3)%1;
+  const age=(time*.54+j/3)%1,contact=fallContact(prop,x);
   c.save();c.globalAlpha=(1-age)*.68;c.strokeStyle='#b3e8e5';c.lineWidth=2;
-  c.beginPath();c.ellipse(x,end+11,width*.29+age*36,2+age*10,0,.25,Math.PI*1.78);c.stroke();
+  c.beginPath();c.ellipse(x,contact+4+age*7,width*.30+age*30,2+age*9,0,.25,Math.PI*1.78);c.stroke();
   c.restore();
  }
 }
@@ -326,14 +369,15 @@ function subject(prop,kind,depth,left,top,right,bottom){
 const lagoonSubjects=[
  ...hardRock.map(p=>subject(p,p.sunning?'shelf':p.h>75?'pillar':'rock',p.y,p.x-p.w/2-16,p.y-p.h-8,p.x+p.w/2+16,p.y+p.base+8)),
  ...palms.map(p=>subject(p,'palm',p.rootY,p.x-p.size,p.rootY-p.size*1.75,p.x+p.size,p.rootY+p.size*.4)),
- ...falls.map(p=>subject(p,'fall',p.end,p.x-80,p.start-5,p.x+80,p.end+30)),
+ ...falls.map(p=>subject(p,'fall',p.end,p.x-80,p.start-5,p.x+80,p.end+48)),
+ subject(LAGOON_GROTTO_GATE,'grotto-mouth',5233,17440,5198,17524,5274),
 ].sort((a,b)=>a.depth-b.depth);
-export function mermaidLagoonSubjects(bounds,t){
+export function mermaidLagoonSubjects(bounds,t,players=[]){
  if(!mermaidLagoonIntersects(bounds.left,bounds.top,bounds.right,bounds.bottom))return [];
  const visible=({mermaidLagoonSubject:{bounds:b}})=>
   b.left<bounds.right&&b.right>bounds.left&&b.top<bounds.bottom&&b.bottom>bounds.top;
  const subjects=lagoonSubjects.filter(visible);
- for(const p of lagoonMermaids(t)){
+ for(const p of lagoonMermaids(t,players)){
   const actor=subject(p,'mermaid',p.depth,p.x-p.size,p.y-p.size*1.3,p.x+p.size,p.y+p.size*.65);
   if(visible(actor))subjects.push(actor);
  }
@@ -341,24 +385,13 @@ export function mermaidLagoonSubjects(bounds,t){
 }
 const subjectRasters=new WeakMap();
 function drawLagoonCastMember(c,npc,time){
- const {x,y}=npc;
- const swimming=npc.mermaidPose==='swim';
- const wave=Math.round(Math.sin(1.8*time));
- if(swimming){
-  pixelLine(c,{x:x-12-wave,y:y+1},{x:x-9,y:y-1},'#79b1bc85',1);
-  rect(c,x-8,y-2,4+wave,1,'#91c0c680');
-  rect(c,x+3,y-2,5+wave,1,'#89bec37b');
-  pixelLine(c,{x:x+8+wave,y:y-1},{x:x+12+wave,y:y+1},'#79b1bc75',1);
-  rect(c,x-16+wave,y+3,5,1,'#73aeba70');
- }
+ // The swimmer's native renderer now owns the waist waterline and broken
+ // ripples, so no second ripple is painted at the old pelvis anchor.
  drawLagoonMermaid(c,npc,time);
- if(swimming){
-  rect(c,x+1,y+3,3,1,'#bbe1d3b0');
-  rect(c,x+5,y+3,3+wave,1,'#a1d1ca9c');
- }
 }
 export function drawMermaidLagoonSubject(c,item,time=0){
  const {prop,kind,bounds}=item;
+ if(kind==='grotto-mouth'){drawLagoonGrottoMouth(c,time);return;}
  if(kind==='fall'){waterfall(c,prop,time);return;}
  if(kind==='mermaid'){drawLagoonCastMember(c,prop,time);return;}
  let raster=subjectRasters.get(item);
@@ -388,21 +421,23 @@ export function drawMermaidLagoonMoonlight(c,bounds,time,dark){
    {x:shoulder.x-half*.14,y:y-h*.64},'#739ac4',2);
   rect(c,crest.x+6,crest.y+1,5+seed%6,2,'#7099b8');
  }
- for(const {x,start,end,width,seed} of falls){
-  if(x+width*1.5<bounds.left||x-width*1.5>bounds.right||start>bounds.bottom||end+24<bounds.top)continue;
+ for(const prop of falls){
+  const {x,start,end,width,seed}=prop;
+  if(x+width*1.5<bounds.left||x-width*1.5>bounds.right||start>bounds.bottom||end+48<bounds.top)continue;
   c.globalAlpha=light*.26;
   rect(c,x-width*.27,start-2,width*.45,2,'#b3d8ec');
   for(let i=0;i<15;i++){
    const age=(time*.83+pigment(i+61,seed))%1,side=i%2?1:-1;
    const drift=age*(width*.68+i%5*4),rise=age*(1-age)*(55+i%4*13);
    c.globalAlpha=light*(1-age)*.64;
-   rect(c,x+side*(width*.3+drift),end+3-rise+i%4,2+i%3,1+i%2,
+   const px=x+side*(width*.3+drift);
+   rect(c,px,fallContact(prop,px)+3-rise+i%4,2+i%3,1+i%2,
     i%4?'#acd8eb':'#d2eff5');
   }
   for(let i=0;i<4;i++){
    const age=(time*.53+pigment(i,seed+8))%1,span=width*.31+age*32;
    c.globalAlpha=light*(1-age)*.34;
-   rect(c,x-span/2,end+9+age*12+i%2*3,span,1,'#a7d8eb');
+   rect(c,x-span/2,fallContact(prop,x)+4+age*10+i%2*3,span,1,'#a7d8eb');
   }
  }
  c.restore();
