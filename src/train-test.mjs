@@ -615,6 +615,7 @@ function nearTrainChess(t,c,r){
 }
 export function trainPrompt(g,p){
  if(inAshenRoom(g,p)){const prompt=ashenPrompt(g,p)||alleyFlooPrompt(g,p);return prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'';}
+ if(flooZone(g.trainTest?.design.activeRoom)&&!p.room){const prompt=flooPrompt(g,p,DISCOVERY_SHOP);return prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'';}
  if(g.trainTest?.design.activeRoom===LOBBY_VISIT_ROOM&&!p.room){
   const prompt=flooPrompt(g,p,DISCOVERY_SHOP)||(typeof g.onChangeExplorer==='function'&&nearLobbyVisitStation(p)?'CHANGE EXPLORER':'');
   return prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'';
@@ -819,7 +820,8 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
   clearSwordPolish(p);
   return;
  }
- if(!ashen&&tickArcadeSkeeBall(g,p,input,old,dt))return;
+ const garden=flooZone(t.design.activeRoom);
+ if(!ashen&&!garden&&tickArcadeSkeeBall(g,p,input,old,dt))return;
  observeFlooHearth(g,p,DISCOVERY_SHOP);
  if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
  p.consumeInput=!!p.ui;p.swimming=false;delete p.underWildIce;
@@ -839,9 +841,9 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
  }
  if(p.stun>0||p.frozen>0||p.sleeping>0){p.moving=false;p.walking=false;p.moveSpeed=0;return;}
  // Keep the ordinary storage lifecycle, including room movement and portal exit.
- if(!ashen&&!activeArcadeSeat(g,p)&&tickRailwayStoragePlayer(g,p,input,old,dt))return;
- if(use&&(ashen?(interactAshenDuel(g,p)||interactFlooHearth(g,p)):interactFelixArcade(g,p)))return;
- if(!ashen&&tickArcadeSeat(g,p,input,input.jump&&!old.jump))return;
+ if(!ashen&&(garden||!activeArcadeSeat(g,p))&&tickRailwayStoragePlayer(g,p,input,old,dt))return;
+ if(use&&(ashen?(interactAshenDuel(g,p)||interactFlooHearth(g,p)):garden?startFlooTravel(g,p,DISCOVERY_SHOP):interactFelixArcade(g,p)))return;
+ if(!ashen&&!garden&&tickArcadeSeat(g,p,input,input.jump&&!old.jump))return;
  if((input.loot&&!old.loot)||use)collectNearbyWorldLoot(g,p);
  if(input.controlCycle&&!old.controlCycle)cycleFollowerControl(g,p);
  const controlled=controlledFollower(g,p);
@@ -1330,6 +1332,28 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   if(d.activeRoom===ASHEN_ROOM){g.tickProjectiles?.(dt);tickAshenDuel(g,dt);g.effects=expireEffects(g.effects||[],dt);for(const trap of g.traps||[])trap.life-=dt;g.traps=(g.traps||[]).filter(f=>f.life>0);}
   return true;
  }
+ const garden=flooZone(d.activeRoom);
+ if(garden){
+  g.scenery=[];g.house=null;
+  if(primary&&t.railServiceState)advanceNativeTrainServices(g,dt);
+  if(tickAlley(g,dt))return true;
+  seedFlooZone(g,garden);
+  tickPortalClosures(g,dt,g.portals.filter(door=>door.railwayScene===garden.room&&privateStoragePortal(door)));
+  tickCharmStatuses(g,dt);g.tickWorldLoot?.(dt);
+  for(const p of g.players){
+   if(inWhale(p)){const old=t.previous.get(p.id)||{},input=trainPlayerInput(g,p,inputs,old);t.previous.set(p.id,{...input});observeFlooHearth(g,p,DISCOVERY_SHOP);whaleRoomStep(g,p,input,old,dt);}
+   else tickFelixArcadeExplorer(g,p,dt,inputs);
+   if(d.activeRoom!==garden.room)break;
+  }
+  if(d.activeRoom===garden.room){
+   const follow=(owner,pet)=>!!tickFlooCompanion(g,owner,pet);
+   tickPetRoster(g);tickGhosts(g,dt);tickHunterPets(g,dt,inputs,follow);tickStationOwls(g,dt,follow);
+   g.tickProjectiles?.(dt);g.tickCombatActors?.(dt);tickActorBurns(g,dt);tickPlayerPoison(g,dt);
+   g.effects=expireEffects(g.effects||[],dt);for(const trap of g.traps||[])trap.life-=dt;
+   g.traps=(g.traps||[]).filter(f=>f.life>0);
+  }
+  return true;
+ }
  if(d.activeRoom===LOBBY_VISIT_ROOM){
   g.scenery=[];g.house=null;
   if(primary&&t.railServiceState)advanceNativeTrainServices(g,dt);
@@ -1631,6 +1655,7 @@ export function updateTrainWater(t,p,previous=p,activeActor=p){
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
  if(!flying&&!projectile&&!from?.vehicleId&&g.relicHovercars?.length&&groundVehiclesBlocked(g,hovercarsFor(g),x,y,radius,height,from))return true;
  if(g.trainTest?.design.activeRoom===ASHEN_ROOM)return ashenBlocked(x,y,radius,from);
+ if(flooZone(g.trainTest?.design.activeRoom))return flooZone(g.trainTest.design.activeRoom).blocked(x,y,radius,from);
  if(g.trainTest?.design.activeRoom===LOBBY_VISIT_ROOM)return lobbyVisitBlocked(x,y,radius,from);
  if(g.trainTest?.design.activeRoom===FELIX_ARCADE_ROOM)return felixArcadeBlocked(x,y,radius,from);
  if(g.trainTest?.design.activeRoom===ALIEN_CAVE_ROOM)return alienCaveBlocked(g,x,y,radius,from);
@@ -1753,3 +1778,6 @@ function trainPlayerInput(g,p,inputs,old){
  }
  return input;
 }
+
+import {flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
+import {seedFlooZone} from './floo-garden-spawns.mjs';

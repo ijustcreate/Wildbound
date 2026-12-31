@@ -1,0 +1,42 @@
+import {MOONBLOSSOM_ROOM,MOONBLOSSOM_NAME,MOONBLOSSOM_BOUNDS,MOONBLOSSOM_HEARTH,MOONBLOSSOM_SPAWNS,moonblossomBlocked} from './moonblossom-sanctum-layout.mjs';
+import {drawMoonblossomGround,moonblossomFixtureEntries,drawMoonblossomHearth,drawMoonblossomAmbient,drawMoonblossomMap} from './moonblossom-sanctum-art.mjs';
+import {PLAYER_RENDER_SIZE,actorRenderSize} from './render-settings.mjs';
+import {expeditionCompanionsFor} from './expedition-companions.mjs';
+import {flooCompanionPose} from './floo-companions.mjs';
+import {drawStoragePortals} from './storage-portals.mjs';
+import {drawPortalFlash} from './portal-transition.mjs';
+import {drawInteractionPrompts} from './interaction-prompts.mjs';
+import {drawActorGameplayFx} from './gameplay-fx.mjs';
+import {flooFireTint} from './digital-floo.mjs';
+import {knowsFloo} from './floo-knowledge.mjs';
+import {renderedEnemyActors} from './editor-render-visibility.mjs';
+import {handheldPerformanceProfile} from './handheld-profile.mjs';
+
+export function drawMoonblossomScene(renderer,g,w,h,party,promptFor){
+ const c=renderer.ctx,t=g.trainTest,time=t.time||0;
+ drawMoonblossomGround(c);
+ renderer.drawWorldLoot?.(g,w,h);drawStoragePortals(c,g,()=>true);
+ const explorers=party.filter(p=>!p.room&&p.hp>0);
+ const enemies=renderedEnemyActors(g).filter(e=>!e.room&&e.hp>0);
+ const allies=[...(g.ghosts||[]),...(g.villageFollowers||[])].filter(a=>!a.room&&!a.hidden&&a.hp>0);
+ const actors=[...explorers,...enemies,...allies],entries=moonblossomFixtureEntries(c,actors,time);
+ entries.push({depth:MOONBLOSSOM_HEARTH.y+3,paint:()=>drawMoonblossomHearth(c,time,explorers.some(p=>knowsFloo(p,MOONBLOSSOM_ROOM)),t.hearthLit?.[MOONBLOSSOM_ROOM]!==false,flooFireTint(g,MOONBLOSSOM_ROOM))});
+ const seen=new Set();
+ const add=(actor,size)=>{const id=actor.id??actor;if(seen.has(id))return;seen.add(id);entries.push({depth:actor.y,paint:()=>{
+  if(!actor.flying&&!actor.ghost){c.fillStyle='#13132990';c.beginPath();c.ellipse(actor.x,actor.y+2,size*.225,size*.076,0,0,Math.PI*2);c.fill();}
+  drawActorGameplayFx(c,g,actor,size,'back');renderer.animator.draw(c,actor,g.time,size);drawActorGameplayFx(c,g,actor,size,'front');
+ }});};
+ for(const p of explorers){
+  add(p,PLAYER_RENDER_SIZE);
+  for(const pet of expeditionCompanionsFor(g,p)){if(!pet||pet.hp<=0||pet.hidden)continue;add(flooCompanionPose(g,pet)?.actor||pet,actorRenderSize(pet));}
+ }
+ for(const e of [...enemies,...allies])add(e,actorRenderSize(e));
+ entries.sort((a,b)=>a.depth-b.depth);for(const e of entries)e.paint();
+ drawMoonblossomAmbient(c,time,{handheld:handheldPerformanceProfile()});
+ renderer.drawCombatProjectiles?.(g,w,h);renderer.drawCombatEffects?.(g);
+ c.restore();
+ drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
+ c.save();c.fillStyle='#171b35ed';c.fillRect(8,8,153,28);c.fillStyle='#b38dcf';c.fillRect(8,8,153,1);c.fillStyle='#ebd5fa';c.textAlign='left';c.font='bold 12px system-ui';c.fillText(MOONBLOSSOM_NAME,14,20);c.fillStyle='#d2a4dc';c.font='9px system-ui';c.fillText('Floo sanctuary · moonlit grove',14,31);c.restore();
+ drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
+}
+export const MOONBLOSSOM_ZONE=Object.freeze({room:MOONBLOSSOM_ROOM,name:MOONBLOSSOM_NAME,background:'#10182a',bounds:MOONBLOSSOM_BOUNDS,hearth:MOONBLOSSOM_HEARTH,blocked:moonblossomBlocked,drawScene:drawMoonblossomScene,drawMap:drawMoonblossomMap,spawns:MOONBLOSSOM_SPAWNS});

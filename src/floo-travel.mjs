@@ -1,4 +1,5 @@
 import {ASHEN_ROOM,ASHEN_HEARTH} from './ashen-duel.mjs';
+import {gardenReturn,rememberGardenReturn,forgetGardenReturn,flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
 import {togetherParty} from './party-travel.mjs';
 import {LOBBY_VISIT_ROOM,LOBBY_VISIT_HEARTH,lobbyVisitReturn,rememberLobbyVisitReturn,forgetLobbyVisitReturn} from './lobby-floo-visit-layout.mjs';
 import {FELIX_ARCADE_HEARTH,FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
@@ -27,13 +28,13 @@ const cancel={label:'Stay here',action:'close'};
 let castleHearths;
 export function flooHearths(design,shop){
  castleHearths??=hogwartsHearths();
- return [LOBBY_VISIT_HEARTH,WHALE_HEARTH,wildHomesteadHearth(design),shop,THREE_BROOMSTICKS_HEARTH,GREYHAVEN_HEARTH,...castleHearths,brinebellHearth(design),FELIX_ARCADE_HEARTH,ASHEN_HEARTH,iriTwilightHearth(design)].filter(h=>!h?.destroyed);
+ return [LOBBY_VISIT_HEARTH,...FLOO_ZONES().map(z=>z.hearth),WHALE_HEARTH,wildHomesteadHearth(design),shop,THREE_BROOMSTICKS_HEARTH,GREYHAVEN_HEARTH,...castleHearths,brinebellHearth(design),FELIX_ARCADE_HEARTH,ASHEN_HEARTH,iriTwilightHearth(design)].filter(h=>!h?.destroyed);
 }
 const network=(g,shop)=>flooHearths(g.trainTest.design,shop);
 const hearthName=hearth=>hearth.name||names[hearth.id];
 // Ordinary explorers need a real-world pixel; the mouse carries an explicit debug override.
 // Other known addresses remain ordinary journal discoveries.
-export const flooDestinationKnown=(p,dest)=>dest?.id===ASHEN_ROOM|| (dest?.id===FELIX_ARCADE_ROOM?canTuneDigitalFloo(p):knowsFloo(p,dest?.id));
+export const flooDestinationKnown=(p,dest)=>dest?.id===ASHEN_ROOM||flooZone(dest?.room)?true:dest?.id===FELIX_ARCADE_ROOM?canTuneDigitalFloo(p):knowsFloo(p,dest?.id);
 export function flooLandingOptions(g,hearth){
  if(hearth.id!==IRI_TWILIGHT_HEARTH_ID)return {};
  const home=brinebellBuildings({...g.trainTest.design,activeRoom:undefined}).find(h=>h.key==='herbs');
@@ -50,7 +51,8 @@ function lobbyReturnHearth(g,p,shop){
 // Always offer the homestead as a safe fallback, even if the original hearth
 // is obstructed or later destroyed. Ordinary destination powder rules remain.
 const lobbyReturn=(g,p,shop,from,to)=>from?.id==='lobby'&&(to?.id==='homestead'||to?.id===lobbyReturnHearth(g,p,shop)?.id);
-const courtesyReturn=(g,p,shop,from,to)=>freeArcadeReturn(p,from,to)||lobbyReturn(g,p,shop,from,to)&&!hasPowder(p);
+const zoneReturn=(g,p,shop,from,to)=>!!flooZone(from?.room)&&(to?.id==='homestead'||to?.id===gardenReturn(g.trainTest,p)?.id);
+const courtesyReturn=(g,p,shop,from,to)=>freeArcadeReturn(p,from,to)||(lobbyReturn(g,p,shop,from,to)||zoneReturn(g,p,shop,from,to))&&!hasPowder(p);
 
 
 function reachableHearth(g,p,shop,nearby=false){
@@ -83,7 +85,7 @@ export function flooPrompt(g,p,shop){
  if(!hearth)return null;
  discoverFloo(g,p,hearth.id);
  if(g.trainTest.flooTransfer)return '';
- if(!hasPowder(p))return [FELIX_ARCADE_ROOM,ASHEN_ROOM,'lobby'].includes(hearth.id)?'RETURN BY FLOO':'TEND FIREPLACE';
+ if(!hasPowder(p))return hearth.id===FELIX_ARCADE_ROOM||hearth.id===ASHEN_ROOM||hearth.id==='lobby'||flooZone(hearth.room)?'RETURN BY FLOO':'TEND FIREPLACE';
  return 'USE FLOO POWDER';
 }
 
@@ -110,12 +112,12 @@ export function flooDialogueView(g,p,shop){
  const ui=p.ui,from=reachableHearth(g,p,shop,ui?.flooFromPack);
  const hearth=from?.id===ui?.flooHearth&&ui?.ownerDevice===p.device?from:null;
  const title=hearth&&hearthName(hearth);
- const choices=hearth?network(g,shop).filter(dest=>dest.id!==hearth.id&&(flooDestinationKnown(p,dest)||arcadeReturn(hearth,dest)||lobbyReturn(g,p,shop,hearth,dest))).map(dest=>({
-  label:courtesyReturn(g,p,shop,hearth,dest)?'Return to '+hearthName(dest)+' · free':lobbyReturn(g,p,shop,hearth,dest)?'Return to '+hearthName(dest):hearthName(dest),action:'floo:'+dest.id,
+ const choices=hearth?network(g,shop).filter(dest=>dest.id!==hearth.id&&(flooDestinationKnown(p,dest)||arcadeReturn(hearth,dest)||lobbyReturn(g,p,shop,hearth,dest)||zoneReturn(g,p,shop,hearth,dest))).map(dest=>({
+  label:courtesyReturn(g,p,shop,hearth,dest)?'Return to '+hearthName(dest)+' · free':(lobbyReturn(g,p,shop,hearth,dest)||zoneReturn(g,p,shop,hearth,dest))?'Return to '+hearthName(dest):hearthName(dest),action:'floo:'+dest.id,
   disabled:accessBlocked(dest,p)||(togetherParty(g)&&expeditionPlayers(g).some(other=>flooDigitalAccessBlocked(other,dest)))||(!courtesyReturn(g,p,shop,hearth,dest)&&(!hasPowder(p)||!hearthLit(g,p,hearth))),
   detail:courtesyReturn(g,p,shop,hearth,dest)?'Courtesy return for explorers without Floo Powder.':dest.id==='lobby'?'Visit while this expedition remains active. Return through the fireplace.':needsWand(dest,p)?'Carry a wand to visit the inn.':dest.id===FELIX_ARCADE_ROOM&&togetherParty(g)&&expeditionPlayers(g).some(other=>flooDigitalAccessBlocked(other,dest))?'Every explorer needs Real-world pixels for this signal.':dest.id===FELIX_ARCADE_ROOM?(p.field?.debugFlooAll?'Mouse’s debug signal; only powder is spent.':'Tune in with your Real-world pixels; only powder is spent.'):expeditionPlayers(g).length>1?'Other explorers can choose whether to join.':'',
  })): [];
- return {hearth,npc:{name:'Floo Powder',title},text:ui?.notice||(hearth?(hearth.id==='lobby'?'Your expedition is still active. Return to the fireplace you came from, or choose another known hearth. A return is free if you have no powder.':hearth.id===FELIX_ARCADE_ROOM&&!hasPowder(p)?'The arcade offers a free return to Wilds Homestead if your powder is gone.':'Choose a known fireplace. Each journey uses one pinch.'):
+ return {hearth,npc:{name:'Floo Powder',title},text:ui?.notice||(hearth?(flooZone(hearth.room)?'A hidden destination of the Floo network. Return to your origin or Wilds Homestead free if you have no powder.':hearth.id==='lobby'?'Your expedition is still active. Return to the fireplace you came from, or choose another known hearth. A return is free if you have no powder.':hearth.id===FELIX_ARCADE_ROOM&&!hasPowder(p)?'The arcade offers a free return to Wilds Homestead if your powder is gone.':'Choose a known fireplace. Each journey uses one pinch.'):
   'Step back beside a linked fireplace to choose a destination.'),choices:[...choices,...(hearth?[{label:hearthLit(g,p,hearth)?'Poke the fire':'Light fireplace · stick + torch',action:'poke'}]:[]),cancel]};
 }
 
@@ -142,7 +144,7 @@ export function flooDialogueAction(g,p,shop,action){
  const freeReturn=courtesyReturn(g,p,shop,hearth,to);
  if(!to||t.flooTransfer||(!hasPowder(p)&&!freeReturn))return true;
  const twilight=expeditionReality(g,p);
- const invites=expeditionPlayers(g).filter(other=>other!==p&&other.hp>0&&expeditionReality(g,other)===twilight&&(hearth.id!=='lobby'||expeditionRoom(g,other)===LOBBY_VISIT_ROOM)&&!flooDigitalAccessBlocked(other,to))
+ const invites=expeditionPlayers(g).filter(other=>other!==p&&other.hp>0&&expeditionReality(g,other)===twilight&&(hearth.id!=='lobby'||expeditionRoom(g,other)===LOBBY_VISIT_ROOM)&&(!flooZone(hearth.room)||expeditionRoom(g,other)===hearth.room)&&!flooDigitalAccessBlocked(other,to))
   .map(other=>({id:other.id,answer:null,shown:false}));
  t.flooInviteSerial=(t.flooInviteSerial||0)+1;
  t.flooTransfer={id:t.flooInviteSerial,player:p.id,from:hearth,to,nearby:ui.flooFromPack,twilight,
@@ -208,7 +210,7 @@ export function tickFlooTravel(g,shop,plan,complete){
  if(transfer.unanimousIds&&(transfer.unanimousIds.length!==party.length||transfer.unanimousIds.some(id=>!party.some(p=>p.id===id)))){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: the party changed. Your powder is safe.');return false;}
  if(!player||(inWhale(player)?WHALE_HEARTH.room:expeditionRoom(g,player))!==transfer.from.room||expeditionReality(g,player)!==transfer.twilight){clearFlooTransfer(g,transfer);return false;}
  if(!inWhale(player)&&(t.design.activeRoom||null)!==transfer.from.room||expeditionReality(g)!==transfer.twilight)return false;
- const freeReturn=transfer.freeReturn===true&&(arcadeReturn(transfer.from,transfer.to)||lobbyReturn(g,player,shop,transfer.from,transfer.to));
+ const freeReturn=transfer.freeReturn===true&&(arcadeReturn(transfer.from,transfer.to)||lobbyReturn(g,player,shop,transfer.from,transfer.to)||zoneReturn(g,player,shop,transfer.from,transfer.to));
  if(reachableHearth(g,player,shop,transfer.nearby)?.id!==transfer.from.id||player.ui||
    (!freeReturn&&(!hasPowder(player)||!hearthLit(g,player,transfer.from)))||accessBlocked(transfer.to,player)){clearFlooTransfer(g,transfer);return false;}
  offerFlooInvites(g,transfer);
@@ -220,7 +222,8 @@ export function tickFlooTravel(g,shop,plan,complete){
  if((transfer.unanimousIds||togetherParty(g))&&travellers.length!==party.length){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: everyone must agree. Your powder is safe.');return false;}
  clearFlooTransfer(g,transfer);
  const returnRecord=lobbyVisitReturn(t,player);
- const destinationReality=transfer.to.id==='lobby'?false:transfer.from.id==='lobby'&&transfer.to.id===returnRecord?.id?returnRecord.twilight===true:flooArrivalReality(transfer.from,transfer.to,transfer.twilight);
+ const zoneRecord=gardenReturn(t,player);
+ const destinationReality=flooZone(transfer.to.room)?false:flooZone(transfer.from.room)&&transfer.to.id===zoneRecord?.id?zoneRecord.twilight===true:transfer.to.id==='lobby'?false:transfer.from.id==='lobby'&&transfer.to.id===returnRecord?.id?returnRecord.twilight===true:flooArrivalReality(transfer.from,transfer.to,transfer.twilight);
  const crossRealm=destinationReality!==transfer.twilight;
  if(crossRealm)enableExpeditionLayers(g);
  const landing=transfer.to.id===WHALE_HEARTH.id?travellers.map((p,i)=>({x:440+i*20,y:275})):crossRealm?withExpeditionLayer(g,transfer.to.room,()=>withExpeditionTravellers(g,travellers,()=>plan(transfer.to,travellers)),destinationReality):plan(transfer.to,travellers);
@@ -229,6 +232,8 @@ export function tickFlooTravel(g,shop,plan,complete){
   return false;
  }
  if(!freeReturn&&!take(player.inventory,'floo_powder',1))return false;
+ if(flooZone(transfer.to.room))for(const p of travellers)rememberGardenReturn(t,p,transfer.from,transfer.twilight);
+ if(flooZone(transfer.from.room)&&!flooZone(transfer.to.room))for(const p of travellers)forgetGardenReturn(t,p);
  if(transfer.to.id==='lobby')for(const p of travellers)rememberLobbyVisitReturn(t,p,transfer.from,transfer.twilight);
  if(transfer.from.id==='lobby')for(const p of travellers)forgetLobbyVisitReturn(t,p);
 

@@ -1,3 +1,4 @@
+import {flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
 import {hollowdeepContourDistance} from './hollowdeep-contour.mjs';
 import {COVE,ladder,covePrompt,coveBlocked,pool,near,releaseSword} from './skull-cove.mjs';
 import {COTTAGE,cottageBlocked} from './keeper-cottage.mjs';
@@ -58,7 +59,7 @@ import {ASHEN_ROOM} from './ashen-duel.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {LOBBY_VISIT_ROOM} from './lobby-floo-visit-layout.mjs';
 function resolveWildLandsSurface(d,x,y,sketch){
- if([FELIX_ARCADE_ROOM,ASHEN_ROOM,LAGOON_GROTTO,LOBBY_VISIT_ROOM].includes(d.activeRoom))return 'grass';
+ if(d.activeRoom===ASHEN_ROOM||flooZone(d.activeRoom)||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LAGOON_GROTTO||d.activeRoom===LOBBY_VISIT_ROOM)return 'grass';
  if(d.activeRoom===COVE)return pool(x,y)<1?'water':'grass';
  if(d.activeRoom===COTTAGE||d.activeRoom===VAULTS||d.activeRoom===DEN||scoobyCase(d.activeRoom))return 'grass';
  if(isLighthouseRoom(d))return 'grass';
@@ -154,7 +155,7 @@ export function nearbyShadowGate(g,p){
 function nearbyWildGate(g,p){
  const shadow=nearbyShadowGate(g,p);if(shadow)return shadow;
  const t=g.trainTest,d=t?.design;
- if(!d?.wildLands||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LOBBY_VISIT_ROOM||d.activeRoom===COTTAGE||d.activeRoom===VAULTS||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
+ if(!d?.wildLands||flooZone(d.activeRoom)||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LOBBY_VISIT_ROOM||d.activeRoom===COTTAGE||d.activeRoom===VAULTS||p.trainRide||p.pirateRide||inDiagon(g)||castleStory(d.activeRoom)||hogwartsMap(d.activeRoom))return null;
  if(d.activeRoom===LAGOON_GROTTO)return nearLagoonGrotto(t,p)?LAGOON_GROTTO_EXIT:null;
  if(!d.activeRoom&&nearLagoonGrotto(t,p))return LAGOON_GROTTO_GATE;
  if(d.activeRoom){

@@ -1,3 +1,4 @@
+import {flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
 import {NEFF_BEANIE_STOCK} from './neff-beanie-items.mjs';
 import {digitalFlooTrip,DIGITAL_FLOO_EFFECT} from './digital-floo.mjs';
 import {mushroomActive} from './strange-mushroom.mjs';
@@ -200,7 +201,7 @@ export function switchAlleyLayer(g,room){
 }
 function travel(g,room,point,travellers=g.players,effect){
  const t=g.trainTest,source=t.design.activeRoom||null;
- const castlePassage=hogwartsMap(source)||hogwartsMap(room),arcadePassage=[FELIX_ARCADE_ROOM,ASHEN_ROOM,LOBBY_VISIT_ROOM].includes(source)||[FELIX_ARCADE_ROOM,ASHEN_ROOM,LOBBY_VISIT_ROOM].includes(room);
+ const castlePassage=hogwartsMap(source)||hogwartsMap(room),arcadePassage=source===ASHEN_ROOM||room===ASHEN_ROOM||source===FELIX_ARCADE_ROOM||room===FELIX_ARCADE_ROOM||source===LOBBY_VISIT_ROOM||room===LOBBY_VISIT_ROOM||!!flooZone(source)||!!flooZone(room);
  if(source!==(room||null)){
   if(expeditionLayersActive(g)){
    if(room==='diagon')switchAlleyLayer(g,room);
@@ -365,7 +366,7 @@ export function completeHearthTravel(g,hearth,p,travellers,arrivals,{persist=tru
  const companions=captureFlooCompanions(g,travellers);
  if(twilight!==expeditionReality(g))switchExpeditionFlooReality(g,twilight);
  ashenBeforeTravel(g,travellers,hearth);
- if([FELIX_ARCADE_ROOM,ASHEN_ROOM,LOBBY_VISIT_ROOM].includes(hearth.room)||[FELIX_ARCADE_ROOM,ASHEN_ROOM,LOBBY_VISIT_ROOM].includes(t.design.activeRoom))enableExpeditionLayers(g);
+ if(hearth.room===ASHEN_ROOM||t.design.activeRoom===ASHEN_ROOM||flooZone(hearth.room)||flooZone(t.design.activeRoom)||[FELIX_ARCADE_ROOM,LOBBY_VISIT_ROOM].includes(hearth.room)||[FELIX_ARCADE_ROOM,LOBBY_VISIT_ROOM].includes(t.design.activeRoom))enableExpeditionLayers(g);
  travel(g,hearth.room,{arrivals},travellers,digital?DIGITAL_FLOO_EFFECT:'floo');
  releaseFlooCompanions(g,hearth,companions);
  t.notice=hearth.name||(hearth.id==='three-broomsticks'?'The Three Broomsticks':hearth.room==='diagon'?'Nocturne Curios':'Wilds Homestead');

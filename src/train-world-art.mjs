@@ -809,7 +809,7 @@ function paintTrainTestMap(renderer,g,w,h){
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM){drawVoidPyramidRoomMap(renderer,g,w,h);return;}
  if(inHogwarts(g)){drawHogwartsMap(renderer,g,w,h);return;}
  if(drawScoobyCaseMap(renderer,g,w,h))return;
- if(inDiagon(g)||d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===ASHEN_ROOM||d.activeRoom===LOBBY_VISIT_ROOM){drawSupplementalAreaMap(renderer,g,w,h);return;}
+ if(inDiagon(g)||d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LOBBY_VISIT_ROOM||d.activeRoom===ASHEN_ROOM||flooZone(d.activeRoom)){drawSupplementalAreaMap(renderer,g,w,h);return;}
  if(d.activeRoom===LAGOON_GROTTO){
   const world={left:7800,top:5300,width:400,height:360};
   const ratio=world.height/world.width,mw=renderer.webPopupMap?Math.min(w-24,(h-60)/ratio):Math.min(w*.23,106),mh=mw*ratio;
@@ -977,7 +977,7 @@ function drawTrainScene(renderer,g,dt){
  const costs={},start=performance.now();let last=start;const mark=name=>{const now=performance.now();costs[name]=now-last;last=now;};
  syncStationAssets(g);
  const t=g.trainTest,d=t.design,{w,h}=renderer.resize(),ctx=renderer.ctx,hollow=d.activeRoom===HOLLOW_ROOM,pitch=inQuidditch(g),arena=inDiagonArena(g);
- const cottage=d.activeRoom===COTTAGE,vault=d.activeRoom===VAULTS,den=d.activeRoom===DEN,cove=d.activeRoom===COVE,caverns=d.activeRoom===LAGOON_GROTTO||cove||cottage||vault||d.activeRoom==='caverns',pyramidRoom=d.activeRoom===TWILIGHT_PYRAMID_ROOM||pyramidMazeRoom(d.activeRoom)||trialRoom(d.activeRoom),showRailway=d.activeRoom!==FELIX_ARCADE_ROOM&&d.activeRoom!==LOBBY_VISIT_ROOM&&!onCourt(t)&&!den&&!hollow&&!caverns&&!pyramidRoom;
+ const cottage=d.activeRoom===COTTAGE,vault=d.activeRoom===VAULTS,den=d.activeRoom===DEN,cove=d.activeRoom===COVE,caverns=d.activeRoom===LAGOON_GROTTO||cove||cottage||vault||d.activeRoom==='caverns',pyramidRoom=d.activeRoom===TWILIGHT_PYRAMID_ROOM||pyramidMazeRoom(d.activeRoom)||trialRoom(d.activeRoom),showRailway=!flooZone(d.activeRoom)&&d.activeRoom!==FELIX_ARCADE_ROOM&&d.activeRoom!==LOBBY_VISIT_ROOM&&!onCourt(t)&&!den&&!hollow&&!caverns&&!pyramidRoom;
  const motion=renderer.trainMotionFrame?.train===t?renderer.trainMotionFrame:null;
  const party=g.players.filter(p=>!p.room).map(p=>presentTrainActor(motion,greyhavenOutlawActor(g,expeditionPlayerPresentation(g,p))));
  const timing=t.profileTravel?travelProfile(costs,party):null;
@@ -1077,8 +1077,8 @@ function drawTrainScene(renderer,g,dt){
 
  // Follow at the same native zoom as the surface; keep an enclosed room in
  // view instead of panning into empty black beyond its exterior walls.
- if((d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===ASHEN_ROOM||d.activeRoom===LOBBY_VISIT_ROOM)&&!renderer.cameraOverride){
-  const room=d.activeRoom===LOBBY_VISIT_ROOM?LOBBY_VISIT_BOUNDS:d.activeRoom===ASHEN_ROOM?ASHEN_BOUNDS:d.activeRoom===FELIX_ARCADE_ROOM?FELIX_ARCADE_BOUNDS:d.activeRoom===ALIEN_CAVE_ROOM?ALIEN_CAVE_BOUNDS:WARDROBE_ROOM_BOUNDS,hx=w/(2*zoom),hy=h/(2*zoom);
+ if((d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LOBBY_VISIT_ROOM||d.activeRoom===ASHEN_ROOM||flooZone(d.activeRoom))&&!renderer.cameraOverride){
+  const room=flooZone(d.activeRoom)?.bounds||(d.activeRoom===LOBBY_VISIT_ROOM?LOBBY_VISIT_BOUNDS:d.activeRoom===ASHEN_ROOM?ASHEN_BOUNDS:d.activeRoom===FELIX_ARCADE_ROOM?FELIX_ARCADE_BOUNDS:d.activeRoom===ALIEN_CAVE_ROOM?ALIEN_CAVE_BOUNDS:WARDROBE_ROOM_BOUNDS),hx=w/(2*zoom),hy=h/(2*zoom);
   focus.x=hx*2>=room.w?room.left+room.w/2:clamp(focus.x,room.left+hx,room.right-hx);
   focus.y=hy*2>=room.h?room.top+room.h/2:clamp(focus.y,room.top+hy,room.bottom-hy);
  }
@@ -1111,7 +1111,8 @@ function drawTrainScene(renderer,g,dt){
   withRailService(t,viewService,()=>observeRailwayTicketView(t,bounds,renderer.cameraOwnerIds));
  const showShip=ship&&!t.wildLandsOverview&&visible(ship,490);
  const showVoidPyramid=d.wildLands&&!d.activeRoom&&t.activeTwilightReality&&visible(NORTH_PYRAMID,400);
- ctx.fillStyle=d.activeRoom===LOBBY_VISIT_ROOM?'#101619':d.activeRoom===FELIX_ARCADE_ROOM?'#13151f':d.activeRoom===WARDROBE_ROOM?'#181a1d':pyramidRoom?'#100c1b':lockboxes?'#171822':story||hogwarts||mystery?'#161820':d.wildLands?'#235765':'#31553b';ctx.fillRect(0,0,w,h);ctx.save();applyWorldCamera(ctx,camera,w,h);
+ ctx.fillStyle=d.activeRoom==='moonblossom-sanctum'?'#10182a':d.activeRoom==='verdant-glasshouse'?'#203a37':d.activeRoom===LOBBY_VISIT_ROOM?'#101619':d.activeRoom===FELIX_ARCADE_ROOM?'#13151f':d.activeRoom===WARDROBE_ROOM?'#181a1d':pyramidRoom?'#100c1b':lockboxes?'#171822':story||hogwarts||mystery?'#161820':d.wildLands?'#235765':'#31553b';ctx.fillRect(0,0,w,h);ctx.save();applyWorldCamera(ctx,camera,w,h);
+ if(flooZone(d.activeRoom)){t.preparing=false;(d.activeRoom==='moonblossom-sanctum'?MOONBLOSSOM_ZONE:VERDANT_ZONE).drawScene(renderer,g,w,h,party,trainPrompt);return;}
  if(d.activeRoom===LOBBY_VISIT_ROOM){t.preparing=false;drawLobbyVisitScene(renderer,g,w,h,party,trainPrompt);return;}
  if(d.activeRoom===ASHEN_ROOM){t.preparing=false;g.scenery=[];drawAshenScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
  if(d.activeRoom===FELIX_ARCADE_ROOM){t.preparing=false;g.scenery=[];drawFelixArcadeScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
@@ -2264,3 +2265,7 @@ if(d.activeRoom==='shadow'){
  }
 }
 
+
+import {flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
+import {MOONBLOSSOM_ZONE} from './moonblossom-sanctum-scene.mjs';
+import {VERDANT_ZONE} from './verdant-glasshouse.mjs';
