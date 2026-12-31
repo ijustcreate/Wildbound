@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.306/">
+    <base href="../releases/alphav0.313/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.306">
-    <meta name="wildbound-web-build" content="alphav0.306" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.313">
+    <meta name="wildbound-web-build" content="alphav0.313" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · alphav0.306</title>
+    <title>Wildbound — The Living Board · alphav0.313</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -63,17 +63,24 @@
     
     
     
-    <link rel="manifest" href="../../alpha/wildbound.webmanifest">
+    
+      <link rel="manifest" href="../../alpha/wildbound.webmanifest">
     <link rel="apple-touch-icon" sizes="64x64" href="assets/desktop-icons/golden-spiral.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Wildbound">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
       <script type="module" src="src/web-offline.mjs"></script>
   </head>
   <body>
     <div id="loading">
       <canvas id="infinity" width="220" height="100"></canvas>
       <p>THE WILDS ARE WAKING</p>
+      <section id="loading-progress" aria-label="Game loading status">
+        <div id="loading-stage">Starting game engine</div>
+        <div id="loading-progress-track" role="progressbar" aria-label="Completed startup stages" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><i id="loading-progress-fill"></i></div>
+        <div id="loading-stage-count">0 of 8 stages complete</div>
+      </section>
     </div>
+    <script src="src/loading-progress.js"></script>
     <script src="src/boot.js"></script>
     <header id="site-header">
       <a class="brand" href="#" id="home-link"
@@ -483,7 +490,7 @@
         <button id="defeat-confirm-restart">Restart expedition</button>
       </div>
       <p id="defeat-status" class="defeat-status" role="status"></p>
-      <p class="defeat-help">↑ / ↓ choose · Enter select</p>
+      <p class="defeat-help">D-pad / ↑ ↓ choose · Confirm / Enter select</p>
     </dialog>
     <div id="pvp-safe-indicator" role="status" aria-label="PvP off: players cannot damage each other" hidden></div>
     <dialog id="victory-results" aria-labelledby="victory-title" tabindex="-1">
