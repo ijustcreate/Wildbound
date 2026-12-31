@@ -1,0 +1,108 @@
+/* Terminal cards share Wildbound's native 5x7 bitmap lettering, angular
+   cabinet trim and themed badge art. All action buttons remain real controls. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-visible {
+ display:flex!important;flex-direction:column;justify-content:center!important;align-items:center!important;
+ overflow:hidden!important;pointer-events:auto!important;padding:1.5%!important;
+ background:linear-gradient(#101722db,#09101aee)!important;container-type:inline-size;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-card {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(2px,.7cqw,6px);
+ align-items:center;width:min(96%,610px);max-height:98%;padding:clamp(4px,1.65cqw,12px);
+ box-sizing:border-box;border:clamp(2px,.55cqw,4px) solid var(--result-gold,#d5ba84);
+ border-right-color:var(--result-mid,#57696d);border-bottom-color:var(--result-mid,#57696d);
+ background:linear-gradient(180deg,var(--result-base,#263b45),#141e2bd9 78%),repeating-linear-gradient(0deg,#fff0 0 3px,#ffffff14 3px 4px);
+ box-shadow:0 0 0 2px #0b151d,inset 0 0 0 1px #0c1620,inset 0 0 0 3px var(--result-mid,#57696d);
+ color:#e9efda;text-align:center;overflow:hidden;isolation:isolate;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-card[data-tone="defeat"]{border-top-color:#d89981}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-pixel{display:block;width:auto;max-width:100%;height:auto;image-rendering:pixelated;object-fit:contain;margin:auto}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-banner{
+ display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(3px,1.6cqw,10px);align-items:center;
+ padding:clamp(2px,.6cqw,4px);background:#101c2980;border-bottom:1px solid var(--result-mid);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-emblem{image-rendering:pixelated;display:block;width:clamp(44px,17cqw,108px);height:auto;max-width:100%;border:1px solid var(--result-mid);}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-copy{display:grid;gap:clamp(2px,.6cqw,4px);min-width:0;align-items:center}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-game,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-heading,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-detail{position:relative;margin:0;min-width:0;}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-game img{height:clamp(6px,2.1cqw,12px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-heading img{height:clamp(12px,5.7cqw,33px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-detail img{height:clamp(6px,1.85cqw,10px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stats{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(2px,.6cqw,4px);align-items:stretch}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat{
+ position:relative;padding:clamp(2px,.65cqw,5px);min-width:0;background:#10212c;border:1px solid var(--result-mid);box-shadow:inset 0 1px #c9ede315
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat dt{position:relative;min-width:0;margin:0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat dt img{height:clamp(6px,1.9cqw,11px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat dd{position:relative;min-width:0;margin:clamp(2px,.4cqw,3px) 0 0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat dd img{height:clamp(9px,3.1cqw,20px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-ranking{list-style:none;padding:0;margin:0;display:grid;gap:2px;min-width:0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-rank{display:grid;grid-template-columns:minmax(15px,.6fr) minmax(0,3fr) minmax(0,2fr);align-items:center;gap:4px;padding:clamp(2px,1cqw,5px);background:#152730;border-left:2px solid var(--result-mid);}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-rank-you{background:var(--result-base);border-left-color:var(--result-gold)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-rank img{height:clamp(8px,2.35cqw,15px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-rank > span{position:relative;min-width:0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-driver img{margin-left:0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-finish img{margin-right:0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-continue-strip{
+ display:grid;grid-template-columns:clamp(25px,11cqw,58px) minmax(0,1fr);gap:clamp(4px,1.3cqw,8px);
+ align-items:center;background:#111c29;border:1px solid var(--result-mid);padding:clamp(2px,.75cqw,5px);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-clock{position:relative;border-right:1px solid var(--result-mid);padding-right:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-clock img{height:clamp(13px,4.8cqw,28px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-credit-content{display:grid;gap:3px;min-width:0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-credit{position:relative}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-credit img{height:clamp(7px,2.2cqw,13px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-meter{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;max-width:100%;align-items:stretch}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-meter i{height:clamp(3px,.9cqw,6px);background:var(--result-gold);border-top:1px solid #ffe9bd}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-meter .cab-meter-empty{background:#31434e;border-top-color:#1b3037}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-actions{display:flex;justify-content:center;align-items:stretch;gap:clamp(4px,1.3cqw,8px);min-width:0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-visible .cab-results-actions button{
+ position:relative!important;left:auto!important;top:auto!important;transform:none!important;
+ pointer-events:auto!important;box-sizing:border-box;width:auto!important;height:auto!important;
+ min-height:clamp(20px,7cqw,42px);padding:clamp(3px,1cqw,7px) clamp(5px,2cqw,13px)!important;
+ flex:1;max-width:45%;border-radius:0!important;cursor:pointer;
+ color:#fff2cb;background:#304650!important;border:2px solid var(--result-mid)!important;box-shadow:inset 0 1px #eee7ce44,0 2px #0b1219!important;
+ touch-action:manipulation;font:700 11px monospace;text-shadow:none!important;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-actions button img{height:clamp(7px,2.8cqw,16px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-visible .cab-results-actions .cab-result-primary{background:#e7c486!important;border-top-color:#fff0bc!important;border-left-color:#fff0bc!important;border-right-color:#a57c5d!important;border-bottom-color:#a57c5d!important}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-visible .cab-results-actions .cab-result-end{background:#633f43!important;border-top-color:#bf8f7c!important;border-left-color:#bf8f7c!important}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-visible .cab-results-actions button:focus-visible{outline:2px solid #ffdf8f;outline-offset:1px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-hint{position:relative;margin:0;min-width:0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-hint img{height:clamp(6px,1.6cqw,9px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu .cab-results-card{width:98%}
+@container (max-width:330px){
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-card{gap:2px;padding:4px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-banner{padding:2px;gap:4px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-emblem{width:clamp(35px,15cqw,49px)}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-heading img{height:clamp(11px,4.6cqw,15px)}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat{padding:2px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat dd{margin-top:1px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat dd img{height:clamp(8px,2.9cqw,11px)}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-hint img{height:5px}
+}
+
+/* Four-up boards may be less than half a cabinet. The scoreboard keeps all
+   actual values and hit targets while removing redundant decorative copy. */
+@container (max-width:240px){
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-card{gap:1px;padding:2px;border-width:2px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-banner{padding:1px;gap:3px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-emblem{width:28px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-copy{gap:1px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-game img{height:5px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-heading img{height:10px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-detail{display:none}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stats{gap:1px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat{padding:1px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat dt img{height:5px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-stat dd img{height:7px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-continue-strip{padding:1px;gap:3px;grid-template-columns:22px 1fr}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-clock img{height:10px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-credit-content{gap:1px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-credit img{height:6px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-meter i{height:2px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-visible .cab-results-actions button{min-height:15px;padding:2px 3px!important;border-width:1px!important}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-actions button img{height:6px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-hint{display:none}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-rank{gap:2px;padding:1px}
+ :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-rank img{height:6px}
+}
