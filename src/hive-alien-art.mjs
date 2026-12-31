@@ -5,7 +5,7 @@ import {facingIndex,projectPoint} from './actor-projection.mjs';
 import {pixelLine,pixelPolygon,pixelVolume} from './pixel-shapes.mjs';
 import {isHiveAlienKind,hiveAlienRenderScale,hiveAlienPose,hiveAlienVisualPhase,hiveAlienProgress,hiveAlienCycle,hiveAlienFallVector} from './hive-alien-rig.mjs';
 export {isHiveAlienKind};
-const REV='hive-aliens-native-v3',clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*t;
+const REV='hive-aliens-native-v8-queen-crown',clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*t;
 const DRONE=Object.freeze({ink:'#121724',deep:'#1c2735',chitin:'#3d525c',light:'#607c84',shine:'#9ab7b0',rib:'#435764',ribLight:'#6b8287',mouth:'#161c27',teeth:'#b3c2b2',teethDark:'#617f80',joint:'#283d45',blade:'#6f9093'});
 const QUEEN=Object.freeze({ink:'#17182b',deep:'#292a40',chitin:'#475365',light:'#778a93',shine:'#b3c6bc',rib:'#515665',ribLight:'#889296',mouth:'#1b1b2c',teeth:'#d2cbb8',teethDark:'#848d86',joint:'#2b3749',blade:'#8d9ea5'});
 const shell=pal=>({outline:pal.ink,shade:pal.deep,body:pal.chitin,light:pal.light});
@@ -91,26 +91,79 @@ export function drawHiveAlienPixels(c,pose,d,opts={}){
   }
  },.22);
  if(queen){
-  // Wider crowned head is a separate fan rather than a scaled drone ellipsoid.
-  const q=p.crest;
-  for(const s of[-1,1])add('queenCrest',at(q,s*3.8,-2.2,0),()=>{
-   const root=at(q,s*1.6,3,-1.5),inside=at(q,s*1.35,-4.7,5.2),tip=at(q,s*7.75,-8.7,7.8),outer=at(q,s*9.65,-4.8,4.8),corner=at(q,s*8.4,-.8,-.6);
-   poly([root,inside,tip,outer,corner],pal.ink);
-   poly([at(root,0,-.8,0),inside,tip,at(outer,-s*.6,0,-.2),at(corner,-s*.7,0,.25)],pal.deep);
-   poly([at(root,s*.2,-.5,0),at(inside,0,.5,-.25),tip,at(outer,-s*1.0,0,.1)],pal.chitin);
-   line(mid(root,tip,.27),tip,pal.light,1);line(mid(corner,outer,.4),outer,pal.ribLight,1);
-  },-.2);
-  add('queenCrest',q,()=>{poly([at(q,-2.1,3,0),at(q,-1.4,-6.5,6.7),at(q,0,-8.8,8.6),at(q,1.4,-6.5,6.7),at(q,2.1,3,0)],pal.ink);poly([at(q,-1.4,1.9,.4),at(q,-.8,-6.0,6.3),at(q,0,-8.0,8.0),at(q,1,-5.8,5.9),at(q,1.5,1.9,.4)],pal.light);},-.15);
+  // Queen-only continuous swept carapace. A single flared shell grows from
+  // the forehead into a wide rear shield, instead of three detached spikes.
+  // Cross-sections describe the same anatomy in every compass projection.
+  const q=p.skull;
+  add('queenCrest',at(q,0,-7.7,3.1),()=>{
+   // Keep the large shell's depth foreshortening slightly shallower than
+   // a round skull so the same broad rear flange stays legible in all views.
+   const anchorDepth=P(q).depth,CP=v=>{const p=P(v);return {...p,y:p.y-(p.depth-anchorDepth)*.10};};
+   const crownPoly=(points,color)=>pixelPolygon(c,points.map(CP),color),crownLine=(a,b,color,w=1)=>pixelLine(c,CP(a),CP(b),color,w);
+   // y forward, width, central ridge height, lip height. The forward lip
+   // hugs the domed skull; the crown opens progressively behind the head.
+   const sections=[
+    [4.1,2.65,3.0,1.55], [1.2,4.1,4.4,2.1], [-3.6,6.7,5.35,2.65],
+    [-8.0,9.4,6.1,3.4], [-12.7,10.9,7.25,3.65], [-16.6,11.2,7.9,4.8], [-19.6,10.5,8.05,6.3], [-21.6,8.6,7.55,7.05]
+   ];
+   const rings=sections.map(([y,w,rim,lip])=>[
+    at(q,-w,y,lip),at(q,-w*.56,y,rim-.82),at(q,0,y,rim),at(q,w*.56,y,rim-.82),at(q,w,y,lip)
+   ]);
+   const rims=sections.map(([y,w,rim,lip])=>[at(q,-w*.94,y,lip-1.65),at(q,w*.94,y,lip-1.65)]);
+   const pts=[...rings.flat(),...rims.flat()].map(CP);
+   // Ink is one continuous projected silhouette. No interior outline grid.
+   const turn=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+   const ordered=pts.slice().sort((a,b)=>a.x-b.x||a.y-b.y),lo=[],hi=[];
+   for(const v of ordered){while(lo.length>1&&turn(lo.at(-2),lo.at(-1),v)<=0)lo.pop();lo.push(v);}
+   for(const v of ordered.slice().reverse()){while(hi.length>1&&turn(hi.at(-2),hi.at(-1),v)<=0)hi.pop();hi.push(v);}
+   const hull=[...lo.slice(0,-1),...hi.slice(0,-1)];pixelPolygon(c,hull,pal.ink);
+   const faces=[];const face=(points,color)=>faces.push({points,color,depth:points.reduce((t,v)=>t+P(v).depth,0)/points.length});
+   for(let i=0;i<rings.length-1;i++){
+    for(let j=0;j<4;j++){
+     // Large uninterrupted material planes; the front half is subtly lit.
+     const bright=j===1?pal.light:j===0?pal.chitin:j===2?pal.chitin:pal.deep;
+     face([rings[i][j],rings[i+1][j],rings[i+1][j+1],rings[i][j+1]],bright);
+    }
+    face([rims[i][0],rims[i+1][0],rings[i+1][0],rings[i][0]],pal.deep);
+    face([rings[i][4],rings[i+1][4],rims[i+1][1],rims[i][1]],pal.ink);
+   }
+   const last=rings.at(-1),edge=rims.at(-1);
+   face([edge[0],last[0],last[1],last[2],last[3],last[4],edge[1]],pal.deep);
+   faces.sort((a,b)=>a.depth-b.depth);for(const f of faces)crownPoly(f.points,f.color);
+   // A long paired ridge channel describes the continuous swept surface.
+   // Choose the visible side in profile, both in front/rear-diagonal views.
+   for(const j of [1,3]){
+    if((d===2&&j===3)||(d===6&&j===1))continue;
+    for(let i=1;i<rings.length-1;i++){
+     const a=rings[i][j],b=rings[i+1][j];crownLine(at(a,0,0,.05),at(b,0,0,.05),pal.deep,1.65);
+     if(i<4)crownLine(at(a,j===1?.45:-.45,0,.15),at(b,j===1?.45:-.45,0,.15),pal.ribLight,1);
+    }
+   }
+   // Broad rounded central dome, one cool highlight, tapering onto forehead.
+   const spine=rings.map(r=>r[2]);for(let i=0;i<spine.length-2;i++){
+    const a=spine[i],b=spine[i+1];crownLine(at(a,-.45,0,.25),at(b,-.45,0,.25),pal.shine,1.1);
+   }
+   // Ink boundary restores a crisp silhouette without outlining each cross section.
+   for(let i=0;i<hull.length;i++)pixelLine(c,hull[i],hull[(i+1)%hull.length],pal.ink,1.3);
+   if(d===3||d===4||d===5){
+    // The rear shell joins the actual rear skull/neck instead of reading as
+    // a floating cap: one tapered central chitin plate, no face or eyes.
+    const t=at(q,0,-6.4,3.9),m=at(q,0,-4.25,-1.35),b=at(q,0,-1.9,-4.75);
+    crownPoly([at(t,-2.5,0,0),at(t,2.5,0,0),at(m,2.65,0,0),at(b,1.4,0,0),at(b,-1.4,0,0),at(m,-2.65,0,0)],pal.ink);
+    crownPoly([at(t,-1.7,.1,-.25),at(t,1.65,.1,-.25),at(m,1.8,0,.05),at(b,.8,0,.2),at(b,-.8,0,.2),at(m,-1.8,0,.05)],pal.chitin);
+    crownLine(at(t,-.6,0,-.25),at(m,-.65,0,.05),pal.light,1);
+   }
+  },.08);
  }
  add('skull',mid(p.skull,p.domeRear,.44),()=>{
   const center=mid(p.skull,p.domeRear,.34);
-  volume(center,queen?5.6:5.05,queen?9.1:9.55,queen?3.85:3.65,armor);
+  volume(center,queen?4.8:5.05,queen?9.8:9.55,queen?3.45:3.65,armor);
   // Smooth eyeless dome with a single broad cool highlight, and a deliberate
   // dark face plate. Its rear is rounded and rear-facing views have no eyes.
   const a=at(center,-1.8,-5.6,2.25),b=at(center,-2.25,-1.25,3.5),e=at(center,-1.8,3.9,2.95);
   poly([a,b,e,at(e,1.0,-.5,-.28),at(b,.85,.1,-.3)],pal.light);line(mid(a,b,.25),mid(b,e,.56),pal.shine,1);
   if(d===0||d===1||d===7||d===2||d===6){
-   const face=at(p.snout,0,-.55,-1.35);volume(face,queen?3.45:3.05,1.75,1.65,flesh);
+   const face=at(p.snout,0,-.55,-1.35);volume(face,queen?3.0:3.05,1.75,1.65,flesh);
    line(at(face,-1.4,.55,-.3),at(face,1.4,.55,-.3),pal.mouth,1.5);
    for(const s of[-1,1])if(!((d===2&&s===1)||(d===6&&s===-1)))line(at(face,s*1.35,.8,-.3),at(face,s*1.35,.85,-1.3),pal.teethDark,1);
   }
