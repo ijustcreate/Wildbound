@@ -2,6 +2,7 @@ import {box,cut,line,oval,glow,relief} from './regions/sister-temple/sister-pixe
 import {MOONBLOSSOM_BOUNDS,MOONBLOSSOM_HEARTH,SANCTUM_FLOOR,SANCTUM_FIXTURES,SANCTUM_RUNE} from './moonblossom-sanctum-layout.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
 import {drawFlooRune} from './floo-knowledge.mjs';
+import {STALKER_HOLES} from './moonblossom-stalker-holes.mjs';
 
 // A fixed native palette. Stone goes through blue-violet, not dingy grey;
 // the warmer magenta foliage and pale gold metal make the cool light legible.
@@ -328,12 +329,15 @@ export function drawMoonblossomAmbient(c,time,{handheld=false}={}){
  c.globalAlpha=1;
 }
 export function drawMoonblossomMap(c){
- // Exact footprint topology; colored floor, rune, outdoor canopy markers,
- // fixtures and hearth. Keep symbols recognizable at the smallest HUD.
+ // Exact footprint topology. Use continuous paths for this scaled HUD map,
+ // not one-pixel world-art scanlines (those gap when the radar raster ratio
+ // is noninteger). Mark each blocked wall mouth as a dark violet aperture.
+ const ellipse=(x,y,rx,ry,fill,stroke=false)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=3;c.stroke();}};
  r(c,0,0,560,520,'#10182a');
- cut(c,'#807596',SANCTUM_FLOOR);strokePoly(c,SANCTUM_FLOOR,'#b2a3c5',3);
- const {x,y,rx,ry}=SANCTUM_RUNE;oval(c,x,y,rx,ry,'#655487');rings(c,x,y,rx-7,ry-5,'#e3c0ff',4);
- diamond(c,x,y,9,12,'#f1d4ff');
- for(const o of SANCTUM_FIXTURES){if(o.kind==='tree')oval(c,o.x,o.y,o.rx+8,o.ry+5,'#ce75b6');else if(o.kind==='lantern')oval(c,o.x,o.y,5,5,'#eec593');else r(c,o.x-o.rx,o.y-o.ry,o.rx*2,o.ry*2,o.kind==='statue'?'#e1cfdd':'#493b5b');}
+ c.beginPath();SANCTUM_FLOOR.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle='#807596';c.fill();c.strokeStyle='#b2a3c5';c.lineWidth=3;c.stroke();
+ const {x,y,rx,ry}=SANCTUM_RUNE;ellipse(x,y,rx,ry,'#655487','#e3c0ff');
+ c.beginPath();c.moveTo(x,y-9);c.lineTo(x+12,y);c.lineTo(x,y+9);c.lineTo(x-12,y);c.closePath();c.fillStyle='#f1d4ff';c.fill();
+ for(const o of SANCTUM_FIXTURES){if(o.kind==='tree')ellipse(o.x,o.y,o.rx+8,o.ry+5,'#ce75b6');else if(o.kind==='lantern')ellipse(o.x,o.y,5,5,'#eec593');else r(c,o.x-o.rx,o.y-o.ry,o.rx*2,o.ry*2,o.kind==='statue'?'#e1cfdd':'#493b5b');}
+ for(const h of STALKER_HOLES){const f=h.foot;r(c,f.left,f.top,f.right-f.left,f.bottom-f.top,'#302341');ellipse(h.x,h.y-8,10,7,'#9675b1');ellipse(h.x,h.y-8,7,5,'#21152e');r(c,h.x-1,h.y-7,2,2,'#bda1d6');}
  const h=MOONBLOSSOM_HEARTH;r(c,h.x-13,h.y-8,26,16,'#67d3ac');r(c,h.x-7,h.y-3,14,6,'#164d47');
 }

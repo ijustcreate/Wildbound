@@ -1747,11 +1747,11 @@ export const adventureMethods = {
         const target = targets.find(
           (e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,bolt,(bolt.size||6)/2):e.hp > 0 &&
             (e.smokeMonsterRole?smokeMonsterProjectileHit(e,bolt,16,(bolt.size||6)/2):dist(e,bolt)<
-            (e.tickTockCrocodile?48:e.wildSlimeRole==='boss'||e.kind==='tiki_crab_witch_doctor'||e.practiceHitHeight!==undefined?e.hitRadius:16)+(bolt.size||6)/2)&&clearShot(this,bolt,e),
+            (e.tickTockCrocodile?48:e.wildSlimeRole==='boss'||e.kind==='tiki_crab_witch_doctor'||e.kind==='xeno_queen'||e.practiceHitHeight!==undefined?e.hitRadius:16)+(bolt.size||6)/2)&&clearShot(this,bolt,e),
         );
         if (target) {
           const side=bolt.hostile?'enemy':'player';
-          if(damageDebug[side]&&target.kind!=='anaconda'&&!target.smokeMonsterRole)traceCircle(this,side,bolt.x,bolt.y,(target.tickTockCrocodile?48:target.wildSlimeRole==='boss'||target.practiceHitHeight!==undefined?target.hitRadius:16)+(bolt.size||6)/2,'Magic • resolved target radius',bolt,'area');
+          if(damageDebug[side]&&target.kind!=='anaconda'&&!target.smokeMonsterRole)traceCircle(this,side,bolt.x,bolt.y,(target.tickTockCrocodile?48:target.wildSlimeRole==='boss'||target.kind==='xeno_queen'||target.practiceHitHeight!==undefined?target.hitRadius:16)+(bolt.size||6)/2,'Magic • resolved target radius',bolt,'area');
           let dealt;
           if(bolt.hostile||this.players.includes(target)){
             const before=target.hp;
@@ -1838,11 +1838,11 @@ export const adventureMethods = {
           : playerCombatTargets(this,a,nearShot(a,19)).find((e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,a,1,a.z):e.hp > 0 &&
             (e.kind==='bee_hive'&&e.lavenderHiveKey ? lavenderHiveArrowHit(e,a) : e.smokeMonsterRole ? a.z>0&&smokeMonsterProjectileHit(e,a,a.z,1) : e.practiceTarget
               ? a.z>0 && Math.hypot(a.x-e.x,(a.y-a.z)-(e.y-(e.practiceHitHeight??18)))<(e.practiceHitHeight===undefined?23:e.hitRadius)
-              : dist(e,a)<(e.tickTockCrocodile?57:e.wildSlimeRole==='boss'?e.hitRadius:19) && a.z<38) && clearShot(this,a,e));
+              : dist(e,a)<(e.tickTockCrocodile?57:e.wildSlimeRole==='boss'||e.kind==='xeno_queen'?e.hitRadius:19) && a.z<38) && clearShot(this,a,e));
         if (target && (target.practiceTarget || target.smokeMonsterRole || target.kind==='bee_hive'&&target.lavenderHiveKey || a.z < 38 || a.hostile&&sustainedFlight(target)&&hostileArrowCanHitFlight(a,target))) {
           if(damageDebug[a.hostile?'enemy':'player']&&!target.smokeMonsterRole&&target.kind!=='anaconda'){
             if(!a.hostile&&target.practiceTarget)traceCircle(this,'player',a.x,a.y-a.z+(target.practiceHitHeight??18),target.practiceHitHeight===undefined?23:target.hitRadius,'Arrow • projected practice probe',a,'sample');
-            else traceCircle(this,a.hostile?'enemy':'player',a.x,a.y,a.hostile?16:target.tickTockCrocodile?57:target.wildSlimeRole==='boss'?target.hitRadius:19,'Arrow • resolved target radius',a,'area');
+            else traceCircle(this,a.hostile?'enemy':'player',a.x,a.y,a.hostile?16:target.tickTockCrocodile?57:target.wildSlimeRole==='boss'||target.kind==='xeno_queen'?target.hitRadius:19,'Arrow • resolved target radius',a,'area');
           }
           if(!a.hostile&&!this.players.includes(target))this.onSound("hit",a);
           if(a.rock)this.effects.push({particle:'rock-fragments',x:a.x,y:a.y-a.z,life:.42,duration:.42,seed:a.owner||0});

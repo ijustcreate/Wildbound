@@ -1,5 +1,6 @@
 // Original, authored Floo-only violet grove.
 import {hearthBlocks} from './floo-footprint.mjs';
+import {stalkerWallBlocked} from './moonblossom-stalker-holes.mjs';
 export const MOONBLOSSOM_ROOM='moonblossom-sanctum';
 export const MOONBLOSSOM_NAME='Moonblossom Sanctum';
 export const MOONBLOSSOM_BOUNDS=Object.freeze({x:0,y:0,w:560,h:520,left:0,top:0,right:560,bottom:520});
@@ -58,6 +59,6 @@ function fixtureHit(f,x,y,r){const dx=Math.abs(x-f.x),dy=Math.abs(y-f.y);
  return dx<f.rx+r&&dy<f.ry+r;
 }
 export function moonblossomBlocked(x,y,r=0,from=null){
- if(!insideSanctum(x,y,r)||hearthBlocks(MOONBLOSSOM_HEARTH,x,y,r,from))return true;
+ if(!insideSanctum(x,y,r)||hearthBlocks(MOONBLOSSOM_HEARTH,x,y,r,from)||stalkerWallBlocked(x,y,r))return true;
  return SANCTUM_FIXTURES.some(f=>fixtureHit(f,x,y,r));
 }

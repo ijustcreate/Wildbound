@@ -30,6 +30,7 @@ import {reedShark} from './reed-shark-data.mjs';
 import {tickReedShark} from './reed-shark-encounters.mjs';
 import {tickArmoredCrabDefense} from './crab-shell-defense.mjs';
 import {tickTikiBeachCombat} from './tiki-crab-encounter.mjs';
+import {tickHiveAlien} from './moonblossom-hive-ai.mjs';
 import {tickWildBiomeLeash,tickWildSkirmish,wildBiomeTargets,applyNortheastShoreSpecies} from './wild-biome-spawns.mjs';
 import {tickWildSlimeBoss,wildSlimeTargets} from './wild-slime-boss-combat.mjs';
 import {voidMoonveilKill} from './void-moonveil-quest.mjs';
@@ -45,6 +46,7 @@ import {tickBananaAttack} from './enemy-banana.mjs';
 import {ENEMY_COMBAT_CATALOG,updateEnemyCombatReadability} from './enemy-combat-catalog.mjs';
 import {brakeRainwright} from './rainwheel-temple.mjs';
 import {chooseEnemyTarget,tickEnemyFlinch} from './enemy-systems.mjs';
+import {tickMoonblossomStalker} from './moonblossom-wall-stalker.mjs';
 import {tickTacticalEnemy,arrangeCrossfire} from './combat-tactics.mjs';
 import {CROSSFIRE_EVENT,initializeTacticalEnemy,swordCanDodge} from './combat-tactics-state.mjs';
 import {startSwordRelease,tickSwordPolish,swordChargedImpact,clearSwordPolish} from './sword-charge-state.mjs';
@@ -1939,6 +1941,7 @@ export class Game {
     if(grid)for(const a of this.enemies)if(grid.order.has(a))grid.move(a);
     for (const e of this.enemies) {
       try{
+      if(e.kind==='moonblossom_stalker'){if(!launched?.has(e)||e.hp<=0)tickMoonblossomStalker(this,e,dt,targets);continue;}
       if(e.castleGargoyle)continue; // The castle perimeter owns its flight and melee lifecycle.
       if(e.northernSquid||e.holidayTurkeyResident)continue;
       if(e.holidayReindeer){
@@ -1983,6 +1986,7 @@ export class Game {
       }
       if(reedShark(e.kind)&&e.faction!=='ally'){tickReedShark(this,e,alive,dt);continue;}
       if(tickTikiBeachCombat(this,e,dt,alive))continue;
+      if(tickHiveAlien(this,e,dt,alive))continue;
       if(e.wildSpawnKey&&tickWildSkirmish(this,e,dt,alive,damageEnemy))continue;
       if(tickFoxSquirrelChase(this,e,dt,alive,{surface:waterAt,radius:actorRadius,offset:collisionOffset}))continue;
       if(tickWildBiomeLeash(this,e,dt,alive))continue;
@@ -2673,7 +2677,7 @@ export class Game {
     }
     for (const e of this.enemies) if (e.hp <= 0) e.deathTimer = (e.deathTimer || 0) + dt;
     this.enemies = this.enemies.filter((e) =>
-      !e.lupinDisappeared&&(e.hp > 0 || (e.wasSnared ? e.state === "snared" && false : (e.deathTimer || 0) < 3.5)),
+      !e.lupinDisappeared&&!e.stalkerEscaped&&(e.hp > 0 || (e.wasSnared ? e.state === "snared" && false : (e.deathTimer || 0) < 3.5)),
     );
     tickCharmStatuses(this,0); // Owner death/friendship breaks the spell this frame.
   }

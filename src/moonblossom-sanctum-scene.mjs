@@ -11,18 +11,23 @@ import {flooFireTint} from './digital-floo.mjs';
 import {knowsFloo} from './floo-knowledge.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {handheldPerformanceProfile} from './handheld-profile.mjs';
+import {MOONBLOSSOM_STALKER_KIND,MOONBLOSSOM_STALKER_SIZE,drawMoonblossomStalker} from './moonblossom-stalker-art.mjs';
+import {drawMoonblossomStalkerHoles} from './moonblossom-stalker-holes.mjs';
 
 export function drawMoonblossomScene(renderer,g,w,h,party,promptFor){
  const c=renderer.ctx,t=g.trainTest,time=t.time||0;
- drawMoonblossomGround(c);
+ drawMoonblossomGround(c);drawMoonblossomStalkerHoles(c,g,time);
  renderer.drawWorldLoot?.(g,w,h);drawStoragePortals(c,g,()=>true);
  const explorers=party.filter(p=>!p.room&&p.hp>0);
- const enemies=renderedEnemyActors(g).filter(e=>!e.room&&e.hp>0);
+ const enemies=renderedEnemyActors(g).filter(e=>!e.room&&(e.hp>0||e.kind===MOONBLOSSOM_STALKER_KIND&&e.stalkerPhase==='death'||['xeno_stalker','xeno_queen'].includes(e.kind)&&(e.deathTimer||0)<3.5)&&!(e.kind===MOONBLOSSOM_STALKER_KIND&&e.stalkerPhase==='hidden'));
  const allies=[...(g.ghosts||[]),...(g.villageFollowers||[])].filter(a=>!a.room&&!a.hidden&&a.hp>0);
  const actors=[...explorers,...enemies,...allies],entries=moonblossomFixtureEntries(c,actors,time);
  entries.push({depth:MOONBLOSSOM_HEARTH.y+3,paint:()=>drawMoonblossomHearth(c,time,explorers.some(p=>knowsFloo(p,MOONBLOSSOM_ROOM)),t.hearthLit?.[MOONBLOSSOM_ROOM]!==false,flooFireTint(g,MOONBLOSSOM_ROOM))});
  const seen=new Set();
  const add=(actor,size)=>{const id=actor.id??actor;if(seen.has(id))return;seen.add(id);entries.push({depth:actor.y,paint:()=>{
+  if(actor.kind===MOONBLOSSOM_STALKER_KIND){
+   drawActorGameplayFx(c,g,actor,MOONBLOSSOM_STALKER_SIZE,'back');drawMoonblossomStalker(c,actor,g.time,MOONBLOSSOM_STALKER_SIZE);drawActorGameplayFx(c,g,actor,MOONBLOSSOM_STALKER_SIZE,'front');return;
+  }
   if(!actor.flying&&!actor.ghost){c.fillStyle='#13132990';c.beginPath();c.ellipse(actor.x,actor.y+2,size*.225,size*.076,0,0,Math.PI*2);c.fill();}
   drawActorGameplayFx(c,g,actor,size,'back');renderer.animator.draw(c,actor,g.time,size);drawActorGameplayFx(c,g,actor,size,'front');
  }});};

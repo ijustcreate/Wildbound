@@ -31,7 +31,7 @@ export function damageEnemy(target,amount,type='physical',context){
   if(target.northernSquid&&amount>0)return angerNorthernSquid(context?.g,target,context?.p||context?.g?.players.find(p=>p.id===context?.shot?.owner));
   if(target.holidayReindeer||target.holidayTurkeyResident)return 0;
   if(!Number.isFinite(amount)||amount<=0)return;
-  if((target.wildSlimeRole||target.smokeMonsterRole||target.kind==='drowned_reef'&&Number.isFinite(target.tikiRiseAge))&&target.unattackable)return 0;
+  if((target.kind==='moonblossom_stalker'||target.wildSlimeRole||target.smokeMonsterRole||target.kind==='drowned_reef'&&Number.isFinite(target.tikiRiseAge))&&target.unattackable)return 0;
   const raw=tacticalDamage(target,amount,type,context);
   amount=reactSpeciesHit(context?.g,target,Math.max(enemyOpeningDamage(context?.g,target,raw),speciesOpeningDamage(context?.g,target,raw)),type,context);
   const game=context?.g;

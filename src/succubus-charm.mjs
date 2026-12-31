@@ -53,7 +53,7 @@ export function playerCombatTargets(g,source,enemies=g.enemies){
  const ball=backyardCombatBall(g,source);
   return [...(enemies||[]),...(ball&&!enemies?.includes(ball)?[ball]:[]),...(g.ghosts||[]).filter(a=>(a.wildTiger||a.rainwright)&&a.faction==='hostile'&&!a.room&&a.hp>0),...(g.players||[]).filter(p=>p.id!==owner&&!p.room&&
    (hogwartsDuelTargetRule(g,source,p)??(inDiagonArena(g)?arenaCanFight(g,source,p):friendlyIceTarget(g,source,p)||g.pvp||isCharmed(p)||source?.charmShot||isCharmed(source))))].filter(e=>
-    hogwartsDuelTargetRule(g,source,e)!==false&&!((e.wildSlimeRole||e.smokeMonsterRole||e.kind==='drowned_reef'&&Number.isFinite(e.tikiRiseAge))&&e.unattackable)&&samePirateCombatFloor(source,e)&&charmCanTarget(g,source,e));
+    hogwartsDuelTargetRule(g,source,e)!==false&&!((e.kind==='moonblossom_stalker'||e.wildSlimeRole||e.smokeMonsterRole||e.kind==='drowned_reef'&&Number.isFinite(e.tikiRiseAge))&&e.unattackable)&&samePirateCombatFloor(source,e)&&charmCanTarget(g,source,e));
 }
 export const charmShot=p=>({charmShot:isCharmed(p),...arenaShotPermit(p),...pirateShotFloor(p)});
 export function tickCharmedPlayer(g,p,dt){

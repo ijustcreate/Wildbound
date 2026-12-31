@@ -1338,6 +1338,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   if(primary&&t.railServiceState)advanceNativeTrainServices(g,dt);
   if(tickAlley(g,dt))return true;
   seedFlooZone(g,garden);
+  if(garden.room==='moonblossom-sanctum')tickMoonblossomStalkerPopulation(g,dt);
   tickPortalClosures(g,dt,g.portals.filter(door=>door.railwayScene===garden.room&&privateStoragePortal(door)));
   tickCharmStatuses(g,dt);g.tickWorldLoot?.(dt);
   for(const p of g.players){
@@ -1781,3 +1782,4 @@ function trainPlayerInput(g,p,inputs,old){
 
 import {flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
 import {seedFlooZone} from './floo-garden-spawns.mjs';
+import {tickMoonblossomStalkerPopulation} from './moonblossom-wall-stalker.mjs';

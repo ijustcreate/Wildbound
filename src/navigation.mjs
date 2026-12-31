@@ -12,9 +12,9 @@ import {startJump} from './jumping.mjs';
 import {furnitureHeight} from './house-design.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
 import {TICK_TOCK_BODY} from './tick-tock-crocodile.mjs';
-export const collisionOffset=(g,e)=>!e.kind||e.villagerId||e.kind==='scooby_doo'||e.kind==='tiki_crab_witch_doctor'||e.kind==='drowned_reef'||rigSubject(e.kind)?0:e.kind==='slime'||e.kind==='shore_goblin'||e.kind==='anaconda'||e.kind==='dreadmane_lion'||e.kind==='oathless_captain'||e.kind==='grim_reaper'||e.kind==='succubus'||e.kind==='imp'||e.kind==='zombie'||e.kind==='ghost'||WILD_FAUNA_KINDS.includes(e.kind)?0:(g.house||g.generatedEnvironment==='ice')?(!e.kind||rigSubject(e.kind)?0:14):14;
+export const collisionOffset=(g,e)=>!e.kind||e.villagerId||e.kind==='scooby_doo'||e.kind==='moonblossom_stalker'||e.kind==='tiki_crab_witch_doctor'||e.kind==='drowned_reef'||e.kind==='xeno_stalker'||e.kind==='xeno_queen'||rigSubject(e.kind)?0:e.kind==='slime'||e.kind==='shore_goblin'||e.kind==='anaconda'||e.kind==='dreadmane_lion'||e.kind==='oathless_captain'||e.kind==='grim_reaper'||e.kind==='succubus'||e.kind==='imp'||e.kind==='zombie'||e.kind==='ghost'||WILD_FAUNA_KINDS.includes(e.kind)?0:(g.house||g.generatedEnvironment==='ice')?(!e.kind||rigSubject(e.kind)?0:14):14;
 export const actorRadius=e=>reedShark(e.kind)?.radius??standardRadius(e)*(e.kind==='reed_shark_field'?FIELD_SHARK_SIZE_MULTIPLIER:1)*tarantulaScale(e)*shoreGoblinScale(e)*crabScale(e);
-const standardRadius=e=>e.kind==='tiki_crab_witch_doctor'?25:e.tickTockCrocodile?TICK_TOCK_BODY:e.villagerId?10:e.kind==='dreadmane_lion'?14:e.kind==='anaconda'?16:e.kind==='dragon'?42:e.kind==='elephant'?38:e.kind==='rhino'?34:['golem','gorilla'].includes(e.kind)?26:e.kind==='zebra'?16:e.kind==='baby_spider'?6:8;
+const standardRadius=e=>e.kind==='moonblossom_stalker'?13:e.kind==='xeno_queen'?18:e.kind==='xeno_stalker'?10:e.kind==='tiki_crab_witch_doctor'?25:e.tickTockCrocodile?TICK_TOCK_BODY:e.villagerId?10:e.kind==='dreadmane_lion'?14:e.kind==='anaconda'?16:e.kind==='dragon'?42:e.kind==='elephant'?38:e.kind==='rhino'?34:['golem','gorilla'].includes(e.kind)?26:e.kind==='zebra'?16:e.kind==='baby_spider'?6:8;
 export const usesDoors=e=>e.heroFollower===true||['shore_goblin','bullywug','grim_reaper','oathless_captain','hunter','banshee_queen','succubus','imp','zombie','ghost','monkey','skeleton','skeleton_unarmed','skeleton_boss','archer','skeleton_wizard'].includes(e.kind);
 export const flies=e=>beholderPetFlies(e)||e.flying===true||['pelican','bat','wasp','bee','tsetse','dragon','raven','crow','bird','dragonfly','fairy','grave_moth','butterfly'].includes(e.kind)||e.succubusFlightHeight>0||e.impFlightHeight>0;
 export const swims=e=>e.holidayReindeer||e.heroFollower===true||['snake','anaconda','shore_goblin','bullywug','oathless_captain','scooby_doo'].includes(e.kind)||e.villagerId==='april';
@@ -37,7 +37,8 @@ function allowRoutineRefresh(game){
 }
 function gridFor(g,e){
  // A 32-unit grid can miss both sides of a 36-unit Villa doorway after actor clearance.
- const endless=g.mapMode==='boundless',spacing=e.houseRaid||e.kind==='scooby_doo'||g.generatedEnvironment==='house'&&g.house?.name==='The Garden Villa'?16:32;
+ const hiveGrove=(e.kind==='xeno_stalker'||e.kind==='xeno_queen')&&g.trainTest?.design?.activeRoom==='moonblossom-sanctum';
+ const endless=g.mapMode==='boundless',spacing=hiveGrove||e.houseRaid||e.kind==='scooby_doo'||g.generatedEnvironment==='house'&&g.house?.name==='The Garden Villa'?16:32;
  const width=endless?64:1600/spacing,height=width,ox=endless?Math.floor(e.x/256)*256/spacing-24:0,oy=endless?Math.floor(e.y/256)*256/spacing-24:0;
  const geometry=(g.house?.doors||[]).map(d=>d.open?'1':'0').join('')+':'+(g.house?.walls||[]).map(w=>w.broken?'1':'0').join('')+':'+(g.house?.destructionRevision||0)+':'+(g.boundlessSceneryRevision||0);
  const signature=geometry+':'+Math.floor((g.time||0)/2);

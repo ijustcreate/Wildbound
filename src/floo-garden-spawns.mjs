@@ -1,9 +1,10 @@
 import {creatures} from './definitions.mjs';
+import {seedHiveAliens} from './moonblossom-hive-ai.mjs';
 // Seed only once per expedition and room. Active and suspended actors are
 // persisted by the standard expedition snapshot, including damage and loot.
 export function seedFlooZone(g,zone){
  const t=g.trainTest,flag=t.gardenFlooSeeded??={};
- if(flag[zone.room])return;
+ if(flag[zone.room]){seedHiveAliens(g,zone);return;}
  for(const [i,spot] of zone.spawns.entries()){
   const stats=creatures[spot.kind]?.stats;
   if(!stats||zone.blocked(spot.x,spot.y,9))continue;
@@ -13,4 +14,5 @@ export function seedFlooZone(g,zone){
   g.enemies.push(enemy);
  }
  flag[zone.room]=true;
+ seedHiveAliens(g,zone);
 }
