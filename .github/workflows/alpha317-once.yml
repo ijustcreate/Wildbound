@@ -1,0 +1,123 @@
+name: Publish verified Wildbound Alpha317 once
+on:
+  push:
+    branches: [gh-pages]
+    paths: ['.github/workflows/alpha317-once.yml']
+permissions: {}
+concurrency:
+  group: wildbound-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'ijustcreate/Wildbound' && github.event.before == 'c215087abe67048ceea5bf403f57c901156faba4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: pages
+          fetch-depth: 2
+          persist-credentials: true
+      - uses: actions/checkout@v7
+        with:
+          ref: 3cbb3ea14bf1215d862ea3383e66fa0b800f3328
+          path: source
+          persist-credentials: false
+      - name: Check exact authorized parents and source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C pages rev-parse HEAD^)" = 'c215087abe67048ceea5bf403f57c901156faba4'
+          test "$(git -C pages diff-tree --no-commit-id --name-only -r HEAD)" = '.github/workflows/alpha317-once.yml'
+          test "$(git -C source rev-parse HEAD)" = '3cbb3ea14bf1215d862ea3383e66fa0b800f3328'
+          test "$(git -C source rev-parse 'HEAD^{tree}')" = '7d294aa2ef2f4ff95d0f50d58bc1d725298eeecb'
+      - name: Reproduce the exact verified Alpha317
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/wb317"
+          cp source/scripts/bundle-web.cjs source/scripts/offline-release.cjs "$RUNNER_TEMP/wb317/"
+          npm install --prefix "$RUNNER_TEMP/wb317" --no-save --ignore-scripts --no-audit --no-fund esbuild@0.28.2
+          cat > "$RUNNER_TEMP/wb317/reproduce.cjs" <<'RECIPE'
+          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+          const {bundleWeb}=require('./bundle-web.cjs');
+          const {addOfflineSettings,generateOfflineRelease}=require('./offline-release.cjs');
+          const [pages, source, work]=process.argv.slice(2).map(p=>path.resolve(p));
+          if(!pages||!source||!work)throw Error('arguments');
+          const version='alphav0.317',prev='alphav0.316';
+          const srcCommit='3cbb3ea14bf1215d862ea3383e66fa0b800f3328';
+          const root=path.join(work,'runtime'), output=path.join(pages,'releases',version);
+          const old=path.join(pages,'releases',prev);
+          const changed=["src/redwood-floor-worker.mjs", "src/redwood-forest-floor-art.mjs"];
+          const generated=['web-build.json','offline-shell.html','offline.webmanifest','offline-files.json','wildbound.webmanifest','.nojekyll','src/wildbound.css'];
+          (async()=>{
+           if(fs.existsSync(root)||fs.existsSync(output))throw Error('staging collision');
+           fs.mkdirSync(work,{recursive:true});fs.cpSync(old,root,{recursive:true});
+           for(const f of generated)fs.rmSync(path.join(root,f),{force:true});
+           for(const f of ['app.mjs','index.html','src/railway-stream-worker.mjs','src/wildbound-world-worker.mjs','src/wildbound-chess-worker.mjs',...changed]){
+            fs.copyFileSync(path.join(source,f),path.join(root,f));
+           }
+           const worker=fs.readFileSync(path.join(root,'src/offline-worker.js'));if(crypto.createHash('sha256').update(worker).digest('hex')!=='e23e17b078c57e7b4e21b05f0bbdbd1a8ed28606e1bda95b8c504203a4ada733')throw Error('verified offline worker changed');
+           fs.cpSync(root,output,{recursive:true});
+           let html=fs.readFileSync(path.join(root,'index.html'),'utf8')
+           .replace('initial-scale=1, viewport-fit=cover','initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover')
+           .replaceAll('assets/wildbound-icon.png','assets/desktop-icons/golden-spiral.png')
+           .replace('<head>',`<head>\n    <script src="src/web-storage.js"></script>\n    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="${version}">\n    <meta name="wildbound-web-build" content="${version}" data-alpha-url="../../alpha/">`)
+           .replace('</head>',`    <link rel="manifest" href="wildbound.webmanifest">\n    <link rel="apple-touch-icon" sizes="64x64" href="assets/desktop-icons/golden-spiral.png">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n  </head>`)
+           .replace("connect-src 'self';","connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site;")
+           .replace(/(<title>[^<]*)(<\/title>)/,'$1 · '+version+'$2');
+           html=addOfflineSettings(html);html=await bundleWeb(root,output,html);
+           fs.writeFileSync(path.join(output,'index.html'),html);
+           const manifest=JSON.parse(fs.readFileSync(path.join(old,'wildbound.webmanifest'),'utf8'));
+           fs.writeFileSync(path.join(output,'wildbound.webmanifest'),JSON.stringify(manifest,null,2)+'\n');
+           const build={version,sourceVersion:'1.2.118',sourceCommit:srcCommit,sourceDirty:false,builtAt:'2026-12-31T09:21:48.284Z',path:'releases/'+version+'/'};
+           fs.writeFileSync(path.join(output,'web-build.json'),JSON.stringify(build,null,2)+'\n');
+           fs.writeFileSync(path.join(output,'.nojekyll'),'');
+           console.log('offline',generateOfflineRelease(output,version));
+           for(const [f,g] of [['offline-shell.html','index.html'],['offline.webmanifest','wildbound.webmanifest'],['web-build.json','web-build.json']])fs.copyFileSync(path.join(output,f),path.join(pages,'alpha',g));
+           fs.copyFileSync(path.join(root,'src/offline-worker.js'),path.join(pages,'offline-worker.js'));
+           for(const f of ['index.html','feedback/index.html','latest/index.html','alpha/link-play/v1/index.html']){
+            const p=path.join(pages,f),s=fs.readFileSync(p,'utf8');fs.writeFileSync(p,s.replaceAll(prev,version).replace('Regular Alpha 316','Regular Alpha 317'));
+           }
+           console.log(build);
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          RECIPE
+          node "$RUNNER_TEMP/wb317/reproduce.cjs" "$PWD/pages" "$PWD/source" "$RUNNER_TEMP/wb317/work"
+      - name: Verify exact Git tree and build bounded artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C pages add -f releases/alphav0.317 alpha/index.html alpha/web-build.json alpha/wildbound.webmanifest alpha/link-play/v1/index.html feedback/index.html latest/index.html index.html offline-worker.js
+          git -C pages update-index --force-remove '.github/workflows/alpha317-once.yml'
+          test "$(git -C pages write-tree)" = '30dff4fed6213e0ae8503d3c5119728bf141f6d1'
+          git -C pages add -f '.github/workflows/alpha317-once.yml'
+          git -C pages -c user.name='Wildbound release' -c user.email='wildbound-release@users.noreply.github.com' commit -m 'Publish exact verified Alpha317; preserve previous release and archives'
+          (cd pages && node .github/stage-bounded-pages.cjs HEAD "$RUNNER_TEMP/pages317")
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/pages317
+      - name: Publish verified Pages commit without force
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C pages ls-remote origin refs/heads/gh-pages | cut -f1)" = "$GITHUB_SHA"
+          git -C pages push origin HEAD:refs/heads/gh-pages
+          git -C pages rev-parse HEAD
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+        with:
+          timeout: 1800000
