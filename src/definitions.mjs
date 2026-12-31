@@ -355,6 +355,14 @@ creatures.xeno_queen={...creatureDefaults('skeleton'),name:'Moonblossom Hive Que
 Object.assign(creatures.xeno_queen.stats,{hp:280,speed:62,damage:21,detection:145,attackRange:68,windup:.9,recovery:1.1});
 Object.assign(creatures.xeno_queen.behaviors,{jump:false,melee:true,hunt:true,roam:false});
 creatures.xeno_queen.lootDrops=[{item:'gold',qty:8,chance:100,source:'Hive Queen'}];
+creatures.hive_brood_egg={...creatureDefaults('beetle'),name:'Moonblossom Brood Pod',aiKind:'hive_brood_egg',faction:'enemy',stationary:true,tamable:false,startArea:'temple',testOnly:true};
+Object.assign(creatures.hive_brood_egg.stats,{hp:26,speed:0,damage:0,detection:66,attackRange:0});
+Object.assign(creatures.hive_brood_egg.behaviors,{jump:false,melee:false,ranged:false,hunt:false,roam:false});
+creatures.hive_brood_egg.lootDrops=[];
+creatures.hive_skitterling={...creatureDefaults('beetle'),name:'Moonblossom Skitterling',aiKind:'hive_skitterling',faction:'enemy',tamable:false,startArea:'temple',testOnly:true};
+Object.assign(creatures.hive_skitterling.stats,{hp:36,speed:107,damage:7,detection:150,attackRange:30,windup:.34,recovery:.72});
+Object.assign(creatures.hive_skitterling.behaviors,{jump:false,melee:true,ranged:false,hunt:true,roam:false});
+creatures.hive_skitterling.lootDrops=[{item:'gold',qty:3,chance:20,source:'Moonblossom Skitterling'}];
 creatures.shore_goblin={...creatureDefaults('skeleton'),name:'Shore goblin',aiKind:'shore_goblin',startArea:'sand'};
 Object.assign(creatures.shore_goblin.stats,{hp:72,speed:65,damage:11,attackRange:52,detection:600});
 Object.assign(creatures.shore_goblin.behaviors,{requiredStartArea:true,jump:false,melee:true,hunt:true});

@@ -1484,8 +1484,8 @@ export const adventureMethods = {
           p.charge=0;p.bowAiming=false;p.blocking=false;delete p.queuedAttack;
           p.previousInput={...i};continue;
         }
-        if(this.openingBoard)faceOpeningBoard(p);else if (!p.sleeping) updateAimFacing(p, i);
         const aimFollower=controlledFollower(this,p);
+        if(this.openingBoard)faceOpeningBoard(p);else if (!p.sleeping) updateAimFacing(p,i,aimFollower?(['golem','imp','fire_elemental','water_elemental'].includes(aimFollower.kind)||FELINE_CONTROL_KINDS.has(aimFollower.kind)||aimFollower.kind==='archer'&&itemKind(p.equipment?.hand1)==='bow'):undefined);
         p.bowAiming = !!(i.block && (hasAimWeapon(p)||['golem','imp','fire_elemental','water_elemental'].includes(aimFollower?.kind)||FELINE_CONTROL_KINDS.has(aimFollower?.kind)) && !p.swimming && !p.sleeping && !this.openingBoard);
         updateBowAimBlend(p,this.openingBoard?{}:i,dt);
         if (edge("interact"))p.interactAnimation=.35;

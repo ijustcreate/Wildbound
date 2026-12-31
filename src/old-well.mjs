@@ -1,4 +1,5 @@
 import {equippedShield} from './items.mjs';
+import {updateAimFacing,lockMeleeFacing} from './ranged-aim.mjs';
 import {phylacteryBonus} from './lich-treasure.mjs';
 import {deathDirection} from './humanoid-death.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
@@ -329,9 +330,8 @@ function attackInWell(g, p, s, input, charge = 0, slot = 'hand1') {
   if(catchChocolateFrog(g,p))return;
   const weapon = ITEMS[p.equipment?.[slot]];
   if (weapon?.utility) return;
-  const aimed = Math.hypot(input.aimX || 0, input.aimY || 0) > .1;
-  const aimX = aimed ? input.aimX || 0 : p.faceX || 0;
-  const aimY = aimed ? input.aimY || 0 : p.faceY ?? 1, len = Math.hypot(aimX, aimY) || 1;
+  if(!weapon?.ranged&&!weapon?.magic)lockMeleeFacing(p);
+  const aimX=p.faceX||0,aimY=p.faceY??1,len=Math.hypot(aimX,aimY)||1;
   // Support magic must never fall through to the damaging bolt/melee branch.
   // Mana, halo modifiers, cast healing and bolt strength belong to the helper.
   if (weapon?.healing) {
@@ -393,7 +393,7 @@ export function oldWellRoomStep(g, p, input, dt) {
   const moved = moveInTunnels(s, a, ix / norm * speed * dt, iy / norm * speed * dt,6,bodies);
   p.roomX = a.x; p.roomY = a.y; p.roomMoving = moved > 0; p.roomStep = (p.roomStep || 0) + moved * .13;
   p.walking=moved>0&&Math.hypot(ix,iy)<.6;
-  if (moved) {p.faceX = ix / norm; p.faceY = iy / norm;}
+  updateAimFacing(p,{...input,x:moved?ix/norm:0,y:moved?iy/norm:0});
   p.blocking = !!(input.block||input.holdPosition) && !!equippedShield(p);
   revealWell(s, p.roomX, p.roomY);
   // World Attack casts every equipped magic hand on release. Offhand is an

@@ -153,7 +153,7 @@ export function interactQuidditchScene(g,p){
 
 function movePitchPlayer(g,p,input,dt,staggered){
  const x=input.x||0,y=input.y||0,length=Math.hypot(x,y),span=Math.max(1,length);
- updateAimFacing(p,input);
+ updateAimFacing(p,input,true);
  p.movementGait=length===0?'idle':length>=(p.movementGait==='run'?.68:.75)?'run':'walk';
  p.walking=!p.broomMount&&p.movementGait==='walk';
  if(p.broomMount){

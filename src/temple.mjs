@@ -56,8 +56,8 @@ export function templeRoomStep(g,p,i,dt){
  if(!blocked(p.roomX,ny)&&bodyStepClear(bodies,{x:p.roomX,y},p.roomX,ny))p.roomY=ny;
  p.roomMoving=x!==p.roomX||y!==p.roomY;p.roomStep=(p.roomStep||0)+Math.hypot(p.roomX-x,p.roomY-y)*.13;
  p.walking=p.roomMoving&&length<.6;p.movementGait=p.roomMoving?(p.walking?'walk':'run'):'idle';
- if(p.roomMoving){const len=Math.hypot(p.roomX-x,p.roomY-y);p.faceX=(p.roomX-x)/len;p.faceY=(p.roomY-y)/len;}
- templeCombatInput(g,p,i,dt);
+ const movedLength=Math.hypot(p.roomX-x,p.roomY-y)||1;
+ templeCombatInput(g,p,{...i,x:(p.roomX-x)/movedLength,y:(p.roomY-y)/movedLength},dt);
  p.bowAiming=!!i.block&&hasAimWeapon(p);updateBowAimBlend(p,i,dt);
  const exit=locationMarker('temple-upper','exit',null),chest=locationMarker('temple-upper','chest',{x:160,y:78});
  if(summit){

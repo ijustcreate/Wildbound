@@ -4,6 +4,7 @@ import {heightReach} from './player-height.mjs';
 import {catchChocolateFrog} from './chocolate-frogs.mjs';
 import {brakeRainwright} from './rainwheel-temple.mjs';
 import {ITEMS,itemKind,stat,take} from './items.mjs';
+import {updateAimFacing,lockMeleeFacing} from './ranged-aim.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
 import {drawMagicBolt} from './magic-bolt-render.mjs';
 import {phylacteryBonus} from './lich-treasure.mjs';
@@ -19,15 +20,14 @@ function hit(g,p,e,damage,weapon){
 }
 export function templeCombatInput(g,p,input,dt){
   p.templeAttackCooldown=Math.max(0,(p.templeAttackCooldown||0)-dt);
-  const aimed=Math.hypot(input.aimX||0,input.aimY||0)>.25;
-  if(aimed){const n=Math.hypot(input.aimX,input.aimY);p.faceX=input.aimX/n;p.faceY=input.aimY/n;}
-  if(input.attack&&!p.previousInput?.attack&&catchChocolateFrog(g,p))return;
   const slots=['hand1','hand2'].filter(slot=>ITEMS[p.equipment?.[slot]]?.magic),old=p.previousInput||{};
-  const ranged=slots.length||ITEMS[p.equipment?.hand1]?.ranged||['bow','rifle'].includes(itemKind(p.equipment?.hand1));
+  const ranged=!!(slots.length||ITEMS[p.equipment?.hand1]?.ranged||['bow','rifle'].includes(itemKind(p.equipment?.hand1)));
+  updateAimFacing(p,input,ranged);
+  if(input.attack&&!p.previousInput?.attack&&catchChocolateFrog(g,p))return;
   if(ranged&&input.attack)p.charge=Math.min(1.2,(p.charge||0)+dt);
   const fired=ranged?!input.attack&&old.attack:input.attack&&!old.attack;
   if(!fired||p.templeAttackCooldown>0)return;
-  if(!ranged)frightenRoomLootScavengers(g,p);
+  if(!ranged){lockMeleeFacing(p);frightenRoomLootScavengers(g,p);}
   const charge=p.charge||0;p.charge=0;p.templeAttackCooldown=.38;
   const n=Math.hypot(p.faceX||0,p.faceY||0)||1,aim={x:(p.faceX||0)/n,y:(p.faceY||0)/n};
   for(const slot of slots.length?slots:['hand1']){

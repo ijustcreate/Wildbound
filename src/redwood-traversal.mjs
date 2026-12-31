@@ -1,5 +1,6 @@
 import {jumpMotion,releaseJump,startJump,tickJump} from './jumping.mjs';
 import {tickWingFlight} from './wing-flight.mjs';
+import {canTurnFromMovement} from './ranged-aim.mjs';
 import {
  REDWOOD_GUIDE,REDWOOD_HEIGHTS,REDWOOD_HOLLOWS,REDWOOD_SITE,
  inRedwood,redwoodDeckAt,redwoodGroundBlocked,redwoodHomeBlocked,
@@ -148,7 +149,7 @@ export function moveRedwoodCanopy(g,p,input,old,dt,mx,my,speed){
  p.locomotionTransition=null;
  delete p.playerFrame;
  delete p.poseTime;
- if(p.moving&&!p.swordFacing&&!input.aimX&&!input.aimY){
+ if(p.moving&&canTurnFromMovement(p,input)){
   p.faceX=(p.x-startX)/movement;p.faceY=(p.y-startY)/movement;
  }
  if(p.redwoodFall){

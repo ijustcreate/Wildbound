@@ -2,6 +2,7 @@ import {tickWingFlight} from './wing-flight.mjs';
 import {ITEMS,itemKind,stat} from './items.mjs';
 import {loadoutKind,nextCombo} from './combat-combos.mjs';
 import {meleeProfile} from './melee-geometry.mjs';
+import {updateAimFacing,lockMeleeFacing} from './ranged-aim.mjs';
 import {magicBoltColor} from './magic-bolt-render.mjs';
 import {consumeQuiver} from './quiver.mjs';
 import {jumpMotion,releaseJump,startJump,tickJump} from './jumping.mjs';
@@ -99,6 +100,7 @@ function desktopAttack(game,p,state,charge,geometry){
   if(bow)game.persist?.();
   return;
  }
+ lockMeleeFacing(state);
  const {range,arc,weaponId}=meleeProfile({...state,equipment:p.equipment});
  const angle=Math.atan2(state.faceY||0,state.faceX||0),lift=state.jumpHeight||state.groundHeight||0;
  const origin={x:state.x,y:state.y-8-lift};
@@ -184,10 +186,9 @@ export function tickDesktopExcursion(game,p,state,input,previous,dt,geometry,gat
   }
   if(!state.jumpHeight){state.launchPlatformId=null;state.desktopJumpIntent=false;state.desktopJumpSupport=null;}
  }
- const stickAim=Math.hypot(input.aimX||0,input.aimY||0)>.1;
- const ax=stickAim?(input.aimX||0):x,ay=stickAim?(input.aimY||0):y,aim=Math.hypot(ax,ay);
- if(aim>.1){state.faceX=ax/aim;state.faceY=ay/aim;}
  state.attack=Math.max(0,(state.attack||0)-dt);
+ if(!state.attack)delete state.meleeFacing;
+ updateAimFacing(state,input,['hand1','hand2'].some(slot=>{const id=p.equipment?.[slot],def=ITEMS[id];return itemKind(id)==='bow'||def?.magic||def?.ranged||def?.boomerang;}));
  if(input.attack)state.charge=Math.min(1.2,(state.charge||0)+dt);
  if(!input.attack&&(previous.attack||state.charge>0)){
   desktopAttack(game,p,state,(state.charge||0)/1.2,field);

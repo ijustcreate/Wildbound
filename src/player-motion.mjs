@@ -1322,6 +1322,7 @@ export function registerBroomPassengerPainter(paint){broomPassengerPainter=paint
 
 function visualFacingFor(actor) {
   if(actor.scooterRidePose)return actor.scooterRidePose.direction;
+  if(actor.attack>0&&(actor.swordFacing||actor.meleeFacing))return facingIndex(actor.faceX,actor.faceY);
   if(Number.isInteger(actor.liveHeadwearPreviewView))return actor.liveHeadwearPreviewView;
   if(itemKind(actor.equipment?.hand1)==='bow'&&Number.isFinite(actor.bowVisualAngle))return ((actor.bowVisualAngle*4/Math.PI)%8+8)%8;
   const facing=Number.isFinite(actor.locomotionVisualDirection)?actor.locomotionVisualDirection:null;
@@ -1332,6 +1333,7 @@ function visualFacingFor(actor) {
 const facingBucket = direction => ((Math.round(direction)%8)+8)%8;
 function headVisualFacingFor(actor,bodyFacing) {
   if(actor.scooterRidePose)return bodyFacing;
+  if(actor.attack>0&&(actor.swordFacing||actor.meleeFacing))return bodyFacing;
   if(Number.isInteger(actor.liveHeadwearPreviewView))return actor.liveHeadwearPreviewView;
   if(actor.iceSpinJump&&actor.jumpHeight>0)return bodyFacing;
   return Number.isFinite(actor.locomotionHeadDirection)?actor.locomotionHeadDirection:bodyFacing;

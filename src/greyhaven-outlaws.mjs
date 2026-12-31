@@ -301,7 +301,7 @@ function tickRobinPlayer(g, p, input, old, dt, set) {
   if (p.id !== set.owner || gap(p,robin) > 165 || p.swimming) return false;
   if (!['rope','hook'].includes(set.step)) return false;
   set.aim = !!(input.block || input.attack);
-  if (input.aimX || input.aimY || set.aim) updateAimFacing(p,input);
+  if (input.aimX || input.aimY || set.aim) updateAimFacing(p,input,true);
   if (input.attack) set.charge = Math.min(1.2,set.charge + dt);
   else if (old.attack && set.charge > 0) firePracticeArrow(g,p,set);
   if (!input.attack) set.charge = 0;

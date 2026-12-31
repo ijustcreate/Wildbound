@@ -8,7 +8,7 @@ import {clearGardenCats} from './diagon-garden-cats.mjs';
 import {playerInput} from './inventory-input.mjs';
 import {itemKind} from './items.mjs';
 import {jumpMotion,releaseJump,startJump,tickJump} from './jumping.mjs';
-import {hasAimWeapon,updateAimFacing,updateBowAimBlend} from './ranged-aim.mjs';
+import {hasAimWeapon,updateAimFacing,updateBowAimBlend,canTurnFromMovement} from './ranged-aim.mjs';
 import {clearSwordPolish} from './sword-charge-state.mjs';
 import {clearCharm} from './succubus-charm.mjs';
 import {spellTransition} from './portal-transition.mjs';
@@ -215,7 +215,7 @@ export function tickDiagonArena(g,dt,inputs){
   }
   p.consumeInput=!!p.ui;
   const previousAttack=p.attack||0;
-  tickPlayerIce(p,dt);g.tickPlayerCombatTimers?.(p,dt);g.tickHeroVitals?.(p,dt);
+  tickPlayerIce(p,dt);g.tickPlayerCombatTimers?.(p,dt,input);g.tickHeroVitals?.(p,dt);
   if(p.ui){
    p.moving=false;p.charge=0;p.bowAiming=false;p.swordChargeAim=false;
    if(!dispatchDialogueInput(g,p,input,previous))for(const action of PANEL_ACTIONS)if(p.ui&&input[action]&&!previous[action])g.inventoryAction?.(p,action);
@@ -250,7 +250,7 @@ export function tickDiagonArena(g,dt,inputs){
   const speed=p.bowAiming||p.holdingPosition||p.swordDash||p.swordChargeAim?0:motion.speed;
   const stride=jumpMotion(p,motion.x,motion.y,speed,dt);
   const moved=speed?g.moveActor(p,stride?.dx??motion.x*speed*dt,stride?.dy??motion.y*speed*dt):0;
-  if(moved>.02&&!p.swordFacing&&Math.hypot(input.aimX||0,input.aimY||0)<.2&&length>.05){
+  if(moved>.02&&canTurnFromMovement(p,input)&&length>.05){
    p.faceX=x/length;p.faceY=y/length;
   }
   g.tickMeleeContact?.(p);

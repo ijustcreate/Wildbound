@@ -25,10 +25,49 @@ export function updateBowAimBlend(actor,input,dt){
  if(Math.abs(actor.bowAimBlend-target)<.001)actor.bowAimBlend=target;
 }
 
-export function updateAimFacing(actor, input) {
-  const ax = input.aimX || 0, ay = input.aimY || 0;
-  const mx = input.x || 0, my = input.y || 0;
-  const aim = Math.hypot(ax, ay), move = Math.hypot(mx, my);
-  if (aim > .2) { actor.faceX = ax / aim; actor.faceY = ay / aim; }
-  else if (move > .15) { actor.faceX = mx / move; actor.faceY = my / move; }
+// The right stick (and mouse/touch aim) is a ranged control, not a
+// melee direction. Keep the guard/charge classification above separate.
+export function hasDirectionalAim(actor) {
+ const main=actor.equipment?.hand1,off=actor.equipment?.hand2;
+ if(equippedGlaiveSlot(actor)&&!actor.glaiveInFlight)return true;
+ if(['hand1','hand2'].some(slot=>ITEMS[actor.equipment?.[slot]]?.magic))return true;
+ const primary=[main,off].find(id=>ITEMS[id]?.damage&&!ITEMS[id]?.utility);
+ if(ITEMS[primary]?.shot)return true;
+ return main!=='glaive'&&['bow','boomerang'].includes(itemKind(main))||
+   actor.glaiveInFlight&&[main,off].some(id=>id!=='glaive'&&ITEMS[id]?.boomerang);
+}
+const facingInput=new WeakMap(); // transient input, never serialized into saves
+const facing=(a)=>({x:a.faceX||0,y:a.faceY??1});
+const face=(a,d)=>{a.faceX=d.x;a.faceY=d.y;};
+const equalFacing=(a,d)=>d&&Math.abs(a.faceX-d.x)+Math.abs(a.faceY-d.y)<1e-5;
+export const lockedMeleeFacing=a=>a.attack>0?(a.swordFacing||a.meleeFacing||null):null;
+export const canTurnFromMovement=(a,input)=>!lockedMeleeFacing(a)&&
+ !( (facingInput.get(a)?.allowAim??hasDirectionalAim(a))&&Math.hypot(input.aimX||0,input.aimY||0)>.2 );
+export function updateAimFacing(actor,input={},allowAim=hasDirectionalAim(actor)) {
+ let state=facingInput.get(actor);
+ if(!state){state={move:facing(actor),aimed:null,pending:false};facingInput.set(actor,state);}
+ state.allowAim=allowAim;
+ const mx=input.x||0,my=input.y||0,move=Math.hypot(mx,my);
+ const ax=input.aimX||0,ay=input.aimY||0,aim=Math.hypot(ax,ay);
+ const locked=lockedMeleeFacing(actor);
+ if(move>.15){state.move={x:mx/move,y:my/move};state.pending=!!locked;}
+ if(locked){face(actor,locked);return;}
+ if(allowAim&&aim>.2){
+  if(move<=.15&&!state.aimed&&!state.pending)state.move=facing(actor);
+  state.aimed={x:ax/aim,y:ay/aim};face(actor,state.aimed);return;
+ }
+ if(move>.15||state.pending||!allowAim&&equalFacing(actor,state.aimed))face(actor,state.move);
+ state.pending=false;
+ if(!allowAim||move>.15||!equalFacing(actor,state.aimed))state.aimed=null;
+}
+// A spell/staff or returning throwing weapon can fall through to melee.
+// Restore movement facing on that exact branch; do not redirect real shots.
+export function turnToMeleeMovement(actor) {
+ const state=facingInput.get(actor);
+ if(state&&(state.pending||equalFacing(actor,state.aimed)))face(actor,state.move);
+ if(state){state.aimed=null;state.pending=false;}
+}
+export function lockMeleeFacing(actor) {
+ turnToMeleeMovement(actor);
+ actor.meleeFacing=facing(actor);
 }

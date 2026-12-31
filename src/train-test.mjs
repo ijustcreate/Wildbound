@@ -1,3 +1,4 @@
+import {tickHiveAcid,pruneHiveAcid} from './hive-acid.mjs';
 import {trainCombatSheltered,recordTrainCombatMotion} from './train-combat-shelter.mjs';
 import {HORSE_URGE_HOLD,HORSE_URGE_COAST,HORSE_URGE_CUE} from './horse-urge.mjs';
 import {dispatchDialogueInput} from './dialogue-input.mjs';
@@ -124,7 +125,7 @@ import {wildDesertQuicksandAt} from './wild-desert-quicksand.mjs';
 import {tickNightEquipment} from './night-equipment.mjs';
 import {tendCemetery} from './cemetery-residents.mjs';
 import {rewardNightHunts,tickNightCycle,daylight} from './night-cycle.mjs';
-import {hasAimWeapon,updateAimFacing,updateBowAimBlend} from './ranged-aim.mjs';
+import {hasAimWeapon,updateAimFacing,updateBowAimBlend,canTurnFromMovement} from './ranged-aim.mjs';
 import {itemKind} from './items.mjs';
 import {wildLandsInteract,interactShadowGate,nearbyShadowGate,wildLandsBlocked,wildLandsGatePrompt,switchWildLandsLayer,wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
 import {holidayPrompt,interactHoliday,tickHolidayRoom} from './holiday-world.mjs';
@@ -768,7 +769,7 @@ function tickRailwaySalvage(g,dt,inputs){
 export function tickTrainTest(g,dt,inputs){
  const samples=captureVoidPrismContacts(g),before=g.time||0;
  try{return tickTrainTestInternal(g,dt,inputs);}
- finally{tickVoidPrismSpin(g,samples,Math.max(0,Math.min(.05,(g.time||0)-before)));}
+ finally{tickVoidPrismSpin(g,samples,Math.max(0,Math.min(.05,(g.time||0)-before)));pruneHiveAcid(g);}
 }
 function tickTrainTestInternal(g,dt,inputs){
  inputs=releaseBoardInvitationInputs(g,inputs);
@@ -828,7 +829,7 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
  p.groundHeight=0;p.trainGround=0;p.trainVisualLift=0;
  p.iceCoastingThisTick=false;p.iceGlide=false;p.iceSkating=false;p.iceSurface=false;
  tickEnergyBlade(g,p,dt);
- const swordPause=g.tickPlayerCombatTimers?.(p,dt)||0;
+ const swordPause=g.tickPlayerCombatTimers?.(p,dt,input)||0;
  g.tickHeroVitals?.(p,dt);
  if(p.ui){
   p.charge=0;p.moving=false;p.walking=false;p.moveSpeed=0;
@@ -849,7 +850,7 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
  const controlled=controlledFollower(g,p);
  // Same press/hold/release, aim and guard routines used by the ordinary Wild
  // Lands explorer. The arcade remains a safe, non-hostile practice room.
- updateAimFacing(p,input);
+ updateAimFacing(p,input,controlled?(['golem','imp','fire_elemental','water_elemental','lion','tiger','panther','white_lion','snow_leopard'].includes(controlled.kind)||controlled.kind==='archer'&&itemKind(p.equipment?.hand1)==='bow'):undefined);
  p.bowAiming=!!(input.block&&hasAimWeapon(p));p.holdingPosition=!!input.holdPosition;
  updateBowAimBlend(p,input,dt);p.blocking=!!input.block&&!hasAimWeapon(p)&&!!equippedShield(p);
  g.tickWeaponInput?.(p,input,old,dt);
@@ -869,7 +870,7 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
  const stride=speed>0&&!p.dashTime&&!p.dashRecovery?jumpMotion(p,motion.x,motion.y,speed,dt):null;
  const before={x:p.x,y:p.y},stepBefore=p.step||0;
  g.moveActor(p,stride?.dx??motion.x*speed*dt,stride?.dy??motion.y*speed*dt);
- if(Math.hypot(motion.x,motion.y)>.1&&!p.swordFacing&&!input.aimX&&!input.aimY){p.faceX=motion.x/Math.hypot(motion.x,motion.y);p.faceY=motion.y/Math.hypot(motion.x,motion.y);}
+ if(Math.hypot(motion.x,motion.y)>.1&&canTurnFromMovement(p,input)){p.faceX=motion.x/Math.hypot(motion.x,motion.y);p.faceY=motion.y/Math.hypot(motion.x,motion.y);}
  g.tickMeleeContact?.(p);syncControlledFollower(g,p,dt);
  if(controlled){tickFollowerAttack(g,controlled,dt);controlled.jumpHeight=p.jumpHeight;controlled.jumpVelocity=p.jumpVelocity;}
  const moved=Math.hypot(p.x-before.x,p.y-before.y);
@@ -1016,7 +1017,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
   tickEnergyBlade(g,p,dt);
   if(p.trainRide){const ride=p.trainRide,car=cs[ride.car];if(car){p.trainVisualLift=20+car.z;const carried=trainRiderWorld(cs,ride);p.x=carried.x;p.y=carried.y;if(ride.seat){p.faceX=Math.cos(car.a+ride.facing);p.faceY=Math.sin(car.a+ride.facing);}}}
-  p.consumeInput=!!p.ui;tickPlayerIce(p,dt);const swordPause=g.tickPlayerCombatTimers?.(p,dt)||0;g.tickHeroVitals?.(p,dt);
+  p.consumeInput=!!p.ui;tickPlayerIce(p,dt);const swordPause=g.tickPlayerCombatTimers?.(p,dt,input)||0;g.tickHeroVitals?.(p,dt);
   if(p.sink>0||p.quicksandUnder||d.wildLands&&!d.activeRoom&&(t.activeTwilightReality?voidPyramidQuicksandAt(p.x,p.y):wildDesertQuicksandAt(p.x,p.y)))tickQuicksand(g,p,input,dt);
   if(tickTwilightFall(g,p,dt))return;
   if(tickHogwartsBalconyDrop(g,p))return;
@@ -1124,7 +1125,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
   const picked=!trainCombatSheltered(g,p)&&!onRedwood&&(pick?collectNearbyWorldLoot(g,p):use&&!campLogPrompt(g,p)&&!atSleepTent(g,p)&&!nearbyCampsite(g,p)&&!hollowCampPrompt(g,p)&&!beachPrompt(g,p)&&!nearbyAlleyTreat(g,p)&&!nearbyStationTreat(t,p)&&collectNearbyWorldLoot(g,p,true));
   if(input.controlCycle&&!old.controlCycle&&!p.trainRide)cycleFollowerControl(g,p);const controlled=controlledFollower(g,p);
   if(beholderPetFlies(controlled)){p.swimming=false;p.underBridge=false;p.diveDepth=0;}
-  updateAimFacing(p,input);p.bowAiming=!!(input.block&&hasAimWeapon(p)&&!p.swimming&&!r?.seat&&!r?.driving);p.holdingPosition=!!input.holdPosition;updateBowAimBlend(p,input,dt);p.blocking=!!input.block&&!hasAimWeapon(p)&&!!equippedShield(p);
+  updateAimFacing(p,input,controlled?(['golem','imp','fire_elemental','water_elemental','lion','tiger','panther','white_lion','snow_leopard'].includes(controlled.kind)||controlled.kind==='archer'&&itemKind(p.equipment?.hand1)==='bow'):undefined);p.bowAiming=!!(input.block&&hasAimWeapon(p)&&!p.swimming&&!r?.seat&&!r?.driving);p.holdingPosition=!!input.holdPosition;updateBowAimBlend(p,input,dt);p.blocking=!!input.block&&!hasAimWeapon(p)&&!!equippedShield(p);
   if(input.bait&&!old.bait&&d.wildLands&&!d.activeRoom&&!r&&!p.pirateRide&&!controlled&&!p.room)g.throwBait(p);
   tryStrikeNorthernSquid(g,p,input,old);
   if(!r?.seat&&!r?.driving){if(!trainCombatSheltered(g,p)){g.tickWeaponInput?.(p,input,old,dt);if(input.summon&&!old.summon)g.raiseSkeleton?.(p);if(input.trap)g.trap?.(p);}else p.charge=0;if(input.potion&&!old.potion)g.usePotion?.(p);}else p.charge=0;
@@ -1198,7 +1199,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    }
    if(use&&!picked&&p.trainRide&&!p.trainRide.gangway&&!trainInteraction(g,p,cs)&&!trainCombatSheltered(g,p))collectNearbyWorldLoot(g,p);
    if(p.northernTunnel)return;
-   r=p.trainRide;if(r){c=cs[r.car];const q=trainRiderWorld(cs,r);p.x=q.x;p.y=q.y;p.moving=!r.seat&&!r.driving&&Math.hypot(mx,my)>.1;p.moveSpeed=p.moving?105:0;if(r.seat){p.faceX=Math.cos(c.a+r.facing);p.faceY=Math.sin(c.a+r.facing);}else if(p.moving&&!p.swordFacing&&!input.aimX&&!input.aimY){p.faceX=mx/(Math.hypot(mx,my)||1);p.faceY=my/(Math.hypot(mx,my)||1);}}
+   r=p.trainRide;if(r){c=cs[r.car];const q=trainRiderWorld(cs,r);p.x=q.x;p.y=q.y;p.moving=!r.seat&&!r.driving&&Math.hypot(mx,my)>.1;p.moveSpeed=p.moving?105:0;if(r.seat){p.faceX=Math.cos(c.a+r.facing);p.faceY=Math.sin(c.a+r.facing);}else if(p.moving&&canTurnFromMovement(p,input)){p.faceX=mx/(Math.hypot(mx,my)||1);p.faceY=my/(Math.hypot(mx,my)||1);}}
   }else{
    const previous={x:p.x,y:p.y,jumpHeight:jumpBeforeMovement};
    const motion=guideTrainApproach(g,t,p,cs,nativeWildIceMotion(g,p,mx,my,moveScale,dt),dt);
@@ -1232,7 +1233,7 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
    }
    const boarded=shipBoarded||(!onCourt(t)&&tryBoardTrain(g,p,cs,previous));
    if(!boarded&&!onCourt(t))separateCarExterior(p,cs);
-   p.moving=Math.hypot(mx,my)>.1;p.moveSpeed=p.moving?145:0;if(p.moving&&!p.swordFacing&&!input.aimX&&!input.aimY){p.faceX=mx/(Math.hypot(mx,my)||1);p.faceY=my/(Math.hypot(mx,my)||1);}
+   p.moving=Math.hypot(mx,my)>.1;p.moveSpeed=p.moving?145:0;if(p.moving&&canTurnFromMovement(p,input)){p.faceX=mx/(Math.hypot(mx,my)||1);p.faceY=my/(Math.hypot(mx,my)||1);}
    if(!boarded){
     if(use&&!picked&&(!(p.jumpHeight>0)||twilightPyramidCanEnter(g,p))){
      const room=d.activeRoom;
@@ -1349,7 +1350,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   if(d.activeRoom===garden.room){
    const follow=(owner,pet)=>!!tickFlooCompanion(g,owner,pet);
    tickPetRoster(g);tickGhosts(g,dt);tickHunterPets(g,dt,inputs,follow);tickStationOwls(g,dt,follow);
-   g.tickProjectiles?.(dt);g.tickCombatActors?.(dt);tickActorBurns(g,dt);tickPlayerPoison(g,dt);
+   g.tickProjectiles?.(dt);g.tickCombatActors?.(dt);if(garden.room==='moonblossom-sanctum')tickHiveAcid(g);tickActorBurns(g,dt);tickPlayerPoison(g,dt);
    g.effects=expireEffects(g.effects||[],dt);for(const trap of g.traps||[])trap.life-=dt;
    g.traps=(g.traps||[]).filter(f=>f.life>0);
   }

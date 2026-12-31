@@ -1,3 +1,4 @@
+import {spawnHiveAcid} from './hive-acid.mjs';
 import {applyTimedStatus,captureTimedStatusFrame,finishTimedStatusFrame} from './timed-status.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {frightenLootScavengers} from './loot-scavengers.mjs';
@@ -31,6 +32,8 @@ import {tickReedShark} from './reed-shark-encounters.mjs';
 import {tickArmoredCrabDefense} from './crab-shell-defense.mjs';
 import {tickTikiBeachCombat} from './tiki-crab-encounter.mjs';
 import {tickHiveAlien} from './moonblossom-hive-ai.mjs';
+import {tickHiveBrood,hiveBroodKind} from './moonblossom-hive-brood.mjs';
+import {tickHiveCreep,hiveCreepMovementScale,steerAroundHiveCreep} from './hive-creep.mjs';
 import {tickWildBiomeLeash,tickWildSkirmish,wildBiomeTargets,applyNortheastShoreSpecies} from './wild-biome-spawns.mjs';
 import {tickWildSlimeBoss,wildSlimeTargets} from './wild-slime-boss-combat.mjs';
 import {voidMoonveilKill} from './void-moonveil-quest.mjs';
@@ -168,7 +171,7 @@ import {trackIceStride,resetIceStride} from './ice-skating.mjs';
 import {iceMotion,snowAt,classicIceAt} from './ice-world.mjs';
 import {hitClassicIce} from './ice-thermal.mjs';
 import {tickEnemyIceWater} from './enemy-ice-water.mjs';
-import {hasAimWeapon, updateAimFacing} from './ranged-aim.mjs';
+import {hasAimWeapon, updateAimFacing, turnToMeleeMovement, lockMeleeFacing, lockedMeleeFacing} from './ranged-aim.mjs';
 import {collisionOffset, actorRadius, clearShot, navigateEnemy,flies} from './navigation.mjs';
 import {observeEnemyAggro} from './enemy-awareness.mjs';
 import {steerAroundCreatureWeb} from './creature-web-avoidance.mjs';
@@ -870,6 +873,14 @@ export class Game {
     }
     if(groundedForTerrain&&this.generatedEnvironment==='ice'){const snow=1-snowAt(this,actor.x,actor.y)*.45;dx*=snow;dy*=snow;}
     if(groundedForTerrain&&webSlow(this,actor)){dx*=.45;dy*=.45;}
+    if(groundedForTerrain&&this.trainTest?.design.activeRoom==='moonblossom-sanctum'){
+      const factor=hiveCreepMovementScale(this,actor);dx*=factor;dy*=factor;
+      if(!this.players.includes(actor)){
+        const radius=actorRadius(collider),offset=collisionOffset(this,collider);
+        const steer=steerAroundHiveCreep(this,actor,dx,dy,radius,(x,y)=>!this.blocked(x,y,radius,false,true,false,offset,0,false,actor));
+        if(steer){const facing=(actor.faceX||0)*dx+(actor.faceY||0)*dy,length=Math.hypot(dx,dy);dx=steer.dx;dy=steer.dy;if(facing>length*.7&&length){actor.faceX=dx/length;actor.faceY=dy/length;}}
+      }
+    }
     if (actor.field === undefined && actor.slowUntil > this.time) {
       dx *= 0.45;
       dy *= 0.45;
@@ -1199,7 +1210,7 @@ export class Game {
       if(!other||other.glaive||!other.damage&&!other.magic&&!other.ranged&&!other.utility)return true;
       if(other.boomerang)return throwBoomerang(this,p,{slot:otherSlot});
     }
-    delete p.swordStrike;delete p.swordFacing;delete p.swordDash;clearSwordPolish(p);
+    delete p.swordStrike;delete p.swordFacing;delete p.swordDash;delete p.meleeFacing;clearSwordPolish(p);
     // Utility items do no melee damage; rifles have their own aimed shot and reload.
     if(tryEquipmentAttack(this,p,charge)){
       if(this.canHitBoard(p)){this.tableShake=.2;this.hitTable(p);}
@@ -1228,6 +1239,7 @@ export class Game {
       this.fireArrow(p, charge);
       return true;
     }
+    turnToMeleeMovement(p);
     const hands = [ITEMS[p.equipment.hand1], ITEMS[p.equipment.hand2]].filter(i=>i?.damage && (!i.magic || i.base === 'staff') && !i.ranged);
     const weapon = hands[0], off = hands[1];
     const combo=nextCombo(p,loadoutKind(p),this.time);
@@ -1251,6 +1263,7 @@ export class Game {
       p.swordFacing={x:p.faceX,y:p.faceY};p.swordHitPause=0;
       return true;
     }
+    lockMeleeFacing(p);
     return this.resolveMelee(p,charge,combo);
   }
   resolveMelee(p,charge,combo,{environmentOnly=false}={}){
@@ -1825,7 +1838,7 @@ export class Game {
   trainEncounterSpot(origin,angle){
     if(!origin)return null;for(let i=0;i<48;i++){const a=angle+i*.41,r=220+(i%5)*35,x=origin.x+Math.cos(a)*r,y=origin.y+Math.sin(a)*r;if(!this.blocked(x,y,20))return {x,y};}return null;
   }
-  tickPlayerCombatTimers(p,dt){
+  tickPlayerCombatTimers(p,dt,input){
       tickChickenCarry(this,p,dt);
       tickSwordPolish(this,p,dt);
       if(p.swordDash&&(p.hp<=0||p.ui||p.room||p.consumeInput||p.stun||p.frozen||p.sleeping||p.swimming||p.dashTime||!p.swordStrike||p.swordDash.hand1!==p.equipment.hand1||p.swordDash.hand2!==p.equipment.hand2)){
@@ -1843,8 +1856,9 @@ export class Game {
       p.attack = Math.max(0, p.attack - (dt-swordPause));
       if(p.digTarget)tickDig(this,p);
       if(!p.attack&&!p.swordStrike)delete p.swordFacing;
-      if(p.swordStrike&&p.attack===0&&!p.swordDash){const strike=p.swordStrike;delete p.swordStrike;if(p.hp>0&&!p.room&&!p.ui&&!p.consumeInput&&!p.stun&&!p.frozen&&!p.sleeping&&!p.dashTime&&!(p.swimming&&p.diveDepth>.12)&&strike.hand1===p.equipment.hand1&&strike.hand2===p.equipment.hand2)this.resolveMelee(p,strike.charge,strike.combo);}
-      if(p.queuedAttack&&p.attack===0&&!(swordLoadout(p)&&p.dashTime>0)){const queued=p.queuedAttack;delete p.queuedAttack;if(queued.until>=this.time&&!p.room&&!p.ui&&p.hp>0)this.attack(p,queued.charge);}
+      if(p.swordStrike&&p.attack===0&&!p.swordDash){const strike=p.swordStrike;delete p.swordStrike;if(p.hp>0&&!p.room&&!p.ui&&!p.consumeInput&&!p.stun&&!p.frozen&&!p.sleeping&&!p.dashTime&&!(p.swimming&&p.diveDepth>.12)&&strike.hand1===p.equipment.hand1&&strike.hand2===p.equipment.hand2){if(p.swordFacing){p.faceX=p.swordFacing.x;p.faceY=p.swordFacing.y;}this.resolveMelee(p,strike.charge,strike.combo);}}
+      if(p.attack===0&&!p.swordDash){delete p.meleeFacing;delete p.swordFacing;}
+      if(p.queuedAttack&&p.attack===0&&!(swordLoadout(p)&&p.dashTime>0)){const queued=p.queuedAttack;delete p.queuedAttack;if(queued.until>=this.time&&!p.room&&!p.ui&&!p.consumeInput&&!p.stun&&!p.frozen&&!p.sleeping&&p.hp>0){updateAimFacing(p,input||{});this.attack(p,queued.charge);}}
       p.spin = Math.max(0, (p.spin || 0) - dt);
       p.stun = Math.max(0, (p.stun || 0) - dt);
       p.dodge = Math.max(0, (Number.isFinite(p.dodge)?p.dodge:0) - dt*(1+stat(p,'dashRechargeBonus')));
@@ -1859,6 +1873,7 @@ export class Game {
     return swordPause;
   }
   tickMeleeContact(p){
+      const facing=lockedMeleeFacing(p);if(facing){p.faceX=facing.x;p.faceY=facing.y;}
       if(p.swordDash){tickSwordDash(this,p);return;}
       if(p.swordStrike){
         if(p.hp<=0||p.room||p.ui||p.stun>0||p.frozen>0||p.dashTime>0||p.swimming&&p.diveDepth>.12||p.swordStrike.hand1!==p.equipment.hand1||p.swordStrike.hand2!==p.equipment.hand2){delete p.swordStrike;delete p.swordFacing;}
@@ -1923,6 +1938,7 @@ export class Game {
       return lanternAssigned;
   }
   tickCombatActors(dt){
+    tickHiveCreep(this,dt);
     tickSquirrelPopulation(this,dt);
     tickOverlookGhostPopulation(this);
     const tick=()=>withStructureCollisionQueries(this,()=>{
@@ -1942,6 +1958,7 @@ export class Game {
     for (const e of this.enemies) {
       try{
       if(e.kind==='moonblossom_stalker'){if(!launched?.has(e)||e.hp<=0)tickMoonblossomStalker(this,e,dt,targets);continue;}
+      if(hiveBroodKind(e.kind)&&(!launched?.has(e)||e.hp<=0)&&tickHiveBrood(this,e,dt,targets))continue;
       if(e.castleGargoyle)continue; // The castle perimeter owns its flight and melee lifecycle.
       if(e.northernSquid||e.holidayTurkeyResident)continue;
       if(e.holidayReindeer){
@@ -2642,6 +2659,7 @@ export class Game {
       e.defeated = true;
       e.deathTimer = 0;
       e.wasSnared = e.state === "snared";
+      spawnHiveAcid(this,e);
       // Death is a real actor state. Rendering owns the collapse/fade window;
       // combat and AI already ignore defeated actors.
       if (!e.wasSnared) {
@@ -2795,7 +2813,7 @@ export class Game {
         tickQuicksand(this,p,input,dt);
         if(controlled)tickControlledWater(this,p,controlled,input,dt);else tickSwimming(this,p,input,dt);
       }
-      const swordPause=this.tickPlayerCombatTimers(p,dt);
+      const swordPause=this.tickPlayerCombatTimers(p,dt,input);
       if(isCharmed(p)){tickCharmedPlayer(this,p,dt);continue;}
       const chargeAimFollower=controlled&&(['golem','imp','fire_elemental','water_elemental'].includes(controlled.kind)||FELINE_CONTROL_KINDS.has(controlled.kind));
       p.bowAiming = Boolean(input.block && (hasAimWeapon(p)||chargeAimFollower) && p.hp>0 && !p.room && !p.ui && !p.consumeInput && !p.swimming && !p.sleeping && !p.stun && !p.frozen && !this.openingBoard);
@@ -2828,7 +2846,7 @@ export class Game {
         my /= len;
       }
       if(activePounce){mx=0;my=0;p.moving=false;p.walking=false;}
-      if(this.openingBoard)faceOpeningBoard(p);else updateAimFacing(p, input);
+      if(this.openingBoard)faceOpeningBoard(p);else updateAimFacing(p,input,controlled?(!!chargeAimFollower||controlled.kind==='archer'&&itemKind(p.equipment?.hand1)==='bow'):undefined);
       if(p.swordFacing&&p.attack>0){p.faceX=p.swordFacing.x;p.faceY=p.swordFacing.y;}
       const canJump=!controlled||(!stationaryCreature(controlled)&&!flies(controlled)&&!controlled.wingHover);
       if(!this.openingBoard&&canJump&&input.jump&&!jumpActor.jumpHeld&&!jumpActor.wingHover)startJump(jumpActor);

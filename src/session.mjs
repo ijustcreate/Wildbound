@@ -131,7 +131,7 @@ export function restoreSession(saved) {
     if(p.field?.gardenManaWard!==undefined)refreshVitals(p);
     p.previousInput = {};
     p.charge = 0;clearSwordPolish(p);
-    delete p.swordStrike;delete p.swordFacing;delete p.swordDash;delete p.swordDashRequested;p.swordChargeAim=false;p.swordHitPause=0;p.attack=0;
+    delete p.swordStrike;delete p.swordFacing;delete p.meleeFacing;delete p.queuedAttack;delete p.swordDash;delete p.swordDashRequested;p.swordChargeAim=false;p.swordHitPause=0;p.attack=0;
     p.ui = null;
     cancelRobotRepair(p);
     p.dashHeld = false;
