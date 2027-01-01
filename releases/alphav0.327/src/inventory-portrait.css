@@ -1,0 +1,156 @@
+/* Phone portrait uses the same Wildbound inventory art and game state, but
+   not the desktop layout. Chrome stays visible; only the gear/bag scrolls.
+   The six columns are mirrored by inventoryPackColumns in native navigation. */
+body.portrait-web-game:has(.hero-panel.portrait-inventory) #hero-overlays {
+  position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory {
+  --inventory-action-height:92px;
+  display:grid!important;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:44px 36px minmax(0,1fr) var(--inventory-action-height) auto;
+  grid-template-areas:"title" "progress" "storage" "actions" "help";
+  padding:8px!important;gap:5px;overflow:hidden!important;
+  overscroll-behavior:contain;touch-action:pan-y;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory:has(>.outfit-tabs) {
+  grid-template-rows:44px 36px 42px minmax(0,1fr) var(--inventory-action-height) auto;
+  grid-template-areas:"title" "progress" "outfits" "storage" "actions" "help";
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory:has(>.inventory-selection:not(.status-empty)) {
+  grid-template-rows:44px 36px minmax(0,1fr) auto var(--inventory-action-height) auto;
+  grid-template-areas:"title" "progress" "storage" "selection" "actions" "help";
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory:has(>.outfit-tabs):has(>.inventory-selection:not(.status-empty)) {
+  grid-template-rows:44px 36px 42px minmax(0,1fr) auto var(--inventory-action-height) auto;
+  grid-template-areas:"title" "progress" "outfits" "storage" "selection" "actions" "help";
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>header.inventory-header {
+  display:flex;align-items:center;min-width:0;min-height:44px;height:44px;
+  padding:0 47px 0 1px!important;margin:0;gap:4px;
+  font:700 15px/1.08 Georgia,serif!important;white-space:normal;overflow:hidden;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .inventory-heading-text {
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  min-width:0;overflow:hidden;overflow-wrap:anywhere;white-space:normal;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>header .inventory-pet-launch {
+  min-width:44px;max-width:86px;min-height:44px!important;height:44px!important;
+  flex:none;padding:3px 6px!important;gap:3px;font:700 11px/1.1 system-ui!important;
+  white-space:normal;text-align:center;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>header .inventory-storage-launch {max-width:74px;}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .pet-launch-icon {width:14px;height:14px;}
+/* An explicit native close glyph is visible even if the themed texture has
+   not finished loading. The reserved 47px prevents the header crowding it. */
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory>button[data-action="close"] {
+  position:absolute!important;right:8px!important;top:8px!important;
+  width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+  max-height:44px!important;margin:0!important;padding:0!important;z-index:5;
+  background:linear-gradient(120deg,#f6e1b9,#d5b27c)!important;color:#49301e!important;border:2px solid #89663b!important;border-image:none!important;
+  border-radius:5px!important;box-shadow:inset 0 0 0 1px #fff0bf!important;font:800 26px/1 system-ui!important;
+  display:grid!important;place-items:center;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>button[data-action="close"]::after {content:none!important}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory>button[data-action="close"]:is(:hover,:focus-visible,.selected) {
+  background:linear-gradient(120deg,#f6e1b9,#d5b27c)!important;color:#49301e!important;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>.inventory-progress-row {
+  min-width:0;min-height:36px;height:36px;margin:0;gap:6px;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .coin-balance {flex:none;font:600 11px/1.1 system-ui;}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .inventory-progress-row>.inventory-details-toggle {
+  min-width:48px;min-height:36px!important;height:36px!important;max-height:36px!important;padding:2px 5px!important;
+  font:700 11px/1.1 system-ui!important;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .inventory-xp {height:19px;}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .inventory-xp-label {font:10px/17px system-ui;}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>.outfit-tabs {
+  height:42px;min-width:0;gap:4px;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>.outfit-tabs button.outfit-tab {
+  padding:3px!important;gap:3px;min-width:0;white-space:normal;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>.outfit-tabs .outfit-tab-icon {width:18px;height:18px;}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>.outfit-tabs .outfit-tab-label b {font:700 11px/1.05 system-ui;}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>.outfit-tabs .outfit-tab-label small {font:500 9px/1.05 system-ui;white-space:normal;}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory>.storage-layout {
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:211px max-content!important;align-content:start;align-items:stretch;
+  height:100%;min-height:0;min-width:0;max-width:100%;gap:6px;
+  overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory .equipment-window {
+  width:100%!important;margin:0;padding:4px;gap:5px;min-width:0;
+  grid-template-columns:minmax(0,.72fr) minmax(0,1fr)!important;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .inventory-character .preview-turn {
+  width:30px;height:44px;min-height:44px;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory .equipment-window .paper-doll {
+  padding:1px;gap:3px;grid-template-rows:repeat(5,minmax(0,1fr));min-width:0;overflow:hidden;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory .equipment-window .paper-doll button[data-slot] {
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;aspect-ratio:auto!important;
+  padding:1px!important;gap:0!important;grid-template-rows:minmax(0,1fr) 11px!important;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .paper-doll .equipment-slot-label {
+  font:700 9px/10px system-ui!important;overflow:hidden;text-overflow:ellipsis;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .paper-doll canvas.item-icon {width:25px!important;height:25px!important;}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory .inventory-window {
+  display:grid;grid-template-rows:24px max-content!important;grid-template-areas:"heading" "slots";
+  gap:3px;min-width:0;min-height:0;height:auto;overflow:visible;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .inventory-window>header {
+  position:static!important;clip-path:none;width:auto;height:24px;min-height:24px;
+  padding:3px 6px!important;margin:0!important;font:700 13px/16px Georgia,serif!important;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory .inventory-window .item-grid {
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  grid-template-rows:repeat(6,44px)!important;grid-auto-rows:44px!important;
+  height:auto!important;min-height:0;max-height:none;align-content:start;align-items:stretch;
+  padding:3px;gap:4px;overflow:visible;touch-action:pan-y;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory .inventory-window .item-grid button[data-mode] {
+  width:100%!important;min-width:0!important;height:44px!important;min-height:44px!important;max-height:44px!important;
+  aspect-ratio:auto!important;padding:2px!important;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .inventory-window canvas.item-icon {
+  width:36px!important;height:36px!important;max-width:85%!important;max-height:90%!important;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory>.current-inventory-actions {
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(2,44px)!important;
+  height:92px!important;min-height:92px!important;max-height:92px!important;
+  gap:4px;overflow:visible!important;touch-action:manipulation;
+}
+#hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory>.current-inventory-actions button {
+  width:100%;min-width:0!important;height:44px!important;min-height:44px!important;max-height:44px!important;
+  font:700 11px/1.1 system-ui!important;padding:3px 2px!important;gap:2px;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory .inventory-action-label {
+  font:inherit;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.12;
+}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory.touch-hero-panel :is(.inventory-key,.inventory-help) {display:none!important;}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory:not(.touch-hero-panel)>.inventory-help {font-size:9px!important;line-height:1.2!important;margin:0;}
+#hero-overlays .hero-panel.inventory-workbench.portrait-inventory>.inventory-selection {min-width:0;margin:0;}
+@media(max-width:360px) {
+  #hero-overlays .hero-panel.inventory-workbench.portrait-inventory>header.inventory-header {font-size:13px!important;}
+  #hero-overlays .hero-panel.inventory-workbench.portrait-inventory>header .inventory-pet-launch {padding-inline:4px!important;font-size:10px!important;}
+}
+
+/* Tall phones can use the extra vertical room for larger targets; compact
+   models keep the 44px wells and scroll the equipment/backpack area. */
+@media(min-height:760px) {
+  #hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory .inventory-window .item-grid {
+    grid-template-rows:repeat(6,48px)!important;grid-auto-rows:48px!important;
+  }
+  #hero-overlays .hero-panel.inventory-redesign.inventory-workbench.portrait-inventory .inventory-window .item-grid button[data-mode] {
+    height:48px!important;min-height:48px!important;max-height:48px!important;
+  }
+}
+@media(max-height:759px) {
+  #hero-overlays .hero-panel.inventory-workbench.portrait-inventory .inventory-window .pack-capacity::after {
+    content:" · Scroll";font:500 10px/1.1 system-ui;
+  }
+}
