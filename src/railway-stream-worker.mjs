@@ -27,7 +27,9 @@ self.onmessage=async({data})=>{
 };
 async function paintJob(j){try{
  if(j.kind==='init'){
-  initialization=import('./train-track.mjs').then(({buildTrainRoute})=>{
+  // Evaluate the shared simulation graph at its canonical entry before
+  // renderer jobs import individual cyclic world modules.
+  initialization=import('./core.mjs').then(()=>import('./train-track.mjs')).then(({buildTrainRoute})=>{
    t={design:j.design,route:buildTrainRoute(j.design),otherRoutes:j.design.routes.filter(r=>r.id!==j.design.activeRoute).map(r=>buildTrainRoute(j.design,r.id)),streamDisabled:true,prepareWorkerRegions:true,worldUpdates:worldUpdates(),time:0,viewZoom:1};
   });
   await initialization;return;

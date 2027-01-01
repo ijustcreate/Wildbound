@@ -43,7 +43,7 @@ import {HOLLOW_ROOM,mountainLand} from './wild-mountain-layout.mjs';
 import {HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsMap} from './hogwarts-layout.mjs';
 import {HOGWARTS_DIVINATION_ROOM} from './hogwarts-divination-room.mjs';
 import {hogwartsTunnelOnBridge} from './hogwarts-tunnel.mjs';
-import {fillHogwartsHarpsichord,fillHogwartsHearth,HARP_DURATION,HOGWARTS_FOLEY,hogwartsPurrBuffer,hogwartsSpatial,isHogwartsAudioRoom} from './hogwarts-audio.mjs';
+import {fillHogwartsHarpsichord,fillHogwartsHearth,HARP_DURATION,hogwartsFoley,hogwartsPurrBuffer,hogwartsSpatial,isHogwartsAudioRoom} from './hogwarts-audio.mjs';
 const clamp=v=>Math.max(0,Math.min(1,Number(v)||0));
 const railwayCaveAudio=room=>room===HOLLOW_ROOM||room===HOGWARTS_TUNNEL_ROOM;
 export const AMBIENT_TRACKS={forest:'forest_ambient',desert:'desert_ambient',ice:'ice_ambient',house:'house_ambient',temple:'temple_ambient',graveyard:'graveyard_ambient',beach:'beach_ambient',swamp:'swamp_ambient',caverns:'cave_ambient',shadow:'shadow_ambient',diagon:'alley_ambient'};
@@ -361,7 +361,7 @@ export class GameAudio {
   }
   this.hogwartsCueAt??=new Map();
   const now=this.ctx.currentTime;
-  for(const source of HOGWARTS_FOLEY){
+  for(const source of hogwartsFoley()){
    if(source.floor!==floor||this.spatial(CUES[source.cue],source).attenuation<.04){this.hogwartsCueAt.delete(source);continue;}
    const next=this.hogwartsCueAt.get(source);
    if(next===undefined)this.hogwartsCueAt.set(source,now+1.5+Math.random()*2.5);

@@ -3,7 +3,7 @@ import {waterAt} from './environment.mjs';
 import {isUndergroundRoom} from './underground-audio.mjs';
 import {weatherIntensity} from './wet-weather.mjs';
 import {DIAGON_AMBIENCE,diagonStreetListeners,inDiagonAudio} from './diagon-alley-audio.mjs';
-import {HOGWARTS_AMBIENCE,isHogwartsAudioRoom} from './hogwarts-audio.mjs';
+import {hogwartsAmbience,isHogwartsAudioRoom} from './hogwarts-audio.mjs';
 import {twilightEdgeSample} from './wildbound-twilight-edge.mjs';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -14,7 +14,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function worldAmbienceEmitters(game,listeners){
  const found=new Map();
  const floor=game.trainTest?.design?.activeRoom;
- if(isHogwartsAudioRoom(floor))return HOGWARTS_AMBIENCE.filter(emitter=>emitter.floor===floor);
+ if(isHogwartsAudioRoom(floor))return hogwartsAmbience().filter(emitter=>emitter.floor===floor);
  if(inDiagonAudio(game)){
   const street=diagonStreetListeners(listeners);
   for(const emitter of DIAGON_AMBIENCE)addNear(found,street,emitter);

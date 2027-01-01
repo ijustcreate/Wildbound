@@ -12,10 +12,14 @@ const at=(floor,area,x,y,description)=>({floor,area,...hogwartsWorldPoint({x:x*C
 const loop=(floor,area,x,y,kind,radius,gain,near)=>at(floor,area,x,y,{key:`${floor}:${kind}:${area}`,kind,radius,gain,near});
 const foley=(floor,area,x,y,cue,interval)=>at(floor,area,x,y,{cue,interval,hogwartsRoom:floor});
 const tunnel=(key,x,y,radius,gain)=>({floor:TUNNEL,key,kind:'cascade',...hogwartsWorldPoint({x,y}),radius,gain,near:35});
-const {hearth,sideboard,readingTable}=DIVINATION_TOWER_MAP.furniture;
 const inDivination=({x,y})=>at(HOGWARTS_DIVINATION_ROOM,DIVINATION_CLASSROOM,x/CASTLE_SCALE,y/CASTLE_SCALE);
 
-export const HOGWARTS_AMBIENCE = [
+// Resolve after module graph evaluation: railway workers import tunnel art first.
+let ambience,foleySources;
+export function hogwartsAmbience(){
+ if(ambience)return ambience;
+ const {hearth,sideboard}=DIVINATION_TOWER_MAP.furniture;
+ return ambience=[
   ...hogwartsHearths().map(({id,name,room,approach,area})=>({key:id,floor:room,area:area||name.slice('Hogwarts '.length),...approach,kind:'hearth',radius:152,gain:.145,near:30})),
   loop(F1,'Courtyard',546,367,'cascade',190,.19,36),
   loop(F2,'Music Room',906,581,'harpsichord',170,.115,30),
@@ -26,8 +30,12 @@ export const HOGWARTS_AMBIENCE = [
   tunnel('hogwarts-tunnel:bridge-falls',1240,832,270,.175),
   tunnel('hogwarts-tunnel:grotto-water',1405,312,172,.108),
 ];
+}
 
-export const HOGWARTS_FOLEY = [
+export function hogwartsFoley(){
+ if(foleySources)return foleySources;
+ const {sideboard,readingTable}=DIVINATION_TOWER_MAP.furniture;
+ return foleySources=[
   foley(F1,'Main Entry',811,638,'hogwartsMechanism',24),
   foley(F1,'Library',688,271,'hogwartsPage',11),
   foley(F1,'Training Chamber',443,748,'hogwartsTraining',16),
@@ -42,6 +50,7 @@ export const HOGWARTS_FOLEY = [
   {...inDivination(sideboard),cue:'hogwartsKettle',interval:24,hogwartsRoom:HOGWARTS_DIVINATION_ROOM},
   {...inDivination(readingTable),cue:'hogwartsPage',interval:19,hogwartsRoom:HOGWARTS_DIVINATION_ROOM},
 ];
+}
 
 export const isHogwartsAudioRoom = floor=>floor===TUNNEL||floor===HOGWARTS_DIVINATION_ROOM||Object.hasOwn(HOGWARTS_FLOORS,floor)||Boolean(movingStairsMap(floor));
 
