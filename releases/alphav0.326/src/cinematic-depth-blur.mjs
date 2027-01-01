@@ -1,0 +1,158 @@
+// Strong optional scene-depth optics. World-only, no coordinate warp.
+// A single small reusable optical buffer and bounded native light apertures.
+import {reduceEffects} from './simulation-cadence.mjs';
+import {diagnosticLightingViewEnabled} from './ao-lighting-view.mjs';
+import {daylight,lightSources} from './night-cycle.mjs';
+export const CINEMATIC_DEPTH_KEY='wildbound-cinematic-depth-blur';
+let enabled=false;
+try{enabled=globalThis.localStorage?.getItem(CINEMATIC_DEPTH_KEY)==='on';}catch{}
+let cache=new WeakMap(),budgets=new WeakMap();
+export const cinematicDepthBlurEnabled=()=>enabled;
+export function setCinematicDepthBlur(value){
+ enabled=!!value;
+ try{globalThis.localStorage?.setItem(CINEMATIC_DEPTH_KEY,enabled?'on':'off');}catch{}
+ if(!enabled){cache=new WeakMap();budgets=new WeakMap();}
+ return enabled;
+}
+export function bindCinematicDepthBlur(control){
+ if(!control)return;control.checked=cinematicDepthBlurEnabled();
+ control.addEventListener('change',()=>setCinematicDepthBlur(control.checked));
+ globalThis.addEventListener?.('storage',e=>{
+  if(e.key===CINEMATIC_DEPTH_KEY||e.key===null){try{enabled=globalThis.localStorage?.getItem(CINEMATIC_DEPTH_KEY)==='on';}catch{enabled=false;}if(!enabled){cache=new WeakMap();budgets=new WeakMap();}control.checked=enabled;}
+ });
+}
+const clamp=n=>Math.max(0,Math.min(1,n)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);};
+export function cinematicDistanceAlpha(x,y){
+ // Miniature tilted focal plane, strongly defocused foreground/background.
+ // At the middle, a horizontal band remains pixel-perfect.
+ const X=Math.abs(x-.5)*2,Y=Math.abs(y-.5)*2;
+ const vertical=smooth((Y-.29)/.56),horizontal=smooth((X-.61)/.39)*.72;
+ return Math.min(.985,Math.max(vertical*.985,horizontal));
+}
+function newSurface(source){
+ // Reconstruction from roughly 1/9th resolution makes genuine depth blur
+ // obvious without a GPU readback, full-size filter or full-size new canvas.
+ const scale=Math.min(1/8.5,160/source.width,112/source.height);
+ const width=Math.max(1,Math.round(source.width*scale)),height=Math.max(1,Math.round(source.height*scale));
+ const blur=document.createElement('canvas'),mask=document.createElement('canvas');
+ blur.width=mask.width=width;blur.height=mask.height=height;
+ const b=blur.getContext('2d'),m=mask.getContext('2d');
+ const image=m.createImageData(width,height),d=image.data;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4;d[i]=d[i+1]=d[i+2]=255;d[i+3]=Math.round(cinematicDistanceAlpha((x+.5)/width,(y+.5)/height)*255);
+ }
+ m.putImageData(image,0,0);
+ return {blur,mask,b,width,height,sourceW:source.width,sourceH:source.height,apertures:new Map()};
+}
+function aperture(r,color){
+ let sprite=r.apertures.get(color);if(sprite)return sprite;
+ // A softly feathered nine-blade aperture with bright rim and warm centre;
+ // rendered once per actual source colour, not a prepainted screen overlay.
+ sprite=document.createElement('canvas');sprite.width=sprite.height=32;const p=sprite.getContext('2d');
+ const grad=p.createRadialGradient(16,16,1,16,16,15);
+ grad.addColorStop(0,color);grad.addColorStop(.58,color);grad.addColorStop(.78,color);grad.addColorStop(1,'transparent');
+ p.fillStyle=grad;p.beginPath();p.arc(16,16,15,0,Math.PI*2);p.fill();
+ // Gentle rim has no hard rings or stray stars.
+ p.globalAlpha=.22;p.strokeStyle=color;p.lineWidth=1.4;p.beginPath();p.arc(16,16,11.5,0,Math.PI*2);p.stroke();
+ if(r.apertures.size>=16)r.apertures.delete(r.apertures.keys().next().value);
+ r.apertures.set(color,sprite);return sprite;
+}
+export function cinematicBokehSources(sources,camera,w,h,day=0,focus=[]){
+ if(!camera||!Number.isFinite(camera.x+camera.y+camera.zoom))return [];
+ const out=[];
+ for(const s of sources||[]){
+  if(!s||!Number.isFinite(s.x+s.y)||s.sourceActive===false)continue;
+  const intensity=clamp((s.intensity??.65)*(s.flicker??1));if(intensity<.24)continue;
+  const x=w/2+(s.x-camera.x)*camera.zoom,y=h/2+(s.y-camera.y-(s.groundLift||0)-(s.bokehLift||0))*camera.zoom;
+  if(x< -30||x>w+30||y< -30||y>h+30)continue;
+  const depth=cinematicDistanceAlpha(x/w,y/h);
+  if(depth<.18||focus.some(p=>Math.hypot(x-p.x,y-p.y)<(p.radius||36)*1.32))continue;
+  const radius=(12+Math.min(24,(s.radius||90)*.11*camera.zoom))*depth;
+  // Daytime fixtures can still be bright; dim visible bloom with daylight.
+  const alpha=depth*intensity*(.73-.40*clamp(day));
+  if(alpha<.06)continue;
+  const color=typeof s.color==='string'&&/^#[0-9a-f]{6}$/i.test(s.color)?s.color:'#ffd9a2';
+  out.push({x,y,radius,alpha,color,score:alpha*radius});
+ }
+ out.sort((a,b)=>b.score-a.score);return out.slice(0,12);
+}
+export function applyCinematicDepthBlur(ctx,{w,h,focus=[],lights=[],strength=1,snapshotKey=null}={}){
+ if(!enabled||strength<=0||!ctx?.canvas?.width||!ctx.canvas.height||typeof document==='undefined')return false;
+ const source=ctx.canvas;if(source.width<96||source.height<80)return false;
+ w=Number(w)||source.width;h=Number(h)||source.height;
+ // This public compositor expects a full isolated canvas, no world-space
+ // transform or direct split clip. World caller below bypasses shared panes.
+ let r=cache.get(source);
+ if(!r||r.sourceW!==source.width||r.sourceH!==source.height){r=newSurface(source);cache.set(source,r);}
+ const {blur,mask,b,width,height}=r,sx=width/w,sy=height/h;
+ const reuse=snapshotKey!==null&&r.snapshotKey===snapshotKey;
+ if(!reuse){
+ b.save();b.setTransform(1,0,0,1,0,0);b.globalAlpha=1;b.globalCompositeOperation='copy';
+ b.filter='none';b.imageSmoothingEnabled=true;b.imageSmoothingQuality='medium';b.drawImage(source,0,0,width,height);
+ b.globalCompositeOperation='screen';
+ for(const light of lights){
+  const rx=Math.max(1.2,light.radius*sx),ry=Math.max(1.2,light.radius*sy);
+  b.globalAlpha=Math.min(.70,light.alpha);b.drawImage(aperture(r,light.color),light.x*sx-rx,light.y*sy-ry,rx*2,ry*2);
+ }
+ b.globalAlpha=1;b.globalCompositeOperation='destination-in';b.imageSmoothingEnabled=false;b.drawImage(mask,0,0);
+ b.globalCompositeOperation='destination-out';
+ for(const point of focus){
+  if(!Number.isFinite(point.x+point.y)||point.x< -80||point.y< -80||point.x>w+80||point.y>h+80)continue;
+  const x=point.x*sx,y=point.y*sy,radius=Math.max(5,(point.radius||36)*Math.min(sx,sy));
+  const gradient=b.createRadialGradient(x,y,radius*.78,x,y,radius*1.40);
+  gradient.addColorStop(0,'#ffffffff');gradient.addColorStop(1,'#ffffff00');
+  b.fillStyle=gradient;b.fillRect(x-radius*1.42,y-radius*1.42,radius*2.84,radius*2.84);
+ }
+ b.restore();r.snapshotKey=snapshotKey;
+ }
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=clamp(strength);ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium';ctx.drawImage(blur,0,0,source.width,source.height);ctx.restore();return true;
+}
+export function cinematicFocusPoints(camera,w,h,party,ownerIds){
+ if(!camera||!Number.isFinite(camera.x+camera.y+camera.zoom))return [];
+ return (party||[]).filter(p=>p&&p.hp>0&&!p.room&&(!ownerIds?.length||ownerIds.includes(p.id)))
+ .map(p=>({x:w/2+(p.x-camera.x)*camera.zoom,y:h/2+(p.y-camera.y-(p.jumpHeight||0)-(p.groundHeight||0)-24)*camera.zoom,radius:Math.max(40,66*camera.zoom)}));
+}
+export function cinematicBlurAllowed(renderer,g,party=g.players){
+ return enabled&&!renderer.splitChild&&g.phase==='play'&&!g.openingBoard&&!g.worldTravel&&!g.portalTransition&&!g.liveEditView&&!g.trainTest?.preparing&&!g.trainTest?.wildLandsOverview&&!diagnosticLightingViewEnabled()&&
+  !party?.some(p=>p.ui&&(!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id)));
+}
+// Slow-world protection: sustained missed 30-fps frames ease the optional
+// optical composite out; recovery needs two seconds of actual headroom.
+// Hysteresis and alpha easing prevent per-frame on/off flicker.
+export function advanceCinematicBudget(state,now,forcePause=false){
+ if(!state)return {last:now,debt:0,paused:forcePause,alpha:forcePause?0:1,headroom:0};
+ const dt=Math.min(50,Math.max(0,now-state.last));state.last=now;
+ if(dt>34.5)state.debt=Math.min(40,state.debt+2);
+ else if(dt<30)state.debt=Math.max(0,state.debt-1);
+ if(!state.paused&&(state.debt>=24||forcePause)){state.paused=true;state.headroom=0;}
+ if(state.paused){
+  state.headroom=!forcePause&&dt<28?state.headroom+dt:0;
+  if(state.headroom>=2000){state.paused=false;state.debt=0;}
+ }
+ const goal=state.paused?0:1;state.alpha+=(goal-state.alpha)*(1-Math.exp(-dt/150));
+ if(Math.abs(goal-state.alpha)<.012)state.alpha=goal;
+ return state;
+}
+export function applyCinematicWorldBlur(renderer,g,w,h,party=g.players,camera=renderer.camera,extra=[]){
+ // Direct split canvases share a root and nonrectangular clipped cells; no
+ // neighboring view is sampled. Keep split play sharp and cheap by design.
+ if(!cinematicBlurAllowed(renderer,g,party))return false;
+ // Only a live browser has meaningful presentation frame intervals;
+ // headless native renderer tests intentionally render at their own cadence.
+ let strength=1;
+ if(typeof globalThis.requestAnimationFrame==='function'&&globalThis.document?.visibilityState==='visible'){
+  const state=advanceCinematicBudget(budgets.get(renderer),performance.now(),reduceEffects(g));budgets.set(renderer,state);strength=state.alpha;
+  if(strength===0)return false;
+ }else if(reduceEffects(g))return false;
+ const focus=cinematicFocusPoints(camera,w,h,party,renderer.cameraOwnerIds);
+ const additional=typeof extra==='function'?extra():extra;
+ const primary=Array.isArray(additional)?renderer.animator?.lighting?.sources??lightSources(g):additional.primary??lightSources(g),extras=additional.extra??additional;
+ const sources=extras.length?[...primary,...extras]:primary,lights=cinematicBokehSources(sources,camera,w,h,g.trainTest?.design?.activeRoom?0:daylight(g),focus);
+ // An identical stable world tick may render twice on a high-refresh display.
+ // Cache only the exact same camera/scene/light signature, never reproject
+ // a moving scene or copy a neighboring view. No stale moving actors.
+ const stable=(!g.weather||g.weather.type==='clear')&&!g.effects?.length&&!g.spells?.length&&!g.fireballs?.length&&!party.some(p=>p.moving||p.attack||p.jumpHeight||p.trainRide||p.vehicleId)&&
+  !g.enemies?.some(e=>e.hp>0&&(e.moving||e.attack)&&Math.abs(e.x-camera.x)<w/camera.zoom&&Math.abs(e.y-camera.y)<h/camera.zoom);
+ const snapshotKey=stable?JSON.stringify([g.time,g.trainTest?.time,g.sky?.elapsed,g.seed,g.generatedEnvironment,g.uiRevision,g.house?.destructionRevision,g.trainTest?.design?.activeRoom,camera.x,camera.y,camera.zoom,w,h,focus,lights]):null;
+ return applyCinematicDepthBlur(renderer.ctx,{w,h,focus,lights,strength,snapshotKey});
+}

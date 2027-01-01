@@ -14,13 +14,20 @@ fs.mkdirSync(out,{recursive:true});
 const tar=out+'.input.tar';const fd=fs.openSync(tar,'wx');
 try{x('git',['-c','core.autocrlf=false','archive','--format=tar',ref,'--',...roots],{stdio:['ignore',fd,'inherit']});}finally{fs.closeSync(fd);}
 x('tar',['-xf',tar,'-C',out],{stdio:'inherit'});fs.unlinkSync(tar);
-const dirs=new Map();
+const dirs=new Map(),activeOwners=new Map();
+// Alpha325 capacity: identical historical graphical asset subsets may
+// reuse the active release's complete, immutable byte-identical directory.
+// Keep audio, all Git history, and every active offline-file path untouched.
+const activeAliasKinds=new Set(['humanoid-hd','tv-arena','astronomy','controller-ui','particles','ui-parchment']);
 for(const r of rows){
  const m=/^((?:original|releases\/[^/]+)\/assets\/(music|sfx|humanoid-hd|ui|ui-parchment|particles|villagers|reaper|murk-wolf|tv-arena|astronomy|controller-ui|forest-understory|pixel-recipes|greyhaven))\/(.+)$/.exec(r.file);
- if(!m||r.file.startsWith(active+'/'))continue;
- let d=dirs.get(m[1]);if(!d){d={dir:m[1],kind:m[2],files:new Map()};dirs.set(m[1],d);}d.files.set(m[3],r.hash);
+ if(!m)continue;
+ const activeAsset=r.file.startsWith(active+'/');
+ if(activeAsset&&!activeAliasKinds.has(m[2]))continue;
+ const catalogue=activeAsset?activeOwners:dirs;
+ let d=catalogue.get(m[1]);if(!d){d={dir:m[1],kind:m[2],files:new Map()};catalogue.set(m[1],d);}d.files.set(m[3],r.hash);
 }
-const owners=[],redirects=new Map(),used=new Set();
+const owners=[...activeOwners.values()],redirects=new Map(),used=new Set();
 for(const d of [...dirs.values()].sort((a,b)=>b.files.size-a.files.size)){
  const owner=owners.find(o=>o.kind===d.kind&&[...d.files].every(([f,h])=>o.files.get(f)===h));
  if(owner)redirects.set(d.dir+'/',owner.dir+'/');else owners.push(d);

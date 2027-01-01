@@ -1,0 +1,90 @@
+
+/* The traveler’s book uses the same parchment and leather art as Pixel Book. */
+body #field-kit-dialog.field-guide-book[open] {
+ display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;
+ width:min(1080px,96dvw)!important;height:min(760px,94dvh);max-height:94dvh!important;
+ box-sizing:border-box;margin:auto;padding:8px!important;overflow:hidden;
+ border:3px solid #9b7545!important;border-radius:9px!important;border-image:none!important;
+ background:#342118!important;color:#2f2418!important;box-shadow:0 20px 65px #000b,inset 0 0 0 4px #23151a!important;
+ font:calc(15px * var(--ui-scale,1))/1.4 Georgia,serif;
+}
+body #field-kit-dialog.field-guide-book::backdrop{background:#101411b2}
+body #field-kit-dialog.field-guide-book>header,body #field-kit-dialog.field-guide-book>footer{
+ padding:5px 10px!important;gap:10px;background:#251d17!important;border:0!important;
+ color:#f5e4bd!important;
+}
+body #field-kit-dialog.field-guide-book>header h2{font:bold 18px Georgia,serif!important;color:#f5e4bd!important}
+body #field-kit-dialog.field-guide-book>footer p{font-size:12px;color:#f5e4bd!important;margin:0;text-align:center}
+body #field-kit-dialog.field-guide-book>header .eyebrow{color:#d0a65f!important;letter-spacing:.14em}
+body #field-kit-dialog.field-guide-book>header button{min-height:34px!important;padding:3px 10px!important;background:#f0d49a!important;color:#37291e!important;border:1px solid #93652e!important;border-radius:3px!important;border-image:none!important;font:bold 14px Georgia,serif}
+.field-guide-spread{
+ min-height:0;min-width:0;display:grid;position:relative;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+ margin:3px 0;background:#502e35 url('../assets/portable-library/physical/outside-board-v3.png') center/100% 100%;
+ border:4px solid #48262d;border-radius:6px;padding:10px 14px 14px;box-shadow:inset 0 0 0 2px #c5a359,0 5px 4px #100a08;
+}
+.field-guide-spread::after{content:'';position:absolute;left:50%;top:12px;bottom:15px;width:18px;transform:translateX(-50%);pointer-events:none;background:linear-gradient(90deg,transparent,#7b4b263c 40%,#603b264e 49%,#f8d9a17a 54%,transparent);z-index:3}
+.field-guide-index,.field-guide-page{box-sizing:border-box;min-width:0;min-height:0;position:relative;background:#f3e1b0 url('../assets/portable-library/page-a-v2.png') center/100% 100%;box-shadow:0 4px 0 #b7905d,0 7px 0 #7c5634,0 10px 0 #c39765;border-radius:5px 2px 5px 5px}
+.field-guide-index{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:clamp(12px,2.1vw,32px);text-align:center;border-right:1px solid #98754c;background-image:url('../assets/portable-library/page-b-v2.png')}
+.field-guide-page{display:flex;flex-direction:column;align-items:stretch;padding:clamp(13px,1.8vw,28px);border-left:1px solid #ad8a5c}
+body #field-kit-dialog.field-guide-book .field-guide-index :is(h2,p),body #field-kit-dialog.field-guide-book .field-guide-page :is(h2,h3,p,small,label){color:#42301e!important;text-shadow:none!important}
+.field-guide-emblem{display:grid;place-items:center;width:66px;height:66px;border:2px solid #ad8456;border-radius:50%;background:#71442a15;box-shadow:0 0 0 4px #b98e5429}
+.field-guide-emblem .play-chrome-icon{width:56px;height:56px}
+.field-guide-imprint,.field-guide-chapter{font:700 11px system-ui;letter-spacing:.17em;color:#82562f;text-align:center}
+body #field-kit-dialog.field-guide-book .field-guide-title{font:bold clamp(24px,3vw,47px) Georgia,serif;margin:0;flex:0}
+body #field-kit-dialog.field-guide-book .field-guide-owner{font:italic 15px Georgia,serif;margin:0 0 5px}
+body #field-kit-dialog.field-guide-book nav{display:flex;flex-direction:column;gap:6px;width:100%;max-width:255px;position:static;padding:6px 0!important;background:transparent!important;overflow:visible}
+body #field-kit-dialog.field-guide-book nav button{font:700 16px Georgia,serif;text-align:left;min-height:42px;padding:8px 13px!important;border:1px solid #b98b53!important;border-radius:3px!important;border-image:none!important;background:#efd9a7!important;color:#563922!important;box-shadow:0 2px 1px #a0734140!important}
+body #field-kit-dialog.field-guide-book nav button.selected{background:#75402f!important;color:#fff0cc!important;border-color:#b18b50!important;box-shadow:inset 0 0 0 1px #ceab73!important}
+body #field-kit-dialog.field-guide-book :is(button,summary):focus-visible{outline:3px solid #ca7d22!important;outline-offset:2px!important}
+body #field-kit-dialog.field-guide-book .field-guide-description{font:italic 15px/1.4 Georgia,serif;margin:8px 0 0;max-width:280px}
+body #field-kit-dialog.field-guide-book .field-guide-heading{text-align:center;font:bold clamp(20px,2.5vw,36px) Georgia,serif;flex:0;margin:4px 0 8px;border-bottom:1px solid #b19466;padding-bottom:8px}
+body #field-kit-dialog.field-guide-book .field-body{
+ flex:1;min-height:0;max-height:none!important;padding:4px 5px 8px!important;background:transparent!important;
+ color:#42301e!important;overscroll-behavior:contain;scrollbar-color:#967142 #e9d19c55;scrollbar-width:thin;
+}
+body #field-kit-dialog.field-guide-book .field-body :is(.field-card,.field-combo-entry,.field-training-summary,.field-guide-controls section){background:#f6e6bfaa!important;color:#3b2b1c!important;border:1px solid #bc965e!important;border-radius:4px!important;box-shadow:none!important}
+body #field-kit-dialog.field-guide-book .field-body .field-card{padding:0!important}
+body #field-kit-dialog.field-guide-book .field-body .field-card-select{background:#f6e6bfa0!important;color:#3b2b1c!important;border:0!important;border-radius:4px!important;min-height:68px;box-shadow:none!important;padding:9px!important}
+body #field-kit-dialog.field-guide-book .field-body .field-card-select:hover{background:#e4c68b!important}
+body #field-kit-dialog.field-guide-book .field-body .field-card-select small.is-missing{color:#852d22!important}
+body #field-kit-dialog.field-guide-book .field-body .field-card-select small.is-ready{color:#205730!important}
+body #field-kit-dialog.field-guide-book .field-body .field-card-select :is(canvas,.field-skill-icon){background:#9a6e3a20!important;border:1px solid #bd9966;border-radius:3px;box-shadow:none!important}
+body #field-kit-dialog.field-guide-book .field-body .field-combo-entry summary{background:transparent!important;color:#3b2b1c!important}
+body #field-kit-dialog.field-guide-book .field-body .field-combo-entry[open] summary{background:#dbbc81!important}
+body #field-kit-dialog.field-guide-book .field-body .field-combo-entry p{color:#513923!important}
+body #field-kit-dialog.field-guide-book .field-body .field-combo-label{color:#6e4d29!important}
+body #field-kit-dialog.field-guide-book .field-body .skill-overview{color:#4b3420!important;border-color:#bf9964!important;padding:4px 0 10px;gap:10px}
+body #field-kit-dialog.field-guide-book .field-body .skill-points strong{color:#7b4927}
+body #field-kit-dialog.field-guide-book .field-body .skill-experience span{color:#634524}
+.field-guide-controls .game-help-context{margin:0 0 12px}
+.field-guide-controls .game-help-context:empty{display:none}
+.field-guide-controls .game-control-groups{display:grid;gap:10px}
+.field-guide-controls section{padding:10px 12px}
+.field-guide-controls h3{margin:0 0 8px}
+.field-guide-controls dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0}
+.field-guide-controls dd{margin:0;font-weight:bold;text-align:right}
+.field-guide-controls .last-encounter{margin-top:12px}
+@media(max-width:680px),(orientation:portrait){
+ body #field-kit-dialog.field-guide-book[open]{width:min(560px,96dvw)!important;height:min(840px,94dvh);padding:5px!important}
+ .field-guide-spread{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:8px 8px 12px;gap:0}
+ .field-guide-spread::after{display:none}
+ .field-guide-index{padding:6px 7px;gap:0;justify-content:flex-start;box-shadow:none;border:0;border-radius:5px 5px 0 0;background-image:none}
+ .field-guide-page{padding:10px;border:0;border-radius:0 0 5px 5px}
+ .field-guide-index :is(.field-guide-emblem,.field-guide-title,.field-guide-imprint,.field-guide-owner,.field-guide-description){display:none!important}
+ body #field-kit-dialog.field-guide-book nav{flex-direction:row;overflow-x:auto;max-width:none;gap:3px;padding:0!important}
+ body #field-kit-dialog.field-guide-book nav button{flex:1;min-width:0;white-space:nowrap;font-size:13px!important;min-height:44px!important;padding:4px 6px!important;text-align:center}
+ body #field-kit-dialog.field-guide-book .field-guide-heading{font-size:25px;margin-bottom:4px;padding-bottom:4px}
+ body #field-kit-dialog.field-guide-book .field-body .field-bento-grid{grid-template-columns:1fr}
+}
+body.touch-input-playing[data-screen="play"] #play #board-button{
+ position:absolute;left:calc(var(--touch-rail-left) + var(--hud-icon-size) + var(--hud-icon-gap));right:auto;top:auto;
+ bottom:calc(max(12px, env(safe-area-inset-bottom)) + 152px)
+}
+
+body #field-kit-dialog.field-guide-book .field-card-tooltip :is(p,small,label,h3){color:#fff0ce!important}
+
+body #field-kit-dialog.field-guide-book nav button{width:100%;white-space:nowrap}
+body #field-kit-dialog.field-guide-book .field-guide-index .field-guide-description{margin:12px 0 0!important;}
+@media(max-width:680px),(orientation:portrait){body #field-kit-dialog.field-guide-book nav button{width:auto;flex:1}}
+
+@media(max-width:680px),(orientation:portrait){body #field-kit-dialog.field-guide-book nav .field-guide-roman{display:none} body #field-kit-dialog.field-guide-book nav button{font-size:12px!important;padding:4px 3px!important}}

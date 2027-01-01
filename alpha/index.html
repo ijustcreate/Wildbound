@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.317/">
+    <base href="../releases/alphav0.326/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.317">
-    <meta name="wildbound-web-build" content="alphav0.317" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.326">
+    <meta name="wildbound-web-build" content="alphav0.326" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · alphav0.317</title>
+    <title>Wildbound — The Living Board · Alpha 326</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -585,8 +585,17 @@
           <button id="fullscreen-button" class="camp-fullscreen" role="switch" aria-checked="false"><span class="switch-art" aria-hidden="true"></span>Toggle fullscreen</button>
               <label class="check-row"><input id="cel-shading-toggle" type="checkbox" aria-describedby="cel-shading-help" /> Cel-shaded painting</label>
               <p id="cel-shading-help" class="subtle">Angular cutout shapes, flat painted tones and sharper silhouettes.</p>
-            <label class="check-row"><input id="crt-filter-toggle" type="checkbox" aria-describedby="crt-filter-help" /> CRT display filter</label>
-            <p id="crt-filter-help" class="subtle">Gentle scanlines, phosphor glow and curved-screen shading.</p>
+            <label class="field-label" for="crt-filter-toggle">CRT DISPLAY PROFILE</label>
+            <select id="crt-filter-toggle" aria-describedby="crt-filter-help"><option value="off">Off</option><option value="original">Original CRT</option><option value="aperture">Aperture Grille · Monitor</option><option value="shadow-mask">Shadow Mask · Arcade</option><option value="composite">Composite · Television</option></select>
+            <p id="crt-filter-help" class="subtle">Original scanlines or three mathematical phosphor/beam profiles, keeping controls unchanged.</p>
+              <label class="check-row"><input id="cinematic-depth-blur-toggle" type="checkbox" aria-describedby="cinematic-depth-blur-help" /> Cinematic depth blur</label>
+              <p id="cinematic-depth-blur-help" class="subtle">Strong miniature tilt-shift and bokeh around defocused lights. Off by default; fades out when frame time is under pressure.</p>
+            <label class="field-label" for="graphics-camera-zoom">CAMERA ZOOM</label>
+            <select id="graphics-camera-zoom" aria-describedby="graphics-camera-zoom-help"><option value="near">Near (+18%)</option><option value="normal">Normal</option><option value="wide">Wide (−22%)</option></select>
+            <p id="graphics-camera-zoom-help" class="subtle">Choose your world view; party and vehicle framing still adjust automatically.</p>
+              <label class="field-label" for="pixel-lighting-tier">PIXEL LIGHTING</label>
+              <select id="pixel-lighting-tier" aria-describedby="pixel-lighting-help"><option value="classic">Classic (original)</option><option value="balanced">Balanced (material light)</option><option value="rich">Rich (more local effects)</option></select>
+              <p id="pixel-lighting-help" class="subtle">Classic keeps authored colors. Balanced adds cached material depth and local atmospheric effects. Rich raises effect budgets; existing cached scenery updates when reopened or restarted. AO and shadows remain separate controls.</p>
               <label class="check-row"><input id="dynamic-shadows-toggle" type="checkbox" aria-describedby="dynamic-shadows-help" /> Dynamic world shadows</label>
               <p id="dynamic-shadows-help" class="subtle">Real-time shadows for simple blobs.</p>
               <label class="check-row"><input id="ambient-occlusion-toggle" type="checkbox" aria-describedby="ambient-occlusion-help" /> Ambient occlusion</label>
