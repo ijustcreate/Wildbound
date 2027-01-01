@@ -225,7 +225,7 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
    f.vx*=Math.pow(.04,dt);
   }
   const beforeX=f.x;f.x=clamp(f.x+f.vx*dt,18,W-18);
-  if(f.grounded&&!f.attack&&!f.guard&&!f.crouch){const stride=f.cfg.id==='golem'?43:f.cfg.id==='imp'?34:39;f.stepPhase=((f.stepPhase||0)+Math.abs(f.x-beforeX)*Math.PI*2/stride)%(Math.PI*2);}
+  if(f.grounded&&!f.attack&&!f.crouch){const stride=f.cfg.id==='golem'?43:f.cfg.id==='imp'?34:39;f.stepPhase=((f.stepPhase||0)+Math.abs(f.x-beforeX)*Math.PI*2/stride)%(Math.PI*2);}
   if(!f.grounded||f.vy<0){f.vy+=590*dt;f.y+=f.vy*dt;if(f.y>=FLOOR){if(f.knockdown>0&&f.hp>0)emitSound('duel-knockdown');f.y=FLOOR;f.vy=0;f.grounded=true;f.landRecovery=Math.max(f.landRecovery,f.attack?.def?.air ? .10 : .065);if(f.attack?.def.air)f.attack=null;}}
   if(f.attack){f.attack.t+=dt;if(f.attack.t>=f.attack.def.total){f.attack=null;if(f.buffer&&f.bufferTime>0){const k=f.buffer;f.buffer=null;request(f,k);}}}
   f.energy=Math.min(100,f.energy+dt*2.0);
@@ -331,7 +331,7 @@ export function createWildsDuelGame({canvas=null,seed=0x7c5331,highScore=0,onSta
   ellipse(c,f.x,FLOOR+2,(f.cfg.id==='golem'?24:19)*shadowScale,4*shadowScale,'rgba(21,25,29,.47)');
   if(f.grounded&&f.landRecovery>0&&!f.knockdown){const pulse=Math.min(1,f.landRecovery/.08);c.globalAlpha=pulse*.55;for(let i=0;i<3;i++){rect(c,f.x-8-i*4,FLOOR-1-i,3-i,1,'#d4bfa0');rect(c,f.x+7+i*4,FLOOR-1-i,3-i,1,'#d4bfa0');}c.globalAlpha=1;}
   for(const t of f.trail||[]){c.globalAlpha=t.life*.9;drawWildsDuelFighter(c,{...f,x:t.x,y:t.y,attack:null,anim:{state_name:'walk',frame_index:f.anim.frame_index}},{x:t.x,y:t.y,face:f.face,scale:f.cfg.scale});c.globalAlpha=1;}
-  drawWildsDuelFighter(c,f,{x:f.x,y:f.y,face:f.face,scale:f.cfg.scale,flash:f.flash>0});
+  drawWildsDuelFighter(c,f,{x:f.x,y:f.y,face:f.face,scale:f.cfg.scale,flash:f.flash>0,time});
   if(f.labelTime>0&&f.hitLabel)text(c,f.hitLabel,clamp(f.x,54,W-54),Math.max(48,f.y-106),8,f.parry>0?'#fff3a3':'#b9e4df','center');
   if(f.parry>0){rect(c,f.x+f.face*17,f.y-39,3,2,'#d1f6e4');rect(c,f.x+f.face*20,f.y-43,1,5,'#fff2bc');}
  }

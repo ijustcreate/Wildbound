@@ -1,20 +1,21 @@
 // Original, deliberately authored full-body indexed combat sprite keyframes.
 // Runtime canvas cache is bounded by the exact finite character/frame/flash set.
+import {DUEL_LOCOMOTION_FRAMES,DUEL_LOCOMOTION_PALETTES,DUEL_LOCOMOTION_META} from './felix-arcade-wilds-duel-locomotion-data.mjs';
 import {DUEL_MOVES} from './felix-arcade-wilds-duel-combat.mjs';
 import {COMPETITIVE_FRAMES,COMPETITIVE_PALETTES,COMPETITIVE_MOTION} from './felix-arcade-wilds-duel-competitive-data.mjs';
 const caches=new Map(),packedPalettes=new Map(),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
-function pixelPalette(key,flash){const id=key+':'+(+flash);if(packedPalettes.has(id))return packedPalettes.get(id);const source=COMPETITIVE_PALETTES[key],out=new Uint32Array(source.length/4);for(let i=1;i<out.length;i++){const j=i*4,r=flash?244:source[j],g=flash?224:source[j+1],b=flash?188:source[j+2];out[i]=(0xff000000|(b<<16)|(g<<8)|r)>>>0;}packedPalettes.set(id,out);return out;}
+function pixelPalette(key,flash,locomotion=false){const id=(locomotion?'L:':'A:')+key+':'+(+flash);if(packedPalettes.has(id))return packedPalettes.get(id);const source=(locomotion?DUEL_LOCOMOTION_PALETTES:COMPETITIVE_PALETTES)[key],out=new Uint32Array(source.length/4);for(let i=1;i<out.length;i++){const j=i*4,r=flash?244:source[j],g=flash?224:source[j+1],b=flash?188:source[j+2];out[i]=(0xff000000|(b<<16)|(g<<8)|r)>>>0;}packedPalettes.set(id,out);return out;}
 
 function cached(ctx,id,key,flash){
- const record=COMPETITIVE_FRAMES[id]?.[key];if(!record)return null;
+ const loc=DUEL_LOCOMOTION_FRAMES[id]?.[key],record=loc||COMPETITIVE_FRAMES[id]?.[key];if(!record)return null;
  const k=id+':'+key+':'+(+flash);if(caches.has(k)){const value=caches.get(k);caches.delete(k);caches.set(k,value);return value;}
  let cv;try{if(typeof OffscreenCanvas==='function')cv=new OffscreenCanvas(record.w,record.h);else if(typeof document!=='undefined'){cv=document.createElement('canvas');cv.width=record.w;cv.height=record.h;}else cv=new ctx.canvas.constructor(record.w,record.h);}catch{return null}
- const c=cv.getContext('2d'),pixels=c.createImageData(record.w,record.h),raw=atob(record.indices),pal=COMPETITIVE_PALETTES[record.palette];
+ const c=cv.getContext('2d'),pixels=c.createImageData(record.w,record.h),raw=atob(record.indices),pal=(loc?DUEL_LOCOMOTION_PALETTES:COMPETITIVE_PALETTES)[record.palette];
  // RLE decodes directly into packed RGBA words on little-endian devices.
  // No temporary full-size indexed raster and no four byte assignments per
  // pixel. Original palette alpha/color and flash values are pixel exact.
- if(littleEndian){const out=new Uint32Array(pixels.data.buffer,pixels.data.byteOffset,pixels.data.byteLength/4),packed=pixelPalette(record.palette,flash);if(record.rle){let pos=0;for(let i=0;i<raw.length;i+=2){const n=raw.charCodeAt(i),v=packed[raw.charCodeAt(i+1)]||0;if(v)out.fill(v,pos,pos+n);pos+=n;}}else for(let i=0;i<out.length;i++)out[i]=packed[raw.charCodeAt(i)]||0;}
+ if(littleEndian){const out=new Uint32Array(pixels.data.buffer,pixels.data.byteOffset,pixels.data.byteLength/4),packed=pixelPalette(record.palette,flash,!!loc);if(record.rle){let pos=0;for(let i=0;i<raw.length;i+=2){const n=raw.charCodeAt(i),v=packed[raw.charCodeAt(i+1)]||0;if(v)out.fill(v,pos,pos+n);pos+=n;}}else for(let i=0;i<out.length;i++)out[i]=packed[raw.charCodeAt(i)]||0;}
  else {const unpacked=record.rle?new Uint8Array(record.w*record.h):null;if(unpacked){let pos=0;for(let i=0;i<raw.length;i+=2){const n=raw.charCodeAt(i);unpacked.fill(raw.charCodeAt(i+1),pos,pos+n);pos+=n;}}for(let i=0;i<record.w*record.h;i++){const val=unpacked?unpacked[i]:raw.charCodeAt(i),s=val*4,j=i*4;if(!val)continue;pixels.data[j]=flash?244:pal[s];pixels.data[j+1]=flash?224:pal[s+1];pixels.data[j+2]=flash?188:pal[s+2];pixels.data[j+3]=255;}}
  c.putImageData(pixels,0,0);const frame={...record,cv};if(caches.size>=120)caches.delete(caches.keys().next().value);caches.set(k,frame);return frame;
 }
@@ -30,7 +31,7 @@ function sample(clip,phase,u){
  else i=Math.min(frames.length-1,pi+1+Math.floor(clamp(u,0,1)*(frames.length-pi-2)));
  return clip+i;
 }
-function frameKey(f,id){
+export function duelCompetitiveFrameKey(f,id,time){
  const a=f.attack,k=a?.kind||'',down=f.hp===0||Number(f.knockdown)>0||Number(f.down)>0||f.state==='knockdown';
  if(down)return {key:'hurt',down:true};
  if(f.stun>0&&!f.guard&&!a)return {key:sample('hurt','loop',clamp(1-f.stun/.45,0,1))};
@@ -49,18 +50,34 @@ function frameKey(f,id){
   if(air&&phase==='startup'&&u<.18)key='jump';
   return {key,attack:phase==='active',air,kind:k};
  }
- if(f.guard||low)return {key:sample('guard','loop',clock*.6)};
+ if(low)return {key:sample('guard','loop',clock*.6)};
  if(air)return {key:sample('jump','loop',clamp(.5+(f.vy||0)/600,0,1)),air};
- if(f.anim?.state_name==='walk'||Math.abs(f.vx||0)>12)return {key:sample('step','loop',f.vx&&Math.sign(f.vx)!==(f.face||1)?1-gait:gait),walk:true};
+ const locomotion=DUEL_LOCOMOTION_META[id],vx=Number(f.vx)||0,forward=vx*(f.face||1)>=0;
+ // Dash/trail retains its old quick-stride pose; real walk and backward
+ // guarded footwork are distinct, only when actually moving.
+ if(f.dash>0)return {key:sample('step','loop',forward?gait:1-gait),walk:true};
+ if(locomotion&&Math.abs(vx)>3){const key=(forward?'walkF':'walkB')+Math.min(locomotion.samples-1,Math.floor(gait*locomotion.samples));return {key,gait,walk:true,forward};}
+ if(f.guard)return {key:sample('guard','loop',clock*.6)};
+ // A true calm idle loop, based on simulation time rather than draw rate.
+ // Portraits/static previews retain their existing exact art.
+ if(locomotion&&Number.isFinite(time)){const phase=((time/locomotion.idlePeriod)%1+1)%1;return {key:'rest'+Math.min(locomotion.samples-1,Math.floor(phase*locomotion.samples))};}
  return {key:sample('idle','loop',clock)};
 }
 export function drawCompetitiveDuelFighter(ctx,f,options={}){
  const cfg=f?.cfg||f,id=cfg?.id||f?.fighterId,frames=COMPETITIVE_FRAMES[id];if(!frames)return false;
  let x=options.x??f.x,y=options.y??f.y,face=options.face??f.face??1;
  if(!Number.isFinite(x)||!Number.isFinite(y))return false;
- const select=frameKey(f,id),frame=cached(ctx,id,frames[select.key]?select.key:'idle',!!options.flash);if(!frame)return false;
+ const select=duelCompetitiveFrameKey(f,id,options.time),frame=cached(ctx,id,(frames[select.key]||DUEL_LOCOMOTION_FRAMES[id]?.[select.key])?select.key:'idle',!!options.flash);if(!frame)return false;
  const scale=(options.scale??cfg.scale??4)/(id==='golem'?4.5:4);
  let dw=frame.w*scale,dh=frame.h*scale,anchor=frame.anchor*scale;
+ if(select.walk&&Number.isFinite(frame.sole)&&Number.isFinite(select.gait)){
+  // Continuous support-foot target within a rig-derived contact interval.
+  // The actor's actual travel cancels this inverse distance offset. Sample
+  // changes do not move a planted sole; mirror applies only at final draw.
+  const stride=DUEL_LOCOMOTION_META[id].stride,sign=select.forward?1:-1;
+  const rel=frame.contactRel-sign*stride*(select.gait-frame.contactStart);
+  anchor=frame.sole*scale-rel;
+ }
  if(select.attack){
   const def=f.attack?.def||DUEL_MOVES[select.kind],right=def?.box?.[1];
   if(Number.isFinite(right)){
