@@ -1,0 +1,1138 @@
+@import url("./felix-arcade-results.css");
+@import url('./felix-arcade-pinball-cabinet.css');
+/* A physical 1980s upright close-up, not a reskinned Wildbound menu.
+   Original cabinet art uses crisp chamfers, dark lacquer, a warm marquee,
+   restrained aqua/magenta side stripes and tactile plastic on the deck. */
+dialog:is(#felix-arcade-cabinet,[data-arcade-window]) {
+  color-scheme:dark;--cab-width: min(900px,calc(100vw - 28px));
+  --cab-height:calc(100dvh - 28px);--cab-edge:clamp(8px,1.1vw,14px);
+  width:var(--cab-width);max-width:none;max-height:var(--cab-height);
+  box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;
+  inset: auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+  background:transparent;color:#efe6d8;box-shadow:none;overflow:visible;
+  font:600 12px/1.3 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[open]{display:block}
+:is(#felix-arcade-cabinet,[data-arcade-window]) *,:is(#felix-arcade-cabinet,[data-arcade-window]) *::before,:is(#felix-arcade-cabinet,[data-arcade-window]) *::after{box-sizing:border-box}
+:is(#felix-arcade-cabinet,[data-arcade-window])::backdrop{background:#07101599;backdrop-filter:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-coop="true"]::backdrop{background:transparent;backdrop-filter:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-shell {
+  width:100%;max-height:var(--cab-height);overflow:clip;
+  background:#182128;position:relative;
+  border:var(--cab-edge) solid #573545;border-top-color:#b67a64;border-bottom-color:#251b2c;
+  border-radius:6px 6px 12px 12px;
+  box-shadow:0 0 0 2px #111921,0 5px 0 5px #101820,0 18px 60px #000b, inset 3px 0 #d78b65,inset -3px 0 #ae678e;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-shell::before,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-shell::after{
+  content:"";pointer-events:none;position:absolute;top:0;bottom:0;width:3px;z-index:2;
+  box-shadow:0 0 2px #0d171a;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-shell::before{left:0;background:#dd8c69}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-shell::after{right:0;background:#cc83a8}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee{
+  min-height:54px;height:clamp(58px,9vh,79px);position:relative;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;border:3px solid #0e171d;border-bottom:5px solid #101820;
+  background:repeating-linear-gradient(135deg,#0000 0 11px,#14293430 11px 12px),linear-gradient(110deg,#2d283a 0%,#543849 19%,#654453 53%,#4e3349 83%,#312537 100%);
+  box-shadow:inset 0 1px #88b6a2,inset 0 -2px #697f7b;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee-stripe{
+  width:76%;height:6px;position:absolute;bottom:5px;left:12%;
+  background:linear-gradient(90deg,#ca528a 0 18%,#e4af6c 18% 35%,#67c2ad 35% 65%,#e4af6c 65% 82%,#ca528a 82%);
+  opacity:.78;clip-path:polygon(0% 0%,100% 0%,98% 100%,2% 100%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-brand{
+  max-width:80%;position:relative;display:grid;gap:0;text-align:center;
+  transform:skew(-4deg);padding:2px 3px 9px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee-brand{
+  color:#f4d0a0;font:800 clamp(8px,1.6vw,13px)/1.1 "Courier New",monospace;letter-spacing:.20em;
+  text-shadow:1px 1px #101d21;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee-name{
+  color:#fff1b5;font:900 clamp(18px,5.1vw,36px)/1.04 "Arial Black","Segoe UI Black","Courier New",sans-serif;
+  letter-spacing:.08em;white-space:nowrap;
+  text-shadow:0 2px #7e4159,2px 2px #7e4159,3px 4px #18282d,0 0 10px #e8af657d;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-serial {
+  position:absolute;right:10px;top:8px;display:grid;justify-items:end;gap:3px;color:#a9b6b0;
+  font:700 8px/1 "Courier New",monospace;letter-spacing:.08em;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-serial-light{
+  width:7px;height:5px;background:#78dc9f;box-shadow:0 0 4px #78dc9f,inset 0 1px #d6ffc9;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-bezel{
+  padding:11px 15px 13px;background:#101820;position:relative;
+  border-top:3px solid #4a5659;border-bottom:3px solid #060d11;
+  box-shadow:inset 0 -3px #202e34;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-bezel::before,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-bezel::after{
+  content:"";position:absolute;width:5px;height:5px;background:#71858a;
+  top:5px;box-shadow:inset 1px 1px #b7bcb8, inset -1px -1px #172228;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-bezel::before{left:5px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-bezel::after{right:5px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-tube-frame{
+  padding:8px;border-radius:12px;background:#0b1117;
+  box-shadow:inset 0 0 0 2px #3c4c50,inset 0 3px 0 3px #030709,0 2px 1px #020609;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-crt {
+  width:100%;aspect-ratio:16/9;position:relative;isolation:isolate;border-radius:8px;overflow:hidden;
+  background:#141d21;box-shadow:inset 0 0 15px #030709;color:#eddfcf;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-game-screen{
+  width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:contain;
+  background:#0e1e20;touch-action:none;outline:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-glass{
+  position:absolute;inset:0;pointer-events:none;z-index:2;border-radius:inherit;
+  background:
+    linear-gradient(130deg,#b4dfcc10 0 8%,#fff0 8% 88%,#87bcb807 89%),
+    radial-gradient(ellipse at center,#0000 60%,#07121635 92%,#040b1095 100%),
+    repeating-linear-gradient(0deg,#0000 0 2px,#07161a28 2px 3px);
+  box-shadow:inset 0 0 8px #050d11;
+}
+/* Accessible choices occur inside the physical glass. They never spill over
+   the screen or obscure the joystick/buttons on short portrait/split views. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-screen-menu{
+  position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:8px;overflow:auto;padding:clamp(5px,1.8vw,18px);
+  background:linear-gradient(145deg,#17252aee,#121d24f2 63%,#201d2afa);
+  text-align:center;scrollbar-width:thin;overscroll-behavior:contain;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-screen-menu[hidden]{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-menu-kicker{
+  margin:0;color:#91ceba;font:800 clamp(8px,1.3vw,13px)/1 "Courier New",monospace;letter-spacing:.15em;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-menu-title{
+  margin:0;color:#f9e19b;font:900 clamp(16px,4.1vw,37px)/1 "Arial Black","Courier New",monospace;
+  letter-spacing:.06em;text-shadow:0 2px #7e4b5d,2px 3px #0e141a;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-menu-copy{
+  color:#cccfc4;margin:0;font:600 clamp(10px,1.7vw,14px)/1.23 system-ui,sans-serif;max-width:38ch;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) button{
+  color:#faead5;border:1px solid #385555;cursor:pointer;background:#1e363b;border-radius:3px;
+  text-shadow:none;transition:filter .1s,transform .1s,background .12s;padding:0;
+  font-family:inherit;box-shadow:none;touch-action:manipulation;user-select:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) button:hover{filter:brightness(1.13)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) button:active{transform:translateY(1px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) button:focus-visible{outline:2px solid #f4cf80;outline-offset:2px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-menu-confirm{
+  background:#efc681;border:2px solid #fff0b7;color:#23353a;font:900 13px/1 "Courier New",monospace;
+  min-height:32px;padding:7px 20px;box-shadow:0 3px #8d655a;
+}
+/* The engine paints its own true pixel-font title and result cards. These
+   hit targets align to the actual pixel-art Start line at y=168 or y=148. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-screen-menu:not(.cab-mode-upgrade){
+  background:transparent;pointer-events:none;padding:0;overflow:hidden;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-screen-menu:not(.cab-mode-upgrade) .cab-menu-confirm{
+  pointer-events:auto;position:absolute;left:50%;top:80.1%;transform:translate(-50%,-50%);
+  width:48%;height:11.7%;min-height:0;color:transparent;text-shadow:none;
+  background:transparent;border:1px solid transparent;box-shadow:none;padding:0;
+  border-radius:0;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-screen-menu:not(.cab-mode-upgrade) .cab-menu-confirm:hover{
+  border-color:#efc68199;background:#efc68117;filter:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-screen-menu:not(.cab-mode-upgrade) .cab-menu-confirm:focus-visible{
+  outline:1px dashed #f4cf80;outline-offset:1px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-mode-paused .cab-menu-confirm,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-mode-won .cab-menu-confirm,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-mode-lost .cab-menu-confirm{top:70.3% !important}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-mode-upgrade{justify-content:center;gap:5px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-mode-upgrade .cab-menu-title{font-size:clamp(12px,2.5vw,23px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-choices{width:min(100%,480px);display:grid;gap:6px;min-height:0;overflow:auto}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-choice{
+  --choice-color:#8dc8b2;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;text-align:left;
+  align-items:center;width:100%;padding:6px 8px;background:#22383f;border:2px solid #304e57;
+  color:#efe5cf;min-height:34px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-choice.cab-selected,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-choice:focus{
+  border-color:var(--choice-color);background:#344a50;outline:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-choice-number{
+  color:var(--choice-color);font:900 14px/1 "Courier New",monospace;border-right:1px solid #587077;padding-right:8px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-choice-copy{display:grid;gap:2px;min-width:0}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-choice-copy strong{color:#fce5a7;font-size:12px;line-height:1.1}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-choice-copy small{color:#ccd3cd;font-size:11px;line-height:1.12;font-weight:500}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck{
+  background:
+    linear-gradient(120deg,#9a5e52 0 13%,#b77761 13% 16%,#0000 16% 84%,#624451 84% 89%,#633e56 89%),
+    linear-gradient(#243b40,#18272e);
+  border:3px solid #263b40;border-top-color:#718787;border-bottom-color:#101820;
+  padding:8px clamp(9px,3vw,27px) 9px;
+  display:grid;grid-template-columns:minmax(70px,1fr) minmax(60px,1fr) minmax(95px,1.35fr);
+  gap:8px;align-items:end;justify-items:center;min-width:0;position:relative;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck::after{
+  content:"";position:absolute;left:5px;right:5px;height:2px;bottom:1px;
+  background:linear-gradient(90deg,#dd9b73 0 36%,#0000 36% 64%,#ba7197 64%);
+  pointer-events:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-caption{
+  color:#d6c4a8;font:800 clamp(8px,1.2vw,10px)/1.1 "Courier New",monospace;
+  letter-spacing:.06em;white-space:nowrap;text-shadow:1px 1px #121c21;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-joystick-column,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face-column,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-coin-column {
+  display:grid;justify-items:center;gap:5px;min-width:0;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-joystick{
+  width:clamp(67px,14vw,101px);aspect-ratio:1.25;min-height:64px;
+  position:relative;background:#26383e;border:2px solid #6d8885;border-radius:5px;
+  box-shadow:inset 2px 2px #344f52,inset -2px -2px #121e25,0 3px #0f1920;
+  touch-action:none;user-select:none;cursor:grab;--stick-x:0;--stick-y:0;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-base{
+  width:48%;height:52%;position:absolute;left:25%;top:30%;border-radius:50%;
+  background:radial-gradient(ellipse,#0b1218 0 39%,#57615d 41% 67%,#111b20 69% 76%,#0a1118 78%);
+  box-shadow:0 2px 2px #0a1216;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-stem{
+  width:12%;height:45%;left:44%;top:28%;position:absolute;z-index:1;
+  background:linear-gradient(90deg,#303a3e 0 25%,#bec5b6 27% 65%,#65716f 67%);
+  transform:rotate(calc(var(--stick-x) * 28deg)) translateY(calc(var(--stick-y) * 2px));
+  transform-origin:50% 90%;border-radius:2px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-knob{
+  width:29%;aspect-ratio:1;position:absolute;left:35.5%;top:13%;z-index:2;border-radius:50%;
+  background:radial-gradient(circle at 31% 24%,#fff2c5 0 8%,#ee8186 10% 30%,#c34c5c 32% 70%,#792e47 72%);
+  outline:2px solid #74394b;box-shadow:0 4px 0 #2e222e,0 4px 4px #0b171d;
+  transform:translate(calc(var(--stick-x)*13px),calc(var(--stick-y)*10px));pointer-events:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow{
+  position:absolute;color:#afc6bd;pointer-events:none;font-size:11px;line-height:1;
+  text-shadow:1px 1px #10232b;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow.north{left:43%;top:2%}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow.south{left:43%;bottom:1%}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow.east{right:2%;top:46%}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow.west{left:2%;top:46%}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-joystick[data-active=true]{border-color:#a5c7b1;cursor:grabbing}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-coin{
+  width:clamp(46px,10vw,69px);height:clamp(36px,8vw,49px);position:relative;
+  background:#141c23;border:3px solid #516465;box-shadow:0 3px #101820,inset 1px 1px #7d9189;
+  display:grid;place-items:center;color:#ffd27d;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-coin::before{
+  content:"";height:4px;width:61%;position:absolute;top:6px;background:#030b10;
+  border:1px solid #72857a;box-shadow:inset 0 1px #030809;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-coin-light{
+  margin-top:8px;background:#604631;color:#ffce80;border:1px solid #bf8654;
+  font:900 8px/1 "Courier New",monospace;letter-spacing:.05em;padding:3px;
+  box-shadow:inset 0 0 6px #eeb65d77;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face-buttons{
+  display:flex;gap:clamp(9px,2vw,18px);align-items:end;justify-content:center;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face{
+  width:clamp(43px,8vw,62px);aspect-ratio:1;border-radius:50%;
+  border:4px solid #18272f;color:#fff5df;
+  font:900 clamp(15px,2.4vw,25px)/1 "Arial Black","Courier New",monospace;
+  box-shadow:0 4px #0c151c, inset 1px 2px #fff3c777,inset -2px -3px #12202466;
+  text-shadow:0 1px #402f33;position:relative;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-start{background:linear-gradient(#6dc5a5 0 35%,#349a86 37% 72%,#22746b 74%)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-exit{background:linear-gradient(#e98da0 0 35%,#b65174 37% 72%,#743b58 74%)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face:disabled{opacity:.64;cursor:default}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face:active{
+  transform:translateY(3px);box-shadow:0 1px #0c151c,inset 1px 1px #fff3c777;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-footer{
+  min-height:24px;padding:4px 9px;display:flex;align-items:center;justify-content:space-between;
+  gap:6px;background:#18232b;border-top:2px solid #72566c;color:#b6c3b9;white-space:nowrap;
+  font:650 10px/1.1 "Courier New",monospace;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-high{color:#f9d491;font-weight:800;white-space:nowrap}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-footer-badge{color:#85c3ad;white-space:nowrap}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-sr-only{
+  position:absolute;inset:0 auto auto 0;overflow:hidden;clip-path:inset(0 100% 100% 0);width:1px;height:1px;white-space:nowrap;
+}
+/* Switch compact chrome based on actual owner pane, not the full viewport.
+   That makes side-by-side and horizontal co-op retain the whole play deck. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true]{--cab-edge:7px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-marquee{height:45px;min-height:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-brand{padding:1px 3px 4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-marquee-name{font-size:clamp(16px,3vw,21px);line-height:1}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-marquee-brand{font-size:9px;letter-spacing:.12em}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-marquee-stripe{height:3px;bottom:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-bezel{padding:6px 10px 7px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-tube-frame{padding:5px;border-radius:8px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-control-deck{padding:5px 9px 7px;min-height:0;gap:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-joystick{width:70px;min-height:56px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-face{width:48px;font-size:17px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-coin{width:49px;height:32px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-footer{min-height:19px;padding:3px 6px;font-size:9px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-menu-title{font-size:clamp(17px,3.7vw,26px)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-mode-upgrade .cab-menu-title{font-size:13px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-choice{padding:4px 5px;gap:5px;min-height:28px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-choice-number{font-size:12px;padding-right:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-choice-copy strong{font-size:11px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-choice-copy small{font-size:10px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-choices{gap:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true]{--cab-edge:5px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-marquee{height:35px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-brand{padding:0 3px 2px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-marquee-name{font-size:16px;letter-spacing:.04em}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-marquee-brand{font-size:7px;letter-spacing:.09em}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-serial{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-bezel{padding:4px 6px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-tube-frame{padding:4px;border-radius:6px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-control-deck{padding:4px 3px 4px;grid-template-columns:minmax(57px,1fr) minmax(37px,.65fr) minmax(84px,1.4fr);gap:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-face-buttons{gap:6px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-face{width:40px;border-width:3px;font-size:15px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-joystick{width:57px;min-height:43px;aspect-ratio:1.3}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-coin{width:42px;height:29px;border-width:2px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-coin-light{font-size:7px;padding:2px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-control-caption{font-size:7px;letter-spacing:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-footer{min-height:15px;padding:2px 5px;font-size:7px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-footer-badge{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-hint{overflow:hidden;text-overflow:ellipsis}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-screen-menu{gap:4px;padding:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-menu-kicker{font-size:8px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-menu-title{font-size:15px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-menu-copy{font-size:9px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-menu-confirm{min-height:25px;font-size:11px;padding:4px 10px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-mode-upgrade .cab-menu-title{font-size:11px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-choice{min-height:23px;padding:3px 4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-choice-copy strong{font-size:9px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-choice-copy small{font-size:8px}
+@media(prefers-reduced-motion:reduce){
+  :is(#felix-arcade-cabinet,[data-arcade-window]) button{transition:none}
+}
+
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-screen-menu:not(.cab-mode-upgrade) .cab-menu-confirm{min-height:0;padding:0}
+
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-glass{
+  background:radial-gradient(ellipse at center,#0000 75%,#08151a24 100%),
+    repeating-linear-gradient(0deg,#0000 0 2px,#07161a12 2px 3px);
+  box-shadow:inset 0 0 4px #050d11;
+}
+/* Each original machine retains its own colorway and native 16:9 CRT. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=star-runner] .cab-marquee{background:linear-gradient(110deg,#1e354d,#224d61 53%,#212c49)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=star-runner] .cab-marquee-name{color:#d2fffc;text-shadow:2px 2px #197d90,3px 4px #18282d}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=crystal-stack] .cab-marquee{background:linear-gradient(110deg,#402e65,#523c72 53%,#2e354d)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=crystal-stack] .cab-marquee-name{color:#ffe5ff;text-shadow:2px 2px #954ea6,3px 4px #18282d}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-secondary{background:linear-gradient(#e5ca80 0 35%,#aa883c 37% 72%,#75541e 74%)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face.cab-held{transform:translateY(3px);box-shadow:0 1px #0c151c,inset 1px 1px #fff3c777}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-action=true] .cab-start{touch-action:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-secondary=true] .cab-control-deck{grid-template-columns:minmax(56px,1fr) minmax(42px,.8fr) minmax(146px,1.7fr)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-secondary=true] .cab-face-buttons{gap:clamp(5px,1.4vw,14px)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-secondary=true] .cab-control-caption{letter-spacing:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-secondary=true][data-compact=true] .cab-control-deck{padding-inline:4px;grid-template-columns:minmax(57px,1fr) minmax(39px,.65fr) minmax(142px,1.6fr)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-secondary=true][data-tiny=true] .cab-control-deck{grid-template-columns:minmax(49px,1fr) minmax(34px,.65fr) minmax(108px,1.6fr);gap:2px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-secondary=true][data-tiny=true] .cab-face-buttons{gap:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-secondary=true][data-tiny=true] .cab-face{width:34px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-secondary=true][data-tiny=true] .cab-joystick{width:49px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-secondary=true][data-tiny=true] .cab-coin{width:34px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-action=true] .cab-hint{overflow:hidden;text-overflow:ellipsis;min-width:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=ironwood-siege] .cab-marquee{background:linear-gradient(110deg,#283e35,#435f47 53%,#3b4035)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=ironwood-siege] .cab-marquee-name{color:#eaf3c5;text-shadow:2px 2px #618450,3px 4px #18282d}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=underhold] .cab-marquee{background:linear-gradient(110deg,#3d3032,#6b4a33 53%,#342c3b)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=underhold] .cab-marquee-name{color:#ffdd91;text-shadow:2px 2px #a5743c,3px 4px #18282d}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=underhold] .cab-game-screen{cursor:crosshair}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=burrow-blitz] .cab-marquee{background:linear-gradient(110deg,#46302a,#764a2e 53%,#4a3750)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=burrow-blitz] .cab-marquee-name{color:#fff0a9;text-shadow:2px 2px #9b5638,3px 4px #18282d}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=bubble-burrow] .cab-marquee{background:linear-gradient(110deg,#244a55,#356879 53%,#3e496b)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=bubble-burrow] .cab-marquee-name{color:#dbffe6;text-shadow:2px 2px #419dad,3px 4px #18282d}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=frog-crossing] .cab-marquee{background:linear-gradient(110deg,#293f32,#527348 53%,#283c48)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=frog-crossing] .cab-marquee-name{color:#e5ffc2;text-shadow:2px 2px #4a9860,3px 4px #18282d}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=wilds-duel] .cab-marquee{background:linear-gradient(110deg,#374561,#59384c 53%,#473641)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=wilds-duel] .cab-marquee-name{color:#fff0c5;text-shadow:2px 2px #9e5367,3px 4px #18282d}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=wildbound-rally] .cab-marquee{background:linear-gradient(110deg,#403135,#7c4130 53%,#344c55)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=wildbound-rally] .cab-marquee-name{color:#fff0a9;text-shadow:2px 2px #ac6136,3px 4px #18282d}
+/* Invitations reserve input only until the named player answers/timeout;
+   each accepted score-race board has its own actual engine and controls. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-invites[hidden]{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-invites{display:grid;gap:3px;padding:4px 8px;background:#21353a;max-height:128px;overflow:auto;border-bottom:1px solid #798779}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-invite-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px;color:#ffdbad;font-size:11px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-invite-row strong{min-width:0;overflow:hidden;text-overflow:ellipsis}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-invite-row button{min-height:34px;padding:4px 8px;font-weight:800}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-invite-yes{background:#387d6e}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-invite-no{background:#76435c}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-owner-header{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-race-stage{display:grid;grid-template-columns:repeat(var(--race-cols,2),minmax(0,1fr));align-items:start;gap:5px;padding:5px;background:#111c24;max-height:calc(var(--cab-height) - 168px);overflow:auto;overscroll-behavior:contain}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-columns="1"] .cab-race-stage{--race-cols:1}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-owner-header{display:flex}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-primary-board .cab-bezel{padding:3px;border:1px solid #43565a}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-primary-board .cab-tube-frame{padding:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-board{min-width:0;background:#172731;border:1px solid #526c72;display:grid;gap:3px;padding:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-header{min-width:0;background:#30484b;color:#ffdfa7;justify-content:space-between;align-items:center;gap:4px;padding:4px 5px;font:800 10px/1.1 "Courier New",monospace}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-board .cab-party-header{display:flex}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-score{color:#b9e5cf;white-space:nowrap}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-viewport{position:relative;aspect-ratio:16/9;background:#101b21;overflow:hidden;border:2px solid #465e62;border-radius:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-screen{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;padding:4px;overflow:auto}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu[hidden]{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu button{padding:3px 8px;min-height:28px;background:#25434b;color:#fde6ad;border:1px solid #7b9b92;font-size:10px;font-weight:800}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-choice.cab-selected{border-color:#ffe0a0;background:#617064}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck{display:flex;gap:3px;justify-content:center;align-items:center;flex-wrap:wrap}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck button{height:36px;min-width:32px;padding:3px 5px;font:800 10px/1 "Courier New",monospace}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck .cab-party-stick{touch-action:none;min-width:40px;background:#435c62;font-size:22px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-action{background:#347b6a}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-leave{background:#8b455d}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-control-deck{padding-block:4px;min-height:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-footer{font-size:9px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=prize-claw] .cab-marquee{background:linear-gradient(110deg,#483352,#855674 53%,#35566a)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=prize-claw] .cab-marquee-name{color:#fff6d6;text-shadow:2px 2px #a65c8e,3px 4px #18282d}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-action,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-secondary,:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=wildbound-rally] .cab-secondary,:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=bubble-burrow] .cab-secondary{touch-action:none}
+/* Aspect ratio belongs to canvas, not the bordered glass enclosure. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-viewport{aspect-ratio:auto}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-screen{height:auto;aspect-ratio:16/9;object-fit:contain}
+/* On short landscape and compact portrait, stage flexes/scrolls rather than
+   clipping the fixed physical deck and B exit below the cabinet enclosure. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-shell,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-inviting=true] .cab-shell{display:flex;flex-direction:column;max-height:var(--cab-height)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-marquee,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-invites,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-control-deck,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-footer,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-inviting=true] .cab-marquee,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-inviting=true] .cab-invites,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-inviting=true] .cab-control-deck,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-inviting=true] .cab-footer{flex-shrink:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count]:not([data-race-count="1"]) .cab-race-stage,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-inviting=true] .cab-race-stage{min-height:0;max-height:none;flex:1 1 auto;overflow:auto;overscroll-behavior:contain}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-columns="3"] .cab-race-stage{--race-cols:3}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-columns="4"] .cab-race-stage{--race-cols:4}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count="3"] .cab-party-deck,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count="4"] .cab-party-deck{gap:2px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count="3"] .cab-party-deck button,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count="4"] .cab-party-deck button{height:34px;min-width:25px;padding-inline:3px;font-size:9px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count="3"] .cab-party-deck .cab-party-stick,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-race-count="4"] .cab-party-deck .cab-party-stick{min-width:29px;font-size:18px}
+
+/* Local arcade checkpoint controls are part of the physical cabinet, not an
+   extra system dialog. Keep them visible without obscuring the pause card. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-new-run{
+  pointer-events:auto;position:absolute;left:50%;bottom:3%;transform:translateX(-50%);
+  min-height:27px;padding:3px 9px;border:1px solid #b08b62;background:#253234;
+  font:700 10px/1.1 system-ui,sans-serif;letter-spacing:.07em;color:#f0d9ad;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-save-status{
+  color:#a6cbad;font:700 9px/1 system-ui,sans-serif;letter-spacing:.055em;white-space:nowrap;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-new{
+  background:#172b2b;color:#f1dcb5;border:1px solid #c6aa7b;padding:4px 7px;font-size:10px;min-height:26px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-footer .cab-hint{overflow:hidden;text-overflow:ellipsis;min-width:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-save-status{font-size:7px}
+
+/* Each physical machine has its own paint shop identity. A restrained dark
+   bezel retains high gameplay contrast and keeps the controls familiar. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"]{--cab-lit:#d2bd78;--cab-trim:#9a4775;--cab-case:#312344;--cab-shade:#111d2c}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="star-runner"]{--cab-lit:#8ceaf5;--cab-trim:#b876ff;--cab-case:#28395c;--cab-shade:#121930}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="crystal-stack"]{--cab-lit:#95ebd4;--cab-trim:#5d9fd1;--cab-case:#234952;--cab-shade:#162e39}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"]{--cab-lit:#f0cc8d;--cab-trim:#c7734f;--cab-case:#49382c;--cab-shade:#2a2830}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="underhold"]{--cab-lit:#e2cd94;--cab-trim:#8cbe83;--cab-case:#354238;--cab-shade:#1c252e}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="burrow-blitz"]{--cab-lit:#ffd3a4;--cab-trim:#c78e52;--cab-case:#603f34;--cab-shade:#2f2630}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"]{--cab-lit:#bef3c9;--cab-trim:#ed82b5;--cab-case:#375a5f;--cab-shade:#29464b}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="frog-crossing"]{--cab-lit:#c9e780;--cab-trim:#66c0a2;--cab-case:#405630;--cab-shade:#20362f}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"]{--cab-lit:#f7d89b;--cab-trim:#d77363;--cab-case:#633747;--cab-shade:#322738}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wildbound-rally"]{--cab-lit:#f8df85;--cab-trim:#56c5e1;--cab-case:#2c4c6b;--cab-shade:#202838}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="prize-claw"]{--cab-lit:#f2d6fb;--cab-trim:#ef87b5;--cab-case:#60445f;--cab-shade:#30243d}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet .cab-shell::before{background:var(--cab-lit,#dd8c69)}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet .cab-shell::after{background:var(--cab-trim,#cc83a8)}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet .cab-marquee{
+ background:repeating-linear-gradient(130deg,transparent 0 18px,#080e1b30 18px 21px,transparent 21px 30px),
+ linear-gradient(100deg,var(--cab-shade,#252c3d),var(--cab-case,#524553) 45%,var(--cab-shade,#252c3d));
+ box-shadow:inset 0 1px var(--cab-trim,#697f7b),inset 0 -2px #15222f;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet .cab-marquee-name{
+ color:var(--cab-lit,#fff1b5);text-shadow:0 2px #182431,2px 3px #0d141e,0 0 9px color-mix(in srgb,var(--cab-lit,#fff1b5) 45%,transparent);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet .cab-marquee-stripe{
+ background:linear-gradient(90deg,var(--cab-trim,#ca528a) 0 18%,var(--cab-lit,#e4af6c) 18% 35%,#151e27 35% 65%,var(--cab-lit,#e4af6c) 65% 82%,var(--cab-trim,#ca528a) 82%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet .cab-footer{border-top-color:var(--cab-trim,#72566c)}
+
+/* Native Ironwood cover plaque and transparent click target share the exact canvas-space location.
+   Hero selection keeps its existing 80.1% BEGIN target; pause and result cards are unchanged. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"][data-hero-choosing="false"] .cab-mode-title .cab-menu-confirm {
+  top:92%;width:44%;height:14%;
+}
+
+/* Wilds Duel only: classic attack matrix and compact second touch deck. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] [hidden]{display:none!important}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attacks{display:grid;grid-template-columns:repeat(3,minmax(36px,1fr));gap:4px;min-width:0;width:100%}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack,:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-option{font:bold 11px monospace;padding:4px;min-height:38px;border:2px solid #9a7764;background:#374b58;color:#f6e9c8;box-shadow:0 2px #10151c;border-radius:4px;touch-action:manipulation}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:nth-child(-n+3){background:#804f60;border-color:#d6a397}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:last-child{grid-column:span 3;background:#65613d;border-color:#e8cf80;min-height:28px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-title-tools{display:grid;width:100%;gap:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-option{min-height:29px;font-size:9px;padding:2px;white-space:nowrap}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"]:not([data-phase="title"]) .cab-duel-title-tools{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-touch2{grid-column:1/-1;display:grid;grid-template-columns:62px minmax(0,1fr);width:100%;gap:8px;align-items:center;background:#24434c;border:1px solid #72a5b0;padding:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;touch-action:none;background:#365a65;border:4px solid #6d9ea7;color:#e8f4f2;font-weight:bold}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-phase="playing"] .cab-face-buttons{display:flex;flex-direction:column;width:100%;gap:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-phase="playing"] .cab-face-buttons .cab-exit{height:24px;width:44px;font-size:11px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-phase="playing"] .cab-face-buttons .cab-face-column{display:flex;align-items:center;order:2}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-phase="playing"] .cab-control-deck{grid-template-columns:minmax(43px,.7fr) minmax(32px,.5fr) minmax(129px,2.1fr);align-items:center;padding:4px;gap:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-shell{display:flex;flex-direction:column;max-height:var(--cab-height);overflow:auto;overscroll-behavior:contain}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-race-stage{flex-shrink:1;min-height:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-control-deck{flex-shrink:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:active,:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-option:active{filter:brightness(1.3)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-hard-drop{background:linear-gradient(#e7ce82 0 35%,#ac782f 37% 72%,#71531f 74%)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=crystal-stack][data-compact=true] .cab-face-buttons{gap:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=crystal-stack][data-compact=true] .cab-face{width:39px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=crystal-stack][data-tiny=true] .cab-face{width:28px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game=crystal-stack][data-tiny=true] .cab-control-deck{grid-template-columns:minmax(49px,1fr) minmax(30px,.6fr) minmax(125px,1.8fr)}
+
+/* Midnight Hunt opens on the unchanged illustrated attract screen. The
+   title selector is real, visible UI rather than a transparent play hotspot. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-title-resume .cab-start-choices{
+ position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:78%;
+ display:flex;justify-content:center;gap:8px;pointer-events:auto;
+ padding:4px;background:#132527f2;border:1px solid #826d55;border-radius:2px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-start-choice{
+ min-width:0;flex:1;max-width:230px;min-height:clamp(32px,7vw,44px);
+ padding:5px 8px;border:2px solid #776c55;border-radius:2px;background:#233a3b;
+ color:#f6e2bb;font:900 clamp(12px,2.2vw,18px)/1.15 "Courier New",monospace;
+ pointer-events:auto;cursor:pointer;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-start-choice.cab-selected,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-start-choice:focus-visible{
+ border-color:#ffe1a3;background:#d9ae71;color:#243436;outline:1px solid #fbf0c3;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-start-choice{min-width:88px}
+
+/* Local Midnight Hunt save identity: no account or network dependency. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-editor{position:absolute;inset:auto 14% 5%;max-height:91%;overflow:auto;box-sizing:border-box;background:#15282beF;border:1px solid #d5b77e;border-radius:4px;color:#f7e9cc;display:grid;justify-items:center;gap:3px;padding:6px;pointer-events:auto;box-shadow:0 2px 12px #0009;font-size:clamp(11px,1.5vw,15px)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-editor strong{font-size:1.08em;letter-spacing:.09em}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-editor small{font-size:.85em;color:#d8c4a7;text-align:center}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-letters{display:flex;gap:10px;align-items:center}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-letter{display:grid;gap:1px;justify-items:stretch}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-editor button,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-change{border:1px solid #b99e73;border-radius:2px;background:#243c3e;color:#efe5d0;min-height:26px;min-width:42px;padding:2px 7px;font:inherit;cursor:pointer}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-character{font-weight:900;font-size:1.5em!important}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-editor .cab-selected,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-change.cab-selected{background:#edcc91;color:#16292a;border-color:#fff5c4;outline:1px solid #e6cea1}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-actions button{min-height:32px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-editor button:disabled{opacity:.45;cursor:not-allowed}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-tag{position:absolute;bottom:calc(7% + clamp(34px,7vw,48px));left:50%;transform:translateX(-50%);font-size:clamp(11px,1.6vw,16px);color:#f7db9b;text-shadow:0 1px 3px black;background:#15282bd9;padding:3px 8px;border-radius:3px;white-space:nowrap}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-change{flex:0 1 auto;min-height:clamp(32px,7vw,44px);font-weight:700}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu .cab-profile-editor{inset:2%;font-size:11px;gap:2px;padding:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu .cab-profile-letter button{min-height:20px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu .cab-profile-actions button{min-height:24px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-profile-tag{color:#f4d9a5;background:#14292b;padding:2px 4px}
+@media(max-width:500px){:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-editor{inset:2% 7%;padding:3px;gap:2px}:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-editor .cab-profile-step{min-height:22px}:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-editor .cab-profile-character{min-height:30px}:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-tag{font-size:11px}}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-words .cab-profile-letters{gap:6px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-words .cab-profile-character{min-width:65px;font-size:1.15em!important;letter-spacing:.05em}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-words .cab-profile-step{min-width:65px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-profile-words .cab-profile-use{font-size:1em;font-weight:700}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu .cab-profile-words .cab-profile-character,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu .cab-profile-words .cab-profile-step{min-width:52px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-profile-words{background:#15282bf8;bottom:2%}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-title-resume .cab-start-choices{background:#142629f4;padding:5px;border:1px solid #a89775;border-radius:3px;bottom:2%;box-sizing:border-box}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-title-resume .cab-profile-tag{bottom:calc(2% + clamp(34px,7vw,48px) + 9px)}
+
+/* Cabinet pixel-material pass. Orthogonal step silhouettes rather than
+   antialiased circular vector controls. Layout sizes and input geometry are
+   intentionally untouched: the actual controls retain their full hit areas. */
+:is(#felix-arcade-cabinet,[data-arcade-window]){
+ --cab-step-cut:polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px));
+ --cab-small-cut:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+ --cab-pixel-disc:polygon(31% 0,69% 0,69% 6%,81% 6%,81% 12%,88% 12%,88% 19%,94% 19%,94% 31%,100% 31%,100% 69%,94% 69%,94% 81%,88% 81%,88% 88%,81% 88%,81% 94%,69% 94%,69% 100%,31% 100%,31% 94%,19% 94%,19% 88%,12% 88%,12% 81%,6% 81%,6% 69%,0 69%,0 31%,6% 31%,6% 19%,12% 19%,12% 12%,19% 12%,19% 6%,31% 6%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-shell{
+ border-radius:0;clip-path:var(--cab-step-cut);box-shadow:inset 3px 0 #d78b65,inset -3px 0 #9c6383,inset 0 3px #dbac8c,inset 0 -3px #111a20;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet .cab-marquee{
+ background:repeating-linear-gradient(90deg,transparent 0 23px,#10182238 23px 25px),linear-gradient(180deg,var(--cab-case,#524553) 0 10%,var(--cab-shade,#252c3d) 10% 18%,var(--cab-case,#524553) 18% 83%,var(--cab-shade,#252c3d) 83% 100%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet .cab-marquee-stripe{clip-path:var(--cab-small-cut)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-tube-frame{
+ border-radius:0;clip-path:var(--cab-step-cut);box-shadow:inset 0 0 0 2px #58666a,inset 0 0 0 5px #111b21,inset 2px 2px #88928e;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-crt{border-radius:0;clip-path:var(--cab-small-cut);box-shadow:inset 0 0 0 2px #0b171a}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-glass{
+ /* Reflection previously used two diagonal triangular washes, including
+    one over the lower-right glass. They must not paint above menu controls.
+    Keep actual CRT scanlines with a restrained, orthogonal corner rim. */
+ z-index:1;border-radius:0;
+ background:linear-gradient(90deg,#08151a22 0 2px,transparent 2px calc(100% - 2px),#08151a22 calc(100% - 2px)),repeating-linear-gradient(0deg,#0000 0 2px,#07161a1e 2px 3px);
+ box-shadow:inset 0 0 0 2px #07161922;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-glass{
+ background:repeating-linear-gradient(0deg,#0000 0 2px,#07161a12 2px 3px);box-shadow:inset 0 0 0 1px #07161933;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-screen-menu{z-index:2}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck{
+ background:linear-gradient(90deg,#8b5a54 0 5%,#b77964 5% 7%,#273e43 7% 93%,#986482 93% 95%,#624451 95%);
+ box-shadow:inset 0 3px #324c4e,inset 0 -3px #12282d;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck::after{background:linear-gradient(90deg,#dd9b73 0 14%,#b77964 14% 32%,#0000 32% 68%,#986482 68% 86%,#ba7197 86%)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-joystick{border-radius:0;clip-path:var(--cab-small-cut);overflow:hidden;box-shadow:inset 2px 2px #597b78,inset -3px -3px #14252d,0 2px #101a21}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-base{
+ border-radius:0;clip-path:var(--cab-pixel-disc);background:linear-gradient(#151e25 0 15%,#78837b 15% 24%,#434e4c 24% 41%,#172227 41% 69%,#525e58 69% 84%,#0b141a 84% 100%);box-shadow:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-stem{border-radius:0;background:linear-gradient(90deg,#263238 0 24%,#b7bdb0 24% 64%,#6d7771 64% 83%,#303b3f 83%)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-knob{
+ border-radius:0;clip-path:var(--cab-pixel-disc);outline:none;border:2px solid #773547;
+ background:linear-gradient(#f4969b 0 16%,#e1737e 16% 38%,#bf4d60 38% 75%,#8b3851 75% 90%,#5c283f 90% 100%);box-shadow:inset 0 2px #ffd0c0,inset -2px -2px #74384a;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-knob::before{content:"";position:absolute;left:16%;top:12%;width:22%;height:15%;background:#ffe4c1;pointer-events:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow{
+ color:transparent!important;text-shadow:none;width:10px;height:8px;background:#9fbcb5;
+ clip-path:polygon(40% 0,60% 0,60% 25%,80% 25%,80% 50%,100% 50%,100% 100%,0 100%,0 50%,20% 50%,20% 25%,40% 25%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow.north{left:calc(50% - 5px);top:2%;transform:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow.south{left:calc(50% - 5px);bottom:2%;transform:rotate(180deg)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow.east{right:2%;top:calc(50% - 4px);transform:rotate(90deg)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-arrow.west{left:2%;top:calc(50% - 4px);transform:rotate(-90deg)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-coin{border-radius:0;clip-path:var(--cab-small-cut);background:#121d24;box-shadow:inset 2px 2px #8e9a92,inset -2px -2px #18252b}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face{
+ image-rendering:pixelated;border-radius:0;clip-path:var(--cab-pixel-disc);box-shadow:inset 0 3px #f7e5c875,inset 0 -4px #12202470,inset 2px 0 #f7e5c840,inset -2px 0 #12202450;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face::before{content:"";position:absolute;width:30%;height:4%;left:22%;top:12%;background:#fff0d199;pointer-events:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-start{background:linear-gradient(#a3e1c9 0 9%,#6dc5a5 9% 32%,#349a86 32% 73%,#22746b 73% 90%,#175b59 90%)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-secondary{background:linear-gradient(#f6dda1 0 9%,#e5ca80 9% 32%,#aa883c 32% 73%,#75541e 73% 90%,#5c431c 90%)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-exit{background:linear-gradient(#fac0c5 0 9%,#e98da0 9% 32%,#b65174 32% 73%,#743b58 73% 90%,#512f46 90%)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face:active,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face.cab-held{box-shadow:inset 0 2px #142629,inset 0 -1px #fff3c766}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face:focus-visible,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-coin:focus-visible,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck button:focus-visible{
+ outline:2px solid #f8e6a7!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 4px #f8e6a788,inset 0 0 0 6px #17272c;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-viewport{border-radius:0;clip-path:var(--cab-small-cut)}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck button,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-duel-option,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-duel-attack{border-radius:0;clip-path:var(--cab-small-cut);box-shadow:inset 1px 2px #e7e1ba44,inset -1px -2px #101e26}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck .cab-party-stick,:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick{clip-path:var(--cab-pixel-disc);border-radius:0}
+/* Wilds Duel title choices use a compact 2x2 pad. Do not steal height
+   from the actual roster display, especially when Continue is visible. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-phase="title"] .cab-control-deck{grid-template-columns:minmax(55px,.82fr) minmax(118px,1.18fr) minmax(105px,1.28fr);gap:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-phase="title"] .cab-duel-title-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-phase="title"] .cab-duel-option{min-height:34px;white-space:normal;line-height:1.1}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-option[hidden]{display:none!important}
+/* Crystal Stack: carved, faceted controls are in the quiet central stone
+   field, not over the surrounding crystal clusters. Existing hit targets,
+   selection semantics and accessibility state remain shared with the host. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="crystal-stack"] .cab-title-resume .cab-start-choices{
+ width:61%;bottom:6.5%;padding:4px;gap:6px;box-sizing:border-box;
+ background:#0c1f2bf5;border:2px solid #3c6672;border-radius:0;
+ box-shadow:inset 0 0 0 1px #172f40,0 3px 0 #07131e;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="crystal-stack"] .cab-start-choice{
+ border:2px solid #4b7884;border-left-color:#79a4a5;border-top-color:#9bb7b7;
+ border-right-color:#294d5d;border-bottom-color:#243d4d;border-radius:0;
+ background:linear-gradient(#36565e 0 16%,#243e4c 16% 78%,#1b303e 78%);
+ color:#c5e2d8;text-shadow:1px 2px #142431;box-shadow:inset 0 0 0 1px #132936;
+ font-size:clamp(12px,2.1vw,18px);font-weight:900;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="crystal-stack"] .cab-start-choice.cab-selected,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="crystal-stack"] .cab-start-choice:focus-visible{
+ background:linear-gradient(#d8f4cb 0 15%,#a4dabb 15% 76%,#729c9a 76%);
+ border-color:#b5e4d5 #4d8a88 #43696f #e1ebc3;color:#17333e;text-shadow:0 1px #e6f2c1;
+ outline:1px solid #9ed2cc;box-shadow:inset 0 0 0 1px #6caca0;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="crystal-stack"][data-compact=true] .cab-title-resume .cab-start-choices{width:64%;bottom:2.5%;gap:5px;padding:3px}
+/* Ironwood Siege menu is carved bronze-and-leather lettering laid directly
+   into the lower part of the original cover. The hero's face and title stay
+   uncovered; no second PRESS START card or separate legacy menu. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-title-resume .cab-start-choices{
+ display:grid;grid-template-columns:1fr;width:34%;bottom:2.8%;gap:3px;padding:0;
+ background:none;border:0;border-radius:0;box-shadow:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-title-resume .cab-start-choice,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-title-resume .cab-profile-change{
+ width:100%;max-width:none;min-height:clamp(28px,4.6vw,40px);box-sizing:border-box;
+ font:900 clamp(12px,2.1vw,18px)/1.1 "Courier New",monospace;letter-spacing:.02em;
+ padding:3px 12px;color:#e8d3a9;background:linear-gradient(#765641 0 11%,#4e382c 11% 74%,#35292a 74%);
+ border:2px solid #ba9363;border-right-color:#6a4b3a;border-bottom-color:#503a2e;border-radius:0;
+ text-shadow:1px 2px #241b23;box-shadow:inset 0 0 0 1px #392b29,0 2px 0 #151720;
+ clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-title-resume .cab-selected,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-title-resume button:focus-visible{
+ color:#332623;background:linear-gradient(#f3e5b1 0 12%,#d4aa73 12% 77%,#a66f46 77%);
+ border-color:#f5deb0 #b38458 #966443 #f4e9bc;text-shadow:0 1px #f7dea2;outline:0;box-shadow:inset 0 0 0 1px #795540,0 2px 0 #181c20;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-title-resume .cab-start-choice:disabled{opacity:.48;cursor:default}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-title-resume .cab-profile-tag{bottom:calc(2.8% + clamp(28px,4.6vw,40px)*2 + 10px);background:#332724f2;color:#f3dbab;border:1px solid #b68c5d;border-radius:0;white-space:normal;text-align:center}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-profile-ironwood-code{background:#302722fa;border:2px solid #cba06a;bottom:2%;max-height:63%;padding:5px;border-radius:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-profile-ironwood-code .cab-profile-actions{gap:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"][data-compact=true] .cab-title-resume .cab-start-choices{width:43%;bottom:1.8%;gap:2px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"][data-compact=true] .cab-title-resume .cab-start-choice,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"][data-compact=true] .cab-title-resume .cab-profile-change{min-height:28px;font-size:12px;padding:3px 8px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"][data-compact=true] .cab-profile-ironwood-code{max-height:92%;inset:auto 10% 2%;padding:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-party-menu:not(:has(.cab-profile-editor)){display:flex;flex-flow:column;align-items:center;justify-content:flex-end;gap:2px;padding-bottom:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-party-menu .cab-party-start-choice,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-party-menu .cab-profile-change{width:52%;min-height:20px;max-height:28px;padding:1px 3px;font-size:10px;border-color:#b38e64;background:#503a2e;color:#f4dbb0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ironwood-siege"] .cab-party-menu .cab-selected{background:#d5aa73;color:#2d2426}
+
+/* Rally-specific native title cards are drawn at exact canvas positions; the
+ accessible HTML button is an invisible hit target, never a box on the grid. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wildbound-rally"][data-rally-stage="garage"] .cab-mode-title .cab-menu-confirm{top:96.8%;left:83%;width:32%;height:6%;}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wildbound-rally"] [data-rally-stage] .cab-party-menu .cab-party-confirm{position:absolute;left:50%;top:80.1%;transform:translate(-50%,-50%);width:45%;height:12%;min-height:0;color:transparent;background:transparent;border:1px solid transparent;padding:0;box-shadow:none;}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wildbound-rally"] [data-rally-stage="garage"] .cab-party-menu .cab-party-confirm{top:96.8%;left:83%;width:32%;height:6%;}
+
+/* Wilds Duel: genuine two-row arcade punch/kick caps with a separate special.
+   Preserve every button, accessible name, pointer target and gamepad binding. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-phase="playing"] .cab-control-deck{grid-template-columns:minmax(62px,.72fr) minmax(42px,.55fr) minmax(158px,2fr);align-items:center;gap:4px;padding:5px 6px 6px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attacks{grid-template-columns:repeat(4,minmax(33px,52px));grid-template-rows:repeat(2,auto);justify-content:center;align-items:center;gap:5px;max-width:245px;margin-inline:auto;}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack{position:relative;display:grid;place-items:center;box-sizing:border-box;width:100%;aspect-ratio:1;min-height:35px;max-width:52px;padding:3px;clip-path:var(--cab-pixel-disc);border-radius:0;border:3px solid #192b34;background:linear-gradient(#a5c7ca 0 12%,#6da8b3 12% 30%,#3a7e90 30% 72%,#245363 72% 88%,#193c4d 88%);color:#fff4d4;text-shadow:1px 1px #15303b;font:bold clamp(8px,2.2vw,11px)/1.05 monospace;box-shadow:inset 0 2px #e2f5e7,inset 2px 0 #96bec0,inset -2px -3px #102631;cursor:pointer;touch-action:manipulation}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:nth-child(-n+3){border-color:#3c2739;background:linear-gradient(#edb0a5 0 12%,#d68182 12% 30%,#b65770 30% 70%,#843c57 70% 88%,#542e44 88%);box-shadow:inset 0 2px #ffe0c9,inset 2px 0 #d9958f,inset -2px -3px #462a3c}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:last-child{grid-column:4;grid-row:1 / span 2;align-self:center;min-height:35px;border-color:#53452d;background:linear-gradient(#f5e4a5 0 12%,#ddc476 12% 30%,#af8e3f 30% 72%,#7b602c 72% 88%,#4c3d29 88%);box-shadow:inset 0 2px #fff2cc,inset 2px 0 #e8c77c,inset -2px -3px #4d3d29}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack::before{content:"";position:absolute;width:28%;height:8%;top:12%;left:21%;background:#fff1ceaa;pointer-events:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:active{transform:translateY(1px);filter:brightness(1.18);box-shadow:inset 0 3px #1c2430,inset 0 -1px #fff2c6}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:focus-visible{outline:2px solid #fff0a6;outline-offset:-4px;filter:brightness(1.2)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-touch2{min-height:0;grid-template-columns:minmax(55px,.7fr) minmax(160px,2fr);gap:8px;padding:6px 10px;background:linear-gradient(90deg,#263e44,#30494c,#263e44);border:1px solid #526c6d;box-shadow:inset 0 2px #476064,inset 0 -2px #142d33}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick{justify-self:center;position:relative;width:58px;height:58px;box-sizing:border-box;border:2px solid #677b79;clip-path:var(--cab-small-cut);background:#20353d;color:transparent;box-shadow:inset 2px 2px #52716f,inset -2px -2px #14272e;touch-action:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick::before{content:"";position:absolute;left:50%;top:55%;width:33px;height:33px;transform:translate(-50%,-50%);clip-path:var(--cab-pixel-disc);background:linear-gradient(#101c26 0 18%,#788581 18% 27%,#3b514f 27% 75%,#121e27 75%)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick::after{content:"P2";position:absolute;left:50%;top:15%;width:28px;height:28px;transform:translateX(-50%);clip-path:var(--cab-pixel-disc);display:grid;place-items:center;background:linear-gradient(#add8e3 0 15%,#72afbf 15% 38%,#427f94 38% 76%,#254f69 76%);color:#eaf8f3;font:900 10px monospace;text-shadow:1px 1px #254f69;box-shadow:inset 0 2px #eaf5e9,inset 0 -3px #173c50}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick:active::after{transform:translate(-50%,3px)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-phase="playing"] .cab-face-buttons .cab-exit{height:28px;width:38px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-tiny="true"] .cab-duel-attacks{gap:3px;grid-template-columns:repeat(4,minmax(28px,44px))}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-tiny="true"] .cab-duel-attack{min-height:30px;border-width:2px;font-size:8px;padding:1px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-tiny="true"][data-phase="playing"] .cab-control-deck{grid-template-columns:minmax(45px,.55fr) minmax(34px,.45fr) minmax(132px,2fr);padding-inline:3px;gap:3px}
+/* Bubble Burrow: native pearl/cave material in the menu, real hitboxes.
+   The result hit target aligns to y127 text instead of floating under the
+   card; the former gold X NEW RUN badge now nests inside the pause card. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-title-resume .cab-start-choices{width:58%;bottom:9%;background:transparent;border:0;gap:6px;padding:3px;box-sizing:border-box}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-title-resume .cab-start-choice{
+ border:2px solid #70bcae;border-top-color:#bce5db;border-left-color:#a3d5ce;border-right-color:#397e91;border-bottom-color:#315b78;
+ border-radius:0;background:linear-gradient(#416c7e 0 14%,#254963 14% 78%,#1b354e 78%);color:#d3efdf;
+ text-shadow:1px 2px #152839;box-shadow:inset 0 0 0 1px #1a3a4e,0 2px 0 #10293d;
+ clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);
+ font:900 clamp(12px,2.1vw,18px)/1.1 "Courier New",monospace;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-title-resume .cab-start-choice.cab-selected,:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-title-resume .cab-start-choice:focus-visible{
+ background:linear-gradient(#e5f7d8 0 12%,#a3e6d5 12% 77%,#72adbd 77%);color:#1d3a51;border-color:#d6f6dd #70b9bd #589aaf #bce8db;outline:0;text-shadow:0 1px #e8f9db;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"][data-compact=true] .cab-title-resume .cab-start-choices{width:65%;bottom:6.5%;gap:4px;padding:2px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-screen-menu:is(.cab-mode-paused,.cab-mode-won,.cab-mode-lost) .cab-menu-confirm{top:60.8%!important;width:50%;height:9.5%;outline:none;border:1px solid transparent;background:transparent}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-screen-menu:is(.cab-mode-paused,.cab-mode-won,.cab-mode-lost) .cab-menu-confirm:focus-visible{outline:1px solid #8ce4d5;outline-offset:0;border-color:transparent;background:#5db9ba10}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-screen-menu:is(.cab-mode-paused,.cab-mode-won,.cab-mode-lost) .cab-menu-confirm:hover{border-color:#74cabb;background:#74cabb18;filter:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-mode-paused .cab-new-run{top:67.5%;bottom:auto;min-height:25px;background:#23465b;border:1px solid #80bdbb;border-bottom-color:#3b7588;border-radius:0;box-shadow:inset 0 0 0 1px #1a354a;color:#d0eee2;font:800 clamp(10px,1.5vw,14px)/1.15 monospace;text-shadow:1px 1px #182f42}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-mode-paused .cab-new-run:focus-visible{outline:1px solid #9eead8;outline-offset:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-party-menu .cab-party-start-choice{min-width:70px;background:#254963;border-color:#70bcae;color:#d3efdf}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="bubble-burrow"] .cab-party-menu .cab-selected{background:#a3e6d5;color:#1d3a51}
+/* Midnight Hunt: the menu is part of the night-forest scene, not a detached
+   generic selector; three stable rows preserve keyboard/pad/touch targeting. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-title-resume .cab-start-choices{
+ display:grid;grid-template-columns:1fr;width:34%;bottom:2.6%;gap:3px;padding:0;background:none;border:0;box-shadow:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-title-resume .cab-start-choice,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-title-resume .cab-profile-change{
+ width:100%;max-width:none;min-height:clamp(28px,4.5vw,40px);padding:3px 10px;box-sizing:border-box;
+ color:#d9e3cd;background:linear-gradient(#4c6767 0 13%,#2b444b 13% 76%,#1c313b 76%);
+ border:2px solid #748e84;border-right-color:#365963;border-bottom-color:#203c4c;border-radius:0;
+ box-shadow:inset 0 0 0 1px #202f35,0 2px 0 #101c28;text-shadow:1px 2px #131c29;
+ clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);
+ font:900 clamp(11px,2.0vw,18px)/1.1 "Courier New",monospace;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-title-resume .cab-selected,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-title-resume button:focus-visible{
+ color:#232b34;background:linear-gradient(#f2e8ba 0 13%,#d6c397 13% 77%,#9d9a7a 77%);border-color:#e7e3b8 #87a397 #718476 #f4ecd0;text-shadow:0 1px #e5dfb1;outline:0;box-shadow:inset 0 0 0 1px #8a987f,0 2px 0 #151f24;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-title-resume .cab-start-choice:disabled{opacity:.48;cursor:default}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-title-resume .cab-profile-tag{bottom:calc(2.6% + clamp(28px,4.5vw,40px)*2 + 12px);background:#142b31ed;color:#e1dfba;border:1px solid #718e82;border-radius:0;white-space:normal;text-align:center}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-profile-hunt-code{background:#172e34fa;border:2px solid #89ac97;bottom:2%;max-height:70%;padding:5px;border-radius:0}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-profile-hunt-code .cab-profile-actions{gap:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"][data-compact=true] .cab-title-resume .cab-start-choices{width:43%;bottom:1.5%;gap:2px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"][data-compact=true] .cab-title-resume .cab-start-choice,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"][data-compact=true] .cab-title-resume .cab-profile-change{min-height:26px;font-size:12px;padding:3px 7px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"][data-compact=true] .cab-profile-hunt-code{max-height:96%;inset:auto 9% 2%;padding:4px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-party-menu:not(:has(.cab-profile-editor)){display:flex;flex-flow:column;align-items:center;justify-content:flex-end;gap:2px;padding-bottom:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-party-menu .cab-party-start-choice,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-party-menu .cab-profile-change{width:55%;min-height:20px;max-height:28px;padding:1px 3px;font-size:10px;border-color:#748e84;background:#2b444b;color:#d9e3cd}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="midnight-hunt"] .cab-party-menu .cab-selected{background:#d6c397;color:#232b34}
+
+/* Midnight Hunt: the framebuffer owns the card art and focus appearance.
+   Only exact-percent, accessible hit targets overlap the native art. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-native-upgrade-menu{
+  background:transparent!important;pointer-events:none;inset:0;overflow:hidden;padding:0;gap:0;display:block;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-native-upgrade-menu[hidden]{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-native-upgrade-menu .cab-native-upgrade-hit,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-native-upgrade-menu .cab-native-upgrade-hit:hover,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-native-upgrade-menu .cab-native-upgrade-hit:active,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-native-upgrade-menu .cab-native-upgrade-hit:focus-visible{
+  position:absolute;display:block;pointer-events:auto;background:transparent!important;
+  border:0!important;outline:none!important;box-shadow:none!important;filter:none!important;
+  transform:none!important;padding:0;min-height:0;min-width:0;border-radius:0;touch-action:manipulation;
+}
+
+/* Native upright deck material: quiet painted steel, raised mounting plate,
+   curved cap volumes, and a small stepped specular cluster. No wide bands
+   behind the joystick and no horizontal colour strips across controls.
+   All sizing, keyboard focus, button input and touch geometry stay intact. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck{
+ background:#283c42;
+ box-shadow:inset 0 2px #49636a,inset 0 -3px #12252c;
+ border-left-color:#1b3038;border-right-color:#1b3038;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck::after{
+ left:7px;right:7px;height:3px;bottom:3px;
+ background:linear-gradient(90deg,#879395 0 3px,transparent 3px calc(100% - 3px),#879395 calc(100% - 3px));
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-joystick{
+ background:#23373e;border-color:#637a7b;
+ box-shadow:inset 1px 1px #52676b,inset -2px -2px #17272e,0 2px #101a21;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-base{
+ background:radial-gradient(ellipse at 48% 42%,#111b21 0 35%,#303b3c 36% 56%,#63716e 57% 69%,#39484a 70% 81%,#15262c 82% 100%);
+ box-shadow:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-knob{
+ background:radial-gradient(circle at 37% 27%,#e9949a 0 23%,#cf697a 24% 50%,#aa495e 51% 69%,#77364d 70% 100%);
+ box-shadow:inset -1px -2px #5e2e43;border-color:#592c40;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-knob::before,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face::before,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack::before{
+ content:"";position:absolute;left:20%;top:13%;width:24%;height:18%;
+ background:#fff1d9b8;pointer-events:none;
+ clip-path:polygon(35% 0,78% 0,78% 16%,100% 16%,100% 48%,77% 48%,77% 71%,43% 71%,43% 100%,0 100%,0 35%,16% 35%,16% 16%,35% 16%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:is(:nth-child(n),:last-child){
+ --cap-lit:#82cfb5;--cap-middle:#4cae97;--cap-color:#338b7a;--cap-edge:#205b59;--cap-dark:#153e40;
+ background:radial-gradient(ellipse at 42% 32%,var(--cap-lit) 0 25%,var(--cap-middle) 26% 50%,var(--cap-color) 51% 70%,var(--cap-edge) 71% 87%,var(--cap-dark) 88% 100%);
+ border-color:#16282e;
+ box-shadow:inset -1px -2px #13242f66;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-secondary,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-hard-drop,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:last-child{
+ --cap-lit:#f5d889;--cap-middle:#dcb865;--cap-color:#ac873a;--cap-edge:#785a2c;--cap-dark:#4d3926;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-exit,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:nth-child(-n+3){
+ --cap-lit:#efa1a8;--cap-middle:#d47789;--cap-color:#b25270;--cap-edge:#793c56;--cap-dark:#4b3044;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:not(:nth-child(-n+3)):not(:last-child){
+ --cap-lit:#a2d4dc;--cap-middle:#72b5c2;--cap-color:#458da3;--cap-edge:#2b5d70;--cap-dark:#203b50;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face:active,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face.cab-held,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:active{
+ box-shadow:inset 1px 2px #101c2a91;filter:brightness(.92);transform:translateY(2px);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-touch2{
+ background:#283c42;box-shadow:inset 0 1px #50696c,inset 0 -2px #142d33;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick::before{
+ background:radial-gradient(ellipse at 48% 42%,#111b21 0 38%,#354244 39% 63%,#71817f 64% 78%,#182c35 79%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick::after{
+ background:radial-gradient(circle at 38% 30%,#add8e3 0 22%,#72afbf 23% 48%,#427f94 49% 69%,#254f69 70% 100%);
+ box-shadow:inset -1px -2px #173c50;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck .cab-party-stick{
+ background:radial-gradient(ellipse at 42% 33%,#698382 0 23%,#435d62 24% 58%,#223a44 59% 79%,#172932 80%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck button:not(.cab-party-stick){
+ position:relative;background:radial-gradient(ellipse at 43% 30%,#79bca4 0 24%,#438d79 25% 56%,#2b6b60 57% 78%,#204a48 79%);
+ box-shadow:inset -1px -2px #142b30;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck button.cab-party-leave{
+ background:radial-gradient(ellipse at 43% 30%,#d591a2 0 24%,#a75b76 25% 56%,#793d59 57% 78%,#542d45 79%);
+}
+
+/* Ghost Maze native card action occupies x116..268, y128..145 of 384×216. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ghost-maze"] .cab-screen-menu:is(.cab-mode-title,.cab-mode-paused,.cab-mode-lost) .cab-menu-confirm{
+ top:63.2%!important;left:50%;width:39.58%;height:7.87%;min-height:0;padding:0;
+ border:1px solid transparent;background:transparent;outline:none;box-shadow:none;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ghost-maze"] .cab-screen-menu:is(.cab-mode-title,.cab-mode-paused,.cab-mode-lost) .cab-menu-confirm:focus-visible{
+ outline:1px solid #f5d596;outline-offset:0;background:#e9c77e18;
+}
+/* Arcade hardware uses actual native-resolution hand-authored pixel clusters.
+   The 5×5 stick sheet has a single fixed socket pivot in all analog poses. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-joystick,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck .cab-party-stick{
+ --stick-px:2;--stick-py:2;
+ background-color:#23373e;background-image:url('../assets/felix-arcade/control-stick-red.png');
+ background-size:500% 500%;background-position:calc(var(--stick-px)*25%) calc(var(--stick-py)*25%);
+ background-repeat:no-repeat;image-rendering:pixelated;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-base,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-stem,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-stick-knob{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck .cab-party-stick{background-image:url('../assets/felix-arcade/control-stick-blue.png');color:transparent;text-shadow:none}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick::before,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick::after,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face::before,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack::before{content:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:is(:nth-child(n),:last-child){
+ background:var(--pixel-cap) center/100% 100% no-repeat #172b32;
+ image-rendering:pixelated;color:transparent;text-shadow:none;box-shadow:none;border-color:#172b32;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-start{--pixel-cap:url('../assets/felix-arcade/control-cap-a.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-exit{--pixel-cap:url('../assets/felix-arcade/control-cap-b.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-secondary{--pixel-cap:url('../assets/felix-arcade/control-cap-x.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-hard-drop{--pixel-cap:url('../assets/felix-arcade/control-cap-y.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-duel-attack[data-attack=light]{--pixel-cap:url('../assets/felix-arcade/control-cap-lp.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-duel-attack[data-attack=medium]{--pixel-cap:url('../assets/felix-arcade/control-cap-mp.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-duel-attack[data-attack=heavy]{--pixel-cap:url('../assets/felix-arcade/control-cap-hp.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-duel-attack[data-attack=lightKick]{--pixel-cap:url('../assets/felix-arcade/control-cap-lk.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-duel-attack[data-attack=mediumKick]{--pixel-cap:url('../assets/felix-arcade/control-cap-mk.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-duel-attack[data-attack=heavyKick]{--pixel-cap:url('../assets/felix-arcade/control-cap-hk.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-duel-attack[data-attack=special]{--pixel-cap:url('../assets/felix-arcade/control-cap-sp.png')}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck button:not(.cab-party-stick){background:#376b60 url('../assets/felix-arcade/control-cap-green.png') center/100% 100% no-repeat;image-rendering:pixelated;box-shadow:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck button.cab-party-leave{background:#624253 url('../assets/felix-arcade/control-cap-red.png') center/100% 100% no-repeat}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face:active,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-face.cab-held,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack:active{box-shadow:none;filter:brightness(.86);transform:translateY(2px)}
+
+/* Native Ghost Maze splash button: match the drawn 152x17 title action. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ghost-maze"] .cab-screen-menu.cab-mode-title .cab-menu-confirm{top:94.2%!important;left:50%;width:39.58%;height:7.87%;}
+
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"]{--cab-lit:#f4db9f;--cab-trim:#70b3b3;--cab-case:#34576a;--cab-shade:#182d3b}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"] .cab-marquee{background:linear-gradient(110deg,#254c5b,#527d7c 53%,#263d57)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"] .cab-marquee-name{color:#ffedb0;text-shadow:2px 2px #567e7c,3px 4px #18282d}
+
+
+/* Forward stick movement is a foreground object, not painted underneath
+   the arrow print. 8 extra native rows extend above the original panel.
+   Enlarged clipping area permits the knob to cross the top plate line;
+   actual pointer geometry, socket coordinates and button art are unchanged. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-joystick,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck .cab-party-stick{
+ position:relative;overflow:visible;clip-path:inset(-22% 0 0);
+ background-image:none;--stick-atlas:url('../assets/felix-arcade/control-stick-red.png');
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck .cab-party-stick{
+ --stick-atlas:url('../assets/felix-arcade/control-stick-blue.png');
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-joystick::after,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick::after,
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-deck .cab-party-stick::after{
+ content:"";position:absolute;left:0;top:-21.05263158%;width:100%;height:121.05263158%;
+ z-index:3;pointer-events:none;transform:none;clip-path:none;box-shadow:none;
+ background:var(--stick-atlas) calc(var(--stick-px)*25%) calc(var(--stick-py)*25%)/500% 500% no-repeat;
+ image-rendering:pixelated;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-stick:active::after{transform:none}
+/* Explicit native attract menu. Keep the native art visible and the New Game
+   action directly above Continue. Only the real save picker intercepts entry. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-title-front{pointer-events:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-front-choices{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);display:grid;grid-template-columns:1fr;justify-items:stretch;gap:3px;width:36%;min-width:110px;padding:4px;box-sizing:border-box;border:1px solid #ad9469;background:#14272deb;box-shadow:0 2px 0 #111d25;pointer-events:auto}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-front-choices .cab-front-choice{width:100%;max-width:none;min-height:clamp(27px,4.1vw,42px);font:900 clamp(12px,2vw,17px)/1.1 'Courier New',monospace;box-sizing:border-box;padding:3px 4px;letter-spacing:.035em;border:1px solid #797a66;background:#293d40;color:#f0d8a5;box-shadow:inset 0 1px #52655a;border-radius:0;clip-path:none;text-shadow:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-front-choices .cab-front-choice.cab-selected,:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-front-choices .cab-front-choice:focus-visible{background:#d9b879;color:#213238;border-color:#fff1b6;outline:1px solid #dfc78e;box-shadow:inset 0 2px #f5e4b2}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-title-front .cab-profile-editor{pointer-events:auto;inset:3% 7%;max-height:94%;align-content:center}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-title-front .cab-profile-actions{max-width:100%;overflow:auto}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-front-title="true"] .cab-duel-title-tools{display:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-front{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;padding-bottom:3px}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-front-choice{width:45%;min-width:70px;min-height:20px;padding:2px 4px;border-radius:0;pointer-events:auto}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-front-choice.cab-selected{background:#dbbd80;color:#26363c;border-color:#ffedb9}
+@media(max-width:500px){:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-front-choices{width:42%;bottom:2%;gap:2px;padding:3px}:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-front-choices .cab-front-choice{min-height:26px;padding:3px;font-size:12px}}
+
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ember-vanguard"]{--cab-lit:#edca87;--cab-trim:#9bb698;--cab-case:#34564e;--cab-shade:#20343c}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ember-vanguard"] .cab-marquee{background:linear-gradient(110deg,#244335,#597260 53%,#2b4149)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ember-vanguard"] .cab-marquee-name{color:#ffe5ad;text-shadow:2px 2px #a57556,3px 4px #1d3036}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="ember-vanguard"] .cab-front-choices{width:35%;bottom:2%}
+
+/* Sky Squadron and eligible Broom Rally skins are free title selections. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wildbound-rally"] .cab-themed-choices{width:65%;grid-template-columns:1fr 1fr}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wildbound-rally"] .cab-theme-choice{grid-column:1/-1;min-height:26px;font:900 12px monospace;border:1px solid #797a66;background:#293d40;color:#f0d8a5;pointer-events:auto}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wildbound-rally"] .cab-theme-choice.cab-selected{background:#d9b879;color:#213238}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"] .cab-themed-choices{grid-template-columns:1fr 1fr;width:55%;bottom:4%}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"] .cab-themed-choices .cab-theme-choice{width:100%;box-sizing:border-box;padding:3px 4px;border:1px solid #797a66;background:#293d40;color:#f0d8a5;box-shadow:inset 0 1px #52655a;border-radius:0;font-family:Courier New,monospace;font-weight:900;grid-column:1 / -1;font-size:clamp(11px,1.5vw,15px);letter-spacing:0;min-height:26px}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"] .cab-themed-choices .cab-theme-choice.cab-selected,:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"] .cab-themed-choices .cab-theme-choice:focus-visible{background:#d9b879;color:#213238;border-color:#fff1b6;outline:1px solid #dfc78e}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"] .cab-themed-choices .cab-front-choice:first-child:nth-last-child(2){grid-column:1 / -1}
+@media(max-width:500px){:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"] .cab-themed-choices{width:64%;bottom:2%}:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="sky-squadron"] .cab-themed-choices .cab-front-choice{font-size:11px;padding:2px;min-height:23px}}
+
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-theme-choice{width:65%;min-width:80px;min-height:18px;padding:2px 3px;border:1px solid #797a66;background:#293d40;color:#f0d8a5;border-radius:0;pointer-events:auto;font:900 10px/1.15 "Courier New",monospace}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-theme-choice.cab-selected{background:#dbbd80;color:#26363c;border-color:#ffedb9}
+
+/* Nonmodal local cabinet windows stay above the underlying live world. */
+dialog[data-arcade-managed][open]{z-index:120;}
+
+/* Backlit illustrated cabinet marquee: actual unique original ImageGen art
+   behind readable native titles. No change to the cabinet layout. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-marquee-art{
+ position:absolute;left:50%;top:0;width:min(60%,390px);height:100%;transform:translateX(-50%);object-fit:fill;object-position:center;box-sizing:border-box;padding:1px 3px;
+ image-rendering:pixelated;pointer-events:none;user-select:none;z-index:0;opacity:.92;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-marquee .cab-marquee-art{width:min(78%,350px)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-marquee .cab-marquee-art{width:92%}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true]{
+ isolation:isolate;box-shadow:inset 0 0 0 2px #eacb9370,inset 0 0 10px #f8e3aa3e,0 2px 7px #d7c28d32;
+ background:
+ linear-gradient(0deg,transparent 0 20%,color-mix(in srgb,var(--cab-trim,#b38864) 50%,transparent) 20% 25%,transparent 25% 37%,color-mix(in srgb,var(--cab-lit,#f6e1a2) 34%,transparent) 37% 44%,transparent 44% 60%,color-mix(in srgb,var(--cab-trim,#b38864) 43%,transparent) 60% 67%,transparent 67% 100%),
+ linear-gradient(90deg,var(--cab-shade,#252c3d),var(--cab-case,#524553) 30% 70%,var(--cab-shade,#252c3d));
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-brand{
+ position:relative;z-index:2;transform:none;max-width:80%;
+ background:radial-gradient(ellipse at center,#121926a0 0%,#10192466 48%,#10192400 79%);
+ text-align:center;padding-inline:6px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-marquee-name{
+ font-size:var(--cab-title-size,clamp(16px,4vw,32px));letter-spacing:.045em;color:var(--cab-lit,#fff1b5);
+ text-shadow:1px 2px #172530,-1px 0 #12212a,0 0 6px var(--cab-lit,#ffdd9a),0 0 14px #e8c99c48;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-marquee-brand{
+ text-shadow:1px 1px #132129,-1px -1px #132129,0 0 4px #14232b;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-marquee-stripe{z-index:2;opacity:.40}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-serial{z-index:3;text-shadow:1px 1px #14212a}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck{
+ isolation:isolate;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck .cab-deck-reflection{
+ position:absolute;inset:1px 4% 0;width:92%;height:calc(100% - 1px);z-index:0;
+ pointer-events:none;user-select:none;opacity:.18;image-rendering:auto;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-deck-reflection[hidden]{display:none!important}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-control-deck .cab-deck-reflection{opacity:.13}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck > :not(.cab-deck-reflection){
+ position:relative;z-index:1;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck::after{z-index:2}
+/* Generated logo supplies the title itself; the actual title text remains
+   available to aria-labelledby and immediately returns if an image fails.
+   Brand and serial stay peripheral so no generated text is duplicated. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-brand{
+ position:absolute;left:6px;bottom:5px;padding:0;max-width:none;background:none;z-index:3;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-name{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-brand{
+ font-size:7px;letter-spacing:.06em;color:#d6c5a1;line-height:1;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-marquee[data-logo-art=true] .cab-marquee-brand{
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-stripe{height:2px;bottom:1px;opacity:.35;z-index:1;}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet{
+ --cab-crt-subpixel:1px;--cab-crt-triplet:3px;--cab-crt-scan:3px;
+}
+/* On the long, shallow header preserve the complete logo rather than
+   cropping its letters. Side lit trim is cabinet-specific. */
+/* Cabinet CRT is independent of the world preference. Scanning beam and
+   RGB aperture pattern are generated mathematically at device pixel pitch.
+   This stays below actual menu choices and survives the H700 hidden glass. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) :is(.cab-crt,.cab-party-viewport)::before{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;user-select:none;
+ background:
+ radial-gradient(ellipse at center,#0000 55%,#07101822 80%,#070f1844 100%),
+ repeating-linear-gradient(to bottom,#fff1c407 0 calc(var(--cab-crt-scan)*.24),transparent calc(var(--cab-crt-scan)*.52),#07131a36 calc(var(--cab-crt-scan)*.80),#07131a15 var(--cab-crt-scan)),
+ repeating-linear-gradient(90deg,#ff4f4214 0 var(--cab-crt-subpixel),#5fff8311 var(--cab-crt-subpixel) calc(var(--cab-crt-subpixel)*2),#7195ff17 calc(var(--cab-crt-subpixel)*2) var(--cab-crt-triplet));
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-crt .cab-glass{
+ background:linear-gradient(90deg,#08151a22 0 2px,transparent 2px calc(100% - 2px),#08151a22 calc(100% - 2px));
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu{z-index:2}
+html[data-wildbound-handheld="rg34xxsp"] .handheld-arcade-play .cab-crt::before{opacity:.82}
+html[data-wildbound-handheld="rg34xxsp"] .handheld-arcade-play .cab-deck-reflection{display:none!important}
+
+
+/* Legendary Frontier: large touch controls on a portrait phone only.
+   Controller, desktop, native handheld and other cabinet layouts unchanged. */
+.cab-frontier-touch{display:none}
+@media (orientation:portrait) and (pointer:coarse) and (max-width:600px){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="legendary-frontier"][data-phase="playing"][data-frontier-phase="fight"][data-race-count="1"] .cab-frontier-touch{display:grid;gap:4px;padding:4px 6px;background:#172d35;border-top:1px solid #6d8173;}
+ .cab-frontier-lanes,.cab-frontier-orders,.cab-frontier-recruits{display:grid;gap:4px;min-width:0}
+ .cab-frontier-lanes{grid-template-columns:repeat(3,minmax(0,1fr))}.cab-frontier-orders{grid-template-columns:repeat(4,minmax(0,1fr))}.cab-frontier-recruits{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .cab-frontier-touch .cab-frontier-touch-button{appearance:none;min-height:44px;min-width:0;margin:0;padding:3px 2px;border:1px solid #789a89;border-bottom:2px solid #172b33;background:#304d55;color:#edf0dd;font:700 10px/1.15 system-ui,sans-serif;text-align:center;white-space:normal;touch-action:manipulation;}
+ .cab-frontier-touch .cab-frontier-touch-button[aria-pressed=true]{background:#e2d0a1;color:#22363c;border-color:#fbebb9}
+ .cab-frontier-touch .cab-frontier-touch-button:focus-visible{outline:2px solid #ffebad;outline-offset:1px}
+ .cab-frontier-recruits .cab-frontier-touch-button{background:#405648;border-color:#91b28c}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="legendary-frontier"] .cab-footer{flex-wrap:wrap;white-space:normal;gap:3px}
+}
+
+
+/* Shared landscape duel: two side-by-side control islands, no clipping.
+   Ordinary solo cabinets and all title/selection layouts stay unchanged. */
+@media (orientation:landscape) and (min-width:600px){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-control-deck{
+  grid-template-columns:minmax(58px,.56fr) minmax(46px,.48fr) minmax(174px,1.5fr) minmax(224px,2fr);
+  align-items:center;gap:5px;padding:5px 6px;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-touch2{
+  grid-column:4;grid-row:1;grid-template-columns:minmax(46px,.45fr) minmax(162px,1.55fr);
+  align-items:center;gap:5px;padding:4px;min-width:0;width:100%;align-self:stretch;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attacks{grid-template-columns:repeat(4,minmax(32px,46px));gap:3px;max-width:195px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attack{min-width:0;min-height:32px;max-width:46px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-stick{width:48px;height:54px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-race-stage{flex-shrink:0;min-height:auto;overflow:visible}
+}
+/* Wilds Duel: keep two complete playable controls on one compact deck in
+   short landscape. Do not clip the 16:9 game screen to reserve touch hardware. */
+@media (orientation:landscape) and (max-height:560px) and (min-width:600px){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-control-deck{
+  grid-template-columns:minmax(45px,.52fr) minmax(34px,.42fr) minmax(128px,1.5fr) minmax(174px,2fr);
+  align-items:center;gap:3px;padding:4px;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-touch2{
+  grid-column:4;grid-row:1;grid-template-columns:38px minmax(116px,1fr);
+  align-items:center;gap:3px;padding:3px;min-width:0;width:100%;align-self:stretch;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attacks{
+  grid-template-columns:repeat(4,minmax(26px,30px));gap:2px;max-width:126px;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attack{
+  min-width:0;min-height:28px;max-width:30px;border-width:2px;padding:1px;font-size:8px;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attack:last-child{min-height:28px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-stick{width:36px;height:44px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-stick::before{width:26px;height:26px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-stick::after{width:21px;height:21px;font-size:8px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-control-caption{font-size:7px;letter-spacing:0}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-joystick{width:44px;height:44px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-race-stage{flex-shrink:0;min-height:auto;overflow:visible}
+}
+/* Modern uses a compact honest control grid: three strength buttons plus
+   special, separate dash/throw. Classic keeps six normal caps + special. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attacks:has(.cab-duel-attack[data-scheme="modern"]:not([hidden])){
+ grid-template-columns:repeat(4,minmax(25px,46px));grid-template-rows:repeat(2,auto);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="modern"]{
+ grid-column:auto;grid-row:auto;min-height:28px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="modern"]:is([data-attack="modernLight"],[data-attack="modernMedium"],[data-attack="modernHeavy"]){
+ background:linear-gradient(#edb0a5 0 12%,#d68182 12% 30%,#b65770 30% 70%,#843c57 70% 88%,#542e44 88%);border-color:#3c2739;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-attack="modernSpecial"]{
+ grid-column:4;grid-row:1 / span 2;background:linear-gradient(#f5e4a5 0 12%,#ddc476 12% 30%,#af8e3f 30% 72%,#7b602c 72% 88%,#4c3d29 88%);border-color:#53452d;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-attack="modernDash"]{grid-column:1;grid-row:2}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-attack="modernThrow"]{
+ grid-column:2 / span 2;grid-row:2;aspect-ratio:auto;width:auto;max-width:none;justify-self:stretch;font-size:8px;clip-path:var(--cab-small-cut);
+ background:linear-gradient(#a5c7ca 0 12%,#6da8b3 12% 30%,#3a7e90 30% 72%,#245363 72% 88%,#193c4d 88%);border-color:#192b34;
+}
+@media (orientation:landscape) and (max-height:560px) and (min-width:600px){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"] .cab-duel-attacks:has(.cab-duel-attack[data-scheme="modern"]:not([hidden])){
+  grid-template-columns:repeat(4,minmax(26px,30px));gap:2px;
+ }
+}
+/* The legacy caps intentionally render their labels in bitmap art and hide
+   DOM text. Modern caps have different labels: restore visible live text,
+   native button shading, and explicit Classic special grid placement. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="modern"]{
+ color:#fff6dc;text-shadow:1px 1px #192b34;font-weight:900;font-size:10px;line-height:1.05;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-attack="modernDash"]{
+ background:linear-gradient(#a5c7ca 0 12%,#6da8b3 12% 30%,#3a7e90 30% 72%,#245363 72% 88%,#193c4d 88%);border-color:#192b34;font-size:8px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="classic"][data-attack="special"]{
+ grid-column:4;grid-row:1 / span 2;align-self:center;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"] .cab-duel-stick{
+ background-size:500% 500%;background-position:calc(var(--stick-px,2)*25%) calc(var(--stick-py,2)*25%);
+}
+@media (max-height:560px) and (orientation:landscape){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="modern"]{font-size:8px}
+}
+
+/* Full-width panoramic cabinet marquee. The approved art remains its exact
+   central 320x90 native pixels; only extension panels can be cropped. Keep
+   pixels square and title edges whole; the screen/controls never shrink. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-art,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-marquee[data-logo-art=true] .cab-marquee-art,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-marquee[data-logo-art=true] .cab-marquee-art{
+ left:0;top:0;width:100%;height:100%;transform:none;object-fit:cover;padding:0;opacity:1;
+ image-rendering:pixelated;z-index:1;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-stripe{z-index:2;opacity:.24;}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-brand{font-size:7px;opacity:.85}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-art[data-panorama-fallback=true]{object-fit:contain}
