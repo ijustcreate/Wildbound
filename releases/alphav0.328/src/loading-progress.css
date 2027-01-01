@@ -1,0 +1,13 @@
+/* Wildbound startup progress. The loading trail animation is unchanged. */
+#infinity-native {width:220px;height:100px;image-rendering:pixelated;}
+#infinity-native[hidden],#infinity[hidden],#loading-progress-track[hidden],#loading-stage-count[hidden]{display:none!important;}
+#loading-progress{position:absolute;left:12%;right:12%;bottom:28px;max-width:510px;margin:0 auto;text-align:center;color:#efe0ae;pointer-events:none;}
+#loading-stage{font-size:15px;line-height:22px;font-weight:700;letter-spacing:.35px;margin-bottom:9px;}
+#loading-progress-track{position:relative;overflow:hidden;height:10px;border:2px solid #738b64;background:#0b211a;box-shadow:0 2px 0 #071a14;}
+#loading-progress-fill{display:block;width:100%;height:100%;background:#e6c98b;transform-origin:left center;transform:scaleX(0);transition:transform 140ms ease-out;}
+#loading-stage-count{font-size:10px;letter-spacing:.6px;margin-top:8px;color:#9bad83;}
+#loading-progress[data-failed="true"] #loading-stage{color:#f0bc99;}
+@media(max-height:360px){#loading-progress{bottom:10px;}#loading-stage{font-size:13px;margin-bottom:4px;}#loading-stage-count{margin-top:3px;}}
+@media(prefers-reduced-motion:reduce){#loading-progress-fill{transition:none;}}
+/* Keep the original centered animation clear of the bar on short screens. */
+@media(max-height:260px){#loading{box-sizing:border-box;padding-bottom:64px;}#loading-progress{bottom:4px;}#loading-stage{font-size:12px;line-height:16px;margin-bottom:3px;}#loading-stage-count{margin-top:2px;}#loading-progress-track{height:8px;}}
