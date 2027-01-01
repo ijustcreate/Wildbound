@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.331/">
+    <base href="../releases/alphav0.332/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.331">
-    <meta name="wildbound-web-build" content="alphav0.331" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.332">
+    <meta name="wildbound-web-build" content="alphav0.332" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · Alpha 331</title>
+    <title>Wildbound — The Living Board · Alpha 332</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -591,11 +591,11 @@
               <label class="check-row"><input id="cinematic-depth-blur-toggle" type="checkbox" aria-describedby="cinematic-depth-blur-help" /> Cinematic depth blur</label>
               <p id="cinematic-depth-blur-help" class="subtle">Strong miniature tilt-shift and bokeh around defocused lights. Off by default; fades out when frame time is under pressure.</p>
             <label class="field-label" for="graphics-camera-zoom">CAMERA ZOOM</label>
-            <select id="graphics-camera-zoom" aria-describedby="graphics-camera-zoom-help"><option value="near">Near (+18%)</option><option value="normal">Normal</option><option value="wide">Wide (−22%)</option></select>
-            <p id="graphics-camera-zoom-help" class="subtle">Choose your world view; party and vehicle framing still adjust automatically.</p>
+            <select id="graphics-camera-zoom" aria-describedby="graphics-camera-zoom-help"><option value="closest">Closest (+38%)</option><option value="near">Near (+18%)</option><option value="normal">Normal</option><option value="wide">Wide (−22%)</option><option value="wider">Wider (−36%)</option><option value="far">Far (−48%)</option><option value="farther">Farther (−60%)</option><option value="panorama">Panorama (−74%)</option><option value="first_person">First Person (Experimental)</option></select>
+            <p id="graphics-camera-zoom-help" class="subtle">Choose your world view; party and vehicle framing still adjust. Experimental first person is a close facing-directed 2.5D perspective, not true 3D. In rooms/vehicles/co-op it safely uses Near; slow devices retain a responsive unwarped near-eye view.</p>
               <label class="field-label" for="pixel-lighting-tier">PIXEL LIGHTING</label>
-              <select id="pixel-lighting-tier" aria-describedby="pixel-lighting-help"><option value="classic">Classic (original)</option><option value="balanced">Balanced (material light)</option><option value="rich">Rich (more local effects)</option></select>
-              <p id="pixel-lighting-help" class="subtle">Classic keeps authored colors. Balanced adds cached material depth and local atmospheric effects. Rich raises effect budgets; existing cached scenery updates when reopened or restarted. AO and shadows remain separate controls.</p>
+              <select id="pixel-lighting-tier" aria-describedby="pixel-lighting-help"><option value="classic">Classic (original)</option><option value="balanced">Balanced (material light)</option><option value="rich">Rich / Cinematic (dramatic light)</option></select>
+              <p id="pixel-lighting-help" class="subtle">Classic keeps authored colors. Balanced adds cached material depth and local atmospheric effects. Rich / Cinematic amplifies bounce, shadows, atmospheric light and water distortion. Choose Balanced to tone it down; existing cached scenery updates when reopened or restarted. AO and shadows remain separate controls.</p>
               <label class="check-row"><input id="dynamic-shadows-toggle" type="checkbox" aria-describedby="dynamic-shadows-help" /> Dynamic world shadows</label>
               <p id="dynamic-shadows-help" class="subtle">Real-time shadows for simple blobs.</p>
               <label class="check-row"><input id="ambient-occlusion-toggle" type="checkbox" aria-describedby="ambient-occlusion-help" /> Ambient occlusion</label>
@@ -606,6 +606,8 @@
               <p id="ao-lighting-view-help" class="subtle">Clay-style diagnostic: mute material colors in the world before lighting and occlusion. A 2D approximation; normal play and UI are unchanged when off.</p>
               <label class="check-row"><input id="adaptive-effects-toggle" type="checkbox" aria-describedby="adaptive-effects-help" /> Adaptive effects</label>
               <p id="adaptive-effects-help" class="subtle">Simplify shadows and particles below 30 FPS.</p>
+              <label class="check-row"><input id="adaptive-world-backing-toggle" type="checkbox" aria-describedby="adaptive-world-backing-help" /> Adaptive world backing (Experimental)</label>
+              <p id="adaptive-world-backing-help" class="subtle">Opt-in for sustained low frame rate during solo outdoor exploration on larger desktop displays. World pixels can become coarser; screen-space HUD, camera and controls stay native. Handhelds, touch/portrait, split screen, indoor/arcade and special lighting views retain their original backing. Off by default.</p>
             <div id="settings-audio" class="settings-card settings-audio-card">
               <div class="camp-section-heading">AUDIO</div>
               <label class="check-row"><input id="sound-toggle" type="checkbox" checked /> Enable all audio</label>

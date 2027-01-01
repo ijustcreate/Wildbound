@@ -111,9 +111,36 @@ for(const {from,to,name,module} of historicalArtAliases){
  historicalArtDuplicates.add(duplicate);
  console.log('Historical identical artifact alias '+duplicate+' -> '+owner);
 }
+// Alpha332: preserve all Git/history and active offline manifest bytes. Only
+// these confirmed historical 0.140 PNGs are byte-identically aliased to the
+// active release's exact file. Read every old text reference and fail closed.
+const extra332Duplicates=new Set();
+const extra332Names=['inventory-environments.png','wildbound-landing-v1.png','wildbound-landing-mobile-v1.png','inventory-environment-shadow-v1.png','settings-sign-v2.png','live-edit-wild.png'];
+for(const name of extra332Names){
+ const duplicate=rollback+'/assets/'+name,owner=active+'/assets/'+name;
+ const a=rows.find(r=>r.file===duplicate),b=rows.find(r=>r.file===owner);
+ if(!a||!b||a.hash!==b.hash||a.size!==b.size||duplicate.startsWith(active+'/'))throw Error('Historical Alpha332 exact image mismatch '+name);
+ let hits=0;
+ for(const row of rows.filter(r=>!r.file.startsWith(active+'/')&&/\.(m?js|html|css|json|webmanifest)$/i.test(r.file))){
+  const file=p.join(out,row.file),before=fs.readFileSync(file,'utf8');
+  if(!before.includes(name))continue;
+  let after=before;
+  const absolute='/Wildbound/'+owner;
+  after=after.replaceAll('/Wildbound/'+duplicate,absolute).replaceAll(duplicate,absolute);
+  if(row.file.startsWith(rollback+'/')){
+   const escaped=name.replace(/[.]/g,'\\.');
+   const relative=new RegExp('(^|[^A-Za-z0-9_/])(?:\\.\\./|\\./)?assets/'+escaped,'g');
+   after=after.replace(relative,(_,q)=>q+absolute);
+   if(after.replaceAll(absolute,'').includes(name))throw Error('Unhandled archived image reference '+row.file+' '+name);
+  }
+  if(after!==before){fs.writeFileSync(file,after);hits++;}
+ }
+ if(!hits)throw Error('No verified historical reference '+name);
+ extra332Duplicates.add(duplicate);console.log('Historical exact Alpha332 alias '+duplicate+' -> '+owner+' ('+hits+' files)');
+}
 let culled=0;
 for(const r of rows){
- if(mapDuplicates.includes(r.file)||pawnDuplicates.includes(r.file)||historicalArtDuplicates.has(r.file)||r.file.startsWith(rollback+'/assets/concepts/')||[...used].some(prefix=>r.file.startsWith(prefix))){
+ if(mapDuplicates.includes(r.file)||pawnDuplicates.includes(r.file)||historicalArtDuplicates.has(r.file)||extra332Duplicates.has(r.file)||r.file.startsWith(rollback+'/assets/concepts/')||[...used].some(prefix=>r.file.startsWith(prefix))){
   fs.unlinkSync(p.join(out,r.file));culled+=r.size;
  }
 }
