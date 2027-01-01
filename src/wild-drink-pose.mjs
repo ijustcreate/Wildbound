@@ -1,6 +1,6 @@
 // Head-local pitch and lowered neck, with grounded paws and native proportions.
 export function wildDrinkPose(pose,actor){
- const amount=Math.max(0,Math.min(1,actor?.wildDrinkPose||0));if(!amount||!pose?.head||!pose?.neck)return pose;
+ const amount=Math.max(0,Math.min(1,actor?.wildDrinkPose||actor?.habitatForageLean||0));if(!amount||!pose?.head||!pose?.neck)return pose;
  const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,[...v]])),head=pose.head,nose=pose.nose||pose.muzzle||pose.face||pose.jaw||head;
  const ground=Math.min(...Object.entries(pose).filter(([n])=>/^frontPaw|^foot/.test(n)).map(([,v])=>v[2]),1);
  const phase=amount*.58,cs=Math.cos(phase),sn=Math.sin(phase),relative=nose[1]-head[1],height=nose[2]-head[2];

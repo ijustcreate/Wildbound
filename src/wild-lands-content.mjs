@@ -17,6 +17,7 @@ import {NORTH_PYRAMID} from './wildbound-north-desert.mjs';
 import {FOSSIL_HOLLOW} from './fossil-hollow-art.mjs';
 import {REEDWATCH_CAMP} from './reedwatch-layout.mjs';
 import {EASTWOOD_CHEST_POSITION,EASTWOOD_CAMP_POSITION} from './wild-chest-placement.mjs';
+import {tickStoryMoments} from './environmental-story-moments.mjs';
 
 export const VEIL_GLAIVE_CHEST=Object.freeze({
  id:'veil-glaive-chest',name:'Veilkeeper’s Chest',x:8816,y:5370,kind:'glaive-chest',room:'shadow',item:'glaive',qty:1,reach:70
@@ -50,6 +51,7 @@ export const wildSiteVisible=(d,site)=>(d.activeRoom||null)===(site.room||null);
 export function nearbyWildSite(g,p){const t=g.trainTest;if(!t?.design.wildLands||p.trainRide||t.design.activeRoom==='diagon')return null;return WILD_LANDS_SITES.find(s=>s.item&&!t.wildExploration?.opened.has('broken:'+s.id)&&wildSiteVisible(t.design,s)&&(s!==VEIL_GLAIVE_CHEST||p.hp>0&&!p.room&&!p.swimming&&!p.broomMount)&&Math.hypot(p.x-s.x,p.y-s.y)<(s.reach??125))||null;}
 export function tickWildLandsContent(g){
  const t=g.trainTest;if(!t?.design.wildLands||t.wildLandsOverview)return;const data=state(t);if(t.time<data.nextCheck)return;data.nextCheck=t.time+.25;
+ tickStoryMoments(g);
  for(const p of g.players){
   if(p.hp<=0||p.trainRide||p.room)continue;
   if(p.equipment?.hand1==='living_longbow'&&t.time>=(p.nextBough??=t.time+15)&&

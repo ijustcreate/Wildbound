@@ -36,7 +36,7 @@ function resetActor(e){if(!e.bullywugSocial)return;delete e.bullywugSocial;delet
 function cancel(a,group,time){if(a.active){a.active=null;a.next=time+12+(a.serial%4)*3;for(const e of group)resetActor(e);}}
 function prepare(e,kind,time){e.bullywugSocial=kind;e.moving=false;e.state='idle';delete e.returningToWildSpawn;delete e.poseTime;}
 function pickAgenda(g,camp,key,a,group,fire,time,night){
- const caster=group.find(e=>e.shoreRole==='healer'),free=group.filter(e=>calm(g,e)&&dist(e,camp)<105);
+ const caster=group.find(e=>e.shoreRole==='healer'),free=group.filter(e=>calm(g,e)&&!e.habitatAway&&dist(e,camp)<105);
  if(fire&&!fire.lit&&caster&&free.includes(caster)&&time-(fire.outAt??time)>=3){return {kind:'relight',ids:[caster.id],started:time,phase:'approach',touchAt:null,points:{[caster.id]:{x:camp.x+26,y:camp.y-14}},end:time+12};}
  if(night||time<a.next||!free.length)return null;
  a.serial++;const n=(a.serial+hash(key))%5;

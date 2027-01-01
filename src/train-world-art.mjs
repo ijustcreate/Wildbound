@@ -1,5 +1,7 @@
 import {drawFallbackMeadow,fallbackMeadowOptIn} from './fallback-meadow.mjs';
 import {applyCinematicWorldBlur,cinematicBlurAllowed} from './cinematic-depth-blur.mjs';
+import {drawStoryLandmarks} from './environmental-story-landmarks.mjs';
+import {activeStoryMoments,drawStoryMomentGround,storyMomentSubjects,storyMomentLights} from './environmental-story-moments.mjs';
 import {drawForbiddenForestGround,drawForestFixture,drawForbiddenSilkCanopy,forbiddenForestLights,drawForestLampCores} from './hogwarts-forest-art.mjs';
 import {forestIntersects,forestMistDensity,forestTrailAt,forestMainTrailAt,FOREST_WISP_MARKERS} from './hogwarts-forest-layout.mjs';
 import {prepareForbiddenForestMist} from './cemetery-night.mjs';
@@ -245,7 +247,7 @@ import {drawWildWheatSoil,wildTallCropFieldAt} from './wild-wheat-fields.mjs';
 import {GrassFieldRenderer} from './grass-field.mjs';
 import {drawForestSunlight} from './forest-sunlight.mjs';
 import {drawFallingLeaves} from './forest.mjs';
-import {drawForestTreePreview,forestTreeForm,treeStructure,isNativeForestCanopy,nativeForestCanopyFade,drawNativeForestFade} from './forest-tree-art.mjs';
+import {drawForestTreePreview,forestTreeForm,treeStructure,isNativeForestCanopy,nativeForestCanopyFade,closeCanopySubjects,drawNativeForestFade} from './forest-tree-art.mjs';
 import {forestSettings} from './forest-settings.mjs';
 import {isOccluded} from './world.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
@@ -319,6 +321,7 @@ import {actorContact} from './contact-shadow.mjs';
 import {outdoorLightingFrame,drawOutdoorSunShadows} from './outdoor-lighting.mjs';
 import {cachedWildWaterShadowPaths} from './wild-lands-art.mjs';
 import {shadowWaterContact} from './water-shadow-composite.mjs';
+import {railwayWorkBudget} from './railway-stream-budget.mjs';
 import {WorldLightRenderer} from './world-lighting.mjs';
 import {observeRailwayTicketView} from './train-ticket-service.mjs';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -596,15 +599,15 @@ function drawNativePropCached(ctx,t,o,g,biome,still=false,worldFor,opticalFar=fa
 }
 function prepareSceneryPoses(t,g,bounds,viewId='shared'){
  const stream=t.terrainStream;if(!stream)return;
- const now=performance.now();stream.posePlans??=new Map();
+ const now=performance.now(),budget=railwayWorkBudget(t,now);stream.posePlans??=new Map();
  for(const [id,time]of stream.posePlans)if(time<now-1000)stream.posePlans.delete(id);
  if(stream.posePlans.get(viewId)>now)return;
- stream.posePlans.set(viewId,now+150);
+ stream.posePlans.set(viewId,now+budget.planMs);
  if(stream.prepareNearPoses&&stream.nearForecast)bounds=stream.nearForecast;
  const velocity=stream.lastView;
  const leadX=(velocity?.vx||0)*1.5,leadY=(velocity?.vy||0)*1.5;
- const left=bounds.left-500+Math.min(0,leadX),top=bounds.top-500+Math.min(0,leadY);
- const right=bounds.right+500+Math.max(0,leadX),bottom=bounds.bottom+500+Math.max(0,leadY);
+ const shoulder=Math.min(500,budget.shoulder),left=bounds.left-shoulder+Math.min(0,leadX),top=bounds.top-shoulder+Math.min(0,leadY);
+ const right=bounds.right+shoulder+Math.max(0,leadX),bottom=bounds.bottom+shoulder+Math.max(0,leadY);
  const firstColumn=Math.floor(left/1600),lastColumn=Math.floor(right/1600);
  const firstRow=Math.floor(top/1600),lastRow=Math.floor(bottom/1600);
  const room=(t.design.activeRoom||'surface')+':',sources=[];
@@ -619,9 +622,13 @@ function prepareSceneryPoses(t,g,bounds,viewId='shared'){
  }
  const zoom=t.viewZoom||1;
  let prepared=0;
- for(const job of stream.queue.values())if(job.kind==='prop'&&job.priority===85)prepared++;
- if(prepared>=20)return;
- const waiting=id=>stream.ready.has(id)||stream.queue.has(id)||stream.active===id;
+ for(const job of stream.queue.values())if(job.kind==='prop'&&job.args.prefetch)prepared++;
+ if(prepared>=budget.poseLimit)return;
+ const waiting=(id,priority)=>{
+  const old=stream.queue.get(id);
+  if(old?.args.prefetch){old.seen=now;if(priority>old.priority){old.priority=priority;stream.queueEpoch++;}}
+  return stream.ready.has(id)||!!old||stream.active===id;
+ };
  const nowVisible=[],ahead=[],nearby=[];
  for(const list of sources)for(const o of list){
   const y=nativeRasterTrees.has(o.kind)?propBase(o).y:o.rootY??o.y;
@@ -629,25 +636,25 @@ function prepareSceneryPoses(t,g,bounds,viewId='shared'){
   if(o.x>=bounds.left&&o.x<=bounds.right&&y>=bounds.top&&y<=bounds.bottom)nowVisible.push(o);
   else if(o.x>=bounds.left+Math.min(0,leadX)&&o.x<=bounds.right+Math.max(0,leadX)&&
           y>=bounds.top+Math.min(0,leadY)&&y<=bounds.bottom+Math.max(0,leadY))ahead.push(o);
-  else nearby.push(o);
+  else if(!budget.level)nearby.push(o);
  }
- for(const list of [nowVisible,ahead,nearby])for(const o of list){
-  if(prepared>=20)return;
+ for(const [list,priority] of [[nowVisible,160],[ahead,162],[nearby,85]])for(const o of list){
+  if(prepared>=budget.poseLimit)return;
   const biome=o._biome||'forest',sprite=g.spriteLibrary?.[o.kind];
   if(zoom<=.26&&overviewTree(o))continue;
   const scale=nativeRasterScale(o,zoom);
   if(zoom<.3&&!nativeRasterTrees.has(o.kind)){
    const id=distantRasterKey(o,biome);
-   if(!waiting(id)){
-    streamImage(t,'prop',id,{size:64,height:64,half:32,above:60,scale:.25,prop:{...o,x:0,y:0,rootY:0,seed:42},phase:0,biome,sprite},85);
+   if(!waiting(id,priority)){
+    streamImage(t,'prop',id,{size:64,height:64,half:32,above:60,scale:.25,prop:{...o,x:0,y:0,rootY:0,seed:42},phase:0,biome,sprite,prefetch:true},priority);
     prepared++;
    }
-   if(!stream.prepareNearPoses||prepared>=20)continue;
+   if(!stream.prepareNearPoses||prepared>=budget.poseLimit)continue;
   }
   const key=nativeRasterKey(o,biome,sprite,scale),id='prop:'+key+':base';
-  if(waiting(id)||t.nativePropRasters?.get(key)?.canvas.width)continue;
+  if(waiting(id,priority)||t.nativePropRasters?.get(key)?.canvas.width)continue;
   const {half,above,below}=nativePoseBounds(o,scale);
-  streamImage(t,'prop',id,{...nativeRasterJob(o,biome,sprite,scale,Math.ceil(half*2*scale),Math.ceil((above+below)*scale),half,above),phase:0},85);
+  streamImage(t,'prop',id,{...nativeRasterJob(o,biome,sprite,scale,Math.ceil(half*2*scale),Math.ceil((above+below)*scale),half,above),phase:0,prefetch:true},priority);
   prepared++;
  }
 }
@@ -1335,6 +1342,9 @@ function drawTrainScene(renderer,g,dt){
   drawCastleGround(ctx,bounds,g.time,bridgeProgress,dark);
   drawCastleLandscapeGround(ctx,bounds,g.time);
  }
+ if(d.wildLands&&!t.wildLandsOverview&&!starting)drawStoryLandmarks(ctx,d.activeRoom,bounds,detailZoom);
+ const localStoryMoments=d.wildLands&&!t.wildLandsOverview&&!starting&&detailZoom>=.35?activeStoryMoments(g,bounds):[];
+ drawStoryMomentGround(ctx,localStoryMoments);
  if(!starting&&detailZoom>=.36)drawWildCoastalCritters(ctx,g,visible);
  // Maple Court draws its own creek banks. The overworld river runs under the street.
  const riverPlants=!neighborhood&&!hollow&&!starting&&!d.activeRoom&&!t.wildLandsOverview&&detailZoom>=.4?riverBankVegetation(d,bounds,t):[];
@@ -1356,6 +1366,8 @@ function drawTrainScene(renderer,g,dt){
  const canopyShadows=editView?.shadows!==false&&detailZoom>=.3;
  const lightProps=[],castProps=[],canopies=[],treeSubjects=[];
  const canopyViewers=worldParty.filter(p=>p.hp>0&&(!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id)));
+ const nativeCanopyViewers=!d.activeRoom&&visibleGrounding&&detailZoom>=.4&&canopyViewers.length&&forest.length
+  ?closeCanopySubjects(canopyViewers,renderedEnemyActors(g),4,pets,g.villageFollowers||[]) :canopyViewers;
  let drawWheatLayers=false;
  for(const tree of forest){
   if(visibleGrounding&&visible(tree,184))lightProps.push(tree);
@@ -1372,7 +1384,7 @@ function drawTrainScene(renderer,g,dt){
    if(insect)treeSubjects.push({depth:Math.max(tree.y+1,insect.y),insect});
   }
   if(tree.kind==='wild_campsite')treeSubjects.push(...campsiteSubjects(tree));
-  else{const canopyFade=detailZoom>=.3&&isNativeForestCanopy(tree)?nativeForestCanopyFade(renderer,tree,canopyViewers,dt):null;treeSubjects.push({depth:nativeRasterTrees.has(tree.kind)?propBase(tree).y:tree.rootY??tree.y,tree,canopyFade});}
+  else{const canopyFade=detailZoom>=.3&&isNativeForestCanopy(tree)?nativeForestCanopyFade(renderer,tree,nativeCanopyViewers,dt):null;treeSubjects.push({depth:nativeRasterTrees.has(tree.kind)?propBase(tree).y:tree.rootY??tree.y,tree,canopyFade});}
   if(canopyShadows&&['tree','snow_tree','bush','frost_shrub'].includes(tree.kind)&&visible(tree,80))canopies.push(tree);
   if(t.shaderGrass&&isTallCrop(tree)&&visible(tree,78))drawWheatLayers=true;
  }
@@ -1385,6 +1397,7 @@ function drawTrainScene(renderer,g,dt){
  const cemeteryView=visibleGrounding&&!d.activeRoom&&detailZoom>=.42&&lightProps.some(p=>p.graveyard);
  const extraLights=cottage?cottageLightSources(g):cemeteryView?cemeteryLights(lightProps,cemeteryMist,dark,t.time):[];
  extraLights.push(...lighthouseBeamLights(g),...iriDreamCandleLights(g,worldParty));
+ if(localStoryMoments.length)extraLights.push(...storyMomentLights(localStoryMoments));
  if(forbiddenForestMist)extraLights.push(...forbiddenForestMist.lights);
  if(d.wildLands&&!d.activeRoom)extraLights.push(...forbiddenForestLights(bounds,dark,forest));
  // Brinebell's visible lamps share the ground light and night-veil field;
@@ -1651,6 +1664,7 @@ function drawTrainScene(renderer,g,dt){
  const parkedRides=[];
  if(!d.activeRoom&&!t.finalGame?.western&&t.finalGame?.homeRides?.length)drawParked(ctx,g,parkedRides);
  const objects=[
+  ...storyMomentSubjects(localStoryMoments),
   ...lootScavengerSubjects(g,visible,renderer.cameraOwnerIds).map(rat=>({lootScavengerRat:rat,depth:rat.y})),
   ...(g.effects||[]).filter(fx=>waterEntrySplashFx(fx)&&visible(fx,110)).map(fx=>({waterEntrySplash:fx,depth:fx.y})),
   ...hockeyDrawables(g,visible),
@@ -1794,6 +1808,7 @@ if(d.activeRoom==='shadow'){
  const queued=dreamTreeGuard?objects:sceneryBatches(renderer,g,t,objects,(pen,tree)=>{const biome=tree._biome||(d.wildLands?wildLandsGround(d,tree.x,tree.y):'forest');if(detailZoom<.3||detailZoom<.6&&!['tree','snow_tree','palm','leafless_tree','grave_forest_tree','rock','ice_rock','forest_ruin'].includes(tree.kind))drawDistantProp(pen,t,tree,g,biome);else drawNativePropCached(pen,t,tree,g,biome,true,propWorld);});const paintedCars=new Set();
  const stamps=[];
  if(!t.wildLandsOverview&&editView?.enemies!==false)drawZombieTells(ctx,g,visible);
+ if(!t.wildLandsOverview&&editView?.enemies!==false)for(const enemy of g.enemies)if(enemy.forestGiant&&enemy.giantBite?.phase==='windup'&&visible(enemy,100))drawEnemyTelegraph(ctx,enemy,g,renderer.cameraOwnerIds);
  const canBatch=(siegeView||renderer.dynamicShadows&&outdoorSunShadows)&&!celShadingEnabled()&&!editView&&!d.activeRoom&&!expeditionReality(g);
  // Finish low scenery and monsters before compositing the high trail and riders.
  const high=o=>o.player||o.lift>=159;

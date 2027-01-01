@@ -1,3 +1,5 @@
+import {bossContact} from "./boss-hit-feedback.mjs";
+import {STALKER_STRIKE as strikeSpec} from "./boss-strike-profiles.mjs";
 // Moonblossom's original wall-stalker encounter. Hidden individuals are not
 // actors at all; they cannot be selected, hit, charmed, obstruct, or award loot.
 import {creatures} from './definitions.mjs';
@@ -12,7 +14,7 @@ import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 export {STALKER_HOLES,drawMoonblossomStalkerHoles} from './moonblossom-stalker-holes.mjs';
 export const STALKER_KIND='moonblossom_stalker';
 const BODY=9,HP=260,RECOVER_HP=.5,ESCAPE_COOLDOWN=24,EMERGE=.48,CLIMB=.82,RETREAT=1.18;
-const RETREAT_AT=.25,DETECT=170,REACH=38,LEAP_REACH=79;
+const RETREAT_AT=.25,DETECT=170,REACH=strikeSpec.clawReach,LEAP_REACH=79;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const activeRoom=g=>g.trainTest?.design?.activeRoom===MOONBLOSSOM_ROOM&&!g.trainTest.activeTwilightReality;
 const validPlayer=(g,e,p)=>p&&p.hp>0&&!p.room&&!p.controlledBy&&!isCharmed(p)&&!trainOutsideCombatBlocked(g,e,p);
@@ -139,7 +141,7 @@ function strike(g,e,targets,reach,arc,power,ongoing=false){
   if(hits.includes(p.id)||!canSee(g,e,p))continue;const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;
   if(d>reach||((dx*e.faceX+dy*e.faceY)/d)<arc)continue;
   if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,reach,'Briar Maw committed swipe',e);
-  hits.push(p.id);g.hurt(p,power,e); // standard native shields, invulnerability, height and damage.
+  hits.push(p.id);bossContact(g,e,p,power); // standard native shields, invulnerability, height and damage.
  }
 }
 function updateTimers(e,dt){
@@ -184,16 +186,16 @@ export function tickMoonblossomStalker(g,e,dt,targets=[]){
  case 'telegraph':
   if(done){const aim=e.stalkerAim;const target=candidates.find(p=>p.id===aim?.id);const launch=e.stalkerMove==='lunge';
    if(!target||!canSee(g,e,target)){phase(e,'hit',.42);return true;}
-   phase(e,launch?'lunge':'claw',launch?.48:.46);e.stalkerAim=aim;sound(g,'attack',e);
+   phase(e,launch?'lunge':'claw',launch?strikeSpec.lungeDuration:.46);e.stalkerAim=aim;sound(g,'attack',e);
   }return true;
  case 'claw':
-  if(age>=duration*.46)strike(g,e,candidates,REACH,-.05,e.damage);
+  if(age>=duration*.46)strike(g,e,candidates,REACH,strikeSpec.clawArc,e.damage);
   if(done){e.cooldown=1.05;phase(e,'stalk',.46);e.stalkerRecovery=.46;}return true;
  case 'lunge':
-  if(age<=duration*.85){
-   const moved=g.moveActor(e,e.faceX*150*dt,e.faceY*150*dt);if(moved<.07){e.stalkerAge=duration;strike(g,e,candidates,34,.25,e.damage+5,true);}
+  if(age<=duration*strikeSpec.lungeMoveFraction){
+   const moved=g.moveActor(e,e.faceX*strikeSpec.lungeSpeed*dt,e.faceY*strikeSpec.lungeSpeed*dt);if(moved<.07){e.stalkerAge=duration;strike(g,e,candidates,strikeSpec.lungeReach,strikeSpec.lungeArc,e.damage+5,true);}
   }
-  if(age>=duration*.36)strike(g,e,candidates,34,.25,e.damage+5,true);
+  if(age>=duration*.36)strike(g,e,candidates,strikeSpec.lungeReach,strikeSpec.lungeArc,e.damage+5,true);
   if(done||e.stalkerAge>=duration){e.cooldown=1.55;phase(e,'stalk',.7);e.stalkerRecovery=.7;}return true;
  default:break;
  }

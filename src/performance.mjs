@@ -49,25 +49,29 @@ export class FixedClock {
   // into evenly sized updates within the world's 50 ms movement limit.
   // A long suspension must not replay seconds of stale input.
   advancePlay(elapsed,update) {
-    // Smooth occasional long frames with at most one extra 50 ms update
-    // per draw. Never carry input across a suspension.
+    // A missed paint must not synchronously repay up to ten 50ms updates
+    // and cause another missed paint. Retain accepted game time as bounded
+    // debt; ordinary 60Hz fixed slices stay exactly as before.
     const delay=Number.isFinite(elapsed)?Math.max(0,elapsed):0;
-    const repay=delay<.45?Math.min(.05,this.pending):0;
-    this.pending-=repay;
-    elapsed=delay+repay;
-    const total=this.remainder+elapsed;
-    const due=Math.floor((total+1e-9)/this.step);
-    if(due<=3)return this.advance(elapsed,update);
-    const seconds=Math.min(.5,due*this.step);
-    const steps=Math.ceil(seconds/.05-1e-9);
-    const excess=due*this.step-seconds;
-    if(delay>=1){
-      this.dropped+=this.pending+excess;this.pending=0;
-    }else{
-      const keep=Math.min(.25-this.pending,excess);
-      this.pending+=keep;this.dropped+=excess-keep;
-    }
+    const suspended=delay>=1;
+    const oldDebt=this.pending;
+    if(suspended)this.dropped+=oldDebt;
+    const total=this.remainder+delay+(suspended?0:oldDebt);
+    const due=Math.max(0,Math.floor((total+1e-9)/this.step));
+    // Preserve the previous accepted time ceiling (500ms following an
+    // actual suspension; otherwise 500ms plus 250ms deferred). Unlike the
+    // old clock, pay it across draws instead of all on the animation thread.
+    const accepted=Math.min(due,Math.floor(((suspended?.5:.75)+1e-9)/this.step));
+    const cap=Math.max(1,Math.floor((.1+1e-9)/this.step));
+    const active=Math.min(accepted,cap);
+    this.pending=(accepted-active)*this.step;
+    this.dropped+=(due-accepted)*this.step;
     this.remainder=Math.max(0,total-due*this.step);
+    if(active<=3){
+      for(let i=0;i<active;i++)update(this.step,i===active-1);
+      return active;
+    }
+    const seconds=active*this.step,steps=Math.ceil(seconds/.05-1e-9);
     for(let i=0;i<steps;i++)update(seconds/steps,i===steps-1);
     return steps;
   }

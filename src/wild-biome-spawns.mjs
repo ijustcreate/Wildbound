@@ -1,3 +1,4 @@
+import {tickHabitatEcology,tickHabitatThreatRetreat,habitatDefenceTargets,restoreHabitatEcology,snapshotHabitatEcology,interruptHabitatEcology} from './wild-habitat-ecology.mjs';
 import {olthoiHibernationMarker} from './olthoi-save-migration.mjs';
 import {forestAt,forestMargin,forestMainTrailAt} from './hogwarts-forest-layout.mjs';
 import {forestEncounterKey,forestEncounterTime,forestNocturnalEnemy,wakeForbiddenForest,forestGuardCanTarget} from './hogwarts-forest-events.mjs';
@@ -312,6 +313,7 @@ function spawn(g,plan,member,point,record,healthScale=1){
  if(Number.isFinite(record?.hp))enemy.hp=Math.min(enemy.hp,Math.max(1,record.hp));
  if(kind==='anaconda')initializeAnaconda(enemy,g);
  enemy.speed*=wildPursuitPace(enemy,creatures[enemy.kind]?.edited);
+ restoreHabitatEcology(enemy,record);
  g.enemies.push(enemy);
  return enemy;
 }
@@ -460,7 +462,7 @@ function hibernate(g,t,anchors){
    progress[e.wildSpawnKey]={home:{x:e.homeX,y:e.homeY},...(e.hp<e.maxHp?{hp:e.hp}:{}),...olthoiHibernationMarker(e.wildSpawnKey),
     ...(spawnedAt==null?{}:{spawnedAt}),
     ...(e.kind==='spider_egg'?{hatchIn:e.hatchIn}:e.kind==='baby_spider'?{hatched:true}:{}),
-    ...(e.kind==='snake'?{snakeVariant:e.snakeVariant||'green',snakeProvoked:!!e.snakeProvoked}:{}),...(e.wildWolfPackSize?{wolfPackSize:e.wildWolfPackSize}:{}),...(e.wildSpawnLayout?{layout:e.wildSpawnLayout}:{})};
+    ...(e.kind==='snake'?{snakeVariant:e.snakeVariant||'green',snakeProvoked:!!e.snakeProvoked}:{}),...(e.wildWolfPackSize?{wolfPackSize:e.wildWolfPackSize}:{}),...(e.wildSpawnLayout?{layout:e.wildSpawnLayout}:{}),...snapshotHabitatEcology(e)};
   }else live.push(e);
  }
  if(far)g.enemies=g.enemies.filter(e=>!far.has(e));
@@ -499,7 +501,7 @@ function placePack(g,t,plan,live,active,anchors,probe,limits){
   let placed=0;
   for(const [index,member] of due.entries()){
    const record=saved[member.key],enemy=spawn(g,plan,member,points[index],record);
-   if(plan.nest&&enemy)Object.assign(enemy,{nestX:den.x,nestY:den.y});
+   if(plan.nest&&enemy){Object.assign(enemy,{nestX:den.x,nestY:den.y});restoreHabitatEcology(enemy,record);}
    if(!enemy)continue;
    if(record?.defeatedAt!=null)delete saved[member.key];
    active.add(member.key);live.push(enemy);placed++;
@@ -761,7 +763,7 @@ export function wildBiomeTargets(g,enemy,targets){
   const aware=eligible.filter(p=>distance(p,enemy)<spec.detection||enemy.wildAwareOf?.includes(p.id)&&distance(p,enemy)<spec.detection+76||
    g.enemies.some(e=>e!==enemy&&isOlthoiKind(e.kind)&&e.hp>0&&distance(e,enemy)<(e.kind==='olthoi_classic_scout'&&enemy.kind.startsWith('olthoi_classic_')?224:154)&&e.wildAwareOf?.includes(p.id)&&distance(p,enemy)<spec.detection+84));
   const retaliation=enemy.wildRetaliation,attacker=retaliation&&retaliation.until>g.time&&eligible.find(p=>p.id===retaliation.owner);
-  const chosen=attacker?[attacker]:aware;
+  const chosen=habitatDefenceTargets(g,enemy,eligible,attacker?[attacker]:aware,{unsafe:wildBiomeSafe});
   if(chosen.length)enemy.wildAwareOf=chosen.map(p=>p.id);else delete enemy.wildAwareOf;
   return chosen;
  }
@@ -799,7 +801,7 @@ export function wildBiomeTargets(g,enemy,targets){
  });
  // A pet or follower crossing the path should not screen an eligible player.
  const players=visible.length>1&&monsterFaction(enemy)?visible.filter(p=>g.players.includes(p)):null;
- const preferred=players?.length?players:visible;
+ const preferred=habitatDefenceTargets(g,enemy,targets,players?.length?players:visible,{eligible,unsafe:wildBiomeSafe});
  if(preferred.length)enemy.wildAwareOf=preferred.map(p=>p.id);
  else if(previous)delete enemy.wildAwareOf;
  return preferred;
@@ -884,9 +886,12 @@ export function tickWildBiomeLeash(g,e,dt,targets){
  if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;
  const x=e.homeX-e.x,y=e.homeY-e.y,homeDistance=Math.hypot(x,y);
  const camp=merlockCampOf(e);
+ if(camp&&wildNight(g))interruptHabitatEcology(e);
  if(camp&&tickMerlockNightRest(g,e,dt,targets))return true;
  const inRange=camp?Math.hypot(e.x-camp.x,e.y-camp.y)<(e.wildAwareOf?.length?CHASE_RADIUS:MERLOCK_CAMP_AGGRO):homeDistance<CHASE_RADIUS*nightWildAggro(g,e);
- if(targets.length)stopWildRoam(e);
+ if(targets.length&&inRange&&tickHabitatThreatRetreat(g,e,dt,targets,{unsafe:wildBiomeSafe,surfaceAt:(game,x,y)=>wildLandsSurfaceAt(game.trainTest.design,x,y),groundAt:(game,x,y)=>wildLandsGround(game.trainTest.design,x,y)}))return true;
+ if(targets.length){stopWildRoam(e);interruptHabitatEcology(e,targets[0],g);}
+ if(!targets.length&&!e.returningToWildSpawn&&inRange&&tickHabitatEcology(g,e,dt,targets,{unsafe:wildBiomeSafe,surfaceAt:(game,x,y)=>wildLandsSurfaceAt(game.trainTest.design,x,y),groundAt:(game,x,y)=>wildLandsGround(game.trainTest.design,x,y)}))return true;
  if(targets.length&&(inRange||e.wildRetaliation)&&!e.returningToWildSpawn)return false;
  if(camp&&!targets.length&&homeDistance<21&&!e.attack&&!e.shoreAction){
   delete e.returningToWildSpawn;

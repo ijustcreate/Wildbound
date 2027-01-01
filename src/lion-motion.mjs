@@ -374,7 +374,7 @@ export function drawLion(
     const recoil=wall?Math.sin(Math.min(1,t/.3)*Math.PI)*2:0,breath=Math.sin(time*8)*.2*(1-t);
     for(const [n,v]of Object.entries(pose))if(/^(head|neck|ear|eye|muzzle|face|nose|jaw)/.test(n)){v[1]-=recoil;v[2]+=breath;}
   }
-  if(actor.wildDrinkPose&&!suppliedPose)pose=wildDrinkPose(pose,actor);
+  if((actor.wildDrinkPose||actor.habitatForageLean)&&!suppliedPose)pose=wildDrinkPose(pose,actor);
   const p = Object.fromEntries(
       Object.entries(pose).map(([n, v]) => [n, projectPoint(v, direction)]),
     ),

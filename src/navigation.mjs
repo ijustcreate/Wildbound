@@ -1,3 +1,4 @@
+import {boundedSideRoute} from './local-navigation-recovery.mjs';
 import {OLTHOI_FIELDS,isOlthoiKind} from './olthoi-island-layout.mjs';
 import {tarantulaScale} from './tarantula-variants.mjs';
 import {crabScale} from './crab-variants.mjs';
@@ -28,6 +29,28 @@ export function segmentOpen(from,to,blocked,spacing=6,endChecked=false){
 }
 const caches=new WeakMap(),routes=new WeakMap(),directApproaches=new WeakMap();
 const refreshBudgets=new WeakMap();
+const localRecovery=new WeakMap(),localBudgets=new WeakMap();
+function localRecoveryAllowed(g,e){
+ const room=g.trainTest?.design?.activeRoom;
+ return !e.heroFollower&&e.kind!=='scooby_doo'&&!e.boss&&!e.cryptBoss&&!e.forestGiant&&!flies(e)&&!creatures[e.kind]?.behaviors.jump&&
+ room!=='moonblossom-sanctum'&&room!=='shellreef-hive'&&!e.hiveKey&&!e.broodPhase&&!e.stalkerPhase&&!e.trialRole&&!e.tickTockCrocodile;
+}
+function recoverySide(e){let n=0;for(const c of String(e.id??e.kind??''))n=(31*n+c.charCodeAt(0))|0;return n&1?1:-1;}
+function recoveryState(g,e,target,separation,dt,blocked){
+ if(!localRecoveryAllowed(g,e)||separation<18||separation>192||dt<=0){localRecovery.delete(e);return null;}
+ const now=g.time||0,room=g.trainTest?.design?.activeRoom??null;
+ let st=localRecovery.get(e);
+ if(!st||st.game!==g||st.room!==room||st.house!==g.house||Math.hypot(st.tx-target.x,st.ty-target.y)>20||now<st.at){st={game:g,room,house:g.house,tx:target.x,ty:target.y,at:now,stuck:0,tryAt:0,path:[],side:recoverySide(e)};localRecovery.set(e,st);}
+ if(st.stuck>=.42&&now>=st.tryAt&&!st.path.length){
+  // A single recovery search per 100ms world window avoids synchronized
+  // collision floods in a crowded fight, even at a 60Hz simulation rate.
+  const window=Math.floor(now*10);let b=localBudgets.get(g);if(!b||b.at!==window){b={at:window,count:0};localBudgets.set(g,b);}
+  if(b.count<1){b.count++;st.tryAt=now+.85;st.path=boundedSideRoute(e,target,blocked,192,st.side);st.side=-st.side;st.stuck=0;}
+ }
+ return st;
+}
+function recoveryResult(st,moved,requested,dt){if(st)st.stuck=moved<Math.max(.018,requested*.18)?st.stuck+dt:Math.max(0,st.stuck-dt*2);return moved;}
+
 // Existing safe routes may serve one more tick when a crowd retargets together.
 function allowRoutineRefresh(game){
  const time=game.time||0;
@@ -131,6 +154,20 @@ export function navigateEnemy(g,e,target,dt){
  const separation=Math.hypot(target.x-e.x,target.y-e.y);
  const radius=actorRadius(e),air=flies(e),water=swims(e),offset=collisionOffset(g,e);
  const blocked=(x,y)=>g.blocked(x,y,radius,air,water,false,offset,e.jumpHeight||0,false,e);
+ const recovery=recoveryState(g,e,target,separation,dt,blocked);
+ if(recovery?.path.length){
+  while(recovery.path.length&&Math.hypot(e.x-recovery.path[0].x,e.y-recovery.path[0].y)<.75)recovery.path.shift();
+  const next=recovery.path[0];
+  if(next){
+   const d=Math.hypot(next.x-e.x,next.y-e.y),step=Math.min(d,e.speed*dt),dx=(next.x-e.x)/d,dy=(next.y-e.y)/d;
+   // The real mover still owns every body, sanctuary, terrain and wall check.
+   e.faceX=dx;e.faceY=dy;e.state='hunt';const moved=g.moveActor(e,dx*step,dy*step,air);
+   recoveryResult(recovery,moved,step,dt);
+   if(recovery.stuck>.35){recovery.path.length=0;recovery.tryAt=(g.time||0)+.35;routes.delete(e);directApproaches.delete(e);}
+   return moved>0;
+  }
+ }
+
  // This hint only selects steering. Actual movement still checks the live
  // terrain and bodies. Never reuse it for firing or line-of-sight checks.
  const crowd=!scooby&&!e.heroFollower&&g.enemies?.length>=24&&Number.isFinite(g.time);
@@ -155,7 +192,7 @@ export function navigateEnemy(g,e,target,dt){
    const step=Math.min(separation,e.speed*dt),steer=crowdSteering(g,e,e.faceX*step,e.faceY*step,actorRadius(e));
    const moved=g.moveActor(e,steer.x,steer.y,flies(e));
    if(reuse&&moved<step*.5&&blocked(e.x+steer.x,e.y+steer.y))directApproaches.delete(e);
-   if(!(scooby||e.heroFollower)||moved>0||step===0)return moved>0;
+   if(!(scooby||e.heroFollower)||moved>0||step===0)return recoveryResult(recovery,moved,step,dt)>0;
  }
  const {signature,geometry,spacing}=gridFor(g,e),goal=Math.floor(target.x/spacing)+':'+Math.floor(target.y/spacing);
  const now=g.time||0;
@@ -184,7 +221,7 @@ export function navigateEnemy(g,e,target,dt){
    while(e.housePatrol.path.length&&Math.hypot(e.x-e.housePatrol.path[0].x,e.y-e.housePatrol.path[0].y)<8)e.housePatrol.path.shift();
    next=e.housePatrol.path[0];if(!next)e.patrolIndex=(e.patrolIndex+1)%points.length;
  }
- if(!next){e.moving=false;return false;}
+ if(!next){e.moving=false;recoveryResult(recovery,0,e.speed*dt,dt);return false;}
  if(creatures[e.kind]?.behaviors.jump&&!e.jumpHeight){
    const d=Math.hypot(next.x-e.x,next.y-e.y)||1,px=e.x+(next.x-e.x)/d*28,py=e.y+(next.y-e.y)/d*28+collisionOffset(g,e);
    if((g.house?.furniture||[]).some(f=>furnitureHeight(f)>(e.groundHeight||0)&&Math.hypot(px-Math.max(f.x,Math.min(px,f.x+f.w)),py-Math.max(f.y,Math.min(py,f.y+f.h)))<actorRadius(e)))startJump(e);
@@ -207,6 +244,6 @@ export function navigateEnemy(g,e,target,dt){
   const side=e.navigationSide||((e.id||0)%2?1:-1);let remaining=Math.max(0,step-moved);
   for(const sign of [side,-side]){const travel=g.moveActor(e,-e.faceY*remaining*sign,e.faceX*remaining*sign,flies(e));if(travel>remaining*.25){e.navigationSide=sign;return true;}remaining=Math.max(0,remaining-travel);}
  }
- return moved>0;
+ return recoveryResult(recovery,moved,step,dt)>0;
 }
 

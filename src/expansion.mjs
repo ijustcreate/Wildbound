@@ -1,3 +1,5 @@
+import {bossContact} from "./boss-hit-feedback.mjs";
+import {GIANT_BITE,giantBiteStart,giantBiteTick,cancelGiantBite} from "./boss-strike-profiles.mjs";
 import {webTouches} from './spider-colony-webs.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {mushroomActive} from './strange-mushroom.mjs';
@@ -232,6 +234,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   }
   const spider=isSpider(e),insect=['wasp','bee','beetle'].includes(e.kind);
   if(!spider&&!insect)return false;
+  if(e.forestGiant&&e.giantBite&&(e.frozen>0||e.stun>0||e.sleeping>0||e.rooted>0))cancelGiantBite(e);
   if(e.frozen>0||e.stun>0){e.frozen=Math.max(0,(e.frozen||0)-dt);e.stun=Math.max(0,(e.stun||0)-dt);e.moving=false;return true;}
   // Only the closest visible rival is used. A farther candidate never
   // needs a ray test once a closer unobstructed rival has been found.
@@ -249,7 +252,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   if(!spider&&!targets.length)return false;
   const wasMoving=e.moving;
   e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);e.attack=Math.max(0,(e.attack||0)-dt);e.moving=false;
-  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
+  if(e.state==='snared'){delete e.giantBite;e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
   const trap=g.traps.find(t=>t.life>0&&Math.hypot(t.x-e.x,t.y-e.y)<30);
   if(trap&&trap.variant!=='slow'){triggerEnemyTrap(g,e,trap);return true;}
   if(e.state==='recover'&&e.timer>0){e.timer-=dt;return true;}
@@ -272,6 +275,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
       if(!target&&Math.hypot(e.x-web.x,e.y-web.y)>web.radius*.82){navigateEnemy(g,e,web,dt);return true;}
     }
   }
+  if(e.forestGiant&&giantBiteTick(g,e,dt,target?targets:[],lineClear,bossContact))return true;
   if(!target)return true;
   e.state='hunt';
   const d=Math.hypot(target.x-e.x,target.y-e.y)||1;e.faceX=(target.x-e.x)/d;e.faceY=(target.y-e.y)/d;
@@ -292,7 +296,8 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
     if(moved<e.speed*dt*.2){if(spider)navigateEnemy(g,e,target,dt);else g.moveActor(e,-e.faceY*e.speed*dt,e.faceX*e.speed*dt);}
   }
   if(d<(e.forestGiant?68:42)&&e.cooldown<=0&&lineClear(g,e,target)&&requestEnemyGroupTurn(g,e,target)){
-    if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,e.forestGiant?68:42,'Creature attack',e);
+    if(e.forestGiant){giantBiteStart(e,target);return true;}
+    if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,42,'Creature attack',e);
     if(g.players.includes(target))g.hurt(target,e.damage,e);else {target.hp-=e.damage;target.flash=.2;}
     e.cooldown=e.forestGiant?1.5:spider?.9:1.2;e.attack=.25;
   }

@@ -82,6 +82,7 @@ import { dialogNeighbour,focusDialogControl as focusMenuControl } from './src/di
 import { createLobbySettingsControllerRouter } from './src/lobby-settings-controller.mjs';
 import { FieldKit } from "./src/field-kit.mjs";
 import { FrameMetrics, FixedClock } from "./src/performance.mjs";
+import {observeRailwayFrame} from "./src/railway-stream-budget.mjs";
 import {frameLoad,resetCadence,captureMotion,motionPhase} from './src/simulation-cadence.mjs';
 import { createPerformanceOverlay } from './src/performance-overlay.mjs';
 import { createLiveEditor } from './src/live-edit-runtime.mjs';
@@ -3143,6 +3144,7 @@ function frame(now) {
   const wasChessSuspended = chessSuspended;
   const cpuStart = metrics.enabled ? performance.now() : 0;
   const interval = Math.max(0, (now - last) / 1000);
+  if(ready&&screen==='play'&&!warming&&!paused&&!liveEditor.active&&!chessSuspended&&document.visibilityState!=='hidden')observeRailwayFrame(game?.trainTest,interval,now);
   const elapsed = warming ? Math.min(interval, fixedClock.step) : interval;
   const dt = Math.min(elapsed, 0.05);
   if(document.visibilityState!=='hidden') metrics.record("frame", interval * 1000);

@@ -182,6 +182,16 @@ function walkResident(actor,resident,index,destination,time,dt,blocked,crowd,sto
 function followResidentPath(actor,speed,dt,blocked,crowd){
  while(actor.path.length&&dist(actor,actor.path[0])<.15)actor.path.shift();
  if(!actor.path.length)return;
+ // A crowd can settle on an intermediate lane anchor after an errand has
+ // already started. Do not insist on that now-obstructed exact pixel when
+ // the next authored waypoint has a collision-clear approach.
+ if(crowd?.stuck(actor)&&actor.path.length>1){
+  const next=actor.path[1],len=dist(actor,next);
+  if(len<144&&crowd.canOccupy(actor,next.x,next.y)){
+   let clear=true;const n=Math.max(1,Math.ceil(len/3));for(let i=1;i<=n;i++)if(blocked(actor.x+(next.x-actor.x)*i/n,actor.y+(next.y-actor.y)*i/n,RESIDENT_RADIUS)){clear=false;break;}
+   if(clear)actor.path.shift();
+  }
+ }
  const waypoint=actor.path[0],old={x:actor.x,y:actor.y},travel=Math.min(dist(actor,waypoint),speed*dt);
  if(crowd){
   const moved=crowd.step(actor,waypoint,speed,dt);

@@ -1,4 +1,5 @@
 import {OLTHOI_FORGE_ITEMS} from './olthoi-forge-items.mjs';
+import {REGIONAL_ITEMS} from './regional-exploration-rewards.mjs';
 export const BACKPACK_SLOTS=32;
 import {REEDWATCH_GEAR} from './reedwatch-gear.mjs';
 import {moonsteelItems} from './atelier-sets.mjs';
@@ -66,6 +67,7 @@ export const ITEMS = {
   ...albumItems,
   ...BRINEBELL_ITEMS,
   ...OLTHOI_FORGE_ITEMS,
+  ...REGIONAL_ITEMS,
   vixen_hide:{name:'Vixen Hide',base:'cloth',material:true,stack:10,rarity:'rare',supplyOnly:true,questReward:true,sellPrice:0,color:'#c66e35',description:'Hide from the Vixen Queen in the woodland near Castle Greyhaven. Nella Kett at Brinebell’s Net Loft can turn one hide into Vixen’s Cowl.'},
   vixen_cowl:{name:'Vixen’s Cowl',base:'hat',slot:'head',style:'hood',stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#c66e35',artColor:'#c66e35',trimColor:'#ecdfc2',speedBonus:.2,dashRechargeBonus:1,description:'A fox-head hood with a short fur cape. Master Movement: +20% running speed and twice-as-fast dash recharge while equipped. Crafted by Nella Kett in Brinebell from Vixen Hide.'},
   phoenix_down_potion:{name:'Phoenix Down Potion',devOnly:true,stack:1,rarity:'unique',supplyOnly:true,questReward:true,color:'#ffa35e',description:'Revives a departed explorer. Available through developer tools.'},

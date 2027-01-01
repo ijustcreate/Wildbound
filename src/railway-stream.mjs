@@ -1,5 +1,6 @@
 // Native ground and scenery preparation belongs off the animation thread. A
 // single prioritized worker keeps ahead of the camera without unbounded work.
+import {railwayWorkBudget,railwayArrival,railwaySpeculative} from './railway-stream-budget.mjs';
 import {wildHomesteadSource} from './wild-homestead-layout.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
 import {HOLLOWDEEP_BOUNDS} from './hollowdeep-gallery.mjs';
@@ -56,13 +57,14 @@ export function railwayStream(t){
  // One worker, one painter at a time. Let it continue a short run of
  // visible props while the main thread is busy drawing the current frame.
  const following=[];
+ s.queueEpoch=0;s.nextSpecAt=0;
  // Index replaceable animation jobs by family. Requesting the next pose
  // no longer scans every terrain, prop and prefetch job in the queue.
  const queuedFamily=new Map();
  s.dropQueued=key=>{
   const family=s.queue.get(key)?.args.family;
   if(family&&queuedFamily.get(family)===key)queuedFamily.delete(family);
-  return s.queue.delete(key);
+  const removed=s.queue.delete(key);if(removed)s.queueEpoch++;return removed;
  };
  s.request=(kind,key,args={},priority=0)=>{
   if(s.ready.has(key)){
@@ -73,25 +75,31 @@ export function railwayStream(t){
   }
   const previous=s.queue.get(key);
   if(previous){
+   if(priority>previous.priority||!args.prefetch&&previous.args.prefetch)s.queueEpoch++;
    previous.priority=Math.max(priority,previous.priority);
    previous.seen=performance.now();
    if(!args.prefetch&&previous.args.prefetch)previous.args.prefetch=false;
   }else if(s.active!==key&&!following.includes(key)){
    if(args.family){const old=queuedFamily.get(args.family);if(old!==undefined)s.dropQueued(old);queuedFamily.set(args.family,key);}
-   s.queue.set(key,{kind,key,args,priority,serial:s.serial++,seen:performance.now()});
+   s.queue.set(key,{kind,key,args,priority,serial:s.serial++,seen:performance.now()});s.queueEpoch++;
   }
   if(!s.planning)s.pump();
   return null;
  };
  s.pump=()=>{
   if(s.busy||s.failed||!s.queue.size)return;
-  const now=performance.now();
+  const now=performance.now(),budget=railwayWorkBudget(t,now),holdSpec=budget.level>0&&now<s.nextSpecAt;
+  // While cooling off, an unchanged speculative-only queue needs no repeat
+  // scan on every render request. Any new/promoted visible job bypasses it.
+  if(holdSpec&&s.specOnlyEpoch===s.queueEpoch)return;
   let next;
   for(const [key,job]of s.queue){
    if(now-job.seen>800&&job.priority<200&&!s.baseline.has(key)){s.dropQueued(key);continue;}
+   if(holdSpec&&railwaySpeculative(s,job))continue;
    if(!next||job.priority>next.priority||job.priority===next.priority&&job.serial<next.serial)next=job;
   }
-  if(!next)return;
+  if(!next){if(holdSpec)s.specOnlyEpoch=s.queueEpoch;return;}
+  s.activeSpeculative=!!railwaySpeculative(s,next);
   s.dropQueued(next.key);s.active=next.key;s.activeAt=now;s.busy=true;
   const visible=job=>job.kind==='prop'&&job.priority===170&&!job.args.family&&!job.args.prefetch;
   if(!visible(next)||s.singlePropDispatch)return worker.postMessage(next);
@@ -103,14 +111,15 @@ export function railwayStream(t){
    if(job.priority!==next.priority)continue;
    if(!visible(job))break;
    pixels+=job.args.size*job.args.height;
-   if(!(pixels<=512*1024))break;
+   if(!(pixels<=budget.batchPixels))break;
    jobs.push(job);following.push(job.key);s.dropQueued(job.key);
-   if(jobs.length===6)break;
+   if(jobs.length===budget.batch)break;
   }
   worker.postMessage(jobs.length>1?{kind:'props',jobs}:next);
  };
  worker.onmessage=({data})=>{
   s.hasWorkerReply=true;s.busy=false;
+  if(s.activeSpeculative){s.nextSpecAt=performance.now()+railwayWorkBudget(t).specGap;s.activeSpeculative=false;}
   if(data.error){
    s.errors.push(data.error);console.error('Railway terrain worker:',data.error);s.failed=true;
    return;
@@ -262,12 +271,28 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
   return;
  }
  if(t.wildLandsOverview)return;
- const last=plan.lastView,dt=last?Math.max(.016,(now-last.time)/1000):.016;
+ const last=plan.lastView,dt=last?Math.max(.016,(now-last.time)/1000):.016,budget=railwayWorkBudget(t,now);
  const cx=(bounds.left+bounds.right)/2,cy=(bounds.top+bounds.bottom)/2,width=bounds.right-bounds.left,height=bounds.bottom-bounds.top,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- const vx=last?(last.vx||0)*.7+clamp((cx-last.x)/dt,-800,800)*.3:0,vy=last?(last.vy||0)*.7+clamp((cy-last.y)/dt,-800,800)*.3:0,widthRate=last?(width-last.width)/dt:0;
+ const jumped=!!last&&Math.hypot(cx-last.x,cy-last.y)>Math.max(320,width*.85);
+ const cameraVX=last&&!jumped?clamp((cx-last.x)/dt,-850,850):0,cameraVY=last&&!jumped?clamp((cy-last.y)/dt,-850,850):0;
+ // Player movement gives the worker a head start when a smoothed camera
+ // has not moved yet. Ignore teleports and velocities from other views.
+ plan.motion??=new Map();let px=0,py=0,fastest=0;
+ for(const p of players){
+  let old=plan.motion.get(p.id);
+  if(old&&!jumped){const dx=p.x-old.x,dy=p.y-old.y,dist=Math.hypot(dx,dy),speed=dist/dt;
+   if(p.x>=bounds.left-200&&p.x<=bounds.right+200&&p.y>=bounds.top-200&&p.y<=bounds.bottom+200&&dist<Math.max(80,dt*1200)&&speed>fastest){fastest=speed;px=clamp(dx/dt,-850,850);py=clamp(dy/dt,-850,850);}
+   old.x=p.x;old.y=p.y;
+  }else plan.motion.set(p.id,{x:p.x,y:p.y});
+ }
+ if(plan.motion.size>players.length)for(const id of plan.motion.keys())if(!players.some(p=>p.id===id))plan.motion.delete(id);
+ const usePlayer=fastest>35&&Math.hypot(cameraVX,cameraVY)<fastest*.65;
+ const ax=usePlayer?cameraVX*.35+px*.65:cameraVX,ay=usePlayer?cameraVY*.35+py*.65:cameraVY;
+ const vx=last&&!jumped?(last.vx||0)*.65+ax*.35:0,vy=last&&!jumped?(last.vy||0)*.65+ay*.35:0,widthRate=last&&!jumped?(width-last.width)/dt:0;
+ if(jumped)plan.nextPlan=0;
  s.lastView=plan.lastView={x:cx,y:cy,width,vx,vy,time:now};
- if(plan.nextPlan>now)return;plan.nextPlan=now+150;plan.pinned.clear();
- const cavern=room==='caverns',far=(t.viewZoom||1)<.3,margin=cavern?384:far?2048:900,lookX=vx*(cavern?1:3),lookY=vy*(cavern?1:3);
+ if(plan.nextPlan>now)return;plan.nextPlan=now+(Math.hypot(vx,vy)>200?Math.min(150,budget.planMs):budget.planMs);plan.pinned.clear();
+ const cavern=room==='caverns',far=(t.viewZoom||1)<.3,margin=cavern?384:far?2048:budget.shoulder,lookX=vx*(cavern?1:3),lookY=vy*(cavern?1:3);
  const top=wildLandsTop(t.design);
  const area={left:Math.max(0,bounds.left-margin+Math.min(0,lookX)),right:Math.min(t.design.width,bounds.right+margin+Math.max(0,lookX)),top:Math.max(top,bounds.top-margin+Math.min(0,lookY)),bottom:Math.min(t.design.height,bounds.bottom+margin+Math.max(0,lookY))};
  if(cavern){const b=HOLLOWDEEP_BOUNDS;area.left=Math.max(area.left,b.left-96);area.right=Math.min(area.right,b.right+96);area.top=Math.max(area.top,b.top-96);area.bottom=Math.min(area.bottom,b.bottom+96);}
@@ -285,9 +310,7 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
       (includes(x,y,size,cx,cy)||players.some(p=>includes(x,y,size,p.x,p.y)));
     // A floor also supplies four grass meshes. Prefer the next strip in
     // the direction of travel over speculative grass and distant regions.
-    const approaching=!visible&&!isFar&&visiblePriority>priority&&
-      x<bounds.right+Math.max(0,vx*1.5)&&x+size>bounds.left+Math.min(0,vx*1.5)&&
-      y<bounds.bottom+Math.max(0,vy*1.5)&&y+size>bounds.top+Math.min(0,vy*1.5);
+    const approaching=!visible&&!isFar&&visiblePriority>priority&&railwayArrival(bounds,x,y,size,vx,vy,2.5)!==Infinity;
     const tilePriority=visible&&visiblePriority>priority?(focus?visiblePriority:visiblePriority-10):approaching?168:priority;
     const key=`floor:${room||'surface'}:${size}:${col}:${row}`;
     rank(key,tilePriority);
@@ -298,7 +321,7 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
      const waterKey=`water:surface:${x}:${y}`;
      wanted.add(waterKey);
      if(visible)plan.pinned.add(waterKey);
-     const waterPriority=visible&&visiblePriority>priority?175:95;
+     const waterPriority=visible&&visiblePriority>priority?175:approaching?166:95;
      rank(waterKey,waterPriority);
      s.request('water',waterKey,{x,y,room:null,prefetch:true},waterPriority);
     }
@@ -317,7 +340,7 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
   for(let row=Math.floor(area.top/1600);row<=Math.floor((area.bottom-.1)/1600);row++){
    for(let col=Math.floor(area.left/1600);col<=Math.floor((area.right-.1)/1600);col++){
     const x=col*1600,y=row*1600;
-    regionRequest(t,s,x+800,y+800,inView(x,y,1600)?185:120,wanted);
+    regionRequest(t,s,x+800,y+800,inView(x,y,1600)?185:railwayArrival(bounds,x,y,1600,vx,vy,2.5)!==Infinity?178:120,wanted);
    }
   }
   if(t.design.wildLands){
@@ -336,7 +359,7 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
     }
    }
   }
-  warmBaseline(t,s,now);
+  if(!budget.level)warmBaseline(t,s,now);
   // Retain every viewport's work without requesting the space between them.
   s.pinned.clear();
   const allWanted=new Set();
@@ -357,9 +380,12 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
      job.priority=40;
      job.args.prefetch=false;
     }else if(!allWanted.has(key))s.dropQueued(key);
-   }else if(job.args.prefetch&&!allWanted.has(key))s.dropQueued(key);
+   }else if(job.args.prefetch&&job.kind!=='prop'&&!allWanted.has(key))s.dropQueued(key);
+   // Scenery poses are keyed by native asset/phase, not terrain tile keys.
+   // Their own bounded age and promotion policy owns retirement; a terrain
+   // planning pass must not cancel every pending predicted tree pose.
   }
-  trimReadyAssets(s);
+  trimReadyAssets(s);s.queueEpoch++;
  }finally{
   s.planning=false;s.pump();
  }

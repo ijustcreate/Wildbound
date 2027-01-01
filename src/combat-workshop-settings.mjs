@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'wildbound-combat-workshop-v1';
 
 export const COMBAT_FIELDS = Object.freeze([
+  {group:'Readability', key:'bossWindupFootprints', label:'Show boss attack footprints (shape and progress)', value:true},
   {group:'Impact', key:'impactShake', label:'Camera impact strength', value:0.9, min:0, max:1.6, step:0.05},
   {group:'Impact', key:'impactFreeze', label:'Heavy and guarded impacts briefly pause combat', value:true},
   {group:'Counterattack', key:'guardWindow', label:'Timed guard window (seconds)', value:0.22, min:0.1, max:0.45, step:0.01},

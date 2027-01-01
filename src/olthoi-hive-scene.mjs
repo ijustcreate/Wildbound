@@ -1,3 +1,4 @@
+import {readableBossTell,drawAttackFootprint} from "./enemy-telegraphs.mjs";
 import {underhiveLightingFrame,drawUnderhiveGroundLighting,drawUnderhiveIllumination,drawHiveCrystalArt} from './olthoi-hive-lighting.mjs';
 import {hiveEcologyEntries} from './olthoi-hive-ecology-art.mjs';
 import {hiveCareRenderPose} from './olthoi-hive-ecology.mjs';
@@ -28,6 +29,7 @@ export function drawOlthoiHiveScene(renderer,g,w,h,party,promptFor){
  for(const e of OLTHOI_HIVE_ENTRANCES)if(visible(e.inside,85))entries.push({depth:e.inside.y+8,paint:()=>drawHiveShaft(c,e,time)});
  entries.push(...hiveEcologyEntries(c,g,time,visible));
  const explorers=party.filter(p=>!p.room&&p.hp>0),enemies=renderedEnemyActors(g).filter(e=>!e.room&&(e.hp>0||(e.deathTimer||0)<3.5)),allies=[...(g.ghosts||[]),...(g.villageFollowers||[])].filter(a=>!a.room&&!a.hidden&&a.hp>0);
+ for(const e of enemies)if(visible(e,120)){const tell=readableBossTell(e);if(tell)drawAttackFootprint(c,tell);}
  const add=(a,size)=>{
   if(!a||!visible(a,size+70)||seen.has(a.id??a))return;seen.add(a.id??a);
   entries.push({depth:a.y,paint:()=>{

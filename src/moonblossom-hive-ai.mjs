@@ -1,3 +1,5 @@
+import {bossContact} from "./boss-hit-feedback.mjs";
+import {hiveStrikeProfile} from "./boss-strike-profiles.mjs";
 // Three rules: six fixed identities, bounded local aggression, locked telegraphs.
 // The original garden's actors and return hearth remain independent.
 import {creatures} from './definitions.mjs';
@@ -16,16 +18,17 @@ const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),home=e=>({x:e.homeX,y:e.homeY});
 const kindOf=e=>e?.kind===KIND||e?.kind===QUEEN;
 const attackPhase=e=>['windup','claw','tail'].includes(e.xenoPhase);
 const queueOffsets=[[0,0],[-18,0],[18,0],[0,-18],[0,18],[-20,-16],[20,-16],[-20,16],[20,16],[-34,0],[34,0],[0,-32],[0,32]];
-const timers={drone:{claw:[.55,.22,.78,34,1,.55],tail:[.76,.26,.92,47,1.12,.36]},queen:{claw:[.83,.28,1.08,48,1,.52],tail:[1.05,.32,1.22,68,1.18,.18]}};
-const profile=e=>e.kind===QUEEN?timers.queen:timers.drone;
+const profile=hiveStrikeProfile;
 function phase(e,name,duration=0){
  if(e.xenoPhase===name&&e.xenoPhaseDuration===duration)return;
  e.xenoPhase=name;e.xenoPhaseTime=0;e.xenoPhaseDuration=duration;
 }
 function idle(e){
+ delete e.xenoStrikePending;
  phase(e,'idle');e.state='hunt';e.moving=false;e.attack=0;e.animationAction='idle';delete e.xenoAttack;delete e.xenoTargetId;delete e.xenoAimX;delete e.xenoAimY;
 }
 function recover(e,duration=.72){
+ delete e.xenoStrikePending;
  phase(e,'recover',duration);e.state='recover';e.moving=false;e.attack=0;e.xenoCooldown=Math.max(e.xenoCooldown||0,duration+.25);
  delete e.xenoTargetId;delete e.xenoAimX;delete e.xenoAimY;
 }
@@ -196,17 +199,21 @@ export function tickHiveAlien(g,e,dt,targets){
    if(e.xenoPhaseTime>=details[0]){
      // Aim and attack choice lock at wind-up; damage is never re-aimed mid-swing.
      phase(e,attack,details[1]);e.state='attack';e.attack=details[1];e.animationAction='attack';
-     const strike=valid.filter(p=>attack==='tail'||p===victim).filter(p=>{
-       const d=gap(e,p)||1,dot=((p.x-e.x)*e.faceX+(p.y-e.y)*e.faceY)/d;
-       return d<=details[3]&&dot>=details[5]&&enemyAirContactCanReach(e,p)&&clearShot(g,e,p);
-     }).sort((a,b)=>gap(e,a)-gap(e,b)).slice(0,attack==='tail'?2:1);
-     for(const p of strike)g.hurt(p,e.damage*details[4],e);
-     g.onSound?.('swing',e);
+     e.xenoStrikePending=true;g.onSound?.('swing',e);
    }
    return true;
  }
  if((e.xenoPhase==='claw'||e.xenoPhase==='tail')&&details){
    e.animationAction='attack';
+   // A saved older active swing has no pending flag and cannot double-hit.
+   if(e.xenoStrikePending===true&&e.xenoPhaseTime>=details[1]*.38){
+     e.xenoStrikePending=false;
+     const strike=valid.filter(p=>attack==='tail'||p.id===e.xenoTargetId).filter(p=>{
+       const d=gap(e,p)||1,dot=((p.x-e.x)*e.faceX+(p.y-e.y)*e.faceY)/d;
+       return d<=details[3]&&dot>=details[5]&&enemyAirContactCanReach(e,p)&&clearShot(g,e,p);
+     }).sort((a,b)=>gap(e,a)-gap(e,b)).slice(0,attack==='tail'?2:1);
+     for(const p of strike){if(e.kind===QUEEN)bossContact(g,e,p,e.damage*details[4]);else g.hurt(p,e.damage*details[4],e);}
+   }
    if(e.xenoPhaseTime>=details[1])recover(e,details[2]);return true;
  }
  if(e.xenoPhase==='recover'){

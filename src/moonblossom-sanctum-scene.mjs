@@ -1,3 +1,4 @@
+import {readableBossTell,drawAttackFootprint} from "./enemy-telegraphs.mjs";
 import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {drawHiveAcid,drawHiveAcidSplash} from './hive-acid.mjs';
 import {MOONBLOSSOM_ROOM,MOONBLOSSOM_NAME,MOONBLOSSOM_BOUNDS,MOONBLOSSOM_HEARTH,MOONBLOSSOM_SPAWNS,moonblossomBlocked} from './moonblossom-sanctum-layout.mjs';
@@ -25,6 +26,7 @@ export function drawMoonblossomScene(renderer,g,w,h,party,promptFor){
  renderer.drawWorldLoot?.(g,w,h);drawStoragePortals(c,g,()=>true);
  const explorers=party.filter(p=>!p.room&&p.hp>0);
  const enemies=renderedEnemyActors(g).filter(e=>!e.room&&(e.hp>0||e.kind===MOONBLOSSOM_STALKER_KIND&&e.stalkerPhase==='death'||(['xeno_stalker','xeno_queen'].includes(e.kind)||isBroodArtKind(e.kind))&&(e.deathTimer||0)<3.5)&&!(e.kind===MOONBLOSSOM_STALKER_KIND&&e.stalkerPhase==='hidden'));
+ for(const e of enemies){const tell=readableBossTell(e);if(tell)drawAttackFootprint(c,tell);}
  const allies=[...(g.ghosts||[]),...(g.villageFollowers||[])].filter(a=>!a.room&&!a.hidden&&a.hp>0);
  const actors=[...explorers,...enemies,...allies],entries=moonblossomFixtureEntries(c,actors,time,(o,art)=>hiveCreepFixtureImage(creep,o,art));
  entries.push({depth:MOONBLOSSOM_HEARTH.y+3,paint:()=>drawMoonblossomHearth(c,time,explorers.some(p=>knowsFloo(p,MOONBLOSSOM_ROOM)),t.hearthLit?.[MOONBLOSSOM_ROOM]!==false,flooFireTint(g,MOONBLOSSOM_ROOM))});

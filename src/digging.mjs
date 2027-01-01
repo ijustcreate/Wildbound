@@ -64,7 +64,7 @@ export function tickDig(g,p){
  if(atLichTreasure(g,x,y)&&!state.lichChest)uncoverLichTreasure(g,x,y,state);
  for(const site of treasureSites(g)){
   if(state.found[site.id]||Math.hypot((x-site.x)/site.rx,(y-site.y)/site.ry)>1)continue;
-  const loot=g.dropLoot(x,y,site.item,1,site.source,true);
+  const loot=g.dropLoot(x,y,site.item,1,site.source,true,site.protected?{protected:true}:undefined);
   if(loot){loot.salvageBorn=g.time;state.found[site.id]=true;}
   break;
  }

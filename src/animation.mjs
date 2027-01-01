@@ -791,7 +791,7 @@ export class Animator {
       }
       if (
         ["lion", "tiger"].includes(nameKey) &&
-        !actor.wildDrinkPose && !actor.animationAction &&
+        !actor.wildDrinkPose && !actor.habitatForageLean && !actor.animationAction &&
         !Number.isFinite(actor.playerFrame) &&
         !Number.isFinite(actor.poseTime) &&
         !actor.rigOverride &&

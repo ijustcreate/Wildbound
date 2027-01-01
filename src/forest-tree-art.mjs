@@ -48,8 +48,9 @@ export function forestTreeForm(p,shape=treeStructure(p)){
 export const isNativeForestCanopy=p=>p.procedural&&['tree','snow_tree'].includes(p.kind)&&!p.realm&&!p.graveyard&&!p.coastal&&!p.fallen&&!p.falling&&!p.burning&&!p.depleted;
 export function nativeForestCanopyMask(p,player){
  if(!isNativeForestCanopy(p)||player.room||player.hp<=0)return 0;
- const base=treeBase(p),scale=p.size/64,shape=treeStructure(p);
+ const base=treeBase(p);
  if(player.y>=base.y||Math.abs(player.x-base.x)>p.size*2.1+12)return 0;
+ const scale=p.size/64,shape=treeStructure(p);
  const foot=(player.y-(player.jumpHeight||0)-(player.groundHeight||0)-base.y)/(scale*shape.height);
  const head=foot-32/(scale*shape.height),half=8/(scale*shape.width),tall=isTwoTierForestTree(p);
  if(foot<-(tall?176:115)||head>8)return 0;
@@ -83,6 +84,26 @@ export function forestTreeTierOcclusion(p,player){
 }
 // Keep only active transitions per renderer; camera owners are filtered by
 // the caller. Dormant trees retain their original streamed/full-raster path.
+// Reveal only local, currently engaged walkers and owned companions near a
+// living camera-owned explorer. No offscreen/player-two global tree fading.
+export function closeCanopySubjects(viewers,actors,limit=4,...others){
+ if(!viewers.length)return viewers;
+ const chosen=[];
+ for(const group of [actors,...others])for(const a of group){
+  if(!a||a.hp<=0||a.room||a.hidden||a.controlledBy||a.graveEmergence||a.intangible||a.flying||a.swimming||viewers.includes(a))continue;
+  let distance=Infinity;
+  for(const p of viewers){
+   if(p.hp<=0||p.room)continue;
+   const owned=(a.hunterPet||a.pet||a.heroFollower||a.faction==='ally')&&(a.owner===p.id||a.allyOwner===p.id||a.leader===p||a.leader?.id===p.id);
+   if(!owned&&a.state!=='hunt'&&a.state!=='attack'&&a.state!=='charge'&&a.state!=='windup')continue;
+   const d=(a.x-p.x)**2+(a.y-p.y)**2;if(d<=(owned?136:92)**2)distance=Math.min(distance,d);
+  }
+  if(!Number.isFinite(distance)||chosen.some(q=>q.a===a))continue;
+  let i=chosen.findIndex(q=>distance<q.distance);if(i<0)i=chosen.length;if(i>=limit)continue;
+  chosen.splice(i,0,{a,distance});if(chosen.length>limit)chosen.pop();
+ }
+ return chosen.length?[...viewers,...chosen.map(q=>q.a)]:viewers;
+}
 export function nativeForestCanopyFade(renderer,tree,viewers,dt){
  if(!isNativeForestCanopy(tree))return null;
  const key=tree.id??tree.kind+':'+tree.x+':'+tree.y;

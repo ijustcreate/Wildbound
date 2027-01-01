@@ -1,8 +1,12 @@
+import {GIANT_BITE,STALKER_STRIKE as strikeSpec,hiveStrikeProfile} from "./boss-strike-profiles.mjs";
+import {combatTuning} from "./combat-workshop-settings.mjs";
 import {waterVoid,waterDreamSources,paintWaterRealities} from './water-reality-visual.mjs';
 // One restrained footprint per committed attack. No runes, nested rings,
 // distance ticks or decorative ground particles.
 export function enemyTelegraph(e){
- if(e.hp<=0||e.room||e.trainRide||e.combatRole)return null;
+ if(e.hp<=0||e.room||e.trainRide)return null;
+ const b=readableBossTell(e);if(b)return b;
+ if(e.combatRole)return null;
  if(e.reedPounce&&e.state==='windup'){
   const {x,y,radius}=e.reedPounce;
   return {shape:'circle',x,y,range:radius};
@@ -36,6 +40,11 @@ export function telegraphContour(a){
  if(a.shape==='cross'){
   const r=a.range,w=a.width/2;
   points=[[-w,-r],[w,-r],[w,-w],[r,-w],[r,w],[w,w],[w,r],[-w,r],[-w,w],[-r,w],[-r,-w],[-w,-w]];
+ }else if(a.shape==='sweptCone'){
+  const r=a.range,tr=a.travel||0,arc=a.arc??1.1,y=Math.sin(arc)*r,x=Math.cos(arc)*r;
+  points=[[0,0],[x,-y],[x+tr,-y]];
+  for(let i=0;i<=16;i++){const v=-arc+2*arc*i/16;points.push([tr+Math.cos(v)*r,Math.sin(v)*r]);}
+  points.push([x+tr,y],[x,y]);
  }else if(a.shape==='lane')points=[[a.start||0,-a.width/2],[a.range,-a.width/2],[a.range,a.width/2],[a.start||0,a.width/2]];
  else{
   const arc=a.shape==='circle'?Math.PI:a.arc??1.1,steps=Math.max(12,Math.ceil(arc*a.range/5));
@@ -89,5 +98,37 @@ export function drawAttackFootprint(c,a){
   }
   c.fillStyle=color;c.fill('evenodd');
  }
+ if(a.bossTell){
+  const pts=telegraphContour(a);c.beginPath();
+  pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
+  c.strokeStyle=a.imminent?'#ffe0a6c9':'#eabf8290';c.lineWidth=1;c.stroke();
+  const n=Math.max(0,Math.min(1,a.progress||0)),angle=a.angle||0,length=(a.range+(a.travel||0))*n;
+  c.beginPath();c.moveTo(Math.round(a.x),Math.round(a.y));c.lineTo(Math.round(a.x+Math.cos(angle)*length),Math.round(a.y+Math.sin(angle)*length));c.strokeStyle='#f7e6bed4';c.stroke();
+ }
  c.restore();
+}
+// Only the new selected encounter cues obey this independent toggle. Existing
+// water channel, Warden, crypt, and other established tells remain unchanged.
+export function readableBossTell(e){
+ if(!combatTuning.bossWindupFootprints||e.hp<=0||e.room||e.trainRide||e.stun>0||e.frozen>0||e.sleeping>0)return null;
+ const base={x:e.x,y:e.y,shape:'cone',bossTell:true};
+ const cone=(dx,dy,range,arc,progress)=>({...base,angle:Math.atan2(dy,dx),range,arc:Math.acos(arc),progress,imminent:progress>.7});
+ if(e.forestGiant&&e.giantBite?.phase==='windup'){const a=e.giantBite;return cone(a.dx,a.dy,GIANT_BITE.range,GIANT_BITE.arc,1-a.remaining/GIANT_BITE.windup);}
+ if(e.stalkerPhase==='telegraph'&&e.stalkerAim){
+  const a=e.stalkerAim,p=e.stalkerAge/Math.max(.01,e.stalkerDuration);
+  if(e.stalkerMove==='lunge'){
+   // Swept cone hull covers the committed leap corridor; the real strike also
+   // checks obstruction and the victim's actual height.
+   const q=cone(a.faceX,a.faceY,strikeSpec.lungeReach,strikeSpec.lungeArc,p);
+   return {...q,shape:'sweptCone',travel:strikeSpec.lungeSpeed*strikeSpec.lungeDuration*strikeSpec.lungeMoveFraction};
+  }
+  return cone(a.faceX,a.faceY,strikeSpec.clawReach,strikeSpec.clawArc,p);
+ }
+ if(['xeno_stalker','xeno_queen'].includes(e.kind)&&e.xenoPhase==='windup'){
+  const d=hiveStrikeProfile(e)[e.xenoAttack];if(d)return cone(e.xenoAimX,e.xenoAimY,d[3],d[5],e.xenoPhaseTime/d[0]);
+ }
+ if(e.kind==='olthoi_classic_queen'&&e.speciesCombat?.phase==='windup'){
+  const s=e.speciesCombat;return {...base,angle:Math.atan2(s.dy,s.dx),range:s.reach||76,arc:s.arc??Math.acos(.12),progress:1-s.remaining/Math.max(.01,s.duration),imminent:s.remaining<s.duration*.3};
+ }
+ return null;
 }

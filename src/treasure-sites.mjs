@@ -1,4 +1,5 @@
 import {onCourt} from './maple-court.mjs';
+import {REGIONAL_FINDS} from './regional-exploration-rewards.mjs';
 
 // Keep IDs independent of location so tuning a patrol never resets a discovery.
 export const digSites=[
@@ -46,6 +47,6 @@ export function treasureSites(g){
  const floor=g.house?.name==='The Garden Villa'&&g.house.floors[0];
  const sites=floor?digSites.map(s=>({...s,x:floor.x+s.x,y:floor.y+s.y})):[];
  const t=g.trainTest;
- if(t?.design.wildLands&&!t.design.activeRoom&&!onCourt(t))sites.push(...wildSites,...landmarkTreasures,wishingPennySite(g));
+ if(t?.design.wildLands&&!t.design.activeRoom&&!onCourt(t))sites.push(...wildSites,...landmarkTreasures,...REGIONAL_FINDS,wishingPennySite(g));
  return sites;
 }

@@ -1,3 +1,4 @@
+import {GIANT_BITE} from "./boss-strike-profiles.mjs";
 import {tarantulaForm} from './tarantula-variants.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {dressSilkQueen} from './silk-queen-art.mjs';
@@ -88,6 +89,7 @@ export function spiderFrame(a,time,m){
  const action=spiderAction(a),cl=m.clips[action]||m.clips.idle;
  const stride=m.type==='tarantula'?(action==='walk'?18:26):(action==='walk'?42:32);
  return Number.isFinite(a.playerFrame)?a.playerFrame:Number.isFinite(a.poseTime)?a.poseTime*(cl.length-1):
+  a.giantBite&&action==='windup'?Math.max(0,1-a.giantBite.remaining/GIANT_BITE.windup)*(cl.length-1):
   action==='attack'?Math.max(0,1-(a.attack||0)/.25)*(cl.length-1):action==='hurt'?Math.max(0,1-(a.flash||a.hit||0)/.2)*(cl.length-1):
   a.moving&&Number.isFinite(a.step)?a.step/(.13*stride)*cl.length:(time+(a.id||0)*.071)*cl.fps;
 }

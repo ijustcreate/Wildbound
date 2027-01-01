@@ -1,3 +1,4 @@
+import {bossContact} from "./boss-hit-feedback.mjs";
 import {applyTimedStatus} from './timed-status.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {damageDebug,traceCircle,traceCone} from './damage-range-debug.mjs';
@@ -264,7 +265,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
    s.struck=true;e.attack=base.active;
    if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,attack.range,s.dx,s.dy,base.arc??.3,'Species melee • center test',e);
    for(const q of targets){const x=q.x-e.x,y=q.y-e.y,r=Math.hypot(x,y);if(r>attack.range||(x*s.dx+y*s.dy)/Math.max(1,r)<(base.arc??.3)||!clearShot(g,e,q))continue;
-    const hp=q.hp;g.hurt(q,e.damage*(base.damageScale??1)*(finisher?1.25:1),e);
+    const hp=q.hp,power=e.damage*(base.damageScale??1)*(finisher?1.25:1);if(e.kind==='olthoi_classic_queen')bossContact(g,e,q,power);else g.hurt(q,power,e);
     if(e.kind==='monkey'&&beh.steal!==false&&q.hp<hp&&q.traps>0){q.traps--;e.speciesStolen=true;}
    }
   }
