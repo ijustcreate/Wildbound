@@ -6,10 +6,10 @@ const stationAssets=new WeakMap();
 const planeProgress=['wildBiomeSpawns','spiderDen','hollowEncounter','mountainEncounter'];
 export const expeditionSceneKey=(room,twilight=false)=>(twilight?'twilight:':'')+(room||'surface');
 
-export const currentExpeditionRoom=g=>g.trainTest?.design.activeRoom||null;
+export const currentExpeditionRoom=g=>g.trainTest?.design?.activeRoom||null;
 export const expeditionLayersActive=g=>Boolean(g.trainTest?.expeditionRoomActors);
 export const expeditionRoom=(g,p)=>expeditionLayersActive(g)&&p?.wildLandsRoom!==undefined?p.wildLandsRoom:currentExpeditionRoom(g);
-export const expeditionReality=(g,p)=>!!g.trainTest?.design.wildLands&&(p?p.twilightReality===true:g.trainTest.activeTwilightReality===true);
+export const expeditionReality=(g,p)=>!!g.trainTest?.design?.wildLands&&(p?p.twilightReality===true:g.trainTest.activeTwilightReality===true);
 export const expeditionSceneFor=(g,p)=>expeditionSceneKey(expeditionRoom(g,p),expeditionReality(g,p));
 export const expeditionPlayers=g=>scopes.get(g)||g.players;
 

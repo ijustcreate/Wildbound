@@ -17,13 +17,13 @@ export function roomWindowLayout(groups,width,height,{full=false}={}){
  const w=(width-mx*2-gap*(columns-1))/columns,h=(height-my*2-gap*(rows-1))/Math.max(1,rows);
  return groups.map((group,i)=>({...group,x:mx+i%columns*(w+gap),y:my+Math.floor(i/columns)*(h+gap),width:w,height:h}));
 }
-import {playCameraZoom,WALK_ZOOM} from './render-settings.mjs';
+import {graphicsCameraZoom,WALK_ZOOM} from './render-settings.mjs';
 export function sharedRoomCamera(players,width,height,preferredZoom=WALK_ZOOM){
  const focus=cameraParty(players);
  const xs=focus.map(p=>p.roomX),ys=focus.map(p=>p.roomY);
  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
  const fit=Math.max(.1,Math.min(width/(maxX-minX+100),height/(maxY-minY+110)));
- return {focus:{roomX:(minX+maxX)/2,roomY:(minY+maxY)/2},zoom:Math.min(preferredZoom,playCameraZoom(focus,fit))};
+ return {focus:{roomX:(minX+maxX)/2,roomY:(minY+maxY)/2},zoom:Math.min(preferredZoom,graphicsCameraZoom(focus,fit))};
 }
 
 export function fixedRoomCamera(focus,width,height,zoom,bounds){

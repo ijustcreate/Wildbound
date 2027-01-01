@@ -1,3 +1,4 @@
+import {OLTHOI_ISLAND_BOUNDS} from './olthoi-island-layout.mjs';
 import raster from '../assets/wild-lands-minimap-base.json' with {type:'json'};
 import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {FROSTMERE_SNOW_EXPANSION_BOUNDS} from './wild-lands-geography.mjs';
@@ -21,6 +22,7 @@ export function paintMinimapBase(pen,d,top,width,height,sample){
  // Homestead bounds plus biome probes and station clearing plus shallows.
  const {x,y}=WILD_HOMESTEAD;
  patch(x-1056,y-1056,x+1056,y+1056);
+ const reef=OLTHOI_ISLAND_BOUNDS;patch(reef.left,reef.top,reef.right,reef.bottom);
  const snow=FROSTMERE_SNOW_EXPANSION_BOUNDS;
  patch(snow.left,snow.top,snow.right,snow.bottom);
  const stops=d.wildStops||[],fixed=raster.stops||[];

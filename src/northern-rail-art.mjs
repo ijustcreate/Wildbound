@@ -1,3 +1,4 @@
+import {drawSupportWake} from './static-support-wake.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {NORTHERN_RAIL_SUSPENSION,NORTH_RAIL_GATE,NORTH_RAIL_ROUTE,PEARLWATER_PORTAL,WEST_RAIL_PORTAL} from './northern-rail-layout.mjs';
 import {nearestTrainTrack,sampleTrainRoute,trainWorld,railwayWater} from './train-track.mjs';
@@ -75,12 +76,13 @@ function towerUpper(c,x,y,height,front){
  }
  if(bake)c.drawImage(bake,x-36,y-height-12);else masonryTower(c,x,y,height,front);
 }
-function pierFoundation(c,tower,offset,side,height,front,time,wet){
+function pierFoundation(c,tower,offset,side,height,front,time,design,bounds){
  const [x,deck]=point(tower,side*offset),foot=point(tower,side*offset,-tower.z-8),waterY=Math.max(deck+8,foot[1]),w=height<150?16:22;
- const stone=front?STONE.face:'#8d8773',shadow='#5e5c50';
+ const wet=railwayWater(design,x,waterY),stone=front?STONE.face:'#8d8773',shadow='#5e5c50';
  // Short underwater masonry and a soft, stepped broken waterline reflection, no floating base.
  if(wet){c.save();c.globalAlpha=.28;rect(c,x-w-2,waterY,w*2+4,11,'#374f4b');rect(c,x-w+1,waterY+11,w*2-2,8,'#476b63');rect(c,x-w+5,waterY+19,w*2-10,6,'#567e73');c.restore();}else{rect(c,x-w-5,waterY-1,w*2+10,4,'#4c543e66');}
  const footWidth=w+5;
+ if(wet)drawSupportWake(c,{x,y:waterY,halfWidth:footWidth,halfDepth:7},time,(a,b)=>railwayWater(design,a,b),{bounds,wet});
  poly(c,[[x-w,deck],[x+w,deck],[x+w+2,waterY-10],[x+footWidth,waterY-4],[x+footWidth,waterY+1],[x-footWidth,waterY+1],[x-footWidth,waterY-4],[x-w-2,waterY-10]],STONE.dark);
  rect(c,x-w+2,deck,w*2-4,Math.max(2,waterY-deck-9),stone);
  rect(c,x+6,deck,w-8,Math.max(2,waterY-deck-9),shadow);
@@ -88,7 +90,6 @@ function pierFoundation(c,tower,offset,side,height,front,time,wet){
  for(let y=deck+13,row=0;y<waterY-10;y+=9,row++){rect(c,x-w+3,y,w*2-6,1,STONE.shade);const joint=x+(row%2?5:-6);rect(c,joint,y-7,1,7,STONE.shade);}
  rect(c,x-footWidth+1,waterY-7,footWidth*2-2,5,STONE.face);rect(c,x-footWidth+1,waterY-7,footWidth*2-2,2,STONE.light);
  rect(c,x-footWidth+1,waterY-1,footWidth*2-2,3,wet?'#526d63':STONE.shade);
- if(wet)for(let i=0;i<3;i++){const phase=Math.round((time*.7+i*2)%5),dx=footWidth+phase+i*3;rect(c,x-dx,waterY+i*3,4+i,1,i===0?'#a1c5ac':'#80a798');rect(c,x+dx-3,waterY+i*3,4+i,1,'#719c8e');}
 }
 function cableLine(c,a,b,front,width=5){
  pixelLine(c,{x:a[0],y:a[1]},{x:b[0],y:b[1]},'#4b3934',width);
@@ -137,7 +138,7 @@ export function northernBridgeSubjects(g,bounds,cars=[]){
  const scene=bridgeScene(g,bounds);if(!scene)return [];const out=[];
  for(const t of scene.towers)if(t.front&&visible(bounds,...t.deck,240)){
   const depth=trainActorDepth({x:t.foot[0],y:t.foot[1]},cars);
-  out.push({depth,bridgePart:'front-tower',tower:t.i,northernRailPaint:c=>{pierFoundation(c,t.q,scene.offset,t.side,t.height,true,g.trainTest.time,t.wet);towerUpper(c,...t.deck,t.height,true);saddle(c,t.top,true);}});
+  out.push({depth,bridgePart:'front-tower',tower:t.i,northernRailPaint:c=>{pierFoundation(c,t.q,scene.offset,t.side,t.height,true,g.trainTest.time,g.trainTest.design,bounds);towerUpper(c,...t.deck,t.height,true);saddle(c,t.top,true);}});
  }
  for(const s of scene.segments)if(s.front&&segmentVisible(bounds,s)){
   const depth=trainActorDepth({x:s.deck[0],y:s.depthY},cars)+.05;
@@ -147,7 +148,7 @@ export function northernBridgeSubjects(g,bounds,cars=[]){
 }
 export function drawNorthernBridgeFoundations(c,g,bounds){
  const scene=bridgeScene(g,bounds);if(!scene)return;
- for(const t of scene.towers)if(visible(bounds,...t.deck,240)){bearing(c,t.q,t.side,scene.offset,scene.edge);if(!t.front)pierFoundation(c,t.q,scene.offset,t.side,t.height,false,g.trainTest.time,t.wet);}
+ for(const t of scene.towers)if(visible(bounds,...t.deck,240)){bearing(c,t.q,t.side,scene.offset,scene.edge);if(!t.front)pierFoundation(c,t.q,scene.offset,t.side,t.height,false,g.trainTest.time,g.trainTest.design,bounds);}
 }
 export function drawNorthernBridgeCables(c,g,bounds){
  const scene=bridgeScene(g,bounds);if(!scene)return;

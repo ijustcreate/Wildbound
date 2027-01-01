@@ -1,3 +1,7 @@
+import {LOBBY_VISIT_ROOM,nearLobbyVisitBoard} from './src/lobby-floo-visit-layout.mjs';
+import {archiveFreeRoamCheckpoint,listFreeRoamCheckpoints,loadFreeRoamCheckpoint} from './src/lobby-free-roam-checkpoint.mjs';
+import {bindGraphicsCameraZoom} from './src/graphics-camera-zoom.mjs';
+import {bindCinematicDepthBlur} from './src/cinematic-depth-blur.mjs';
 import {blockingArcadeDialog,arcadeDeviceDialog} from './src/felix-arcade-session-view.mjs';
 import {createLiveDiagnosticReporter} from './src/live-diagnostic-reporter.mjs';
 import {eventTestPopup} from './src/event-test-board.mjs';
@@ -32,11 +36,12 @@ import {pointInCell} from './src/split-screen-renderer.mjs';
 import {stopRailwayStream} from './src/railway-stream.mjs';
 import {captureTrainRenderStep,prepareTrainRenderFrame} from './src/train-render-motion.mjs';
 import {celShadingEnabled,setCelShading} from './src/cel-shading.mjs';
-import {bindCrtFilter} from './src/crt-filter.mjs';
+import {bindCrtFilter,syncCrtSplitState} from './src/crt-filter.mjs';
 import {worldGridSettings,setWorldGridSettings} from './src/world-grid.mjs';
 import {radarMinimapEnabled,setRadarMinimapEnabled} from './src/radar-minimap-setting.mjs';
 import {boardMarkerEnabled,setBoardMarkerEnabled} from './src/board-marker-setting.mjs';
 import {dynamicShadowsEnabled,setDynamicShadowsEnabled} from './src/shadow-settings.mjs';
+import {pixelLightTier,setPixelLightTier} from './src/pixel-light-quality.mjs';
 import {ambientOcclusionSettings,setAmbientOcclusionSettings} from './src/ambient-occlusion.mjs';
 import {diagnosticLightingViewEnabled,setDiagnosticLightingView} from './src/ao-lighting-view.mjs';
 import {adaptiveEffectsEnabled,setAdaptiveEffects} from './src/simulation-cadence.mjs';
@@ -53,7 +58,7 @@ import {loadLocationStorage,activeLocationDesign,applyDungeonDesign} from './src
 import {applyActiveHouse,applyChangedHouse} from './src/apply-house.mjs';
 import { GameAudio } from './src/audio.mjs';
 import { bindRallyAudioMixer } from './src/felix-arcade-rally-audio.mjs';
-import {ArcadeMusic,bindArcadeEffectsMixer,stopMidnightEffects,stopFrogEffects} from './src/felix-arcade-audio.mjs';
+import {ArcadeMusic,bindArcadeEffectsMixer,stopMidnightEffects,stopFrogEffects,stopBubbleBurrowEffects} from './src/felix-arcade-audio.mjs';
 import { creatureCue } from './src/sound-bank.mjs';
 import { openCharacterGallery } from "./src/character-gallery.mjs";
 import {canChangeActiveExplorer,createExplorerChangeConfirmation} from "./src/explorer-change-confirm.mjs";
@@ -284,7 +289,7 @@ function startMusic(){audio.unlock();arcadeMusic.retry();music.enabled=soundEnab
 let pageAudioActive=document.visibilityState!=='hidden';
 function setPageAudioActive(active){
  pageAudioActive=active;
- if(!active){music.pause();musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();audio.suspend();return;}
+ if(!active){music.pause();musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();stopBubbleBurrowEffects();audio.suspend();return;}
  audio.resume();if(music.activated&&soundEnabled&&musicVolume>0)music.resume();
 }
 window.addEventListener('pointerdown',startMusic);window.addEventListener('keydown',startMusic);
@@ -307,8 +312,8 @@ function routeMusic(dt=.016){
 let musicFadeTime=performance.now();
 setInterval(()=>{
  const now=performance.now(),dt=(now-musicFadeTime)/1000;musicFadeTime=now;
- if(!pageAudioActive){music.pause();musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();return;}
-  if(designer?.dialog.open){musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();return;}
+ if(!pageAudioActive){music.pause();musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();stopBubbleBurrowEffects();return;}
+  if(designer?.dialog.open){musicPreview.pause();musicPreview.volume=0;arcadeMusic.suspend();stopMidnightEffects();stopFrogEffects();stopBubbleBurrowEffects();return;}
  const target=soundEnabled?musicVolume*audio.settings.master*(performance.now()<(audio.duckUntil||0)?.4:1):0;
  const openCabinets=[...document.querySelectorAll('dialog[data-arcade-window][open]')],cab=openCabinets[0];
  const cabActive=!!cab?.open,top=blockingArcadeDialog()||cab;
@@ -317,6 +322,7 @@ setInterval(()=>{
  const worldShare=arcadeMusic.update({id:cabActive?cab.dataset.game:null,mode:cabMode,enabled:soundEnabled,volume:musicVolume,active:pageAudioActive,preview:!!previewTrack,duck},dt);
  if(!soundEnabled||!audio.settings.master||!audio.settings.sfx||!openCabinets.some(d=>d.dataset.game==='midnight-hunt'&&d.dataset.phase!=='paused')||top&&top!==cab)stopMidnightEffects();
  if(!soundEnabled||!audio.settings.master||!openCabinets.some(d=>d.dataset.game==='frog-crossing'&&d.dataset.phase!=='paused')||top&&top!==cab)stopFrogEffects();
+ if(!soundEnabled||!audio.settings.master||!audio.settings.sfx||!openCabinets.some(d=>d.dataset.game==='bubble-burrow'&&d.dataset.phase!=='paused')||top&&top!==cab)stopBubbleBurrowEffects();
  music.update({enabled:soundEnabled,volume:musicVolume*audio.settings.master,intensity:musicIntensity,preview:!!previewTrack,duck:duck*worldShare},dt);
  if(!soundEnabled||musicVolume<=0){musicPreview.pause();musicPreview.volume=0;return;}
  musicPreview.volume+=(Math.max(0,Math.min(1,previewTrack?target:0))-musicPreview.volume)*.12;
@@ -354,6 +360,7 @@ function wireGame() {
   game.trainAudio = audio;
   game.onVictoryBoard = () => openNextGamePrompt();
   game.onChangeExplorer = player => game===pocketWorld&&requestActiveExplorerChange(player);
+  game.onStartLobbyBoard = player => game===pocketWorld&&startBoardAfterFreeRoam(pocketWorld,player);
   game.mapping = mapping;
   game.pvp=localStorage.getItem("wildbound-pvp")==="on";
   game.controlLabels = controlLabels(mapping);
@@ -451,7 +458,21 @@ if(layoutRecoveryNotices.length||profiles.loadError){
   $('party-menu').append(storageNotice);
 }
 continueExpedition.onclick=()=>continueSavedExpedition();
+const freeRoamSelect=document.createElement('select');freeRoamSelect.id='saved-free-roam-select';freeRoamSelect.setAttribute('aria-label','Saved free roam expedition');freeRoamSelect.hidden=true;
+const continueFreeRoam=document.createElement('button');continueFreeRoam.id='continue-free-roam';continueFreeRoam.className='text-button';continueFreeRoam.textContent='Continue saved free roam';continueFreeRoam.hidden=true;
+let freeRoamArchiveListKey=null;
+function refreshFreeRoamArchives(){
+ try{const entries=listFreeRoamCheckpoints(),key=JSON.stringify(entries);if(key===freeRoamArchiveListKey)return;freeRoamArchiveListKey=key;const current=freeRoamSelect.value;
+  freeRoamSelect.replaceChildren(...entries.map(entry=>{const o=document.createElement('option');o.value=entry.id;o.textContent=entry.label+' · '+new Date(entry.savedAt).toLocaleString();return o;}));
+  if(entries.some(entry=>entry.id===current))freeRoamSelect.value=current;
+  continueFreeRoam.hidden=!entries.length;freeRoamSelect.hidden=entries.length<2;
+ }catch(error){freeRoamArchiveListKey=null;continueFreeRoam.hidden=true;freeRoamSelect.hidden=true;continueNotice.textContent='Saved free roam could not be read. Its storage was not changed.';}
+}
+continueFreeRoam.onclick=()=>continueSavedExpedition('wilds-free-roam',{button:continueFreeRoam,notice:continueNotice});
+$('party-menu').append(freeRoamSelect,continueFreeRoam);refreshFreeRoamArchives();
+
 async function loadExpeditionCheckpoint(mode) {
+  if(mode==='wilds-free-roam')return loadFreeRoamCheckpoint(freeRoamSelect.value);
   if(window.desktop?.loadSession)return window.desktop.loadSession(mode);
   const storageKey=mode==='wilds'?'wildbound-session-wilds':'wildbound-session';
   return JSON.parse(localStorage.getItem(storageKey)||'null');
@@ -482,7 +503,7 @@ async function continueSavedExpedition(mode, {button=continueExpedition, notice=
     const saved=await loadExpeditionCheckpoint(mode);
     if(game!==target)return;
     if(!saved){notice.textContent='No expedition checkpoint yet. Start an adventure or open a saved local world.';if($('pause-dialog').open)$('pause-text').textContent=notice.textContent;return;}
-    await openExpeditionCheckpoint(saved,mode,{isCurrent:()=>game===target});
+    await openExpeditionCheckpoint(saved,mode==='wilds-free-roam'?'wilds':mode,{isCurrent:()=>game===target});
     notice.textContent='';
   } catch(error){notice.textContent='Could not continue: '+error.message+'. Existing saves and your party are unchanged.';if($('pause-dialog').open)$('pause-text').textContent=notice.textContent;}
   finally{button.disabled=false;}
@@ -993,6 +1014,7 @@ function startGame() {
 }
 function renderRoster() {
   if(screen==='lobby'){
+    refreshFreeRoamArchives();
     continueWilds.disabled=!wildsUnlocked(game);
     continueWilds.title=continueWilds.disabled?wildsRequirement:'';
   }
@@ -1733,6 +1755,25 @@ async function saveAndReturnToLobby(target){
   await newLobby({keepParty:true,progressFlushed:true});
   return true;
 }
+// The callback runs only after the in-world Gameboard confirmation and,
+// for co-op, unanimous party permission. Save first; never reset on a failed
+// checkpoint. The existing normal board menu still requires its own ready vote.
+async function startBoardAfterFreeRoam(target,player){
+ if(leavingGame||game!==target||screen!=='play'||rooms.role==='client'||!target.trainTest?.persistent||target.trainTest.finalGame||target.trainTest.design.activeRoom!==LOBBY_VISIT_ROOM||!nearLobbyVisitBoard(player)||!target.players.includes(player))return false;
+ leavingGame=true;const wasPaused=paused;paused=true;keys.clear();mouse.down=false;
+ const device=player.device,profileId=player.profileId;
+ try{
+  await flushProgress({leaveRailwayPreview:true});
+  if(game!==target)return false;
+  archiveFreeRoamCheckpoint(target);
+  if(!await saveAndReturnToLobby(target))return false;
+  if(screen!=='lobby')return false;
+  const next=game.players.find(p=>p.device===device&&p.profileId===profileId)||game.players.find(p=>p.device===device);
+  game.wildsChoice='final';playableLobby?.state.invalidate(game.players);playableLobby?.openBoardReadyMenu(next);
+  refreshFreeRoamArchives();return true;
+ }catch(error){if(game===target){paused=wasPaused;keys.clear();mouse.down=false;target.message?.('Could not save free roam. Your current game is still active. '+error.message);}return false;}
+ finally{leavingGame=false;}
+}
 const changeExplorerButton=document.createElement('button');
 changeExplorerButton.type='button';changeExplorerButton.id='pause-change-explorer';changeExplorerButton.className='small-button full';changeExplorerButton.textContent='Change explorer';changeExplorerButton.hidden=true;
 $('quit-button').before(changeExplorerButton);
@@ -1853,8 +1894,11 @@ const campHints={
  'controller-prompts':'Choose which button symbols to show.',
  'fullscreen-button':'Switch between windowed and full screen.',
  'cel-shading-toggle':'Angular cutout shapes, flat painted tones and sharper silhouettes.',
- 'crt-filter-toggle':'Give the world a gentle retro CRT look while keeping the interface crisp.',
+ 'crt-filter-toggle':'Choose the original retro filter or a mathematical monitor/TV phosphor profile. Off skips the display mask.',
+ 'cinematic-depth-blur-toggle':'Strong miniature tilt-shift with defocused real lights. Explorers and controls remain sharp; adaptive effects may pause it.',
+ 'graphics-camera-zoom':'Near, normal or wide view. Vehicle and party framing still adjust automatically.',
  'dynamic-shadows-toggle':'Use real-time shadows in the world.',
+ 'pixel-lighting-tier':'Choose cached material depth and local effects; Classic preserves original appearance.',
  'ambient-occlusion-toggle':'Add subtle contact depth around grounded objects and walls.',
  'ambient-occlusion-strength':'Adjust contact depth without changing the sun shadows.',
  'ao-lighting-view-toggle':'Experimental clay-style view of the world with neutral materials and existing illumination.',
@@ -2029,11 +2073,15 @@ $("event-duration").onchange = e => { localStorage.setItem("wildbound-event-dura
 $("cel-shading-toggle").checked = celShadingEnabled();
 $("cel-shading-toggle").onchange = e => setCelShading(e.target.checked);
 bindCrtFilter($("crt-filter-toggle"),$("crt-screen-effect"));
+bindCinematicDepthBlur($("cinematic-depth-blur-toggle"));
+bindGraphicsCameraZoom($("graphics-camera-zoom"));
 const initialGrid=worldGridSettings();
 $('world-grid-toggle').checked=initialGrid.enabled;$('world-grid-style').value=initialGrid.style;$('world-grid-opacity').value=initialGrid.opacity;
 $('world-grid-toggle').onchange=e=>setWorldGridSettings({enabled:e.target.checked});
 $('world-grid-style').onchange=e=>setWorldGridSettings({style:e.target.value});
 $('world-grid-opacity').addEventListener('input',e=>setWorldGridSettings({opacity:Number(e.target.value)}));
+$('pixel-lighting-tier').value=pixelLightTier();
+$('pixel-lighting-tier').onchange=e=>setPixelLightTier(e.target.value);
 $("dynamic-shadows-toggle").checked=dynamicShadowsEnabled();
 const ao=ambientOcclusionSettings();
 $('ambient-occlusion-toggle').checked=ao.enabled;
@@ -3123,7 +3171,7 @@ function frame(now) {
     const preparingMotion = screen === 'play' && !!adventureMotionRequest;
     const wasBlocked = paused || preparingMotion || liveEditor.holding || !!blockingArcadeDialog();
     const inputs = warming ? {} : inputFrame();
-    if(screen==='play')tickFelixArcadeCabinet(game,renderer,dt);
+    if(screen==='play')tickFelixArcadeCabinet(game,renderer,dt,elapsed);
     else syncArcadeSkeeBallQuestions(null,null);
     diagnosticAge+=dt;
     if(diagnosticAge>=.5&&window.desktop?.reportDiagnostics){
@@ -3217,6 +3265,7 @@ function frame(now) {
           motionPhase(game,fixedClock.remainder/fixedClock.step);
           renderer.trainMotionFrame=prepareTrainRenderFrame(game,previousTrainRenderStep,fixedClock.remainder/fixedClock.step);
           renderer.draw(game, dt);
+          syncCrtSplitState(renderer);
           syncPlayMapOffset($('play'),renderer);
           syncMapHudButtons($('play'),renderer);
           placeObservatoryOverlay(game,renderer);

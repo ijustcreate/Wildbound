@@ -53,7 +53,7 @@ export function flamingMeleeHit(g, p, target, slot = 'hand1') {
 // selected the rooted prop, played the work animation and applied melee damage.
 export function igniteSwordTree(g, p, tree) {
   if (!p || !(p.hp > 0) || p.room || !meleeLoadout(p) || !HANDS.some(slot => flameEquipped(p, slot)) ||
-      !tree || !g.scenery?.includes(tree) || !TREES.has(tree.kind) || tree.depleted || tree.fallen || tree.falling ||
+      !tree || tree.destructible===false || !g.scenery?.includes(tree) || !TREES.has(tree.kind) || tree.depleted || tree.fallen || tree.falling ||
       ![tree.x, tree.y, tree.size].every(Number.isFinite)) return false;
   if (!(tree.cryptBurn > 0) && g.scenery.filter(s => s.cryptBurn > 0 && !s.depleted && !s.falling).length >= CRYPT_FLAME_LIMITS.burningTrees) return false;
   const threshold = clamp(finite(tree.maxHarvest, Math.round(tree.size * 0.85)), 12, CRYPT_FLAME_LIMITS.treeSeconds * CRYPT_FLAME_LIMITS.treeDamagePerSecond);
@@ -83,7 +83,7 @@ export function tickFlamingTrees(g, dt) {
   let burning = 0, particles = (g.fireParticles || []).filter(f => f.cryptTree && f.life > 0).length, changed = false;
   for (const tree of g.scenery || []) {
     if (!(tree.cryptBurn > 0)) continue;
-    if (!TREES.has(tree.kind) || tree.depleted || tree.fallen || tree.falling || ++burning > CRYPT_FLAME_LIMITS.burningTrees ||
+    if (tree.destructible===false || !TREES.has(tree.kind) || tree.depleted || tree.fallen || tree.falling || ++burning > CRYPT_FLAME_LIMITS.burningTrees ||
         ![tree.x, tree.y, tree.size].every(Number.isFinite)) { clearTreeBurn(tree); continue; }
     const elapsed = Math.min(dt, clamp(finite(tree.cryptBurn, 0), 0, CRYPT_FLAME_LIMITS.treeSeconds));
     tree.cryptBurn = Math.max(0, Math.min(tree.cryptBurn, CRYPT_FLAME_LIMITS.treeSeconds) - elapsed);

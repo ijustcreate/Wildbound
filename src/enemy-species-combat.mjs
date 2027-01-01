@@ -32,6 +32,15 @@ export const SPECIES_ATTACKS=Object.freeze({
  bat:{style:'rush',windup:.46,active:.38,recover:.65,range:170,speed:290,width:22,fly:true},
  wasp:{style:'rush',windup:.52,active:.32,recover:.9,range:155,speed:345,width:20,fly:true},
  tsetse:{style:'rush',windup:.75,active:.24,recover:1.15,range:120,speed:330,width:19,fly:true},
+ olthoi_worker:{style:'melee',windup:.47,active:.19,recover:.86,range:38,arc:.42},
+ olthoi_soldier:{style:'melee',windup:.62,active:.24,recover:1.02,range:48,arc:.48},
+ olthoi_acid:{style:'spell',windup:.83,active:.15,recover:1.1,range:176},
+ olthoi_queen:{style:'melee',windup:.95,active:.31,recover:1.45,range:70,arc:.2},
+ olthoi_classic_worker:{style:'melee',windup:.45,active:.22,recover:.86,range:38,arc:.48},
+ olthoi_classic_soldier:{style:'melee',windup:.56,active:.25,recover:.9,range:47,arc:.4},
+ olthoi_classic_guard:{style:'combo',windup:.74,active:.34,recover:1.19,range:60,arc:.22},
+ olthoi_classic_scout:{style:'rush',windup:.51,active:.36,recover:.95,range:120,speed:250,width:16},
+ olthoi_classic_queen:{style:'combo',windup:.96,active:.34,recover:1.5,range:76,arc:.12},
  beetle:{style:'melee',windup:.56,active:.18,recover:.95,range:41,arc:.55},
  monkey:{style:'melee',windup:.44,active:.16,recover:.65,range:44,arc:.35},
  skeleton:{style:'combo',windup:.56,active:.2,recover:.72,range:57,arc:.2},
@@ -68,6 +77,13 @@ export function tickSpeciesCombat(g,e,dt,targets){
  let base=SPECIES_ATTACKS[e.kind];const cfg=creatures[e.kind];
  if(!base||e.combatRole||cfg?.edited&&!e.tickTockCrocodile&&!e.hornedKingPriest||e.faction==='ally'||e.controlledBy||e.hunterPet||e.pet)return false;
  if(e.hp<=0)return true;
+ if(e.kind==='olthoi_classic_soldier'){
+  e.classicSpitCooldown=Math.max(0,(e.classicSpitCooldown||0)-dt);
+  const phase=e.speciesCombat?.phase,casting=phase==='windup'&&e.speciesCombat?.style==='ranged';
+  const distance=Math.min(...targets.filter(p=>p.hp>0&&!p.room).map(p=>Math.hypot(p.x-e.x,p.y-e.y)));
+  if(casting||(!phase||phase==='approach')&&distance>=78&&distance<176&&e.classicSpitCooldown<=0)
+   base={style:'spell',windup:.76,active:.15,recover:1.12,range:176};
+ }
  if(e.kind==='skeleton')base=regularSkeletonAttack(base,e);
  if(e.kind==='snake'&&e.snakeVariant==='rattlesnake')base={...base,windup:1.08,active:.19,recover:1.16,range:78,speed:295,width:22};
  if(e.kind==='snake'&&e.snakeVariant==='kingsnake')base={...base,windup:.72,active:.18,recover:1,range:65,speed:270};
@@ -102,6 +118,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
  const wasMoving=e.moving;
  e.flash=Math.max(0,(e.flash||0)-dt);e.attack=Math.max(0,(e.attack||0)-dt);e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.moving=false;
  e.tacticTime=Math.max(0,(e.tacticTime||0)-dt);
+ e.spitTime=Math.max(0,(e.spitTime||0)-dt);
  e.fireballsAttack=Math.max(0,(e.fireballsAttack||0)-dt);e.healEffect=Math.max(0,(e.healEffect||0)-dt);e.guardFlash=Math.max(0,(e.guardFlash||0)-dt);
  if(e.maxMana)e.mana=Math.min(e.maxMana,(e.mana??e.maxMana)+dt*(e.manaRegen??5));
  e.healCooldown=Math.max(0,(e.healCooldown??2)-dt);e.summonCooldown=Math.max(0,(e.summonCooldown??2)-dt);
@@ -202,6 +219,13 @@ export function tickSpeciesCombat(g,e,dt,targets){
    }else if(base.style==='spell'&&isWaterChannel(e)){
     const active=speciesPhase(e,'active',base.active);active.dx=s.dx;active.dy=s.dy;active.targetId=s.targetId;active.channel=true;active.width=base.width;active.reach=waterChannelReach(g,e,active);
     e.cooldown=cfg.stats.fireCooldown||2.4;
+   }else if(base.style==='spell'&&(e.kind==='olthoi_acid'||e.kind==='olthoi_classic_soldier')){
+    const lane={x:e.x+s.dx*d,y:e.y+s.dy*d};
+    if(d<attack.range&&clearShot(g,e,p)&&clearShot(g,e,lane)&&!allyInAttackLane(g,e,s.dx,s.dy,d,15)){
+     g.poisonShots??=[];g.poisonShots.push({x:e.x,y:e.y,vx:s.dx*178,vy:s.dy*178,life:1.45,damage:cfg.stats.poisonDamage,duration:cfg.stats.poisonDuration,enemyDamageScene:hostileDamageScene(g,e)});
+     e.spitTime=.6;
+    }
+    speciesPhase(e,'recover',base.recover);e.cooldown=3.6;if(e.kind==='olthoi_classic_soldier')e.classicSpitCooldown=4.5;
    }else if(base.style==='spell'){
     if(clearShot(g,e,{x:e.x+s.dx*d,y:e.y+s.dy*d})){
      const water=e.kind==='water_elemental',angles=water?[-.2,0,.2]:[0],angle=Math.atan2(s.dy,s.dx);g.fireballs??=[];

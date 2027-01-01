@@ -5,6 +5,8 @@ import {radarPlayer} from './radar-minimap.mjs';
 import {pointInCell} from './split-screen-motion.mjs';
 import {recordPlayHud,touchHudClearance} from './play-hud-bounds.mjs';
 
+import {portraitTouchCanvas} from './touch-controls.mjs';
+
 const edge = 6;
 export const MAP_LABEL_SPACE = 16;
 
@@ -44,12 +46,21 @@ export function touchMapDock(renderer, width, height) {
   const doc = canvas?.ownerDocument;
   if (renderer.webPopupMap||renderer.splitChild || !doc?.body?.classList.contains('touch-input-playing')) return null;
   const controls = doc.querySelector('.touch-controls:not([hidden])');
-  const pause = controls?.querySelector('.touch-pause:not([hidden])');
+  const portrait=portraitTouchCanvas(canvas)&&doc.body.classList.contains('portrait-web-game');
+  const pause = controls?.querySelector(portrait?'[data-touch-action="pause"]:not([hidden])':'.touch-pause:not([hidden])');
   const actions = controls?.querySelector('.touch-actions:not([hidden])');
   if (!pause || !actions) return null;
   const view = canvas.getBoundingClientRect();
   if (!view.width || !view.height) return null;
   const ratio = height / view.height;
+  if(portrait){
+    const pack=controls.querySelector('[data-touch-action="inventory"]')?.getBoundingClientRect();
+    const right=Math.floor(((pack?.right||view.right)-view.left)*width/view.width);
+    const top=Math.ceil((pause.getBoundingClientRect().bottom+54-view.top)*ratio);
+    const bottom=Math.floor((actions.getBoundingClientRect().top-42-view.top)*ratio);
+    const size=Math.min(Math.floor(116*width/view.width),bottom-top);
+    return size>=24?{top,right,size,portrait:true}:null;
+  }
   const top = Math.ceil((pause.getBoundingClientRect().bottom + 34 - view.top) * ratio) + 4;
   const bottom = Math.floor((actions.getBoundingClientRect().top - 22 - view.top) * ratio);
   const size = Math.min(65, bottom - top);
@@ -59,9 +70,11 @@ export function touchMapDock(renderer, width, height) {
 }
 
 export function placePlayMap(renderer, width, height, mapWidth, mapHeight, {border=3, above=border, below=border, dock=null}={}) {
+  const portraitDock=!renderer.webPopupMap&&portraitTouchCanvas(renderer.canvas)?touchMapDock(renderer,width,height):null;
+  if(portraitDock?.portrait)dock=portraitDock;
   const x = renderer.webPopupMap?(width-mapWidth)/2:renderer.hudAnchor?.x ?? (dock?.right ?? width - edge) - mapWidth - border;
   const touchClearance = touchHudClearance(renderer, height);
-  const y = renderer.webPopupMap?Math.max(edge+above,(height-mapHeight-below)/2):renderer.hudAnchor?.y ?? dock?.top ?? Math.max(edge + above, height - touchClearance - mapHeight - edge - below);
+  const y = renderer.webPopupMap?Math.max(edge+above,(height-mapHeight-below)/2):renderer.hudAnchor?.y ?? (dock?.portrait?dock.top+above:dock?.top) ?? Math.max(edge + above, height - touchClearance - mapHeight - edge - below);
   recordPlayHud(renderer, x - border, y - above, mapWidth + border * 2, mapHeight + above + below,'map');
   if (!renderer.hudAnchor && !renderer.splitChild) {
     renderer.playHudMap = {left:x-border, right:x+mapWidth+border, top:y-above, bottom:y+mapHeight+below, mapBottom:y+mapHeight, docked:!!dock};
@@ -176,13 +189,14 @@ export function drawVisiblePlayMap(renderer,game,w,h,paint,hiddenPaint=null){
   const clearance=!pane?touchHudClearance(renderer,h):0;
   const anchor=mapHudAnchor(bounds,{visible,handheld:handheldMapHud(renderer),dock,clearance,w,h});
   const {x,y,bottomAnchor}=anchor;
-  (root.mapHudButtons??=new Map()).set(key,{key,visible,radar:!!bounds?.radar,bottomAnchor,x:x+(pane?.x||0),y:y+(pane?.y||0),left:pane?.x||0,top:pane?.y||0,right:pane?(pane.x+w):w,bottom:pane?(pane.y+h):h,label:pane?.label||'',quiet:handheldMapHud(renderer)});
+  (root.mapHudButtons??=new Map()).set(key,{key,visible,radar:!!bounds?.radar,bottomAnchor,x:x+(pane?.x||0),y:y+(pane?.y||0),left:pane?.x||0,top:pane?.y||0,right:pane?(pane.x+w):w,bottom:pane?(pane.y+h):h,label:pane?.label||'',quiet:handheldMapHud(renderer),portrait:!!dock?.portrait});
 }
 // Use the painted map rectangle, not the explored footprint or a clock's
 // combined HUD bounds. The collapse button follows its bottom edge even when
 // the revealed terrain occupies only a tiny region of the full map.
 export function mapHudAnchor(bounds,{visible,handheld=false,dock=null,clearance=0,w,h}){
   const right=bounds?.right??dock?.right??w-6;
+  if(dock?.portrait)return {x:Math.max(4,Math.min(w-4,right)),y:Math.max(2,Math.min(h-18,(bounds?.bottom??dock.top)+2)),bottomAnchor:false};
   const bottomAnchor=!!(visible&&bounds&&!bounds.radar&&Number.isFinite(bounds.mapBottom));
   // The compact H700 radar sits immediately above its clock; an actually
   // visible Map button belongs to the left of that HUD, not over either.
@@ -225,8 +239,8 @@ export function syncMapHudButtons(play,renderer){
     // The compact view must visibly advertise the expand action, even
     // on handheld; the former quiet badge hid the only Map button.
     button.classList.remove('handheld-quiet-map');
-    const text=d.visible?'−':'Map';if(button.textContent!==text)button.textContent=text;
-    const touch=doc.body.classList.contains('touch-input-playing')||doc.body.classList.contains('portrait-web-game')||doc.defaultView?.matchMedia?.('(pointer: coarse)').matches;const width=d.visible?(touch?44:36):48,height=d.radar?(touch?30:25):touch?44:36;
+    const text=d.visible?'−':d.portrait?'+':'Map';if(button.textContent!==text)button.textContent=text;
+    const touch=doc.body.classList.contains('touch-input-playing')||doc.body.classList.contains('portrait-web-game')||doc.defaultView?.matchMedia?.('(pointer: coarse)').matches;const width=d.portrait?32:d.visible?(touch?44:36):48,height=d.portrait?30:d.radar?(touch?30:25):touch?44:36;
     const {left,top}=mapHudButtonPosition(view,d,sx,sy,width,height);
     const pos=Math.round(left)+':'+Math.round(top)+':'+width+':'+height;
     if(button.dataset.pos!==pos){button.dataset.pos=pos;button.style.left=Math.round(left)+'px';button.style.top=Math.round(top)+'px';button.style.width=width+'px';button.style.height=height+'px';}

@@ -1,3 +1,4 @@
+import {pixelLightQuality,filmicLight,transmittedLight} from './pixel-light-quality.mjs';
 import {forestHash} from './forest-landscape.mjs';
 import {drawCastleStack} from './wild-castle-stack.mjs';
 import {drawGreyhavenFixture,drawGreyhavenStore} from './wild-castle-furniture-stacks.mjs';
@@ -461,6 +462,9 @@ function plate(c,x,y,r,type){
 export {candle as drawCastleCandle};
 function candle(c,x,y,time,i){
  fill(c,brass.deep,x-2,y-2,5,3);fill(c,'#d9c38e',x-1,y-8,3,7);
+ // Candle wax transmits some warm light from its own flame through the
+ // thin top/edge. This is a local painted light response, not ray tracing.
+ if(pixelLightQuality().materials){const a=filmicLight(transmittedLight(-.82,.23)*.84);c.save();c.globalAlpha*=a;fill(c,'#fff0bc',x,y-8,2,3);fill(c,'#e49a68',x+1,y-5,1,3);c.restore();}
  const f=Math.floor(time*9+i)%3;
  fill(c,'#c47933',x-1+Number(f===1),y-12,3,4);fill(c,'#ffdf98',x,y-11-Number(f===0),2,4);
 }

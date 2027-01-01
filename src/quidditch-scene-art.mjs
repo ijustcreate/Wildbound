@@ -6,7 +6,7 @@ import {drawTwilightWorld} from './twilight-reality-art.mjs';
 import {QUIDDITCH_TEAMS} from './quidditch-layout.mjs';
 import {quidditchCheckPrompt,quidditchTeam} from './quidditch-match.mjs';
 import {quidditchCoachActor,quidditchScenePrompt,quidditchVisualActor} from './quidditch-scene.mjs';
-import {drawQuidditchGround,queueQuidditchPitch,drawQuidditchBall,drawQuidditchBallShadow,drawQuidditchScoreboard,
+import {drawQuidditchGround,drawQuidditchEdgeFade,queueQuidditchPitch,drawQuidditchBall,drawQuidditchBallShadow,drawQuidditchScoreboard,
  sampleQuidditchSnitchTrail,drawQuidditchSnitchTrail} from './quidditch-pitch-art.mjs';
 import {controllerButtonNames} from './controls.mjs';
 import {actionInputLabel} from './action-prompts.mjs';
@@ -93,6 +93,7 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
   }
  }
  for(const item of world.sort((a,b)=>a.depth-b.depth))item.paint();
+ drawQuidditchEdgeFade(c,bounds);
  c.restore();
  drawTwilightWorld(renderer,g,w,h);
  const footer=h-7-touchHudClearance(renderer,h);

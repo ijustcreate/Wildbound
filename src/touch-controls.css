@@ -565,3 +565,44 @@ body.touch-input-enabled[data-screen="play"] #play { height: var(--mobile-viewpo
 .play-map-toggle[aria-expanded="true"] {font-size:20px}
 .play-map-toggle:focus-visible {outline:2px solid #fff0cb;outline-offset:2px}
 body:has(dialog[open]) .play-map-toggle {display:none}
+
+/* Portrait touch HUD: one safe-area utility rail, then a clear upper-right map lane.
+   Landscape, keyboard browsers and native handheld retain their existing layout. */
+.portrait-utility-icon { display:none; }
+@media (orientation: portrait) {
+ body.portrait-web-game.touch-input-playing[data-screen="play"] .touch-utilities { top:var(--touch-top); }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] .touch-utilities [data-touch-action="potion"],
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #pvp-safe-indicator { display:none!important; }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] .touch-utilities [data-touch-action="pause"] { right:calc(44px + var(--touch-gap)); }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] .touch-utilities :is([data-touch-action="pause"],[data-touch-action="inventory"]) .touch-action-label { display:none; }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] .portrait-utility-icon {display:grid;place-items:center;width:24px;height:24px}
+ body.portrait-web-game.touch-input-playing[data-screen="play"] .portrait-utility-icon svg {width:24px;height:24px;pointer-events:none}
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play :is(.field-open,#board-button) {
+   position:fixed;top:var(--touch-top);bottom:auto;right:auto;width:44px;height:44px;min-height:44px;
+ }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play .field-open {left:var(--touch-left)}
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play #board-button {left:calc(var(--touch-left) + 44px + var(--touch-gap))}
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play {--game-roster-top:calc(var(--touch-top) + 44px + 8px)}
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play>#roster {
+   top:var(--game-roster-top);
+   right:calc(var(--touch-right) + 122px);
+   grid-template-columns:minmax(0,1fr);
+ }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play>#roster>.roster-card {width:100%;margin-top:0}
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play>.field-status {
+   top:calc(var(--game-roster-bottom) + 6px);left:var(--touch-left);transform:none;text-align:left;
+   max-width:calc(100% - var(--touch-left) - max(132px,var(--play-map-right-space,0px) + 12px));
+ }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play>.game-top {top:calc(var(--game-roster-bottom) + 48px)}
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play>#event-card:not(.hidden) {
+   top:max(calc(var(--game-roster-bottom) + 46px),calc(var(--touch-docked-map-bottom,0px) + 36px))!important;
+ }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] #play #game-toast {
+   top:max(27dvh,calc(var(--game-roster-bottom) + 105px),calc(var(--touch-docked-map-bottom,0px) + 42px));
+   bottom:auto;
+ }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] .play-map-toggle {
+   border-radius:5px;font:700 16px/1 system-ui;min-height:0;min-width:0;
+ }
+ body.portrait-web-game.touch-input-playing[data-screen="play"] .play-map-toggle:focus-visible {outline-offset:1px}
+}

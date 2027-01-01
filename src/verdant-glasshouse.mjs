@@ -1,3 +1,4 @@
+import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {VERDANT_ROOM,VERDANT_NAME,VERDANT_BOUNDS,VERDANT_FLOOR,VERDANT_POND,VERDANT_ISLAND,VERDANT_BRIDGES,VERDANT_BEDS,VERDANT_TREE,VERDANT_CASCADE,VERDANT_HEARTH,VERDANT_SPAWNS,verdantBlocked} from './verdant-glasshouse-layout.mjs';
 import {prepareVerdantArt,drawVerdantWater,drawVerdantFloo,verdantCritters} from './verdant-glasshouse-art.mjs';
 import {PLAYER_RENDER_SIZE,actorRenderSize} from './render-settings.mjs';
@@ -39,7 +40,7 @@ function drawScene(renderer,g,w,h,party,promptFor){
   if(obscured){c.save();c.globalAlpha*=.42;o.draw(c);c.restore();}else o.draw(c);
  });
  renderer.drawCombatProjectiles?.(g,w,h);renderer.drawCombatEffects?.(g);
- c.restore();drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
+ c.restore();applyCinematicWorldBlur(renderer,g,w,h,party);drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
  c.save();c.font='bold 11px system-ui';c.textAlign='center';const width=Math.min(w-12,Math.ceil(c.measureText(VERDANT_NAME).width+22));c.fillStyle='#263e32df';c.fillRect((w-width)/2,5,width,17);c.fillStyle='#e3d5a1';c.fillText(VERDANT_NAME,w/2,17);c.restore();
  if(promptFor)drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
 }

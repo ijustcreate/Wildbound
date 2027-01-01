@@ -50,6 +50,73 @@ export function skeeBallLaunchView(st){
  const t=ease(st.ball.age/rack.transfer);
  return {x:rack.x*(1-t),s:rack.start+(5-rack.start)*t+Math.sin(t*Math.PI)*2,z:0,spin:Math.abs(rack.x)*t/C.radius};
 }
+// Rounded lips follow the visible pocket outline in lane coordinates. The
+// ball may ride the outer bevel (the tight scoring cups are not hard pegs),
+// but its center stays outside the opening unless it lands cleanly from flight.
+const deckEdge=C.width/2-C.radius,rims=SKEE_BALL_TARGETS.map(t=>({t,
+ rx:(t.r+.8)/(1-t.s*.001),rs:(t.r*.61+.8)/.88}));
+const rimDistance=(r,x,s)=>Math.hypot((x-r.t.x)/r.rx,(s-r.t.s)/r.rs);
+const rimInside=(x,s)=>rims.find(r=>rimDistance(r,x,s)<1-1e-7);
+const rimPoint=(r,angle)=>({x:r.t.x+Math.cos(angle)*(r.rx+.015),s:r.t.s+Math.sin(angle)*(r.rs+.015),r});
+const rimFree=p=>Math.abs(p.x)<=deckEdge&&p.s<=C.depth-3&&!rimInside(p.x,p.s);
+// Touching rings can share a clearance boundary. Find the nearest exterior
+// arc rather than applying conflicting pushes through the adjacent pocket.
+function deckContact(b,x,s){
+ const hit=rimInside(x,s);if(!hit){b.x=x;b.s=s;return null;}
+ const angle=Math.atan2((s-hit.t.s)/hit.rs,(x-hit.t.x)/hit.rx),direct=rimPoint(hit,angle);
+ let p=rimFree(direct)?direct:null;
+ if(!p){
+  let best=Infinity;
+  for(const r of rims){if(rimDistance(r,x,s)>2.5)continue;
+   for(let i=0;i<72;i++){const q=rimPoint(r,i*Math.PI/36);if(!rimFree(q))continue;
+    const d=(q.x-x)**2+(q.s-s)**2;if(d<best){p=q;best=d;}
+   }
+  }
+ }
+ if(!p)return hit; // a valid previous deck position remains intact
+ b.x=p.x;b.s=p.s;
+ const nx0=(p.x-p.r.t.x)/(p.r.rx*p.r.rx),ns0=(p.s-p.r.t.s)/(p.r.rs*p.r.rs),n=Math.hypot(nx0,ns0),nx=nx0/n,ns=ns0/n;
+ const incoming=b.vx*nx+b.vs*ns;
+ if(incoming<0){b.vx-=nx*incoming*1.12;b.vs-=ns*incoming*1.12;}
+ // An exact head-on contact would otherwise balance on the top of a ring.
+ // Give a tiny deterministic sideways roll, then gravity carries it around.
+ if(ns>.3&&Math.abs(b.vx)<4)b.vx=(Math.sign(b.vx)||Math.sign(b.x-p.r.t.x)||Math.sign(b.x)||1)*6;
+ b.rimContact={target:p.r.t,x:p.r.t.x+nx*p.r.rx,s:p.r.t.s+ns*p.r.rs,fade:1};
+ return p.r;
+}
+// The adjoining bevels can form a shallow notch. If a ball stalls there,
+// resolve it along the nearest unobstructed edge instead of letting it jam
+// for the rest of the round. The static clearance field has exits across the
+// full width of the deck; it never aims for the scoring cup.
+const guideStep=.5,guideCols=91,guideRows=101,guideBottom=75;
+const guidePoint=i=>({x:(i%guideCols-45)*guideStep,s:guideBottom+Math.floor(i/guideCols)*guideStep});
+const guideNeighbors=i=>{const x=i%guideCols,y=Math.floor(i/guideCols),out=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if((dx||dy)&&x+dx>=0&&x+dx<guideCols&&y+dy>=0&&y+dy<guideRows)out.push(i+dx+dy*guideCols);return out;};
+const clearDeckSegment=(x,s,X,S)=>{for(let j=1;j<=4;j++)if(rimInside(x+(X-x)*j/4,s+(S-s)*j/4))return false;return true;};
+let guideField;
+function deckGuideField(){
+ if(guideField)return guideField;
+ const size=guideCols*guideRows,dist=new Int16Array(size).fill(-1),free=new Uint8Array(size),queue=[];
+ for(let i=0;i<size;i++){const p=guidePoint(i);free[i]=!rimInside(p.x,p.s);if(i<guideCols&&free[i]){dist[i]=0;queue.push(i);}}
+ for(let k=0;k<queue.length;k++){const i=queue[k],p=guidePoint(i);for(const j of guideNeighbors(i)){if(!free[j]||dist[j]>=0)continue;const q=guidePoint(j);if(clearDeckSegment(p.x,p.s,q.x,q.s)){dist[j]=dist[i]+1;queue.push(j);}}}
+ return guideField=dist;
+}
+function startDeckGuide(b){
+ const field=deckGuideField(),cx=Math.round(b.x/guideStep)+45,cy=Math.round((b.s-guideBottom)/guideStep);let best=-1,bestCost=Infinity;
+ for(let y=Math.max(0,cy-3);y<=Math.min(guideRows-1,cy+3);y++)for(let x=Math.max(0,cx-3);x<=Math.min(guideCols-1,cx+3);x++){
+  const i=y*guideCols+x,p=guidePoint(i),d=Math.hypot(b.x-p.x,b.s-p.s);if(field[i]<0||d>1.6||!clearDeckSegment(b.x,b.s,p.x,p.s))continue;
+  const cost=d*3+field[i]*.025;if(cost<bestCost){bestCost=cost;best=i;}
+ }
+ if(best>=0)b.deckGuide=best;
+}
+function deckGuideMotion(b,dt){
+ if(!Number.isInteger(b.deckGuide))return false;
+ const field=deckGuideField();let p=guidePoint(b.deckGuide),dx=p.x-b.x,ds=p.s-b.s,d=Math.hypot(dx,ds);
+ if(d<.07){const next=guideNeighbors(b.deckGuide).filter(i=>field[i]>=0&&field[i]<field[b.deckGuide]&&clearDeckSegment(b.x,b.s,guidePoint(i).x,guidePoint(i).s)).sort((a,z)=>field[a]-field[z])[0];
+  if(next===undefined){delete b.deckGuide;return false;}b.deckGuide=next;p=guidePoint(next);dx=p.x-b.x;ds=p.s-b.s;d=Math.hypot(dx,ds);
+ }
+ const step=Math.min(d,dt*22);if(d>0){b.vx=dx/d*step/dt;b.vs=ds/d*step/dt;b.x+=b.vx*dt;b.s+=b.vs*dt;}
+ if(b.s<=76)delete b.deckGuide;return true;
+}
 const freshBall=()=>({x:0,s:5,z:0,vx:0,vs:0,vz:0,spin:0,phase:'ready',age:0,bounces:0});
 export function createSkeeBallRound({onSound,onScore,onComplete}={}){
  const state={mode:'loading',score:0,left:C.balls,aim:0,charge:0,charging:false,ball:null,flash:0,award:null,results:[],time:0,loadAge:0};
@@ -85,6 +152,7 @@ export function createSkeeBallRound({onSound,onScore,onComplete}={}){
   }
   if(state.mode==='ready'||state.mode==='finished')return;
   b.age+=dt;
+  if(b.rimContact){b.rimContact.fade-=dt*5;if(b.rimContact.fade<=0)b.rimContact=null;}
   if(state.mode==='launch'){
    if(b.age>=rack.transfer){state.mode='rolling';b.phase='rolling';b.age=0;emit('roll');}
    return;
@@ -126,18 +194,26 @@ export function createSkeeBallRound({onSound,onScore,onComplete}={}){
     // A rim hit visibly bounces off the raised lip before rolling down.
     const target=SKEE_BALL_TARGETS.find(t=>Math.hypot(b.x-t.x,b.s-t.s)<=t.r-C.radius*.72);
     if(target){sink(target);return;}
-    const rim=SKEE_BALL_TARGETS.find(t=>Math.hypot(b.x-t.x,b.s-t.s)<=t.r+C.radius);
+    const rim=rimInside(b.x,b.s);
     b.catch10=b.s>=tenTarget.s&&b.s<=125;b.phase=rim?'rim':'deck';b.vs=-Math.max(14,Math.abs(b.vs)*.4);b.vx*=.45;b.vz=rim?18:0;
-    if(rim)b.vx+=Math.sign(b.x-rim.x)*9;emit('hit');
+    if(rim)deckContact(b,b.x,b.s);emit('hit');
    }
   }else if(b.phase==='rim'){
-   b.x+=b.vx*dt;b.s+=b.vs*dt;b.z+=b.vz*dt;b.vz-=C.gravity*dt;bounce();
+   const nextX=b.x+b.vx*dt;if(Math.abs(nextX)>deckEdge){b.vx*=-.62;emit('hit');}
+   if(deckContact(b,clamp(nextX,-deckEdge,deckEdge),b.s+b.vs*dt))emit('hit');
+   b.z+=b.vz*dt;b.vz-=C.gravity*dt;bounce();
    if(b.z<=C.targetHeight&&b.vz<0){b.z=C.targetHeight;b.vz=0;b.phase='deck';if(b.catch10&&b.s<=tenTarget.s)landAtCatch();}
   }else if(b.phase==='deck'){
    // The landing deck slopes down toward a full-width lower channel. The
    // ball must visibly roll to the bottom and then toward the 10-point hole.
-   if(b.catch10&&b.s>76)b.vx+=-b.x*.8*dt;
-   b.x+=b.vx*dt;b.s+=b.vs*dt;b.vx*=Math.exp(-1.6*dt);b.vs=(b.vs-38*dt)*Math.exp(-.7*dt);bounce();
+   if(!deckGuideMotion(b,dt)){
+    const nextX=b.x+b.vx*dt,nextS=b.s+b.vs*dt;
+    b.vx*=Math.exp(-1.6*dt);b.vs=(b.vs-38*dt)*Math.exp(-.7*dt);
+    if(Math.abs(nextX)>deckEdge){b.vx*=-.62;emit('hit');}
+    if(deckContact(b,clamp(nextX,-deckEdge,deckEdge),nextS))emit('hit');
+    b.deckJam=b.rimContact&&oldS-b.s<.013?(b.deckJam||0)+dt:Math.max(0,(b.deckJam||0)-dt*2);
+    if(b.deckJam>.24){startDeckGuide(b);b.deckJam=0;}
+   }
    b.z=clamp((b.s-54)/15,0,1)*C.targetHeight;
    if(b.catch10&&b.s<=tenTarget.s){landAtCatch();return;}
    if(b.s<=5){b.s=5;award(0);}

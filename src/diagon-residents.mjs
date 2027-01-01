@@ -1,3 +1,4 @@
+import {pedestrianCrowd,pedestrianStop} from './npc-crowd-walk.mjs';
 import {sampledUnitRoute} from './unit-route-spline.mjs';
 import { DEFAULT_APPEARANCE } from './appearance.mjs';
 import { give } from './items.mjs';
@@ -142,18 +143,32 @@ function lookToward(actor,point){
  if(length>1){actor.faceX=dx/length;actor.faceY=dy/length;}
 }
 
-const activeEditorRoutes=new WeakMap();
-function walkResident(actor,resident,index,destination,time,dt,blocked){
+const activeEditorRoutes=new WeakMap(),crowdSchedules=new WeakMap();
+function scheduleStops(railway,dayTime,blocked){
+ const entries=[railway.alleyVisitors,railway.gardenVisitors].flatMap(group=>group.map((actor,index)=>({actor,index,destination:byId.get(actor.residentId).stops[scheduledShift(byId.get(actor.residentId),dayTime)]})));
+ const signature=entries.map(({actor,destination})=>actor.id+':'+destination).join('|');let cached=crowdSchedules.get(railway);
+ if(cached?.signature===signature&&cached.first===railway.alleyVisitors[0])return cached.stops;
+ const reserved=[],stops=new Map();
+ // Fixed authored locations get first claim, then general errand slots.
+ entries.sort((a,b)=>Number(!!places[b.destination].fixed)-Number(!!places[a.destination].fixed));
+ for(const {actor,index,destination} of entries){
+  const preferred=placePoint(index,destination,blocked),origin=places[destination];
+  const point=pedestrianStop(preferred,origin,reserved,blocked,RESIDENT_RADIUS);
+  reserved.push(point);stops.set(actor,point);
+ }
+ crowdSchedules.set(railway,{signature,first:railway.alleyVisitors[0],stops});return stops;
+}
+function walkResident(actor,resident,index,destination,time,dt,blocked,crowd,stop){
  if(actor.place===destination&&actor.targetPlace===destination&&!actor.path.length)return;
- if(actor.targetPlace!==destination||(actor.place!==destination&&!actor.path.length&&time>=(actor.retryAt||0))){
+ if(actor.targetPlace!==destination||actor.path.length&&stop&&dist(actor.path.at(-1),stop)>1||(actor.place!==destination&&!actor.path.length&&time>=(actor.retryAt||0))){
   actor.targetPlace=destination;
-  const to=placePoint(index,destination,blocked);
+  const to=stop||placePoint(index,destination,blocked);
   actor.path=residentRoute(actor,destination,to,blocked);
   actor.retryAt=time+2;
  }
  while(actor.path.length&&dist(actor,actor.path[0])<.15)actor.path.shift();
  if(!actor.path.length){
-  const point=placePoint(index,destination,blocked);
+  const point=stop||placePoint(index,destination,blocked);
   if(dist(actor,point)<.2&&actor.place!==destination){
    const place=places[destination];
    actor.place=destination;actor.activity=place.activity;actor.activityFrom=time;actor.activityUntil=time+4;
@@ -161,13 +176,18 @@ function walkResident(actor,resident,index,destination,time,dt,blocked){
   }
   return;
  }
- followResidentPath(actor,resident.speed,dt,blocked);
+ followResidentPath(actor,resident.speed,dt,blocked,crowd);
 }
 
-function followResidentPath(actor,speed,dt,blocked){
+function followResidentPath(actor,speed,dt,blocked,crowd){
  while(actor.path.length&&dist(actor,actor.path[0])<.15)actor.path.shift();
  if(!actor.path.length)return;
- const waypoint=actor.path[0],travel=Math.min(dist(actor,waypoint),speed*dt);
+ const waypoint=actor.path[0],old={x:actor.x,y:actor.y},travel=Math.min(dist(actor,waypoint),speed*dt);
+ if(crowd){
+  const moved=crowd.step(actor,waypoint,speed,dt);
+  if(moved>.01){const dx=actor.x-old.x,dy=actor.y-old.y;actor.faceX=dx/moved;actor.faceY=dy/moved;actor.moving=true;actor.walking=true;actor.movementGait='walk';actor.moveSpeed=moved/Math.max(.001,dt);actor.step+=moved*.13;}
+  return;
+ }
  lookToward(actor,waypoint);
  const x=actor.x+(waypoint.x-actor.x)*travel/Math.max(.01,dist(actor,waypoint));
  const y=actor.y+(waypoint.y-actor.y)*travel/Math.max(.01,dist(actor,waypoint));
@@ -221,7 +241,15 @@ export function tickAlleyResidents(g,dt,blocked,nearStationaryWizard,iceCreamSho
   railway.gardenVisitors=GARDEN_RESIDENTS.map((resident,index)=>makeResident(resident,index,dayTime,blocked,true));
  }
  const companions=new Map(),wearers=maskWearers(g.players);
- const fortescue={shop:iceCreamShop,visitors:railway.alleyVisitors,routeTo,segmentClear,follow:followResidentPath};
+ const all=[...railway.alleyVisitors,...railway.gardenVisitors],stops=scheduleStops(railway,dayTime,blocked);
+ const crowd=pedestrianCrowd(all,blocked,RESIDENT_RADIUS);
+ // Only fix legacy/spawn overlaps, before movement. No per-frame shoving.
+ for(const actor of all){if(actor.place===actor.targetPlace&&!actor.path?.length&&(actor.crowdReady!==true||g.sky?.campMorning&&actor.campMorning!==g.sky.campMorning)){
+   if(!actor.fortescueVisit&&!actor.silent){const point=stops.get(actor);if(point&&dist(actor,point)<88&&crowd.canOccupy(actor,point.x,point.y)){actor.x=point.x;actor.y=point.y;crowd.update(actor);}}
+   crowd.repair(actor);actor.crowdReady=true;
+  }}
+
+ const fortescue={shop:iceCreamShop,visitors:railway.alleyVisitors,routeTo,segmentClear,follow:(actor,speed,dt,blocked)=>followResidentPath(actor,speed,dt,blocked,crowd)};
  tickStationaryWizardAlarms(railway,wearers,time,nearStationaryWizard);
  for(const p of g.players){
   if(!p.ui?.alleyResident)continue;
@@ -233,14 +261,14 @@ export function tickAlleyResidents(g,dt,blocked,nearStationaryWizard,iceCreamSho
   for(const [index,actor]of group.entries()){
    const resident=byId.get(actor.residentId),destination=resident.stops[scheduledShift(resident,dayTime)];
    if(g.sky?.campMorning&&actor.campMorning!==g.sky.campMorning){
-    Object.assign(actor,placePoint(index,destination,blocked),{place:destination,targetPlace:destination,path:[],campMorning:g.sky.campMorning});
+    Object.assign(actor,stops.get(actor)||placePoint(index,destination,blocked),{place:destination,targetPlace:destination,path:[],campMorning:g.sky.campMorning});crowd.update(actor);crowd.repair(actor);
    }
    actor.moving=false;actor.moveSpeed=0;actor.movementGait='idle';
    clearFortescuePose(actor,time);
    if(actor.gardenResident)clearGardenRoutine(actor);
    if(actor.silent)continue;
-   if((wearers.length||actor.darkWizardAlarm)&&tickDarkWizardAlarm(actor,wearers,time,dt,blocked,RESIDENT_RADIUS,p=>segmentClear(actor,p,blocked))){
-    if(companions.has(actor.id))for(const p of g.players)if(p.ui?.alleyResident===actor.id){p.ui=null;p.consumeInput=true;}
+   if((wearers.length||actor.darkWizardAlarm)&&tickDarkWizardAlarm(actor,wearers,time,dt,(x,y,r)=>blocked(x,y,r)||!crowd.canOccupy(actor,x,y),RESIDENT_RADIUS,p=>segmentClear(actor,p,blocked))){
+    crowd.update(actor);if(companions.has(actor.id))for(const p of g.players)if(p.ui?.alleyResident===actor.id){p.ui=null;p.consumeInput=true;}
     continue;
    }
    const conversation=companions.get(actor.id);
@@ -248,14 +276,14 @@ export function tickAlleyResidents(g,dt,blocked,nearStationaryWizard,iceCreamSho
    const authored=railway.liveAlleyRoutes?.[actor.id+':'+destination];
    if(authored){
     if(activeEditorRoutes.get(actor)!==authored){activeEditorRoutes.set(actor,authored);actor.path=sampledUnitRoute(authored.nodes).map(({x,y})=>({x,y}));actor.targetPlace=destination;}
-    followResidentPath(actor,resident.speed,dt,blocked);
+    followResidentPath(actor,resident.speed,dt,blocked,crowd);
     if(!actor.path.length&&dist(actor,authored.nodes.at(-1))<1){actor.place=destination;if(actor.gardenResident)gardenRoutine(actor,time);}
     continue;
    }
    if(activeEditorRoutes.delete(actor)){actor.path=[];actor.targetPlace=null;}
    if(iceCreamShop&&!actor.gardenResident&&!actor.visitorCreature&&tickFortescueResident(actor,resident,destination,time,dt,blocked,fortescue))continue;
    if(time<(actor.socialUntil||0)&&actor.place===destination)continue;
-   walkResident(actor,resident,index,destination,time,dt,blocked);
+   walkResident(actor,resident,index,destination,time,dt,blocked,crowd,stops.get(actor));
    if(actor.gardenResident&&!actor.moving&&actor.place===destination)gardenRoutine(actor,time);
   }
  }

@@ -8,7 +8,11 @@ export function lightVolumeInterval(source,point,volume){
  const center=[volume.x,volume.y,(volume.minZ+volume.maxZ)/2];
  const radii=[Math.max(.1,volume.rx),Math.max(.1,volume.ry),Math.max(.1,(volume.maxZ-volume.minZ)/2)];
  let lo=.001,hi=.999;
- if(volume.shape==='box'){
+ if(volume.shape==='convex'&&volume.planes?.length){
+  // A finite convex roof wedge: clip the lamp ray against its authored planes.
+  const d=b.map((v,i)=>v-a[i]);for(const [n,limit] of volume.planes){const from=n[0]*a[0]+n[1]*a[1]+n[2]*a[2]-limit,delta=n[0]*d[0]+n[1]*d[1]+n[2]*d[2];
+   if(Math.abs(delta)<1e-8){if(from>0)return null;continue;}const t=-from/delta;if(delta>0)hi=Math.min(hi,t);else lo=Math.max(lo,t);if(lo>=hi)return null;}
+ }else if(volume.shape==='box'){
   for(let k=0;k<3;k++){const d=b[k]-a[k],mn=center[k]-radii[k],mx=center[k]+radii[k];
    if(Math.abs(d)<1e-8){if(a[k]<mn||a[k]>mx)return null;continue;}
    let t0=(mn-a[k])/d,t1=(mx-a[k])/d;if(t0>t1)[t0,t1]=[t1,t0];lo=Math.max(lo,t0);hi=Math.min(hi,t1);if(lo>=hi)return null;

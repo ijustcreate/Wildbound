@@ -75,10 +75,10 @@ export function createChessVignetteState(seed=1,{chance=.18,initialDelay=6500}={
 const actorCooldown=26000;
 const recentLimit=6;
 
-function findCast(roles,available){
+function findCast(roles,available,allowed=()=>true){
   const chosen=[];
   function take(index){
-    if(index===roles.length)return true;
+    if(index===roles.length)return allowed(chosen);
     for(const actor of available){
       if(chosen.some(a=>a.id===actor.id)||(roles[index]!=='*'&&roles[index]!==actor.type))continue;
       chosen.push(actor);
@@ -92,7 +92,7 @@ function findCast(roles,available){
 
 // Call with stable ids and a monotonic millisecond clock. Only eligible, visible,
 // seated (not just arriving or being undone) captured actors should be passed.
-export function pickChessVignette(state,actors,now){
+export function pickChessVignette(state,actors,now,{scale=1}={}){
   if(!Number.isFinite(now))return null;
   if(state.readyAt===null)state.readyAt=now+state.initialDelay;
   if(now<state.readyAt)return null;
@@ -109,7 +109,7 @@ export function pickChessVignette(state,actors,now){
     if(actor.id==null||!type||actor.side==null||state.lastByActor.has(actor.id))continue;
     let group=groups.get(actor.side);
     if(!group)groups.set(actor.side,group=[]);
-    if(!group.some(other=>other.id===actor.id))group.push({id:actor.id,type,shuffle:uniform(state)});
+    if(!group.some(other=>other.id===actor.id))group.push({id:actor.id,type,x:actor.x,y:actor.y,shuffle:uniform(state)});
   }
   const candidates=[];
   for(const group of groups.values()){
@@ -117,7 +117,10 @@ export function pickChessVignette(state,actors,now){
     group.sort((a,b)=>a.shuffle-b.shuffle);
     for(const vignette of CHESS_VIGNETTES){
       if(state.recent.includes(vignette.id))continue;
-      const cast=findCast(vignette.roles,group);
+      const cast=findCast(vignette.roles,group,cast=>{
+        const host=cast[vignette.move==='approach'?1:0],range=(vignette.move==='none'?55:100)*scale+7;
+        return cast.every(a=>!Number.isFinite(a.x+a.y+host.x+host.y)||Math.hypot(a.x-host.x,a.y-host.y)<=range);
+      });
       if(cast)candidates.push({vignette,cast});
     }
   }

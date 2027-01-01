@@ -1,9 +1,12 @@
+import {drawBurrowFlier} from './felix-arcade-burrow-fliers-art.mjs';
 // Original Burrow cutaway art, isolated from gameplay and saves.
 import {burrowTimeBonus} from './felix-arcade-burrow-rules.mjs';
-import {drawArcadeSprite} from './felix-arcade-sprite-art.mjs';
+import {drawArcadeSprite,ARCADE_SPRITE_IDS,ARCADE_SPRITE_ACTIONS} from './felix-arcade-sprite-art.mjs';
 import {drawBurrowSpider,drawBurrowWallSilk} from './felix-arcade-burrow-spider.mjs';
 import {BURROW_DOWN_SECONDS,drawBurrowHose,burrowFallPose} from './felix-arcade-burrow-hose.mjs';
 import {drawBurrowTitleScene} from './felix-arcade-title-art.mjs';
+import {burrowSkyColor,drawBurrowSky,drawBurrowEmbeddedLoot,drawBurrowSlimeTrail,drawBurrowFizzle,drawBurrowCampfire,drawBurrowSurfaceScenery} from './felix-arcade-burrow-miner-art.mjs';
+import {BURROW_GROUNDED,burrowSlimeContact} from './felix-arcade-burrow-rules.mjs';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rnd=Math.round;
 const toward=(a,b)=>Math.abs(b.x-a.x)>Math.abs(b.y-a.y)?b.x<a.x?1:3:b.y<a.y?2:0;
 const DEPTHS=[
@@ -28,10 +31,58 @@ function fallbackActor(ctx,id,x,y,dir=0,frame=0,scale=1){
  if(id==='hero'){rect(ctx,a-5,b-6,10,11,'#302337');rect(ctx,a-4,b-5,8,4,'#b88662');rect(ctx,a-4,b,8,4,'#638c50');rect(ctx,a-6,b-7,12,3,'#e0b658');rect(ctx,a-3,b+5,2,3,'#76533f');rect(ctx,a+1,b+5,2,3,'#76533f');rect(ctx,a+2,b-3,2,2,'#2b2432');}
  else{const c=id==='slime'?'#63b57b':id==='spider'?'#bf7787':'#9c9abb';rect(ctx,a-r,b-r/2,r*2,r*1.5,'#293039');rect(ctx,a-r+1,b-r/2+1,2*r-2,r*1.2,c);rect(ctx,a-3,b,2,2,'#fff1ce');rect(ctx,a+2,b,2,2,'#fff1ce');}
 }
+// Draw only the wooden material: clear spaces between rungs must show the
+// sky, rock tunnel, or whatever is behind the ladder. Both terminal caps are
+// small end-grain blocks on the rails, never a filled backing rectangle.
+export function drawBurrowLadder(ctx,x,y,T,top=true,bottom=true){
+ rect(ctx,x-1,y,3,T,'#684a37');rect(ctx,x+8,y,3,T,'#684a37');
+ rect(ctx,x,y,1,T,'#bc9566');rect(ctx,x+8,y,1,T,'#bc9566');
+ rect(ctx,x+1,y,1,T,'#946b46');rect(ctx,x+9,y,1,T,'#946b46');
+ for(let i=3;i<T;i+=5){rect(ctx,x+2,y+i,6,2,'#9b704c');rect(ctx,x+2,y+i,6,1,'#e2b67d');}
+ if(top){rect(ctx,x-1,y,3,2,'#d3ac76');rect(ctx,x+8,y,3,2,'#d3ac76');rect(ctx,x,y+1,1,1,'#a87a50');rect(ctx,x+9,y+1,1,1,'#a87a50');}
+ if(bottom){rect(ctx,x-1,y+T-2,3,2,'#91643f');rect(ctx,x+8,y+T-2,3,2,'#91643f');}
+}
+// Original small stone giant: 14px wide, 26px tall inside a two-cell den.
+// Every animated part is clipped by the existing tunnel cutaway. No actor
+// geometry, collision, timing or state changes.
+const GOLEM_COLORS={o:'#293039',d:'#51585c',m:'#81827a',l:'#aab0a1',h:'#d0c9b1',e:'#ffd17b',g:'#b38c58'};
+const GOLEM_HEAD=['  oooooo  ',' ohlmmmmo ',' ollmmmdo ',' oded edo ',' ommddmmo ','  ooddoo  '];
+const GOLEM_HEAD_SIDE=['  oooooo  ',' ohlmmmmo ',' ollmmmdo ',' omddedo  ',' ommddmo  ','  oodoo   '];
+const GOLEM_HEAD_BACK=['  oooooo  ',' ohlmmmmo ',' ollmmmdo ',' omlmdmdo ',' ommddmmo ','  ooddoo  '];
+const GOLEM_TORSO=[' oooooooo ','ohllmmmdmo','olmmmdmmdo','ommdmmlmdo','odmmmlmmdo',' oddmmddo ',' ommmdmdo ',' odmmdddo ','  ohmddo  ','  ommddo  ','  oddddo  ','   oooo   '];
+const GOLEM_ARM=[' ooo ','ohmmo','olmmo','omddo','omddo','omlmo','omddo','odddo',' ooo '];
+const GOLEM_LEG=[' oooo','ohmmo','olmdo','omddo','omddo','oddmo','ooooo'];
+export function drawBurrowGolem(ctx,a,x,feet,large,time,action,frame){
+ const left=a.dir===1,side=a.dir===1||a.dir===3,back=a.dir===2;
+ const moving=!!a.moving&&a.remaining>0,walk=moving&&action!=='attack';
+ const gait=walk?[0,-1,-2,-1][frame%4]:0,alt=walk?[-2,-1,0,-1][frame%4]:0;
+ const strike=a.breach?Math.floor((1-a.breach.t/1.15)*12)%4:action==='attack'?Math.floor(time*12)%4:0;
+ const punch=action==='attack'||!!a.breach,armShift=punch?[2,0,-2,0][strike]:0;
+ const ox=Math.round(x)-7,oy=Math.round(feet)-26;
+ // Work at actual logical pixel resolution, using a compact alternative
+ // silhouette for legacy single-height saves instead of squashing the head.
+ const stamp=(matrix,dx,dy,flip=false)=>{for(let j=0;j<matrix.length;j++)for(let i=0;i<matrix[j].length;i++){const color=GOLEM_COLORS[matrix[j][i]];if(color)ctx.fillStyle=color,ctx.fillRect(ox+dx+(flip?matrix[j].length-i-1:i),oy+dy+j,1,1);}};
+ if(!large){
+   const small=['    oooooo    ','   ohmmmddo   ','   olededdo   ','  oommddmmoo  ',' ohlmmmmmmddo ','olmmmmdmmmdddo','omddmmddmmdddo',' oddmmmmdmddo ','  odmmmmmddo  ','   ommmdddo   ','   omdooddo   ','   oddooddo   ','   ooo oooo   '];
+   const top=Math.round(feet)-13;
+   for(let j=0;j<small.length;j++)for(let i=0;i<small[j].length;i++){const col=GOLEM_COLORS[small[j][i]];if(col){ctx.fillStyle=col;ctx.fillRect(ox+(left?13-i:i),top+j,1,1);}}
+   return;
+ }
+ stamp(GOLEM_LEG,2,19+gait,left);stamp(GOLEM_LEG,7,19+alt,!left);
+ stamp(GOLEM_TORSO,2,7,left);
+ stamp(GOLEM_ARM,0,8+(walk?alt:0)+(left?armShift:0),left);
+ stamp(GOLEM_ARM,9,8+(walk?gait:0)+(!left?armShift:0),!left);
+
+ stamp(back?GOLEM_HEAD_BACK:side?GOLEM_HEAD_SIDE:GOLEM_HEAD,2,1,left);
+ // Copper rune eyes/stone brow remain crisp. A side-facing punch extends
+ // only within the established body silhouette, never into a solid block.
+ if(punch&&strike===2){const fx=left?0:11;stamp(['ohh','omd','ood'],fx,11,left);}
+ if(a.pressure>.02){ctx.fillStyle='#d3b084';ctx.fillRect(ox+6,oy+15,2,1);}
+}
 export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRATA}){
  const ctx=canvas?.getContext?.('2d'),T=rules.tile,ROWS=rules.rows,COLS=rules.cols,FY=rules.fieldY,W=COLS*T;
  const valid=(x,y)=>x>=0&&x<COLS&&y>=0&&y<ROWS,center=(x,y)=>({x:(x+.5)*T,y:(y+.5)*T}),tileAt=(x,y)=>({x:Math.floor(x/T),y:Math.floor(y/T)});
- let s,p,grid,atlas,foes,rocks,ore,ladders,treasure,trails,dens,particles,hose,best,attract,cache=null,cacheVersion=-1,cacheGrid=null,cacheWave=-1,cacheTiles=null,disposed=false;
+ let s,p,grid,atlas,foes,rocks,ore,ladders,treasure,trails,dens,particles,embeddedLoot,hose,best,attract,cache=null,cacheVersion=-1,cacheGrid=null,cacheWave=-1,cacheTiles=null,disposed=false;
  const undulateAt=Int8Array.from({length:W},(_,x)=>Math.round(Math.sin(x*.039)*3+Math.sin(x*.013+1.3)*5));
  function paintTerrain(){
   if(!ctx)return;
@@ -65,7 +116,7 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
    let start=x0,run=null;
    for(let x=x0;x<x1;x++){
     const open=air(x,y),h=(Math.imul(x+53,7919)^Math.imul(y+101,104729))>>>0,undulate=undulateAt[x],layer=Math.max(0,Math.min(3,Math.floor((y+undulate)/(3*T)))),c=SOILS[s.wave-1][layer];let color;
-    if(y<T&&open){color=y>=13?palette[7]:y>=10?palette[6]:s.wave===4?'#81aaba':'#48798b';if(y<10&&y>5+Math.sin(x*.07)*2+Math.sin(x*.028)*3)color=s.wave===4?'#7094a6':'#587f85';if(air(x,T)&&y===15)color=palette[0];}
+    if(y<T&&open){color=y>=13?palette[7]:y>=10?palette[6]:burrowSkyColor(s.wave,FY+y);if(air(x,T)&&y===15)color=palette[0];}
     else if(open){
      color=palette[1];if(!air(x,y-1)||!air(x-1,y)||!air(x,y-2)||!air(x-2,y))color=palette[0];else if(!air(x,y+1)||!air(x+1,y)||!air(x,y+3))color=palette[2];else if((h%149)===0)color=palette[2];
     }else{
@@ -102,14 +153,6 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
     if(!open(col+1)){rect(g,x+T-6,offset+11,6,5,colors[0]);rect(g,x+T-6,offset+10,6,2,colors[1]);rect(g,x+T-4,offset+10,4,1,colors[2]);}
     continue;
    }
-   const safe=!open(col-1)&&!open(col+1)&&Math.abs(col-11)>1;
-   if(safe&&(col*7+s.wave*3)%5===0){const a=x+7,b=offset+12;
-    if(s.wave===1){rect(g,a,b-8,2,9,'#71523e');rect(g,a-3,b-10,7,4,'#3d6852');rect(g,a-5,b-7,10,3,'#648d5c');rect(g,a-3,b-9,4,1,'#a6bd73');}
-    else if(s.wave===2){rect(g,a,b-6,2,7,'#937152');rect(g,a-4,b-4,5,2,'#a28f53');rect(g,a+2,b-7,4,2,'#d0b072');rect(g,a-2,b-8,5,2,'#836c4c');}
-    else if(s.wave===3){polygon(g,[[a-5,b],[a-3,b-7],[a,b-4],[a+3,b-10],[a+6,b-4],[a+5,b]],'#584568');polygon(g,[[a+2,b-9],[a+5,b-4],[a+3,b]],'#a58bb8');rect(g,a+2,b-7,1,3,'#d9c1de');}
-    else if(snow){rect(g,a,b-5,2,6,'#6c5142');for(let k=0;k<3;k++){const width=3+k*3;rect(g,a-width/2,b-11+k*3,width,3,colors[0]);rect(g,a-width/2+1,b-11+k*3,width-2,1,colors[2]);}}
-    else{polygon(g,[[a-6,b],[a-3,b-5],[a+2,b-7],[a+5,b-3],[a+6,b]],'#60434b');rect(g,a-2,b-4,3,1,'#d2a476');rect(g,a+2,b-2,2,1,'#ecb16b');}
-   }
    for(let i=0;i<3;i++){const p=x+2+(i*5+col)%12;if((col+i+s.wave)%3===0)continue;rect(g,p,offset+12,1,2,colors[0]);rect(g,p+1,offset+11+(i%2),1,2,colors[2]);}
   }
  }
@@ -129,33 +172,52 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
    for(let i=1;i<=crackLen;i++){const q=crack(Math.floor(i/3)%2?2:-1,i);rect(ctx,q.x,q.y,1,1,'#302631');if(i>2&&i%3===0){const r=crack(-2,i);rect(ctx,r.x,r.y,2,1,'#3d2932');rect(ctx,r.x+1,r.y+1,1,1,DEPTHS[s.wave-1][5]);}}
   }
   if(phase>.62){const k=(phase-.62)/.38;for(let i=0;i<5;i++){const a=(i-2)*2,off=2+k*(3+i%2*2);rect(ctx,x-d.x*off+d.y*a,y-d.y*off-d.x*a,1+i%2,1+i%2,DEPTHS[s.wave-1][i%2?4:5]);}rect(ctx,x-1,y-1,3,1,'#fff0b1');rect(ctx,x,y-2,1,4,'#fff0b1');}
-  for(let j=0;j<3;j++)rect(ctx,x+d.y*(j-1)*3-d.x*2,y-d.x*(j-1)*3-d.y*2,2,2,j<taps?'#f5d49a':'#805f48');
+  for(let j=0;j<(p.mine.hits||3);j++){const offset=(j-((p.mine.hits||3)-1)/2)*3;rect(ctx,x+d.y*offset-d.x*2,y-d.x*offset-d.y*2,2,2,j<taps?'#f5d49a':'#805f48');}
+ }
+ // The original Wildbound arcade atlas, cropped to its common non-death
+ // alpha bounds before nearest-neighbor sizing. Feet meet actual tunnel floor.
+ const spriteBounds={hero:[5,8,28,31],skeleton:[9,7,25,29],zombie:[7,9,26,29],slime:[7,15,26,27],bat:[5,13,28,31],ghost:[5,6,28,28],spider:[1,16,31,31],imp:[3,6,30,30],skeleton_wizard:[3,3,31,29],golem:[4,4,29,31]};
+ function fitSprite(id,x,y,face,action,frame,width,height,centered=false){
+  const b=spriteBounds[id],i=ARCADE_SPRITE_IDS.indexOf(id),a=ARCADE_SPRITE_ACTIONS.indexOf(action);
+  if(!atlas||!b||i<0||a<0||!(atlas.naturalWidth||atlas.width))return false;
+  const sw=b[2]-b[0],sh=b[3]-b[1],k=Math.min(width/sw,height/sh);
+  const dw=Math.max(1,rnd(sw*k)),dh=Math.max(1,rnd(sh*k));
+  // A double-height golem is a tall, broad-shouldered guardian, not a
+  // head sticking through a roof. Stretch y alone within its two-cell space.
+  const h=id==='golem'&&height>16?Math.min(height,Math.max(dh,rnd(height*.85))):dh;
+  const tx=(a*4+frame%4)*32+b[0],ty=(i*8+face)*32+b[1];
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(atlas,tx,ty,sw,sh,rnd(x-dw/2),rnd(centered?y-h/2:y-h),dw,h);return true;
  }
  function drawActor(a,id,scale=1,alpha=1,action=null){
   ctx.save();ctx.globalAlpha=alpha;
-  const frame=s.down&&(id==='hero'||a.uid===s.down.attacker)?(id==='hero'?0:Math.min(3,Math.floor(s.down.age/BURROW_DOWN_SECONDS*4))):id==='hero'&&p.mine?Math.min(3,Math.floor(((1-p.mine.t/p.mine.max)*3%1)*4)):Math.floor(s.time*9)%4,actionName=action||(a.moving?'walk':'idle');
-  if(id!=='hero'&&!a.phase&&Number.isFinite(a.gx)&&Number.isFinite(a.gy)){
-   ctx.beginPath();for(let yy=a.gy-2;yy<=a.gy+2;yy++)for(let xx=a.gx-2;xx<=a.gx+2;xx++)if(grid.isEmpty(xx,yy))ctx.rect(xx*T,yy*T+FY,T,T);ctx.clip();
+  const moving=!!a.moving&&a.remaining>0,vertical=moving&&(a.moveDir===0||a.moveDir===2),onLadder=vertical&&(ladders.has(a.gx+','+a.gy)||ladders.has(a.tx+','+a.ty)),falling=!!a.falling||(BURROW_GROUNDED.has(id)&&vertical&&a.moveDir===0&&!onLadder&&!(id==='slime'&&burrowSlimeContact(grid,a.gx,a.gy)!=null));
+  const climbing=onLadder&&(id==='hero'||BURROW_GROUNDED.has(id))&&!falling,actionName=action==='attack'?'attack':moving||climbing||falling?'walk':'idle';
+  const frame=s.down&&(id==='hero'||a.uid===s.down.attacker)?(id==='hero'?0:Math.min(3,Math.floor(s.down.age/BURROW_DOWN_SECONDS*4))):id==='hero'&&p.mine?Math.min(3,Math.floor(((1-p.mine.t/p.mine.max)*3%1)*4)):moving?Math.floor((Math.abs(a.x)+Math.abs(a.y))/3)%4:Math.floor(s.time*4)%4;
+  let x=a.x,y=a.y+FY,face=DIRS[a.dir].face;if(id==='hero'&&falling)face=0;
+  // Do not subtract an entrance animation offset from any actor. Old saves
+  // may retain an entering timer; its position is still the authored anchor.
+  const cutaway=!a.phase&&Number.isFinite(a.gx)&&Number.isFinite(a.gy)&&!(id==='hero'&&s.down);
+  if(cutaway){ctx.beginPath();for(let yy=a.gy-2;yy<=a.gy+2;yy++)for(let xx=a.gx-2;xx<=a.gx+2;xx++)if(grid.isEmpty(xx,yy))ctx.rect(xx*T,yy*T+FY,T,T);ctx.clip();}
+  if(id==='spider'&&a.wall!=null){drawBurrowSpider(ctx,a,x,y,.86,s.time,{grid,cellSize:T,yOffset:FY,frozen:a.uid===s.latched});ctx.restore();return;}
+  const large=id==='golem'&&a.large&&grid.isEmpty(a.gx,a.gy-1),flying=id==='bat'||id==='imp'||id==='ghost',width=14,height=large?30:14,feet=y+7;
+  if(id==='slime'){
+   const side=vertical?[1,3].find(d=>{const dx=d===1?-1:1;return !grid.isEmpty(a.gx+dx,a.gy)&&!grid.isEmpty(a.tx+dx,a.ty);}):null;const contact=side??burrowSlimeContact(grid,a.gx,a.gy,a.slimeContact);
+   // Back the restored original sprite onto the actual wall/floor; rotate
+   // around its foot contact, not its navigable centre or a painted background.
+   if(contact===1||contact===3){ctx.translate(x+(contact===1?-7:7),y);ctx.rotate(contact===1?Math.PI/2:-Math.PI/2);if(!fitSprite(id,0,0,0,actionName,frame,14,13))fallbackActor(ctx,id,0,-4,a.dir,frame,.7);ctx.restore();return;}
   }
-  // Motion direction (S/W/N/E) is independent of the player pump intent.
-  // A climbing spider is rendered along its chosen tunnel surface; the
-  // collision/target anchor remains the navigable centerline.
-  const duration=rules.entranceSeconds,drop=a.entering>0?Math.min(12,Math.max(0,a.entering/duration)*12):0;
-  let x=a.x,y=a.y+FY-drop,face=DIRS[a.dir].face;if(s.down&&a.uid===s.down.attacker){const d=DIRS[a.dir],lunge=Math.sin(Math.PI*clamp(s.down.age/.26,0,1))*3;x+=d.x*lunge;y+=d.y*lunge;}if(id==='bat')y+=Math.sin(s.time*8+a.uid)*2.4-2;else if(id==='imp')y+=Math.sin(s.time*3+a.uid)*1.5-1;
-  if(id==='spider'&&a.wall!=null){drawBurrowSpider(ctx,a,x,y,scale,s.time,{grid,cellSize:T,yOffset:FY,frozen:a.uid===s.latched});ctx.restore();return;}
-  const feet=y+(id==='spider'?4:7);if(!a.phase&&id!=='bat'&&id!=='imp'){rect(ctx,x-5,y+5,10,2,'#131b24');rect(ctx,x-3,y+4,6,1,'#18232b');}
-  if(!drawArcadeSprite(ctx,atlas,{id,x,y:feet,direction:face,action:actionName,frame,scale}))fallbackActor(ctx,id,x,y,a.dir,frame,scale);
-  if(id==='hero'&&a.entering<=0){const q=DIRS[a.dir],lx=x+q.x*3,ly=y-5+q.y;rect(ctx,lx-1,ly,3,1,'#dfac62');rect(ctx,lx,ly,1,1,'#fff3a7');}
-  if(id==='bat'||id==='imp'){const flap=Math.sin(s.time*17+a.uid)>0;rect(ctx,x-6,y+(flap?-3:0),2,1,id==='bat'?'#ab9bb7':'#dba28a');rect(ctx,x+5,y+(flap?-3:0),2,1,id==='bat'?'#ab9bb7':'#dba28a');}
+  if(!a.phase&&!flying&&!falling&&!climbing){rect(ctx,x-5,y+6,10,1,'#131b24');}
+  const buoy=flying?Math.sin(s.time*(id==='bat'?8:3)+a.uid):0;
+  if(id==='golem'){drawBurrowGolem(ctx,a,x,feet,large,s.time,actionName,frame);ctx.restore();return;}
+  if(drawBurrowFlier(ctx,a,id,x,y+buoy,s.time,actionName)){ctx.restore();return;}
+  if(!fitSprite(id,x,flying?y+buoy:feet,face,actionName,frame,width,height,flying))fallbackActor(ctx,id,x,y,a.dir,frame,.65);
+  if(id==='hero'&&!falling){const q=DIRS[a.dir],lx=x+q.x*3,ly=y-4+q.y;rect(ctx,lx-1,ly,3,1,'#dfac62');rect(ctx,lx,ly,1,1,'#fff3a7');}
   ctx.restore();
-  if(drop>0&&drop<3){rect(ctx,a.x-6,a.y+FY+6,2,1,'#c4b397');rect(ctx,a.x+5,a.y+FY+6,2,1,'#c4b397');}
  }
  function sparkle(x,y,color='#fff4c7',a=1){ctx.save();ctx.globalAlpha*=a;rect(ctx,x-1,y,3,1,color);rect(ctx,x,y-1,1,3,color);rect(ctx,x,y,1,1,'#ffffff');ctx.restore();}
  function ladder(key){
-  const [gx,gy]=key.split(',').map(Number),x=gx*T+3,y=gy*T+FY,pal=DEPTHS[s.wave-1];
-  rect(ctx,x-1,y,12,T,'#171d26');rect(ctx,x,y,2,T,'#785039');rect(ctx,x+8,y,2,T,'#785039');rect(ctx,x,y,1,T,'#bd9565');rect(ctx,x+8,y,1,T,'#b68b5d');
-  for(let i=3;i<T;i+=5){rect(ctx,x+1,y+i,8,2,'#9b704c');rect(ctx,x+1,y+i,8,1,'#e2b67d');rect(ctx,x+1,y+i+1,1,1,'#735341');rect(ctx,x+8,y+i+1,1,1,'#5a453c');}
-  if(!ladders.has(gx+','+(gy-1))){rect(ctx,x-1,y,3,2,pal[5]);rect(ctx,x+8,y,3,2,pal[5]);}if(!ladders.has(gx+','+(gy+1))){rect(ctx,x-1,y+T-2,3,2,'#91643f');rect(ctx,x+8,y+T-2,3,2,'#91643f');}
+  const [gx,gy]=key.split(',').map(Number);
+  drawBurrowLadder(ctx,gx*T+3,gy*T+FY,T,!ladders.has(gx+','+(gy-1)),!ladders.has(gx+','+(gy+1)));
  }
  function relic(item){
   const {x,y}=center(item.x,item.y),exposed=grid.isEmpty(item.x,item.y),cy=y+FY+(exposed?Math.round(Math.sin(s.time*3)*1.4):0),k=s.wave,col=DEPTHS[k-1];
@@ -204,15 +266,28 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
    }
   }
  }
+ function surfaceDressing(){
+  const camp=s.campfire,cy=FY+12;
+  for(let col=1;col<COLS-1;col++){
+   if((col*7+s.wave*3)%5!==0||Math.abs(col-11)<2||camp&&Math.abs(col-camp.x)<2||grid.isEmpty(col,1)||grid.isEmpty(col-1,1)||grid.isEmpty(col+1,1))continue;
+   drawBurrowSurfaceScenery(ctx,col*T+8,cy,s.wave,(col+s.wave)%3);
+  }
+  if(camp&&Number.isFinite(camp.x)&&!grid.isEmpty(camp.x,1)){
+   const visibleTime=s.time+(s.intro?.age||0),lit=camp.lit||s.intro&&s.intro.age>=1.05;
+   drawBurrowCampfire(ctx,camp.x*T+8,cy,visibleTime,lit);
+  }
+ }
  function scene(){
-  paintTerrain();denDressing();
+  paintTerrain();const night=drawBurrowSky(ctx,W,FY+10,s.wave,s.time);surfaceDressing();if(night>0){ctx.save();ctx.globalAlpha=night*.24;rect(ctx,0,FY+10,W,6,'#172942');ctx.restore();}denDressing();
   // Local pixel lamp lives only in open corridors; the tile cache remains static.
   if(!s.down&&p.entering<=0){ctx.save();ctx.beginPath();for(let yy=p.gy-2;yy<=p.gy+2;yy++)for(let xx=p.gx-2;xx<=p.gx+2;xx++)if(grid.isEmpty(xx,yy))ctx.rect(xx*T,yy*T+FY,T,T);ctx.clip();
    const d=DIRS[p.dir],x=p.x+d.x*8,y=p.y+FY+d.y*8;for(const [radius,alpha] of [[16,.06],[11,.07],[6,.10]]){ctx.globalAlpha=alpha;polygon(ctx,[[x-radius,y],[x-radius*.7,y-radius*.5],[x+radius*.7,y-radius*.5],[x+radius,y],[x+radius*.7,y+radius*.5],[x-radius*.7,y+radius*.5]],'#f2bc75');}ctx.restore();}
-  for(const t of trails){const a=center(t.x,t.y),y=a.y+FY+6;ctx.globalAlpha=Math.min(1,t.t);if(t.kind==='web'){drawBurrowWallSilk(ctx,a.x,a.y+FY,t.wall??0,grid,t.x,t.y);}else{rect(ctx,a.x-7,y,15,2,'#477b57');rect(ctx,a.x-5,y-1,10,1,'#9ed486');rect(ctx,a.x+2,y-2,4,1,'#d6e99f');}ctx.globalAlpha=1;}
+  for(const t of trails){const a=center(t.x,t.y),y=a.y+FY+6;ctx.globalAlpha=Math.min(1,t.t);if(t.kind==='web'){drawBurrowWallSilk(ctx,a.x,a.y+FY,t.wall??0,grid,t.x,t.y);}else{ctx.globalAlpha=1;drawBurrowSlimeTrail(ctx,t,a.x,y,s.time);}ctx.globalAlpha=1;}
   for(const key of ladders)ladder(key);
   if(treasure&&!treasure.claimed)relic(treasure);
   for(const o of ore)if(!o.claimed)gemstone(o);
+  for(const item of embeddedLoot||[])if(!item.claimed){const pt=center(item.x,item.y);drawBurrowEmbeddedLoot(ctx,item,pt.x,pt.y+FY,grid.isEmpty(item.x,item.y),s.time);}
+  if(s.lootReveal){const o=s.lootReveal,pt=center(o.x,o.y);ctx.save();ctx.globalAlpha=Math.min(1,o.t*4);drawBurrowEmbeddedLoot(ctx,o,pt.x,pt.y+FY-Math.round((.9-o.t)*9),true,s.time);ctx.restore();}
   for(const r of rocks)if(r.mode!=='gone')rock(r);
   if(s.bonus){const {x,y}=s.bonus;polygon(ctx,[[x,y+FY-8],[x+6,y+FY-2],[x,y+FY+8],[x-6,y+FY-2]],'#ffd278');rect(ctx,x-1,y+FY-5,2,4,'#fff5cf');}
   for(const e of foes)if(!e.dead){
@@ -227,7 +302,11 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
    ctx.save();ctx.translate(s.down.x+fall.dx,s.down.y+FY+fall.dy);ctx.rotate(fall.angle);
    drawActor({...p,x:0,y:-FY,moving:false,entering:0},'hero',1.04,1,'idle');ctx.restore();
    if(s.down.age<.34)pxText(ctx,'OOF!',s.down.x+fall.dx,s.down.y+FY-20+fall.dy,'#ffd5a4',9,'center');
-  }else drawActor(p,'hero',1.04,s.inv>0&&Math.floor(s.time*10)%2===0?.77:1,s.beam||p.mine||hose.length>2&&!p.moving?'attack':null);
+  }else if(s.intro?.phase==='arrive'){
+   const t=clamp(s.intro.age/.55,0,1),x=p.x*t+12*(1-t),fake={...p,x,dir:3,moving:true,remaining:7,entering:0};drawActor(fake,'hero',1.04,1);
+  }else if(s.intro?.phase==='setup'){drawActor({...p,dir:1,y:p.y+1,moving:false,remaining:0},'hero',1.01,1,'attack');}
+  else drawActor(p,'hero',1.04,s.inv>0&&Math.floor(s.time*10)%2===0?.86:1,s.beam||p.mine||hose.length>2&&!p.moving?'attack':null);
+  if(s.intro&&s.intro.phase!=='ready'){rect(ctx,107,42,170,13,'#263a4bd0');pxText(ctx,s.intro.phase==='arrive'?'ARRIVING · PRESS TO SKIP':'SETTING CAMP · PRESS TO SKIP',192,44,'#f9e2ab',8,'center');}
   if(p.mine){const d=DIRS[p.mine.dir],f=((1-p.mine.t/p.mine.max)*3)%1,x=p.x+d.x*(5+4*f),y=p.y+FY+d.y*(5+4*f),dx=d.y,dy=-d.x;for(let j=0;j<5;j++)rect(ctx,x-d.x*j,y-d.y*j,1,1,'#aa7651');for(let j=-2;j<=2;j++)rect(ctx,x+dx*j,y+dy*j,2,1,'#d9e7d9');}
 
   if(hose.length>2&&!s.down){
@@ -235,27 +314,41 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
    for(let yy=q.y-4;yy<=q.y+4;yy++)for(let xx=q.x-4;xx<=q.x+4;xx++)if(grid.isEmpty(xx,yy))ctx.rect(xx*T,yy*T+FY,T,T);
    ctx.clip();drawBurrowHose(ctx,p,hose,DIRS,FY);ctx.restore();
   }
-  for(const k of particles){ctx.save();ctx.globalAlpha=Math.min(1,k.t*4);rect(ctx,k.x,k.y+FY,k.t>.35?2:1,k.t>.35?2:1,k.c);ctx.restore();}
+  for(const k of particles){if(k.kind==='slime-fizzle'){drawBurrowFizzle(ctx,k,FY);continue;}ctx.save();ctx.globalAlpha=Math.min(1,k.t*4);rect(ctx,k.x,k.y+FY,k.t>.35?2:1,k.t>.35?2:1,k.c);ctx.restore();}
   if(s.roundDelay>0&&s.mode==='playing'){const palette=DEPTHS[s.wave-1];rect(ctx,105,72,174,65,'#141e2ceb');rect(ctx,105,72,174,2,palette[5]);rect(ctx,105,135,174,2,palette[3]);pxText(ctx,'STRATUM  '+String(s.wave).padStart(2,'0')+' / 05',192,80,palette[5],9,'center');pxText(ctx,STRATA[s.wave-1].name,192,97,'#fff1c4',15,'center');pxText(ctx,['ROOTWAYS & STONE','CLAY SEAMS & FALLING ROCK','CRYSTAL POCKETS','FROZEN TUNNELS','THE EMBER LODE'][s.wave-1],192,119,palette[5],8,'center');}
   if(s.stageClear!=null&&s.stageClear>0){rect(ctx,91,76,202,48,'#19242cea');pxText(ctx,'STRATUM SECURED',192,80,'#ffe2a1',11,'center');pxText(ctx,'TIME '+Math.floor(s.clearTime??s.levelTime)+'s   BONUS +'+(s.timeBonus||0),192,94,'#f8d491',9,'center');pxText(ctx,treasure?.claimed?'RELIC RECOVERED':'SALVAGE REMAINING '+Math.ceil(s.stageClear)+'s',192,110,'#b9e6c5',8,'center');}
-  else if(s.messageTime>0&&s.message&&s.roundDelay<=0){rect(ctx,103,42,178,13,'#1c2836c8');pxText(ctx,s.message,192,44,'#f5d39b',9,'center');}
+  else if(!s.intro&&s.messageTime>0&&s.message&&s.roundDelay<=0){
+   if(s.message==='CHOOSE WHERE TO DIG'||s.message==='Hold down to start your mine'){
+    const label='Hold down to start your mine',font=9,cx=W/2,y=42;ctx.save();ctx.font='bold '+font+'px monospace';ctx.textAlign='center';
+    const metric=ctx.measureText(label),width=2*Math.ceil((Math.max(metric.width,(metric.actualBoundingBoxLeft||0)+(metric.actualBoundingBoxRight||0))+16)/2),inkOffset=((metric.actualBoundingBoxRight||0)-(metric.actualBoundingBoxLeft||0))/2;
+    rect(ctx,cx-width/2,y,width,15,'#1c2836ec');rect(ctx,cx-width/2+1,y,width-2,1,'#a99773');rect(ctx,cx-width/2+1,y+14,width-2,1,'#a99773');
+    pxText(ctx,label,cx-inkOffset,y+1,'#fff0c4',font,'center');ctx.restore();
+   }else{rect(ctx,103,42,178,13,'#1c2836c8');pxText(ctx,s.message,192,44,'#f5d39b',9,'center');}
+  }
  }
  function hud(){
   const p=DEPTHS[s.wave-1],foeCount=foes.filter(e=>!e.dead).length;
-  rect(ctx,0,0,W,FY,p[0]);rect(ctx,0,0,W,1,p[5]);rect(ctx,0,20,W,2,p[3]);
-  pxText(ctx,'SCORE',7,3,p[5],7);pxText(ctx,String(s.score).padStart(6,'0'),7,10,'#fff1be',10);
-  rect(ctx,92,4,1,14,p[3]);pxText(ctx,'BEST',99,3,'#a9c8bd',7);pxText(ctx,String(best).padStart(6,'0'),99,10,'#e0e6c1',9);
-  rect(ctx,177,4,1,14,p[3]);pxText(ctx,STRATA[s.wave-1].name,184,4,p[5],8);for(let i=0;i<5;i++){rect(ctx,184+i*10,14,8,3,i<s.wave?p[5]:p[2]);if(i===s.wave-1)rect(ctx,184+i*10,13,8,1,'#fff3c0');}
-  pxText(ctx,'FOES',275,3,p[5],7);pxText(ctx,String(foeCount).padStart(2,'0'),275,10,'#ffe6ba',10);pxText(ctx,'TIME',304,3,p[5],7);const seconds=Math.floor(s.clearTime??s.levelTime);pxText(ctx,String(Math.floor(seconds/60))+':'+String(seconds%60).padStart(2,'0'),304,10,burrowTimeBonus(s.wave,seconds).points>0?'#b9e6c5':'#d8a993',8);
-  for(let i=0;i<3;i++){const x=340+i*13,y=6,on=i<s.lives,lit=on?'#e68b83':'#4b4350';rect(ctx,x,y+1,10,5,'#171c27');rect(ctx,x+2,y,2,1,lit);rect(ctx,x+6,y,2,1,lit);rect(ctx,x+1,y+1,8,3,lit);rect(ctx,x+2,y+4,6,1,lit);rect(ctx,x+4,y+5,2,1,lit);if(on)rect(ctx,x+2,y+1,2,1,'#ffbeb0');}
-  rect(ctx,0,198,W,18,p[0]);rect(ctx,0,198,W,1,p[4]);
-  pxText(ctx,'A',7,201,'#f4edc1',10);pxText(ctx,'PUMP',18,203,'#a7e1c0',8);pxText(ctx,'X',61,201,'#f4edc1',10);pxText(ctx,'LADDER',72,203,'#f0d591',8);
-  rect(ctx,128,200,1,13,p[3]);pxText(ctx,'CHARGE',134,202,p[5],7);for(let i=0;i<3;i++){const x=176+i*8;rect(ctx,x,203,5,6,i<s.charges?'#80c4a9':p[2]);if(i<s.charges)rect(ctx,x+1,203,3,1,'#c4f4cb');}
-  rect(ctx,205,200,1,13,p[3]);pxText(ctx,treasure?.claimed?'RELIC YES':'RELIC ?',211,202,treasure?.claimed?'#b9ecbf':p[5],8);
-  if(s.latched!=null){rect(ctx,274,201,103,12,p[2]);rect(ctx,276,203,Math.round(99*s.pressure),8,s.pressure>.8?'#c98970':'#7fb7a0');pxText(ctx,'PRESSURE',326,203,'#f8e5b4',8,'center');}
-  else if(s.webRelease>0)pxText(ctx,'CLEAR SILK',274,202,'#c9e5da',8);
-  else if(s.streakTime>0&&s.streak>1)pxText(ctx,'STREAK x'+s.streak,274,202,'#ffe2a1',9);
-  else pxText(ctx,'ORE '+(s.oreCount||0),274,203,p[5],8);
+  // Top score text sits directly on the continuous blue sky; no black panel.
+  pxText(ctx,'SCORE',7,3,'#dcecf2',7);pxText(ctx,String(s.score).padStart(6,'0'),7,10,'#fff1be',10);
+  rect(ctx,92,4,1,14,'#7393a790');pxText(ctx,'BEST',99,3,'#d5e9ec',7);pxText(ctx,String(best).padStart(6,'0'),99,10,'#e0e6c1',9);
+  rect(ctx,177,4,1,14,'#7393a790');pxText(ctx,STRATA[s.wave-1].name,184,4,'#fff0be',8);for(let i=0;i<5;i++){rect(ctx,184+i*10,14,8,3,i<s.wave?p[5]:p[2]);if(i===s.wave-1)rect(ctx,184+i*10,13,8,1,'#fff3c0');}
+  pxText(ctx,'FOES',275,3,'#dcecf2',7);pxText(ctx,String(foeCount).padStart(2,'0'),275,10,'#ffe6ba',10);pxText(ctx,'TIME',304,3,'#dcecf2',7);const seconds=Math.floor(s.clearTime??s.levelTime);pxText(ctx,String(Math.floor(seconds/60))+':'+String(seconds%60).padStart(2,'0'),304,10,burrowTimeBonus(s.wave,seconds).points>0?'#b9e6c5':'#d8a993',8);
+  for(let i=0;i<3;i++){
+   const x=340+i*13,y=5,on=i<s.lives,lit=on?'#e68b83':'#536074',rim='#182b3a'; 
+   // Complete stepped silhouette with a one-pixel outline around the tip.
+   rect(ctx,x+1,y,4,1,rim);rect(ctx,x+6,y,4,1,rim);rect(ctx,x,y+1,11,4,rim);rect(ctx,x+1,y+5,9,1,rim);rect(ctx,x+3,y+6,5,1,rim);rect(ctx,x+4,y+7,3,1,rim);
+   rect(ctx,x+2,y+1,2,1,lit);rect(ctx,x+7,y+1,2,1,lit);rect(ctx,x+1,y+2,9,3,lit);rect(ctx,x+2,y+5,7,1,lit);rect(ctx,x+4,y+6,3,1,lit);rect(ctx,x+5,y+7,1,1,lit);if(on)rect(ctx,x+2,y+2,2,1,'#ffbeb0');
+  }
+  // Four extra native pixels are reclaimed for the soil edge, as the
+  // compact 14px status strip aligns its text and divider near the bottom.
+  rect(ctx,0,198,W,4,SOILS[s.wave-1][3][0]);rect(ctx,0,201,W,1,p[3]);rect(ctx,0,202,W,14,p[0]);rect(ctx,0,202,W,1,p[4]);
+  pxText(ctx,'A',7,203,'#f4edc1',10);pxText(ctx,'PUMP',18,205,'#a7e1c0',8);pxText(ctx,'X',61,203,'#f4edc1',10);pxText(ctx,'LADDER',72,205,'#f0d591',8);
+  rect(ctx,128,204,1,10,p[3]);pxText(ctx,'CHARGE',134,204,p[5],7);for(let i=0;i<3;i++){const x=176+i*8;rect(ctx,x,205,5,6,i<s.charges?'#80c4a9':p[2]);if(i<s.charges)rect(ctx,x+1,205,3,1,'#c4f4cb');}
+  rect(ctx,205,204,1,10,p[3]);pxText(ctx,treasure?.claimed?'RELIC YES':'RELIC ?',211,204,treasure?.claimed?'#b9ecbf':p[5],8);
+  if(s.latched!=null){rect(ctx,274,204,103,10,p[2]);rect(ctx,276,205,Math.round(99*s.pressure),7,s.pressure>.8?'#c98970':'#7fb7a0');pxText(ctx,'PRESSURE',326,204,'#f8e5b4',8,'center');}
+  else if(s.webRelease>0)pxText(ctx,'CLEAR SILK',274,204,'#c9e5da',8);
+  else if(s.streakTime>0&&s.streak>1)pxText(ctx,'STREAK x'+s.streak,274,204,'#ffe2a1',9);
+  else pxText(ctx,'ORE '+(s.oreCount||0)+(s.pickLevel||s.hoseLevel?'  P'+(s.pickLevel||0)+' H'+(s.hoseLevel||0):''),274,205,p[5],8);
  }
  function card(title,subtitle,foot){rect(ctx,30,48,324,120,'#102630ee');rect(ctx,30,48,324,2,'#bb805f');rect(ctx,30,166,324,2,'#5b4857');pxText(ctx,'FELIX’S ARCADE  /  TABLE 04',192,56,'#b7e0cd',10,'center');pxText(ctx,title,192,76,'#ffeeab',21,'center');pxText(ctx,subtitle,192,106,'#eed1a1',11,'center');pxText(ctx,foot,192,140,Math.floor(attract*2)%2?'#b6dfcf':'#f3e2b4',10,'center');}
  function draw(){if(disposed||!ctx)return;ctx.imageSmoothingEnabled=false;
@@ -272,5 +365,5 @@ export function createBurrowArt({canvas,rules,dirs:DIRS,soils:SOILS,strata:STRAT
   if(s.mode==='won')card('BURROW CLEARED','Score '+String(s.score).padStart(6,'0')+' · Time +'+(s.totalTimeBonus||0),'PRESS START TO PLAY AGAIN');
   if(s.mode==='lost')card('GAME OVER','Score '+String(s.score).padStart(6,'0')+' · Wave '+s.wave,'PRESS START TO TRY AGAIN');
  }
- return {draw(frame){if(disposed||!ctx)return;({state:s,player:p,foes,rocks,ore,ladders,treasure,trails,dens,particles,hose,atlas,grid,attract,best}=frame);draw();},dispose(){disposed=true;cache=null;cacheGrid=null;cacheTiles=null;}};
+ return {draw(frame){if(disposed||!ctx)return;({state:s,player:p,foes,rocks,ore,ladders,treasure,trails,dens,particles,embeddedLoot,hose,atlas,grid,attract,best}=frame);draw();},dispose(){disposed=true;cache=null;cacheGrid=null;cacheTiles=null;}};
 }

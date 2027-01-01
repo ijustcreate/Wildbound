@@ -1,3 +1,4 @@
+import {pixelLightQuality,filmicLight,transmittedLight} from './pixel-light-quality.mjs';
 import {articulatedLightVolumes,articulatedShadowPoseKey} from './articulated-shadow-geometry.mjs';
 import {coastalRockShape,coastalRockCutHeight} from './beach-rock-perch.mjs';
 import {maxRenderedLightRadius} from './lantern-growth.mjs';
@@ -232,12 +233,19 @@ export class WorldLightRenderer{
  drawProp(ctx,prop,paint,frame,tier){
   if(!frame?.sources.length||prop.falling||prop.burning)return paint(ctx);
   const geometry=propLightGeometry(prop);
-  const power=s=>Math.max(0,1-Math.hypot(s.x-geometry.x,s.y-geometry.y)/((s.radius||1)+geometry.height))*(s.intensity??1);
-  const lights=frame.sources.filter(s=>power(s)>0).sort((a,b)=>power(b)-power(a)).slice(0,2);
+  // Select the two strongest emitters in one stable pass. The old
+  // filter/sort recomputed distance for every comparator and prop.
+  let first=null,second=null,aPower=0,bPower=0;
+  for(const source of frame.sources){
+   const power=Math.max(0,1-Math.hypot(source.x-geometry.x,source.y-geometry.y)/((source.radius||1)+geometry.height))*(source.intensity??1);
+   if(power>aPower){second=first;bPower=aPower;first=source;aPower=power;}
+   else if(power>bPower){second=source;bPower=power;}
+  }
+  const lights=first?(second&&(frame.quality||pixelLightQuality()).lightBudget>1?[first,second]:[first]):[];
   if(!lights.length||!geometry.volumes.length)return paint(ctx);
   const owner=tier?`${geometry.owner}:${tier}`:geometry.owner,clock=/tree|palm|bush|shrub|mangrove|cypress/.test(prop.kind)?Math.floor(frame.time*8):0;
   const variantShape=isTwoTierForestTree(prop)?treeStructure(prop):null;
-  const signature=[prop.kind,prop.lightMaterial,prop.size,prop.width,prop.height,prop.depth,prop.x,prop.y,prop.rootY,prop.fallen,prop.depleted,prop.chipped,prop.treeType,prop.treeVariant,prop.treeVariantSeed,prop.season,prop.seed,prop.harvest,prop.surfaceArtKey,variantShape?.height,variantShape?.width,variantShape?.branchSpread,JSON.stringify(prop.sectionDamage||{})].join(':');
+  const signature=[pixelLightQuality().tier,prop.kind,prop.lightMaterial,prop.size,prop.width,prop.height,prop.depth,prop.x,prop.y,prop.rootY,prop.fallen,prop.depleted,prop.chipped,prop.treeType,prop.treeVariant,prop.treeVariantSeed,prop.season,prop.seed,prop.harvest,prop.surfaceArtKey,variantShape?.height,variantShape?.width,variantShape?.branchSpread,JSON.stringify(prop.sectionDamage||{})].join(':');
   if(this.frame!==frame||this.frameTime!==frame.time){
    this.frame=frame;this.frameTime=frame.time;this.frameIndex++;this.propUpdates=0;this.propUpdateMs=0;
    // Offscreen/evicted work cannot hold up the visible FIFO.
@@ -305,6 +313,7 @@ function shadePropPixels(entry,g,prop,frame,lights){
  // No GPU readbacks, occupied-pixel scans or CPU copies of sprite RGBA arrays.
  const span=Math.max(g.rx*1.25,(prop.size||64)*.6),top=g.y-g.height*1.12,bottom=g.y+g.ry;
  const cellW=span*2/6,cellH=(bottom-top)/8;
+ const quality=frame.quality||pixelLightQuality(),enhanced=quality.materials>0;
  const blocks=[];
  for(let row=0;row<8;row++)for(let col=0;col<6;col++){
   const wx=g.x-span+(col+.5)*cellW,screenY=top+(row+.5)*cellH,z=clamp(g.y-screenY,0,g.height);
@@ -323,7 +332,12 @@ function shadePropPixels(entry,g,prop,frame,lights){
    // retain the sharper response of the solid bark face.
    const foliage=g.bush||g.tree&&b.z>g.height*.49;
    const diffuse=Math.max(0,foliage?(facing+.2)/1.2:facing);
-   tint.fillStyle=`rgba(${rgb.join(',')},${Math.min(.3,amount*diffuse*.32)})`;tint.fillRect(b.col,b.row,1,1);
+   // Thin foliage responds to back-light even when the normal faces away.
+   // No additional raster pass: transmission joins the existing 6x8 batch.
+   const translucent=enhanced&&foliage?transmittedLight(facing,.27):0;
+   const response=enhanced?filmicLight(amount*(diffuse+translucent)*.78)*.52:amount*diffuse*.32;
+   const scatter=translucent>0?[Math.min(255,Math.round(rgb[0]*.92+18)),Math.min(255,Math.round(rgb[1]*.95+13)),Math.round(rgb[2]*.80)]:rgb;
+   tint.fillStyle=`rgba(${scatter.join(',')},${Math.min(.3,response)})`;tint.fillRect(b.col,b.row,1,1);
    visibility.fillStyle=`rgba(${rgb.join(',')},${Math.min(.72,amount*1.05)})`;visibility.fillRect(b.col,b.row,1,1);
   }
   // Interpolate lighting, NOT sprite pixels: smooth falloff/penumbrae while
@@ -349,13 +363,18 @@ function shadePropPixels(entry,g,prop,frame,lights){
 export function groundShadowPolygon(source,v,radius=source.radius||280){
  const z=Math.max(1,source.height??30);if(v.minZ>=z||v.maxZ<=0||v.owner===source.owner&&source.owner!==undefined)return [];
  const ring=[];
- if(v.shape==='box'){for(const [x,y]of [[-1,-1],[1,-1],[1,1],[-1,1]])ring.push([v.x+x*v.rx,v.y+y*v.ry]);}
+ if(v.shape==='convex'&&v.vertices?.length){
+  // Height-specific roof vertices project onto the same bounded lamp mask.
+  // Unlike the old column, an overhang does not block a ray below its eave.
+  for(const [x,y,h]of v.vertices)ring.push([x,y,h]);
+ }else if(v.shape==='box'){for(const [x,y]of [[-1,-1],[1,-1],[1,1],[-1,1]])ring.push([v.x+x*v.rx,v.y+y*v.ry]);}
  else for(let i=0;i<12;i++){const a=i*Math.PI/6;ring.push([v.x+Math.cos(a)*v.rx,v.y+Math.sin(a)*v.ry]);}
  const points=[];
  const baseScale=z/Math.max(.1,z-Math.max(0,v.minZ));
  const topScale=v.maxZ>=z?Infinity:z/Math.max(.1,z-v.maxZ);
- for(const [x,y]of ring){const dx=x-source.x,dy=y-source.y,len=Math.hypot(dx,dy)||1,maxScale=(radius*2+Math.hypot(source.x-v.x,source.y-v.y))/len;
-  for(const amount of [Math.min(baseScale,maxScale),Math.min(topScale,maxScale)])points.push([source.x+dx*amount,source.y+dy*amount]);
+ for(const [x,y,h]of ring){const dx=x-source.x,dy=y-source.y,len=Math.hypot(dx,dy)||1,maxScale=(radius*2+Math.hypot(source.x-v.x,source.y-v.y))/len;
+  const scales=h===undefined?[baseScale,topScale]:[h>=z?Infinity:z/Math.max(.1,z-Math.max(0,h))];
+  for(const amount of scales)points.push([source.x+dx*Math.min(amount,maxScale),source.y+dy*Math.min(amount,maxScale)]);
  }
  points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),lower=[],upper=[];

@@ -1,13 +1,13 @@
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 
 // Native woodland flutter art shared by Easter, Maple and Fossil Hollow.
-const palette={
+const woodlandPalette={
  outline:'#46353c',dark:'#76535e',apricot:'#cb8e74',light:'#f0c791',
  tail:'#718a79',vein:'#faf0bd',body:'#543d43',
 };
 const pixel=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 
-export function drawEasterButterfly(c,butterfly){
+export function drawEasterButterfly(c,butterfly,palette=woodlandPalette){
  const {x,y,altitude,phase,heading,flying}=butterfly;
  const spread=flying?.36+.66*Math.abs(Math.cos(phase)):.57+Math.sin(phase)*.12;
  const roll=flying?Math.sin(phase)*.9:0;

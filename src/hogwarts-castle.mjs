@@ -8,6 +8,7 @@ import {HOGWARTS_DUELLING_CLUB as club} from './hogwarts-duelling-club-layout.mj
 import {hogwartsLocalPoint} from './hogwarts-coordinates.mjs';
 import {starGlobeBlocks} from './starglobe-layout.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
+import {paintHogwartsMainDoor} from './hogwarts-main-door-art.mjs';
 
 const toWorld = ({ x, y }) => ({ x: x * CASTLE_SCALE, y: y * CASTLE_SCALE });
 const width = CASTLE_PLAN_SIZE * CASTLE_SCALE;
@@ -353,6 +354,14 @@ export function hogwartsCastleSubjects(id,time,flooGreen,bounds,propActive,desig
       c.restore();
     }});
   }
+  // The main entrance is an open architectural subject, not paint that can
+  // obscure the player. Sort its upper silhouette behind arrivals at the
+  // existing gate; the centre stays clear and collision remains unchanged.
+  const mainDoor=id==='hogwarts-floor-1'&&HOGWARTS_CASTLE_PLANS[id].ports.find(p=>p.id==='grounds');
+  if(mainDoor&&inView({x:mainDoor.x-23,y:mainDoor.y-46,w:46,h:54}))props.push({
+    depth:(mainDoor.y-24)*CASTLE_SCALE,
+    paint:c=>{c.save();c.scale(CASTLE_SCALE,CASTLE_SCALE);paintHogwartsMainDoor(c,mainDoor);c.restore();}
+  });
   const walls=architectureFor(id)?.walls||[];
   const visible=wall=>!bounds || wall.bounds.right*CASTLE_SCALE>=bounds.left && wall.bounds.left*CASTLE_SCALE<=bounds.right &&
     wall.bounds.bottom*CASTLE_SCALE>=bounds.top && wall.bounds.top*CASTLE_SCALE<=bounds.bottom;

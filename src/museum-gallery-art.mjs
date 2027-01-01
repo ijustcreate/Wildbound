@@ -176,7 +176,7 @@ export function drawMuseumExhibit(c,exhibit){
   c.translate(x,y);
   pedestal(c);
   mount(c,exhibit.type);
-  if(!exhibit.holder){
+  if(!exhibit.empty&&!exhibit.holder){
     c.save();
     c.translate(-15,exhibit.type===ASTRAL_BRIDLE?-47:-48);
     c.scale(1.25,1.25);

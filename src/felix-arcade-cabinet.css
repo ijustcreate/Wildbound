@@ -944,3 +944,182 @@ dialog:is(#felix-arcade-cabinet,[data-arcade-window]) {
 
 /* Nonmodal local cabinet windows stay above the underlying live world. */
 dialog[data-arcade-managed][open]{z-index:120;}
+
+/* Backlit illustrated cabinet marquee: actual unique original ImageGen art
+   behind readable native titles. No change to the cabinet layout. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-marquee-art{
+ position:absolute;left:50%;top:0;width:min(60%,390px);height:100%;transform:translateX(-50%);object-fit:fill;object-position:center;box-sizing:border-box;padding:1px 3px;
+ image-rendering:pixelated;pointer-events:none;user-select:none;z-index:0;opacity:.92;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-marquee .cab-marquee-art{width:min(78%,350px)}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-marquee .cab-marquee-art{width:92%}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true]{
+ isolation:isolate;box-shadow:inset 0 0 0 2px #eacb9370,inset 0 0 10px #f8e3aa3e,0 2px 7px #d7c28d32;
+ background:
+ linear-gradient(0deg,transparent 0 20%,color-mix(in srgb,var(--cab-trim,#b38864) 50%,transparent) 20% 25%,transparent 25% 37%,color-mix(in srgb,var(--cab-lit,#f6e1a2) 34%,transparent) 37% 44%,transparent 44% 60%,color-mix(in srgb,var(--cab-trim,#b38864) 43%,transparent) 60% 67%,transparent 67% 100%),
+ linear-gradient(90deg,var(--cab-shade,#252c3d),var(--cab-case,#524553) 30% 70%,var(--cab-shade,#252c3d));
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-brand{
+ position:relative;z-index:2;transform:none;max-width:80%;
+ background:radial-gradient(ellipse at center,#121926a0 0%,#10192466 48%,#10192400 79%);
+ text-align:center;padding-inline:6px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-marquee-name{
+ font-size:var(--cab-title-size,clamp(16px,4vw,32px));letter-spacing:.045em;color:var(--cab-lit,#fff1b5);
+ text-shadow:1px 2px #172530,-1px 0 #12212a,0 0 6px var(--cab-lit,#ffdd9a),0 0 14px #e8c99c48;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-marquee-brand{
+ text-shadow:1px 1px #132129,-1px -1px #132129,0 0 4px #14232b;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-marquee-stripe{z-index:2;opacity:.40}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee .cab-serial{z-index:3;text-shadow:1px 1px #14212a}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck{
+ isolation:isolate;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck .cab-deck-reflection{
+ position:absolute;inset:1px 4% 0;width:92%;height:calc(100% - 1px);z-index:0;
+ pointer-events:none;user-select:none;opacity:.18;image-rendering:auto;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-deck-reflection[hidden]{display:none!important}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-control-deck .cab-deck-reflection{opacity:.13}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck > :not(.cab-deck-reflection){
+ position:relative;z-index:1;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-control-deck::after{z-index:2}
+/* Generated logo supplies the title itself; the actual title text remains
+   available to aria-labelledby and immediately returns if an image fails.
+   Brand and serial stay peripheral so no generated text is duplicated. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-brand{
+ position:absolute;left:6px;bottom:5px;padding:0;max-width:none;background:none;z-index:3;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-name{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-brand{
+ font-size:7px;letter-spacing:.06em;color:#d6c5a1;line-height:1;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-marquee[data-logo-art=true] .cab-marquee-brand{
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-stripe{height:2px;bottom:1px;opacity:.35;z-index:1;}
+:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-arcade-cabinet{
+ --cab-crt-subpixel:1px;--cab-crt-triplet:3px;--cab-crt-scan:3px;
+}
+/* On the long, shallow header preserve the complete logo rather than
+   cropping its letters. Side lit trim is cabinet-specific. */
+/* Cabinet CRT is independent of the world preference. Scanning beam and
+   RGB aperture pattern are generated mathematically at device pixel pitch.
+   This stays below actual menu choices and survives the H700 hidden glass. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) :is(.cab-crt,.cab-party-viewport)::before{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;user-select:none;
+ background:
+ radial-gradient(ellipse at center,#0000 55%,#07101822 80%,#070f1844 100%),
+ repeating-linear-gradient(to bottom,#fff1c407 0 calc(var(--cab-crt-scan)*.24),transparent calc(var(--cab-crt-scan)*.52),#07131a36 calc(var(--cab-crt-scan)*.80),#07131a15 var(--cab-crt-scan)),
+ repeating-linear-gradient(90deg,#ff4f4214 0 var(--cab-crt-subpixel),#5fff8311 var(--cab-crt-subpixel) calc(var(--cab-crt-subpixel)*2),#7195ff17 calc(var(--cab-crt-subpixel)*2) var(--cab-crt-triplet));
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-crt .cab-glass{
+ background:linear-gradient(90deg,#08151a22 0 2px,transparent 2px calc(100% - 2px),#08151a22 calc(100% - 2px));
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-party-menu{z-index:2}
+html[data-wildbound-handheld="rg34xxsp"] .handheld-arcade-play .cab-crt::before{opacity:.82}
+html[data-wildbound-handheld="rg34xxsp"] .handheld-arcade-play .cab-deck-reflection{display:none!important}
+
+
+/* Legendary Frontier: large touch controls on a portrait phone only.
+   Controller, desktop, native handheld and other cabinet layouts unchanged. */
+.cab-frontier-touch{display:none}
+@media (orientation:portrait) and (pointer:coarse) and (max-width:600px){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="legendary-frontier"][data-phase="playing"][data-frontier-phase="fight"][data-race-count="1"] .cab-frontier-touch{display:grid;gap:4px;padding:4px 6px;background:#172d35;border-top:1px solid #6d8173;}
+ .cab-frontier-lanes,.cab-frontier-orders,.cab-frontier-recruits{display:grid;gap:4px;min-width:0}
+ .cab-frontier-lanes{grid-template-columns:repeat(3,minmax(0,1fr))}.cab-frontier-orders{grid-template-columns:repeat(4,minmax(0,1fr))}.cab-frontier-recruits{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .cab-frontier-touch .cab-frontier-touch-button{appearance:none;min-height:44px;min-width:0;margin:0;padding:3px 2px;border:1px solid #789a89;border-bottom:2px solid #172b33;background:#304d55;color:#edf0dd;font:700 10px/1.15 system-ui,sans-serif;text-align:center;white-space:normal;touch-action:manipulation;}
+ .cab-frontier-touch .cab-frontier-touch-button[aria-pressed=true]{background:#e2d0a1;color:#22363c;border-color:#fbebb9}
+ .cab-frontier-touch .cab-frontier-touch-button:focus-visible{outline:2px solid #ffebad;outline-offset:1px}
+ .cab-frontier-recruits .cab-frontier-touch-button{background:#405648;border-color:#91b28c}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="legendary-frontier"] .cab-footer{flex-wrap:wrap;white-space:normal;gap:3px}
+}
+
+
+/* Shared landscape duel: two side-by-side control islands, no clipping.
+   Ordinary solo cabinets and all title/selection layouts stay unchanged. */
+@media (orientation:landscape) and (min-width:600px){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-control-deck{
+  grid-template-columns:minmax(58px,.56fr) minmax(46px,.48fr) minmax(174px,1.5fr) minmax(224px,2fr);
+  align-items:center;gap:5px;padding:5px 6px;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-touch2{
+  grid-column:4;grid-row:1;grid-template-columns:minmax(46px,.45fr) minmax(162px,1.55fr);
+  align-items:center;gap:5px;padding:4px;min-width:0;width:100%;align-self:stretch;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attacks{grid-template-columns:repeat(4,minmax(32px,46px));gap:3px;max-width:195px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attack{min-width:0;min-height:32px;max-width:46px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-stick{width:48px;height:54px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-race-stage{flex-shrink:0;min-height:auto;overflow:visible}
+}
+/* Wilds Duel: keep two complete playable controls on one compact deck in
+   short landscape. Do not clip the 16:9 game screen to reserve touch hardware. */
+@media (orientation:landscape) and (max-height:560px) and (min-width:600px){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-control-deck{
+  grid-template-columns:minmax(45px,.52fr) minmax(34px,.42fr) minmax(128px,1.5fr) minmax(174px,2fr);
+  align-items:center;gap:3px;padding:4px;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-touch2{
+  grid-column:4;grid-row:1;grid-template-columns:38px minmax(116px,1fr);
+  align-items:center;gap:3px;padding:3px;min-width:0;width:100%;align-self:stretch;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attacks{
+  grid-template-columns:repeat(4,minmax(26px,30px));gap:2px;max-width:126px;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attack{
+  min-width:0;min-height:28px;max-width:30px;border-width:2px;padding:1px;font-size:8px;
+ }
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-attack:last-child{min-height:28px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-stick{width:36px;height:44px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-stick::before{width:26px;height:26px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-duel-stick::after{width:21px;height:21px;font-size:8px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-control-caption{font-size:7px;letter-spacing:0}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-joystick{width:44px;height:44px}
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"]:is([data-phase="playing"],[data-phase="paused"],[data-phase="won"],[data-phase="lost"]) .cab-race-stage{flex-shrink:0;min-height:auto;overflow:visible}
+}
+/* Modern uses a compact honest control grid: three strength buttons plus
+   special, separate dash/throw. Classic keeps six normal caps + special. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attacks:has(.cab-duel-attack[data-scheme="modern"]:not([hidden])){
+ grid-template-columns:repeat(4,minmax(25px,46px));grid-template-rows:repeat(2,auto);
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="modern"]{
+ grid-column:auto;grid-row:auto;min-height:28px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="modern"]:is([data-attack="modernLight"],[data-attack="modernMedium"],[data-attack="modernHeavy"]){
+ background:linear-gradient(#edb0a5 0 12%,#d68182 12% 30%,#b65770 30% 70%,#843c57 70% 88%,#542e44 88%);border-color:#3c2739;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-attack="modernSpecial"]{
+ grid-column:4;grid-row:1 / span 2;background:linear-gradient(#f5e4a5 0 12%,#ddc476 12% 30%,#af8e3f 30% 72%,#7b602c 72% 88%,#4c3d29 88%);border-color:#53452d;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-attack="modernDash"]{grid-column:1;grid-row:2}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-attack="modernThrow"]{
+ grid-column:2 / span 2;grid-row:2;aspect-ratio:auto;width:auto;max-width:none;justify-self:stretch;font-size:8px;clip-path:var(--cab-small-cut);
+ background:linear-gradient(#a5c7ca 0 12%,#6da8b3 12% 30%,#3a7e90 30% 72%,#245363 72% 88%,#193c4d 88%);border-color:#192b34;
+}
+@media (orientation:landscape) and (max-height:560px) and (min-width:600px){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"] .cab-duel-attacks:has(.cab-duel-attack[data-scheme="modern"]:not([hidden])){
+  grid-template-columns:repeat(4,minmax(26px,30px));gap:2px;
+ }
+}
+/* The legacy caps intentionally render their labels in bitmap art and hide
+   DOM text. Modern caps have different labels: restore visible live text,
+   native button shading, and explicit Classic special grid placement. */
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="modern"]{
+ color:#fff6dc;text-shadow:1px 1px #192b34;font-weight:900;font-size:10px;line-height:1.05;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-attack="modernDash"]{
+ background:linear-gradient(#a5c7ca 0 12%,#6da8b3 12% 30%,#3a7e90 30% 72%,#245363 72% 88%,#193c4d 88%);border-color:#192b34;font-size:8px;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="classic"][data-attack="special"]{
+ grid-column:4;grid-row:1 / span 2;align-self:center;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"][data-duel-two="true"] .cab-duel-stick{
+ background-size:500% 500%;background-position:calc(var(--stick-px,2)*25%) calc(var(--stick-py,2)*25%);
+}
+@media (max-height:560px) and (orientation:landscape){
+ :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="modern"]{font-size:8px}
+}

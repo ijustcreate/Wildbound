@@ -1,3 +1,4 @@
+import {mountArcadeMarquee} from './felix-arcade-optics.mjs';
 import {handheldProfile} from './handheld-profile.mjs';
 import {arcadeManaged,arcadePlayerPane,prepareArcadeWindow,registerArcadeView,blockingArcadeDialog,arcadeDeviceDialog} from './felix-arcade-session-view.mjs';
 /*! @license Portions adapted from AirHockey, commit 354cf3c7dd8938edf88b45482156b16400bcb699.
@@ -759,7 +760,7 @@ export function openFelixAirHockey({game,playerId,controllerIndex,onClose,seed,m
  const ownerDevice=hero.device||'keyboard';if(controllerIndex!=null&&ownerDevice!=='pad:'+controllerIndex)return false;
  const d=el('dialog','wb-felix-air-hockey');prepareArcadeWindow(d,game,FELIX_ARCADE_DIALOG,playerId);d.dataset.ownerDevice=ownerDevice;d.dataset.game='air-hockey';d.setAttribute('aria-label','Felix’s Arcade — Air Hockey');
  const shell=el('div','ah-shell'),head=el('header','ah-head'),brand=el('div','ah-brand');brand.append(el('span','','FELIX’S ARCADE'),el('strong','','AIR HOCKEY'));
- const label=el('span','ah-tag','FIRST TO 7');head.append(brand,label);
+ const label=el('span','ah-tag','FIRST TO 7');head.append(brand,label);mountArcadeMarquee(head,'air-hockey');
  const frame=el('div','ah-frame'),stage=el('div','ah-stage'),canvas=el('canvas','ah-table');canvas.width=W;canvas.height=H;canvas.tabIndex=0;canvas.setAttribute('aria-label','Air hockey table. With two players, drag from your own end.');
  const banner=el('div','ah-banner');banner.hidden=true;const menu=el('div','ah-menu');const sideHints=[el('span','ah-side-hint ah-side1'),el('span','ah-side-hint ah-side2')];
  stage.append(canvas,...sideHints,banner,menu);frame.append(stage);

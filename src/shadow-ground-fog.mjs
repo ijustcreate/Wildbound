@@ -1,5 +1,7 @@
 // Original Canvas adaptation of 2D advected ground fog with layered depth.
 // Solver/reference notes: docs/history/2026-11-22-shadow-fluid-fog.md.
+import {pixelLightQuality} from './pixel-light-quality.mjs';
+import {opticalFogOpacity} from './pixel-water-atmosphere.mjs';
 const CELL=16,INNER=48,BORDER=2,N=INNER+BORDER*2,SPAN=CELL*INNER,MAX_FIELDS=8,STEP=1/30;
 const states=new WeakMap(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Neighbouring samples share lattice corners. Retain both coordinates
@@ -121,15 +123,20 @@ function fieldsFor(g,bounds){
  while(s.fields.size>MAX_FIELDS)s.fields.delete(s.fields.keys().next().value);
  return result;
 }
-function texture(f){
+const fogOpacityTables=[null,Uint8Array.from({length:256},(_,i)=>Math.round(opticalFogOpacity(i/255,1)*195)),Uint8Array.from({length:256},(_,i)=>Math.round(opticalFogOpacity(i/255,2)*195))];
+function texture(f,layers){
  if(!f.canvas){f.canvas=document.createElement('canvas');f.canvas.width=f.canvas.height=N;f.ctx=f.canvas.getContext('2d');f.image=f.ctx.createImageData(N,N);}
- if(f.textureRevision!==f.revision){
-  const pixels=f.image.data;
+ // The 30Hz fluid solver already animates the nearby shaped fog banks.
+ // This supplemental optical depth only needs a 5–7.5Hz refresh, amortized
+ // over fields, and uses precomputed Beer-Lambert alpha values.
+ const stamp=Math.floor(f.revision/(layers>1?4:6));
+ if(f.textureRevision!==stamp||f.textureLayers!==layers){
+  const pixels=f.image.data,opacity=fogOpacityTables[Math.min(2,layers)];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
    const i=y*N+x,k=i*4,normal=(f.d[i]-f.d[Math.min(N*N-1,i+N)])*120,body=clamp((f.d[i]-.08)*1.35,0,1);
-   pixels[k]=clamp(149+normal+body*20,112,210);pixels[k+1]=clamp(151+normal+body*22,115,216);pixels[k+2]=clamp(177+normal+body*23,145,236);pixels[k+3]=Math.round(body*195);
+   pixels[k]=clamp(149+normal+body*20,112,210);pixels[k+1]=clamp(151+normal+body*22,115,216);pixels[k+2]=clamp(177+normal+body*23,145,236);pixels[k+3]=opacity[Math.round(body*255)];
   }
-  f.ctx.putImageData(f.image,0,0);f.textureRevision=f.revision;
+  f.ctx.putImageData(f.image,0,0);f.textureRevision=stamp;f.textureLayers=layers;
  }return f.canvas;
 }
 // Bounded, round cloud sculptures. The fluid field controls their density;
@@ -164,6 +171,16 @@ export function drawShadowGroundFog(c,g,bounds={sx:0,sy:0,ex:50,ey:50},layer='fr
  const puff=(x,y,w,h,alpha,n)=>{if(draws>=192||x<left-w||x>right+w||y<top-h||y>bottom+h)return;c.globalAlpha=clamp(alpha,0,1);c.drawImage(rollingCloud(phase(n),n%2),x-w/2,y-h*.68,w,h);draws++;};
  c.save();c.beginPath();c.rect(left,top,right-left,bottom-top);c.clip();c.imageSmoothingEnabled=false;
  if(layer==='base'){
+  const quality=pixelLightQuality(g);
+  // The actual advected density field supplies optical depth. Composite
+  // only its inner lattice (no overlapping border), behind the authored
+  // scalloped puffs and actors. One low-res draw per bounded field,
+  // independent of the screen pixel count; no global veil/readback.
+  if(quality.fogLayers){
+   c.save();c.globalAlpha*=quality.fogLayers>1?.46:.37;
+   for(const f of fields)c.drawImage(texture(f,quality.fogLayers),BORDER,BORDER,INNER,INNER,f.x+BORDER*f.cell,f.y+BORDER*f.cell,INNER*f.cell,INNER*f.cell);
+   c.restore();
+  }
   // World anchored, overlapping scalloped banks; no screen-sized translucent sheet.
   let spacing=90;while((right-left+spacing*2)*(bottom-top+spacing*2)/(spacing*spacing)>160)spacing*=1.4;
   for(let gy=Math.floor(top/spacing)-1;gy<=Math.ceil(bottom/spacing);gy++)for(let gx=Math.floor(left/spacing)-1;gx<=Math.ceil(right/spacing);gx++){

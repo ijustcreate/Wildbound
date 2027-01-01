@@ -11,10 +11,13 @@ export function mapleRiverSurface(x,y){
  if(x<b.left||x>b.right||y<b.top||y>=b.bottom)return 'grass';
  const taper=smooth((b.bottom-y)/(Y(54)-Y(45)));
  const distance=wildLandsRiverDistance(x,y);
- if(distance>=175*taper)return 'grass';
+ // The village has its own smaller watercourse, retaining the centerline,
+ // native shallow banks and existing footbridge. The Wilds river is unchanged.
+ const width=74+9*Math.sin(y/60)+6*Math.sin(y/27);
+ if(distance>=width*taper)return 'grass';
  const native=sketchSurfaceAt(x,y);
  if(native==='grass')return 'grass';
- return distance<120*taper&&native==='water'?'water':'shallow';
+ return distance<Math.max(24,width*.48)*taper&&native==='water'?'water':'shallow';
 }
 const south=WILD_BRIDGES.find(b=>b.id==='south');
 export const MAPLE_RIVER_BRIDGE={x:south.x,y:Y(39),w:south.w,h:28*14};

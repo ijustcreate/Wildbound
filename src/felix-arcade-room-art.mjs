@@ -1,3 +1,4 @@
+import {cabinetLogoKey,paintMicroCabinetLogo,paintProjectedCabinetLogo} from './felix-arcade-micro-logos.mjs';
 import {skyCabinetAppearance} from './felix-arcade-sky-theme.mjs';
 import {arcadeAttractFrame,arcadeAttractProjected} from './felix-arcade-attract-art.mjs';
 import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
@@ -50,13 +51,12 @@ function paintCabinetRows(c,theme,dir,left,top){
 }
 export function drawArcadeCabinet(c,o,time=0){
  o=skyCabinetAppearance(o);
- const key=o.theme+':'+o.dir;
+ const logo=cabinetLogoKey(o),key=o.theme+':'+o.dir+':'+logo;
  let img=sprites.get(key);
- if(!railwayRasterReady(img)){sprites.delete(key);img=newCanvas(SPRITE.w,SPRITE.h,'arcade-cabinet');if(img){const pen=img.getContext('2d');pen.imageSmoothingEnabled=false;paintCabinetRows(pen,o.theme,o.dir,0,0);sprites.set(key,img)}}
+ if(!railwayRasterReady(img)){sprites.delete(key);img=newCanvas(SPRITE.w,SPRITE.h,'arcade-cabinet');if(img){const pen=img.getContext('2d');pen.imageSmoothingEnabled=false;paintCabinetRows(pen,o.theme,o.dir,0,0);paintProjectedCabinetLogo(pen,logo,o.dir,SPRITE.x,SPRITE.y,px);sprites.set(key,img)}}
  const x=Math.round(o.x-SPRITE.x),y=Math.round(o.y-SPRITE.y);
- if(railwayRasterReady(img))c.drawImage(img,x,y);else paintCabinetRows(c,o.theme,o.dir,x,y);
+ if(railwayRasterReady(img))c.drawImage(img,x,y);else {paintCabinetRows(c,o.theme,o.dir,x,y);paintProjectedCabinetLogo(c,logo,o.dir,o.x,o.y,px);}
 
- if(o.visualTheme){const a=(o.dir|0)*Math.PI/4,co=Math.cos(a),si=Math.sin(a);if(co>.5){const point=(u,z,color)=>px(c,color,o.x+u*co-9.6*si,o.y+(u*si+9.6*co)*.57-z);for(let z=44;z<=48;z++)for(let u=-10;u<=10;u++)point(u,z,o.visualTheme==='planes'?'#243b50':'#45382e');const label=o.visualTheme==='planes'?'SKY':'DRGN';for(let j=0;j<5;j++)for(let i=0;i<label.length;i++){const glyph=font[label[i]];for(let k=0;k<3;k++)if(glyph[j][Math.round(k*(glyph[j].length-1)/2)]==='1')point(i*4+k-(label.length*4-2)/2,48-j,o.visualTheme==='planes'?'#cbe7e4':'#f6d18d');}}}
  // Warm, slow-moving cabinet indicators are attached at their projected
  // control deck, not floating particles. The ambient room remains static.
  const a=(o.dir|0)*Math.PI/4,co=Math.cos(a),si=Math.sin(a);
@@ -325,6 +325,7 @@ export function drawArcadeFurniture(c,o,leaderboardRows,time=0,skeeState=null){
   }
   r('#7da9b2',3,-12,4,1);r('#26374a',2,-15,4,3);r('#51616a',2,-15,3,1);
   for(let i=-22;i<=22;i+=8)r('#e9989d',i,-2,5,1);
+  paintMicroCabinetLogo(c,'air-hockey',(u,v,col)=>r(col,u-9,v-7,1,1));
 
 
  }else if(o.kind==='cocktail'){
@@ -336,6 +337,7 @@ export function drawArcadeFurniture(c,o,leaderboardRows,time=0,skeeState=null){
   r('#282433',-20,-13,8,4);r('#e7b5b6',-16,-13,1,2);
   r('#282433',12,-13,8,4);r('#e7b5b6',15,-13,1,2);r('#331f35',-19,-8,38,2);
   r('#bba3b3',-16,-26,32,1);r('#70c3c2',-18,-7,36,1);
+  paintMicroCabinetLogo(c,'ghost-maze',(u,v,col)=>r(col,u-9,v-12,1,1));
   r('#273649',-11,-22,3,1);r('#b0e0cb',-9,-21,3,1);r('#e5ba95',8,-20,2,2);
  }else if(o.kind==='counter'){
   r('#272230',-28,-21,56,25);r('#563e51',-26,-20,52,21);

@@ -1,10 +1,16 @@
-import {ASHEN_NAME,ASHEN_BOUNDS,ASHEN_HEARTH,ashenDuelState} from './ashen-duel.mjs';
+import {drawAshenWardenPixel} from './ashen-warden-pixel-art.mjs';
+import {drawAshenWarningLayer,drawAshenRetreatCue,drawAshenImpactLayer,drawAshenActiveSmoke,warmAshenEffectArt} from './ashen-warning-art.mjs';
+import {ASHEN_NAME,ASHEN_BOUNDS,ASHEN_HEARTH,ASHEN_ATTACK_SHAPES as shape,ashenDuelState} from './ashen-duel.mjs';
+import {bossChallengeLabel} from './boss-challenge-calibration.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
 import {drawCastleFlagstones,castleWall,castleFurniture,drawCastleCandle} from './wild-castle-interior-art.mjs';
 import {drawFlooHearth,drawFlooFlame} from './floo-art.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
 const TAU=Math.PI*2;
+const STANCE_COLORS=['#d07662','#ab87d2','#e8aa68','#8acbdd'];
+const ATTACK_NAMES={lunge:'DREAD LUNGE · SIDE STEP',combo:'OATHBLADE · FLANK',slam:'METEOR SLAM · LEAVE / JUMP',smoke:'CINDER POOL · MOVE AWAY',rain:'SWORD RAIN · FIND GAPS',retreat:'REPOSITION',sweep:'TEMPEST SWEEP · BACK AWAY',ring:'RING OF CINDERS · IN / OUT / JUMP',cross:'SPECTRAL CROSS · DIAGONALS'};
+const phaseColor=s=>STANCE_COLORS[(s.phase-1)%STANCE_COLORS.length];
 const circle=(c,x,y,r,fill,stroke,line=1)=>{c.beginPath();c.arc(x,y,r,0,TAU);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=line;c.stroke();}};
 // The floor stays in ordinary world coordinates; these perspective ellipses
 // are visual masonry, never collision or damaging shapes.
@@ -51,12 +57,25 @@ export function drawAshenGround(c,time=0){
  }
  for(const x of [183,204,336,357])drawCastleCandle(c,x,53,time,x);
 }
-function blade(c,x,y,angle,length=53){
- c.save();c.translate(x,y);c.rotate(angle);
- polygon(c,[[-6,-4],[-8,-length+13],[0,-length],[8,-length+13],[6,-4]],'#231a31','#ae82c0');
- polygon(c,[[0,-length],[-2,-length+13],[-2,-5],[3,-5],[3,-length+14]],'#8e70a7');
- polygon(c,[[-10,-7],[0,-4],[10,-7],[7,1],[-7,1]],'#c3a4dc','#3e304f');
- polygon(c,[[-3,1],[3,1],[3,10],[-3,10]],'#5d506e');circle(c,0,12,3,'#ab88b9','#3e304f');c.restore();
+function drawStanceSeal(c,s){
+ if(!s||s.mode==='idle')return;const phase=s.phase,r=148,col=phaseColor(s),transition=s.mode==='transition',p=transition?clamp01(1-s.timer/Math.max(.001,s.phaseDuration)):1;
+ c.save();c.globalAlpha=transition?.42+.55*Math.sin(p*Math.PI):.48;
+ for(let i=0;i<16;i++){if(i%4>=phase)continue;const a=i*TAU/16,x=Math.round(270+Math.cos(a)*r),y=Math.round(227+Math.sin(a)*r*.82);c.save();c.translate(x,y);c.rotate(a);polygon(c,[[-7,-2],[-2,-5],[5,-2],[7,0],[5,2],[-2,5]],col+'aa');c.fillStyle='#ebcc99';c.fillRect(-2,-1,3,2);c.restore();}
+ if(transition){for(let i=0;i<3;i++)segmentedArc(c,270,227,36+(phase-1)*10+p*(100+i*14),0,TAU,col,.36*(1-p),2);motes(c,270,227,p,130,col,20);}
+ c.restore();
+}
+function blade(c,x,y,angle,length=43){
+ c.save();c.translate(Math.round(x),Math.round(y));c.rotate(angle);
+ // Floating spectral swords are the Warden's own material and blade class,
+ // not generic vector pointers. Heavy bevel and colored center in native px.
+ polygon(c,[[-7,-3],[-8,-length+10],[0,-length],[8,-length+10],[7,-3]],'#282632','#171722');
+ polygon(c,[[-6,-5],[-6,-length+12],[0,-length],[0,-5]],'#9aa6b0');
+ polygon(c,[[0,-length],[6,-length+11],[6,-5],[0,-5]],'#736280');
+ c.fillStyle='#e3c2ed';c.fillRect(-1,-length+11,2,length-16);
+ for(let i=0;i<3;i++){c.fillStyle='#f2def1';c.fillRect(1,-length+14+i*8,1,2);}
+ polygon(c,[[-10,-7],[-6,-8],[0,-5],[6,-8],[10,-7],[7,1],[-7,1]],'#c3ac8a','#342932');
+ c.fillStyle='#5c465e';c.fillRect(-3,1,6,8);c.fillStyle='#b89bba';c.fillRect(-2,2,4,1);c.fillRect(-2,5,4,1);
+ polygon(c,[[-3,9],[3,9],[4,12],[0,14],[-4,12]],'#b99db9','#3e304f');c.restore();
 }
 // Render-only appearance: the combat actor stays an isolated duel actor. Gear
 // is existing authored Wildbound equipment, not loot or altered item stats.
@@ -68,62 +87,84 @@ export function ashenWardenPose(s,time=0){
  let action=b.moving?'walk':'idle',poseTime;
  if(s.mode==='ready'||s.mode==='transition'){action='found_unique';poseTime=clamp01(1-s.timer/(s.mode==='ready'?1.25:s.config.transition||1.35));}
  else if(s.mode==='windup'){
-  action=name==='combo'?(m?.swing%2?'swipe_two':'swipe_one'):name==='lunge'?'slash':name==='slam'?'jump_takeoff':name==='retreat'?'dash':'cast';
-  poseTime=(name==='slam'||name==='retreat')?progress*.48:progress*.34;
+  action=name==='combo'?(m?.swing%2?'swipe_two':'swipe_one'):name==='lunge'||name==='sweep'?'slash':name==='slam'?'jump_takeoff':name==='retreat'?'dash':'cast';
+  poseTime=(name==='slam'||name==='retreat')?progress*.48:progress*.40;
  }else if(s.mode==='strike'){
-  action=name==='combo'?(m?.swing%2?'swipe_one':'swipe_two'):name==='lunge'?'slash':name==='slam'?(progress<.48?'jump_air':'jump_fall'):name==='retreat'?'dash':'cast';
-  poseTime=name==='slam'?progress:Math.min(.87,.34+progress*.53);
+  action=name==='combo'?(m?.swing%2?'swipe_two':'swipe_one'):name==='lunge'||name==='sweep'?'slash':name==='slam'?(progress<.48?'jump_air':'jump_fall'):name==='retreat'?'dash':'cast';
+  poseTime=name==='slam'?progress:Math.min(.89,.40+progress*.49);
  }else if(s.mode==='recovery'){
-  action=name==='slam'?'land':name==='combo'?'swipe_one':name==='lunge'?'slash':name==='retreat'?'dash':'cast';poseTime=name==='slam'?progress:.78+progress*.22;
+  action=name==='slam'?'land':name==='combo'?(s.lastSwing%2?'swipe_two':'swipe_one'):name==='lunge'||name==='sweep'?'slash':name==='retreat'?'dash':'cast';poseTime=name==='slam'?progress:.89+progress*.11;
  }else if(s.mode==='salute'&&!b.moving){action='interact';poseTime=clamp01(s.timer/.5);}
  return {...b,id:'ashen-warden-rig',sprite:'player',kind:'player',nativeSkeletalHead:true,field:{cosmetics:{dye:'#51445d'}},equipment:ASHEN_WARDEN_GEAR,appearance:{skin:'#282331',shirt:'#38303e',pants:'#353440',shoes:'#252632',hair:'crop',hairColor:'#292535',eyeColor:'#d8b7f4',heightLevel:'4',build:'broad'},animationAction:action,...(poseTime===undefined?{}:{poseTime}),walking:action==='walk',moving:action==='walk'||action==='run',flash:0,attack:0,hit:0};
 }
-function drawBoss(renderer,c,s,time){
- const b=s.boss,pose=ashenWardenPose(s,time),size=s.config.size;
- ell(c,b.x,b.y+1,size*.26,size*.085,'#11111ab8');ell(c,b.x,b.y,size*.17,size*.045,'#11101ac4');
- if(s.phase===2){ell(c,b.x,b.y,size*.31,size*.10,null,'#b98bce71',2);for(let i=0;i<6;i++){const phase=(time*.9+i/6)%1,a=i*TAU/6+time*.4,x=b.x+Math.cos(a)*size*.28,y=b.y-Math.round(phase*size*.65);c.fillStyle='#b78fd8a0';c.fillRect(Math.round(x),Math.round(y),2,3);}}
- if(s.mode==='strike'&&s.move?.name==='lunge'){
-  const d=s.move.dir;
-  for(let i=3;i>0;i--){c.save();c.globalAlpha=.14-i*.025;c.filter='brightness(.7) saturate(.6)';renderer.animator.draw(c,{...pose,x:b.x-d.x*i*13,y:b.y-d.y*i*13,id:'ashen-lunge-'+i},time,size);c.restore();}
- }
- c.save();c.filter=b.flash>0?'brightness(2.1) saturate(.16)':s.phase===2?'brightness(.78) saturate(.55) hue-rotate(15deg)':'brightness(.64) saturate(.38)';renderer.animator.draw(c,pose,time,size);c.restore();
- if(s.mode==='strike'&&['combo','lunge'].includes(s.move?.name)){
-  const m=s.move,d=m.dir,a=Math.atan2(d.y,d.x),p=clamp01(1-s.timer/Math.max(.001,s.phaseDuration||.3));
-  if(m.name==='combo'){
-   const bladeR=76,arcCenter=a+(m.swing%2?1:-1)*(p-.5)*.7;
-   c.lineWidth=9*(1-p)+2;c.strokeStyle='#6d5073'+Math.round(190*(1-p)).toString(16).padStart(2,'0');c.beginPath();c.arc(b.x,b.y,bladeR,arcCenter-1.08,arcCenter+1.08);c.stroke();
-   c.lineWidth=2;c.strokeStyle='#e4c8e1'+Math.round(220*(1-p)).toString(16).padStart(2,'0');c.beginPath();c.arc(b.x,b.y,bladeR+4,arcCenter-1.02,arcCenter+1.02);c.stroke();
-  }else{
-   for(let i=0;i<7;i++){const spread=(i-3)*7,x=b.x-d.x*(18+i*7)-d.y*spread,y=b.y-d.y*(18+i*7)+d.x*spread;c.strokeStyle=i%2?'#bba5d590':'#78648c90';c.lineWidth=i%2?1:2;c.beginPath();c.moveTo(x,y);c.lineTo(x-d.x*22,y-d.y*22);c.stroke();}
-  }
- }
-}
-function drawHazards(c,s){
- for(const h of s.hazards){
-  const delay=h.delay-h.age;
-  if(h.kind==='smoke'){circle(c,h.x,h.y,h.r,delay>0?'#c4765430':'#51426384',delay>0?'#e9b06d':'#9d77c0',2);if(delay<=0){for(let i=0;i<10;i++){const phase=(h.age*.5+i*.17)%1,a=i*TAU/10;ell(c,h.x+Math.cos(a+h.age*.6)*h.r*.55,h.y+Math.sin(a+h.age*.6)*h.r*.45-phase*16,9+phase*13,5+phase*8,'#302339'+Math.round((1-phase)*120).toString(16).padStart(2,'0'));}}}
-  else{circle(c,h.x,h.y,h.r,delay>0?'#a15e5950':'#211d3588',delay>0?'#eeb889':'#726186',2);const lift=delay>0?(delay>.2?56+Math.sin(h.age*3)*3:Math.max(0,delay*280)):0;blade(c,h.x,h.y-lift-(delay>0?61:49),Math.PI,delay>0?61:49);if(delay<=0&&h.age-h.delay<.2)circle(c,h.x,h.y,h.r*(h.age-h.delay)/.2,null,'#f8dfde',3);}
- }
- if(s.impact){const p=s.impact.age/s.impact.life,r=Math.max(2,s.impact.r*p);circle(c,s.impact.x,s.impact.y,r,null,'#e8c9ae'+Math.round((1-p)*240).toString(16).padStart(2,'0'),Math.max(1,5*(1-p)));}
- const m=s.move,b=s.boss;if(!m||s.mode!=='windup')return;
- c.save();c.strokeStyle='#ecb375';c.fillStyle='#be73563e';c.lineWidth=2;
- if(m.name==='lunge'){const end={x:b.x+m.dir.x*s.config.lungeSpeed*.48,y:b.y+m.dir.y*s.config.lungeSpeed*.48},px=-m.dir.y*29,py=m.dir.x*29;c.beginPath();c.moveTo(b.x+px,b.y+py);c.lineTo(end.x+px,end.y+py);c.lineTo(end.x-px,end.y-py);c.lineTo(b.x-px,b.y-py);c.closePath();c.fill();c.stroke();}
- else if(m.name==='combo'){const a=Math.atan2(m.dir.y,m.dir.x);c.beginPath();c.moveTo(b.x,b.y);c.arc(b.x,b.y,90,a-1.25,a+1.25);c.closePath();c.fill();c.stroke();}
- else if(m.name==='slam')circle(c,m.goal.x,m.goal.y,79,'#d2865850','#ffe0a0',3);
- else if(m.name==='smoke')circle(c,m.goal.x,m.goal.y,35,'#b9796b45','#e8b28d',2);
+// Deterministic native-pixel sparks; effects remain under the actors.
+function motes(c,x,y,age,r,col,count=18){
+ const f=clamp01(age),a=1-f;c.save();c.globalAlpha=a;
+ for(let i=0;i<count;i++){const th=i*TAU/count+(i%3)*.18,d=r*(.15+.85*f)*(i%2?.75:1),px=Math.round(x+Math.cos(th)*d),py=Math.round(y+Math.sin(th)*d-(Math.sin(Math.PI*f)*12+(i%4)*2));c.fillStyle=i%3===0?'#fff1c6':col;c.fillRect(px,py,1+i%2,1+i%3);}
  c.restore();
 }
+function segmentedArc(c,x,y,r,a,b,color,alpha=1,width=2){
+ c.save();c.strokeStyle=color;c.lineWidth=width;c.globalAlpha*=alpha;const steps=Math.max(3,Math.ceil((b-a)*r/4));c.beginPath();
+ for(let i=0;i<=steps;i++){const t=a+(b-a)*i/steps,px=Math.round(x+Math.cos(t)*r),py=Math.round(y+Math.sin(t)*r);i?c.lineTo(px,py):c.moveTo(px,py);}
+ c.stroke();c.restore();
+}
+function drawWardenMeter(c,s){const b=s.boss,x=b.x,y=Math.max(24,b.y-104-(b.jumpHeight||0)),w=62;const ratio=clamp01(b.hp/Math.max(1,b.maxHp));c.save();c.fillStyle='#13101cea';c.fillRect(Math.round(x-w/2-2),Math.round(y-2),w+4,8);c.fillStyle='#4b3942';c.fillRect(Math.round(x-w/2),Math.round(y),w,4);c.fillStyle=s.mode==='recovery'?'#c9e8a2':phaseColor(s);c.fillRect(Math.round(x-w/2),Math.round(y),Math.round(w*ratio),4);c.fillStyle='#fff0c5';if(ratio>0)c.fillRect(Math.round(x-w/2),Math.round(y),Math.round(w*ratio),1);c.restore();}
+function drawBoss(renderer,c,s,time){
+ const b=s.boss,size=s.config.size;
+ ell(c,b.x,b.y+1,size*.26,size*.085,'#11111ab8');ell(c,b.x,b.y,size*.17,size*.045,'#11101ac4');
+ if(s.phase>1&&s.mode!=='idle'){ell(c,b.x,b.y,size*.31,size*.10,null,phaseColor(s)+'a0',2);for(let i=0;i<4+s.phase;i++){const phase=(time*.9+i/(4+s.phase))%1,a=i*TAU/(4+s.phase)+time*.4,x=b.x+Math.cos(a)*size*.28,y=b.y-Math.round(phase*size*.65);c.fillStyle=phaseColor(s)+'b0';c.fillRect(Math.round(x),Math.round(y),2,3);}}
+ if(s.mode==='recovery'){ell(c,b.x,b.y,size*.33,size*.12,null,'#bedf9ad0',2);for(let i=0;i<4;i++){let a=i*TAU/4+time*1.2;c.fillStyle='#d0eea6';c.fillRect(Math.round(b.x+Math.cos(a)*size*.32),Math.round(b.y+Math.sin(a)*size*.11),3,3);}}
+ if(s.mode==='strike'&&s.move?.name==='lunge'){
+  const d=s.move.dir;
+  for(let i=3;i>0;i--)drawAshenWardenPixel(c,s,time,b.x-d.x*i*12,b.y-d.y*i*12,.15-i*.022);
+ }
+ drawAshenWardenPixel(c,s,time);
+ if(s.guardHit){const gh=s.guardHit,f=gh.age/gh.life,a=1-f,x=b.x+gh.dir.x*17,y=b.y-38+gh.dir.y*8;c.save();c.globalAlpha=a;for(let i=0;i<8;i++){const t=i*TAU/8;let dx=Math.cos(t)*(4+f*16),dy=Math.sin(t)*(4+f*12);c.fillStyle=gh.open?'#e6ffd0':gh.rear?'#ffda9c':'#d3dbed';c.fillRect(Math.round(x+dx),Math.round(y+dy),2,2);}c.restore();}
+
+}
+function drawHazards(c,s,time){
+ for(const h of s.hazards){
+  const delay=h.delay-h.age;
+  if(h.kind==='smoke')continue;
+  else{if(delay<=0)circle(c,h.x,h.y,h.r,'#211d3588','#726186',2);const lift=delay>0?(delay>.2?42+Math.sin(h.age*3)*2:Math.max(0,delay*210)):0;blade(c,h.x,h.y-lift-(delay>0?43:38),Math.PI,delay>0?43:38);if(delay<=0&&h.age-h.delay<.36){const f=(h.age-h.delay)/.36;segmentedArc(c,h.x,h.y,h.r*(.4+.6*f),0,TAU,'#ffebcf',1-f,Math.max(1,5*(1-f)));motes(c,h.x,h.y,f,h.r,'#c5a0db',8);}}
+ }
+ drawAshenActiveSmoke(c,s,time);drawAshenImpactLayer(c,s);
+ drawAshenWarningLayer(c,s,time);drawAshenRetreatCue(c,s,time);
+}
+
+// The challenge test needs its own frame, not the walking camera. Fit the
+// complete authored arena below its status strip, then let the normal camera
+// interpolator handle entry and exit. Idle exploration stays untouched.
+export function ashenEncounterCamera(g,w,h,preferred=1,reserveHud=true){
+ const s=ashenDuelState(g);if(!s||s.mode==='idle')return null;
+ const hud=reserveHud?Math.min(w<500?99:61,h*.42):Math.min(8,h*.06),margin=5,zoom=Math.min(preferred,(w-margin*2)/ASHEN_BOUNDS.w,(h-hud-margin)/ASHEN_BOUNDS.h);
+ if(!(zoom>0))return null;return {x:ASHEN_BOUNDS.x+ASHEN_BOUNDS.w/2,y:ASHEN_BOUNDS.y+ASHEN_BOUNDS.h/2-hud/(2*zoom),zoom};
+}
 export function drawAshenScene(renderer,g,w,h,bounds,party,promptFor){
- const c=renderer.ctx,s=ashenDuelState(g);drawAshenGround(c,g.time||0);
+ const c=renderer.ctx,s=ashenDuelState(g);warmAshenEffectArt();drawAshenGround(c,g.time||0);drawStanceSeal(c,s);
  c.save();c.translate(ASHEN_HEARTH.x,ASHEN_HEARTH.y);drawFlooHearth(c,g.time||0,true,true,true);c.restore();
- if(s)drawHazards(c,s);
+ if(s)drawHazards(c,s,g.time||0);
  const actors=party.filter(p=>!p.room&&p.hp>0).map(p=>({depth:p.y,paint:()=>{c.save();c.fillStyle='#18162084';c.beginPath();c.ellipse(p.x,p.y+2,10,3,0,0,TAU);c.fill();c.restore();renderer.animator.draw(c,p,g.time,PLAYER_RENDER_SIZE);}}));
  if(s)actors.push({depth:s.boss.y,paint:()=>drawBoss(renderer,c,s,g.time||0)});
- actors.sort((a,b)=>a.depth-b.depth);for(const entry of actors)entry.paint();
+ actors.sort((a,b)=>a.depth-b.depth);for(const entry of actors)entry.paint();if(s&&s.mode!=='idle'&&!['salute','return'].includes(s.mode))drawWardenMeter(c,s);
  renderer.drawCombatProjectiles?.(g,w,h);renderer.drawCombatEffects?.(g);
  c.restore();drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
- c.save();c.fillStyle='#141320dc';c.fillRect(10,8,Math.min(300,w-20),s&&s.mode!=='idle'?43:25);c.font='bold 11px system-ui';c.fillStyle='#e9ddc7';c.textAlign='left';
- c.fillText(s&&s.mode!=='idle'?s.config.name+' · Stance '+s.phase:ASHEN_NAME+' · Challenge by choice',16,24);
- if(s&&s.mode!=='idle'){const bw=Math.min(286,w-34);c.fillStyle='#332b3b';c.fillRect(16,31,bw,8);c.fillStyle=s.phase===1?'#d07662':'#ab87d2';c.fillRect(16,31,bw*s.boss.hp/s.boss.maxHp,8);c.fillStyle=s.mode==='recovery'?'#d8e6ae':'#d4c4cf';const labels={lunge:'LUNGE',combo:'BLADE COMBO',slam:'LEAP / SLAM',smoke:'SHADOW POOL',rain:'SPECTRAL SWORDS',retreat:'REPOSITION'};c.fillText(s.mode==='recovery'?'COUNTER WINDOW':s.mode==='transition'?'SECOND STANCE':s.mode==='windup'?labels[s.move?.name]||'PREPARE':s.mode==='salute'?'DUEL ENDED':s.mode==='strike'?labels[s.move?.name]||'STRIKE':'',16,48);}
- c.restore();drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
+ if(!renderer.ashenSharedHud)drawAshenDuelHud(renderer,g,w,h,s);
+ drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
+}
+
+export function drawAshenDuelHud(renderer,g,w,h,s=ashenDuelState(g)){const c=renderer.ctx; if(s&&s.mode!=='idle'){
+  // Keep the encounter out of the default top-left player roster. Narrow
+  // viewports use a lower central lane plus a meter on the boss itself.
+  const cells=renderer.splitViews||[],horizontal=cells.length===2&&cells.every(i=>i.w>w*.75);const caveWidth=horizontal?Math.max(...cells.map(i=>(i.camera?.zoom||.1)*ASHEN_BOUNDS.w)):0;const sideWidth=Math.floor((w-caveWidth)/2-9),gutter=horizontal&&sideWidth>=90;const bw=gutter?Math.min(220,sideWidth):Math.max(92,Math.min(w-16,w<500?252:320)),x=gutter?5:Math.round((w-bw)/2);let y=gutter?Math.max(43,Math.round(h*.40)):w<500?43:5;
+  const view=renderer.canvas?.getBoundingClientRect?.(),roster=renderer.canvas?.ownerDocument?.getElementById?.('roster');
+  if(view?.height&&roster?.getBoundingClientRect&&(w<500||gutter)){const box=roster.getBoundingClientRect();if(box.height>0)y=Math.max(y,Math.ceil((box.bottom-view.top)*h/view.height)+3);}
+  y=Math.min(y,Math.max(5,h-58));const bh=51,barX=x+8,barW=bw-16,barY=y+19,phases=s.config.phaseHp?.length||4,unit=barW/phases;
+  c.save();c.fillStyle='#19121feb';c.fillRect(x,y,bw,bh);c.strokeStyle='#9b7960';c.lineWidth=1;c.strokeRect(x+.5,y+.5,bw-1,bh-1);c.fillStyle='#e9ce9e';c.fillRect(x+3,y+3,bw-6,1);c.fillStyle='#fff0cd';c.textAlign='center';c.font='bold 11px system-ui';
+  c.fillText(s.config.name.toUpperCase(),x+bw/2,y+14,bw-12);
+  for(let i=0;i<phases;i++){const sx=barX+i*unit,ww=Math.max(1,unit-2);c.fillStyle=i<s.phase-1?'#53434d':'#302637';c.fillRect(sx,barY,ww,9);if(i<s.phase-1){c.fillStyle='#372a34';c.fillRect(sx+2,barY+3,ww-4,3);}else if(i===s.phase-1){const filled=ww*clamp01((s.won&&['salute','return'].includes(s.mode)?0:s.boss.hp)/Math.max(1,s.boss.maxHp));c.fillStyle=phaseColor(s);c.fillRect(sx,barY,filled,9);c.fillStyle='#f0d6b2';c.fillRect(sx,barY,filled,1);}else{c.fillStyle='#806879';c.fillRect(sx,barY,ww,1);}}
+  c.fillStyle='#f7e0c5';c.font='bold 9px system-ui';c.fillText(s.phase+'/'+phases+' '+(s.config.phaseNames?.[s.phase-1]||'STANCE')+' · '+Math.ceil(s.won&&['salute','return'].includes(s.mode)?0:s.boss.hp)+'/'+s.boss.maxHp+' HP',x+bw/2,y+37,bw-10);
+  c.fillStyle=s.mode==='recovery'?'#d8ffb0':s.mode==='windup'||s.mode==='strike'?'#ffcc90':'#c7aecb';const status=s.mode==='recovery'?'GUARD OPEN · COUNTER NOW':s.mode==='transition'?(s.performance?.line||s.performance?.label||'NEW STANCE · STAND CLEAR'):s.mode==='windup'?ATTACK_NAMES[s.move?.name]||'PREPARE':s.mode==='strike'?s.move?.committed?'IMPACT · KEEP CLEAR':ATTACK_NAMES[s.move?.name]||'STRIKE':s.mode==='salute'||s.mode==='return'?'DUEL ENDED':s.mode==='ready'?(s.performance?.line||s.performance?.label||'PREPARE TO DUEL'):'GUARDED · FLANK OR WAIT';c.fillText(status,x+bw/2,y+47,bw-10);
+  c.restore();
+ }else{c.save();c.fillStyle='#141320dc';c.fillRect(8,4,Math.min(220,w-16),22);c.font='bold 10px system-ui';c.fillStyle='#e9ddc7';c.textAlign='left';c.fillText(ASHEN_NAME+' · Challenge by choice',14,18,Math.max(1,Math.min(206,w-28)));c.restore();}
 }

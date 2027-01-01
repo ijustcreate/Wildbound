@@ -2,6 +2,7 @@ import {CASTLE_PLAN_SIZE, CASTLE_SCALE, CASTLE_COAST, CASTLE_CLIFFS, CASTLE_ROOF
 import {forestHash as hash} from './forest-landscape.mjs';
 import {castleFurniture,drawCastleMaterial,drawCastleRunner} from './wild-castle-interior-art.mjs';
 import {paintHogwartsStair} from './hogwarts-stair-art.mjs';
+import {paintHogwartsMainDoorFloor} from './hogwarts-main-door-art.mjs';
 import {paintHogwartsWayfinding} from './hogwarts-wayfinding.mjs';
 import {drawHogwartsWallShade,paintHogwartsThresholds} from './hogwarts-castle-architecture.mjs';
 import {drawGreyhavenFixture} from './wild-castle-furniture-stacks.mjs';
@@ -630,6 +631,7 @@ function stairs(c,port,ports) {
     return;
   }
   if(style==='gate') {
+    if(port.id==='grounds'){paintHogwartsMainDoorFloor(c,port);return;}
     if(port.id==='clock-exit'){
       // This doorway faces west. Keep the passage between the jambs open.
       block(c,x-7,y-10,3,21,'#988d74');

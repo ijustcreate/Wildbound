@@ -138,3 +138,14 @@ dialog:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-air-hockey{
 :is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true][data-portrait=false] .ah-result-stat{padding:2px 0;}
 :is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true][data-portrait=false] .ah-result-actions{gap:3px;}
 :is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true][data-portrait=false] .ah-result-actions .ah-choice{min-height:33px;}
+/* Illustrated table header and independent light CRT treatment. The actual
+   physical table has no upright joystick plate or reflected deck. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .ah-head{position:relative;isolation:isolate;overflow:hidden}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .ah-head .cab-marquee-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;image-rendering:pixelated;opacity:.68;pointer-events:none}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .ah-head .ah-brand,:is(#felix-arcade-cabinet,[data-arcade-window]) .ah-head .ah-tag{position:relative;z-index:1;text-shadow:1px 1px #142331,0 0 6px #d5f0fc55}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .ah-stage::before{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:repeating-linear-gradient(0deg,transparent 0 2px,#102a4025 2px 3px),repeating-linear-gradient(90deg,#ff58400c 0 1px,#78ff8e0a 1px 2px,#739aff0c 2px 3px);
+}
+
+:is(#felix-arcade-cabinet,[data-arcade-window]) .ah-head[data-logo-art=true] .ah-brand strong{opacity:0;}

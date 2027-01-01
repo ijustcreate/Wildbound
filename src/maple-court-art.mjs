@@ -1,3 +1,4 @@
+import {WILDS_OVERLOOK} from './overlook-maze-layout.mjs';
 import {drawCarTireTracks} from './car-tire-tracks.mjs';
 import {drawBurningTracks} from './car-time-art.mjs';
 import {drawFarm} from './maple-trade-art.mjs';
@@ -11,7 +12,7 @@ import {square,crossings,squareProps} from './maple-court-square.mjs';
 import {drawMarket} from './maple-court-market.mjs';
 import {paintWorkyard} from './brinebell-room-art.mjs';
 import {drawHouseCar} from './house-render.mjs';
-import {clipCourtMap} from './final-expedition.mjs';
+import {clipCourtMap,mapleVisualNorth} from './final-expedition.mjs';
 import {drawPavingTile} from './house-paving.mjs';
 import {drawGrassProp} from './tall-grass.mjs';
 import {drawForestAsset} from './forest-props.mjs';
@@ -315,7 +316,7 @@ function paintCourtFogTerrain(western){
  layer.height=Math.ceil(layer.width*(court.bottom-court.top)/(court.right-court.left));
  const pen=layer.getContext('2d');
  pen.scale(layer.width/(court.right-court.left),layer.height/(court.bottom-court.top));pen.translate(-court.left,-court.top);
- const g={time:0,players:[],trainTest:{finalGame:{western}}};
+ const g={time:0,players:[],trainTest:{design:{wildLands:false,activeRoom:null},finalGame:{western}}};
  drawTerrain(pen,western);drawCourtCreek(pen,court,g,true);drawNorthRiver(pen,court,g,true);
  pen.setTransform(1,0,0,1,0,0);
  const pixels=pen.getImageData(0,0,layer.width,layer.height),d=pixels.data;
@@ -324,6 +325,14 @@ function paintCourtFogTerrain(western){
   d[i]=gray;d[i+1]=gray+3;d[i+2]=gray+5;
  }
  pen.putImageData(pixels,0,0);return layer;
+}
+function paintCourtHedgeMap(c,firstRowOnly=false){
+ const southern=WILDS_OVERLOOK.southOpening.y;
+ for(const p of WILDS_OVERLOOK.parts){
+  if(p.entranceGap||p.y+p.h<court.top||p.y>court.bottom||firstRowOnly&&(p.y+p.h<southern-12||p.y>southern+22))continue;
+  c.fillStyle=firstRowOnly?'#49634d':'#415c35';c.fillRect(p.x,p.y,p.w,p.h);
+  c.fillStyle=firstRowOnly?'#657964':'#77924a';c.fillRect(p.x+2,p.y+2,Math.max(1,p.w-4),Math.max(1,Math.min(5,p.h-4)));
+ }
 }
 function hasCourtDiscovery(cells){for(const key in cells)if(cells[key])return true;return false;}
 export function paintCourtMap(c,g,left,top,width,height){
@@ -334,8 +343,9 @@ export function paintCourtMap(c,g,left,top,width,height){
   layer.width=735;layer.height=Math.ceil(735*(court.bottom-court.top)/(court.right-court.left));
   const pen=layer.getContext('2d');
   pen.scale(layer.width/(court.right-court.left),layer.height/(court.bottom-court.top));pen.translate(-court.left,-court.top);
-  drawCourt(pen,court,objects,true,{time:0,players:[],trainTest:{finalGame:{western}}});
+  drawCourt(pen,court,objects,true,{time:0,players:[],trainTest:{design:{wildLands:false,activeRoom:null},finalGame:{western}}});
   objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.courtPaint(pen));
+  paintCourtHedgeMap(pen);
   if(g.house)drawHouseRoof(pen,{house:g.house,players:[]},undefined,false);
   mapLayer={house:g.house,layer,fogLayer:paintCourtFogTerrain(western)};
   mapLayers.set(western,mapLayer);
@@ -343,6 +353,9 @@ export function paintCourtMap(c,g,left,top,width,height){
  c.save();c.beginPath();c.rect(left,top,width,height);c.clip();
  c.translate(left,top);c.scale(width/(court.right-court.left),height/(court.bottom-court.top));c.translate(-court.left,-court.top);
  c.drawImage(mapLayer.fogLayer,court.left,court.top,court.right-court.left,court.bottom-court.top);
+ const visualNorth=mapleVisualNorth(g.trainTest);
+ if(visualNorth>court.top){c.fillStyle='#262d36';c.fillRect(court.left,court.top,court.right-court.left,visualNorth-court.top);}
+ paintCourtHedgeMap(c,true);
  // Empty clip behavior differs across limited native Canvas implementations.
  // Skip the rich layer outright when no outside ground or house is known.
  if(g.house?.floors?.length||hasCourtDiscovery(g.trainTest.finalGame.courtCells)){

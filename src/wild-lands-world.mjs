@@ -1,3 +1,5 @@
+import {hiveRoom,olthoiHiveBlocked,hiveSurface} from './olthoi-hive-layout.mjs';
+import {olthoiHivePrompt,interactOlthoiHive} from './olthoi-hive-runtime.mjs';
 import {flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
 import {hollowdeepContourDistance} from './hollowdeep-contour.mjs';
 import {COVE,ladder,covePrompt,coveBlocked,pool,near,releaseSword} from './skull-cove.mjs';
@@ -59,6 +61,7 @@ import {ASHEN_ROOM} from './ashen-duel.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {LOBBY_VISIT_ROOM} from './lobby-floo-visit-layout.mjs';
 function resolveWildLandsSurface(d,x,y,sketch){
+ if(hiveRoom(d.activeRoom))return hiveSurface(x,y);
  if(d.activeRoom===ASHEN_ROOM||flooZone(d.activeRoom)||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LAGOON_GROTTO||d.activeRoom===LOBBY_VISIT_ROOM)return 'grass';
  if(d.activeRoom===COVE)return pool(x,y)<1?'water':'grass';
  if(d.activeRoom===COTTAGE||d.activeRoom===VAULTS||d.activeRoom===DEN||scoobyCase(d.activeRoom))return 'grass';
@@ -111,6 +114,7 @@ export function wildLandsSurface(d,x,y){
  return resolveWildLandsSurface(d,x,y,sketchSurface);
 }
 export function wildLandsSurfaceAt(d,x,y){
+ if(hiveRoom(d.activeRoom))return hiveSurface(x,y);
  return resolveWildLandsSurface(d,x,y,sketchSurfaceAt);
 }
 export function wildLandsGround(d,x,y){
@@ -172,6 +176,7 @@ function nearbyWildGate(g,p){
  return shrine&&{id:'caverns',name:'Bayou Caverns',entrance:shrine.id,x:p.x,y:p.y};
 }
 export function wildLandsGatePrompt(g,p){
+ const hive=olthoiHivePrompt(g,p);if(hive||hiveRoom(g.trainTest?.design?.activeRoom))return hive;
  if(g.trainTest?.design.activeRoom===COVE)return covePrompt(g,p)||(near(p,WILD_LANDS_EXIT,65)?'CLIMB OUT OF SKULL ROCK':'');
  if(nearbyWildGate(g,p)===ladder)return 'CLIMB DOWN INTO SKULL ROCK';
  const gate=nearbyWildGate(g,p);
@@ -229,6 +234,8 @@ export function interactShadowGate(g,p,agreed=false){
 
 export function wildLandsInteract(g,p,agreed=false){
  if(releaseSword(g,p))return true;
+ if(interactOlthoiHive(g,p,agreed))return true;
+ if(hiveRoom(g.trainTest?.design?.activeRoom))return false;
  if(g.trainTest?.design.activeRoom===COVE&&!near(p,WILD_LANDS_EXIT,65))return false;
  if(interactShadowGate(g,p))return true;
  const gate=nearbyWildGate(g,p);
@@ -273,6 +280,7 @@ export function wildLandsInteract(g,p,agreed=false){
 }
 
 export function wildLandsBlocked(d,x,y,t=null,radius=0,overSmallRock=false,overFence=false,from=null,height=0){
+ if(hiveRoom(d.activeRoom))return olthoiHiveBlocked(x,y,radius);
  if(d.activeRoom===LAGOON_GROTTO)return lagoonGrottoBlocked(x,y,radius);
  if(d.activeRoom===COTTAGE)return cottageBlocked(x,y,radius);
  if(d.activeRoom===VAULTS)return vaultBlocked(x,y,radius);

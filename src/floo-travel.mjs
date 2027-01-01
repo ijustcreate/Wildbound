@@ -1,7 +1,7 @@
 import {ASHEN_ROOM,ASHEN_HEARTH} from './ashen-duel.mjs';
 import {gardenReturn,rememberGardenReturn,forgetGardenReturn,flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
-import {togetherParty} from './party-travel.mjs';
-import {LOBBY_VISIT_ROOM,LOBBY_VISIT_HEARTH,lobbyVisitReturn,rememberLobbyVisitReturn,forgetLobbyVisitReturn} from './lobby-floo-visit-layout.mjs';
+import {togetherParty,requestPartyTravel} from './party-travel.mjs';
+import {LOBBY_VISIT_ROOM,LOBBY_VISIT_HEARTH,nearLobbyVisitBoard,lobbyVisitReturn,rememberLobbyVisitReturn,forgetLobbyVisitReturn} from './lobby-floo-visit-layout.mjs';
 import {FELIX_ARCADE_HEARTH,FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
 import {beginDigitalFlooScan,digitalFlooTrip,digitalFlooAccessHint,flooDigitalAccessBlocked,flooFireTint,canTuneDigitalFloo,DIGITAL_FLOO_EFFECT} from './digital-floo.mjs';
@@ -108,7 +108,37 @@ export function startFlooTravel(g,p,shop,fromPack=false){
  return true;
 }
 
+// Visiting the foyer never enters the initial PlayableLobby start flow.
+// The board resumes the very same expedition, using the existing safe
+// Homestead hearth and ordinary party invitations, without spending powder.
+function lobbyBoardReach(g,p){
+ return !!g.trainTest?.design?.wildLands&&g.phase==='play'&&
+  expeditionRoom(g,p)===LOBBY_VISIT_ROOM&&g.trainTest.design.activeRoom===LOBBY_VISIT_ROOM&&
+  canJoin(p)&&!p.room&&nearLobbyVisitBoard(p);
+}
+function lobbyBoardDestination(g,p,shop){
+ return network(g,shop).find(h=>h.id==='homestead'&&!accessBlocked(h,p))||lobbyReturnHearth(g,p,shop);
+}
+export function lobbyBoardResumePrompt(g,p){
+ return lobbyBoardReach(g,p)?(g.trainTest.flooTransfer?'':g.trainTest.finalGame?'CONTINUE GAME':'START GAME'):'';
+}
+export function startLobbyBoardResume(g,p,shop){
+ if(p.ui||!lobbyBoardReach(g,p))return false;
+ if(g.trainTest.flooTransfer)return true;
+ p.ui={shop:'npc-dialogue',npcId:'floo-network',flooHearth:'lobby',lobbyBoardResume:true,ownerDevice:p.device,node:'resume',index:1};
+ p.consumeInput=true;p.interactUsed=true;p.charge=0;p.moving=false;g.onSound?.('ui',p);return true;
+}
+function lobbyBoardView(g,p,shop){
+ const hearth=lobbyBoardReach(g,p)&&p.ui.ownerDevice===p.device?LOBBY_VISIT_HEARTH:null,dest=hearth&&lobbyBoardDestination(g,p,shop);
+ if(!g.trainTest?.finalGame)return {hearth,npc:{name:'Wildbound Gameboard',title:'Free roam'},title:'Start Wildbound?',
+  text:!hearth?'Step beside the gameboard to begin.':'No board game is active. Starting Wildbound will save your current free roam expedition separately, then open the normal gameboard ready menu. You can continue this free roam later.',
+  choices:[{label:'Start Wildbound',action:'board-start',disabled:!hearth||typeof g.onStartLobbyBoard!=='function'||!g.trainTest?.persistent,detail:'Save free roam and open the regular ready menu.'},cancel]};
+ return {hearth,npc:{name:'Wildbound Gameboard',title:'Expedition active'},title:'Continue your expedition?',
+  text:!hearth?'Step beside the gameboard to continue.':p.ui.notice||'Your Wildbound game is still active. Return to '+(dest?hearthName(dest):'your current expedition')+' to continue playing. No Floo Powder needed.',
+  choices:[{label:'Continue current game',action:dest?'floo:'+dest.id:'resume-unavailable',disabled:!dest,detail:dest?'Return to '+hearthName(dest)+' · free':'No safe destination is available.'},cancel]};
+}
 export function flooDialogueView(g,p,shop){
+ if(p.ui?.lobbyBoardResume)return lobbyBoardView(g,p,shop);
  const ui=p.ui,from=reachableHearth(g,p,shop,ui?.flooFromPack);
  const hearth=from?.id===ui?.flooHearth&&ui?.ownerDevice===p.device?from:null;
  const title=hearth&&hearthName(hearth);
@@ -132,6 +162,14 @@ export function flooDialogueAction(g,p,shop,action){
   return true;
  }
  if(!choices.some(choice=>choice.action===action&&!choice.disabled))return true;
+ if(action==='board-start'){
+  if(!ui.lobbyBoardResume||g.trainTest.finalGame||typeof g.onStartLobbyBoard!=='function')return true;
+  p.ui=null;p.consumeInput=true;
+  const launch=()=>g.onStartLobbyBoard(p);
+  if(requestPartyTravel(g,p,'lobby-board-start','save this free roam and open the Wildbound gameboard',launch,{
+    forceTogether:true,canJoin:q=>canJoin(q)&&!q.room&&expeditionRoom(g,q)===LOBBY_VISIT_ROOM}))return true;
+  launch();return true;
+ }
  if(action==='poke'){
   if(!hearthLit(g,p,hearth)){
    const torch=p.inventory?.some(i=>i?.type==='torch'&&i.qty>0)||Object.values(p.equipment||{}).includes('torch');
@@ -141,17 +179,17 @@ export function flooDialogueAction(g,p,shop,action){
   if(hearth.id===WHALE_HEARTH.id)p.whalePoke=g.trainTest.time-(g.trainTest.whaleStartedAt||0);
   ui.notice='You turn the coals. The flame climbs again.';g.trainTest.hearthPoke={id:hearth.id,until:g.trainTest.time+1.4};g.onSound?.('fire',p);return true;}
  const t=g.trainTest,to=network(g,shop).find(dest=>'floo:'+dest.id===action);
- const freeReturn=courtesyReturn(g,p,shop,hearth,to);
+ const boardResume=ui.lobbyBoardResume===true,freeReturn=boardResume||courtesyReturn(g,p,shop,hearth,to);
  if(!to||t.flooTransfer||(!hasPowder(p)&&!freeReturn))return true;
  const twilight=expeditionReality(g,p);
  const invites=expeditionPlayers(g).filter(other=>other!==p&&other.hp>0&&expeditionReality(g,other)===twilight&&(hearth.id!=='lobby'||expeditionRoom(g,other)===LOBBY_VISIT_ROOM)&&(!flooZone(hearth.room)||expeditionRoom(g,other)===hearth.room)&&!flooDigitalAccessBlocked(other,to))
   .map(other=>({id:other.id,answer:null,shown:false}));
  t.flooInviteSerial=(t.flooInviteSerial||0)+1;
  t.flooTransfer={id:t.flooInviteSerial,player:p.id,from:hearth,to,nearby:ui.flooFromPack,twilight,
-  at:t.time+.28,deadline:t.time+15,invites,freeReturn,unanimousIds:togetherParty(g)?expeditionPlayers(g).map(q=>q.id):null,travelerName:p.name||'An explorer',destinationName:hearthName(to)};
+  at:t.time+.28,deadline:t.time+15,invites,freeReturn,boardResume,unanimousIds:togetherParty(g)?expeditionPlayers(g).map(q=>q.id):null,travelerName:p.name||'An explorer',destinationName:hearthName(to)};
  p.ui=null;p.consumeInput=true;
  offerFlooInvites(g,t.flooTransfer);
- if(invites.length){t.notice='Waiting for Floo replies. Stay by the fireplace.';t.noticeUntil=t.flooTransfer.deadline;}
+ if(invites.length){t.notice=boardResume?'Waiting for replies. Stay beside the gameboard.':'Waiting for Floo replies. Stay by the fireplace.';t.noticeUntil=t.flooTransfer.deadline;}
  g.onSound?.('magic',p);
  return true;
 }
@@ -178,7 +216,7 @@ export function flooInviteDialogueView(g,p){
  const {travelerName,destinationName}=p.ui.flooInvite;
  const dest=g.trainTest?.flooTransfer?.to;
  const reason=!canJoin(p)?'Join from a clear spot on foot.':dest&&needsWand(dest,p)?'Carry a wand to visit the inn.':flooDigitalAccessBlocked(p,dest)?digitalFlooAccessHint:'';
- return {title:'Travel by Floo Powder',text:`${travelerName} is traveling to ${destinationName} via Floo Powder. Would you like to join them?`,
+ return {title:g.trainTest?.flooTransfer?.boardResume?'Continue current game?':'Travel by Floo Powder',text:g.trainTest?.flooTransfer?.boardResume?`${travelerName} is returning to ${destinationName} to continue your current expedition. Join them?`:`${travelerName} is traveling to ${destinationName} via Floo Powder. Would you like to join them?`,
   choices:reason?[{...inviteChoices[0],disabled:true,detail:reason},inviteChoices[1]]:inviteChoices};
 }
 
@@ -210,8 +248,8 @@ export function tickFlooTravel(g,shop,plan,complete){
  if(transfer.unanimousIds&&(transfer.unanimousIds.length!==party.length||transfer.unanimousIds.some(id=>!party.some(p=>p.id===id)))){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: the party changed. Your powder is safe.');return false;}
  if(!player||(inWhale(player)?WHALE_HEARTH.room:expeditionRoom(g,player))!==transfer.from.room||expeditionReality(g,player)!==transfer.twilight){clearFlooTransfer(g,transfer);return false;}
  if(!inWhale(player)&&(t.design.activeRoom||null)!==transfer.from.room||expeditionReality(g)!==transfer.twilight)return false;
- const freeReturn=transfer.freeReturn===true&&(arcadeReturn(transfer.from,transfer.to)||lobbyReturn(g,player,shop,transfer.from,transfer.to)||zoneReturn(g,player,shop,transfer.from,transfer.to));
- if(reachableHearth(g,player,shop,transfer.nearby)?.id!==transfer.from.id||player.ui||
+ const freeReturn=transfer.freeReturn===true&&(transfer.boardResume&&transfer.from.id==='lobby'||arcadeReturn(transfer.from,transfer.to)||lobbyReturn(g,player,shop,transfer.from,transfer.to)||zoneReturn(g,player,shop,transfer.from,transfer.to));
+ if((transfer.boardResume?!lobbyBoardReach(g,player):reachableHearth(g,player,shop,transfer.nearby)?.id!==transfer.from.id)||player.ui||
    (!freeReturn&&(!hasPowder(player)||!hearthLit(g,player,transfer.from)))||accessBlocked(transfer.to,player)){clearFlooTransfer(g,transfer);return false;}
  offerFlooInvites(g,transfer);
  if((transfer.unanimousIds||togetherParty(g))&&transfer.invites.some(i=>i.answer===false)){clearFlooTransfer(g,transfer);g.message?.('Floo travel canceled: everyone must agree. Your powder is safe.');return false;}
@@ -223,12 +261,21 @@ export function tickFlooTravel(g,shop,plan,complete){
  clearFlooTransfer(g,transfer);
  const returnRecord=lobbyVisitReturn(t,player);
  const zoneRecord=gardenReturn(t,player);
- const destinationReality=flooZone(transfer.to.room)?false:flooZone(transfer.from.room)&&transfer.to.id===zoneRecord?.id?zoneRecord.twilight===true:transfer.to.id==='lobby'?false:transfer.from.id==='lobby'&&transfer.to.id===returnRecord?.id?returnRecord.twilight===true:flooArrivalReality(transfer.from,transfer.to,transfer.twilight);
- const crossRealm=destinationReality!==transfer.twilight;
- if(crossRealm)enableExpeditionLayers(g);
- const landing=transfer.to.id===WHALE_HEARTH.id?travellers.map((p,i)=>({x:440+i*20,y:275})):crossRealm?withExpeditionLayer(g,transfer.to.room,()=>withExpeditionTravellers(g,travellers,()=>plan(transfer.to,travellers)),destinationReality):plan(transfer.to,travellers);
+ const realityFor=to=>flooZone(to.room)?false:flooZone(transfer.from.room)&&to.id===zoneRecord?.id?zoneRecord.twilight===true:to.id==='lobby'?false:transfer.from.id==='lobby'&&(transfer.boardResume||to.id===returnRecord?.id)?returnRecord?.twilight===true:flooArrivalReality(transfer.from,to,transfer.twilight);
+ let destinationReality=realityFor(transfer.to);
+ const planLanding=()=>{const crossRealm=destinationReality!==transfer.twilight;
+  if(crossRealm)enableExpeditionLayers(g);
+  return transfer.to.id===WHALE_HEARTH.id?travellers.map((p,i)=>({x:440+i*20,y:275})):crossRealm?withExpeditionLayer(g,transfer.to.room,()=>withExpeditionTravellers(g,travellers,()=>plan(transfer.to,travellers)),destinationReality):plan(transfer.to,travellers);};
+ let landing=planLanding();
+ // A modified or blocked Homestead must never strand a visitor. Try the
+ // saved origin only for this explicit resume, and only if all agree to the
+ // available travel destination and have access.
+ if(!landing&&transfer.boardResume){
+  const fallback=network(g,shop).find(h=>h.id===returnRecord?.id&&h.id!==transfer.to.id&&travellers.every(q=>!accessBlocked(h,q)));
+  if(fallback){transfer.to=fallback;destinationReality=realityFor(fallback);landing=planLanding();}
+ }
  if(!landing){
-  g.message?.('The destination hearth has no clear landing. Your Floo Powder is still in your backpack.');
+  g.message?.(transfer.boardResume?'The Homestead and saved return could not be reached. Your expedition remains active.':'The destination hearth has no clear landing. Your Floo Powder is still in your backpack.');
   return false;
  }
  if(!freeReturn&&!take(player.inventory,'floo_powder',1))return false;

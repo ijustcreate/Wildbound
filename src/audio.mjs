@@ -4,6 +4,7 @@ import {synthesizeStairSteps} from './stair-step-sound.mjs';
 import {courtMaterial} from './maple-ground.mjs';
 import {forestHowlListener,nextForestHowl} from './night-forest-atmosphere.mjs';
 import {onCourt} from './maple-court.mjs';
+import {QUIDDITCH_ROOM,quidditchSurfaceMaterial} from './quidditch-layout.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
 import {stationPlatformAt} from './railway-station.mjs';
 import {playerFrame,playerMotion} from './player-motion.mjs';
@@ -106,6 +107,7 @@ export function footstepMaterial(game,p){
   return p.room==='temple-upper'||portal?.oldWell||portal?.mausoleum||portal?.crypt?'stone':'wood';
  }
  if(game.trainTest){
+  if(game.trainTest.design.activeRoom===QUIDDITCH_ROOM)return quidditchSurfaceMaterial(x,y);
   if(inDiagonAudio(game))return surfaceCues.get(diagonFloorMaterial(x,y))||'stone';
   if(p.swimming||p.underBridge||waterAt(game,x,y)!=='grass')return 'water';
   if(onCourt(game.trainTest)){

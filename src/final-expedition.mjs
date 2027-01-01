@@ -1,6 +1,6 @@
 import {onCourt,offCourt,court} from './maple-court.mjs';
 import {radarHouseScope,revealRadarInterior} from './radar-house-interior.mjs';
-import {WILD_HOMESTEAD as home} from './overlook-maze-layout.mjs';
+import {WILD_HOMESTEAD as home,WILDS_OVERLOOK} from './overlook-maze-layout.mjs';
 
 const CELL=112;
 const discoveryPaths=new WeakMap();
@@ -161,21 +161,41 @@ function wardOpening(path,region,inset,time){
 const courtMistPaths=new Map();
 let courtMistFrame=-1;
 function mistOpening(c,region,inset,time){
- if(region!==court){wardOpening(c,region,inset,time);return null;}
+ if(region!==court&&!region.mapleVisual){wardOpening(c,region,inset,time);return null;}
  const frame=Math.floor(time*8);
  if(frame!==courtMistFrame){courtMistFrame=frame;courtMistPaths.clear();}
- let path=courtMistPaths.get(inset);
- if(!path){path=new Path2D();wardOpening(path,region,inset,frame/8);courtMistPaths.set(inset,path);}
+ const key=region.top+':'+inset;let path=courtMistPaths.get(key);
+ if(!path){path=new Path2D();wardOpening(path,region,inset,frame/8);courtMistPaths.set(key,path);}
  return path;
 }
-const mistRegion=t=>onCourt(t)?court:yard;
+// Map visual extent begins just above the first southern hedge row; do
+// not move the actual court collision or maze. Walking north progressively
+// opens the lip. The existing discovery dictionary remains untouched.
+const mapleInitialTop=Math.max(court.top,Math.floor(WILDS_OVERLOOK.southOpening.y-50));
+const northCourtRegions=new Map();
+export function mapleVisualNorth(t){
+ const s=t.finalGame;if(!s||!onCourt(t))return court.top;
+ const explored=s.courtCells||{},northCell=Math.floor(mapleInitialTop/CELL);
+ // Discovery reaching farther north is respected, including restored saves.
+ // The first ring of normal reveal around the house does not expand the lip.
+ let top=mapleInitialTop;
+ for(const k in explored){if(!explored[k])continue;const y=Number(k.slice(k.indexOf(',')+1));if(y<northCell)top=Math.min(top,(y+1)*CELL);}
+ for(const p of Object.values(s.last||{}))if(Number.isFinite(p?.y))top=Math.min(top,p.y-96);
+ return Math.max(court.top,Math.min(mapleInitialTop,Math.floor(top/8)*8));
+}
+const mistRegion=t=>{
+ if(!onCourt(t))return yard;
+ const top=mapleVisualNorth(t);if(top===court.top)return court;
+ let region=northCourtRegions.get(top);if(!region){region={...court,top,mapleVisual:true};northCourtRegions.set(top,region);}
+ return region;
+};
 function mistRing(c,bounds,region,inset,time){
  const {left,top,right,bottom}=bounds;
  const x=Math.min(left,region.left-64),y=Math.min(top,region.top-64);
  const w=Math.max(right,region.right+64)-x,h=Math.max(bottom,region.bottom+64)-y;
  // A native cached Path2D avoids thousands of JS canvas commands per large
  // Maple contour. Copy just the contour and add the viewport's outer ring.
- if(region===court){
+ if(region===court||region.mapleVisual){
   const path=new Path2D(mistOpening(c,region,inset,time));
   path.rect(x,y,w,h);return path;
  }
@@ -192,14 +212,14 @@ export function northernMistDepth(t,bounds){
 // At a north-only Maple camera, the sorted curtain covers every visible
 // fog pixel. Skip the empty foreground pass (including its texture tiles).
 function emptyCourtForeground(bounds,pass,region){
- return region===court&&pass==='foreground'&&bounds.left>=region.left+48&&
+ return (region===court||region.mapleVisual)&&pass==='foreground'&&bounds.left>=region.left+48&&
   bounds.right<=region.right-48&&bounds.bottom<region.bottom-48;
 }
 function clipMistPass(c,{left,top,right,bottom},pass,region){
  if(pass!=='all'){
   c.beginPath();
   if(pass==='foreground')c.rect(left,top,right-left,bottom-top);
-  const x=Math.max(left,region.left+32),y=region===court?top:Math.max(top,region.top-128);
+  const x=Math.max(left,region.left+32),y=(region===court||region.mapleVisual)?top:Math.max(top,region.top-128);
   const w=Math.min(right,region.right-32)-x,h=Math.min(bottom,region.top+52)-y;
   if(w>0&&h>0)c.rect(x,y,w,h);
   c.clip('evenodd');

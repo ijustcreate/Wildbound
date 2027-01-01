@@ -66,6 +66,7 @@ export function forestTreeTierOcclusion(p,player){
  return {lower:lower||(head<-7&&foot>-91&&Math.abs(trunkX-stemX)<stemWidth/2+avatarHalfWidth),upper};
 }
 export function treeStumpPalette(p){
+ if(p.realmPalette==='forbiddenForest')return {shadow:'#26332f',bark:'#51493e',highlight:'#8d866d',rings:'#3e3c32',root:'#595748'};
  if(p.realmPalette==='shadow')return {shadow:'#242137',bark:'#51415f',highlight:'#8c7397',rings:'#352c48',root:'#564961'};
  if(p.kind==='palm')return {shadow:'#403729',bark:'#94734c',highlight:'#c7a171',rings:'#695238',root:'#796043'};
  const type=treeType(p);
@@ -179,6 +180,8 @@ function drawTallOakWood(c,p,tier){
 }
 const foliageCache=new Map();
 const canopyColors={
+ forbiddenOak:['#193a30','#284b38','#34583f','#496645','#53734b','#6d8754','#93a467'],
+ forbiddenPine:['#18342f','#254638','#335441','#42654b','#547750','#6d8c64','#90a780'],
  oak:['#253d31','#304e36','#3c5b3a','#506c3e','#637e43','#839750','#a5ae5c'],
  birch:['#2e4934','#3f5a39','#506a3d','#608049','#79954d','#96ab5a','#b7bf70'],
  pine:['#223a2e','#304935','#3a573d','#486442','#58744a','#748652','#929c65'],
@@ -261,7 +264,7 @@ export function drawTreeFoliage(c,p,time,g={},tier,orchard=false){
 }
 function treeFoliageStyle(p,type,season,habit,shape){
  const autumn=season==='autumn'&&habit==='deciduous',shadow=p.realmPalette==='shadow';
- const palette=shadow?'shadow':type==='pine'&&season==='winter'?'snowPine':autumn?'autumn':type;
+ const palette=p.realmPalette==='forbiddenForest'?(type==='pine'?'forbiddenPine':'forbiddenOak'):shadow?'shadow':type==='pine'&&season==='winter'?'snowPine':autumn?'autumn':type;
  const colors=canopyColors[palette]??canopyColors.oak;
  return {type,season,shadow,colors,tall:isTwoTierForestTree(p),seed:hash(shape.seed,hash(p.artSourceX??p.x,p.artSourceY??p.y)),hangingMoss:p.hangingMoss};
 }

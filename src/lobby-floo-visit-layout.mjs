@@ -1,3 +1,4 @@
+import {LOBBY_BOARD} from './lobby-board.mjs';
 import {LOBBY_FLOOR,LOBBY_CHESS_TABLE,LOBBY_DESK_BELL,LOBBY_TV} from './lobby-geometry.mjs';
 import {LOBBY_FIREPLACE_GOAL,LOBBY_FIREPLACE_BODY_HALF_WIDTH,LOBBY_FIREPLACE_FRONT} from './lobby-fireplace-ball.mjs';
 import {LOBBY_HOP_FURNITURE} from './lobby-furniture-streak.mjs';
@@ -17,7 +18,10 @@ export const LOBBY_VISIT_HEARTH=Object.freeze({id:'lobby',room:LOBBY_VISIT_ROOM,
 const half=({x,y,w,h})=>({x:x*.5,y:y*.5,w:w*.5,h:h*.5});
 export const LOBBY_VISIT_STATION=Object.freeze({x:635*.5,y:165*.5});
 export const nearLobbyVisitStation=p=>Math.hypot(p.x-LOBBY_VISIT_STATION.x,p.y-(LOBBY_VISIT_STATION.y+15))<=23;
+export const LOBBY_VISIT_BOARD=Object.freeze(half(LOBBY_BOARD));
+export const nearLobbyVisitBoard=p=>!!p&&Number.isFinite(p.x+p.y)&&Math.hypot(p.x-Math.max(LOBBY_VISIT_BOARD.x,Math.min(p.x,LOBBY_VISIT_BOARD.x+LOBBY_VISIT_BOARD.w)),p.y-Math.max(LOBBY_VISIT_BOARD.y,Math.min(p.y,LOBBY_VISIT_BOARD.y+LOBBY_VISIT_BOARD.h)))<=22;
 export const LOBBY_VISIT_FIXTURES=Object.freeze([
+ LOBBY_BOARD,
  {x:593,y:175,w:84,h:11},
  {x:LOBBY_CHESS_TABLE.x-42,y:LOBBY_CHESS_TABLE.y-3,w:84,h:15},
  {x:LOBBY_DESK_BELL.x-29,y:LOBBY_DESK_BELL.y-5,w:58,h:13},

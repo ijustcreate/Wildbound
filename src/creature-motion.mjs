@@ -1113,6 +1113,19 @@ export function drawCreature(
         king=actor.snakeVariant==='kingsnake',rattler=actor.snakeVariant==='rattlesnake',
         w = Math.max(1, s.bodyWidth * (rattler?1.16:king?.94:1) * (1 - i / (chain.length + 1)));
       add((p[a].depth + p[b].depth) / 2, () => {
+        // A snake's skull is broad, but its neck pinches in immediately
+        // behind it before tapering naturally back to the existing body.
+        // Interpolate radial widths along the actual animated joint path.
+        if(i<=2){
+          const u=p[a],v=p[b],body=s.bodyWidth*(rattler?1.16:king?.94:1);
+          const from=body*(i===1?.45:.52),to=body*(i===1?.52:1-2/(chain.length+1));
+          const steps=Math.max(1,Math.ceil(Math.hypot(v.x-u.x,v.y-u.y)*2));
+          const taper=(extra,color)=>{for(let j=0;j<=steps;j++){const k=j/steps,r=(from+(to-from)*k+extra)/2;ellipse(c,u.x+(v.x-u.x)*k,u.y+(v.y-u.y)*k,r,r,color);}};
+          if(king||rattler)taper(1,pal.outline);
+          taper(0,pal.body);
+          if(king&&i===2){const dx=v.x-u.x,dy=v.y-u.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,m={x:(u.x+v.x)/2,y:(u.y+v.y)/2},half=(from+to)*.21;limb(c,{x:m.x+nx*half,y:m.y+ny*half},{x:m.x-nx*half,y:m.y-ny*half},1,pal.detail);}
+          return;
+        }
         if(!king&&!rattler){line(a,b,w,pal.body);ball(b,Math.max(.5,w*.3),pal.light);return;}
         // Both species keep the native eight-direction joint path; markings
         // are anchored to segments and therefore travel with the animal.

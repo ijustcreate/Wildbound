@@ -63,7 +63,8 @@ function hiveGrid(r){
 function grovePath(e,target){
  const r=actorRadius(e),{nodes,good,near,blocked}=hiveGrid(r);
  const starts=nodes.filter(n=>good[n.id]&&gap(e,n)<=32&&segmentOpen(e,n,blocked,4,true)).sort((a,b)=>gap(e,a)-gap(e,b)).slice(0,6);
- const goals=new Set(nodes.filter(n=>good[n.id]&&gap(n,target)<=36&&segmentOpen(n,target,(x,y)=>moonblossomBlocked(x,y,2),4,true)).map(n=>n.id));
+ const goalReach=e.kind==='hive_skitterling'?18:36;
+ const goals=new Set(nodes.filter(n=>good[n.id]&&gap(n,target)<=goalReach&&segmentOpen(n,target,(x,y)=>moonblossomBlocked(x,y,2),4,true)).map(n=>n.id));
  if(!starts.length||!goals.size)return [];
  const cost=new Float32Array(nodes.length).fill(Infinity),parent=new Int32Array(nodes.length).fill(-1),closed=new Uint8Array(nodes.length),open=[];
  for(const n of starts){cost[n.id]=gap(e,n);open.push(n.id);}
@@ -79,7 +80,7 @@ function grovePath(e,target){
  if(found<0)return [];
  const path=[];for(let i=found;i>=0;i=parent[i])path.push(nodes[i]);return path.reverse();
 }
-function groveMove(g,e,target,dt){
+export function groveMove(g,e,target,dt){
  if(g.trainTest?.design?.activeRoom!==MOONBLOSSOM_ROOM)return false;
  const now=g.time||0;let route=hiveRoutes.get(e);
  if(!route||route.game!==g||gap(route.target,target)>24||now>=route.until){

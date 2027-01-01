@@ -1,3 +1,4 @@
+import {bladeColors} from './meadow-art.mjs';
 import {brinebellBuildings,brinebellClearing} from './brinebell-layout.mjs';
 import {vegetationBlocked} from './house-surfaces.mjs';
 import {forestHash,forestNoise,routeDistance,clearingDistance} from './forest-landscape.mjs';
@@ -155,12 +156,12 @@ export function drawGrassProp(c,p,time,environment,game){
  }
  if(p.cut){drawGrassTuft(c,{...p,cut:false,rootY:p.rootY??p.y+p.size*.4,size:p.size*.45},time,true,grassPalette(p,environment,cropMuted),game);return true;}
  drawGrassBurnMarks(c,p);
- const wheat=isTallCrop(p),paint=wheat?paintWheatPatch:paintGrassPatch;
+ const wheat=isTallCrop(p),wildField=!wheat&&!!game?.trainTest?.design?.wildLands&&!game.trainTest.design.activeRoom&&game.trainTest.fallbackMeadowActive===true,paint=wheat?paintWheatPatch:wildField?paintWildFieldGrassPatch:paintGrassPatch;
  if(typeof document==='undefined'){
   c.save();c.translate(p.x,p.rootY??p.y+p.size*.4);c.scale(p.size/80,p.size/80);
   paint(c,p,grassPalette(p,environment,cropMuted),grassRootBurned);c.restore();return true;
  }
- const signature=[p.grassPalette,p.grassTint,p.grassShade,p.grassVariant,p.tuftSeed,p.size,environment,p.grassBurnRevision||0].join('|');
+ const signature=[p.grassPalette,p.grassTint,p.grassShade,p.grassVariant,p.tuftSeed,p.size,environment,p.grassBurnRevision||0,wildField].join('|');
  const half=wheat?47:44,above=wheat?70:40;
  let entry=grassSprites.get(p);
  if(!entry||entry.signature!==signature){
@@ -185,6 +186,20 @@ export function drawGrassProp(c,p,time,environment,game){
 // One small raster per living prop, released with its world. Wind deforms the
 // cached silhouette instead of regenerating hundreds of blade steps per frame.
 const grassSprites=new WeakMap();
+// No-GL/no-worker surface path uses the actual field's tapered two-pixel
+// blade silhouette instead of the legacy broad ribbon tufts. Crop variants,
+// cut/charred grass and all GPU geometry paths remain unchanged.
+function paintWildFieldGrassPatch(c,p){
+ const scale=p.size/80,rootY=p.rootY??p.y+p.size*.4,seed=p.tuftSeed||p.x;
+ const tintColor=hexRgb(p.grassTint),shadeVal=Math.max(.55,Math.min(1.35,Number(p.grassShade)||1));
+ for(let dy=-9;dy<=9;dy+=6)for(let dx=-36;dx<=36;dx+=6){
+  const n=forestHash(dx+seed,dy+p.y);if((dx/39)**2+(dy/12)**2>1+n*.12)continue;
+  const px=dx+n*3,py=dy+forestHash(dy,dx)*2;if(grassRootBurned(p,p.x+px*scale,rootY+py*scale))continue;
+  const h=14+n*12,width=1.8+n*.9,lean=(n-.5)*8;
+  const cols=bladeColors.map(rgb=>tintColor?tint(rgb.map(v=>v*255*shadeVal*(.9+Math.floor(n*3)*.08)),tintColor,.26):rgbHex(rgb.map(v=>v*255*shadeVal*(.9+Math.floor(n*3)*.08))));
+  for(let row=0;row<h;row+=2){const t=row/h,center=px+lean*t*t,r=width*(1-t*.93),left=Math.floor((center-r)/2)*2,right=Math.floor((center+r)/2)*2;c.fillStyle=cols[t<.34?0:t<.82?1:2];c.fillRect(left,Math.floor((py-row)/2)*2,Math.max(2,right-left),2);}
+ }
+}
 function paintGrassPatch(c,p,palette){
  const seed=p.tuftSeed??Math.floor(forestHash(p.x,p.y)*10000);
  // Broad curved leaves share an uneven root line. Tips turn outward and down,

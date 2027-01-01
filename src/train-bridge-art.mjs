@@ -2,6 +2,8 @@ import {railSpanBroken} from './train-bridges.mjs';
 import {railwaySurface} from './railway-water.mjs';
 import {railElevation,railwayWater,sampleTrainRoute} from './train-track.mjs';
 import {trackRangesInView,trackSampleDistances} from './train-track-art.mjs';
+import {exposedRailSample} from './northern-rail-layout.mjs';
+import {drawSupportWake} from './static-support-wake.mjs';
 
 const SUPPORT_STEP=96;
 const FASCIA_HEIGHT=7;
@@ -133,27 +135,14 @@ export function drawTrackBridgeReflection(c,d,route,bounds){
  return pieces;
 }
 
-const rippleMarks=[[-1,0,3],[-.84,.55,3],[-.53,.84,4],[-.12,1,6],[.32,.90,4],[.69,.70,3],[.93,.33,4],[.81,-.54,3],[.36,-.90,4],[-.27,-.94,4],[-.72,-.70,3]];
 export function drawTrackBridgeRipples(c,d,route,bounds,time){
- c.save();
- const alpha=c.globalAlpha;
+ const water=(x,y)=>railwaySurface(d,x,y);
  for(const s of trackSampleDistances(route,trackRangesInView(route,bounds),SUPPORT_STEP)){
   const q=sampleTrainRoute(route,s),z=railElevation(d,q);
   if(q.x<bounds.left-80||q.x>bounds.right+80||q.y<bounds.top-80||q.y>bounds.bottom+80||
-   z<=2&&!railwayWater(d,q.x,q.y)||railSpanBroken(d,route,s))continue;
-  for(const [index,{foot,wet}] of trackBridgePiers(d,q,z).entries()){
-   if(!wet)continue;
-   c.fillStyle=COLORS.water;
-   for(const offset of [0,.5]){
-    const phase=(time*.65+s*.014+index*.19+offset)%1;
-    const radius=7+phase*18;
-    c.globalAlpha=alpha*(1-phase)*.56;
-    for(const [u,v,width] of rippleMarks){
-     const x=Math.round(foot.x+u*radius-width/2),y=Math.round(foot.y+v*radius*.35);
-     if(waterPixel(d,x,y)&&waterPixel(d,x+width,y))c.fillRect(x,y,width,2);
-    }
-   }
+   !exposedRailSample(route,q)||z<=2&&!railwayWater(d,q.x,q.y)||railSpanBroken(d,route,s))continue;
+  for(const {foot,wet} of trackBridgePiers(d,q,z)){
+   if(wet)drawSupportWake(c,{...foot,halfWidth:6,halfDepth:4},time,water,{bounds,wet});
   }
  }
- c.restore();
 }

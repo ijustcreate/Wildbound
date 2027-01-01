@@ -1,6 +1,7 @@
 import {drawHouseFloor} from './house-architecture-art.mjs';
 import {drawInteriorFace,drawInteriorCutawayEdge,paintInteriorMaterial} from './interior-materials.mjs';
 import {houseRoofGeometry} from './house-roof.mjs';
+import {paintSlopingShinglePlane,paintRoofRidge,paintSlateDormer} from './diagon-roof-pixel-art.mjs';
 import {drawPixelChatText, pixelChatTextWidth} from './pixel-chat-font.mjs';
 import {pixelLine, pixelPolygon} from './pixel-shapes.mjs';
 import {OLLIVANDERS_FURNITURE, OLLIVANDERS_LAYOUT} from './diagon-wand-shop-layout.mjs';
@@ -129,29 +130,6 @@ function threshold(c) {
   block(c,-19,-3,33,3,'#596658');
 }
 
-function tilePlane(c, points, base, shade, glint) {
-  shape(c,base,points);
-  // Sparse long breaks keep the roof reading as one material at the far camera.
-  const y0 = Math.ceil(Math.min(...points.map(p=>p[1])) / 8) * 8;
-  const y1 = Math.max(...points.map(p=>p[1]));
-  for (let y = y0; y < y1; y += 8) {
-    const intersections = [];
-    for (let i=0;i<points.length;i++) {
-      const [ax,ay] = points[i];
-      const [bx,by] = points[(i+1)%points.length];
-      if ((ay<=y && by>y) || (by<=y && ay>y)) intersections.push(ax+(bx-ax)*(y-ay)/(by-ay));
-    }
-    if (intersections.length !== 2) continue;
-    const start = Math.ceil(Math.min(...intersections))+5;
-    const end = Math.floor(Math.max(...intersections))-4;
-    for (let x = start - ((y/8)&1)*9, n=0; x+10<end; x+=21,n++) {
-      if (x < start) continue;
-      block(c,x,y,16+(n%3),1,shade);
-      if ((n+Math.floor(y/8)) % 4 === 0) block(c,x+1,y-1,9,1,glint);
-    }
-  }
-}
-
 function roofVerge(c,x,y,width,colors) {
   const [shadow,body,light]=colors;
   for (const [i,span] of [[0,31],[33,22],[58,17],[77,28],[106,39],[148,15],[166,49]]) {
@@ -163,7 +141,7 @@ function roofVerge(c,x,y,width,colors) {
   }
 }
 
-function crookedGable(c) {
+function wandLocalRoof(){
   // Derive overhead planes from the house footprint. The lifted eave and
   // slightly bent ridge turn the donor into a narrower slate shop roof.
   const geometry = houseRoofGeometry({x:-halfWidth+6,y:-halfDepth+6,w:halfWidth*2-12,h:halfDepth*2-12});
@@ -174,12 +152,21 @@ function crookedGable(c) {
   const westEave=[sw[0]+6,sw[1]+1];
   const [a,b] = geometry.ridge.map(([x,y],i)=>[x-(i?14:29),y-22]);
   const outline=[westCorner,a,eastCorner,eastUpper,eastLower,eastEave,westEave,[sw[0],sw[1]-9],westUpper];
+  return {outline,ridge:[a,b],nw,ne,se,sw,westCorner,westUpper,eastCorner,eastUpper,eastLower,eastEave,westEave,a,b};
+}
+export function wandRoofProfile(){const {outline,ridge}=wandLocalRoof();return {outline,ridge};}
+function crookedGable(c) {
+  const {outline,sw,westCorner,westUpper,eastCorner,eastUpper,eastLower,eastEave,westEave,a,b}=wandLocalRoof();
   shape(c,ink,outline);
-  tilePlane(c,[[westCorner[0],westCorner[1]+2],a,eastCorner],roofSlate[1],roofSlate[0],roofSlate[2]);
-  tilePlane(c,[[westUpper[0]+2,westUpper[1]],westCorner,a,b,[westEave[0],westEave[1]-3],[sw[0]+2,sw[1]-10]],roofSlate[3],roofSlate[2],roofSlate[4]);
-  tilePlane(c,[a,eastCorner,[eastUpper[0]-2,eastUpper[1]],[eastLower[0]-2,eastLower[1]],eastEave,b],roofSlate[1],roofSlate[0],roofSlate[2]);
-  tilePlane(c,[[westEave[0],westEave[1]-3],b,eastEave,[eastEave[0]-1,eastEave[1]-3]],roofSlate[2],roofSlate[1],roofSlate[3]);
-  edge(c,roofSlate[4],a[0],a[1],b[0],b[1],3);
+  const palette=roofSlate.slice(0,4);
+  c.save();c.beginPath();outline.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
+  paintSlopingShinglePlane(c,[a,b,westEave,westCorner],palette,25,true);
+  paintSlopingShinglePlane(c,[a,b,eastEave,eastCorner],palette,31,false);
+  paintSlopingShinglePlane(c,[a,[a[0]+1,a[1]+1],eastCorner,westCorner],palette,36,false);
+  paintSlopingShinglePlane(c,[b,[b[0]+1,b[1]+1],eastEave,westEave],palette,41,false);
+  c.restore();
+  paintRoofRidge(c,a,b,palette);
+  paintSlateDormer(c,52,-33,palette,['#3e4038','#6f674e','#a59569','#c1ae7e'],['#3d382f','#795e44','#b3996a']);
   edge(c,'#9b9f84',westCorner[0],westCorner[1]+1,a[0]-2,a[1],1);
   edge(c,'#354a45',b[0],b[1]+2,eastEave[0]-2,eastEave[1]-3,2);
   roofVerge(c,westEave[0],sw[1]-1,eastEave[0]-westEave[0],['#34443b','#607264','#82917a']);

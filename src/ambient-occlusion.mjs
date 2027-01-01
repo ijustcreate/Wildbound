@@ -51,12 +51,25 @@ function stamp(radiusX,radiusY,material,box,height){
  const g=aoKernelGeometry(radiusX,radiusY,box,height),key=[g.rx,g.ry,g.h,material,+box].join(':');
  let hit=stampCache.get(key);if(hit){stampCache.delete(key);stampCache.set(key,hit);return hit;}
  const canvas=canvasFor(g.x*2+2,g.y*2+2);if(!canvas)return null;
- const c=canvas.getContext('2d');if(!c)return null;c.fillStyle=colorFor(material);
- for(let y=-g.y;y<=g.y;y++){
-  let prev=0,start=-g.x;
-  for(let x=-g.x;x<=g.x+1;x++){
-   const a=x>g.x?0:aoKernelAlpha(x,y,g);
-   if(a!==prev){if(prev){c.globalAlpha=prev;c.fillRect(start+g.x+1,y+g.y+1,x-start,1);}start=x;prev=a;}
+ const c=canvas.getContext('2d');if(!c)return null;
+ // A completed native raster uses one upload, rather than hundreds of
+ // Canvas fillRect state changes on first contact with a new prop size.
+ const color=colorFor(material),rgb=[parseInt(color.slice(1,3),16),parseInt(color.slice(3,5),16),parseInt(color.slice(5,7),16)];
+ if(c.createImageData&&c.putImageData){
+  const image=c.createImageData(canvas.width,canvas.height),data=image.data;
+  for(let y=-g.y;y<=g.y;y++)for(let x=-g.x;x<=g.x;x++){
+   const a=aoKernelAlpha(x,y,g);if(!a)continue;const i=((y+g.y+1)*canvas.width+x+g.x+1)*4;
+   data[i]=rgb[0];data[i+1]=rgb[1];data[i+2]=rgb[2];data[i+3]=Math.round(a*255);
+  }
+  c.putImageData(image,0,0);
+ }else{
+  c.fillStyle=color;
+  for(let y=-g.y;y<=g.y;y++){
+   let prev=0,start=-g.x;
+   for(let x=-g.x;x<=g.x+1;x++){
+    const a=x>g.x?0:aoKernelAlpha(x,y,g);
+    if(a!==prev){if(prev){c.globalAlpha=prev;c.fillRect(start+g.x+1,y+g.y+1,x-start,1);}start=x;prev=a;}
+   }
   }
  }
  hit={canvas,rx:g.x,ry:g.y};stampCache.set(key,hit);if(stampCache.size>128)stampCache.delete(stampCache.keys().next().value);

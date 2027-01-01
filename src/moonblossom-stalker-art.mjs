@@ -4,7 +4,7 @@ import {facingIndex,projectPoint} from './actor-projection.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 
 export const MOONBLOSSOM_STALKER_KIND='moonblossom_stalker';
-export const MOONBLOSSOM_STALKER_SIZE=74;
+export const MOONBLOSSOM_STALKER_SIZE=52;
 export const STALKER_ART_PHASES=Object.freeze(['idle','stalk','run','telegraph','claw','lunge','hit','death','emerge','climb','retreat','hidden']);
 const TAU=Math.PI*2,clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t);
 const V=(x=0,y=0,z=0)=>[x,y,z],add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,n)=>a.map(v=>v*n),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),norm=a=>Math.hypot(...a),unit=a=>mul(a,1/(norm(a)||1));
@@ -298,7 +298,7 @@ function cachedPose(actor,time,d){
 }
 export function drawMoonblossomStalker(c,actor,time=0,size=MOONBLOSSOM_STALKER_SIZE){
  const visual=moonblossomStalkerVisual(actor,time);if(!visual.visible||visual.alpha<=0)return false;
- const d=facingIndex(actor.faceX,actor.faceY),scale=clamp(size/MOONBLOSSOM_STALKER_SIZE,.35,2.8),phase=phaseFor(actor);
+ const d=facingIndex(actor.faceX,actor.faceY),scale=clamp(size/74,.35,2.8),phase=phaseFor(actor);
  let x=actor.x,y=actor.y;
  if(Number.isFinite(actor.stalkerHoleX+actor.stalkerHoleY)&&['emerge','climb','retreat'].includes(phase)){
   const u=normalized(actor,phase),s=phase==='emerge'?.32*smooth(u):phase==='climb'?.32+.68*smooth(u):1-smooth(u);

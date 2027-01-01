@@ -1,5 +1,6 @@
 import {SKY_SKIN_CUES,SKY_SKIN_RATE,skySkinCue,skySkinSoundBuffer} from './felix-arcade-sky-audio.mjs';
 import {ARCADE_FOLEY_GAMES,ARCADE_FOLEY_CUES,ARCADE_FOLEY_RATE} from './felix-arcade-foley.mjs';
+import {bubbleSoundBuffer} from './felix-arcade-bubble-audio.mjs';
 // Process the local Wildbound soundtrack and original Air Hockey groove.
 // No third-party samples or network sources are used by this module.
 import {musicTrack} from './music.mjs';
@@ -17,16 +18,16 @@ const profiles={
  'ironwood-siege':['under-the-conductors-blade',135,3100,58,1.15],
  'underhold':['ancient-gate',95,2100,48,1.14],
  'burrow-blitz':['tiptoe-through-the-canopy',180,3200,48,1.15],
- 'bubble-burrow':['lanterns-in-the-glade',240,4900,80,1.08],
+ 'bubble-burrow':['bubble-burrow-pearl-skip',88,6200,192,1.01,1],
  'frog-crossing':['swinging-vines',185,3700,58,1.12],
- 'wilds-duel':['village-gate',160,3400,64,1.22],
+ 'wilds-duel':['wilds-duel-after-hours-showdown',55,8700,192,1.01,1],
  'wildbound-rally':['the-forgotten-map',145,4200,72,1.25],
  'ghost-maze':['beneath-the-timber-rafters',210,2700,36,1.12],
  'prize-claw':['curious-groove',300,2400,32,1.04,.93],
  'air-hockey':['air-hockey-groove',48,6800,192,1.01,1],
 };
 export const ARCADE_MUSIC_PROFILES=Object.freeze(Object.fromEntries(Object.entries(profiles).map(([id,[track,high,low,steps,drive,rate=1]])=>[id,Object.freeze({track,high,low,steps,drive,rate})])));
-export function arcadeTrackFile(profile){return profile.track==='air-hockey-groove'?'assets/music/arcade-air-hockey.wav':profile.track==='crystal-stack-glassworks'?'assets/music/arcade-crystal-stack.wav':musicTrack(profile.track).file;}
+export function arcadeTrackFile(profile){return profile.track==='wilds-duel-after-hours-showdown'?'assets/music/arcade-wilds-duel.wav':profile.track==='air-hockey-groove'?'assets/music/arcade-air-hockey.wav':profile.track==='crystal-stack-glassworks'?'assets/music/arcade-crystal-stack.wav':profile.track==='bubble-burrow-pearl-skip'?'assets/music/arcade-bubble-burrow.wav':musicTrack(profile.track).file;}
 export function retroTransfer({steps,drive}){
  const curve=new Float32Array(4097);
  for(let i=0;i<curve.length;i++){
@@ -278,6 +279,7 @@ export function burrowOofBuffer(ctx){
  const g=.68/Math.max(.001,peak);for(let i=0;i<a.length;i++)a[i]*=g;return b;
 }
 export function midnightSoundBuffer(ctx,id){
+ if(id.startsWith('bubble-burrow:'))return bubbleSoundBuffer(ctx,id);
  if(SKY_SKIN_CUES[id])return skySkinSoundBuffer(ctx,id);
  if(GHOST_CUES[id])return ghostSoundBuffer(ctx,id);
  if(id==='burrow-oof')return burrowOofBuffer(ctx);
@@ -303,7 +305,7 @@ export class MidnightSfx{
   if(c!==this.context){this.stop();this.cache.clear();this.last.clear();this.context=c;}
   const now=c.currentTime,prior=this.last.get(id)??-Infinity,throttle=id==='enemy-hit'?.09:id==='enemy-death'?.12:id==='pickup'?.065:id==='enemy-shot'?.12:id==='car-near'?.60:id==='splash'?.16:id.startsWith('maze-dot')?.10:id==='star-fire'?.10:id==='star-enemy-fire'?.11:id==='star-explosion'?.075:id==='star-dive'?.16:id==='star-warning'?.20:.09;
   if(now-prior<(SKY_SKIN_RATE[id]??ARCADE_FOLEY_RATE[id]??throttle))return false;
-  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear|burrow-(?:oof|clear|respawn|win|treasure)|star-(?:player-hit|loss|stage-clear|bonus-clear|capture|rescue|link|reserve|extra-life)/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
+  if(this.voices.size>=7){if(!/boss|hurt|level-up|upgrade|win|lose|duel-ko|duel-round|maze-caught|maze-clear|bubble-burrow:(?:chain|stage-clear|relic|extra-life|win|lose)|burrow-(?:oof|clear|respawn|win|treasure)|star-(?:player-hit|loss|stage-clear|bonus-clear|capture|rescue|link|reserve|extra-life)/.test(id))return false;const old=this.voices.values().next().value;this.release(old);}
   let source,gain,v;
   try{if(!this.cache.has(id))this.cache.set(id,midnightSoundBuffer(c,id));
    source=c.createBufferSource();gain=c.createGain();source.buffer=this.cache.get(id);gain.gain.value=CUES[id][4];
@@ -350,7 +352,7 @@ export class FrogAmbience{
  inspect(){return {active:!!this.graph,level:this.level,voiceCount:this.graph?1:0};}
 }
 let mixer=null,midnight=null,frogSfx=null,frogAmbience=null,duelSfx=null,starSfx=null,burrowSfx=null,hockeySlide=null,hockeySfx=null;
-export function bindArcadeEffectsMixer(audio){midnight?.stop();frogSfx?.stop();frogAmbience?.release();duelSfx?.stop();starSfx?.stop();burrowSfx?.stop();hockeySlide?.release();hockeySfx?.stop();mixer=audio;hockeySlide=new HockeySlide(mixer);hockeySfx=new MidnightSfx(mixer);midnight=new MidnightSfx(mixer);frogSfx=new MidnightSfx(mixer);frogAmbience=new FrogAmbience(mixer);duelSfx=new MidnightSfx(mixer);starSfx=new MidnightSfx(mixer);burrowSfx=new MidnightSfx(mixer);}
+export function bindArcadeEffectsMixer(audio){stopBubbleBurrowEffects();midnight?.stop();frogSfx?.stop();frogAmbience?.release();duelSfx?.stop();starSfx?.stop();burrowSfx?.stop();hockeySlide?.release();hockeySfx?.stop();mixer=audio;hockeySlide=new HockeySlide(mixer);hockeySfx=new MidnightSfx(mixer);midnight=new MidnightSfx(mixer);frogSfx=new MidnightSfx(mixer);frogAmbience=new FrogAmbience(mixer);duelSfx=new MidnightSfx(mixer);starSfx=new MidnightSfx(mixer);burrowSfx=new MidnightSfx(mixer);}
 export function playMidnightEffect(id){return midnight?.play(id)||false;}
 export function stopMidnightEffects(){midnight?.stop();}
 
@@ -376,6 +378,8 @@ export function playHockeyEffect(id){return typeof id==='string'&&id.startsWith(
 export function stopHockeyEffects(){hockeySfx?.stop();}
 
 // Each cabinet/party seat owns its voices and can stop them independently.
-export function createArcadeFoley(gameId){const effects=new MidnightSfx(mixer);return id=>id==='stop'?(effects.stop(),true):ARCADE_FOLEY_GAMES.includes(gameId)&&Object.hasOwn(ARCADE_FOLEY_CUES,gameId+':'+id)&&effects.play(gameId+':'+id);}
+const bubbleEffects=new Set();
+export function stopBubbleBurrowEffects(){for(const effects of bubbleEffects)effects.stop();bubbleEffects.clear();}
+export function createArcadeFoley(gameId){const effects=new MidnightSfx(mixer);return id=>{if(id==='stop'){effects.stop();bubbleEffects.delete(effects);return true;}if(!ARCADE_FOLEY_GAMES.includes(gameId)||!Object.hasOwn(ARCADE_FOLEY_CUES,gameId+':'+id))return false;const played=effects.play(gameId+':'+id);if(played&&gameId==='bubble-burrow')bubbleEffects.add(effects);return played;};}
 
 export const getArcadeEffectsMixer=()=>mixer;

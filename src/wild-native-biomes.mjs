@@ -1,3 +1,6 @@
+import {forestIntersects,forestAuthoredProps,forestClearsNative} from './hogwarts-forest-layout.mjs';
+import {northernCoastMargin,hogwartsExteriorBlocked} from './wild-north-geography.mjs';
+import {olthoiIslandAt,olthoiIslandIntersects,OLTHOI_PROPS} from './olthoi-island-layout.mjs';
 import {syncHockeyChestProp} from './hockey-rink.mjs';
 import {fernGladeClearsScenery,sunstoneBlocked} from './fern-glade.mjs';
 import {syncRoseGrowth} from './rose-growth.mjs';
@@ -102,6 +105,7 @@ function resolveNativeBiome(d,x,y){
  if(d.wildLands&&!d.activeRoom&&inOverlookNorthApron(WILDS_OVERLOOK,x,y))return 'ice';
  if(d.wildLands&&!d.activeRoom&&frostmereFrozenLakeDepthAt(x,y)>=0)return 'ice';
  const center=wildLandsGround(d,x,y);
+ if(!d.activeRoom&&olthoiIslandAt(x,y,120))return center;
  // Avoid isolated snow tiles at the west rail bend and behind Frostmere.
  if(d.wildLands&&!d.activeRoom&&x>6900&&x<8550&&y>3700&&y<(x<8020?4460:4100)&&
     (center==='forest'||center==='ice'))return center;
@@ -578,7 +582,7 @@ function clearingKind(surface,prop){
   }
   // The beach tile grid can mask a pond visible to the fine shoreline sampler.
   if(surface&&prop.coastal&&isRailwayTree(prop)&&wildLandsSurfaceAt({wildLands:true},prop.x,propY)!=='grass')return 1;
-  if(surface&&(fernGladeClearsScenery(prop)||brinebellClearing(prop.x,propY)||reedwatchClearsScenery(prop)||nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
+  if(surface&&(forestClearsNative(prop)||fernGladeClearsScenery(prop)||brinebellClearing(prop.x,propY)||reedwatchClearsScenery(prop)||nothingLakeClearsProp(prop.x,propY)||northDesertBiome(prop.x,propY)==='desert'||hogwartsExteriorClearsScenery(prop.x,propY,prop.kind.includes('tree')?60:22)||northernRoad(prop.x,propY,prop.kind.includes('tree')?72:16)||
    coastalSiteGround(prop.x,propY)||mossbellClearsScenery(prop)||hollowClearing(prop.x,propY)||moonveilClearsScenery(prop)||redwoodClearsScenery(prop)||mossbellPathAt(prop.x,propY)||moonveilPathAt(prop.x,propY))){
    return 1;
   }
@@ -673,6 +677,17 @@ export function nativeWildProps(t,bounds){collisionLayer(t);warmNativeRegion(t);
   indexNativeProps(t,site);t.nativePopulated.add(graveSite.id);
  }
  if(t.design.wildLands&&!t.design.activeRoom){
+  if(forestIntersects(bounds,510)){
+   const authored=t.hogwartsForestPropDesign===t.design?t.hogwartsForestProps:(t.hogwartsForestProps=forestAuthoredProps((x,y)=>northernCoastMargin(x,y)>110&&!hogwartsExteriorBlocked(x,y,26,t.design)&&railwayTreeClear(t,{kind:'tree',x,y:y-38,rootY:y,size:110,procedural:true})));
+   t.hogwartsForestPropDesign=t.design;
+   if(!t.nativePopulated.has('forbidden-forest')){indexNativeProps(t,authored);t.nativePopulated.add('forbidden-forest');}
+   result.push(...authored.filter(p=>p.x>bounds.left-240&&p.x<bounds.right+240&&p.rootY>bounds.top-220&&p.rootY<bounds.bottom+520));
+  }
+  if(olthoiIslandIntersects(bounds.left-260,bounds.top-260,bounds.right+260,bounds.bottom+260)){
+   const authored=t.olthoiIslandProps??=OLTHOI_PROPS.map(p=>({...p}));
+   if(!t.nativePopulated.has('shellreef-archipelago')){indexNativeProps(t,authored);t.nativePopulated.add('shellreef-archipelago');}
+   result.push(...authored.filter(p=>p.x>bounds.left-200&&p.x<bounds.right+200&&p.rootY>bounds.top-200&&p.rootY<bounds.bottom+300));
+  }
   if(northDesertIntersects(bounds,300)){
    const desert=t.northDesertPropDesign===t.design?t.northDesertScenery:northDesertProps(t);
    t.northDesertPropDesign=t.design;t.northDesertScenery=desert;
@@ -707,6 +722,7 @@ export function nativeWildProps(t,bounds){collisionLayer(t);warmNativeRegion(t);
  for(const kind of kinds){const record=nativeWildWorld(t,cx*1600+800,cy*1600+800,kind),key=[t.design.activeRoom||'surface',kind,cx,cy].join(':');if(!record)continue;if(!t.nativePopulated.has(key)){
  record.accepted??=record.props.filter(o=>{
   const y=o.rootY??o.y;
+  if(!t.design.activeRoom&&olthoiIslandAt(o.x,y,16))return false;
   if(wildHomesteadYardAt(t.design,o.x,y)||inWildLandmark(t.design,o.x,y,45)||nativeWildBiome(t.design,o.x,y)!==kind||wildLandsSurface(t.design,o.x,y)!=='grass')return false;
   if(t.design.activeRoom)return (t.design.activeRoom!=='caverns'||hollowdeepInBounds(o.x,y))&&Math.hypot(o.x-8000,y-5490)>150;
   if(o.graveyard){

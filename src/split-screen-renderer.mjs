@@ -1,4 +1,6 @@
 import {arcadeSplitActive} from './felix-arcade-session-view.mjs';
+import {ASHEN_ROOM,ashenDuelState} from './ashen-duel.mjs';
+import {drawAshenDuelHud} from './ashen-duel-art.mjs';
 import {drawSpeedometer,mapleActive,withMapleView} from './car-time.mjs';
 import {cameraParty} from './camera-party.mjs';
 import {celShadingEnabled} from './cel-shading.mjs';
@@ -110,7 +112,10 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
    const offsetY=-(area.y-.5)*h;shared.x=railShared.x+sharedOffsetX/shared.zoom;shared.y=railShared.y+offsetY/shared.zoom;
    shared.railFrame={...shared.railFrame,offsetY};
   }else{shared.x=sharedFit.x-(area.x-.5)*w/shared.zoom;shared.y=sharedFit.y-(area.y-.5)*h/shared.zoom;}
-  root.camera={...shared};
+  // The Ashen encounter camera frames everyone within its authored arena.
+  // Do not overwrite its easing every frame in Shared screen only mode.
+  const ashenFit=game.trainTest?.design?.activeRoom===ASHEN_ROOM&&((ashenDuelState(game)?.mode||'idle')!=='idle'||root.ashenCameraRelease>0);
+  if(!ashenFit)root.camera={...shared};
  }}
  root.cameraFollowSpeed=s.followSpeed;root.cameraZoomFloor=s.minZoom;root.cameraOwnerIds=players.map(p=>p.id);
  if(raw.length<2){configureMapHud(root,game);const wasSplit=!!root.splitViews;if(wasSplit)root.fadingSeams={lines:root.splitSeams||[],alpha:root.seamAlpha||0,at:root.splitMotion.time};root.splitViews=null;root.cameraOverride=shared;if(wasSplit)root.camera={...root.cameraOverride};root.clearSplitRenderers();root.splitMotion.clearPanePositions();root.splitBirth=null;root.topologyFrame=null;root.multiplayerPolicy.availableBounds=null;return drawSharedLayer(root,game,dt,players[0],partitioned);}
@@ -157,7 +162,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
   child.trainRenderFrame=trainRenderFrame;
   child.trainMotionFrame=trainMotion;
   child.nothingScreen=nothingScreen;
-  child.frameSerial=root.frameSerial;child.cell={x:cell.x,y:cell.y,w:cell.w,h:cell.h,poly:cell.poly};child.sharedGrass=true;child.dynamicCell=s.dynamicSplit;child.cameraOwnerIds=ownerIds;child.grassField=root.grassField;child.railwayGrass=root.railwayGrass;child.setDynamicShadows(root.dynamicShadows);child.decorationCache=root.decorationCache;child.actorPoseCache=root.actorPoseCache;child.groundChunks=root.groundChunks;child.cacheWorld=root.cacheWorld;child.cameraViewId=cell.key;child.showLootDetails=root.showLootDetails;child.cameraOverride=target;child.cameraFollowSpeed=merge>0||reveal<1?9:(target.roadCamera||target.railCamera)?Math.max(8,s.followSpeed):s.followSpeed;child.cameraZoomFloor=s.minZoom;
+  child.ashenSharedHud=!differentMaps&&game.trainTest?.design?.activeRoom===ASHEN_ROOM&&ashenDuelState(game)?.mode!=='idle';child.frameSerial=root.frameSerial;child.cell={x:cell.x,y:cell.y,w:cell.w,h:cell.h,poly:cell.poly};child.sharedGrass=true;child.dynamicCell=s.dynamicSplit;child.cameraOwnerIds=ownerIds;child.grassField=root.grassField;child.railwayGrass=root.railwayGrass;child.setDynamicShadows(root.dynamicShadows);child.decorationCache=root.decorationCache;child.actorPoseCache=root.actorPoseCache;child.groundChunks=root.groundChunks;child.cacheWorld=root.cacheWorld;child.cameraViewId=cell.key;child.showLootDetails=root.showLootDetails;child.cameraOverride=target;child.cameraFollowSpeed=merge>0||reveal<1?9:(target.roadCamera||target.railCamera)?Math.max(8,s.followSpeed):s.followSpeed;child.cameraZoomFloor=s.minZoom;
   const radius=(cell.safe||Math.min(cell.w,cell.h))/.99;child.hudAnchor=s.dynamicSplit?{x:cell.centroid.x-cell.x+radius*.16,y:cell.centroid.y-cell.y+radius*.2}:null;
   // Direct clipped rendering avoids a GPU synchronization/copy for every pane.
   // Cel shading and Twilight refraction sample an isolated pane.
@@ -217,7 +222,7 @@ export function drawMultiplayerFrame(root,game,dt,Renderer){
    drawTrainToast(root,w,h,text,cell);
   }
  }
- if(!whaleMixed)root.drawRoomWindows(ctx,game,w,h);return true;
+ if(!whaleMixed)root.drawRoomWindows(ctx,game,w,h);if(!differentMaps&&game.trainTest?.design?.activeRoom===ASHEN_ROOM&&ashenDuelState(game)?.mode!=='idle')drawAshenDuelHud(root,game,w,h);return true;
 }
 export function finishSharedCamera(root,game,w,h){if(root.splitChild)return;root.sharedFrame={camera:{...root.camera},w,h,game};const fade=root.fadingSeams;if(fade){const t=(root.splitMotion.time-fade.at)/.22;if(t<1)drawSplitSeams(root.ctx,fade.lines,root.splitMotion.time,fade.alpha*(1-smooth(t)),cameraSettings());else root.fadingSeams=null;}}
 export {pointInCell};

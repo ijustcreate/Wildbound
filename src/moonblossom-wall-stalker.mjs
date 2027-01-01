@@ -11,15 +11,15 @@ import {isCharmed} from './succubus-charm.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 export {STALKER_HOLES,drawMoonblossomStalkerHoles} from './moonblossom-stalker-holes.mjs';
 export const STALKER_KIND='moonblossom_stalker';
-const BODY=13,HP=260,RECOVER_HP=.5,ESCAPE_COOLDOWN=24,EMERGE=.48,CLIMB=.82,RETREAT=1.18;
-const RETREAT_AT=.25,DETECT=170,REACH=52,LEAP_REACH=95;
+const BODY=9,HP=260,RECOVER_HP=.5,ESCAPE_COOLDOWN=24,EMERGE=.48,CLIMB=.82,RETREAT=1.18;
+const RETREAT_AT=.25,DETECT=170,REACH=38,LEAP_REACH=79;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const activeRoom=g=>g.trainTest?.design?.activeRoom===MOONBLOSSOM_ROOM&&!g.trainTest.activeTwilightReality;
 const validPlayer=(g,e,p)=>p&&p.hp>0&&!p.room&&!p.controlledBy&&!isCharmed(p)&&!trainOutsideCombatBlocked(g,e,p);
 function state(t){return t.moonblossomWallStalker??={version:1,mode:'hidden',id:null,hole:null,hp:HP,maxHp:HP,cooldown:0,encounters:0};}
 export function wallStalkerRecord(g){return state(g.trainTest);}
 function sound(g,name,e){g.onSound?.(name,e);}
-function popup(g,e,text,color='#d5aee9'){g.effects?.push({x:e.x,y:e.y-64,text,color,life:1});}
+function popup(g,e,text,color='#d5aee9'){g.effects?.push({x:e.x,y:e.y-46,text,color,life:1});}
 function phase(e,kind,duration){
  e.stalkerPhase=kind;e.stalkerAge=0;e.stalkerDuration=duration;e.moving=false;
  e.state=kind==='telegraph'?'windup':kind==='claw'||kind==='lunge'?'attack':kind==='death'?'death':kind==='stalk'||kind==='run'?'hunt':'recover';
@@ -191,9 +191,9 @@ export function tickMoonblossomStalker(g,e,dt,targets=[]){
   if(done){e.cooldown=1.05;phase(e,'stalk',.46);e.stalkerRecovery=.46;}return true;
  case 'lunge':
   if(age<=duration*.85){
-   const moved=g.moveActor(e,e.faceX*150*dt,e.faceY*150*dt);if(moved<.07){e.stalkerAge=duration;strike(g,e,candidates,46,.25,e.damage+5,true);}
+   const moved=g.moveActor(e,e.faceX*150*dt,e.faceY*150*dt);if(moved<.07){e.stalkerAge=duration;strike(g,e,candidates,34,.25,e.damage+5,true);}
   }
-  if(age>=duration*.36)strike(g,e,candidates,46,.25,e.damage+5,true);
+  if(age>=duration*.36)strike(g,e,candidates,34,.25,e.damage+5,true);
   if(done||e.stalkerAge>=duration){e.cooldown=1.55;phase(e,'stalk',.7);e.stalkerRecovery=.7;}return true;
  default:break;
  }
@@ -206,6 +206,6 @@ export function tickMoonblossomStalker(g,e,dt,targets=[]){
   phase(e,'telegraph',move==='lunge'?.64:.43);e.stalkerMove=move;e.stalkerAim={id:target.id,x:target.x,y:target.y,faceX:e.faceX,faceY:e.faceY};popup(g,e,'!', '#ffb7ca');sound(g,'hurt',e);return true;
  }
  if(e.stalkerPhase!==(d>105?'run':'stalk'))phase(e,d>105?'run':'stalk',.6);
- if(d>38)moveTo(g,e,pursuitPoint(e,target),dt,d>105?88:62);else{e.moving=false;face(e,target.x,target.y);}
+ if(d>27)moveTo(g,e,pursuitPoint(e,target),dt,d>105?88:62);else{e.moving=false;face(e,target.x,target.y);}
  return true;
 }

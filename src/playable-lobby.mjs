@@ -1,3 +1,4 @@
+import {cameraZoomMultiplier} from './graphics-camera-zoom.mjs';
 import {handheldPerformanceProfile} from './handheld-profile.mjs';
 import {paintHandheldLobbyProp,LOBBY_CACHED_PROP_BOUNDS} from './handheld-lobby-prop-cache.mjs';
 import {drawWorldSpeech} from './pixel-chat.mjs';
@@ -34,7 +35,7 @@ import {LOBBY_CHESS_TABLE,LOBBY_TARGET_LEVER,LOBBY_DESK_BELL,LOBBY_FLOOR} from '
 import {LOBBY_OUTSIDE,LOBBY_ROOM_ART_BOUNDS} from './lobby-room-art.mjs';
 import { Animator } from './animation.mjs';
 import {characterLightingFrame} from './character-lighting.mjs';
-import {resizeGameSurface,LOBBY_PLAYER_SIZE,LOBBY_WORLD_SCALE,playCameraZoom} from './render-settings.mjs';
+import {resizeGameSurface,LOBBY_PLAYER_SIZE,LOBBY_WORLD_SCALE,graphicsCameraZoom} from './render-settings.mjs';
 import {drawLobbyBoard} from './lobby-board.mjs';
 import {openWildboundChess} from './wildbound-chess-ui.mjs';
 import {drawLobbyChessTable,drawLobbyMapTable,drawLobbyDifficultyTotem,drawLobbyDiceTray,drawLobbyExplorerStation,drawLobbyTarget,drawLobbyTargetLever,drawLobbyDeskBell,drawLobbyFireplace,drawLobbyHopFurniture,drawLobbyHopFurnitureShadow,drawLobbyPlayBall} from './lobby-prop-art.mjs';
@@ -155,12 +156,12 @@ export function moveLobbyCharacter(s,input,dt){
   // Use the same distance-to-gait conversion as Game.move in core.mjs.
   s.step+=moved*.13;
 }
-export function lobbyCamera(width,height,players=[]){
+export function lobbyCamera(width,height,players=[],multiplier){
   const {left,top,right,bottom}=LOBBY_ROOM_ART_BOUNDS;
   if(players.length){
     const xs=players.map(p=>p.x),ys=players.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
     const fit=Math.min(width/(maxX-minX+180),height/(maxY-minY+180));
-    const zoom=playCameraZoom(players,fit*LOBBY_WORLD_SCALE/2)*2/LOBBY_WORLD_SCALE;
+    const zoom=graphicsCameraZoom(players,fit*LOBBY_WORLD_SCALE/2,false,multiplier)*2/LOBBY_WORLD_SCALE;
     const center=(min,max,start,end,half)=>half*2>=end-start?(start+end)/2:Math.max(start+half,Math.min(end-half,(min+max)/2));
     return {x:center(minX,maxX,left,right,width/(2*zoom)),y:center(minY,maxY,top,bottom,height/(2*zoom)),zoom};
   }
@@ -381,7 +382,12 @@ export class PlayableLobby {
   }
   playView(width,height){
     const members=this.getGame().players.filter(p=>!p.room&&!p.lobbyDisconnected).map(p=>this.state.members.get(p.id)).filter(s=>s?.spawned);
-    return lobbyCamera(width,height,members);
+    const now=globalThis.performance?.now?.()??0,target=cameraZoomMultiplier();
+    if(this.graphicsZoomAt===undefined||!members.length)this.graphicsZoom=target;
+    else this.graphicsZoom+=(target-this.graphicsZoom)*(1-Math.exp(-Math.min(.1,Math.max(0,(now-this.graphicsZoomAt)/1000))*8));
+    if(Math.abs(target-this.graphicsZoom)<.0001)this.graphicsZoom=target;
+    this.graphicsZoomAt=now;
+    return lobbyCamera(width,height,members,this.graphicsZoom);
   }
   positionPanels(){
     if(!this.panels)return;

@@ -1,3 +1,4 @@
+import {pixelLightQuality} from './pixel-light-quality.mjs';
 import {castArticulatedShadow} from './articulated-shadow-geometry.mjs';
 import {groundLight} from './ground-contact-art.mjs';
 import {DAY_LENGTH,daylight} from './night-cycle.mjs';
@@ -34,7 +35,7 @@ export function outdoorLightingFrame(game,{view,sources,scenery,actors,active=tr
  if(!scene){scene={scenery:[]};lightScenes.set(view,scene);}
  if(scene.scenery.length!==scenery.length||scenery.some((p,i)=>p!==scene.scenery[i]))scene.scenery=scenery;
  scene.time=game.time;scene.players=actors;scene.playerIds=new Set(game.players?.map(p=>p.id));
- return {time:game.time,ambient:daylight(game),sun,room:null,sources,
+ return {time:game.time,ambient:daylight(game),sun,room:null,sources,quality:pixelLightQuality(game),
   field:active?worldLightField(scene,sources):null};
 }
 
@@ -46,19 +47,35 @@ class SunShadowMask {
   this.context=this.canvas.getContext('2d');
   this.image=this.context.createImageData(width,height);
   this.pixels=new Uint32Array(this.image.data.buffer);
+  this.soft=null;
  }
  rect(x,y,width){
   const start=(y/this.step-this.top)*this.image.width+x/this.step-this.left;
   this.pixels.fill(sunTint,start,start+width/this.step);
  }
- draw(c,strength,waterPaths,time){
+ softRaster(quality=pixelLightQuality()){
+  const tier=quality.softShadows;
+  if(!tier||this.width*this.height>550000)return this.canvas;
+  // One pixel-native penumbra convolution on a reusable low-res mask.
+  // Linear additive premultiplied taps preserve the solid interior opacity
+  // and are composed onto the world exactly once (including water clipping).
+  this.soft??=new OffscreenCanvas(this.canvas.width,this.canvas.height);
+  const pen=this.soft.getContext('2d');if(!pen)return this.canvas;
+  const w=this.width,h=this.height;pen.save();pen.imageSmoothingEnabled=false;
+  pen.clearRect(0,0,w,h);pen.globalCompositeOperation='lighter';
+  const taps=tier===2?[[0,0,.60],[-1,0,.10],[1,0,.10],[0,-1,.10],[0,1,.10]]:[[0,0,.68],[-1,0,.16],[1,0,.16]];
+  for(const [dx,dy,a]of taps){pen.globalAlpha=a;pen.drawImage(this.canvas,0,0,w,h,dx,dy,w,h);}
+  pen.restore();return this.soft;
+ }
+ draw(c,strength,waterPaths,time,quality){
   this.context.putImageData(this.image,0,0,0,0,this.width,this.height);
   c.globalAlpha*=.25*strength;
   c.imageSmoothingEnabled=false;
   const {step,left,top,width,height}=this;
   const b={left:left*step,top:top*step,right:(left+width)*step,bottom:(top+height)*step};
-  const paint=()=>c.drawImage(this.canvas,0,0,width,height,b.left,b.top,width*step,height*step);
-  paintShadowWithWater(c,waterPaths,b,time,paint,{strip:16,stripPaint:(y0,y1)=>{const sy=(y0-b.top)/step,sh=(y1-y0)/step;c.drawImage(this.canvas,0,sy,width,sh,b.left,y0,width*step,y1-y0);}});
+  const source=this.softRaster(quality);
+  const paint=()=>c.drawImage(source,0,0,width,height,b.left,b.top,width*step,height*step);
+  paintShadowWithWater(c,waterPaths,b,time,paint,{strip:16,stripPaint:(y0,y1)=>{const sy=(y0-b.top)/step,sh=(y1-y0)/step;c.drawImage(source,0,sy,width,sh,b.left,y0,width*step,y1-y0);}});
  }
 }
 
@@ -130,7 +147,7 @@ export function drawOutdoorSunShadows(c,game,props,actors,{strength=daylight(gam
   const body={x:actor.x,y:actor.y,rx:radius*.84,ry:radius*.53,minZ:lift+2,maxZ:lift+(actor.height??(pet?19:30))};
   addSilhouette(raster,body,dx,dy,step,bounds,caps);
  }
- if(mask)mask.draw(c,strength,waterPaths,game.time);
+ if(mask)mask.draw(c,strength,waterPaths,game.time,pixelLightQuality(game));
  else {c.fillStyle=`rgba(15,30,44,${.25*strength})`;c.fill();}
  c.restore();
 }

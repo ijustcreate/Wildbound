@@ -1,3 +1,5 @@
+import {roundedVinePolyline,curveScratch,ribbonScratch,prepareVineRibbon,paintVineRibbon} from './rounded-vine-art.mjs';
+const stemCurves=new WeakMap();
 import {drawPurpleBloom} from './purple-bloom.mjs';
 import {projectPoint} from './player-motion.mjs';
 import {paintLayers,capturingLayers} from './render-order.mjs';
@@ -39,10 +41,32 @@ export function drawCarnivorous(c,actor,model,pose,d){
   add('Stem stem1',['stem1','pelvis','stem2','neck','head'],()=>{
    const segments=stem.filter(([,b])=>visible(b));
    for(const [,b] of segments){const top=p[b];pixelPolygon(c,[{x:top.x+3,y:top.y+2},{x:top.x+7,y:top.y+4},{x:top.x+3,y:top.y+6}],pal.shade);}
-   for(const [a,b] of segments)pixelLine(c,p[a],p[b],pal.outline,s.limbWidth+3);
-   for(const [a,b] of segments)pixelLine(c,p[a],p[b],pal.shade,s.limbWidth+1);
-   for(const [a,b] of segments)pixelLine(c,{x:p[a].x-1,y:p[a].y},{x:p[b].x-1,y:p[b].y},pal.body,s.limbWidth-1);
-   for(const [a,b] of segments)pixelLine(c,{x:p[a].x-2,y:p[a].y},{x:p[b].x-2,y:p[b].y},pal.light,1);
+   let scratch=stemCurves.get(model);if(!scratch){scratch={curve:curveScratch(),chain:[],simple:[],ribbon:ribbonScratch(),radii:[]};stemCurves.set(model,scratch);}
+   const chain=scratch.chain;chain.length=0;
+   const paint=()=>{
+    if(chain.length<2)return;
+    // Merge nearly straight adjacent stem bones before fitting the
+    // neck. This frees usable arc length, so the projected silhouette
+    // no longer looks like a tiny square elbow around a thick stalk.
+    const simple=scratch.simple;simple.length=0;simple.push(chain[0]);
+    for(let i=1;i<chain.length-1;i++){
+     const a=simple.at(-1),b=chain[i],z=chain[i+1],ux=b.x-a.x,uy=b.y-a.y,vx=z.x-b.x,vy=z.y-b.y,len=Math.hypot(ux,uy)*Math.hypot(vx,vy);
+     if(len>0&&(ux*vx+uy*vy)/len>.965)continue;
+     simple.push(b);
+    }
+    simple.push(chain.at(-1));
+    const q=roundedVinePolyline(simple,scratch.curve,{trimLimit:12,fraction:.48,cornerDot:.995,asymmetric:true}),points=q.points;
+    const ribbon=prepareVineRibbon(points,q.count,scratch.ribbon),r=scratch.radii;
+    for(let i=0;i<q.count;i++)r[i]=(s.limbWidth+3)/2;
+    paintVineRibbon(c,points,q.count,r,ribbon,pal.outline);
+    paintVineRibbon(c,points,q.count,r,ribbon,pal.shade,{inset:1});
+    paintVineRibbon(c,points,q.count,r,ribbon,pal.body,{inset:2,shift:-1});
+    // Fine stable highlight follows the same fitted arc.
+    for(let i=1;i<q.count;i++){const a=points[i-1],b=points[i];pixelLine(c,{x:a.x-2,y:a.y},{x:b.x-2,y:b.y},pal.light,1);}
+   };
+   let last=null;
+   for(const [a,b] of segments){if(last!==a){paint();chain.length=0;chain.push(p[a]);}chain.push(p[b]);last=b;}
+   paint();
   },-90);
  }
  for(const n of ['leafL','leafR'])add('Stem '+n,[n,'stem1'],()=>{const q=p[n],a=p.stem1;pixelPolygon(c,[a,{x:q.x-4,y:q.y+2},{x:q.x+(n==='leafL'?-5:5),y:q.y-3},{x:q.x+2,y:q.y-6}],pal.body);pixelLine(c,a,q,pal.light);});

@@ -17,6 +17,22 @@ export function portraitTouchHudBottom(renderer, height) {
     const rect = element.getBoundingClientRect();
     if (rect.width && rect.height) bottom = Math.max(bottom, rect.bottom);
   }
+  // The portrait map now lives in the upper HUD too. Reserve its actual
+  // painted rectangle and the separate 30px expand/collapse button.
+  if(doc.body.classList.contains('portrait-web-game')){
+    const ratio=view.height/height;
+    // Special-area renderers can paint their map after the notice. Read the
+    // last actual button position too, so no transient notice hides the map.
+    for(const button of doc.querySelectorAll('.play-map-toggle')){
+      if(button.hidden||button.checkVisibility?.({checkVisibilityCSS:true})===false)continue;
+      const rect=button.getBoundingClientRect();
+      if(rect.width&&rect.height&&rect.top<view.top+view.height*.5)bottom=Math.max(bottom,rect.bottom);
+    }
+    for(const rect of renderer.playHudBounds||[]){
+      if(rect.kind==='map'||rect.kind==='radar')bottom=Math.max(bottom,view.top+(rect.y+rect.height)*ratio+34);
+      else if(rect.kind==='clock')bottom=Math.max(bottom,view.top+(rect.y+rect.height)*ratio);
+    }
+  }
   return Math.ceil((bottom - view.top + 10) * height / view.height);
 }
 

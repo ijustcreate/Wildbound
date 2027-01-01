@@ -7,16 +7,16 @@ const active=p=>p.hp>0&&!p.fate?.includes?.('ghost');
 const choice=[{label:'Yes, travel together',action:'party-yes'},{label:'No, stay here',action:'party-no'}];
 const cancel=[{label:'Cancel trip',action:'party-no'}];
 function clear(g,r,reason){proposals.delete(g);for(const p of expeditionPlayers(g))if(p.ui?.partyTravel?.id===r.id){p.ui=null;p.consumeInput=true;}if(reason){cooldowns.set(g,{key:r.key,until:Date.now()+1400});r.onCancel?.();g.message?.(reason);}}
-function valid(g,r){const players=expeditionPlayers(g);return togetherParty(g)&&players.length===r.players.length&&r.players.every((p,i)=>players[i]===p&&active(p)&&scene(g,p)===r.scenes[i]&&p.ui?.partyTravel?.id===r.id);}
+function valid(g,r){const players=expeditionPlayers(g);return (r.forceTogether||togetherParty(g))&&players.length===r.players.length&&r.players.every((p,i)=>players[i]===p&&active(p)&&scene(g,p)===r.scenes[i]&&p.ui?.partyTravel?.id===r.id);}
 export function tickPartyTravel(g){const r=proposals.get(g);if(r&&(!valid(g,r)||Date.now()>r.deadline))clear(g,r,'Travel canceled. Everyone must agree.');}
-export function requestPartyTravel(g,p,key,label,commit,{canJoin=()=>true,onCancel=()=>{},auto=false}={}){
- if(!togetherParty(g))return false;
+export function requestPartyTravel(g,p,key,label,commit,{canJoin=()=>true,onCancel=()=>{},auto=false,forceTogether=false}={}){
+ if(!togetherParty(g)&&!(forceTogether&&expeditionPlayers(g).length>1))return false;
  if(proposals.has(g))return true;
  if(auto&&cooldowns.get(g)?.key===key&&Date.now()<cooldowns.get(g).until)return true;
  const players=[...expeditionPlayers(g)];
  if(!players.includes(p)||players.some(q=>!active(q)||q.ui||!canJoin(q)||scene(g,q)!==scene(g,p))){onCancel();g.message?.('Everyone must be available in the same area to travel together.');return true;}
  const id=(serial.get(g)||0)+1;serial.set(g,id);
- const r={id,key,label,initiator:p,players,scenes:players.map(q=>scene(g,q)),votes:new Set([p.id]),commit,onCancel,deadline:Date.now()+20000};proposals.set(g,r);
+ const r={id,key,label,initiator:p,players,scenes:players.map(q=>scene(g,q)),votes:new Set([p.id]),commit,onCancel,forceTogether,deadline:Date.now()+20000};proposals.set(g,r);
  for(const q of players){q.ui={shop:'npc-dialogue',ownerDevice:q.device,npcId:'party-travel',partyTravel:{id},index:q===p?0:1};q.consumeInput=true;q.charge=0;q.moving=false;}
  return true;
 }

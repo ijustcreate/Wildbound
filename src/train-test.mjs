@@ -1,3 +1,6 @@
+import {startLobbyBoardResume,lobbyBoardResumePrompt} from './floo-travel.mjs';
+import {OLTHOI_HIVE_ROOM,hiveRoom,olthoiHiveBlocked,hiveSurface} from './olthoi-hive-layout.mjs';
+import {olthoiHivePrompt,interactOlthoiHive,tickOlthoiHiveColony,patrolOlthoiHive} from './olthoi-hive-runtime.mjs';
 import {tickHiveAcid,pruneHiveAcid} from './hive-acid.mjs';
 import {trainCombatSheltered,recordTrainCombatMotion} from './train-combat-shelter.mjs';
 import {HORSE_URGE_HOLD,HORSE_URGE_COAST,HORSE_URGE_CUE} from './horse-urge.mjs';
@@ -7,7 +10,7 @@ import {tickInactiveLootScavengers} from './loot-scavengers.mjs';
 import {hockeyPrompt,interactFrostmereHockey,tickHockeyRink,tickHockeyCoachDialogue,hockeyNetBlocked} from './hockey-rink.mjs';
 import {ASHEN_ROOM,inAshenRoom,ashenBlocked,ashenPrompt,interactAshenDuel,ashenDuelDown,tickAshenDuel} from './ashen-duel.mjs';
 import {FELIX_ARCADE_ROOM,felixArcadeBlocked} from './felix-arcade-layout.mjs';
-import {LOBBY_VISIT_ROOM,lobbyVisitBlocked,nearLobbyVisitStation} from './lobby-floo-visit-layout.mjs';
+import {LOBBY_VISIT_ROOM,lobbyVisitBlocked,nearLobbyVisitStation,nearLobbyVisitBoard} from './lobby-floo-visit-layout.mjs';
 import {tickArcadeSkeeBall} from './felix-arcade-skeeball.mjs';
 import {tickArcadeSeat,activeArcadeSeat} from './felix-arcade-seating.mjs';
 import {inFelixArcade,felixArcadePrompt,interactFelixArcade,arcadeExplorerOccupied} from './felix-arcade-room.mjs';
@@ -615,10 +618,11 @@ function nearTrainChess(t,c,r){
   &&Math.hypot(Math.max(0,Math.abs(o.x-r.x)-o.w/2),Math.max(0,Math.abs(o.y-r.y)-o.h/2))<16);
 }
 export function trainPrompt(g,p){
+ const hivePrompt=olthoiHivePrompt(g,p);if(hivePrompt||hiveRoom(g.trainTest?.design?.activeRoom))return hivePrompt?actionInputLabel(g,p,'interact')+' · '+hivePrompt:'';
  if(inAshenRoom(g,p)){const prompt=ashenPrompt(g,p)||alleyFlooPrompt(g,p);return prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'';}
  if(flooZone(g.trainTest?.design.activeRoom)&&!p.room){const prompt=flooPrompt(g,p,DISCOVERY_SHOP);return prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'';}
  if(g.trainTest?.design.activeRoom===LOBBY_VISIT_ROOM&&!p.room){
-  const prompt=flooPrompt(g,p,DISCOVERY_SHOP)||(typeof g.onChangeExplorer==='function'&&nearLobbyVisitStation(p)?'CHANGE EXPLORER':'');
+  const prompt=flooPrompt(g,p,DISCOVERY_SHOP)||lobbyBoardResumePrompt(g,p)||(typeof g.onChangeExplorer==='function'&&nearLobbyVisitStation(p)?'CHANGE EXPLORER':'');
   return prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'';
  }
 
@@ -821,11 +825,11 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
   clearSwordPolish(p);
   return;
  }
- const garden=flooZone(t.design.activeRoom);
+ const hive=hiveRoom(t.design.activeRoom),garden=flooZone(t.design.activeRoom)||(hive?{room:OLTHOI_HIVE_ROOM}:null);
  if(!ashen&&!garden&&tickArcadeSkeeBall(g,p,input,old,dt))return;
  observeFlooHearth(g,p,DISCOVERY_SHOP);
  if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
- p.consumeInput=!!p.ui;p.swimming=false;delete p.underWildIce;
+ p.consumeInput=!!p.ui;if(hive)updateTrainWater(t,p);else p.swimming=false;delete p.underWildIce;
  p.groundHeight=0;p.trainGround=0;p.trainVisualLift=0;
  p.iceCoastingThisTick=false;p.iceGlide=false;p.iceSkating=false;p.iceSurface=false;
  tickEnergyBlade(g,p,dt);
@@ -843,7 +847,7 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
  if(p.stun>0||p.frozen>0||p.sleeping>0){p.moving=false;p.walking=false;p.moveSpeed=0;return;}
  // Keep the ordinary storage lifecycle, including room movement and portal exit.
  if(!ashen&&(garden||!activeArcadeSeat(g,p))&&tickRailwayStoragePlayer(g,p,input,old,dt))return;
- if(use&&(ashen?(interactAshenDuel(g,p)||interactFlooHearth(g,p)):garden?startFlooTravel(g,p,DISCOVERY_SHOP):interactFelixArcade(g,p)))return;
+ if(use&&(hive?interactOlthoiHive(g,p):ashen?(interactAshenDuel(g,p)||interactFlooHearth(g,p)):garden?startFlooTravel(g,p,DISCOVERY_SHOP):interactFelixArcade(g,p)))return;
  if(!ashen&&!garden&&tickArcadeSeat(g,p,input,input.jump&&!old.jump))return;
  if((input.loot&&!old.loot)||use)collectNearbyWorldLoot(g,p);
  if(input.controlCycle&&!old.controlCycle)cycleFollowerControl(g,p);
@@ -870,6 +874,7 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
  const stride=speed>0&&!p.dashTime&&!p.dashRecovery?jumpMotion(p,motion.x,motion.y,speed,dt):null;
  const before={x:p.x,y:p.y},stepBefore=p.step||0;
  g.moveActor(p,stride?.dx??motion.x*speed*dt,stride?.dy??motion.y*speed*dt);
+ if(hive){const wasSwimming=p.swimming;updateTrainWater(t,p,before,controlled||p);if(wasSwimming!==p.swimming&&(p.swimming||hiveSurface(p.x,p.y)==='shallow'))splashOnWaterLanding(g,p,hiveSurface(p.x,p.y));if(tickSwimBreath(g,p,input,dt))return;}
  if(Math.hypot(motion.x,motion.y)>.1&&canTurnFromMovement(p,input)){p.faceX=motion.x/Math.hypot(motion.x,motion.y);p.faceY=motion.y/Math.hypot(motion.x,motion.y);}
  g.tickMeleeContact?.(p);syncControlledFollower(g,p,dt);
  if(controlled){tickFollowerAttack(g,controlled,dt);controlled.jumpHeight=p.jumpHeight;controlled.jumpVelocity=p.jumpVelocity;}
@@ -883,7 +888,7 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
 }
 
 // Visiting the lobby leaves the expedition active and offers ordinary
-// movement/inventory plus the actual Floo interaction. No board/start action.
+// movement/inventory, Floo and the resume-only gameboard. No new-game action.
 function tickLobbyVisitExplorer(g,p,dt,inputs){
  const t=g.trainTest,old=t.previous.get(p.id)||{},input=trainPlayerInput(g,p,inputs,old),use=input.interact&&!old.interact;
  t.previous.set(p.id,{...input});
@@ -904,6 +909,7 @@ function tickLobbyVisitExplorer(g,p,dt,inputs){
  if(tickRailwayStoragePlayer(g,p,input,old,dt))return;
  if(use){
   if(startFlooTravel(g,p,DISCOVERY_SHOP))return;
+  if(startLobbyBoardResume(g,p,DISCOVERY_SHOP))return;
   if(nearLobbyVisitStation(p)&&typeof g.onChangeExplorer==='function'){g.onChangeExplorer(p);return;}
  }
  if(input.loot&&!old.loot)collectNearbyWorldLoot(g,p);
@@ -1333,12 +1339,12 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   if(d.activeRoom===ASHEN_ROOM){g.tickProjectiles?.(dt);tickAshenDuel(g,dt);g.effects=expireEffects(g.effects||[],dt);for(const trap of g.traps||[])trap.life-=dt;g.traps=(g.traps||[]).filter(f=>f.life>0);}
   return true;
  }
- const garden=flooZone(d.activeRoom);
+ const hive=hiveRoom(d.activeRoom),garden=flooZone(d.activeRoom)||(hive?{room:OLTHOI_HIVE_ROOM}:null);
  if(garden){
   g.scenery=[];g.house=null;
   if(primary&&t.railServiceState)advanceNativeTrainServices(g,dt);
   if(tickAlley(g,dt))return true;
-  seedFlooZone(g,garden);
+  if(hive)tickOlthoiHiveColony(g,dt);else seedFlooZone(g,garden);
   if(garden.room==='moonblossom-sanctum')tickMoonblossomStalkerPopulation(g,dt);
   tickPortalClosures(g,dt,g.portals.filter(door=>door.railwayScene===garden.room&&privateStoragePortal(door)));
   tickCharmStatuses(g,dt);g.tickWorldLoot?.(dt);
@@ -1350,7 +1356,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   if(d.activeRoom===garden.room){
    const follow=(owner,pet)=>!!tickFlooCompanion(g,owner,pet);
    tickPetRoster(g);tickGhosts(g,dt);tickHunterPets(g,dt,inputs,follow);tickStationOwls(g,dt,follow);
-   g.tickProjectiles?.(dt);g.tickCombatActors?.(dt);if(garden.room==='moonblossom-sanctum')tickHiveAcid(g);tickActorBurns(g,dt);tickPlayerPoison(g,dt);
+   g.tickProjectiles?.(dt);g.tickCombatActors?.(dt);if(hive)patrolOlthoiHive(g,dt);if(garden.room==='moonblossom-sanctum')tickHiveAcid(g);tickActorBurns(g,dt);tickPlayerPoison(g,dt);
    g.effects=expireEffects(g.effects||[],dt);for(const trap of g.traps||[])trap.life-=dt;
    g.traps=(g.traps||[]).filter(f=>f.life>0);
   }
@@ -1596,6 +1602,11 @@ function syncWildIceWater(t,p,activeActor=p){
 }
 import {brinebellStoneDeckAt,brinebellWoodPierAt,brinebellSurface} from './brinebell-layout.mjs';
 export function updateTrainWater(t,p,previous=p,activeActor=p){
+ if(hiveRoom(t.design.activeRoom)){
+  p.trainDeck=false;p.underBridge=false;p.trainGround=0;
+  p.swimming=!beholderPetFlies(activeActor)&&p.hp>0&&!(p.jumpHeight>0)&&!p.broomMount&&!p.wingHover&&!p.vehicleId&&hiveSurface(p.x,p.y)==='water';
+  if(!p.swimming)p.diveDepth=0;return;
+ }
  if(syncWildIceWater(t,p,activeActor))return;
  const floating=beholderPetFlies(activeActor);
  if(lagoonShelfRider(t,p)||floatingRider(t,p)){p.trainDeck=false;p.underBridge=false;p.trainGround=0;p.swimming=false;p.diveDepth=0;return;}
@@ -1655,6 +1666,12 @@ export function updateTrainWater(t,p,previous=p,activeActor=p){
 }
 
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
+ if(hiveRoom(g.trainTest?.design?.activeRoom)){
+  if(olthoiHiveBlocked(x,y,radius))return true;
+  // Dry-land castes cannot wade out over the submerged cliff edge.
+  // Existing saves already in water can walk to safety. Scout flies.
+  return !!(from?.hiveKey&&from.hiveRole!=='scout'&&!projectile&&!flying&&hiveSurface(x,y)==='water'&&hiveSurface(from.x,from.y)!=='water');
+ }
  if(!flying&&!projectile&&!from?.vehicleId&&g.relicHovercars?.length&&groundVehiclesBlocked(g,hovercarsFor(g),x,y,radius,height,from))return true;
  if(g.trainTest?.design.activeRoom===ASHEN_ROOM)return ashenBlocked(x,y,radius,from);
  if(flooZone(g.trainTest?.design.activeRoom))return flooZone(g.trainTest.design.activeRoom).blocked(x,y,radius,from);

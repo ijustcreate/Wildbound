@@ -17,7 +17,7 @@ export function meleeProfile(actor) {
 // Combat bodies are wider than the small foot colliders used for navigation.
 export function meleeBodyRadius(target) {
   if(Number.isFinite(target.hitRadius))return Math.max(0,target.hitRadius);if(target.kind==='crab')return 14*crabScale(target);if(['shore_goblin','bullywug'].includes(target.kind))return 14*shoreGoblinScale(target);
-  return ({dragon:42,elephant:38,rhino:34,golem:26,gorilla:26,lion:24,white_lion:24,tiger:24,panther:22,snow_leopard:22,wolf:18,baby_spider:6})[target.kind]??(target.kind?14:target.device?12:0);
+  return ({dragon:42,elephant:38,rhino:34,golem:26,gorilla:26,lion:24,white_lion:24,tiger:24,panther:22,snow_leopard:22,wolf:18,baby_spider:6,moonblossom_stalker:10,hive_skitterling:6})[target.kind]??(target.kind?14:target.device?12:0);
 }
 export function meleeContact(actor,target,profile=meleeProfile(actor)) {
   if(target.kind==='anaconda'&&!Number.isFinite(target.hitRadius)){

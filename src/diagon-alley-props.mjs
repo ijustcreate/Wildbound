@@ -2,6 +2,7 @@ import {compilePixelRecipe} from './pixel-recipe.mjs';
 import {drawPixelRecipe} from './pixel-recipe-canvas.mjs';
 import {block,shape} from './diagon-shop-brush.mjs';
 import {diagonLaneX} from './alley-street-layout.mjs';
+import {drawDirectionalStreetProp,hasDirectionalStreetProp} from './diagon-street-prop-art.mjs';
 import fingerpost from '../assets/pixel-recipes/diagon-alley/brass-fingerpost.pixel.json' with {type:'json'};
 import clock from '../assets/pixel-recipes/diagon-alley/street-clock.pixel.json' with {type:'json'};
 import barrel from '../assets/pixel-recipes/diagon-alley/brass-bound-barrel.pixel.json' with {type:'json'};
@@ -19,19 +20,32 @@ import brazier from '../assets/pixel-recipes/diagon-alley/iron-brazier.pixel.jso
 // Put shop displays beside their doors and keep the middle of the street open.
 // The footprint is at the base. Overhanging signs and furniture tops sort above it.
 export const ALLEY_STREET_PROPS=[
-  ['fingerpost',fingerpost,7758,4108,6,5],['clock',clock,8228,4120,6,5],
-  ['barrel',barrel,7768,4300,8,7],['books',books,8230,4322,9,6],
-  ['cloth',cloth,7768,4550,11,7],['brooms',brooms,8220,4562,10,7],
-  ['bench',bench,7765,4784,15,7],['perch',perch,8234,4875,7,6],
-  ['planter',planter,7764,4954,12,7],['letterbox',letterbox,8233,5104,6,5],
-  ['cart',cart,7770,5145,15,8],['basin',basin,7763,5460,10,8],
-  ['brazier',brazier,8223,5557,8,7],
-].map(([id,source,x,y,halfWidth,halfDepth])=>({id,x:diagonLaneX(x+(x<8000?49:-49)),y,halfWidth,halfDepth,recipe:compilePixelRecipe(source)}));
+  ['fingerpost',fingerpost,7748,4098,7,5],['clock',clock,8240,4110,6,5],
+  ['barrel',barrel,7758,4295,9,7],['books',books,8240,4326,11,7],
+  ['cloth',cloth,7757,4556,12,7],['brooms',brooms,8230,4566,12,7],
+  ['bench',bench,7754,4778,15,7],['perch',perch,8240,4879,7,6],
+  ['planter',planter,7756,4948,12,7],['letterbox',letterbox,8241,5100,7,6],
+  ['cart',cart,7759,5147,17,9],['basin',basin,7751,5466,10,8],
+  ['brazier',brazier,8232,5555,10,8],
+].map(([id,source,x,y,halfWidth,halfDepth])=>({id,x:diagonLaneX(x+(x<8000?49:-49)),y,halfWidth,halfDepth,dir:id==='bench'?(x<8000?1:7):x<8000?7:1,recipe:compilePixelRecipe(source)}));
 
 export function alleyStreetPropBlocked(x,y,radius){
   return ALLEY_STREET_PROPS.some(prop=>Math.abs(x-prop.x)<prop.halfWidth+radius&&Math.abs(y-prop.y)<prop.halfDepth+radius);
 }
 
+const propFrames=new Map();
+function drawStreetFixture(c,prop,time){
+ if(!hasDirectionalStreetProp(prop.id)){drawPixelRecipe(c,prop.recipe,time*1000,prop.x,prop.y);return;}
+ const frame=prop.id==='brazier'?Math.floor(time*8)%3:0,key=prop.id+':'+prop.dir+':'+frame;
+ let canvas=propFrames.get(key);
+ if(!canvas){
+  canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(66,58):typeof document!=='undefined'?Object.assign(document.createElement('canvas'),{width:66,height:58}):null;
+  if(canvas){drawDirectionalStreetProp(canvas.getContext('2d'),prop.id,33,47,prop.dir,frame/8);propFrames.set(key,canvas);}
+ }
+ if(canvas){c.save();c.imageSmoothingEnabled=false;c.drawImage(canvas,Math.round(prop.x)-33,Math.round(prop.y)-47);c.restore();}
+ else drawDirectionalStreetProp(c,prop.id,prop.x,prop.y,prop.dir,time);
+}
+export const alleyDirectionalPropRasterCount=()=>propFrames.size;
 function paintContact(c,prop,time){
   const {x,y,halfWidth:w,halfDepth:h}=prop;
   shape(c,'#313a3466',[[x-w-2,y],[x-w+2,y-h],[x+w,y-h],[x+w+4,y],[x+w,y+h-2],[x-w+2,y+h-2]]);
@@ -49,7 +63,7 @@ export function queueAlleyStreetProps(c,time,visible,objects){
     if(!visible(prop.x,prop.y,44,55))continue;
     paintContact(c,prop,time);
     objects.push({depth:prop.y+prop.halfDepth,paint:()=>{
-      drawPixelRecipe(c,prop.recipe,time*1000,prop.x,prop.y);
+      drawStreetFixture(c,prop,time);
       if(prop.id==='cart')for(let i=0;i<3;i++){
         const rise=(time*.9+i/3)%1;
         c.save();c.globalAlpha=(1-rise)*.55;

@@ -1,5 +1,6 @@
 // Original native-pixel extension to Felix's arcade. Furniture is drawn at
 // expedition scale: 1 world pixel matches the main arcade's cabinet recipes.
+import {paintMicroCabinetLogo} from './felix-arcade-micro-logos.mjs';
 import {FELIX_ARCADE_ANNEX as A,FELIX_ARCADE_DOORWAY as D} from './felix-arcade-layout.mjs';
 import {SKEE_BALL_TARGETS as TARGETS,SKEE_BALL as BALL,SKEE_BALL_RACK as RACK,skeeBallRackView,skeeBallLaunchView,skeeBallEffectiveCharge} from './felix-arcade-skeeball.mjs';
 const px=(c,col,x,y,w=1,h=1)=>{if(w<=0||h<=0)return;c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
@@ -106,11 +107,11 @@ function pinball(c,o){
  if(jungle){
   pg('#25483b',[[-17,-51],[-13,-61],[-9,-61],[-5,-52],[2,-59],[9,-60],[17,-51]]);
   r('#617e5c',-6,-62,12,12);r('#9da975',-5,-63,10,2);r('#294a40',-4,-59,3,3);r('#294a40',1,-59,3,3);r('#d5dc9b',-3,-59,2,1);r('#d5dc9b',2,-59,2,1);r('#8faa78',-1,-59,2,5);
-  r('#688b60',-16,-62,1,11);r('#688b60',15,-61,1,10);text(c,'TEMPLE',x,y-51,'#eef0be',1);
+  r('#688b60',-16,-62,1,11);r('#688b60',15,-61,1,10);paintMicroCabinetLogo(c,o.id,(u,v,col)=>r(col,u-9,v-52,1,1));
  }else{
   r('#c88957',-17,-62,34,10);pg('#6f4e43',[[-17,-51],[-11,-58],[-6,-58],[-3,-51],[5,-59],[11,-59],[17,-51]]);
   ellipse(c,'#f1c57d',x+10,y-59,4,4);r('#705138',-13,-59,6,7);r('#d1a669',-15,-60,10,2);r(ink,-11,-56,2,4);
-  text(c,'WILD WEST',x,y-51,'#ffe6ab',1);
+  paintMicroCabinetLogo(c,o.id,(u,v,col)=>r(col,u-9,v-52,1,1));
  }
  r(ink,-16,-44,32,7);r('#312b2a',-15,-43,30,5);text(c,'00000',x,y-43,jungle?'#9bdd92':'#e9b56c',1);
  for(const a of [-18,16]){r('#8e9d97',a,-67,2,2);r('#718280',a,-44,2,2);}
@@ -152,7 +153,7 @@ function paintSkeeLane(c,o){
  for(const d of [-1,1]){const xx=d*25-2;r('#3f3545',xx,hy-12,5,11);r('#986d54',xx+1,hy-11,2,8);r('#151925',xx-2,hy-2,8,3);}
  r('#1b1d29',-30,-hy-27,60,44);r('#543547',-28,-hy-26,56,43);r('#b2745f',-27,-hy-25,54,2);r('#b97866',-27,-hy-25,2,38);
  r('#252338',-25,-hy-22,50,14);r('#6d4754',-23,-hy-21,46,1);
- text(c,'SKEE-BALL',x,y-hy-18,'#f3cf9c');
+ paintMicroCabinetLogo(c,'skee-ball',(u,v,col)=>r(col,u-9,v-hy-18,1,1));
  r('#21252d',-24,-hy-7,48,15);r('#5c5556',-22,-hy-5,44,1);
 
  // Cabinet side apron, shadow, track and back rails.
@@ -221,7 +222,12 @@ function drawSkeeDynamics(c,o,time,st,best=0){
  }else if(ball&&ball.phase!=='finished'){
   const pos=lanePoint(o,ball.x,ball.s,ball.z),floorZ=Math.min(8,Math.max(0,(ball.s-54)/15*8));
   if(ball.phase==='sink'&&ball.sinkTarget){const t=ball.sinkTarget,p=lanePoint(o,t.x,t.s,BALL.targetHeight);c.save();c.beginPath();c.ellipse(p.x,p.y,t.r,t.r*.63,0,0,Math.PI*2);c.clip();c.globalAlpha*=1-ball.sinkProgress*.65;ballSprite(c,pos,p,ball.spin);c.restore();}
-  else ballSprite(c,pos,lanePoint(o,ball.x,ball.s,floorZ),ball.spin);
+  else{
+   if(ball.rimContact&&ball.rimContact.fade>0){const q=ball.rimContact,p=lanePoint(o,q.x,q.s,BALL.targetHeight);
+    c.save();c.globalAlpha*=Math.min(.85,q.fade);px(c,'#f3d6a0',p.x-1,p.y,3,1);c.restore();
+   }
+   ballSprite(c,pos,lanePoint(o,ball.x,ball.s,floorZ),ball.spin);
+  }
  }
  // Aim guide and strength bar appear only while the real ball is ready.
  if(st?.mode==='ready'){

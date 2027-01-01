@@ -1,3 +1,7 @@
+import {drawOlthoi} from './olthoi-art.mjs';
+import {drawClassicOlthoi} from './olthoi-classic-art.mjs';
+import {isClassicOlthoiKind} from './olthoi-classic-rig.mjs';
+import {isOlthoiKind} from './olthoi-island-layout.mjs';
 import {drawHiveAlien,isHiveAlienKind} from './hive-alien-art.mjs';
 import {drawHiveBroodActor,isBroodArtKind} from './moonblossom-brood-art.mjs';
 import {drawTikiCrabWitchDoctor} from './tiki-crab-witch-doctor-art.mjs';
@@ -515,6 +519,8 @@ export class Animator {
     return {image,x:Math.round(actor.x-256*unit)+128*unit,y:Math.round(actor.y-256*unit),w:256*unit,h:320*unit};
   }
   drawActor(ctx, actor, time, size = 48,lighting=null,collectTorch) {
+    if(isClassicOlthoiKind(actor.kind)){drawClassicOlthoi(ctx,actor,time,size);return;}
+    if(isOlthoiKind(actor.kind)){drawOlthoi(ctx,actor,time,size);return;}
     if(isBroodArtKind(actor.kind)){drawHiveBroodActor(ctx,actor,time,size);return;}
     if(isHiveAlienKind(actor.kind)){drawHiveAlien(ctx,actor,time,size);return;}
     if(actor.kind==='tiki_crab_witch_doctor'){drawTikiRitual(ctx,actor,size,'back');drawTikiCrabWitchDoctor(ctx,{actor,time,x:actor.x,y:actor.y,scale:size/48,progress:actor.hp<=0?Math.min(1,(actor.deathTimer||0)/.7):actor.flash>0?Math.max(0,1-actor.flash/.2):actor.tikiProgress});drawTikiRitual(ctx,actor,size,'front');return;}

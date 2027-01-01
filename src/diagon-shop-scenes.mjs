@@ -88,13 +88,13 @@ function garden(shop){
   return plants;
 }
 
-export function assembleAlleyShop(c,shop,g,objects,animator=null,staffed=true) {
+export function assembleAlleyShop(c,shop,g,objects,animator=null,staffed=true,shadeBuilding=null) {
   const side=shopEntrySide(shop),room=ALLEY_SHOP_ROOMS[shop.id];
   const open=shopCutawayOpen(shop,g.players.filter(p=>!p.room))||staffed&&shop.id==='floreans'&&shopCutawayOpen(shop,g.trainTest?.alleyVisitors||[]);
   groundShop(c,shop,side,open,room.props);
   for(const plant of garden(shop))objects.push({depth:plant.rootY,paint:()=>drawForestAsset(c,plant,g.time,g)});
   if(!open){
-    objects.push({depth:shop.y+82,paint:()=>drawShopShell(c,shop,side,false)});
+    objects.push({depth:shop.y+82,paint:()=>{drawShopShell(c,shop,side,false);shadeBuilding?.(shop);}});
     return;
   }
   drawShopShell(c,shop,side,true);

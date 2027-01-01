@@ -1,5 +1,8 @@
 import {drawShoreRockFoam} from './shore-rock-foam.mjs';
-import {drawDirectionalOceanCrests} from './ocean-swell.mjs';
+import {pixelLightQuality} from './pixel-light-quality.mjs';
+import {paintPixelCaustics} from './pixel-water-atmosphere.mjs';
+import {drawDirectionalOceanCrests,OCEAN_SWELL} from './ocean-swell.mjs';
+import {olthoiIslandMargin} from './olthoi-island-layout.mjs';
 
 import {beats} from './pixel-beats.mjs';
 import {drawShoreStarfish} from './shore-starfish-art.mjs';
@@ -11,7 +14,7 @@ import {EAST_WOODLAND_LAKE_BOUNDS,eastWoodlandLakeDepth,wildLandsCoastDistance,w
 import {tideglassEdge,tideglassLagoonAt} from './tideglass-layout.mjs';
 import {greywakeShoreDepth} from './wild-mountain-shore.mjs';
 import {wildHash} from './wild-lands-world.mjs';
-import {MERMAID_LAGOON_BOUNDS,mermaidLagoonWaterOpacity,mermaidLagoonWaterTone} from './wild-mermaid-lagoon.mjs';
+import {MERMAID_LAGOON_BOUNDS,mermaidLagoonWaterOpacity,mermaidLagoonWaterTone,mermaidLagoonDepth} from './wild-mermaid-lagoon.mjs';
 import {skullRockShoreDepth} from './wild-skull-rock.mjs';
 
 const shelfColors=['#f2d7a0e8','#e4d4a4b8','#c1d7ac93','#96c6ac69','#82bbaa42','#75b5aa22'];
@@ -100,6 +103,23 @@ export function coastalDepth(x,y){
  return eastern>=-24?Math.min(coast,eastern/90):coast;
 }
 
+// Cached only on the swell's coarse lattice: real coastal depth plus
+// upstream open-water fetch. Islands and bay headlands damp NW swell.
+export function oceanSwellGeography(x,y){
+ const margin=olthoiIslandMargin(x,y),isletDepth=Number.isFinite(margin)?Math.max(0,-margin/112):1;
+ const open=(x,y)=>wildOceanAt(x,y)&&olthoiIslandMargin(x,y)<0;
+ const depth=open(x,y)?Math.max(0,Math.min(1,coastalDepth(x,y),isletDepth)):0;
+ const {x:dx,y:dy}=OCEAN_SWELL;
+ let exposure=0;
+ for(const distance of [100,250,460])if(open(x-dx*distance,y-dy*distance))exposure++;
+ return {depth,exposure:exposure/3};
+}
+function oceanWeatherStrength(g){
+ const w=g.weather;if(!w)return 0;
+ const storm=['monsoon','thunderstorm','rainstorm','storm','rain'].includes(w.type);
+ return storm?Math.min(1,Math.max(.25,(Number(w.intensity)||1)*.50)):0;
+}
+
 // The shallow mask supplied by the native terrain painter clips these tint bands.
 export function wildCoastShelf(x,y){
  const bands=new Array(shelfColors.length);
@@ -143,7 +163,8 @@ function createCausticTexture(){
  return canvas;
 }
 
-function drawCoastalCaustics(c,area,time){
+function drawCoastalCaustics(c,area,time,quality){
+ if(quality.water&&paintPixelCaustics(c,area,time,{strength:quality.water>1?.78:.60,scale:3,quality}))return;
  causticTexture??=createCausticTexture();
  let pattern=causticPatterns.get(c);
  if(!pattern){pattern=c.createPattern(causticTexture,'repeat');causticPatterns.set(c,pattern);}
@@ -444,6 +465,34 @@ function paintLagoonCaustics(c,g,bounds){
  c.imageSmoothingEnabled=false;
  c.drawImage(canvas,bounds.left,bounds.top,canvas.width*step,canvas.height*step);
 }
+// One cached low-resolution optical-depth raster, rather than clipping
+// three large contour paths per view. Depth attenuates the focused light;
+// the authored bottom and the caller's exact wet path exclude all dry land.
+let lagoonOpticalRaster;
+function drawLagoonOpticalCaustics(c,area,time,quality){
+ if(!quality.water)return;
+ const b=MERMAID_LAGOON_BOUNDS,bottom=waterBottoms.get(b);if(!bottom)return;
+ const step=4,depthStep=12;
+ if(!lagoonOpticalRaster){
+  const canvas=document.createElement('canvas');canvas.width=bottom.width;canvas.height=bottom.height;
+  const pen=canvas.getContext('2d'),mask=document.createElement('canvas');
+  mask.width=Math.ceil((b.right-b.left)/depthStep);mask.height=Math.ceil((b.bottom-b.top)/depthStep);
+  const m=mask.getContext('2d'),pixels=m.createImageData(mask.width,mask.height);
+  for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
+   const depth=mermaidLagoonDepth(b.left+(x+.5)*depthStep,b.top+(y+.5)*depthStep),i=(y*mask.width+x)*4;
+   pixels.data[i+3]=depth<0||depth>=105?0:Math.round(255*Math.exp(-depth/42)*Math.min(1,(105-depth)/24));
+  }
+  m.putImageData(pixels,0,0);lagoonOpticalRaster={canvas,pen,mask,key:''};
+ }
+ const r=lagoonOpticalRaster,frame=Math.floor(time*7),key=quality.foamFrames+':'+frame;
+ if(r.key!==key){
+  const t=frame/7,{canvas,pen,mask}=r;
+  pen.save();pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,canvas.width,canvas.height);pen.imageSmoothingEnabled=false;
+  paintPixelCaustics(pen,{left:0,top:0,width:canvas.width,height:canvas.height},t,{quality,scale:.75,offsetX:-b.left/step,offsetY:-b.top/step,strength:quality.water>1?.82:.62});
+  pen.globalCompositeOperation='destination-in';pen.drawImage(mask,0,0,canvas.width,canvas.height);pen.drawImage(bottom,0,0);pen.restore();r.key=key;
+ }
+ c.save();c.imageSmoothingEnabled=false;c.drawImage(r.canvas,b.left,b.top,r.canvas.width*step,r.canvas.height*step);c.restore();
+}
 function drawLagoonSurface(c,g,area,mask){
  const bounds=MERMAID_LAGOON_BOUNDS;
  const left=Math.max(area.left,bounds.left),top=Math.max(area.top,bounds.top);
@@ -452,11 +501,14 @@ function drawLagoonSurface(c,g,area,mask){
  const width=right-left,height=bottom-top;
  c.save();c.clip(mask);
  if(waterShaderStatus()==='webgl'){
-  c.globalAlpha*=.32;
-  drawWaterSurface(c,g,left,top,width,height,{shallow:false,shoreRipples:false});
+  c.save();c.globalAlpha*=.32;
+  drawWaterSurface(c,g,left,top,width,height,{shallow:false,shoreRipples:false});c.restore();
+  const quality=pixelLightQuality(g);
+  if(quality.water)drawLagoonOpticalCaustics(c,{left,top,width,height},g.time||0,quality);
  }else{
-  c.globalAlpha*=.45;
-  paintLagoonCaustics(c,g,bounds);
+  const quality=pixelLightQuality(g);
+  if(quality.water)drawLagoonOpticalCaustics(c,{left,top,width,height},g.time||0,quality);
+  else{c.globalAlpha*=.45;paintLagoonCaustics(c,g,bounds);}
  }
  c.restore();
 }
@@ -499,13 +551,15 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
  if(ocean){
   c.fillStyle=oceanTint;
   c.fill(ocean);
-  drawDirectionalOceanCrests(c,area,ocean,Math.floor(time*beats.water)/beats.water);
+  drawDirectionalOceanCrests(c,area,ocean,Math.floor(time*beats.water)/beats.water,{sample:oceanSwellGeography,weather:oceanWeatherStrength(g),quality:pixelLightQuality(g).water,portable:!!globalThis.wildboundHandheld?.enabled});
  }
  if(inland){
   c.fillStyle='#6e805fce';
   c.fill(inland);
   c.fillStyle='#9aa77c3b';
   c.fill(freshShallows);
+  const quality=pixelLightQuality(g);
+  if(quality.water&&freshShallows)paintPixelCaustics(c,area,time,{quality,path:freshShallows,strength:quality.water>1?.28:.19,scale:4});
   drawWaterGlints(c,area,inland,time,false);
  }
  if(lake){
@@ -521,7 +575,7 @@ export function drawWildWater(c,g,area,{wet,ocean,inland,lake,lagoon,coastalShal
   c.clip(coastalShallows);
   drawShelf(c,area,shelf);
   for(const star of starfish)drawShoreStarfish(c,star);
-  drawCoastalCaustics(c,area,time);
+  drawCoastalCaustics(c,area,time,pixelLightQuality(g));
   c.restore();
  }
  if(lagoon){

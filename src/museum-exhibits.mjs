@@ -13,10 +13,16 @@ export const MUSEUM_EXHIBITS=[
     text:'Unknown artifact. Found beside an unidentified skeleton a thousand years ago. Leading experts have been unable to determine its purpose.'},
   {type:ASTRAL_BRIDLE,label:'Astral Bridle',...location(566,955),
     text:'A star-set bridle kept by the old skyward riders. Mara Vell offers you a matched bridle to keep. Use it outside to call a Celestial Steed.'},
-  {type:EYE_JEWEL,label:'Jewel of Many Eyes',...location(494,996),
+  {type:EYE_JEWEL,label:'Jewel of Many Eyes',...location(494,1005),
     text:'A tiny eye blinks inside the amethyst. Touch the jewel to welcome a Beholder. Your current companion will wait in reserve.'},
 ];
-const auditRoute=[location(530,989),location(494,968),location(530,968),location(566,968),location(530,1008)];
+// Display-only stands: do not append these to the saved relic inventory.
+export const MUSEUM_EMPTY_PEDESTALS=[
+  {empty:true,label:'Empty pedestal',...location(530,1005),text:'Reserved for a future relic.'},
+  {empty:true,label:'Empty pedestal',...location(566,1005),text:'Reserved for a future relic.'},
+];
+const galleryDisplays=[...MUSEUM_EXHIBITS,...MUSEUM_EMPTY_PEDESTALS];
+const auditRoute=[location(530,989),location(494,968),location(530,968),location(566,968),location(548,989),location(548,1008),location(548,989)];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const owner=p=>String(p.profileId||p.id);
 const inMuseum=g=>g.trainTest?.design.activeRoom===MUSEUM_FLOOR;
@@ -35,7 +41,7 @@ function museum(g){
 
 function nearbyExhibit(p){
   let nearest=-1,gap=Infinity;
-  for(const [i,exhibit] of MUSEUM_EXHIBITS.entries()){
+  for(const [i,exhibit] of galleryDisplays.entries()){
     const step=distance(p,exhibit);
     if(step<=34&&step<gap){nearest=i;gap=step;}
   }
@@ -43,7 +49,7 @@ function nearbyExhibit(p){
 }
 
 export function museumBlocked(room,x,y,radius){
-  return room===MUSEUM_FLOOR&&MUSEUM_EXHIBITS.some(exhibit=>Math.abs(x-exhibit.x)<15+radius&&Math.abs(y-exhibit.y)<7+radius);
+  return room===MUSEUM_FLOOR&&galleryDisplays.some(exhibit=>Math.abs(x-exhibit.x)<15+radius&&Math.abs(y-exhibit.y)<7+radius);
 }
 
 function eligible(g,p){
@@ -54,6 +60,7 @@ export function museumPrompt(g,p){
   if(!eligible(g,p))return '';
   const gallery=museum(g);
   const display=nearbyExhibit(p);
+  if(display>=0&&galleryDisplays[display].empty)return 'EXAMINE EMPTY PEDESTAL';
   if(display>=0)return gallery.exhibits[display].holder?'READ MUSEUM LABEL':'EXAMINE '+MUSEUM_EXHIBITS[display].label.toUpperCase();
   return within(p,gallery.staff,43)?'TALK TO THE MUSEUM ATTENDANT':'';
 }
@@ -66,11 +73,12 @@ export function interactMuseum(g,p){
 }
 
 export function museumDialogue(g,p){
-  const ui=p.ui,gallery=museum(g),index=ui?.museumExhibit,exhibit=MUSEUM_EXHIBITS[index],close={label:'Leave',action:'close'};
+  const ui=p.ui,gallery=museum(g),index=ui?.museumExhibit,exhibit=galleryDisplays[index],close={label:'Leave',action:'close'};
   if(!inMuseum(g)||ui?.ownerDevice!==p.device||p.hp<=0||!within(p,exhibit||gallery.staff,62)){
     return {text:'Too far from the gallery.',choices:[close]};
   }
   if(exhibit){
+    if(exhibit.empty)return {npc:{name:exhibit.label,title:'Museum of Lost Relics'},text:exhibit.text,choices:[close]};
     if(exhibit.type===EYE_JEWEL){
       const claimed=p.npcQuests?.museumGifts?.beholder;
       return {npc:{name:exhibit.label,title:'Museum of Lost Relics'},
@@ -171,7 +179,7 @@ export function tickMuseum(g,dt){
 export function museumPresentation(g){
   if(!inMuseum(g))return null;
   return {
-    exhibits:MUSEUM_EXHIBITS.map((item,index)=>({...item,...museum(g).exhibits[index]})),
+    exhibits:[...MUSEUM_EXHIBITS.map((item,index)=>({...item,...museum(g).exhibits[index]})),...MUSEUM_EMPTY_PEDESTALS],
     attendant:{...museum(g).staff,id:'museum-attendant',sprite:'player',hp:100,maxHp:100,
       appearance:{skin:'#aa7557',hair:'short',hairColor:'#392c2e',shirt:'#596677',pants:'#5f463b',shoes:'#422f30'}},
   };

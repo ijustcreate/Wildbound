@@ -1,6 +1,7 @@
 import {iriDreamGeometry,iriDreamVisible,iriDreamActors,iriDreamDiscovered,IRI_PRIMARY} from './iri-dream.mjs';
 import {drawIriCircle,drawIriCandle} from './iri-dream-art.mjs';
 import {railwaySurface} from './railway-water.mjs';
+import {drawSupportWake} from './static-support-wake.mjs';
 import {drawBedSleeper} from './house-living.mjs';
 import {shadeHarborFloor,dressWindow} from './brinebell-room-art.mjs';
 import {drawHarborPlant} from './brinebell-flora.mjs';
@@ -24,7 +25,8 @@ import {brinebellBoats} from './brinebell-boats.mjs';
 const visible=(b,x,y,r)=>x+r>b.left&&x-r<b.right&&y+r>b.top&&y-r<b.bottom;
 const occupied=(h,g)=>g.players.some(p=>!p.room&&h.floors.some(f=>p.x>f.x&&p.x<f.x+f.w&&p.y>f.y&&p.y<f.y+f.h));
 const overlaps=(b,r)=>r.x+r.w>b.left&&r.x<b.right&&r.y+r.h>b.top&&r.y<b.bottom;
-function paintDock(c,d){
+function paintDock(c,d,g,bounds){
+ const water=(x,y)=>railwaySurface(g.trainTest.design,x,y);
  const vertical=d.x===d.pierX,length=Math.hypot(d.pierX-d.x,d.pierY-d.y),steps=Math.ceil(length/11);
  const left=Math.min(d.x,d.pierX)-(vertical?24:5),top=Math.min(d.y,d.pierY)-(vertical?5:24);
  const width=vertical?48:length+10,height=vertical?length+10:48;
@@ -37,6 +39,9 @@ function paintDock(c,d){
   for(const side of [-1,1])c.fillRect(x+(vertical?side*18:0),y+(vertical?0:side*18),2,2);
   if(i%8===0||i===steps)for(const side of [-1,1]){
    const px=x+(vertical?side*24:0)-3,py=y+(vertical?0:side*24)-6;
+   const foot={x:px+3,y:py+11,halfWidth:4,halfDepth:3};
+   const edgeX=foot.x+(vertical?side*8:0),edgeY=foot.y+(vertical?0:side*8);
+   drawSupportWake(c,foot,g.time,water,{bounds,wet:water(edgeX,edgeY)!=='grass'});
    c.fillStyle='#493832';c.fillRect(px,py,7,11);
    c.fillStyle='#886042';c.fillRect(px+1,py+3,3,7);
    c.fillStyle='#d3b27a';c.fillRect(px,py,7,3);
@@ -46,9 +51,9 @@ function paintDock(c,d){
 export function drawBrinebellPierWater(c,g,bounds){
  for(const d of BRINEBELL_WOOD_PIERS){if(!overlaps(bounds,d))continue;
   for(let y=d.y+9;y<d.y+d.h;y+=46)for(const x of [d.x+3,d.x+d.w-3]){
-   if(brinebellSurface(x,y,true)==='grass')continue;
-   c.save();c.strokeStyle='#bcded18c';c.lineWidth=1.5;const t=(g.time*.8+(x+y)*.014)%1;
-   c.globalAlpha=.65*(1-t);c.beginPath();c.ellipse(x,y,4+t*8,2+t*5,0,0,Math.PI*2);c.stroke();c.restore();
+   const water=(a,b)=>brinebellSurface(a,b,true)??railwaySurface(g.trainTest.design,a,b);
+   if(water(x,y)==='grass')continue;
+   drawSupportWake(c,{x,y:y+3,halfWidth:3,halfDepth:3},g.time,water,{bounds});
    c.fillStyle='#493832';c.fillRect(Math.round(x-2),Math.round(y-d.height),5,d.height+3);
    c.fillStyle='#8c704a';c.fillRect(Math.round(x-1),Math.round(y-d.height),2,d.height);
   }
@@ -78,12 +83,14 @@ export function drawBrinebellGround(c,g,bounds){
  // geometry in the base scene so the shared Twilight grade and Dreamember
  // masks can recolor it. Do not replace the town with the single Iri room.
  for(const d of BRINEBELL_DOCKS.slice(1))if(visible(bounds,d.x,d.y,600)){
-  paintDock(c,d);
+  paintDock(c,d,g,bounds);
   const x=d.pierX??d.x,y=d.pierY??d.y;
   if(!visible(bounds,x,y,50))continue;
   const vertical=Math.abs(d.x-x)<Math.abs(d.y-y);
   for(const side of [-1,1]){
    const a=x+(vertical?side*23:0),b=y+(vertical?0:side*23);
+   const water=(px,py)=>railwaySurface(g.trainTest.design,px,py);
+   drawSupportWake(c,{x:a,y:b+4,halfWidth:6,halfDepth:4},g.time,water,{bounds,wet:water(a+(vertical?side*10:0),b+4+(vertical?0:side*10))!=='grass'});
    c.fillStyle='#3e302c';c.fillRect(a-6,b-26,12,30);
    c.fillStyle='#ae7945';c.fillRect(a-4,b-23,6,25);
    c.fillStyle='#e9c27b';c.fillRect(a-7,b-27,14,5);

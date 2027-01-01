@@ -1,27 +1,31 @@
+import {pixelLightQuality} from './pixel-light-quality.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
 import {worldLightField} from './world-lighting.mjs';
 import {pointLightVisibility} from './realtime-shadows.mjs';
 
 export function characterLightingFrame(game,room=null,{occluded=true}={}){
  const sources=lightSources(game,room);
- return {sun:game.generatedEnvironment==='forest'?daylight(game)*(!game.weather?1:.45):0,ambient:daylight(game),sources,field:occluded?worldLightField(game,sources,room):null,room,time:game.time||0};
+ return {sun:game.generatedEnvironment==='forest'?daylight(game)*(!game.weather?1:.45):0,ambient:daylight(game),sources,field:occluded?worldLightField(game,sources,room):null,room,time:game.time||0,quality:pixelLightQuality(game)};
 }
 export function characterLightingAt(frame,actor,{lift=(actor.jumpHeight||0)+(actor.groundHeight||0),bodyHeight=22}={}){
  if(!frame)return null;
  if((frame.room||null)!==(actor.room||null))return null;
  const surfaceLift=actor.characterSurfaceLift||0,y=actor.y+surfaceLift;
  const pointHeight=surfaceLift+lift+bodyHeight,point={x:actor.x,y,z:pointHeight};
- const lights=[];
+ const lights=[],limit=(frame.quality||pixelLightQuality()).lightBudget;
  for(const source of frame.sources){
   const sourceHeight=source.height??36,radius=Math.max(1,source.radius||1);
   const distance=Math.hypot(actor.x-source.x,y-source.y,pointHeight-sourceHeight);
   const unoccluded=Math.max(0,1-distance/radius)**2*(source.intensity??1)*(source.flicker??1);
   if(unoccluded<=.015)continue;
   const strength=unoccluded*pointLightVisibility(frame.field,source,point,`actor:${actor.id}`);
-  if(strength>.015)lights.push({...source,strength,dx:source.x-actor.x,dy:source.y-y+pointHeight-sourceHeight});
+  if(strength>.015){
+   // Keep a stable, bounded list; weaker offscreen lights never allocate
+   // copies or enter a per-actor full-array sort.
+   const pos=lights.findIndex(v=>strength>v.strength);
+   if(pos>=0||lights.length<limit){lights.splice(pos<0?lights.length:pos,0,{...source,strength,dx:source.x-actor.x,dy:source.y-y+pointHeight-sourceHeight});if(lights.length>limit)lights.pop();}
+  }
  }
- lights.sort((a,b)=>b.strength-a.strength);
- if(lights.length>4)lights.length=4;
  return {sun:frame.sun||0,ambient:Math.max(0,Math.min(1,frame.ambient)),bodyHeight,lights};
 }
 // Alpha-clipped palette tint: keeps silhouettes and pixel edges intact, affects

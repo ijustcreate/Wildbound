@@ -1,3 +1,5 @@
+import {CLASSIC_OLTHOI_KINDS,classicOlthoiMotions,defaultClassicOlthoiMotion,replaceClassicOlthoiMotion} from './olthoi-classic-rig.mjs';
+import {drawClassicOlthoiRig} from './olthoi-classic-art.mjs';
 import {whaleMotion,defaultWhaleMotion,replaceWhaleMotion,drawWhaleRig} from './whale-rig.mjs';
 import {rainwrightMotion,defaultRainwrightMotion,replaceRainwrightMotion,drawRainwrightRig} from './rainwright-motion.mjs';
 import {honeyCatMotion,defaultHoneyCat,replaceHoneyCat,drawHoneyCat} from './honey-cat.mjs';
@@ -394,6 +396,12 @@ for(const [kind,info] of Object.entries(REED_SHARKS)){
  RIG_SUBJECTS[kind]={name:info.name,data,defaults:()=>defaultReedSharkMotion(kind),replace:m=>replaceReedSharkMotion(kind,m),
   draw:(c,a,t,m,pose)=>drawReedShark(c,a,t,m||data,pose,kind),sprite:kind,selected:'fin',
   palette:Object.keys(data.palette),shapeKeys:Object.keys(data.shape),tracks:['frontPawL','frontPawR','rearPaw','finTip'],clip:'walk',scale:5};
+}
+for(const kind of CLASSIC_OLTHOI_KINDS){
+ const data=classicOlthoiMotions[kind];
+ RIG_SUBJECTS[kind]={name:data.name,data,defaults:()=>defaultClassicOlthoiMotion(kind),replace:m=>replaceClassicOlthoiMotion(kind,m),
+ draw:(c,a,t,m,pose)=>drawClassicOlthoiRig(c,{...a,kind},t,m||data,pose),sprite:kind,selected:'head',
+ palette:Object.keys(data.palette),shapeKeys:Object.keys(data.shape),tracks:['head','clawTipL','clawTipR','footL','footR'].filter(n=>data.joints[n]),clip:'walk',scale:4};
 }
 export const rigSubject = (name) =>
   RIG_SUBJECTS[name?.startsWith("explorer") ? "player" : name==='baby_spider'?'spider':name==='tsetse'?'tsetse':name];

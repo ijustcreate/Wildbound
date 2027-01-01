@@ -149,8 +149,8 @@ function mote(rgb,r){
  glow(canvas.getContext('2d'),7,7,4+r,rgb,.36);
  return canvas;
 }
-function material(view,bounds){
- const step=Math.max(4,Math.ceil((bounds.right-bounds.left)/256),Math.ceil((bounds.bottom-bounds.top)/150));
+function material(view,bounds,minStep=4){
+ const step=Math.max(minStep,Math.ceil((bounds.right-bounds.left)/256),Math.ceil((bounds.bottom-bounds.top)/150));
  const w=Math.ceil((bounds.right-bounds.left)/step)+15,h=Math.ceil((bounds.bottom-bounds.top)/step)+15;
  let m=fields.get(view);
  if(!m||m.w!==w||m.h!==h||m.step!==step){
@@ -226,9 +226,9 @@ export function cemeteryMistWeight(zone,i,j){
  // Let wisps reach across the fence without dimming the inner bank.
  return coverage*(1.85-.85*coverage);
 }
-function update(m,bounds,time,forest,inside,party){
+function update(m,bounds,time,forest,inside,party,frequency=20){
  const {w,h,step,image,flowX,flowY,mask}=m;
- const frame=Math.floor(time*20);
+ const frame=Math.floor(time*frequency);
  if(m.frame===frame&&bounds.left>=m.x&&bounds.top>=m.y&&bounds.right<m.x+w*step&&bounds.bottom<m.y+h*step)return;
  m.frame=frame;m.x=(Math.floor(bounds.left/step)-7)*step;m.y=(Math.floor(bounds.top/step)-7)*step;
  flowX.fill(0);flowY.fill(0);mask.fill(1);
@@ -238,7 +238,7 @@ function update(m,bounds,time,forest,inside,party){
  if(m.region.size>1800){m.region.clear();m.fringe.clear();}
  function ground(i,j){
   const key=i*4096+j;
-  if(!m.region.has(key))m.region.set(key,inside(i*64,j*64)?1:0);
+  if(!m.region.has(key)){const coverage=inside(i*64,j*64);m.region.set(key,typeof coverage==='number'?coverage:coverage?1:0);}
   return m.region.get(key);
  }
  function zone(i,j){
@@ -264,7 +264,7 @@ function update(m,bounds,time,forest,inside,party){
   const edge=mix(left,right,smooth(x/64-a));
   const out=k*4;
   if(!edge||!mask[k]){image.data[out+3]=0;continue;}
-  const t=frame/20,px=x-flowX[k],py=y-flowY[k];
+  const t=frame/frequency,px=x-flowX[k],py=y-flowY[k];
   const curl=noise((px+t*5)/92,(py-t*3)/57)-.5;
   const broad=noise((px-t*12)/119,(py+curl*48)/49);
   const thread=noise((px-t*21+curl*42)/61,(py+t*3+broad*23)/15);
@@ -345,7 +345,7 @@ export function drawCemeteryDust(c,m,bounds,time){
  c.save();c.globalCompositeOperation='lighter';
  for(let j=Math.floor((bounds.top-56)/34);j<=Math.floor((bounds.bottom+56)/34);j++)
   for(let i=Math.floor((bounds.left-56)/34);i<=Math.floor((bounds.right+56)/34);i++)
-   for(const mote of cemeteryDustCell(i,j)){
+   for(const mote of (m.lowDensity&&(i+j)%3?[]:cemeteryDustCell(i,j))){
    const {phase}=mote,t=time*(.46+phase/tau*.54)+phase;
    const pos=deflectCemeteryDust(mote.x+Math.sin(t)*11,mote.y+Math.cos(t*1.2)*9,m.lights);
    const parted=m.trainObstacles?.length?deflectCemeteryTrainDust(pos.x,pos.y,m.trainObstacles):pos;if(parted.hidden)continue;
@@ -379,4 +379,21 @@ export function drawRosePetal(c,p){
  c.fillStyle='#832d44';c.fillRect(p.x,p.y,3,2);
  c.fillStyle=p.flip?'#f58883':'#cc4758';c.fillRect(p.x+1,p.y-1,p.flip?2:1,2);
  c.restore();
+}
+
+// Separate cache per view keeps ordinary cemetery and forest masks isolated.
+// The forest is misty in daylight and denser at night, with reduced sample
+// resolution/refresh on handheld. Never allocate a full forest-sized texture.
+const forestMistViews=new WeakMap();
+export function prepareForbiddenForestMist(view,bounds,time,dark,forest,subjects,inside,party,markers,handheld=false){
+ let owner=forestMistViews.get(view);if(!owner){owner={};forestMistViews.set(view,owner);}
+ const m=material(owner,bounds,handheld?12:7);m.trainObstacles=[];
+ update(m,bounds,time,forest,inside,party,handheld?6:12);m.alpha=.68+.27*smooth(dark);m.lights=[];m.lowDensity=handheld;
+ for(const route of flights(owner,markers)){
+  const head=wispAt(route,time);if(head.x<bounds.left-120||head.x>bounds.right+120||head.y<bounds.top-120||head.y>bounds.bottom+120)continue;
+  const alpha=.38+.62*smooth(dark),prior=wispAt(route,time-.12);
+  m.lights.push({owner:route.id,x:head.x,y:head.ground,height:head.ground-head.y,dustY:head.y,velocityX:(head.x-prior.x)/.12,velocityY:(head.y-prior.y)/.12,radius:89,intensity:.54*alpha,color:route.phase>4.5?'#bc9bff':'#60ffe1'});
+  subjects.push({depth:head.ground,wisp:{route,t:time,alpha}});
+ }
+ return m;
 }

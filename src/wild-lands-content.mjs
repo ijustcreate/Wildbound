@@ -1,3 +1,5 @@
+import {HOGWARTS_FOREST,FOREST_PLACES} from './hogwarts-forest-layout.mjs';
+import {OLTHOI_SITE,CLASSIC_OLTHOI_SITE} from './olthoi-island-layout.mjs';
 import {caches,cacheHint,keyFor,locks} from './regional-caches.mjs';
 import {forgeRoll,count} from './items.mjs';
 import {FERN_GLADE} from './fern-glade.mjs';
@@ -35,13 +37,13 @@ export const WILD_LANDS_SITES=[
  {id:'reliquary',name:'Veil Reliquary',x:8000,y:4450,kind:'stones',room:'shadow',item:'potion',qty:2},
  VEIL_GLAIVE_CHEST,
  {id:'greywake-summit',name:'Greywake Summit',x:17900,y:6500,kind:'lookout',item:'potion',qty:3},
- ...WILD_COASTAL_SITES,
+ ...WILD_COASTAL_SITES,OLTHOI_SITE,CLASSIC_OLTHOI_SITE,
  {id:'the-nothing',name:'The Nothing',kind:'landmark',...NOTHING_PORTAL,approach:NOTHING_SHORE},
  {id:'northern-lighthouse',name:'Northern Lighthouse',kind:'landmark',...TWILIGHT_LIGHTHOUSE,approach:{x:TWILIGHT_LIGHTHOUSE.x,y:TWILIGHT_LIGHTHOUSE.y+76}},
  {id:'buried-pyramid',name:'Buried Pyramid',kind:'landmark',...NORTH_PYRAMID,approach:{x:NORTH_PYRAMID.x,y:NORTH_PYRAMID.y+57}},
  {id:FOSSIL_HOLLOW.id,name:FOSSIL_HOLLOW.name,kind:'landmark',x:FOSSIL_HOLLOW.x,y:FOSSIL_HOLLOW.y},
  {id:'hollow-cache',name:'Smuggler’s Cache',x:8570,y:5500,kind:'wreck-cache',room:HOLLOW_ROOM,item:'stamina_potion',qty:3},
- BRINEBELL,...BRINEBELL_DOCKS.slice(1).map(d=>({id:d.id,name:d.name,x:d.x,y:d.y,kind:'landmark'})),
+ HOGWARTS_FOREST,...FOREST_PLACES,BRINEBELL,...BRINEBELL_DOCKS.slice(1).map(d=>({id:d.id,name:d.name,x:d.x,y:d.y,kind:'landmark'})),
 ];
 function state(t){return t.wildExploration??={discovered:new Set(),opened:new Set(),nextCheck:0};}
 export const wildSiteVisible=(d,site)=>(d.activeRoom||null)===(site.room||null);

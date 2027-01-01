@@ -268,7 +268,7 @@ function baseDrawStationSubject(c,d,o,time,renderer,players){const s=d.station;
  drawStationCargo(c,o.kind,x,y,time);
 
 }
-export function drawStationLights(c,d,time,night,layer='both'){
+export function drawStationLights(c,d,time,night,layer='both',onBulb){
  const m=c.getTransform?.();
  const view=m&&m.a>0&&m.d>0&&!m.b&&!m.c?{
   left:-m.e/m.a,top:-m.f/m.d,right:(c.canvas.width-m.e)/m.a,bottom:(c.canvas.height-m.f)/m.d,
@@ -284,6 +284,7 @@ export function drawStationLights(c,d,time,night,layer='both'){
     l.ground=stationPoint(world,{x:local.x+ground.x,y:local.y+ground.y});
    }
    drawStationLightPool(c,l,night,layer);
+   if(onBulb&&layer!=='ground'&&l.raise)onBulb(l);
   }
  }
 }

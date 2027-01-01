@@ -1,3 +1,5 @@
+import {oceanArrivalPhase,shoreArrival} from '../../ocean-swell.mjs';
+import {railwaySurface} from '../../railway-water.mjs';
 import {REEDWATCH_BANKS as banks,REEDWATCH_BASIN as bounds,REEDWATCH_LANDING as landing,REEDWATCH_PLANKS,REEDWATCH_RETURN} from '../../reedwatch-layout.mjs';
 import {drawCastleFlagstones} from '../../wild-castle-interior-art.mjs';
 import {box,line,oval,raster,pick,noise,relief,glow,gem} from '../sister-temple/sister-pixels.mjs';
@@ -183,6 +185,37 @@ function boardwalk(c){
    piling(c,x,y,i%2);
   }
  }
+}
+// The boardwalk floor is baked. Animate only actual exposed waterline feet,
+// following identical front-timber and edge-piling spacing as boardwalk().
+export function drawMarshBoardwalkWakes(c,g,view){
+ const water=(x,y)=>railwaySurface(g.trainTest.design,x,y),wet=(x,y)=>water(x,y)!=='grass';
+ let count=0;c.save();c.globalAlpha*=.58;
+ // Marsh planks have closely spaced little feet; three short pale contacts
+ // and one broken leeward ripple per wet post give calm water, not ocean surf.
+ const wake=(x,y,r,allowed)=>{
+  if(x+12<view.left||x-12>view.right||y+12<view.top||y-12>view.bottom||!allowed)return;
+  const phase=shoreArrival(oceanArrivalPhase(x,y),g.time),drift=Math.round(phase*2);
+  for(const [u,v,w,color] of [
+   [-r-3,1,4,'#a6cfc28f'],[r,2,4,'#afdbcb9f'],
+   [-r+drift,4,4,'#c4e4d6a8'],[1+drift,6+Math.round(phase*3),3,'#8ab6ac89']]){
+   const a=x+u,b=y+v;if(!wet(a,b)||!wet(a+w-1,b))continue;
+   c.fillStyle=color;c.fillRect(a,b,w,1);count++;
+  }
+ };
+ for(const r of decks){
+  const {x,y,w,h}=r;
+  if(x+w+20<view.left||x-20>view.right||y+h+20<view.top||y-20>view.bottom)continue;
+  for(let u=0;u<w;u+=23){const px=x+u+3,py=y+h+11;wake(px,py,3,wet(px,py));}
+  const across=r.axis==='x',length=across?w:h;
+  for(const side of [0,1])for(let i=10;i<length-6;i+=33){
+   const px=across?x+i:x+w*side,py=across?y+h*side:y+i;
+   if(decks.some(a=>a!==r&&inside(a,px,py,8)))continue;
+   const edge=side?8:-8;
+   wake(px,py+3,4,wet(px+(across?0:edge),py+3+(across?edge:0)));
+  }
+ }
+ c.restore();return count;
 }
 let floor,work,queued=false;
 function* build(design){

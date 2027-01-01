@@ -6,12 +6,12 @@ import {pickup,hasDeck,onRvRoof,ladderEntry,beginRvClimb,rearEntry,deckHeight,ca
 import {carProject} from './car-projection.mjs';
 const previousPose=new WeakMap();
 const pushScenery=new WeakMap();
-const contactFrames=new WeakMap(),ramPressure=new WeakMap();
+const contactFrames=new WeakMap(),ramPressure=new WeakMap(),motionFrames=new WeakMap(),bodyImpactTimes=new WeakMap();
 const RAM_INTERVAL=.12;
 import {onCourt} from './maple-court.mjs';
 import {crossTimeSpeed,sameCarEra,mapleWestActive} from './car-time.mjs';
-import {tickTimeBarrierVisual} from './car-time-speed.mjs';
-import {driveSpeed,handlingFor,steerCar} from './car-handling.mjs';
+import {tickTimeBarrierVisual,TIME_CROSSING_SPEED} from './car-time-speed.mjs';
+import {driveSpeed,handlingFor,steerCar,roadVehicle,recordRoadGroundSpeed} from './car-handling.mjs';
 import {mailboxLoot,openWorldChest} from './world-chest.mjs';
 import {tickVehicleIceLoad} from './vehicle-ice-load.mjs';
 import {releaseMysteryMachineScooby} from './scooby-pet.mjs';
@@ -144,7 +144,7 @@ export function enterOrExitHouseVehicle(g,p){
 export function toggleGarageDoor(g,p){if(mapleWestActive(g,p))return false;const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage'&&!d.destroyed);if(!d)return false;setHouseDoorOpen(d,!d.open,g.time||0);g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
 export function vehicleMotion(g,p,input,dt,deferTravel=false){
  const v=houseVehicleForPlayer(g,p);if(!v||vehicleDriver(g,v)!==p)return {dx:0,dy:0};
- v.bodyContact=false;contactFrames.delete(v);
+ v.bodyContact=false;contactFrames.delete(v);motionFrames.delete(v);
  if(v.submerging){v.speed=0;v.engineOn=false;return {dx:0,dy:0};}
  const pad=p.device?.startsWith('pad:'),keyboard=clamp(-(input.y||0),-1,1);
  const gas=pad?clamp(input.vehicleGas||0,0,1):Math.max(0,keyboard);
@@ -178,7 +178,7 @@ export function vehicleMotion(g,p,input,dt,deferTravel=false){
  // Keep sub-tenth-unit propulsion at high refresh rates: light RV throttle can start below .1.
  if(Math.abs(v.speed)<.1&&(v.braking||power<=0||!v.engineOn))v.speed=0;
  if(!v.hover&&(shallow||deep))v.speed*=Math.exp(-(deep?3.5:1.8)*dt);
- if(!deferTravel)crossTimeSpeed(g,p,v,oldSpeed);
+ if(!deferTravel&&!roadVehicle(v))crossTimeSpeed(g,p,v,oldSpeed);
  v.reverse=v.speed<-.1;
  if(profile)v.wheelAngle=steerCar(v,profile,wheelBase,steer,dt);
  else{
@@ -202,13 +202,14 @@ export function vehicleMotion(g,p,input,dt,deferTravel=false){
   }
  }
  const travel=(oldSpeed+v.speed)*.5*Math.cos(v.wheelAngle)*dt;
- v.wheelRotation=(v.wheelRotation||0)+travel/(pickup(v)?14:10);
+ const wheelBefore=v.wheelRotation||0;v.wheelRotation=wheelBefore+travel/(pickup(v)?14:10);
  const turn=travel/wheelBase*Math.tan(v.wheelAngle),mid=oldHeading+turn*.5;
  v.heading=oldHeading+turn;v.steer=steer;v.moving=Math.abs(v.speed)>5;v.wet=shallow;
  if(!v.voidSkiff&&Math.abs(v.speed)>125&&Math.abs(steer)>.72&&(v.skidSoundCooldown||0)<=0){g.onSound?.('vehicleSkid',v);v.skidSoundCooldown=.62;}
  v.skidSoundCooldown=Math.max(0,(v.skidSoundCooldown||0)-dt);
- return {dx:Math.sin(mid)*travel+(Math.sin(v.heading)-Math.sin(oldHeading))*wheelBase*.5,
+ const motion={dx:Math.sin(mid)*travel+(Math.sin(v.heading)-Math.sin(oldHeading))*wheelBase*.5,
   dy:-Math.cos(mid)*travel-(Math.cos(v.heading)-Math.cos(oldHeading))*wheelBase*.5};
+ if(roadVehicle(v))motionFrames.set(v,{oldSpeed,intendedSpeed:v.speed,oldHeading,oldWheel:wheelBefore,turn,deferTravel});return motion;
 }
 export function vehicleColliderBlocked(g,p,x,y){
  const v=houseVehicleForPlayer(g,p);if(!v)return false;
@@ -280,7 +281,7 @@ export function hitVehicleTree(g,p,oldX,oldY,dt=0,requested=0){
  const clear=dt>0&&clearedRamContact(g,p,contacts);
  v.effects??={tracks:[],splashes:[],hitCooldown:0};v.effects.hitCooldown=.45;v.damage=(v.damage||0)+speed*.025;
  // A breakable trunk/rock can give way, while a surviving obstacle still slows us.
- v.speed*=clear?.86:dt>0?.55:-.12;g.onSound?.('carHit',v);return true;
+ v.speed*=clear?.86:dt>0?.55:roadVehicle(v)?0:-.12;g.onSound?.('carHit',v);return true;
 }
 export function syncHouseVehicle(g,p){const v=houseVehicleForPlayer(g,p);if(!v)return;v.x=p.x;v.y=p.y;if(previousPose.has(v)){carryDeck(g,v,previousPose.get(v));previousPose.delete(v);}v.moving=Math.abs(v.speed||0)>5;p.faceX=Math.sin(v.heading||0);p.faceY=-Math.cos(v.heading||0);v.occupants={...occupiedSeats(v)};}
 export function tickVehicleEffects(g,v,dt){
@@ -330,9 +331,34 @@ export function vehicleBumper(v,sign=Math.sign(v.speed)||1){
  const fx=Math.sin(v.heading||0)*sign,fy=-Math.cos(v.heading||0)*sign;
  return {x:v.x+fx*(v.h||144)*.5,y:v.y+fy*(v.h||144)*.5,faceX:fx,faceY:fy};
 }
+function settleRoadMotion(g,p,v,oldX,oldY,dt,requested){
+ const frame=motionFrames.get(v);if(!roadVehicle(v)||!frame||!(dt>0))return;
+ motionFrames.delete(v);
+ const moved=Math.hypot(p.x-oldX,p.y-oldY),fraction=requested>.00001?clamp(moved/requested,0,1):1;
+ const contacts=contactFrames.get(v),clear=clearedRamContact(g,p,contacts),solid=v.bodyContact||((contacts?.length||fraction<.06)&&!clear);
+ if(solid&&requested>.00001){
+  const before=Math.abs(frame.intendedSpeed),retained=fraction<.06?0:Math.min(.92,fraction*(.65+.35*fraction));v.speed=Math.sign(v.speed||frame.intendedSpeed)*Math.min(Math.abs(v.speed||0),before*retained);
+  if(Math.abs(v.speed)<.45)v.speed=0;
+  // Do not integrate wheel rotation or steering from rejected displacement.
+  // Correct deck/roof riders via the existing real pose transform.
+  const previous={x:v.x,y:v.y,heading:v.heading,w:v.w,h:v.h,kind:v.kind};
+  v.heading=frame.oldHeading+frame.turn*fraction;v.wheelRotation=frame.oldWheel+(v.wheelRotation-frame.oldWheel)*fraction;
+  if(hasDeck(v)&&Math.abs(previous.heading-v.heading)>.00001)carryDeck(g,v,previous);
+  p.faceX=Math.sin(v.heading);p.faceY=-Math.cos(v.heading);
+  if(before-Math.abs(v.speed)>18&&before>25&&(g.time||0)-(bodyImpactTimes.get(v)??-Infinity)>.28){bodyImpactTimes.set(v,g.time||0);if(!(v.effects?.hitCooldown>0)&&!(v.effects?.structureCooldown>0))g.onSound?.('carHit',v);}
+ }else if(fraction<.99&&requested>.00001){
+  // A cleared obstruction may retain momentum but tires still follow the
+  // distance actually traveled on that contact frame.
+  v.wheelRotation=frame.oldWheel+(v.wheelRotation-frame.oldWheel)*fraction;
+ }
+ recordRoadGroundSpeed(v,solid||clear||fraction>.9999?v.speed:v.speed*fraction);v.reverse=v.speed<-.1;v.moving=Math.abs(v.speed)>5;
+ // Generic interior/classic-world callers formerly crossed before movement
+ // was accepted. Wilds retains its own post-contact crossing call.
+ if(v.kind==='time-machine'&&!frame.deferTravel&&fraction>=.8&&requested>.00001)crossTimeSpeed(g,p,v,frame.oldSpeed);
+}
 export function resolveVehicleImpact(g,p,oldX,oldY,dt=0,requested=0){
  const v=houseVehicleForPlayer(g,p);if(!v)return;const speed=Math.abs(v.speed||0);
- if(v.bodyContact){v.speed=speed>70?-Math.sign(v.speed)*speed*.08:0;ramPressure.delete(v);v.bodyContact=false;return;}
+ if(v.bodyContact){if(roadVehicle(v)&&dt>0)settleRoadMotion(g,p,v,oldX,oldY,dt,requested);else v.speed=speed>70?-Math.sign(v.speed)*speed*.08:0;ramPressure.delete(v);v.bodyContact=false;return;}
  const contacts=contactFrames.get(v),touching=dt>0&&requested>0&&contacts?.length;
  const stopped=touching&&Math.hypot(p.x-oldX,p.y-oldY)<requested*.55;
  const bumper=vehicleBumper(v),fx=bumper.faceX,fy=bumper.faceY;
@@ -357,6 +383,7 @@ export function resolveVehicleImpact(g,p,oldX,oldY,dt=0,requested=0){
    }
   }
  }else ramPressure.delete(v);
+ if(roadVehicle(v)&&dt>0)settleRoadMotion(g,p,v,oldX,oldY,dt,requested);
  if(speed<14)return;
  v.effects??={tracks:[],splashes:[],hitCooldown:0};
  // Retain explicit legacy bumper impact callers (editor/tests); live motion
@@ -369,6 +396,6 @@ export function resolveVehicleImpact(g,p,oldX,oldY,dt=0,requested=0){
  if(damageDebug.player){traceCircle(g,'player',bumper.x,bumper.y,(v.w||96)*.5+18,'Vehicle bumper',p,'sample');traceCircle(g,'player',p.x,p.y,(v.w||96)*.5,'Vehicle body',p,'sample');}
  const enemy=(g.enemies||[]).find(e=>e.hp>0&&!e.room&&Math.hypot(e.x-bumper.x,e.y-bumper.y)<(v.w||96)*.5+18||e.hp>0&&!e.room&&Math.hypot(e.x-p.x,e.y-p.y)<(v.w||96)*.5);
  if(enemy){v.effects.hitCooldown=.35;const amount=5+speed*.12+speed*speed*.002;
-  damageEnemy(enemy,amount,'physical',{g,p});if(!stationaryCreature(enemy)){enemy.x+=fx*Math.min(70,speed*.22);enemy.y+=fy*Math.min(70,speed*.22);}applyTimedStatus(enemy,'stun',.15+speed/900);g.effects?.push({x:enemy.x,y:enemy.y,text:'CAR HIT',color:'#ffd58a',life:.5});g.onSound?.('carHit',v);
+  damageEnemy(enemy,amount,'physical',{g,p});if(!stationaryCreature(enemy)){enemy.x+=fx*Math.min(70,speed*.22);enemy.y+=fy*Math.min(70,speed*.22);}applyTimedStatus(enemy,'stun',.15+speed/900);g.effects?.push({x:enemy.x,y:enemy.y,text:'CAR HIT',color:'#ffd58a',life:.5});g.onSound?.('carHit',v);if(roadVehicle(v)&&dt>0)v.speed*=.90;
  }
 }

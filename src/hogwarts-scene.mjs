@@ -1,3 +1,4 @@
+import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {paintActorAO} from './ambient-occlusion.mjs';
 import {drawStarGlobeFloor,starGlobeSubjects} from './starglobe-art.mjs';
 import {drawKnownHearthRunes} from './floo-travel.mjs';
@@ -211,6 +212,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  drawHogwartsDuellingStatus(ctx,g);
  ctx.restore();
  drawTwilightWorld(renderer,g,w,h);
+ applyCinematicWorldBlur(renderer,g,w,h,party);
  const observer=observatoryViewer(g);
  const viewing=observer&&(!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(observer.id));
  const speech=!viewing&&hogwartsCastSpeech(g);

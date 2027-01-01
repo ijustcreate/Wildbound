@@ -1,3 +1,4 @@
+import {olthoiHiveTargets} from './olthoi-hive-runtime.mjs';
 import {spawnHiveAcid} from './hive-acid.mjs';
 import {applyTimedStatus,captureTimedStatusFrame,finishTimedStatusFrame} from './timed-status.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
@@ -701,7 +702,7 @@ for (const event of EVENTS) {
 import {enemyCanSeeTarget,forgetHiddenTarget} from './enemy-sight.mjs';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-import {playCameraZoom} from './render-settings.mjs';
+import {graphicsCameraZoom} from './render-settings.mjs';
 import {drivingCameraTarget} from './driving-camera.mjs';
 export function cameraTarget(players, w, h, reveal = null, mapMode='bounded', north=0) {
   const points = players.length ? players : [{ x: CENTER, y: CENTER }];
@@ -712,7 +713,7 @@ export function cameraTarget(players, w, h, reveal = null, mapMode='bounded', no
     minY = Math.min(...ys),
     maxY = Math.max(...ys);
   const fit=Math.max(mapMode==='boundless'?.5:.1,Math.min(w/(maxX-minX+128),h/(maxY-minY+128)));
-  const zoom=playCameraZoom(players,fit);
+  const zoom=graphicsCameraZoom(players,fit);
   const halfW = w / zoom / 2,
     halfH = h / zoom / 2;
   return {
@@ -1993,6 +1994,7 @@ export class Game {
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
       let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p,this)&&(e.kind==='succubus'||!isCharmed(p))));
+      alive=olthoiHiveTargets(this,e,alive);
       alive=overlookGhostTargets(this,e,alive);
       observeEnemyAggro(this,e,alive,creatures[e.kind]?.stats?.detection);
       if(e.trialRole==='shadow'||e.trialRole==='spirit'||e.reedwatchFighter==='ventress'){if(e.hp>0&&e.faction!=='ally')tickVentress(this,e,alive,dt);continue;}

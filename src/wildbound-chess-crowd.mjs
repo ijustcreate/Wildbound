@@ -1,4 +1,4 @@
-import {safeChessSpectatorAnchor} from './wildbound-chess-view.mjs';
+import {CAPTURED_SCALE,railCell,createRailLayout,railLayoutKey,planRailScene,railScenePose} from './wildbound-chess-rail-navigation.mjs';
 import {pickChessVignette} from './wildbound-chess-vignettes.mjs';
 import {balloon} from './wildbound-chess-balloon.mjs';
 import {drawResurrectionLight} from './level-up.mjs';
@@ -80,90 +80,92 @@ export function cheerBubble(c,x,y,{icon,t,boo},bounds) {
   c.restore();
 }
 
-function summon(c,x,y,age,layer){
+function summon(c,x,y,age,layer,scale=CAPTURED_SCALE){
   c.save();
   c.translate(x,y);
-  c.scale(.34,.34);
+  c.scale(.34*scale,.34*scale);
   drawResurrectionLight(c,{resurrectionLightAt:0},age/500,0,0,layer);
   c.restore();
 }
 
 
-const railSlots=[7,3,11,1,9,5,13,0,8,4,12,2,10,6,14];
-const smooth=t=>t*t*(3-2*t);
-export function chessRailCell(side,i) {
-  const slot=railSlots[i]??i;
-  return [side==='w'?(slot%2?-.90:-1.72):(slot%2?8.90:9.72),4+(slot-7)*.42];
+// Reserve a full army's homes in each enabled rail before placing the first
+// capture. Camera rotation reprojects the rails instead of clamping figures
+// back over the board. Layout changes invalidate an old screen-space route.
+export const chessRailCell=railCell;
+export function chessSpectatorLayout(state){
+ const need={w:state.teams?.w?.regular?0:15,b:state.teams?.b?.regular?0:15};
+ const view=state.drawnView,bounds=state.railBounds,meadow=state.boardType==='meadow';
+ const key=railLayoutKey(view,bounds,meadow,need);
+ if(state.railLayout?.key!==key){
+  state.railLayout={...createRailLayout(view,bounds,meadow,need),key};
+  if(state.vignette?.plan&&state.vignette.layoutKey!==key)state.vignette=null;
+ }
+ return state.railLayout;
 }
-export function railPose(view,side,i,now,age,bounds){
-  const [col,row]=chessRailCell(side,i);
-  const walk=smooth(clamp((age-390)/580));
-  const spawnRow=row+(row<4?-.39:.39);
-  const offset=spawnRow+(row-spawnRow)*walk;
-  const anchor=(x,y)=>safeChessSpectatorAnchor(x,y+7,bounds);
-  const [x,y]=anchor(...view.point(col,offset));
-  const [tx,ty]=view.point(walk<1?col:col+(side==='w'?1:-1),walk<1?row:offset);
-  const [px,py]=view.point(col,offset);
-  return {x,y,direction:facingIndex(tx-px,(ty-py)*21/13),moving:age>=390&&walk<1,
-    start:anchor(...view.point(col,spawnRow))};
+export function chessSpectatorHome(state,side,i){
+ const layout=chessSpectatorLayout(state);return layout.home[side][i]??null;
 }
-
+export function railPose(view,side,i,now,age,bounds,home=null,scale=CAPTURED_SCALE){
+ const [col,row]=railCell(side,i);
+ const pt=home??(()=>{const [x,y]=view.point(col,row);return {x,y:y+7};})();
+ const [tx,ty]=view.point(side==='w'?.5:7.5,row);
+ // The summon arrives at an already reserved free footing. No automatic
+ // slide through an occupied row, nor a board-clamped duplicate anchor.
+ return {x:pt.x,y:pt.y,direction:facingIndex(tx-pt.x,(ty-pt.y)*21/13),moving:false,start:[pt.x,pt.y],boardScale:scale};
+}
 export function spectatorsAt(state,now,winner) {
-  const people=[];
-  for(const side of ['w','b']){
-    if(state.teams?.[side]?.regular)continue;
-    state.spectators[side].forEach((move,i)=>{
-      if(state.reviewMotion?.captures.has(move))return;
-      const age=now-(state.arrivals.get(move)??-Infinity);
-      if(age<0)return;
-      const pose=railPose(state.drawnView,side,i,now,age,state.railBounds);
-      const arrival=state.crowd?.move===move;
-      const cheer=age>=1050?crowdEmote(side,i,now,state.crowd,winner,arrival):null;
-      const hop=cheer&&!cheer.boo?Math.round(3*Math.abs(Math.sin(cheer.t*Math.PI*(1+cheer.icon%3)))):0;
-      const animation=pose.moving?{clip:'walk',phase:(age-390)/610}:{idle:chessIdle(now,64+i+(side==='w'?0:16))};
-      people.push({...pose,...animation,age,side,i,id:move,piece:move.capture,cheer,hop,spectator:true});
-    });
-  }
-  const byId=new Map(people.map(person=>[person.id,person]));
-  if(state.vignette&&(!state.vignette.actors.every(actor=>byId.has(actor.id))||now>=state.vignette.started+state.vignette.duration))state.vignette=null;
-  if(!state.vignette&&!winner&&!state.motion&&!state.reviewMotion&&!state.ceremony&&state.vignettes){
-    state.vignette=pickChessVignette(state.vignettes,people.filter(p=>p.age>=1400).map(p=>({id:p.id,type:p.piece,side:p.side})),now);
-  }
-  const scene=state.vignette;
-  if(!scene)return people;
-  const elapsed=now-scene.started;
-  const reach=smooth(clamp(elapsed/620))*smooth(clamp((scene.duration-elapsed)/640));
-  const finish=scene.duration-640;
-  const base=scene.actors.map(({id})=>({...byId.get(id)}));
-  scene.actors.forEach(({id,emote,text},index)=>{
-    const actor=byId.get(id);
-    const own=base[index], host=base[scene.move==='approach'?1:0];
-    const travels=scene.move==='gather'?index>0:scene.move==='approach'&&index===0;
-    const other=base[index===0?1:0];
-    if(travels&&host){
-      const sign=own.x<host.x?-1:own.x>host.x?1:index%2?1:-1;
-      const [ex,ey]=safeChessSpectatorAnchor(host.x+sign*(14+Math.max(0,index-1)*5),host.y+(index%2?6:-7),state.railBounds);
-      actor.x=own.x+(ex-own.x)*reach;
-      actor.y=own.y+(ey-own.y)*reach;
-      actor.moving=elapsed<620||elapsed>finish;
-      if(actor.moving){actor.clip='walk'; actor.phase=now/540+index*.25;}
-      if(elapsed>finish)actor.direction=facingIndex(own.x-ex,(own.y-ey)*21/13);
-      else actor.direction=facingIndex(host.x-actor.x,(host.y-actor.y)*21/13);
-    }else if(other)actor.direction=facingIndex(other.x-own.x,(other.y-own.y)*21/13);
-    const voices=scene.actors.map((beat,i)=>beat.text?i:-1).filter(i=>i>=0);
-    const voice=voices.indexOf(index);
-    const span=Math.min(1120,(scene.duration-1200)/Math.max(1,voices.length));
-    const cue=600+Math.max(0,voice)*span;
-    const u=clamp((elapsed-580)/750);
-    actor.scene={emote,text:voice>=0&&elapsed>=cue&&elapsed<cue+span-80?text:'',phase:u,alpha:clamp(Math.min((elapsed-550)/260,(finish+80-elapsed)/240))};
-    actor.cheer=null;
-    if(!actor.moving&&['hop','laugh','cheer','gasp'].includes(emote))actor.hop=Math.round(4*Math.abs(Math.sin(Math.PI*u*(emote==='laugh'?3:1))));
+ const layout=chessSpectatorLayout(state),people=[];
+ for(const side of ['w','b']){
+  if(state.teams?.[side]?.regular)continue;
+  state.spectators[side].forEach((move,i)=>{
+   if(state.reviewMotion?.captures.has(move))return;
+   const age=now-(state.arrivals.get(move)??-Infinity),home=layout.home[side][i];
+   if(age<0||!home)return;
+   const pose=railPose(state.drawnView,side,i,now,age,state.railBounds,home,layout.scale);
+   const arrival=state.crowd?.move===move;
+   const cheer=age>=1050?crowdEmote(side,i,now,state.crowd,winner,arrival):null;
+   const hop=cheer&&!cheer.boo?Math.round(2*layout.scale*Math.abs(Math.sin(cheer.t*Math.PI*(1+cheer.icon%3)))):0;
+   people.push({...pose,idle:chessIdle(now,64+i+(side==='w'?0:16)),age,side,i,id:move,piece:move.capture,cheer,hop,spectator:true});
   });
-  return people;
+ }
+ const byId=new Map(people.map(person=>[person.id,person]));
+ if(state.vignette&&(!state.vignette.actors.every(actor=>byId.has(actor.id))||now>=state.vignette.started+state.vignette.duration))state.vignette=null;
+ if(!state.vignette&&!winner&&!state.motion&&!state.rotation&&!state.reviewMotion&&!state.ceremony&&state.vignettes){
+   const candidate=pickChessVignette(state.vignettes,people.filter(p=>p.age>=1400).map(p=>({id:p.id,type:p.piece,side:p.side,x:p.x,y:p.y})),now,{scale:layout.scale});
+   if(candidate){
+    const plan=planRailScene(candidate,people,layout);
+    if(plan){
+     state.vignette={...candidate,plan,duration:plan.duration,layoutKey:layout.key};
+     state.vignettes.readyAt=Math.max(state.vignettes.readyAt,now+plan.duration+10000);
+    }
+   }
+ }
+ const scene=state.vignette;if(!scene?.plan)return people;
+ const elapsed=now-scene.started,{plan}=scene;
+ const voices=scene.actors.map((beat,i)=>beat.text?i:-1).filter(i=>i>=0);
+ const span=Math.min(1120,plan.talk/Math.max(1,voices.length));
+ for(const {id} of scene.actors){
+  const actor=byId.get(id),pose=railScenePose(plan,id,elapsed);
+  if(!pose)continue;
+  actor.x=pose.x;actor.y=pose.y;actor.moving=pose.moving;
+  if(actor.moving){actor.clip='walk';actor.phase=pose.phase;actor.direction=facingIndex(pose.dx,pose.dy*21/13);}
+ }
+ scene.actors.forEach(({id,emote,text},index)=>{
+  const actor=byId.get(id),host=byId.get(scene.actors[scene.move==='approach'?1:0]?.id);
+  const other=actor===host?byId.get(scene.actors[index===0?1:0]?.id):host;
+  if(!actor.moving&&other)actor.direction=facingIndex(other.x-actor.x,(other.y-actor.y)*21/13);
+  const talkAge=elapsed-plan.out,voice=voices.indexOf(index),cue=Math.max(0,voice)*span;
+  const phase=clamp(talkAge/750),alpha=clamp(Math.min(talkAge/260,(plan.talk-talkAge)/240));
+  actor.scene={emote,text:voice>=0&&talkAge>=cue&&talkAge<cue+span-80?text:'',phase,alpha,scale:layout.scale};
+  actor.cheer=null;
+  if(!actor.moving&&alpha>0&&['hop','laugh','cheer','gasp'].includes(emote))actor.hop=Math.round(3*layout.scale*Math.abs(Math.sin(Math.PI*phase*(emote==='laugh'?3:1))));
+ });
+ return people;
 }
 
 export function drawChessEmote(c,x,y,scene,bounds){
-  const {emote,text,alpha,phase}=scene;
+  const {emote,text,alpha,phase,scale=1}=scene;
   if(alpha<=0)return;
   c.save();
   c.globalAlpha=alpha;
@@ -175,7 +177,7 @@ export function drawChessEmote(c,x,y,scene,bounds){
     const w=Math.ceil(c.measureText(words).width)+10;
     const l=bounds?.left??-70,r=bounds?.right??462;
     const cx=Math.round(Math.max(l+w/2,Math.min(r-w/2,x)));
-    const cy=Math.round(Math.max((bounds?.top??-43)+8,y-34-Math.sin(phase*Math.PI)*3));
+    const cy=Math.round(Math.max((bounds?.top??-43)+8,y-34*scale-Math.sin(phase*Math.PI)*3*scale));
     balloon(c,cx-w/2,cy-7,w,12,cx,true,emote==='sad'?'#e4edff':'#fff1cf','#48333b');
     c.fillStyle=emote==='heart'||emote==='kind'?'#a33f59':'#48333b';
     c.fillText(words,cx,cy+1);
@@ -184,15 +186,15 @@ export function drawChessEmote(c,x,y,scene,bounds){
     c.fillStyle=emote==='meditate'?'#f5d795':'#ffdf8d';
     const rise=Math.round(phase*5);
     for(const d of [-1,1]){
-      c.fillRect(Math.round(x)+d*(8+rise),Math.round(y)-14-rise,2,2);
-      c.fillRect(Math.round(x)+d*(12+rise),Math.round(y)-9-rise,1,1);
+      c.fillRect(Math.round(x)+d*Math.round((8+rise)*scale),Math.round(y)-Math.round((14+rise)*scale),2,2);
+      c.fillRect(Math.round(x)+d*Math.round((12+rise)*scale),Math.round(y)-Math.round((9+rise)*scale),1,1);
     }
   }
   c.restore();
 }
 
-export function drawSpectator(c,state,{x,y,direction,idle,clip,phase,start,age,side,piece,hop,scene}) {
-  if(age<900)summon(c,...start,age,'back');
+export function drawSpectator(c,state,{x,y,direction,idle,clip,phase,start,age,side,piece,hop,scene,boardScale=CAPTURED_SCALE}) {
+  if(age<900)summon(c,...start,age,'back',boardScale);
   if(age>=120){
     c.save();
     c.globalAlpha=clamp((age-120)/200);
@@ -203,8 +205,8 @@ export function drawSpectator(c,state,{x,y,direction,idle,clip,phase,start,age,s
       if(['bow','nod','salute'].includes(scene.emote))c.rotate(lean*.15*(direction<4?1:-1));
       if(scene.emote==='wave')c.rotate(Math.sin(scene.phase*Math.PI*4)*.12);
     }
-    drawSoldier(c,{piece,x:0,y:0,direction,idle,clip,phase},state.teams[side]);
+    drawSoldier(c,{piece,x:0,y:0,direction,idle,clip,phase,boardScale},state.teams[side]);
     c.restore();
   }
-  if(age<900)summon(c,...start,age,'front');
+  if(age<900)summon(c,...start,age,'front',boardScale);
 }

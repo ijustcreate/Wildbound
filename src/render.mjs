@@ -1,8 +1,10 @@
+import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {diagnosticLightingViewEnabled,withDiagnosticMaterials,preserveDiagnosticLighting} from './ao-lighting-view.mjs';
 import {paintSceneryAO,aoMaterial,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {lootScavengerSubjects,lootScavengerPresentation} from './loot-scavengers.mjs';
 import {drawLootScavengerRat,drawLootScavengerHoles,drawScavengerLootTwinkle} from './loot-scavenger-art.mjs';
 import {drawGroundGold,goldGroundRadius} from './ground-gold-art.mjs';
+import {goldBrushPose} from './gold-brush-presentation.mjs';
 import {drawEnemyAwareness} from './enemy-awareness.mjs';
 import {beginBabblefishFrame,finishBabblefishFrame,cancelBabblefishFrame} from './babblefish-emotes.mjs';
 import {damageDebug,drawDamageDebug} from './damage-range-debug.mjs';
@@ -506,7 +508,7 @@ export class Renderer {
         if(!this.visible({x,y:groundY},w,h,40)||!canSee(game,l)||l.quicksandHidden)continue;
         const goldY=groundY+(look?.sink||0); noteTwilightFireCoverage(ctx,x,goldY+3,26,21,true); if(look){ctx.save();ctx.globalAlpha*=look.alpha;}
         if(game.liveEditView?.shadows!==false)paintActorContact(ctx,{x,y:goldY+3,rx:goldGroundRadius(l.qty),ry:3,alpha:.29});
-        drawGroundGold(ctx,x,goldY,l.qty,game.time,l.id);
+        drawGroundGold(ctx,x,goldY,l.qty,game.time,l.id,{jostle:look?.sink?null:goldBrushPose(game,l,x,y)});
         ctx.save();ctx.font='bold 6px monospace';ctx.textAlign='right';
         const label=String(l.qty),width=Math.max(8,label.length*4+2),right=Math.round(x+goldGroundRadius(l.qty));
         ctx.fillStyle='#101e18';ctx.fillRect(right-width,Math.round(goldY+6),width,8);
@@ -1472,6 +1474,7 @@ export class Renderer {
     if(sealCapture)return;
     finishBabblefishFrame(this,game);
     if(game.liveEditView?.weather!==false)drawWeather(ctx, game, w, h);
+    applyCinematicWorldBlur(this,game,w,h);
     preserveDiagnosticLighting(ctx,()=>this.houseRoomTitle(ctx,game,w,h));
     preserveDiagnosticLighting(ctx,()=>drawMysteryTracker(ctx,game,w));
     preserveDiagnosticLighting(ctx,()=>this.lootPrompts(game, w, h));

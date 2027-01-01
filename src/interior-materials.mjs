@@ -1,3 +1,4 @@
+import {paintCachedInterior} from './pixel-material-atlas.mjs';
 const materials={
   wood:['#795c42','#9e764f','#b18a61','#c59e70','#dfbd8b','#8a674b'],
   panel:['#57473d','#755846','#916d50','#ad835c','#cda671','#634c41'],
@@ -78,7 +79,7 @@ function masonrySlabs(c,r,m,isMetal){
   }
 }
 
-export function paintInteriorMaterial(c,r,material='wood',palette){
+function paintInteriorMaterialRaw(c,r,material='wood',palette){
   const m=palette||materials[material]||materials.wood;
   if(r.w<1||r.h<1)return;
   c.save();c.beginPath();c.rect(r.x,r.y,r.w,r.h);c.clip();
@@ -115,6 +116,11 @@ export function paintInteriorMaterial(c,r,material='wood',palette){
     }
   }
   c.restore();
+}
+
+export function paintInteriorMaterial(c,r,material='wood',palette){
+  if(r.w<1||r.h<1)return;
+  paintCachedInterior(c,r,material,palette||materials[material]||materials.wood,paintInteriorMaterialRaw);
 }
 
 // y is the wall's meeting point with the floor. The face projects upward,

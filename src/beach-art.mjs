@@ -1,4 +1,5 @@
 import {drawShoreRockFoam} from './shore-rock-foam.mjs';
+import {drawSupportWake} from './static-support-wake.mjs';
 import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {beachShore,BEACH_PIER} from './beach-world.mjs';
 import {waterAt} from './environment.mjs';
@@ -69,9 +70,11 @@ export function drawBeachGround(c,g,{sx,sy,ex,ey}){
  const p=BEACH_PIER;
  // Rails and piling caps leave the center lane entirely walkable.
  if(ex*32>p.x-12&&sx*32<p.x+p.w+12&&sy*32<p.y+p.h&&ey*32>p.y){
-  for(const x of [p.x-5,p.x+p.w+1])for(let y=p.y+16;y<p.y+p.h-16;y+=48){rect(c,x,y-12,5,15,'#5d4937');rect(c,x-1,y-14,7,3,'#d9b77d');}
+  const water=(x,y)=>beachBedAt(g,x,y),bounds={left:sx*32,top:sy*32,right:ex*32,bottom:ey*32};
+  for(const x of [p.x-5,p.x+p.w+1])for(let y=p.y+16;y<p.y+p.h-16;y+=48){drawSupportWake(c,{x:x+2,y:y+3,halfWidth:3,halfDepth:3},time,water,{bounds});rect(c,x,y-12,5,15,'#5d4937');rect(c,x-1,y-14,7,3,'#d9b77d');}
   rect(c,p.x-4,p.y-8,p.w+8,3,'#dfc194');
   for(const x of [p.x-6,p.x+p.w-5]){
+   drawSupportWake(c,{x:x+5,y:p.y+4,halfWidth:6,halfDepth:4},time,water,{bounds});
    rect(c,x,p.y-26,11,30,'#463126');rect(c,x+2,p.y-23,5,25,'#a56b42');
    rect(c,x-1,p.y-27,13,5,'#e5b675');rect(c,x+2,p.y-26,6,2,'#976040');
    for(const dy of [13,17])rect(c,x-1,p.y-dy,13,3,'#d6ba80');

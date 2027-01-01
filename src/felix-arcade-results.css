@@ -106,3 +106,6 @@
  :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-rank{gap:2px;padding:1px}
  :is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-rank img{height:6px}
 }
+
+/* Logical gamepad focus must remain visible in each independent party board. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-results-visible .cab-results-actions button.cab-result-selected{outline:2px solid #ffdf8f;outline-offset:1px;box-shadow:inset 0 0 0 1px #fff0bc,0 0 5px #ffe6a477!important}

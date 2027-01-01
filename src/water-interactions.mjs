@@ -1,4 +1,6 @@
 import {surfaceArmedSwim} from './swim-equipment.mjs';
+import {pixelLightQuality} from './pixel-light-quality.mjs';
+import {SCHLICK_WATER_GLSL} from './pixel-water-atmosphere.mjs';
 import {drawSnowyOwl} from './snowy-owl-art.mjs';
 import {stationHardscapeHeightAt,stationWaterBlocker} from './railway-station.mjs';
 import {railwaySurface} from './railway-water.mjs';
@@ -109,7 +111,8 @@ function reflectionMasks(g,left,top,ww,hh,iceShelves){
  return {water:hasWater?path:null,ice,dry,iceCells,step};
 }
 const fragment=`precision highp float;
-varying vec2 uv;uniform sampler2D reflection;uniform float time;
+varying vec2 uv;uniform sampler2D reflection;uniform float time;uniform float quality;
+${SCHLICK_WATER_GLSL}
 uniform vec4 view;uniform vec4 swimmers[8];uniform vec4 headings[8];
 uniform vec4 impacts[8];
 void main(){
@@ -157,6 +160,16 @@ void main(){
  vec4 reflected=texture2D(reflection,uv+offset);
  float bands=.72+.28*step(.2,sin(phase*1.8));
  vec3 color=mix(reflected.rgb,vec3(.12,.43,.48),.25);float alpha=reflected.a*.32*bands;
+ if(quality>0.){
+  // Use the actual clipped mirrored donor image. Ripple normals and the
+  // projected camera direction modulate its reflectance; no full scene copy.
+  vec3 normal=normalize(vec3(-.25*cos(phase),-.35*sin(q.x*.12+time*2.),1.));
+  vec3 eye=normalize(vec3(.0,.65+(1.-uv.y)*.28,.72));
+  float f=waterFresnel(dot(normal,eye));
+  float enhanced=clamp(.27+f*2.5,.27,.68);
+  alpha=reflected.a*mix(.32,enhanced,quality*.5)*bands;
+  color=mix(reflected.rgb,vec3(.12,.43,.48),mix(.25,.16+.10*(1.-f),quality*.5));
+ }
  if(trough>alpha){color=vec3(.04,.25,.32);alpha=trough;}
  if(crest>alpha){color=mix(vec3(.26,.66,.69),vec3(.71,.91,.85),step(.45,crest));alpha=crest;}
  gl_FragColor=vec4(color,alpha);
@@ -239,7 +252,7 @@ export class WaterInteractionRenderer{
   gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const pos=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
   const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST);for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-  this.uniforms=Object.fromEntries(['time','view','swimmers[0]','headings[0]','impacts[0]'].map(key=>[key,gl.getUniformLocation(program,key)]));
+  this.uniforms=Object.fromEntries(['time','quality','view','swimmers[0]','headings[0]','impacts[0]'].map(key=>[key,gl.getUniformLocation(program,key)]));
   this.canvas=canvas;this.gl=gl;
  }
  prepareShader(){
@@ -262,7 +275,8 @@ export class WaterInteractionRenderer{
    this.contacts=new WeakMap();this.impactSlots.fill(0);this.impactIndex=0;
    this.iceShelves.clear();this.wildMasks=null;
   }
-  const key=[Math.floor((g.time||0)*24),Math.floor(cam.x/64),Math.floor(cam.y/64),cam.zoom,w,h,g.seed,g.generatedEnvironment,design?.activeRoom,Math.round((g.snowDepth||0)*32)].join(':');
+  const quality=pixelLightQuality(g),optics=quality.water,hz=optics&&(optics===1||globalThis.wildboundHandheld?.enabled)?18:24;
+  const key=[optics,Math.floor((g.time||0)*hz),Math.floor(cam.x/64),Math.floor(cam.y/64),cam.zoom,w,h,g.seed,g.generatedEnvironment,design?.activeRoom,Math.round((g.snowDepth||0)*32)].join(':');
   const shaderReady=this.pendingProgram&&!this.failed&&this.prepareShader();
   if(key!==this.frame||shaderReady){
    const wild=design?.wildLands&&!design.activeRoom;
@@ -376,7 +390,7 @@ export class WaterInteractionRenderer{
     }
     impacts=this.collectImpacts(g,visible);
     if(donors||swimmers||impacts.landings||impacts.steps){
-    const gl=this.gl,u=this.uniforms;gl.uniform1f(u.time,g.time||0);gl.uniform4f(u.view,left,top,ww,hh);gl.uniform4fv(u['swimmers[0]'],positions);gl.uniform4fv(u['headings[0]'],headings);gl.uniform4fv(u['impacts[0]'],this.impactUniforms);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,this.source);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    const gl=this.gl,u=this.uniforms;gl.uniform1f(u.time,g.time||0);gl.uniform1f(u.quality,optics);gl.uniform4f(u.view,left,top,ww,hh);gl.uniform4fv(u['swimmers[0]'],positions);gl.uniform4fv(u['headings[0]'],headings);gl.uniform4fv(u['impacts[0]'],this.impactUniforms);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,this.source);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
    }
    }
    this.emptySurface=!(donors||swimmers||impacts.landings||impacts.steps);
@@ -387,7 +401,7 @@ export class WaterInteractionRenderer{
   if(this.mask){
    const shaded=this.gl&&!this.failed;
    c.save();c.clip(this.mask);c.imageSmoothingEnabled=false;
-   if(!shaded)c.globalAlpha*=.22;
+   if(!shaded)c.globalAlpha*=optics?.23+optics*.025:.22;
    c.drawImage(shaded?this.canvas:this.source,v.left,v.top,v.ww,v.hh);c.restore();
   }
   if(this.iceMask){

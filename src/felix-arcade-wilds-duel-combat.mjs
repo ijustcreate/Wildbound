@@ -32,6 +32,9 @@ export function duelMoveFor(cfg,kind){
  const base=DUEL_MOVES[kind];if(!base)return null;
  const id=cfg?.id||'hero',key=id+':'+kind;if(moveCache.has(key))return moveCache.get(key);
  let startup=base.startup,recovery=base.recovery,active=base.activeFrames;
+ // Shorter neutral reset, with heavies still punishable. Startup/active
+ // and actual strike geometry remain authoritative.
+ if(!base.air&&kind!=='throw'){recovery=Math.max(9,recovery-(base.recovery>=22?3:2));if(base.startup>=10&&kind!=='special')startup-=1;}
  const kick=/kick|sweep|roundhouse|low$/i.test(kind);
  if(id==='imp'){startup=Math.max(3,startup-1);recovery=Math.max(8,recovery-2);}
  if(id==='skeleton'&&kick){startup=Math.max(4,startup-1);active+=1;}
@@ -44,6 +47,11 @@ export function duelMoveFor(cfg,kind){
  if(id==='skeleton'&&!kick&&['light','medium','heavy'].includes(kind))recovery+=1;
  if(id==='werewolf'&&['heavy','heavyKick'].includes(kind)){startup+=1;active+=1;}
  if(id==='skeleton_wizard'&&['light','medium','heavy'].includes(kind)){startup+=1;recovery+=1;}
+ // Arcade tempo: keep active/hit geometry and stun unchanged. Shorter
+ // recovery favors immediate movement and counters without removing heavy
+ // or meter-move commitment. Distinct archetype offsets remain above.
+ startup=Math.max(3,startup-(startup>=12?2:startup>=7?1:0));
+ recovery=Math.max(8,recovery-(recovery>=18?3:recovery>=11?2:1));
 
  const body=DUEL_BODIES[id]||DUEL_BODIES.hero;
  const tall=['uppercut','rising','light','medium','heavy','air','airHeavy'].includes(kind),crouch=['crouchJab','crouchCross'].includes(kind);

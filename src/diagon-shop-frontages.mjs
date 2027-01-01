@@ -1,4 +1,5 @@
 import {block as b, shape as p, line as l} from './diagon-shop-brush.mjs';
+import {paintSlopingShinglePlane,paintRoofRidge,paintSlateDormer,paintRoofChimney} from './diagon-roof-pixel-art.mjs';
 
 const ink='#343c39';
 const amber=['#5a4b3a','#876547','#b98854','#e5b074','#f4d49e'];
@@ -135,6 +136,11 @@ const ridges={
   locksmith:[[57,-131],[31,30]],
 };
 
+export function frontageRoofGeometry(profile){
+ const outline=roofShapes[profile],ridge=ridges[profile];
+ return outline&&ridge?{outline:outline.map(v=>v.slice()),ridge:ridge.map(v=>v.slice())}:null;
+}
+
 function wall(c,x,y,w,h,m) {
   b(c,x,y,w,h,m[0]);b(c,x+2,y+2,w-4,h-4,m[1]);
   for(let row=0;row<h-5;row+=10) {
@@ -153,22 +159,36 @@ function upright(c,x,y,h,trim,width=7) {
 
 export function frontageRoof(c,f) {
   const outline=roofShapes[f.profile],r=f.roof,[start,ridge]=ridges[f.profile];
-  const topEdge=outline.slice(0,4);
   p(c,ink,outline);
   const inset=outline.map(([x,y])=>[Math.round(x*.974),y<0?y+3:y-3]);
   p(c,r[1],inset);
-  p(c,r[0],[start,[topEdge[3][0]-3,topEdge[3][1]+3],[inset[4][0],inset[4][1]],ridge]);
-  p(c,r[2],[inset[0],start,ridge,inset.at(-1)]);
-  l(c,r[3],start[0],start[1],ridge[0],ridge[1],2);
-  c.save();
-  c.beginPath();inset.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
-  for(let y=-116;y<35;y+=9) {
-    for(let x=-115+(y%2?8:0);x<118;x+=24) {
-      const odd=(x+y+f.rank)%5;
-      b(c,x,y,odd?17:10,1,odd===0?r[3]:x<ridge[0]?r[1]:r[2]);
-    }
+  if(f.profile==='greenhouse'){
+    p(c,r[0],[start,inset[3],inset[4],ridge]);
+    p(c,r[2],[inset[0],start,ridge,inset.at(-1)]);
+  }else{
+    c.save();c.beginPath();inset.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
+    // Main roof faces: each course follows its own pitch. End hips have their
+    // own fan of rows (rather than screen-horizontal dashes).
+    const leftEave=inset.at(-1),rightEave=inset.at(-3);
+    const backLeft=inset[0],backRight=inset.at(-4);
+    paintSlopingShinglePlane(c,[start,ridge,leftEave,backLeft],r,f.rank,true);
+    paintSlopingShinglePlane(c,[start,ridge,rightEave,backRight],r,f.rank+9,false);
+    const crown=[(inset[1][0]+inset[2][0])/2,(inset[1][1]+inset[2][1])/2];
+    paintSlopingShinglePlane(c,[start,crown,backLeft,inset[1]],r,f.rank+5,true);
+    paintSlopingShinglePlane(c,[crown,start,inset[2],backRight],r,f.rank+8,false);
+    const foot=inset.at(-2);
+    paintSlopingShinglePlane(c,[ridge,[ridge[0]+1,ridge[1]+1],leftEave,foot],r,f.rank+11,false);
+    paintSlopingShinglePlane(c,[ridge,[ridge[0]+1,ridge[1]+1],foot,rightEave],r,f.rank+12,false);
+    c.restore();
   }
-  c.restore();
+  paintRoofRidge(c,start,ridge,r);
+  // Modest dormers and chimneys on actual slopes, away from existing front
+  // gables and specialty copper/glass structures.
+  if(!['greenhouse','pediment','meridian','awning'].includes(f.profile)){
+    const dx=start[0]<-20?48:-53;
+    paintSlateDormer(c,dx,-44,r,f.wall,f.trim,dx>0?1:-1);
+    if(!['coping','library','borgin'].includes(f.profile))paintRoofChimney(c,dx>0?-84:58,-61,f.wall,r,f.profile==='roost'?16:18);
+  }
   const peaks={library:[-42,1],mansard:[-54,-2,54],gable:[0],coping:[-49],roost:[-54,39],awning:[],pediment:[0],slate:[-37,22],nightglass:[-54,45],borgin:[-53,43],greenhouse:[],meridian:[-66],locksmith:[-38,58]}[f.profile];
   for(const x of peaks) {
     const w=f.profile==='pediment'?78:f.profile==='gable'?53:25;
@@ -200,11 +220,11 @@ export function frontageRoof(c,f) {
   }
   if(f.profile==='coping'||f.profile==='library'){
     const x=f.rank===3?47:-55;
-    wall(c,x,-99,20,34,f.wall);b(c,x-3,-100,26,5,ink);b(c,x-3,-101,24,2,f.trim[2]);
+    paintRoofChimney(c,x,-65,f.wall,r,20);
   }
   if(f.profile==='borgin'){
-    wall(c,49,-122,18,31,f.wall);b(c,46,-124,25,5,ink);b(c,46,-125,25,2,f.roof[3]);
-    wall(c,72,-109,13,21,f.wall);b(c,70,-111,17,4,ink);b(c,70,-112,17,1,f.roof[3]);
+    paintRoofChimney(c,49,-91,f.wall,r,18);
+    paintRoofChimney(c,76,-85,f.wall,r,12);
   }
   if(f.profile==='awning'){
     for(let i=0;i<11;i++){

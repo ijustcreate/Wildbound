@@ -173,14 +173,52 @@ function painter(ctx,car,{riders=[],world=null,occlusionOnly=false,exteriorFront
   ctx.restore();wallDrawing=false;};
  return {project,poly,line,box,wallBox,windowPane};
 }
-function wheelSpokes(p,x,y,phase,r,from=0){
- const z=r-1;
+const wheelRailHalf=d=>(Number.isFinite(d?.gauge)?d.gauge:52)/2;
+const wheelFace=(d,side,car)=>side*(wheelRailHalf(d)+(car?.kind==='engine'?7:5));
+const wheelCenterZ=r=>r+1;
+// A wide top-down car body overhangs the track gauge. Near-side wheel
+// housings expose only the lower rim through the dark underframe recess;
+// full axle circles remain under the body, never pasted onto the deck.
+function wheelCut(points,maxZ){
+ if(!Number.isFinite(maxZ))return points;
+ const out=[];let a=points.at(-1);
+ for(const b of points){const inside=b[2]<=maxZ,was=a[2]<=maxZ;
+  if(inside!==was){const t=(maxZ-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,maxZ]);}
+  if(inside)out.push(b);a=b;
+ }
+ return out;
+}
+function wheelSpokes(p,x,y,phase,r,from=0,recess=false){
+ const z=wheelCenterZ(r),maxZ=recess?z+2:Infinity;
  for(let i=0;i<6;i++){
   const a=phase+i*Math.PI/3,dx=Math.cos(a),dz=Math.sin(a);
-  p.line([[x+dx*from,y-.4,z+dz*from],[x+dx*r*.7,y-.4,z+dz*r*.7]],'#99a1a0',2);
+  const start=[x+dx*from,y-.4,z+dz*from],end=[x+dx*r*.7,y-.4,z+dz*r*.7];
+  if(start[2]>maxZ)continue;
+  if(end[2]>maxZ){const t=(maxZ-start[2])/(end[2]-start[2]);end[0]=start[0]+(end[0]-start[0])*t;end[2]=maxZ;}
+  p.line([start,end],'#99a1a0',2);
  }
 }
-function wheel(p,x,y,phase,large=true,details=true){const r=large?14:9,z=r-1,points=[];for(let i=0;i<16;i++){const a=i*Math.PI/8;points.push([x+Math.cos(a)*r,y,z+Math.sin(a)*r]);}p.poly(points,'#1c2630',true);const rim=points.map(v=>[x+(v[0]-x)*.82,y-.1,z+(v[2]-z)*.82]);p.poly(rim,'#78858a');p.poly(rim.map(v=>[x+(v[0]-x)*.72,y-.2,z+(v[2]-z)*.72]),'#37434d');if(details)wheelSpokes(p,x,y,phase,r);p.box(x,y,z-2,5,3,4,'#b4a78b');}
+function wheel(p,x,y,phase,large=true,details=true,recess=false,railY=y){
+ const r=large?14:9,z=wheelCenterZ(r),cap=recess?z+3:Infinity,points=[];
+ for(let i=0;i<16;i++){const a=i*Math.PI/8;points.push([x+Math.cos(a)*r,y,z+Math.sin(a)*r]);}
+ if(recess){
+  // Slightly wider shadow pocket reads as a wheel well, not an object
+  // sitting over the flat walkway. Keep its bottom above the rail.
+  const pocket=points.map(v=>[x+(v[0]-x)*1.13,y,z+(v[2]-z)*1.02]);
+  p.poly(wheelCut(pocket,cap+1),'#29353c');
+ }
+ // The visible disk is the outer face; its broad steel tread extends
+ // inward to the actual rail centerline. Only the lower arc contacts steel.
+ for(let i=8;i<16;i++){const a=points[i],b=points[(i+1)%16];
+  p.poly([a,b,[b[0],railY,b[2]],[a[0],railY,a[2]]],i===11||i===12?'#55636a':'#303b43');
+ }
+ p.poly(wheelCut(points,cap),'#1c2630',true);
+ const rim=points.map(v=>[x+(v[0]-x)*.82,y-.1,z+(v[2]-z)*.82]);
+ p.poly(wheelCut(rim,cap),'#78858a');
+ p.poly(wheelCut(rim.map(v=>[x+(v[0]-x)*.72,y-.2,z+(v[2]-z)*.72]),cap),'#37434d');
+ if(details)wheelSpokes(p,x,y,phase,r,0,recess);
+ p.box(x,y,z-2,5,3,4,'#b4a78b');
+}
 export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=false,doors={},painted=true,staticArt=false,riders=[],world=null,occlusionOnly=false,exteriorFront=false,signatureOnly=false,visibilityBits=null,cocoaTaken=new Set(),tablesOnly=false,furnitureForeground=false,riderClip=null,maskFaces=null,actorMask=false,opaqueFaces=null,opaqueRaster=null,opaqueLines=null,wallVisibility=null,primitiveSink=null,occlusionCapture=false,omitFurnitureId=null,wheelPass='all',wheelMotionOnly=false,bellAngle=0}={}){
  const key=car.kind+':'+part+':'+trainViewIndex(car.a),custom=painted&&d.art?.[key];
  if(custom&&!occlusionOnly&&!riderClip){drawTrainPixelSprite(ctx,custom,-TRAIN_ART_SIZE.x,-TRAIN_ART_SIZE.y);if(part==='machinery'&&car.kind==='engine')drawTrainWreath(painter(ctx,car),car);if(part==='wheels')drawWheelMotion(painter(ctx,car),car,distance);return;}
@@ -196,16 +234,16 @@ export function drawTrainPart(ctx,d,car,part,{time=0,distance=0,speed=0,engine=f
   const engineWheel=car.kind==='engine';
   const sides=[-1,1].filter(side=>wheelPass==='all'||(side*Math.cos(car.a)>=-1e-6?wheelPass==='near':wheelPass==='far')).sort((a,b)=>a*Math.cos(car.a)-b*Math.cos(car.a));
   for(const side of sides){
-   const y=side*(W/2+1);
+   const y=wheelFace(d,side,car),railY=side*wheelRailHalf(d),recess=wheelPass==='near';
    for(const x of xs){
-    if(wheelMotionOnly)wheelSpokes(p,x,y,phase,engineWheel?14:9,2.8);
-    else wheel(p,x,y,phase,engineWheel,!staticArt);
+    if(wheelMotionOnly)wheelSpokes(p,x,y,phase,engineWheel?14:9,2.8,recess);
+    else wheel(p,x,y,phase,engineWheel,!staticArt,recess,railY);
    }
    if(engineWheel&&!staticArt){
-    const z=13+Math.sin(phase)*7,crank=Math.cos(phase)*7;
+    const z=Math.min(wheelCenterZ(14)+(recess?2:7),wheelCenterZ(14)+Math.sin(phase)*7),crank=Math.cos(phase)*7;
     p.line([[xs[0]+crank,y,z],[xs.at(-1)+crank,y,z]],'#c1c1ac',4);
-    p.box(L*.35,side*(W/2-4),9,30,13,13,'#4c565c');
-    p.line([[L*.35,side*(W/2+2),15],[L*.15+Math.cos(phase)*9,side*(W/2+2),z]],'#a9aaa2',3);
+    if(!recess)p.box(L*.35,y-side*5,11,30,13,13,'#4c565c');
+    p.line([[L*.35,y+side,17],[L*.15+Math.cos(phase)*9,y+side,z]],'#a9aaa2',3);
    }
   }
  }
@@ -342,7 +380,7 @@ export function trainPartVisibilitySignature(d,car,part,options){
 }
 // Project the local footprint and height interval into an integer canvas.
 // half and top are the original anchor, even for an asymmetric cab roof.
-export function trainPartRaster(car,part,pass){
+export function trainPartRaster(car,part,pass,design){
  const c=Math.cos(car.a),s=Math.sin(car.a),L=car.length,W=car.width;
  let x=0,y=0,u=L/2+5,v=W/2+6,low=0,high=72;
  if(part==='chassis'){u=L/2+20;high=18;}
@@ -361,7 +399,7 @@ export function trainPartRaster(car,part,pass){
   u=car.kind==='engine'?L*.34+16:car.kind==='tender'?L*.28+11:L*.34+23;
   low=-4;high=car.kind==='engine'?30:20;
   if(Math.abs(c)>1e-6&&(pass==='near'||pass==='far')){
-   y=(pass==='near'?1:-1)*Math.sign(c)*(W/2+1);v=5;
+   y=wheelFace(design,(pass==='near'?1:-1)*Math.sign(c),car);v=12;
   }
  }
  const cx=c*x-s*y,cy=s*x+c*y,dx=Math.abs(c)*u+Math.abs(s)*v+4,dy=Math.abs(s)*u+Math.abs(c)*v+4;
@@ -383,7 +421,7 @@ function livePart(ctx,d,car,part,options,lookup=false){
  if(part==='wheels'&&options.wheelPass==='far'&&Math.abs(Math.cos(posed.a))<=1e-6)return;
  // A pane can see the cab roof without the wheels, or the converse. Reject
  // layers before building visibility signatures, door lists or new canvases.
- const raster=trainPartRaster(posed,part,options.wheelPass);
+ const raster=trainPartRaster(posed,part,options.wheelPass,d);
  if(view){
   const left=car.x-raster.half,top=car.y-(car.z||0)-raster.top;
   if(left>view.right+4||left+raster.width<view.left-4||
@@ -395,7 +433,7 @@ function livePart(ctx,d,car,part,options,lookup=false){
  const phase=staticForeground||parkedCoal?0:trainPartPhase(car,part,options.time||0);
  const doors=furniture?Object.entries(options.doors||{}).filter(([k])=>k.startsWith(car.id+':')).map(([k,v])=>k+':'+v).join(','):'';
  const cups=furniture&&!options.occlusionOnly?[...(options.cocoaTaken||[])].filter(k=>k.startsWith(car.id+':')).join(','):'';
- const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,part==='machinery'?(options.bellAngle||0):0,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?options.wheelPass:'',furniture?car.service:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,livery].join('|');
+ const key=[d.trackRevision||0,car.id,part,angle,car.length,car.width,phase,part==='machinery'?(options.bellAngle||0):0,furniture&&!options.occlusionOnly&&car.kind==='engine'&&options.engine?1:0,options.occlusionOnly?1:0,options.exteriorFront?1:0,walls,doors,cups,part==='wheels'?[options.wheelPass,d.gauge].join(':'):'',furniture?car.service:'',part==='body'&&!options.occlusionOnly&&car.kind==='tender'&&options.speed>0?1:0,livery].join('|');
  let cache=livePartCaches.get(d);if(!cache){cache={images:new Map(),pixels:0};livePartCaches.set(d,cache);}let image=cache.images.get(key);
  if(image&&!railwayRasterReady(image.canvas)){cache.images.delete(key);cache.pixels-=image.pixels;image=null;}
  if(!image){
@@ -447,17 +485,21 @@ export function drawTrainCar(ctx,d,car,options={},occupants){
    ctx.globalAlpha=alpha<.025?0:alpha;
   }
   if(ctx.globalAlpha>0){
-   const image=livePart(ctx,d,car,part,{...options,wheelPass:part==='wheels'&&nativeWheels?'far':'all'});
+   const image=livePart(ctx,d,car,part,{...options,wheelPass:part==='wheels'&&nativeWheels&&Math.abs(Math.cos(car.a))>.025?'far':'all'});
    if(part==='roof'&&options.occlusionFrame&&ctx.globalAlpha===1)options.occlusionFrame.closedRoof=image;
   }
-  if(part==='body'&&nativeWheels)livePart(ctx,d,car,'wheels',{...options,wheelPass:'near'});
+
+  if(part==='body'&&nativeWheels&&Math.abs(Math.cos(car.a))>.025){
+   ctx.save();ctx.globalAlpha*=Math.min(1,Math.abs(Math.cos(car.a))/.35);
+   livePart(ctx,d,car,'wheels',{...options,wheelPass:'near'});ctx.restore();
+  }
   ctx.globalAlpha=1;
  }
  ctx.restore();
 }
-export function drawTrainTurnaround(canvas,d,{cutaway=false}={}){const c=canvas.getContext('2d');canvas.width=1120;canvas.height=960;c.fillStyle='#20352f';c.fillRect(0,0,1120,960);for(let v=0;v<8;v++){const ox=(v%2)*560+280,oy=Math.floor(v/2)*240+165;c.fillStyle='#e9d6aa';c.font='14px monospace';c.fillText(TRAIN_VIEWS[v],ox-250,oy-143);c.save();c.translate(ox,oy);c.scale(.95,.95);const car={...d.cars[0],a:trainViewAngle(v)};for(const part of trainPaintOrder(d,car)){c.globalAlpha=cutaway&&part==='roof'?.12:1;drawTrainPart(c,d,car,part,{engine:true,time:.5,distance:7,wheelPass:part==='wheels'&&!d.art?.[car.kind+':wheels:'+v]?'far':'all'});if(part==='body'&&!d.art?.[car.kind+':wheels:'+v])drawTrainPart(c,d,car,'wheels',{engine:true,time:.5,distance:7,wheelPass:'near'});}c.restore();}}
+export function drawTrainTurnaround(canvas,d,{cutaway=false}={}){const c=canvas.getContext('2d');canvas.width=1120;canvas.height=960;c.fillStyle='#20352f';c.fillRect(0,0,1120,960);for(let v=0;v<8;v++){const ox=(v%2)*560+280,oy=Math.floor(v/2)*240+165;c.fillStyle='#e9d6aa';c.font='14px monospace';c.fillText(TRAIN_VIEWS[v],ox-250,oy-143);c.save();c.translate(ox,oy);c.scale(.95,.95);const car={...d.cars[0],a:trainViewAngle(v)};for(const part of trainPaintOrder(d,car)){c.globalAlpha=cutaway&&part==='roof'?.12:1;drawTrainPart(c,d,car,part,{engine:true,time:.5,distance:7,wheelPass:part==='wheels'&&!d.art?.[car.kind+':wheels:'+v]&&Math.abs(Math.cos(car.a))>.025?'far':'all'});if(part==='body'&&!d.art?.[car.kind+':wheels:'+v]&&Math.abs(Math.cos(car.a))>.025){c.save();c.globalAlpha*=Math.min(1,Math.abs(Math.cos(car.a))/.35);drawTrainPart(c,d,car,'wheels',{engine:true,time:.5,distance:7,wheelPass:'near'});c.restore();}}c.restore();}}
 
-function drawWheelMotion(p,car,distance){const L=car.length,W=car.width,phase=-distance/14,xs=car.kind==='engine'?[-L*.2,-L*.02,L*.16,L*.34]:car.kind==='tender'?[-L*.28,L*.28]:[-L*.34-12,-L*.34+12,L*.34-12,L*.34+12],r=car.kind==='engine'?14:9;for(const side of[-1,1]){const y=side*(W/2-4);for(const x of xs)for(let i=0;i<6;i++){const a=phase+i*Math.PI/3;p.line([[x,y,r-1],[x+Math.cos(a)*r*.7,y,r-1+Math.sin(a)*r*.7]],'#99a1a0',2);}if(car.kind==='engine'){const z=13+Math.sin(phase)*7;p.line([[xs[0]+Math.cos(phase)*7,side*(W/2+1),z],[xs.at(-1)+Math.cos(phase)*7,side*(W/2+1),z]],'#c1c1ac',4);p.line([[L*.35,side*(W/2+2),15],[L*.15+Math.cos(phase)*9,side*(W/2+2),z]],'#a9aaa2',3);}}}
+function drawWheelMotion(p,car,distance){const L=car.length,W=car.width,phase=-distance/14,xs=car.kind==='engine'?[-L*.2,-L*.02,L*.16,L*.34]:car.kind==='tender'?[-L*.28,L*.28]:[-L*.34-12,-L*.34+12,L*.34-12,L*.34+12],r=car.kind==='engine'?14:9;for(const side of[-1,1]){const y=side*(W/2-4);for(const x of xs)for(let i=0;i<6;i++){const a=phase+i*Math.PI/3;p.line([[x,y,r-1],[x+Math.cos(a)*r*.7,y,r-1+Math.sin(a)*r*.7]],'#99a1a0',2);}if(car.kind==='engine'){const z=13+Math.sin(phase)*7;p.line([[xs[0]+Math.cos(phase)*7,side*(W/2+1),z],[xs.at(-1)+Math.cos(phase)*7,side*(W/2+1),z]],'#c1c1ac',4);p.line([[L*.35,y+side,17],[L*.15+Math.cos(phase)*9,y+side,z]],'#a9aaa2',3);}}}
 
 export function drawTrainForeground(ctx,d,car,options){ctx.save();ctx.translate(car.x,car.y-car.z);const opts=carPaintOptions(d,car,{...options,occlusionOnly:true});for(const part of ['body','furniture'])livePart(ctx,d,car,part,opts);ctx.restore();}
 

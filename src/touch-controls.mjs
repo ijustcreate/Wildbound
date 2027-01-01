@@ -1,8 +1,9 @@
 const preference = 'wildbound-touch-controls';
 const thumbActions = {interact: 'Interact', attack: 'Attack', jump: 'Jump', dodge: 'Dash', block: 'Guard'};
 const utilityActions = {pause: 'Pause', potion: 'Potion', inventory: 'Pack'};
+const utilityIcon={pause:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4h5v16H6zm7 0h5v16h-5z"/></svg>',inventory:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5V3h6v2M6 8h12M4 11v8h3m13-8v8h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><rect x="6" y="6" width="12" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 14h8v4H8zM11 10h2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'};
 const actionButtons = actions => Object.entries(actions).map(([action, label]) =>
-  `<button type="button" data-touch-action="${action}">${label}</button>`).join('');
+  `<button type="button" data-touch-action="${action}" aria-label="${action==='inventory'?'Backpack':label}"><span class="touch-action-label">${label}</span>${utilityIcon[action]?'<span class="portrait-utility-icon">'+utilityIcon[action]+'</span>':''}</button>`).join('');
 
 export function portraitTouchCanvas(canvas) {
   const doc = canvas?.ownerDocument;

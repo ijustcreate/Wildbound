@@ -1,3 +1,6 @@
+import {forestAt,forestMargin,forestMainTrailAt} from './hogwarts-forest-layout.mjs';
+import {forestEncounterKey,forestEncounterTime,forestNocturnalEnemy,wakeForbiddenForest,forestGuardCanTarget} from './hogwarts-forest-events.mjs';
+import {OLTHOI_COLONIES,OLTHOI_FIELDS,olthoiIslandAt,isOlthoiKind} from './olthoi-island-layout.mjs';
 import {wakeTikiBeach,tikiBeachTargets} from './tiki-crab-encounter.mjs';
 import {trainCombatSheltered,trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {WILD_PLANT_ROLES, WILD_PLANT_LAYOUT, isWildPlant, initializeWildPlant, woodlandPlantPack, woodlandPlantEdge, woodlandPlantViewClear, upgradeLegacyWildPlants} from './wild-plant-colonies.mjs';
@@ -147,6 +150,8 @@ const sentries={
 
 export function wildBiomeSafe(t,x,y,spawnKey){
  const d=t.design,point={x,y};
+ if(!d.activeRoom&&forestAt(x,y,65))return !forestEncounterKey(spawnKey)||forestMargin(x,y)<15||x<4600||forestMainTrailAt(x,y,28);
+ if(!d.activeRoom&&olthoiIslandAt(x,y,12))return !String(spawnKey||'').startsWith('olthoi:');
  if(d.activeRoom)return (d.activeRoom==='caverns'&&Math.hypot(x-8000,y-4800)<300)||distance(point,WILD_LANDS_EXIT)<285||
   WILD_LANDS_SITES.some(s=>s.room===d.activeRoom&&distance(s,point)<145);
  return (spawnKey!==BOARD_ENCOUNTER&&wildHomesteadBackyardAt(d,x,y))||
@@ -175,6 +180,7 @@ function groupPlan(d,cx,cy,key,slot=0){
  // copies of the same native group per existing 512px cell use separate
  // deterministic home candidates; the candidate monster count is truly 4x.
  const seed=Number(d.seed)||Number(d.forestSeed)||0,placementSeed=seed+slot*7919;
+ if(!d.activeRoom&&olthoiIslandAt(cx*CELL+CELL/2,cy*CELL+CELL/2,50))return null;
  const biome=wildLandsGround(d,cx*CELL+CELL/2,cy*CELL+CELL/2),group=biomeGroups[biome];
  if(!group)return null;
  const roll=i=>wildHash(cx*79+i*241+seed,cy*137-seed+i*197);
@@ -446,7 +452,7 @@ function hibernate(g,t,anchors){
  let far=null;
  for(const e of g.enemies){
   if(!e.wildSpawnKey||e.hp<=0)continue;
-  if(e.wildSpawnRoom!==roomKey(t.design)||!anchors.some(p=>distance(p,e)<SLEEP_DISTANCE)||e.nocturnalForestSpider&&!wildNight(g)&&!anchors.some(p=>distance(p,e)<420)){
+  if(e.wildSpawnRoom!==roomKey(t.design)||!anchors.some(p=>distance(p,e)<SLEEP_DISTANCE)||e.nocturnalForestSpider&&!wildNight(g)&&!anchors.some(p=>distance(p,e)<420)||forestNocturnalEnemy(e)&&!forestEncounterTime(g,e.forestEncounterWhen)&&!anchors.some(p=>distance(p,e)<420)){
    (far??=new Set()).add(e);
    const progress=t.wildBiomeSpawns??={};
    const spawnedAt=e.wildSpawnKey===SWAMP_ANACONDA?progress[SWAMP_ANACONDA]?.spawnedAt:undefined;
@@ -592,7 +598,25 @@ export function tickWildBiomeSpawns(g){
   wakeCemeterySkull(g,t,groundAnchors,live,active);
   wakeSwampAnaconda(g,t,groundAnchors,live,active);
   wakeReedSharks(g,t,groundAnchors,live,active,spawn,limits.maxLive);
-  if(!d.activeRoom)wakeMerlockCamps(g,t,groundAnchors,live,active,limits);
+  if(!d.activeRoom){
+   wakeMerlockCamps(g,t,groundAnchors,live,active,limits);
+   wakeForbiddenForest(g,t,groundAnchors,live,active,limits,fixedPlacement,spawn);
+   // Persist exact colony homes via the normal streamed enemy lifecycle.
+   let spawned=0;
+   for(const colony of OLTHOI_COLONIES)for(const member of colony.members){
+    if(spawned>=3||active.has(member.key)||live.length>=limits.maxLive)continue;
+    const record=t.wildBiomeSpawns?.[member.key];
+    if(record?.defeatedAt!=null&&t.time-record.defeatedAt<REGROW_TIME)continue;
+    for(const point of record?.home?[record.home]:member.positions){
+     if(!groundAnchors.some(p=>distance(p,point)<WAKE_FAR)||groundAnchors.some(p=>distance(p,point)<52)||live.filter(e=>distance(e,point)<WAKE_FAR).length>=limits.maxLocal)continue;
+     const plan={key:colony.key,biome:wildLandsGround(d,point.x,point.y)};
+     if(!fixedPlacement(g,t,plan,member,point,live,!!record?.home))continue;
+     const foe=spawn(g,plan,member,point,record);
+     if(foe){if(record?.defeatedAt!=null)delete t.wildBiomeSpawns[member.key];active.add(member.key);live.push(foe);spawned++;}
+     break;
+    }
+   }
+  }
  }
  if(live.length>=limits.maxLive)return;
  for(const p of anchors){
@@ -730,6 +754,16 @@ export function tickWildBiomeSpawns(g){
 const combatGround=(g,p)=>p.hp>0&&!p.redwoodTier&&!p.brinebellBoat&&!p.room&&!p.pirateRide&&!trainCombatSheltered(g,p)&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&!p.broomMount&&!p.wingHover&&!p.swimming;
 export function wildBiomeTargets(g,enemy,targets){
  targets=targets.filter(p=>!trainOutsideCombatBlocked(g,enemy,p));
+ if(isOlthoiKind(enemy.kind)&&enemy.wildSpawnKey){
+  const isle=olthoiIslandAt(enemy.homeX,enemy.homeY,8),spec=OLTHOI_FIELDS[enemy.kind];
+  const eligible=targets.filter(p=>combatGround(g,p)&&!p.vehicleId&&olthoiIslandAt(p.x,p.y,9)===isle&&Math.hypot(p.x-enemy.homeX,p.y-enemy.homeY)<365);
+  const aware=eligible.filter(p=>distance(p,enemy)<spec.detection||enemy.wildAwareOf?.includes(p.id)&&distance(p,enemy)<spec.detection+76||
+   g.enemies.some(e=>e!==enemy&&isOlthoiKind(e.kind)&&e.hp>0&&distance(e,enemy)<(e.kind==='olthoi_classic_scout'&&enemy.kind.startsWith('olthoi_classic_')?224:154)&&e.wildAwareOf?.includes(p.id)&&distance(p,enemy)<spec.detection+84));
+  const retaliation=enemy.wildRetaliation,attacker=retaliation&&retaliation.until>g.time&&eligible.find(p=>p.id===retaliation.owner);
+  const chosen=attacker?[attacker]:aware;
+  if(chosen.length)enemy.wildAwareOf=chosen.map(p=>p.id);else delete enemy.wildAwareOf;
+  return chosen;
+ }
  if(enemy.kind===FIELD_SHARK_KIND)return fieldSharkTargets(g,enemy,targets.filter(p=>combatGround(g,p)),FIELD_SHARK_WHEAT_HABITATS);
  if(reedShark(enemy.kind))return reedSharkTargets(g,enemy,targets.filter(p=>combatGround(g,p)));
  if(enemy.reedwatchFighter)return targets.filter(p=>combatGround(g,p)&&reedwatchArenaAt(p.x,p.y,16));
@@ -739,6 +773,14 @@ export function wildBiomeTargets(g,enemy,targets){
  if(tier||targets.some(p=>p.redwoodTier>0))targets=targets.filter(p=>(p.redwoodTier||0)===tier);
  if(!enemy.wildSpawnKey&&!enemy.wildMountain)return targets;
  const t=g.trainTest,camp=merlockCampOf(enemy);
+ if(forestEncounterKey(enemy.wildSpawnKey)){
+  const retaliation=enemy.wildRetaliation,possible=targets.filter(p=>combatGround(g,p)||combatFlight(p));
+  const attacker=retaliation&&retaliation.until>g.time&&possible.find(p=>p.id===retaliation.owner&&forestGuardCanTarget(g,enemy,p,{retaliating:true}));
+  if(retaliation&&!attacker)delete enemy.wildRetaliation;
+  const visible=attacker?[attacker]:possible.filter(p=>forestGuardCanTarget(g,enemy,p));
+  if(visible.length)enemy.wildAwareOf=visible.map(p=>p.id);else delete enemy.wildAwareOf;
+  return visible;
+ }
  const shore=['shore_goblin','bullywug'].includes(enemy.kind),eligible=p=>(combatGround(g,p)&&(!shore||!p.vehicleId&&!(p.diveDepth>.12)))||combatFlight(p),mult=nightWildAggro(g,enemy);
  const retaliation=enemy.wildRetaliation;
  if(retaliation){

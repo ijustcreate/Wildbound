@@ -1,3 +1,4 @@
+import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {paintActorAO,paintAmbientContact} from './ambient-occlusion.mjs';
 import {ALIEN_CAVE_BOUNDS as B,ALIEN_CAVE_ENTRY,ALIEN_CAVE_POOL as P,ALIEN_CAVE_RETURN,ALIEN_CAVE_ALIEN,ALIEN_CAVE_CHEST,ALIEN_CAVE_THAW_SECONDS,alienCaveFloorDepth,alienCavePoolDepth,alienCaveState,alienCaveNPC,alienCaveChestOpen} from './frozen-alien-cave.mjs';
 import {drawIceChest} from './ice-chest-art.mjs';
@@ -106,7 +107,7 @@ export function drawAlienCaveScene(r,g,w,h,bounds,party,promptFor){
  }}))
  ].sort((a,b)=>a.depth-b.depth);
  for(const q of subjects)q.draw();
- c.restore();drawPortalFlash(c,g,w,h,r.cameraOwnerIds);
+ c.restore();applyCinematicWorldBlur(r,g,w,h,party);drawPortalFlash(c,g,w,h,r.cameraOwnerIds);
  c.save();pixel(c,12,10,146,26,'#183743ed');c.fillStyle='#d7eeef';c.font='bold 12px system-ui';c.fillText('Secret ice cavern',20,27);c.restore();
  drawInteractionPrompts(c,r,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
 }

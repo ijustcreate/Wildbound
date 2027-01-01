@@ -31,12 +31,12 @@ export function showArcadeProfileEditor({container,gameId,hero,current,onChoose,
  const finish=id=>{if(continuation){if(!allowedSlots?.includes(id)){message.textContent='No resumable save with this code';return;}if(onChoose(id)===false){message.textContent='Save not readable · original preserved';return;}rememberArcadeInitials(gameId,hero,id);return;}if(rememberArcadeInitials(gameId,hero,id))onChoose(id);else{message.textContent='Local storage unavailable; no save selected';}};
  const use=add(actions,'Use '+displayArcadeSlot(code()),'cab-profile-use',()=>{if(!use.disabled)finish(code());});
  if(!continuation&&!letterCode&&(readArcadeSave(gameId,hero)||current==='legacy'))add(actions,'Legacy','cab-profile-use',()=>finish('legacy'));
- if(letterCode||continuation){const saved=allowedSlots??arcadeInitialsSlots(gameId,hero);for(const id of saved.filter(id=>id!==current))add(actions,'Load '+id,'cab-profile-use cab-profile-saved',()=>finish(id));}
+ if(letterCode||continuation){const saved=allowedSlots??arcadeInitialsSlots(gameId,hero);for(const id of saved.filter(id=>id!==current||id!==code()))add(actions,'Load '+id,'cab-profile-use cab-profile-saved',()=>finish(id));}
  if(current!=null||continuation)add(actions,'Back','cab-profile-back',onBack);
- container.append(root);info();focus();
+ container.append(root);info();if(continuation){const direct=buttons.findIndex(b=>b!==use&&b.textContent==='Load '+current);selection=!use.disabled?buttons.indexOf(use):direct>=0?direct:0;}focus();
  return {activate:()=>buttons[selection]?.click(),navigate:(n,v)=>{
   if(v&&Math.abs(v.y)>Math.abs(v.x)&&selection<3){cycle(selection,v.y>0?-1:1);return;}
-  typed='';selection=(selection+n+buttons.length)%buttons.length;focus();
+  typed='';do{selection=(selection+n+buttons.length)%buttons.length;}while(n&&buttons[selection]?.disabled&&buttons.some(b=>!b.disabled));focus();
  },type:(key)=>{const i=Math.min(selection,2),k=key.toUpperCase();if(words){if(selection>=3){selection=0;typed='';}const index=Math.min(selection,2);let next=typed+k,match=vocab.find(w=>w.startsWith(next));if(!match){next=k;match=vocab.find(w=>w.startsWith(next));}if(match){typed=next;letters[index]=match;info();focus();}return;}letters[i]=k;selection=Math.min(i+1,3);info();focus();},
  keyboardNext:(enter=false)=>{if(!words||selection>=3||enter&&!typed)return false;typed='';if(enter&&selection===2){selection=3;focus();use.click();return true;}selection=Math.min(selection+1,3);focus();return true;},
  back:()=>{if(current!=null||continuation){onBack();return true;}return false;}};

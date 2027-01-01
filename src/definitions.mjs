@@ -1,3 +1,4 @@
+import {OLTHOI_FIELDS} from './olthoi-island-layout.mjs';
 import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
 import {brinebellConfig,replaceBrinebellConfig,validateBrinebellConfig} from './brinebell-data.mjs';
 import {CROSSFIRE_EVENT} from './combat-tactics-state.mjs';
@@ -337,9 +338,15 @@ Object.assign(creatures.alan.behaviors,{jump:false,melee:true,hunt:true});
 Object.assign(creatures.oathless_captain.stats,{hp:190,speed:68,damage:17,attackRange:72,detection:600,recovery:.8,dashCooldown:6,dashSpeed:240,bashCooldown:6});
 Object.assign(creatures.oathless_captain.behaviors,{jump:true,melee:true,dash:true,hunt:true});
 creatures.moonblossom_stalker={...creatureDefaults('skeleton'),name:'Briar Maw',aiKind:'moonblossom_stalker',faction:'enemy',startArea:'temple',testOnly:true};
-Object.assign(creatures.moonblossom_stalker.stats,{hp:260,speed:76,damage:22,detection:170,attackRange:52,windup:.43,recovery:.7});
+Object.assign(creatures.moonblossom_stalker.stats,{hp:260,speed:76,damage:22,detection:170,attackRange:38,windup:.43,recovery:.7});
 Object.assign(creatures.moonblossom_stalker.behaviors,{jump:false,melee:true,ranged:false,hunt:true,roam:false});
 creatures.moonblossom_stalker.lootDrops=[{item:'gold',qty:5,chance:100,source:'Briar Maw'}];
+for(const [kind,v] of Object.entries(OLTHOI_FIELDS)){
+ const def=creatures[kind]={...creatureDefaults('beetle'),name:v.name,aiKind:kind,faction:'enemy',startArea:'any',testOnly:true,tamable:false};
+ Object.assign(def.stats,{hp:v.hp,speed:v.speed,damage:v.damage,detection:v.detection,attackRange:v.range,windup:.56,recovery:1.05,fireCooldown:3.6,poisonDamage:3,poisonDuration:3.2});
+ Object.assign(def.behaviors,{jump:false,melee:kind!=='olthoi_acid',fireball:kind==='olthoi_acid'||kind==='olthoi_classic_soldier',ranged:false,...(kind==='olthoi_classic_scout'?{dash:true}:{}),roam:true,hunt:true});
+ def.lootDrops=[{item:'gold',qty:v.gold,chance:kind==='olthoi_queen'||kind==='olthoi_classic_queen'?100:48,source:v.name}];
+}
 creatures.tiki_crab_witch_doctor={...creatureDefaults('golem'),name:'Tiki Crab Witch Doctor',aiKind:'tiki_crab_witch_doctor',faction:'enemy',startArea:'sand'};
 Object.assign(creatures.tiki_crab_witch_doctor.stats,{hp:230,speed:52,damage:18,detection:310,attackRange:245,windup:1.3,recovery:.42});
 Object.assign(creatures.tiki_crab_witch_doctor.behaviors,{jump:false,melee:false,ranged:false,hunt:true,roam:false});
@@ -360,7 +367,7 @@ Object.assign(creatures.hive_brood_egg.stats,{hp:26,speed:0,damage:0,detection:6
 Object.assign(creatures.hive_brood_egg.behaviors,{jump:false,melee:false,ranged:false,hunt:false,roam:false});
 creatures.hive_brood_egg.lootDrops=[];
 creatures.hive_skitterling={...creatureDefaults('beetle'),name:'Moonblossom Skitterling',aiKind:'hive_skitterling',faction:'enemy',tamable:false,startArea:'temple',testOnly:true};
-Object.assign(creatures.hive_skitterling.stats,{hp:36,speed:107,damage:7,detection:150,attackRange:30,windup:.34,recovery:.72});
+Object.assign(creatures.hive_skitterling.stats,{hp:36,speed:107,damage:7,detection:150,attackRange:22,windup:.34,recovery:.72});
 Object.assign(creatures.hive_skitterling.behaviors,{jump:false,melee:true,ranged:false,hunt:true,roam:false});
 creatures.hive_skitterling.lootDrops=[{item:'gold',qty:3,chance:20,source:'Moonblossom Skitterling'}];
 creatures.shore_goblin={...creatureDefaults('skeleton'),name:'Shore goblin',aiKind:'shore_goblin',startArea:'sand'};

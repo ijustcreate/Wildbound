@@ -1,4 +1,5 @@
 import {drawPixelChatText} from './pixel-chat-font.mjs';
+import {roadGaugeSpeed,roadVehicle} from './car-handling.mjs';
 import {CAR_SPEED_PER_MPH as speedPerMph,DISPLAY_SPEED_PER_MPH,TIME_CROSSING_SPEED as threshold} from './car-time-speed.mjs';
 
 // Arcade scale shared by the instrument and the crossing detector.
@@ -53,7 +54,8 @@ export function sampleTires(g,v){
 export const carMph=v=>Math.floor(Math.abs(v.speed||0)/speedPerMph);
 // All road HUDs use the same display calibration. The special time car
 // now crosses precisely at displayed 88; ordinary mechanics stay unchanged.
-export const carDisplayMph=v=>Math.floor(Math.abs(v.speed||0)/DISPLAY_SPEED_PER_MPH);
+export const carDisplayMph=v=>Math.floor(Math.abs(roadVehicle(v)?roadGaugeSpeed(v):Number(v.speed)||0)/DISPLAY_SPEED_PER_MPH);
+export function roadSpeedometerState(v){const signed=roadVehicle(v)?roadGaugeSpeed(v):Number(v.speed)||0,speed=carDisplayMph(v),reverse=signed<-.45;return {speed,reverse,stopped:Math.abs(signed)<.45,braking:!!v.braking,gear:reverse?'R':Math.abs(signed)<.45&&!v.throttle?'N':'D'};}
 
 import {togetherParty} from './party-travel.mjs';
 export function crossTimeSpeed(g,p,v,previous){
@@ -98,7 +100,7 @@ export function drawSpeedometer(c,g,w,h,owners,paneAnchor=null){
   if(!p.vehicleId||p.ui||p.room||owners?.length&&!owners.includes(p.id)||shown.has(p.vehicleId))continue;
   const v=g.house?.vehicles?.find(car=>car.id===p.vehicleId);
   if(!v)continue;
-  const speed=carDisplayMph(v),text=String(speed);
+  const gauge=roadSpeedometerState(v),speed=gauge.speed,text=String(speed),ordinary=!v.hover&&!v.voidSkiff;
   // The split renderer has a safe interior anchor for irregular diagonal panes.
   // Keep the entire compact readout within that safe area rather than a clipped pane corner.
   const x=paneAnchor?Math.max(10,Math.min(w-86,paneAnchor.x-38)):12;
@@ -106,9 +108,9 @@ export function drawSpeedometer(c,g,w,h,owners,paneAnchor=null){
   c.save();c.translate(x,y);
   c.fillStyle='#101c21dc';c.fillRect(0,0,76,24);
   const accent=v.kind==='time-machine'&&v.speed>=threshold?'#79efff':'#f3ca7e';
-  c.fillStyle=accent;c.fillRect(0,0,2,24);
+  c.fillStyle=ordinary&&gauge.braking?'#ee9570':accent;c.fillRect(0,0,2,24);
   if(g.players.length>1){c.fillStyle=p.color||accent;c.fillRect(4,4,3,16);}
-  drawPixelChatText(c,'MPH',52,11,accent);
+  drawPixelChatText(c,'MPH',52,11,accent);if(ordinary){const gear=gauge.braking?'BRK':gauge.gear;c.fillStyle='#25363e';c.fillRect(52,3,20,7);drawPixelChatText(c,gear,53,4,gauge.reverse?'#ffb18c':gauge.braking?'#ffb18c':'#d7e5cc');}
   c.scale(2,2);drawPixelChatText(c,text,23-6*text.length,2,'#fff6dc');
   c.restore();shown.add(v.id);
  }

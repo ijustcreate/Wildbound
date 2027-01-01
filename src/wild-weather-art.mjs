@@ -1,3 +1,4 @@
+import {drawWildRainbow,drawRainbowOptics,drawMoistLightScatter} from './rainbow-atmosphere.mjs';
 import {beats,beatTime} from './pixel-beats.mjs';
 import {drawWorldRain} from './rain-contacts.mjs';
 import {wildHash,wildLandsGround} from './wild-lands-world.mjs';
@@ -104,10 +105,12 @@ export function prepareWildWeather(g,renderer,camera,dt){
  views.set(renderer,{game:g,...value});return {viewer,value};
 }
 export function drawWildGroundRain(c,g,camera,w,h,frame){
+ if(frame?.viewer){drawWildRainbow(c,g,camera,w,h,frame.viewer);drawMoistLightScatter(c,g,camera,w,h,frame.viewer,frame.value.rain);}
  if(frame?.value.rain>=.015)drawWorldRain(c,g,camera,w,h,frame.value.rain,{layer:'ground'});
 }
 export function drawWildWeather(c,g,renderer,camera,w,h,dt,prepared){
  const {viewer,value}=prepared||prepareWildWeather(g,renderer,camera,dt);
+ if(viewer)drawRainbowOptics(c,g,camera,w,h,viewer);
  if(value.rain<.015&&value.snow<.015)return;
  c.save();
  if(value.rain>=.015){

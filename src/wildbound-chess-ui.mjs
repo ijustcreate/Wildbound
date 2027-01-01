@@ -12,7 +12,8 @@ import {stationaryChess} from './chess-suspension.mjs';
 import {unitCard} from './wildbound-chess-card.mjs';
 import {openEndless} from './wildbound-chess-endless-ui.mjs';
 import {balloon} from './wildbound-chess-balloon.mjs';
-import {chessSpectators,crowdEvent,crowdEmote,witnessReactions,cheerBubble,spectatorsAt,drawSpectator,drawChessEmote,chessRailCell} from './wildbound-chess-crowd.mjs';
+import {chessSpectators,crowdEvent,crowdEmote,witnessReactions,cheerBubble,spectatorsAt,drawSpectator,drawChessEmote,chessRailCell,chessSpectatorHome,chessSpectatorLayout} from './wildbound-chess-crowd.mjs';
+import {railLandscapeFit} from './wildbound-chess-rail-navigation.mjs';
 import {dynamicShadowsEnabled} from './shadow-settings.mjs';
 import {ambientOcclusionStrength, paintAmbientContact} from './ambient-occlusion.mjs';
 import {beginChessOverlap, paintChessOverlap} from './wildbound-chess-overlap.mjs';
@@ -22,7 +23,7 @@ import {controllerButtonNames,controllerMenuButtons,controllerFamily} from './co
 import {expeditionPlayers,expeditionReality,expeditionRoom} from './expedition-player-layers.mjs';
 import {rectangle,polygon,pixelEdge,chessTile,chessOutlines,kingBadge} from './wildbound-chess-highlights.mjs';
 import {CHESS_RIVALS, WildboundChess, chessCheckers, chessIndex, chessMoveHints, chessCaptureSources, chessSquare, chessThreatenedSquares, chooseChessMove, legalChessMoves} from './wildbound-chess.mjs';
-import {CHESS_BOARD_RIM, CHESS_PHONE_RIM, CHESS_CANVAS_HEIGHT, CHESS_CANVAS_WIDTH, CHESS_VIEW_COUNT, CHESS_VIEW_STEP, chessScreenStep, chessView, landscapeChessView, portraitChessScale, phoneChessScale, chessSpectatorBounds, safeChessSpectatorAnchor} from './wildbound-chess-view.mjs';
+import {CHESS_BOARD_RIM, CHESS_PHONE_RIM, CHESS_CANVAS_HEIGHT, CHESS_CANVAS_WIDTH, CHESS_VIEW_COUNT, CHESS_VIEW_STEP, chessScreenStep, chessView, landscapeChessView, portraitChessScale, phoneChessScale, chessSpectatorBounds} from './wildbound-chess-view.mjs';
 import {answerLocalChess,cancelLocalChess,claimLocalChessDraw,finishLocalChess,localChessActivePlayer,localChessChallenge,localChessMatch,localChessOpponents,localChessPlayer,playLocalChessMove,requestLocalChess} from './wildbound-chess-local.mjs';
 
 const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -163,6 +164,10 @@ function castBoardShadows(c,state,cart,wizard,angle) {
     const x=Math.round(item.x), y=Math.round(item.y);
     mask.save();
     mask.scale(density,density);
+    if(item.spectator&&state.railLayout){
+      mask.beginPath();mask.rect(0,0,width/density,height/density);
+      state.railLayout.poly.forEach(([px,py],i)=>i?mask.lineTo(px+mx,py+my):mask.moveTo(px+mx,py+my));mask.closePath();mask.clip('evenodd');
+    }
     mask.translate(x+mx,y+my);
     mask.transform(-sin,cos*.62,length*cos,length*sin*.62,0,0);
     if(item.spectator)mask.globalAlpha=Math.max(0,Math.min(1,(item.age-120)/200));
@@ -192,6 +197,7 @@ function resetChessPresentation(state) {
   state.ceremony=null;
   state.reviewMotion=null;
   state.vignette=null;
+  state.railLayout=null;
   state.vignettes=createChessVignetteState(Math.floor(Math.random()*0xffffffff));
   state.arrivals.clear();
   state.crowd=null;
@@ -260,6 +266,14 @@ function drawBoard(state, now = performance.now()) {
   const view = landscape ? landscapeChessView(angle,state.board.clientWidth,state.board.clientHeight) : chessView(angle, portrait);
   const tile = view.point;
   const meadow=wizardView&&state.boardType==='meadow';
+  if(landscape&&wizardView){
+    const need={w:state.teams?.w?.regular?0:15,b:state.teams?.b?.regular?0:15};
+    if(need.w||need.b){
+      const key=[...view.point(0,0),...view.point(8,0),state.board.clientWidth,state.board.clientHeight,view.scale,view.offsetY,meadow?1:0,need.w,need.b].map(v=>Number(v).toFixed(2)).join('/');
+      if(state.railFit?.key!==key)state.railFit=railLandscapeFit(view,state.board.clientWidth,state.board.clientHeight,meadow,need);
+      const factor=state.railFit.factor;view.scale*=factor;view.offsetY*=factor;
+    }
+  }
   // Only the 8x8 canvas changes size. Read its fitted bounds below for the
   // spectator rails and use the same bounds when mapping taps to squares.
   if(landscape){
@@ -406,10 +420,9 @@ function drawBoard(state, now = performance.now()) {
   if(reviewing)for(const actor of chessReviewFrame(reviewing,now)){
     if(actor.square==null&&(!wizardView||state.teams[sideOf(actor.piece)].regular))continue;
     const pose=castPose(view,actor,wizardView,now);
-    if(wizardView&&actor.capture&&actor.square==null){
-      const safe=safeChessSpectatorAnchor(pose.x,pose.y,state.railBounds);
-      pose.x=safe[0];pose.y=safe[1];
-    }
+    // Review actors follow their stored board-to-rail path. Unlike idle
+    // spectators, an undo/redo figure may legitimately cross a board rank.
+    if(wizardView&&actor.capture&&actor.square==null)pose.boardScale=chessSpectatorLayout(state).scale;
     cart.push(pose);
   }
   // Set the size once for both the visible pose and its projected shadow.
@@ -450,7 +463,16 @@ function drawBoard(state, now = performance.now()) {
         }else drawSoldier(brush,{...item,x,y:y-(item.hop||0)},team);
       });
     }
-    if(item.spectator)drawSpectator(c,state,item);
+    if(item.spectator){
+      const layout=state.railLayout;
+      c.save();
+      // Exclude the actual rim, including its raised front edge. This is
+      // a safety net for tall animated props; the packed homes already
+      // leave room for the full silhouette, independent of board rotation.
+      c.beginPath();c.rect(-mx,-my,width,height);
+      layout.poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip('evenodd');
+      drawSpectator(c,state,item);c.restore();
+    }
     else if (wizardView) drawSoldier(c,item.hop?{...item,y:item.y-item.hop}:item,state.teams[sideOf(item.piece)]);
     else carving(c,item.piece,item.x,item.y);
     meadowDepth?.after(item);
@@ -874,10 +896,9 @@ function review(state, advance) {
   state.reviewMotion=matchMedia('(prefers-reduced-motion: reduce)').matches?null:createChessReview(state.game,fromCursor,now,{
     origins,bench:(_move,i,side)=>{
       const cell=chessRailCell(side,i);
-      if(!view||!state.railBounds)return cell;
-      const [x,y]=view.point(...cell);
-      const safe=safeChessSpectatorAnchor(x,y+7,state.railBounds);
-      return view.cell(safe[0],safe[1]-2);
+      if(!view)return cell;
+      const home=chessSpectatorHome(state,side,i);
+      return home?view.cell(home.x,home.y-2):cell;
     }
   });
   if(state.reviewMotion)animateBoard(state);

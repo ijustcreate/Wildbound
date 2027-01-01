@@ -1,8 +1,10 @@
+import {drawCompetitiveDuelFighter} from './felix-arcade-wilds-duel-competitive-render.mjs';
 // Original Wildbound duel-specific pixel rigs. All six use their own anatomy,
 // profile, outfits and materials at a denser native grid than the micro RPG.
 // Feet anchor remains actor x/y. No imported fighter art or motion.
 import {DUEL_MOVES} from './felix-arcade-wilds-duel-combat.mjs';
 import {duelFighterProfile} from './felix-arcade-wilds-duel-profiles.mjs';
+import {duelAttackPerformance,duelPerformanceStyle} from './felix-arcade-wilds-duel-keyposes.mjs';
 export const WILDS_DUEL_ART_IDS=Object.freeze(['hero','skeleton','werewolf','skeleton_wizard','imp','golem']);
 const INK='#292431',clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>Math.round(a+(b-a)*t);
 const lerp=(a,b,t)=>a+(b-a)*t,pointMix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t)],smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -52,26 +54,25 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
  const hurt=Number(f.stun)>0&&!f.guard&&!a,guard=f.guard&&!a&&!down;
  const walk=!a&&!guard&&!hurt&&!low&&!air&&(f.anim?.state_name==='walk'||Math.abs(f.vx||0)>12);
  const frame=Number(f.anim?.frame_index??f.frame??0),sub=clamp((Number(f.animClock)||0)/(walk?profile.walk:profile.idle));
- const phase=(frame+sub)*Math.PI/2,stride=-Math.cos(phase),step=stride*(f.vx&&Math.sign(f.vx)!==(f.face||1)?-1:1);
+ const style=duelPerformanceStyle(id),phase=walk&&Number.isFinite(f.stepPhase)?f.stepPhase:(frame+sub)*Math.PI/2,stride=-Math.cos(phase),step=stride*(f.vx&&Math.sign(f.vx)!==(f.face||1)?-1:1);
  const breath=(1-Math.cos(phase))*profile.breath*.5;
  const startup=a?clamp(t/Math.max(.02,start)):0,recovery=a?clamp((t-start-active)/Math.max(.02,total-start-active)):0;
  const hit=a&&t>=start&&t<start+active?1:0;
  // Each attack has a visible load/chamber, accelerating extension into its
  // actual active frame, then a deliberately controlled return to stance.
- const ext=a?(t<start?smooth((startup-.36)/.64):t<start+active?1:1-smooth(recovery)):0;
- const wind=a&&t<start?(startup<.36?smooth(startup/.36):1-smooth((startup-.36)/.64)):0;
- const pull=a&&t>=start+active?Math.sin(Math.PI*recovery)*.30:0;
+ const keys=a?duelAttackPerformance(a,id,k):null;
+ const ext=keys?.ext||0,wind=keys?.wind||0,pull=keys?.pull||0;
  const upper=/uppercut|rising/i.test(k||'');
  const lift=walk?Math.abs(Math.sin(phase))*1.7:0,landing=!down&&!a&&!air?clamp((Number(f.landRecovery)||0)/.065):0;
- const stance=!a&&!guard&&!hurt&&!low&&!air&&!down&&!walk?profile.stance:[0,0,0];
+ const stance=!a&&!guard&&!hurt&&!low&&!air&&!down&&!walk?style.stance:[0,0,0];
  const bob=down?0:upper&&a&&!air?(t<start?(1-ext)*10*ratio:0):low?12*ratio:air?-3:walk?lift:stance[2]+breath+landing*6*ratio;
- const lean=hurt?-5-Math.min(4,(Number(f.stun)||0)*12):guard?-2:a?(-wind*3*profile.load+ext*(id==='golem'?.25:1.2)*profile.follow):walk?step*1.8:stance[0];
+ const lean=hurt?-7-Math.min(4,(Number(f.stun)||0)*12):guard?-4:a?0:walk?(id==='imp'?3:1.5)+step*1.25:stance[0];
  let center=[lean,-h+bob],hip=[lean,-19*ratio+bob],shoulder=[lean,-36*ratio+bob],neck=[lean,-40*ratio+bob];
  let farK=[-6-stance[1]*.55,-10*ratio+landing*4],nearK=[6+stance[1]*.55,-10*ratio+landing*4],farFoot=[-7-stance[1],0],nearFoot=[8+stance[1],0];
  let farElbow=[-p.w-1,-27*ratio+bob],nearElbow=[8,-27*ratio+bob],farHand=[-p.w+1,-33*ratio+bob],nearHand=[13,-34*ratio+bob];
  if(walk){
-  const length=id==='imp'?9:id==='golem'?6:id==='skeleton'?8:7;
-  const swing=Math.sin(phase),farLift=Math.max(0,-swing)*(id==='golem'?3:id==='imp'?7:5),nearLift=Math.max(0,swing)*(id==='golem'?3:id==='imp'?7:5);
+  const length=style.stride;
+  const swing=Math.sin(phase),farLift=Math.max(0,-swing)*style.stepLift,nearLift=Math.max(0,swing)*style.stepLift;
   farFoot=[-5-step*length,-farLift];nearFoot=[6+step*length,-nearLift];
   farK=supportJoint([hip[0]-3,hip[1]],farFoot,2+farLift*.4);nearK=supportJoint([hip[0]+3,hip[1]],nearFoot,2+nearLift*.4);
   farHand=[-p.w+1-step*4,-30*ratio+bob];farElbow=[-p.w-1-step*2,-26*ratio+bob];nearHand=[11+step*4,-32*ratio+bob];nearElbow=[6+step*2,-27*ratio+bob];
@@ -82,8 +83,8 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
   farK=[-6,-10*ratio-6*tuck*rise];nearK=[11,-10*ratio-7*tuck*rise];
   farHand=[-5,-30*ratio];nearHand=[14,-34*ratio];
  }
- if(guard){farHand=[10,-42*ratio+bob];nearHand=[12,-34*ratio+bob];farElbow=[-1,-28*ratio+bob];nearElbow=[5,-25*ratio+bob];}
- if(hurt){farHand=[-11,-21*ratio+bob];nearHand=[1,-30*ratio+bob];farElbow=[-8,-25*ratio+bob];nearElbow=[-2,-21*ratio+bob];center[0]-=1;}
+ if(guard){const [gx,gy,fx,fy]=style.guard;farHand=[low?10:fx,low?-29*ratio:fy*ratio+bob];nearHand=[low?16:gx,low?-17*ratio:gy*ratio+bob];farElbow=[-1,-28*ratio+bob];nearElbow=[5,-25*ratio+bob];farFoot=[-12,0];nearFoot=[9,0];farK=supportJoint([hip[0]-3,hip[1]],farFoot,4);nearK=supportJoint([hip[0]+3,hip[1]],nearFoot,4);}
+ if(hurt){farHand=[-14,-19*ratio+bob];nearHand=[3,-27*ratio+bob];farElbow=[-10,-25*ratio+bob];nearElbow=[0,-21*ratio+bob];center[0]-=3;center[1]-=2;hip[0]+=4;farFoot=[-12,0];nearFoot=[9,0];farK=supportJoint([hip[0]-3,hip[1]],farFoot,2);nearK=supportJoint([hip[0]+3,hip[1]],nearFoot,3);}
  // Class-specific stance, head carriage and near/far guard geometry.
  if(id==='werewolf'&&!down){center[0]+=3;center[1]+=3;neck[0]+=2;shoulder[0]+=1;shoulder[1]+=2;hip[1]+=1;if(!a&&!guard&&!low&&!air){nearHand=[15,-30*ratio+bob];farHand=[-5,-29*ratio+bob];farFoot[0]-=2;nearFoot[0]+=2;}}
  if(id==='golem'&&!down){shoulder[1]+=1;neck[1]+=1;if(!a&&!guard&&!low&&!air){farK[0]-=2;nearK[0]+=2;farFoot[0]-=3;nearFoot[0]+=3;farHand=[-9,-30*ratio+bob];nearHand=[15,-31*ratio+bob];}}
@@ -93,11 +94,11 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
  if(stance!==null&&!a&&!guard&&!hurt&&!low&&!air&&!down&&!walk){
   const liftHand=Math.sin(phase)*profile.breath;
   nearHand[1]+=liftHand;farHand[1]-=liftHand*.7;
-  if(id==='skeleton'){nearHand[0]-=3;nearHand[1]-=2;farHand[0]+=3;}
-  if(id==='skeleton_wizard'){nearHand[0]+=2;nearHand[1]+=2;farHand[0]-=2;}
-  if(id==='werewolf'){nearHand[0]+=2;farHand[1]+=3;}
-  if(id==='imp'){nearHand[1]-=2;farHand[1]-=2;}
-  if(id==='golem'){nearHand[1]+=3;farHand[1]+=2;}
+  if(id==='skeleton'){nearHand[0]-=5;nearHand[1]-=4;farHand[0]+=4;farHand[1]-=3;nearFoot[0]+=4;farFoot[0]-=2;}
+  if(id==='skeleton_wizard'){nearHand[0]+=4;nearHand[1]+=3;farHand[0]-=3;farHand[1]-=3;}
+  if(id==='werewolf'){nearHand[0]+=3;nearHand[1]+=2;farHand[1]+=4;farFoot[0]-=2;nearFoot[0]+=2;}
+  if(id==='imp'){nearHand[1]-=5;farHand[1]-=4;nearFoot[0]+=2;farFoot[0]-=2;}
+  if(id==='golem'){nearHand[1]+=4;farHand[1]+=4;nearFoot[0]+=2;farFoot[0]-=2;}
   farK=supportJoint([hip[0]-3,hip[1]],farFoot,2+landing*4);nearK=supportJoint([hip[0]+3,hip[1]],nearFoot,3+landing*4);
  }
  if(f.victory&&!down&&!a){
@@ -112,6 +113,10 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
   if(down){farFoot=[-6,-2];nearFoot=[11,-3];farK=[-8,-9*ratio];nearK=[10,-9*ratio];farHand=[-12,-20*ratio];nearHand=[13,-24*ratio];farElbow=[-10,-29*ratio];nearElbow=[9,-31*ratio];center[0]-=3;}
  let nearAnkle=null,nearToe=null,strikeSide=null;
  if(a){
+  // Authored load/drive offsets bend the whole chain before solving
+  // the wrist or toe against the actual active hit geometry.
+  const dx=keys.chestX,dy=keys.drop;hip[0]+=keys.hipX;hip[1]+=dy*.7;shoulder[0]+=dx;shoulder[1]+=dy;neck[0]+=keys.headX*.8;neck[1]+=dy;center[0]+=keys.headX;center[1]+=dy;
+  if(!air){farK=supportJoint([hip[0]-3,hip[1]],farFoot,3);nearK=supportJoint([hip[0]+3,hip[1]],nearFoot,3);}
   const kind=String(k),kick=/kick|sweep|roundhouse/i.test(kind)||kind==='low'||kind==='special'&&id==='skeleton',special=kind==='special'||kind.startsWith('special'),strength=/heavy|roundhouse/i.test(kind)||kind==='special'&&id==='skeleton'?3:/medium|cross|sweep/i.test(kind)?2:1;
   const unit=(cfg.scale||4)/2.52,box=a.def?.box||DUEL_MOVES[kind]?.box||[7,35,-40,-20];
   const [l,r,top,bottom]=box,reachMod=(Number(cfg.reach||33)-33)*.45+(kick&&cfg.tag==='KICKS'?3:0);
@@ -126,8 +131,8 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
    hip[0]-=shift*.62;shoulder[0]-=shift;neck[0]-=shift;center[0]-=shift;
    const baseFoot=[...nearFoot],baseAnkle=[baseFoot[0],baseFoot[1]-3],baseToe=[baseFoot[0]+4,baseFoot[1]-1];
    const hipJoint=[hip[0]+3,hip[1]],supportHip=[hip[0]-3,hip[1]];
-   const chamber=clamp(wind+pull),chamberK=[hipJoint[0]+9*ratio,hipJoint[1]-(low?1:7*ratio)];
-   const chamberAnkle=[chamberK[0]-6*ratio,chamberK[1]+8*ratio];
+   const chamber=clamp(wind+pull),chamberK=[hipJoint[0]+(id==='skeleton'?12:9)*ratio,hipJoint[1]-(low?1:(id==='skeleton'?12:id==='imp'?10:7)*ratio)];
+   const chamberAnkle=[chamberK[0]-(id==='skeleton'?10:6)*ratio,chamberK[1]+(id==='golem'?6:8)*ratio];
    const chamberToe=[chamberAnkle[0]+4,chamberAnkle[1]+1];
    // A heavy kick targets the top portion of its tall real hit box;
    // lower kicks deliberately keep the toe just above the floor.
@@ -145,6 +150,10 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
    const sr=nearShoulder(),fr=farShoulder();
    nearHand=[sr[0]+6-ext*2,sr[1]+1-ext*3];nearElbow=[sr[0]+3-ext*3,sr[1]+10*ratio];
    farHand=[fr[0]-3-ext*5,fr[1]+4+ext*3];farElbow=[fr[0]-5-ext*3,fr[1]+10*ratio];
+   if(id==='skeleton'){nearHand=[sr[0]+5,sr[1]-7*ext];nearElbow=[sr[0]+3,sr[1]+7];farHand[0]-=ext*5;farHand[1]-=ext*4;}
+   if(id==='werewolf'){nearHand[1]+=ext*4;farHand[0]-=ext*3;}
+   if(id==='imp'){nearHand[0]+=ext*4;nearHand[1]-=ext*4;farHand[1]-=ext*3;}
+   if(id==='golem'){nearHand[1]+=ext*6;farHand[1]+=ext*6;}
    strikeSide='kick';
   }else if(kind==='throw'){
    nearHand=[mix(4,19,ext),mix(-34*ratio,-28*ratio,ext)];farHand=[mix(-4,18,ext),mix(-31*ratio,-39*ratio,ext)];
@@ -171,15 +180,24 @@ export function wildsDuelPose(f={},cfg=f.cfg||{}){
    hip[0]+=drive*.3;shoulder[0]+=drive;neck[0]+=drive*.85;center[0]+=drive*.75;
 
    if(!low&&!air){
-    nearFoot=[mix(8,9+strength+Math.min(2,drive),ext),0];farFoot=[-8-(strength===3?2:0),0];
+    nearFoot=[mix(8,9+strength+Math.min(2,drive)+keys.step,ext),0];farFoot=[-8-(strength===3?2:0)-wind*(keys.heavy?3:1),0];
+    if(keys.heavy){nearFoot[0]+=wind*(id==='werewolf'?4:2);hip[1]+=wind*(id==='golem'?3:2);if(id==='imp')farFoot[0]-=ext*3;}
     farK=supportJoint([hip[0]-3,hip[1]],farFoot,2.3);nearK=supportJoint([hip[0]+3,hip[1]],nearFoot,2.8);
    }
    const sr=lead==='far'?farShoulder():nearShoulder(),chamber=clamp(wind+pull);
    let target=[right-2.1,clamp(sr[1]+1.6,(top+2)/unit,(bottom-2)/unit)];
    if(upper)target=[Math.min(right-2.3,sr[0]+13*ratio),Math.min(-h-2,(top+3)/unit)];
    const restingHand=lead==='far'?farHand:nearHand,restingElbow=lead==='far'?farElbow:nearElbow;
-   const loadHand=upper?[sr[0]+2,sr[1]+13*ratio]:[sr[0]-(strength===3?5:2),sr[1]+1.5];
-   const loadElbow=upper?[sr[0]+7*ratio,sr[1]+15*ratio]:[sr[0]-6*ratio,sr[1]+9*ratio];
+   let loadHand=upper?[sr[0]+2,sr[1]+13*ratio]:[sr[0]-(strength===3?5:2),sr[1]+1.5];
+   let loadElbow=upper?[sr[0]+7*ratio,sr[1]+15*ratio]:[sr[0]-6*ratio,sr[1]+9*ratio];
+   if(strength===3&&!upper&&!low){
+    if(id==='hero'){loadHand=[sr[0]-9,sr[1]+8];loadElbow=[sr[0]-12,sr[1]+2];}
+    if(id==='skeleton'){loadHand=[sr[0]-5,sr[1]-5];loadElbow=[sr[0]-9,sr[1]+7];}
+    if(id==='werewolf'){loadHand=[sr[0]-5,sr[1]-12];loadElbow=[sr[0]-11,sr[1]-4];}
+    if(id==='skeleton_wizard'){loadHand=[sr[0]+3,sr[1]-9];loadElbow=[sr[0]-8,sr[1]-1];}
+    if(id==='imp'){loadHand=[sr[0]-8,sr[1]+4];loadElbow=[sr[0]-13,sr[1]+2];}
+    if(id==='golem'){loadHand=[sr[0]-9,sr[1]-14];loadElbow=[sr[0]-13,sr[1]-4];}
+   }
    const targetElbow=strikeJoint(sr,target,upper?.8:1,.51);
    const activeHand=pointMix(pointMix(restingHand,loadHand,chamber),target,ext);
    const activeElbow=pointMix(pointMix(restingElbow,loadElbow,chamber),targetElbow,ext);
@@ -225,14 +243,17 @@ function leg(d,hip,knee,foot,p,far,id,strikeAnkle=null,strikeToe=null){
  if(id==='werewolf'||id==='imp'){poly([[foot[0]-3,foot[1]-7],[foot[0]+2,foot[1]-6],[foot[0]+6,foot[1]-2],[foot[0]+6,foot[1]],[foot[0]-4,foot[1]]],INK);poly([[foot[0]-2,foot[1]-5],[foot[0]+2,foot[1]-4],[foot[0]+5,foot[1]-2],[foot[0]+5,foot[1]-1],[foot[0]-3,foot[1]-1]],p.skinLo);box(foot[0]+3,foot[1]-2,3,1,p.skinHi);}
  else{poly([[foot[0]-4,foot[1]-6],[foot[0]+2,foot[1]-6],[foot[0]+W-1,foot[1]-3],[foot[0]+W,foot[1]],[foot[0]-4,foot[1]]],INK);poly([[foot[0]-3,foot[1]-5],[foot[0]+2,foot[1]-5],[foot[0]+W-2,foot[1]-3],[foot[0]+W-1,foot[1]-1],[foot[0]-3,foot[1]-1]],p.boot);box(foot[0]-2,foot[1]-5,Math.max(2,W-1),1,hi);box(foot[0]+W-2,foot[1]-2,2,1,p.trim);}
 }
-function arm(d,a,e,h,p,far,id){
+function arm(d,a,e,h,p,far,id,gesture='fist'){
  const {box,line,poly}=d,W=id==='golem'?10:id==='werewolf'?7:id==='skeleton'?3:id==='imp'?4:6,base=far?p.bodyLo:p.body,col=far?p.skinLo:p.skin,hi=far?p.skin:p.skinHi;
  limb(d,a,e,h,W,W*.65,W*.45,base,col,far?p.body:p.bodyHi);
  const hand=id==='golem'?8:id==='werewolf'?7:id==='skeleton'?4:5;
  joint(d,h,hand+2,INK);joint(d,h,hand,col);box(h[0]-2,h[1]-2,Math.max(2,hand-3),2,hi);
  if(id==='hero'){poly([[a[0]-4,a[1]-2],[a[0]-1,a[1]-4],[a[0]+3,a[1]-3],[a[0]+4,a[1]+1],[a[0]-3,a[1]+2]],INK);poly([[a[0]-3,a[1]-2],[a[0]-1,a[1]-3],[a[0]+2,a[1]-2],[a[0]+3,a[1]],[a[0]-2,a[1]+1]],p.bodyHi);box(e[0]-2,e[1]-1,3,2,p.trim);}
  if(id==='skeleton'){joint(d,e,4,p.skinLo);box(e[0]-1,e[1]-1,2,2,p.skinHi);}
- if(id==='werewolf'||id==='imp'){box(h[0]+1,h[1]-1,3,1,p.skinHi);box(h[0]+2,h[1]+1,2,1,p.skinHi);}
+ if(id==='werewolf'||id==='imp'){box(h[0]+1,h[1]-1,3,1,p.skinHi);box(h[0]+2,h[1]+1,2,1,p.skinHi);
+  if(gesture==='reach'){for(let n=0;n<3;n++){const yy=h[1]-3+n*2;line(h[0]+2,yy,h[0]+6,yy-1,INK,2);line(h[0]+3,yy,h[0]+5,yy-1,p.skinHi,1);}}
+ }
+ if(id==='skeleton_wizard'&&gesture==='reach'){box(h[0]+2,h[1]-4,2,7,INK);box(h[0]+3,h[1]-3,1,5,p.skinHi);box(h[0]-1,h[1]-1,3,2,p.trim);}
  if(id==='golem'){
   const plate=(c,w,h,col)=>poly([[c[0]-w,c[1]-h+2],[c[0]-w+3,c[1]-h],[c[0]+w-2,c[1]-h],[c[0]+w,c[1]-h+3],[c[0]+w-1,c[1]+h],[c[0]-w+2,c[1]+h]],col);
   plate(a,6,5,INK);plate(a,5,4,p.skinHi);box(a[0]-4,a[1]-3,5,1,p.accent);
@@ -265,15 +286,20 @@ function head(d,q){const {box,line,poly}=d,{id,p,center,neck}=q,[x,y]=center;
  poly([[x-8,y-3],[x-5,y-6],[x+4,y-6],[x+8,y-2],[x+8,y+6],[x+5,y+9],[x-6,y+8],[x-8,y+3]],p.skin);box(x-5,y-3,9,2,p.skinHi);box(x+1,y+1,6,3,p.skinLo);box(x+3,y+2,3,1,p.accent);box(x+3,y+6,4,1,INK);box(x-6,y-4,4,2,p.accent);box(x-5,y-5,2,1,p.hairHi);
 }
 export function drawWildsDuelFighter(ctx,f,options={}){
+ if(drawCompetitiveDuelFighter(ctx,f,options))return true;
  const cfg=f?.cfg||f,id=cfg?.id||f?.fighterId;if(!ctx||!PALETTES[id])return false;
  const q=wildsDuelPose(f,cfg),p=q.p,x=options.x??f.x,y=options.y??f.y,face=options.face??f.face??1,scale=options.scale??cfg.scale??4;
  if(!Number.isFinite(x)||!Number.isFinite(y))return false;
  ctx.save();try{ctx.imageSmoothingEnabled=false;const d=painter(ctx,{x,y,face,scale,down:q.down,airborne:q.air,flash:!!options.flash});const {box,line,poly}=d,[hx,hy]=q.hip,[sx,sy]=q.shoulder;
  // Tail, hood trailing cloth, far limbs; body overlaps them. Near limb and
  // grip/hit contact are drawn only once, last.
- if(id==='werewolf'){const swing=q.walk?Math.round(q.nearFoot[0]*.18):q.kind==='special'?-3:0;poly([[hx-7,hy-3],[hx-14,hy-9],[hx-19,hy-7],[hx-22,hy-2+swing],[hx-18,hy+4+swing],[hx-13,hy+2],[hx-8,hy+1]],INK);poly([[hx-8,hy-2],[hx-14,hy-7],[hx-18,hy-6],[hx-20,hy-2+swing],[hx-17,hy+2+swing],[hx-13,hy]],p.hair);line(hx-18,hy-3,hx-13,hy-4,p.hairHi,2);}
+ if(id==='werewolf'){const swing=q.walk?Math.round(q.nearFoot[0]*.18):q.kind?Math.round(-4*q.ext):q.hurt?3:0;poly([[hx-7,hy-3],[hx-14,hy-9],[hx-19,hy-7],[hx-22,hy-2+swing],[hx-18,hy+4+swing],[hx-13,hy+2],[hx-8,hy+1]],INK);poly([[hx-8,hy-2],[hx-14,hy-7],[hx-18,hy-6],[hx-20,hy-2+swing],[hx-17,hy+2+swing],[hx-13,hy]],p.hair);line(hx-18,hy-3,hx-13,hy-4,p.hairHi,2);}
  if(id==='imp'){line(hx-4,hy,hx-14,hy-1,INK,3);line(hx-5,hy-1,hx-14,hy-2,p.skin,1);line(hx-14,hy-1,hx-17,hy-8,p.skinLo,3);line(hx-14,hy-2,hx-17,hy-8,p.skin,1);poly([[hx-20,hy-9],[hx-14,hy-11],[hx-17,hy-5]],p.skinHi);}
- if(id==='skeleton_wizard'){poly([[sx-7,sy-5],[sx-13,sy-2],[hx-13,hy+10],[hx-3,hy+13],[hx-6,hy-1]],INK);poly([[sx-6,sy-4],[sx-11,sy-2],[hx-11,hy+9],[hx-5,hy+11],[hx-7,hy-1]],p.bodyLo);}
+ if(id==='skeleton_wizard'){const billow=q.kind?Math.round(5*q.ext):q.walk?Math.round(q.nearFoot[0]*.22):q.air?5:0;
+  poly([[sx-7,sy-5],[sx-13,sy-2],[hx-13-billow,hy+10],[hx-3,hy+13],[hx-6,hy-1]],INK);
+  poly([[sx-6,sy-4],[sx-11,sy-2],[hx-11-billow,hy+9],[hx-5,hy+11],[hx-7,hy-1]],p.bodyLo);
+  if(billow)line(sx-9,sy-2,hx-10-billow,hy+8,p.bodyHi,1);
+ }
  if(id==='hero'&&!q.down){
   const flutter=q.walk?Math.round(q.nearFoot[0]*.24):q.active?-3:q.air?-4:q.hurt?2:0;
   poly([[sx-4,sy-3],[sx-9,sy-4],[sx-14,sy-2+flutter],[sx-18,sy+2+flutter],[sx-12,sy+4+flutter],[sx-6,sy+1]],INK);
@@ -294,8 +320,12 @@ export function drawWildsDuelFighter(ctx,f,options={}){
  const neckWidth=id==='golem'?9:id==='werewolf'?8:id==='skeleton'?3:5;
  line(q.neck[0],q.neck[1]+1,q.center[0],q.center[1]+8,INK,neckWidth+2);line(q.neck[0],q.neck[1]+1,q.center[0],q.center[1]+8,id==='skeleton_wizard'?p.bodyLo:p.skinLo,neckWidth);
  head(d,q);
- arm(d,[sx+Math.max(3,Math.round(p.w*.45)),sy+1],q.nearElbow,q.nearHand,p,false,id);
+ arm(d,[sx+Math.max(3,Math.round(p.w*.45)),sy+1],q.nearElbow,q.nearHand,p,false,id,(q.kind==='special'||q.kind==='throw'||q.kind==='heavy'&&id==='werewolf')?'reach':'fist');
  // Class-specific magic follows the actual special timing and hands only.
+ if(q.active&&q.kind!=='special'&&/heavy|roundhouse|sweep|uppercut|rising/i.test(q.kind||'')){
+  const end=q.strikeSide==='kick'?(q.nearToe||q.nearFoot):q.strikeSide==='far'?q.farHand:q.nearHand;const [a,b]=end;
+  line(a-7,b-3,a-2,b-3,p.trim,1);line(a-10,b+2,a-3,b+1,p.skinHi,1);
+ }
  if(q.kind==='special'&&q.active){
   const [a,b]=q.nearHand;
   if(id==='hero'){poly([[a+4,b-6],[a+6,b-2],[a+11,b],[a+6,b+2],[a+4,b+6],[a+2,b+2],[a-1,b],[a+2,b-2]],INK);line(a+1,b,a+8,b,p.accent,2);line(a+4,b-4,a+4,b+4,'#fff0c4',2);}

@@ -1,3 +1,4 @@
+import {paintForbiddenForestMap} from './hogwarts-forest-art.mjs';
 import {railwayRaster,railwayRasterReady,railwayFloorDetailAlpha} from './railway-raster-health.mjs';
 import {hollowdeepInBounds,HOLLOWDEEP_BOUNDS} from './hollowdeep-gallery.mjs';
 import {hollowdeepContourDistance} from './hollowdeep-contour.mjs';
@@ -364,7 +365,7 @@ function paintMapMarkers(pen,overview=false){
  const pyramidScale=overview?102:93;
  rect(pen,NORTH_PYRAMID.x-pyramidScale/2,NORTH_PYRAMID.y-pyramidScale/2,pyramidScale,pyramidScale,'#e5c087');
  drawMountainMap(pen);drawTideglassMapMarks(pen);drawCastleMapMark(pen,GREYHAVEN.x,GREYHAVEN.y,24);drawMossbellMapMark(pen);drawMoonveilMapMark(pen);
- drawMermaidLagoonMap(pen);drawSkullRockMap(pen);drawHogwartsMapMark(pen,overview);
+ drawMermaidLagoonMap(pen);drawSkullRockMap(pen);drawHogwartsMapMark(pen,overview);paintForbiddenForestMap(pen,overview);
 }
 const mapHeight=(d,width)=>Math.ceil(width*(d.height-wildLandsTop(d))/d.width);
 function scaleMap(pen,d,canvas){
@@ -386,11 +387,11 @@ function cachedMiniLayer(design,width,cache){
 }
 function miniLayer(t){
  const {design}=t,stream=railwayStream(t);
- if(!stream)return cachedMiniLayer(design,320,miniDetails);
+ if(!stream){t.forestMapPreviewOverride=false;return cachedMiniLayer(design,320,miniDetails);}
  const detail=stream.request('map','map',{size:320,height:mapHeight(design,320),room:design.activeRoom||null},194);
  // Sector and nearby ground jobs may take priority. Keep their shared worker
  // free while the real terrain preview displays underneath the live markers.
- return detail||wildLandsMinimapPreview(design,wildLandsTop(design))||cachedMiniLayer(design,56,miniCustomPreviews);
+ const preview=!detail&&wildLandsMinimapPreview(design,wildLandsTop(design));t.forestMapPreviewOverride=!!preview;return detail||preview||cachedMiniLayer(design,56,miniCustomPreviews);
 }
 function overviewLayer(t,g){
  const twilight=!!g&&inTwilightReality(g);
@@ -703,7 +704,7 @@ import {drawCampsite} from './wild-campsite.mjs';
 function drawExplorationSites(c,t,bounds,depthSortedCache=false,g=null){
  for(const site of WILD_LANDS_SITES){if(!wildSiteVisible(t.design,site)||!visiblePoint(bounds,site,500))continue;const x=site.x,y=site.y;
   if(!site.item){
-   if((t.viewZoom||1)<.12){
+   if((t.viewZoom||1)<.12&&!site.id.startsWith('forest-')&&site.id!=='forbidden-forest'){
     if(site===WILD_SLIME_HOLLOW)drawMossbellMapMark(c);
     if(site===MOONVEIL_CIRCLE)drawMoonveilMapMark(c);
     c.save();c.font='bold 162px system-ui';c.textAlign='center';c.strokeStyle='#273a2e';c.lineWidth=62;
@@ -770,4 +771,7 @@ export function drawWildLandsMap(c,t,x,y,w,h,twilight=false){
  c.imageSmoothingEnabled=false;
  const image=miniLayer(t);
  if(image)c.drawImage(twilight?twilightMinimapTerrain(image):image,x,y,w,h);
+ // Prior packaged world previews do not yet contain this new region. Draw
+ // the modest authored marker while the real updated map worker streams.
+ if(t.forestMapPreviewOverride){const d=t.design,top=wildLandsTop(d);c.save();c.translate(x,y);c.scale(w/d.width,h/(d.height-top));c.translate(0,-top);paintForbiddenForestMap(c,false,twilight);c.restore();}
 }

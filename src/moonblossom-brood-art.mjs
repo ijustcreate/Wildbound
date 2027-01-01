@@ -140,7 +140,7 @@ export function drawHiveBroodActor(c,a,time=0,size=48){
  const dur=a.broodDuration||.55,u=phase==='death'?clamp((a.deathTimer||0)/.6):phase==='hit'?clamp(1-(a.flash||0)/.2):clamp((a.broodAge||0)/dur);
  const loop=['idle','walk','run'].includes(phase),cycles=phase==='idle'?.8:phase==='walk'?4.2:6.2,cycle=((time*cycles+(Number(a.id)||0)*.19)%1+1)%1,n=loop?8:9,i=loop?Math.floor(cycle*n):Math.round(u*(n-1)),d=facingIndex(a.faceX,a.faceY);
  const key=[phase,d,i].join('/'),cv=cached(skitterCache,key,104,80,MAX_SKITTER,p=>skitterFrame(p,a,phase,loop?0:i/(n-1),loop?i/n:0,d)),s=size/48*.88,alt=a.broodLift||0;
- c.save();c.imageSmoothingEnabled=false;oval(c,a.x,a.y+1,9,3,'#16142180');
+ c.save();c.imageSmoothingEnabled=false;oval(c,a.x,a.y+1,5,2,'#16142180');
  c.translate(Math.round(a.x),Math.round(a.y-alt));c.scale(s,s);
  if(cv)c.drawImage(cv,-52,-80*.72);else skitterFrame(c,a,phase,u,cycle,d);
  if(a.moving){const tip=projectPoint([Math.sin(time*7)*7,-42,1],d);for(let k=0;k<3;k++){c.globalAlpha=(3-k)*.11;box(c,'#b6c1aa',tip.x+Math.sin(time*13+k)*3,tip.y+k,1,1);}c.globalAlpha=1;}

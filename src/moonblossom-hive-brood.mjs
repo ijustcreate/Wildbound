@@ -3,6 +3,7 @@
 // Unlike a timed ambient egg, this pod requires nearby sustained attention.
 import {creatures} from './definitions.mjs';
 import {clearShot,navigateEnemy,actorRadius,segmentOpen} from './navigation.mjs';
+import {groveMove} from './moonblossom-hive-ai.mjs';
 import {enemyAirContactCanReach} from './enemy-flight-combat.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
@@ -16,7 +17,7 @@ export const HIVE_BROOD_SPAWNS=Object.freeze([
 ].map(Object.freeze));
 export const HIVE_BROOD_KEY=MOONBLOSSOM_ROOM+':brood-v1';
 export const BROOD_LINGER=2.8,BROOD_PEEL=.72,BROOD_POP=.52;
-const WAKE=66,SAFE=76,LEASH=214,ATTACK=30,WINDUP=.34,SWIPE=.22,RECOVERY=.72;
+const WAKE=66,SAFE=76,LEASH=214,ATTACK=22,WINDUP=.34,SWIPE=.22,RECOVERY=.72;
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const home=e=>({x:e.homeX,y:e.homeY});
 const inRoom=g=>g.trainTest?.design?.activeRoom===MOONBLOSSOM_ROOM&&!g.trainTest.activeTwilightReality;
@@ -24,7 +25,7 @@ export const hiveBroodKind=k=>k===HIVE_EGG_KIND||k===HIVE_SKITTER_KIND;
 const legal=(g,e,p)=>p&&p.hp>0&&!p.room&&!p.defeated&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator&&!p.unavailable&&!p.controlledBy&&p.fate!=='ghost'&&!isCharmed(p)&&gap(p,MOONBLOSSOM_HEARTH.landing)>=SAFE&&!trainOutsideCombatBlocked(g,e,p);
 const face=(e,p)=>{const d=gap(e,p)||1;e.faceX=(p.x-e.x)/d;e.faceY=(p.y-e.y)/d;return d;};
 const align=(e,state,duration=0)=>{if(e.broodPhase===state&&e.broodDuration===duration)return;e.broodPhase=state;e.broodAge=0;e.broodDuration=duration;};
-const put=(g,e,label,color='#d8c497')=>g.effects?.push({x:e.x,y:e.y-31,text:label,color,life:.7});
+const put=(g,e,label,color='#d8c497')=>g.effects?.push({x:e.x,y:e.y-19,text:label,color,life:.7});
 const look=(g,e,r=WAKE)=>g.players.filter(p=>legal(g,e,p)&&gap(e,p)<=r&&clearShot(g,e,p)).sort((a,b)=>gap(e,a)-gap(e,b))[0]||null;
 const rings=[[0,0],[16,0],[-16,0],[0,16],[0,-16],[20,17],[-20,17],[20,-17],[-20,-17]];
 function clearPlacement(g,zone,xy,placed,r=10,playerMargin=26){
@@ -54,9 +55,9 @@ export function hiveBroodShells(g){return inRoom(g)?Object.values(g.trainTest.hi
 function landing(g,e,p){
  const fx=p?(p.x-e.x)/Math.max(1,gap(e,p)):0,fy=p?(p.y-e.y)/Math.max(1,gap(e,p)):1;
  const steps=[[fx*22,fy*22],[fy*22,-fx*22],[-fy*22,fx*22],[-fx*22,-fy*22],[0,24],[24,0],[-24,0],[0,-24]];
- const blocked=(x,y)=>moonblossomBlocked(x,y,7);
+ const blocked=(x,y)=>moonblossomBlocked(x,y,4.5);
  return steps.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy})).find(q=>!blocked(q.x,q.y)&&segmentOpen(e,q,blocked,3,true)&&gap(q,MOONBLOSSOM_HEARTH.landing)>SAFE&&
-   !g.enemies.some(a=>a!==e&&a.hp>0&&gap(a,q)<actorRadius(a)+8)&&!g.players.some(a=>a.hp>0&&gap(a,q)<18))||{x:e.x,y:e.y};
+   !g.enemies.some(a=>a!==e&&a.hp>0&&gap(a,q)<actorRadius(a)+5)&&!g.players.some(a=>a.hp>0&&gap(a,q)<14))||{x:e.x,y:e.y};
 }
 function hatch(g,e,target){
  const t=g.trainTest,shells=t.hiveBroodShells??={};
@@ -95,7 +96,7 @@ function move(g,e,target,dt,speed=1){
   // Spider-style direct pursuit and the native route fallback retain real
   // collision and body separation. No teleport, target attachment or leash.
   if(clearShot(g,e,target))moved=g.moveActor(e,e.faceX*Math.min(dist,e.speed*dt),e.faceY*Math.min(dist,e.speed*dt))||0;
-  if(moved<e.speed*dt*.15)moved=navigateEnemy(g,e,target,dt)||moved;
+  if(moved<e.speed*dt*.15)moved=groveMove(g,e,target,dt)||navigateEnemy(g,e,target,dt)||moved;
  }finally{e.speed=pace;}
  return !!moved;
 }
@@ -108,7 +109,7 @@ function tickSkitter(g,e,dt,targets){
  for(const k of ['flash','hit','stun','frozen','sleeping','rooted','cooldown','attack'])e[k]=Math.max(0,(e[k]||0)-dt);
  e.broodAge=(e.broodAge||0)+dt;e.moving=false;
  if(e.broodPhase==='pop'){
-  const u=Math.min(1,e.broodAge/BROOD_POP);e.broodLift=Math.sin(u*Math.PI)*16;
+  const u=Math.min(1,e.broodAge/BROOD_POP);e.broodLift=Math.sin(u*Math.PI)*9;
   const to=e.broodTo,from=e.broodFrom;if(to&&from){
    const goal={x:from.x+(to.x-from.x)*u,y:from.y+(to.y-from.y)*u};
    const d=gap(e,goal);if(d>.05){face(e,goal);g.moveActor(e,e.faceX*d,e.faceY*d);}
@@ -137,10 +138,10 @@ function tickSkitter(g,e,dt,targets){
  e.state='hunt';
  if(chosen){
   const d=face(e,chosen);
-  if(d<=ATTACK-4&&e.cooldown<=0&&clearShot(g,e,chosen)&&requestEnemyGroupTurn(g,e,chosen)){
+  if(d<=ATTACK-1&&e.cooldown<=0&&clearShot(g,e,chosen)&&requestEnemyGroupTurn(g,e,chosen)){
    align(e,'windup',WINDUP);e.broodTargetId=chosen.id;e.broodAimX=e.faceX;e.broodAimY=e.faceY;return true;
   }
-  if(d>ATTACK-10&&move(g,e,chosen,dt)){align(e,'run');e.moving=true;return true;}
+  if((d>ATTACK-1||!clearShot(g,e,chosen))&&move(g,e,chosen,dt)){align(e,'run');e.moving=true;return true;}
  }else if(gap(e,home(e))>16&&move(g,e,home(e),dt,.55)){align(e,'walk');e.moving=true;return true;}
  align(e,'idle');return true;
 }

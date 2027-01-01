@@ -46,7 +46,7 @@ export function arcadeResultStats(m,id){
  case 'burrow-blitz':score();stage('Wave',m.wave,m.totalWaves);num('Defeated',m.kills);num('Ore',m.oreCount);num('Treasures',m.treasures);break;
  case 'bubble-burrow':score();stage();frac('Relics',m.relics,m.totalRelics);num('Best combo',m.bestCombo);time('Time',m.time);break;
  case 'crystal-stack':score();num('Lines',m.lines);num('Level',m.level);num('Quads',m.quads);num('Best combo',m.bestCombo);break;
- case 'underhold':score();stage('Depth',m.depth,m.totalDepths||5);stage('Wave',m.wave,m.totalWaves);num('Defeated',m.kills);time('Time',m.time);break;
+ case 'underhold':score();stage('Depth',m.depth,m.totalDepths||5);stage('Raid',m.wave,m.totalWaves);num('Defeated',m.kills);time('Time',m.time);break;
  case 'legendary-frontier':score();stage('Stage',m.stage,m.totalStages||10);num('Ore',m.resource);num('Keep HP',m.hp);time('Time',m.time);break;
  case 'wilds-duel':
   if(m.players===2){put(m.fighterNames?.[0]||'Player 1',m.wins?.[0]);put(m.fighterNames?.[1]||'Player 2',m.wins?.[1]);num('Round',m.round);time('Time',m.time);}
@@ -84,7 +84,7 @@ function resultPresentation(id,m,paid){
  if(id==='arcade-chess')detail=[String(m.resultDetail||'').replace(/!$/,'')===String(heading||'').replace(/!$/,'')?'':m.resultDetail,m.wizardUnlocked&&m.chessMode==='ai'?'WIZARD CHESS UNLOCKED':''].filter(Boolean).join(' / ');
  if(id==='prize-claw'){heading=won?'MACHINE EMPTY':'NO ACTIVE ADVENTURE';detail=won?'NEW ADVENTURE RESTOCKS':'RETURN TO WILDBOUND';}
  if(!detail&&paid&&m.resultTitle&&m.resultTitle!==heading)detail=m.resultTitle;
- const action=paid?'CONTINUE':id==='prize-claw'?'CHECK MACHINE':id==='underhold'&&won&&m.depth<5?'NEXT DEPTH':m.resultAction||'PLAY AGAIN';
+ const action=paid?'CONTINUE':id==='prize-claw'?'CHECK MACHINE':id==='underhold'&&won&&m.mapAvailable?'MAP':id==='underhold'&&won&&m.depth<5?'NEXT DEPTH':m.resultAction||'PLAY AGAIN';
  return {heading,detail,action};
 }
 function paintBadge(theme,mode){
@@ -98,6 +98,19 @@ function resultButton(cls,label,cb){
 export function setArcadeResultNotice(owner,text){
  if(owner.resultNotice?.isConnected)pixel(owner.resultNotice,text,'#ffda91');
 }
+// The button list is scoped to this cabinet/party board, never document focus.
+// The selected action is rendered even for gamepads that do not trigger :focus-visible.
+export function arcadeResultActions(owner){return owner.resultActions?.filter(b=>b.isConnected&&!b.disabled)||[];}
+export function selectArcadeResultAction(owner,direction=0,{last=false,focus=false,index=null}={}){
+ const list=arcadeResultActions(owner);if(!list.length)return false;
+ const current=Math.max(0,list.indexOf(owner.resultSelected));
+ const selected=list[last?list.length-1:index==null?(current+direction+list.length)%list.length:Math.max(0,Math.min(list.length-1,index))];
+ owner.resultSelected=selected;
+ for(const b of list){b.classList.toggle('cab-result-selected',b===selected);b.setAttribute('aria-current',String(b===selected));}
+ if(focus)selected.focus({preventScroll:true});return true;
+}
+export function activateArcadeResultAction(owner){const list=arcadeResultActions(owner);if(!list.length)return false;const b=list.includes(owner.resultSelected)?owner.resultSelected:list[0];b.click();return true;}
+
 function drawResultCard(owner,menu,{gameId,model,mode,payable=false,paid=false,ack,insert,end,secondary,device,legacyClass}={}){
  const theme=arcadeResultTheme(gameId,model),title=resultPresentation(gameId,model,paid);
  const neutral=!paid&&(gameId==='wildbound-rally'||gameId==='prize-claw'||gameId==='arcade-chess'&&!model.winner||gameId==='wilds-duel'&&model.players===2);const defeat=mode==='lost'&&!neutral;
@@ -131,13 +144,15 @@ function drawResultCard(owner,menu,{gameId,model,mode,payable=false,paid=false,a
   const meter=el('div','cab-results-meter');meter.setAttribute('aria-hidden','true');for(let i=0;i<ARCADE_CONTINUE_SECONDS;i++)meter.append(el('i'));owner.resultMeter=meter;
   content.append(credit,meter);strip.append(clock,content);card.append(strip);
   action.append(resultButton('cab-result-primary','CONTINUE 1 GOLD',insert),resultButton('cab-result-end','END RUN',end));
-  card.append(action,renderValue('p','cab-results-hint',device?.startsWith('pad:')?'SELECT / START: CREDIT':'P / COIN: CREDIT',theme.light));
+  card.append(action,renderValue('p','cab-results-hint',device?.startsWith('pad:')?'D-PAD: CHOOSE / OK: SELECT':'ARROWS: CHOOSE / ENTER: SELECT',theme.light));
  }else{
   action.append(resultButton('cab-result-primary'+(legacyClass?' '+legacyClass:''),paid?(mode==='won'?'CONTINUE':'RETURN TO TITLE'):title.action,ack));
   if(secondary)action.append(resultButton('cab-result-secondary','GARAGE',secondary));
   card.append(action);
  }
- menu.append(card);return true;
+ menu.append(card);owner.resultActions=[...action.querySelectorAll('button')];owner.resultSelected=null;
+ for(const [i,b] of owner.resultActions.entries())b.addEventListener('focus',()=>selectArcadeResultAction(owner,0,{index:i}));
+ selectArcadeResultAction(owner,0,{focus:!menu.classList.contains('cab-party-menu')});return true;
 }
 export function mountArcadeResult(owner,menu,{ack,insert,end,device,gameId=owner.result?.gameId}={}){
  const r=owner.result;if(!r)return false;

@@ -1,3 +1,5 @@
+import {forestTrailAt} from './hogwarts-forest-layout.mjs';
+import {olthoiIslandUnjitteredMargin,olthoiIslandAt,OLTHOI_BEACH_WIDTH} from './olthoi-island-layout.mjs';
 import {HOGWARTS_ENTRY_BLUEPRINT,HOGWARTS_PLAN_SCALE} from './hogwarts-coordinates.mjs';
 
 // Keep the original Wild Lands coordinates stable for characters, trains and saves.
@@ -54,7 +56,7 @@ export function castleIslandShoreRegion(x,y){
 }
 
 export function northernCoastMargin(x,y){
- let margin=-Infinity;
+ let margin=olthoiIslandUnjitteredMargin(x,y);
  for(const {left,right,top,bottom,edges} of coasts){
   if(x<left-210||x>right+210||y<top-210||y>bottom+210)continue;
   let inside=false,nearest=Infinity;
@@ -75,7 +77,7 @@ export function northernSurface(margin){
 }
 
 export function northernBeachMargin(x,y,coast=northernCoastMargin(x,y)){
- const width=castleIslandShoreRegion(x,y)?103+13*Math.sin(x*.02-y*.026)+7*Math.sin(y*.064):135;
+ const width=olthoiIslandAt(x,y,160)?OLTHOI_BEACH_WIDTH:castleIslandShoreRegion(x,y)?103+13*Math.sin(x*.02-y*.026)+7*Math.sin(y*.064):135;
  return width-coast;
 }
 
@@ -105,7 +107,7 @@ const castleRoad=[
  [3900,-3900],[3660,-3690],[3290,-3540],[3020,-3280],[2880,-2990],[3030,-2730],[3080,-2420],
 ];
 export function northernRoad(x,y,padding=0){
- if(hogwartsCampusWalkAt(x,y,padding))return true;
+ if(hogwartsCampusWalkAt(x,y,padding)||forestTrailAt(x,y,padding))return true;
  if(x<2780-padding||x>4080+padding||y<-5320-padding||y>-2340+padding)return false;
  for(let i=1;i<castleRoad.length;i++){
   const [ax,ay]=castleRoad[i-1],[bx,by]=castleRoad[i],dx=bx-ax,dy=by-ay;

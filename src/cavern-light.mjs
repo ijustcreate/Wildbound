@@ -1,4 +1,6 @@
 import {pixelPolygon} from './pixel-shapes.mjs';
+import {pixelLightQuality} from './pixel-light-quality.mjs';
+import {paintPixelEmission} from './pixel-water-atmosphere.mjs';
 import {realmHash} from './realm-layout.mjs';
 
 const minerals={
@@ -48,7 +50,12 @@ export function drawCavernLight(c,{bounds,props,portal,time,tileAt,owner}){
   c.save();
   c.fillStyle='#10172b26';c.fillRect(left,top,right-left,bottom-top);
   if(inView(portal.x,portal.y,65)&&open(portal.x,portal.y))portalSill(c,portal);
-  for(const {x,y,radius,color,strength} of sources){
+  const quality=pixelLightQuality();
+  // Existing local terrain-clipped mineral lights are the only emitters.
+  // Strict per-view budget, stable by intensity/size and original order.
+  const bright=quality.atmosphere?new Set(sources.slice().sort((a,b)=>b.strength*b.radius-a.strength*a.radius).slice(0,quality.lightBudget)):null;
+  for(const source of sources){
+    const {x,y,radius,color,strength}=source;
     c.save();c.beginPath();
     for(let row=Math.floor((y-radius*.66)/tileSize)*tileSize;row<y+radius*.66;row+=tileSize){
       for(let col=Math.floor((x-radius)/tileSize)*tileSize;col<x+radius;col+=tileSize){
@@ -62,7 +69,9 @@ export function drawCavernLight(c,{bounds,props,portal,time,tileAt,owner}){
     light.addColorStop(.44,`rgba(${color},${strength*.42})`);
     light.addColorStop(1,`rgba(${color},0)`);
     c.globalCompositeOperation='screen';c.fillStyle=light;
-    c.fillRect(-radius,-radius,radius*2,radius*2);c.restore();
+    c.fillRect(-radius,-radius,radius*2,radius*2);
+    if(bright?.has(source))paintPixelEmission(c,{radius,color,strength},{quality});
+    c.restore();
   }
   // A few bright water pixels make the underground pools read as water at gameplay scale.
   for(let row=Math.floor(top/tileSize)*tileSize;row<bottom;row+=tileSize){

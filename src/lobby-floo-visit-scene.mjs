@@ -1,3 +1,5 @@
+import {LOBBY_BOARD,drawLobbyBoard} from './lobby-board.mjs';
+import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {drawLobbyBackdrop} from './lobby-backdrop.mjs';
 import {LOBBY_CHESS_TABLE,LOBBY_DESK_BELL} from './lobby-geometry.mjs';
 import {LOBBY_FIREPLACE_GOAL} from './lobby-fireplace-ball.mjs';
@@ -32,6 +34,7 @@ export function drawLobbyVisitScene(renderer,g,w,h,party,promptFor){
  drawGround(c);drawStoragePortals(c,g,()=>true);
  const scaled=paint=>{c.save();c.scale(LOBBY_VISIT_SCALE,LOBBY_VISIT_SCALE);paint();c.restore();};
  const objects=[
+ {depth:(LOBBY_BOARD.y+LOBBY_BOARD.h)*.5,paint:()=>scaled(()=>drawLobbyBoard(c,time,g.environment||'forest'))},
  {depth:LOBBY_FIREPLACE_GOAL.y*.5,paint:()=>scaled(()=>{
   drawLobbyFireplace(c,LOBBY_FIREPLACE_GOAL,0,true,time,0,flooFireTint(g,'lobby'));
   drawFlooRune(c,LOBBY_FIREPLACE_GOAL.x+28,LOBBY_FIREPLACE_GOAL.y-43,true);
@@ -53,8 +56,8 @@ export function drawLobbyVisitScene(renderer,g,w,h,party,promptFor){
   objects.push({depth:actor.y,paint:()=>renderer.animator.draw(c,actor,g.time,creatureRenderSize(pet.kind))});
  }
  objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.paint());
- c.restore();drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
+ c.restore();applyCinematicWorldBlur(renderer,g,w,h,party);drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
  c.save();c.fillStyle='#20352ce8';c.fillRect(8,8,96,28);c.fillStyle='#ead9b6';c.textAlign='left';c.font='bold 12px system-ui';
- c.fillText(LOBBY_VISIT_NAME,14,20);c.fillStyle='#c4d3af';c.font='9px system-ui';c.fillText('Expedition active',14,31);c.restore();
+ c.fillText(LOBBY_VISIT_NAME,14,20);c.fillStyle='#c4d3af';c.font='9px system-ui';c.fillText(g.trainTest.finalGame?'Expedition active':'Free roam',14,31);c.restore();
  drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));
 }

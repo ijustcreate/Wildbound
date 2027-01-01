@@ -2,18 +2,10 @@ import {daylight,lightSources} from './night-cycle.mjs';
 import {outdoorLightingFrame,drawOutdoorSunShadows} from './outdoor-lighting.mjs';
 import {GARDEN_LAMPS,GARDEN_TREES} from './diagon-garden-layout.mjs';
 import {WorldLightRenderer} from './world-lighting.mjs';
+import {alleyRoofFrame,drawAlleyRoofGroundCasters} from './diagon-roof-lighting.mjs';
 
 const gardenLights=GARDEN_LAMPS.map(p=>({...p,height:44,district:'diagon'}));
 const gardenCasters=GARDEN_TREES.map(p=>({...p,kind:'tree',rootY:p.y,lightOpacity:.78}));
-const streetBlockers=new WeakMap();
-function frontageBlock(caster,x,y,width,depth,height){
- let block=streetBlockers.get(caster);
- if(!block){
-  block={x,y,rootY:y,kind:'shop',width,depth,height,lightBlocker:true,lightOpacity:.92};
-  streetBlockers.set(caster,block);
- }
- return block;
-}
 const intersects=(r,b)=>r.x<b.right&&r.x+r.w>b.left&&r.y<b.bottom&&r.y+r.h>b.top;
 
 export function drawAlleyStreetLighting(c,renderer,g,bounds,visible,{lamps,candles,shops,facades,nocturnePaths,actors,paths}){
@@ -38,19 +30,17 @@ export function drawAlleyStreetLighting(c,renderer,g,bounds,visible,{lamps,candl
    flicker:(green?1:1-day*.48)*(1+Math.sin(time*9+p.x)*.055+Math.cos(time*5.8+p.y)*.045)};
  });
  sources.push(...lightSources(g).filter(p=>visible(p.x,p.y,p.radius,p.radius)));
- const props=[
-  ...gardenCasters.filter(p=>visible(p.x,p.y,230,230)),
-  ...shops.map(s=>frontageBlock(s,s.x,s.y+9,192,86,106)),
-  ...facades.filter(p=>visible(p.x,p.y,230,230)).map(p=>frontageBlock(p,p.x,p.y,p.halfWidth*1.8,p.halfDepth*1.25,85)),
- ];
+ const gardenProps=gardenCasters.filter(p=>visible(p.x,p.y,230,230)),active=renderer.dynamicShadows&&g.liveEditView?.shadows!==false;
+ const roofFrame=active?alleyRoofFrame(g,bounds,shops,facades):null;
+ const props=roofFrame?[...gardenProps,...roofFrame.props]:gardenProps;
  const nearbyActors=actors.filter(a=>visible(a.x,a.y,175,175));
- const frame=outdoorLightingFrame(g,{view:renderer,sources,scenery:props,actors:nearbyActors,active:renderer.dynamicShadows,sun:day*.55});
+ const frame=outdoorLightingFrame(g,{view:renderer,sources,scenery:props,actors:nearbyActors,active,sun:day*.55});frame.roofFrame=roofFrame;
  c.save();c.beginPath();
  for(const path of paths)if(intersects(path,bounds))c.rect(path.x,path.y,path.w,path.h);
  c.clip();
- if(renderer.dynamicShadows&&bounds.left<8890){
+ if(active&&bounds.left<8890){
   c.save();c.beginPath();c.rect(bounds.left,bounds.top,8890-bounds.left,bounds.bottom-bounds.top);c.clip();
-  drawOutdoorSunShadows(c,g,props,nearbyActors,{strength:day*.85,bounds,view:renderer});c.restore();
+  drawOutdoorSunShadows(c,g,gardenProps,nearbyActors,{strength:Math.sqrt(day)*.95,bounds,view:renderer,extraCasters:(raster,dx,dy,step,b)=>drawAlleyRoofGroundCasters(raster,roofFrame,step,b)});c.restore();
  }
  (renderer.worldLights??=new WorldLightRenderer()).drawGround(c,frame,(p,r)=>visible(p.x,p.y,r,r));
  c.restore();

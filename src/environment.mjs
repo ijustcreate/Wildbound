@@ -1,6 +1,9 @@
+import {tickDesertSnakeTrails,drawDesertSnakeTrails} from './desert-snake-trails.mjs';
+import {drawOlthoiIslandProp} from './olthoi-art.mjs';
 import {drawCarTireTracks} from './car-tire-tracks.mjs';
 import {damageDebug,traceSector,traceContact} from './damage-range-debug.mjs';
 import {onCourt,courtWater} from './maple-court.mjs';
+import {QUIDDITCH_ROOM} from './quidditch-layout.mjs';
 import {ambientDelta} from './simulation-cadence.mjs';
 import {wildHomesteadPoolAt} from './wild-homestead-layout.mjs';
 import {palmFruitCount,palmStructure} from './forest-palm-art.mjs';
@@ -57,7 +60,7 @@ export const propBase = (p) => ['tree','snow_tree'].includes(p.kind)||p.kind==='
 export function waterAt(g, x, y) {
   if(g.trainTest){
     const {design,activeTwilightReality}=g.trainTest;
-    if(design.activeRoom==='wardrobe-room')return 'grass';
+    if(design.activeRoom==='wardrobe-room'||design.activeRoom===QUIDDITCH_ROOM)return 'grass';
     if(design.activeRoom===ALIEN_CAVE_ROOM)return alienCaveSurface(x,y);
     if(onCourt(g.trainTest))return wildHomesteadPoolAt(design,x,y)?'water':courtWater(x,y);
     if(activeTwilightReality&&design.wildLands&&!design.activeRoom&&voidPyramidQuicksandAt(x,y))return 'quicksand';
@@ -210,6 +213,7 @@ export function tickEnvironment(g, dt) {
 const snowPrintGroundAt=(g,mark)=>snowGroundAt(g,Math.round(mark.x),Math.round(mark.y),4);
 
 export function tickTracks(g) {
+  tickDesertSnakeTrails(g);
   const wildSnow=!!g.trainTest?.design.wildLands;
   if(wildSnow&&g.trainTest.design.activeRoom)return;
   const snowOnly=wildSnow||g.generatedEnvironment==='ice';
@@ -295,6 +299,7 @@ export function drawTracks(c, g, visible=()=>true) {
   if(!onCourt(g.trainTest))drawCarTireTracks(c,g,visible);
   const wildSnow=!!g.trainTest?.design.wildLands;
   if(wildSnow&&g.trainTest.design.activeRoom)return;
+  if(wildSnow)drawDesertSnakeTrails(c,g,visible);
   // An active Banshee Queen owns the ground-trail layer while she is alive.
   const banshee=(g.enemies||[]).some(e=>e.kind==='banshee_queen'&&e.hp>0&&!e.room);
   for (const f of (wildSnow?g.trainTest:g).footprints || []) {
@@ -365,6 +370,7 @@ export function drawTreeHarvestProgress(c,p,time){
 }
 
 export function drawProp(c, p, time,game={},renderOptions={}) {
+  if(drawOlthoiIslandProp(c,p,time))return true;
   if(p.depleted&&(slashableWildPlant(p)||mushroomYield(p)))return true;
   if(p.kind==='wild_campsite'){drawCampsite(c,p,game?.time??time,game);return true;}
   if(p.kind==='mossbell_checkpoint'){drawMossbellCheckpoint(c,p,time);return true;}

@@ -121,7 +121,11 @@ export function libraryFurnitureAtWorld(g,p,worldX,worldY){
  return reachableFurniture(g,p).find(f=>at.x>=f.body.left&&at.x<=f.body.right&&at.y>=f.body.top&&at.y<=f.body.bottom)||null;
 }
 export function validateLibraryFurniture(g,p,target){return reachableFurniture(g,p).find(f=>f.id===target.id&&f.kind===target.kind)||null;}
-const nav=createResidentNavigation({width:HOGWARTS_TUNNEL.width,height:2400,hasStory:r=>r===TUNNEL||r===CASTLE,transferGoals:()=>[],spacing:8,alternativeReach:0});
+// A terrain worker may import the tunnel artwork/navigation graph in a different
+// order from the game. Wait until actual librarian movement, after module evaluation,
+// to read the tunnel binding. The same singleton and path settings are retained.
+let nav;
+const libraryNavigation=()=>nav??=createResidentNavigation({width:HOGWARTS_TUNNEL.width,height:2400,hasStory:r=>r===TUNNEL||r===CASTLE,transferGoals:()=>[],spacing:8,alternativeReach:0});
 const shelfStops={
  tunnel:[
   {...point(TUNNEL,1504,139),key:'wonder'}, {...point(TUNNEL,1590,134),key:'letters'},
@@ -156,7 +160,7 @@ function move(g,actor,s,dt){
  // Native navigator is cached per actor/destination and only computes a path on
  // destination change. It avoids the furniture, stone and existing library fixtures.
  const peers=(g.players||[]).filter(p=>expeditionRoom(g,p)===actor.story&&p.hp>0&&!p.room).map(p=>({...hogwartsLocalPoint(p),story:actor.story,radius:7}));
- const arrived=nav.walk(actor,s.target,dt,collision,peers);
+ const arrived=libraryNavigation().walk(actor,s.target,dt,collision,peers);
  s.stalled=actor.moving?0:(s.stalled||0)+dt;
  return arrived||s.stalled>3.5;
 }

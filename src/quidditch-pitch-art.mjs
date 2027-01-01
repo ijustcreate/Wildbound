@@ -2,7 +2,7 @@ import {drawForestTree} from './forest-tree-art.mjs';
 import {gazettePrint} from './quidditch-gazette.mjs';
 import {drawMeadowPatch} from './meadow-art.mjs';
 import {
- QUIDDITCH_PITCH,QUIDDITCH_TEAMS,QUIDDITCH_HOOPS,QUIDDITCH_TRUNK,QUIDDITCH_RETURN,QUIDDITCH_RACK,QUIDDITCH_BOARD,QUIDDITCH_SCOREBOARD,quidditchTrunkVisible,
+ QUIDDITCH_PITCH,QUIDDITCH_TEAMS,QUIDDITCH_HOOPS,QUIDDITCH_TRUNK,QUIDDITCH_RETURN,QUIDDITCH_RACK,QUIDDITCH_BOARD,QUIDDITCH_SCOREBOARD,quidditchTrunkVisible,QUIDDITCH_ARENA_EDGE as arenaEdge,QUIDDITCH_BLEACHERS as bleachers,QUIDDITCH_RAILS as woodRails,QUIDDITCH_ARRIVAL_PAVING,
 } from './quidditch-layout.mjs';
 import {drawPitchSpectator} from './quidditch-spectators.mjs';
 import {compilePixelRecipe} from './pixel-recipe.mjs';
@@ -21,14 +21,8 @@ const sprites=Object.fromEntries(Object.entries({closedTrunk,whistle,quaffle,blu
 const {left,right,top,bottom,cx,cy}=QUIDDITCH_PITCH;
 const teamEntries=Object.entries(QUIDDITCH_TEAMS);
 const outline='#534338',deep='#332d28',oak='#826344',sun='#bd9a68',ivory='#e5d6aa';
-const arenaEdge=[[-722,-553],[-422,-583],[422,-583],[722,-553],[857,-436],[919,-228],[919,224],
- [857,437],[722,541],[422,573],[-422,573],[-722,541],[-857,437],[-919,224],[-919,-228],[-857,-436]];
 const zoneBounds={left:left-250,right:right+250,top:top-250,bottom:bottom+250};
-const woodRails=[{y:top+67,width:1800},{y:bottom-9,width:1986}];
-const bleachers=teamEntries.flatMap(([team,info])=>[338,644,875].map((offset,i)=>({team,
- x:cx+info.side*offset,y:top+2,width:[242,234,210][i],index:i,
-}))).concat(teamEntries.map(([team,info])=>({team,x:cx+info.side*660,y:bottom+65,width:282,index:3,south:true})));
-let groundImage,groundWarmScheduled=false;
+let groundImage,groundWarmScheduled=false,bleacherCutaway;
 const canopyImages=[];
 const snitchTrails=new WeakMap();
 const snitchTrailLife=.37,snitchTrailInterval=.023;
@@ -99,11 +93,6 @@ function paintForestEdge(c){
   pen.fillStyle=fade;pen.fillRect(l,t,w,h);
  }
  c.drawImage(layer,l,t);
- for(const [x,y,u,v] of [[left+12,0,l,0],[right-12,0,r,0],[0,top+12,0,t],[0,bottom-12,0,d]]){
-  const veil=c.createLinearGradient(x,y,u,v);
-  for(const [at,ink] of [[0,'#9dbdc900'],[.18,'#9dbdc934'],[.35,'#424d6870'],[.5,'#343e55bb'],[.7,'#20243d'],[1,'#0d1124']])veil.addColorStop(at,ink);
-  c.fillStyle=veil;c.fillRect(l,t,w,h);
- }
 }
 
 function drawVerge(c,time,visible){
@@ -227,8 +216,7 @@ function paintArrival(c){
  const y=QUIDDITCH_RETURN.y;
  p(c,'#5c6b56',[[cx-124,y-98],[cx-77,y-126],[cx+74,y-126],[cx+123,y-98],[cx+113,bottom],[cx-116,bottom]]);
  p(c,'#817f67',[[cx-113,y-92],[cx-64,y-116],[cx+67,y-116],[cx+112,y-89],[cx+105,bottom],[cx-106,bottom]]);
- c.save();c.beginPath();c.moveTo(cx-113,y-92);c.lineTo(cx-64,y-116);c.lineTo(cx+67,y-116);c.lineTo(cx+112,y-89);
- c.lineTo(cx+105,bottom);c.lineTo(cx-106,bottom);c.closePath();c.clip();
+ c.save();c.beginPath();QUIDDITCH_ARRIVAL_PAVING.forEach(([dx,dy],i)=>i?c.lineTo(cx+dx,y+dy):c.moveTo(cx+dx,y+dy));c.closePath();c.clip();
  const tones=['#777967','#89836c','#918970','#7e7d67','#9b9176'];
  for(let py=y-116,row=0;py<bottom;py+=15,row++)for(let px=cx-125-row%2*12;px<cx+126;px+=24){
   const n=noise(px,py);
@@ -265,6 +253,23 @@ export function drawQuidditchGround(c,bounds=zoneBounds){
  else paintGround(c);
 }
 
+// Composited after the grandstands and verge. All four broad gradients
+// converge to the very same exterior color; the cached rectangular image
+// ends well inside fully opaque fog, with no contrasting hard boundary.
+export function drawQuidditchEdgeFade(c,bounds){
+ const l=bounds.left-2,t=bounds.top-2,w=bounds.right-bounds.left+4,h=bounds.bottom-bounds.top+4;
+ for(const [x,y,u,v,visible] of [
+  [left+35,0,left-210,0,bounds.left<left+35],
+  [right-35,0,right+210,0,bounds.right>right-35],
+  [0,top+35,0,top-210,bounds.top<top+35],
+  [0,bottom-35,0,bottom+210,bounds.bottom>bottom-35]
+ ]){
+  if(!visible)continue;
+  const fade=c.createLinearGradient(x,y,u,v);
+  for(const [at,alpha] of [[0,0],[.15,.06],[.32,.23],[.5,.54],[.68,.79],[.84,.95],[1,1]])fade.addColorStop(at,'rgba(13,17,36,'+alpha+')');
+  c.fillStyle=fade;c.fillRect(l,t,w,h);
+ }
+}
 function deck(c,x,y,w){
  p(c,deep,[[x-w/2-8,y+2],[x-w/2,y-83],[x+w/2,y-83],[x+w/2+10,y+3],[x+w/2-5,y+22],[x-w/2-4,y+22]]);
  for(let row=0;row<4;row++){
@@ -547,7 +552,20 @@ export function queueQuidditchPitch(c,match,time,visible,objects,crowd=null,view
  for(const fixture of bleachers){
   const {x,y,width}=fixture,pad=width/2+32;
   if(viewBounds&&(x-pad>viewBounds.right||x+pad<viewBounds.left||y-205>viewBounds.bottom||y+33<viewBounds.top))continue;
-  add(x,y,pad,205,()=>bleacher(c,fixture,time,crowd,visible));
+  add(x,y,pad,205,()=>{
+   // Tall south pavilions can obscure a player on valid ground just north
+   // of their physical base. Reveal that walker without moving the collision.
+   const obscures=portraitPlayer&&portraitPlayer.y<y-12&&portraitPlayer.y>y-185&&Math.abs(portraitPlayer.x-x)<width/2+12;
+   if(!obscures){bleacher(c,fixture,time,crowd,visible);return;}
+   // Composite one fully painted stand, then fade it once. Fading its
+   // hundreds of overlapping pixels individually still hides the explorer.
+   bleacherCutaway??=makeSurface(368,266);
+   if(!bleacherCutaway){bleacher(c,fixture,time,crowd,visible);return;}
+   const pen=bleacherCutaway.getContext('2d'),left=Math.floor(x-184),top=Math.floor(y-226);
+   pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,368,266);pen.imageSmoothingEnabled=false;
+   pen.translate(-left,-top);bleacher(pen,fixture,time,crowd,visible);
+   c.save();c.globalAlpha*=.38;c.drawImage(bleacherCutaway,left,top);c.restore();
+  });
  }
  for(const {y,width} of woodRails)for(const side of [-1,1]){
   const start=side<0?cx-width/2:cx+103,end=side<0?cx-103:cx+width/2;

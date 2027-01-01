@@ -186,7 +186,7 @@ export function ollivandersKeeper(shop) {
   return alleyMerchantActor(shop);
 }
 
-export function assembleOllivanders(c, shop, g, objects, staffed = true) {
+export function assembleOllivanders(c, shop, g, objects, staffed = true, shadeBuilding = null) {
   const open = ollivandersRoomOpen(shop, g.players);
   ollivandersFloor(c, shop, open);
   const {plants,tree} = courtyard(shop);
@@ -198,6 +198,7 @@ export function assembleOllivanders(c, shop, g, objects, staffed = true) {
   if (!open) {
     objects.push({depth: shop.y + halfDepth, paint: () => {
       drawOllivandersArchitecture(c, shop, false);
+      shadeBuilding?.(shop);
     }});
     return;
   }

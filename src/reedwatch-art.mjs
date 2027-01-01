@@ -1,7 +1,7 @@
 import {prepareTrialTiles} from './regions/sister-temple/sister-tiles.mjs';
 import {drawSisterTell} from './regions/sister-temple/sister-tell.mjs';
 import {box,oval,glow,pick} from './regions/sister-temple/sister-pixels.mjs';
-import {marshFloor,prepareMarshFloor} from './regions/reedwatch/reedwatch-marsh.mjs';
+import {marshFloor,prepareMarshFloor,drawMarshBoardwalkWakes} from './regions/reedwatch/reedwatch-marsh.mjs';
 import {drawReedwatchStone} from './regions/reedwatch/reedwatch-stones.mjs';
 import {drawMarshWater,drawMarshLights} from './regions/reedwatch/reedwatch-water.mjs';
 import {post,gate,shrine,altar} from './regions/reedwatch/reedwatch-shrine.mjs';
@@ -48,6 +48,7 @@ export function drawReedwatchGround(c,g,bounds){
  if(q?.parting)prepareTrialTiles();
  marshFloor(c,g.trainTest.design);
  drawMarshWater(c,g.time,bounds,q?.wards);
+ drawMarshBoardwalkWakes(c,g,bounds);
  for(const [i,p] of lamps.entries())if(illuminated(q,i))
   glow(c,p.x+12,p.y,38,i?'#83ef9459':'#ffb65161',.56);
  if(q?.trail&&!q.complete)for(let i=0;i<8;i++){

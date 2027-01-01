@@ -80,7 +80,7 @@ export function drawWildClock(ctx, g, right, bottom, mapWidth, compact = false, 
 function portraitClockDock(renderer) {
   if (renderer.splitChild || !portraitTouchCanvas(renderer.canvas)) return null;
   const doc = renderer.canvas.ownerDocument;
-  const badge = doc.getElementById('pvp-safe-indicator')?.getBoundingClientRect();
+  const badge = (doc.body.classList.contains('portrait-web-game')&&doc.body.classList.contains('touch-input-playing')?doc.querySelector('.touch-controls [data-touch-action="inventory"]'):doc.getElementById('pvp-safe-indicator'))?.getBoundingClientRect();
   const view = renderer.canvas.getBoundingClientRect();
   if (!badge?.width || !view.width || !view.height) return null;
   const viewport = renderer.viewport;

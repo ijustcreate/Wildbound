@@ -1,3 +1,4 @@
+import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {GREYHAVEN_CRYSTAL} from './greyhaven-crystal-site.mjs';
 import {divinationCrystalActive} from './hogwarts-divination-interactions.mjs';
 import {paintAOWalls,paintAmbientContact,paintActorAO} from './ambient-occlusion.mjs';
@@ -156,6 +157,7 @@ export function drawCastleScene(renderer,g,w,h,story,party,promptFor,followingHe
  renderer.drawCombatEffects(g);
  ctx.restore();
  drawTwilightWorld(renderer,g,w,h);
+ applyCinematicWorldBlur(renderer,g,w,h,party);
  drawVigilHealth(ctx,warden,w);
  // The shared map HUD is drawn by drawTrainTest after the scene.
  drawInteractionPrompts(ctx,renderer,w,h,people.map(({player,actor})=>({player:actor,prompt:promptFor(g,player)})));

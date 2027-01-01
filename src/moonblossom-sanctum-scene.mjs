@@ -1,3 +1,4 @@
+import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {drawHiveAcid,drawHiveAcidSplash} from './hive-acid.mjs';
 import {MOONBLOSSOM_ROOM,MOONBLOSSOM_NAME,MOONBLOSSOM_BOUNDS,MOONBLOSSOM_HEARTH,MOONBLOSSOM_SPAWNS,moonblossomBlocked} from './moonblossom-sanctum-layout.mjs';
 import {drawMoonblossomGround,moonblossomFixtureEntries,drawMoonblossomHearth,drawMoonblossomAmbient,drawMoonblossomMap} from './moonblossom-sanctum-art.mjs';
@@ -44,6 +45,7 @@ export function drawMoonblossomScene(renderer,g,w,h,party,promptFor){
  drawMoonblossomAmbient(c,time,{handheld:handheldPerformanceProfile()});
  renderer.drawCombatProjectiles?.(g,w,h);renderer.drawCombatEffects?.(g);
  c.restore();
+ applyCinematicWorldBlur(renderer,g,w,h,party);
  drawPortalFlash(c,g,w,h,renderer.cameraOwnerIds);
  c.save();c.fillStyle='#171b35ed';c.fillRect(8,8,153,28);c.fillStyle='#b38dcf';c.fillRect(8,8,153,1);c.fillStyle='#ebd5fa';c.textAlign='left';c.font='bold 12px system-ui';c.fillText(MOONBLOSSOM_NAME,14,20);c.fillStyle='#d2a4dc';c.font='9px system-ui';c.fillText('Floo sanctuary · moonlit grove',14,31);c.restore();
  drawInteractionPrompts(c,renderer,w,h,party.map(player=>({player,prompt:promptFor(g,player)})));

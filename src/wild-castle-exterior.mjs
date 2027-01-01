@@ -1,3 +1,4 @@
+import {drawSupportWake} from './static-support-wake.mjs';
 import {GREYHAVEN,castleChamfer,castleSiteIntersects,castleSurface} from './wild-castle-site.mjs';
 import {castleDrawbridgeProjection,paintCastleDrawbridge} from './wild-castle-drawbridge-art.mjs';
 import {paintCastleOuterBank} from './wild-castle-outer-bank.mjs';
@@ -359,6 +360,11 @@ const keepBounds={left:castle.left-75,top:castle.top-267,right:castle.right+76,b
 export function drawCastleGround(c,bounds,time,bridgeProgress=0,dark=0){
  if(!castleSiteIntersects(bounds.left,bounds.top,bounds.right,bounds.bottom,55))return;
  groundImage=cached(c,groundBounds,paintGround,groundImage);
+ // Static footing sprites are already baked. Only their actual submerged
+ // front waterline receives live foam; dry outer-bank feet stay dark.
+ const a=bridge.top-10,b=bridge.bottom-8;
+ for(const x of [bridge.left-4,bridge.right+4])for(const y of [a+26,a+57,b-6])
+  drawSupportWake(c,{x,y:y+22,halfWidth:8,halfDepth:4},time,castleSurface,{bounds,frontOnly:true});
  if(dark>0)paintThresholdLight(c,dark);
  const shadow=1-bridgeProgress*.7,span=(drawbridge.bottom-drawbridge.top)*shadow;
  if(shadow>0)poly(c,[[drawbridge.left+5,drawbridge.top+8],[drawbridge.right+9,drawbridge.top+5],
