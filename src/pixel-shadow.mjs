@@ -2,9 +2,16 @@
 // Appending spans to one path lets overlapping casters share a single fill.
 export function addPixelShadowPolygon(ctx, points, step = 2, bounds) {
   if (points.length < 3) return;
-  const yValues = points.map(point => point[1]);
-  const firstRow = Math.floor(Math.max(Math.min(...yValues), bounds?.top ?? -Infinity) / step);
-  const endRow = Math.ceil(Math.min(Math.max(...yValues), bounds?.bottom ?? Infinity) / step);
+  // Each polygon uses the same edges on every scanline. Read the indexed
+  // coordinates directly; avoid a mapped Y array and destructuring iterators.
+  const count = points.length;
+  let minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const y = points[i][1];
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  const firstRow = Math.floor(Math.max(minY, bounds?.top ?? -Infinity) / step);
+  const endRow = Math.ceil(Math.min(maxY, bounds?.bottom ?? Infinity) / step);
   const leftCell = Math.floor((bounds?.left ?? -Infinity) / step);
   const rightCell = Math.ceil((bounds?.right ?? Infinity) / step);
   const crossings = [];
@@ -12,8 +19,9 @@ export function addPixelShadowPolygon(ctx, points, step = 2, bounds) {
   for (let row = firstRow; row < endRow; row++) {
     const y = (row + .5) * step;
     crossings.length = 0;
-    let [ax, ay] = points.at(-1);
-    for (const [bx, by] of points) {
+    let ax = points[count - 1][0], ay = points[count - 1][1];
+    for (let k = 0; k < count; k++) {
+      const point = points[k], bx = point[0], by = point[1];
       if ((ay > y) !== (by > y)) crossings.push(ax + (bx - ax) * (y - ay) / (by - ay));
       ax = bx;
       ay = by;

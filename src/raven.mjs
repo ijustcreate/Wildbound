@@ -321,8 +321,34 @@ function idle(g,e,dt) {
  * timers, perception, flight and attack. Allies return false to generic ally AI.
  * Dead birds are handled but loot is recovered only by dropRavenLoot.
  */
+// Expedition ravens stay local to their authored home, never enter the
+// ordinary positive-coordinate flock router or attack a passing explorer.
+function tickForestRaven(g,e,dt){
+ if(e.hp<=0||g.phase!=='play'||g.paused)return true;
+ const a=e.raven??={phase:'perch',phaseTime:0,height:0};a.phaseTime+=dt;
+ for(const k of ['flash','hit','attack','cooldown','frozen','stun'])e[k]=Math.max(0,(e[k]||0)-dt);
+ if(e.stun||e.frozen){e.moving=false;return true;}
+ const near=(g.players||[]).some(p=>p.hp>0&&!p.room&&Math.hypot(p.x-e.x,p.y-e.y)<70);
+ const period=5+(e.id%5)*.7;
+ if(a.phase==='perch'&&(near||a.phaseTime>period)){a.phase='takeoff';a.phaseTime=0;a.height=0;a.flightAngle=(e.id*.618)%6.283;}
+ if(a.phase==='takeoff'){a.height=Math.min(28,a.phaseTime*46);if(a.phaseTime>=.62){a.phase='fly';a.phaseTime=0;}}
+ if(a.phase==='fly'){
+  const angle=a.flightAngle+a.phaseTime*.63,r=66+(e.id%4)*8,tx=e.homeX+Math.cos(angle)*r,ty=e.homeY+Math.sin(angle)*r*.72,n=Math.hypot(tx-e.x,ty-e.y)||1;
+  e.faceX=(tx-e.x)/n;e.faceY=(ty-e.y)/n;e.moving=true;a.height=30+Math.sin(a.phaseTime*1.8)*5;
+  const step=Math.min(n,e.speed*dt),nx=e.x+e.faceX*step,ny=e.y+e.faceY*step;
+  if(!g.blocked(nx,ny,5,true,true,false,0,a.height,false,e)){e.x=nx;e.y=ny;}
+  if(a.phaseTime>9&&!near){a.phase='landing';a.phaseTime=0;}
+ }else if(a.phase==='landing'){
+  const n=Math.hypot(e.homeX-e.x,e.homeY-e.y)||1,step=Math.min(n,65*dt);
+  e.faceX=(e.homeX-e.x)/n;e.faceY=(e.homeY-e.y)/n;const nx=e.x+e.faceX*step,ny=e.y+e.faceY*step;
+  if(!g.blocked(nx,ny,5,true,true,false,0,Math.max(3,a.height),false,e)){e.x=nx;e.y=ny;}
+  a.height=Math.max(0,a.height-dt*22);if(n<3&&a.height<1){a.phase='perch';a.phaseTime=0;e.moving=false;}
+ }else if(a.phase==='perch')e.moving=false;
+ return true;
+}
 export function tickRaven(g,e,dt) {
   if (!bird(e)) return false;
+  if(e.forestRaven)return tickForestRaven(g,e,dt);
   if (e.faction==='ally') return false;
   if (!e.raven) {
     // Main should spawn through the API. Old/plain event actors can still safely

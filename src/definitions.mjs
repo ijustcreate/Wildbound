@@ -1,4 +1,4 @@
-import {OLTHOI_FIELDS} from './olthoi-island-layout.mjs';
+import {OLTHOI_FIELDS,isRetiredOlthoiKind} from './olthoi-island-layout.mjs';
 import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
 import {brinebellConfig,replaceBrinebellConfig,validateBrinebellConfig} from './brinebell-data.mjs';
 import {CROSSFIRE_EVENT} from './combat-tactics-state.mjs';
@@ -344,8 +344,8 @@ creatures.moonblossom_stalker.lootDrops=[{item:'gold',qty:5,chance:100,source:'B
 for(const [kind,v] of Object.entries(OLTHOI_FIELDS)){
  const def=creatures[kind]={...creatureDefaults('beetle'),name:v.name,aiKind:kind,faction:'enemy',startArea:'any',testOnly:true,tamable:false};
  Object.assign(def.stats,{hp:v.hp,speed:v.speed,damage:v.damage,detection:v.detection,attackRange:v.range,windup:.56,recovery:1.05,fireCooldown:3.6,poisonDamage:3,poisonDuration:3.2});
- Object.assign(def.behaviors,{jump:false,melee:kind!=='olthoi_acid',fireball:kind==='olthoi_acid'||kind==='olthoi_classic_soldier',ranged:false,...(kind==='olthoi_classic_scout'?{dash:true}:{}),roam:true,hunt:true});
- def.lootDrops=[{item:'gold',qty:v.gold,chance:kind==='olthoi_queen'||kind==='olthoi_classic_queen'?100:48,source:v.name}];
+ Object.assign(def.behaviors,{jump:false,melee:true,fireball:kind==='olthoi_classic_soldier',ranged:false,...(kind==='olthoi_classic_scout'?{dash:true}:{}),roam:true,hunt:true});
+ def.lootDrops=[{item:'gold',qty:v.gold,chance:kind==='olthoi_classic_queen'?100:48,source:v.name}];
 }
 creatures.tiki_crab_witch_doctor={...creatureDefaults('golem'),name:'Tiki Crab Witch Doctor',aiKind:'tiki_crab_witch_doctor',faction:'enemy',startArea:'sand'};
 Object.assign(creatures.tiki_crab_witch_doctor.stats,{hp:230,speed:52,damage:18,detection:310,attackRange:245,windup:1.3,recovery:.42});
@@ -802,6 +802,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
     if (!creatureMotions[kind] || !validateCreatureMotion(kind, model))
       throw Error("Invalid creature animation: " + kind);
   for (const [k, c] of Object.entries(d.creatures || {})) {
+    if(isRetiredOlthoiKind(k))continue; // old local Studio packs cannot revive retired castes
     if (!/^[a-zA-Z0-9_-]{1,60}$/.test(k) || !validateRig(c.rig))
       throw Error("Invalid rig: " + k);
     creatures[k] = {

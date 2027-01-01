@@ -1,5 +1,6 @@
 import {FOREST_ENCOUNTERS,forestAt,forestMargin,forestTrailAt,forestMainTrailAt,forestMainTrailDistance} from './hogwarts-forest-layout.mjs';
 import {daylight} from './night-cycle.mjs';
+import {GHOST_EQUIPMENT} from './items.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 const PREFIX='forbidden-forest:',warn=new WeakMap();
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -13,6 +14,13 @@ function dressDementor(e,record){
   appearance:{...DEFAULT_APPEARANCE,skin:'#26394e',shirt:'#252d3c',pants:'#17222e',shoes:'#111b2d',hair:'none',eyeColor:'#b8efff',build:'slim'},
   equipment:{head:'reaper_hood',chest:'warlock_robe',pants:'reaper_skirt',cape:'deaths_shroud'}});
 }
+function dressDarkSpirit(e,record){
+ const hp=168;Object.assign(e,{name:'Dark Evil Spirit',displayName:'Dark Evil Spirit',forestDarkSpirit:true,maxHp:hp,hp:Math.min(hp,record?.hp??hp),damage:21,speed:63,
+  appearance:{...DEFAULT_APPEARANCE,skin:'#24232f',shirt:'#262330',pants:'#1d1d29',shoes:'#12121b',hair:'none',eyeColor:'#fa384f',build:'slim'},
+  equipment:{...GHOST_EQUIPMENT,cape:'deaths_shroud'}});
+}
+function dressGiantSpider(e,record){const hp=410;Object.assign(e,{name:'Grand Silkwood Spider',displayName:'Grand Silkwood Spider',forestGiant:true,maxHp:hp,hp:Math.min(hp,record?.hp??hp),damage:24,speed:55,cooldown:1.4});}
+function dressForestBird(e){Object.assign(e,{forestRaven:true,faction:'neutral',damage:0,state:'idle',speed:70,raven:{version:1,phase:'perch',phaseTime:0,height:0,flock:{id:'forest-raven:'+e.wildSpawnKey}}});}
 export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacement,spawn){
  if(t.design.activeRoom||!anchors.some(p=>forestAt(p.x,p.y,180)))return 0;
  const realm=t.activeTwilightReality?'void':'ordinary',runtime=warn.get(t)||new Map();warn.set(t,runtime);
@@ -32,7 +40,7 @@ export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacemen
    g.effects?.push({x:event.center.x,y:event.center.y-18,text:event.center.name,color:'#cbded3',life:2.2});continue;
   }
   if((runtime.get(token)||0)>t.time)continue;
-  const plan={key:group,biome:'forest',nest:event.id==='silkwood'};
+  const plan={key:group,biome:'forest',nest:event.id==='silkwood'||event.id==='grand-silk'};
   for(const member of due){
    if(count>=2||live.length>=limits.maxLive||live.filter(e=>distance(e,event.center)<500).length>=limits.maxLocal)break;
    const record=saved[member.key],base={x:member.at[0],y:member.at[1]},positions=record?.home?[record.home]:offsets.map(([dx,dy])=>({x:base.x+dx,y:base.y+dy}));
@@ -42,6 +50,9 @@ export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacemen
     const e=spawn(g,plan,member,point,record);if(!e)continue;
     e.forestEncounterWhen=event.when;
     if(member.dementor)dressDementor(e,record);
+    if(member.darkSpirit)dressDarkSpirit(e,record);
+    if(member.giant)dressGiantSpider(e,record);
+    if(member.bird)dressForestBird(e);
     if(member.rise&&!record?.home){e.state='emerging';e.graveEmergence={elapsed:0,duration:2.4,origin:{x:point.x,y:point.y,groundY:point.y+14,plotId:member.key}};}
     if(plan.nest){e.nestX=event.center.x;e.nestY=event.center.y;}
     saved[member.key]={home:{x:point.x,y:point.y},...(record?.hp!=null?{hp:e.hp}:{}),...(e.kind==='spider_egg'?{hatchIn:e.hatchIn}:member.kind==='spider_egg'&&e.kind==='baby_spider'?{hatched:true}:{})};
@@ -59,6 +70,7 @@ export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacemen
 // actually escape the clearing's bounded territory; no instant safe tile exploit.
 export function forestGuardCanTarget(g,enemy,p,{retaliating=false}={}){
  if(!forestEncounterKey(enemy.wildSpawnKey))return true;
+ if(enemy.forestRaven)return false;
  const event=FOREST_ENCOUNTERS.find(a=>PREFIX+a.id===enemy.group);if(!event)return false;
  const prior=enemy.wildAwareOf?.includes(p.id),pursuit=retaliating||prior;
  const centerRange=event.center.r+(pursuit?155:72),homeRange=pursuit?270:180;

@@ -1,3 +1,4 @@
+import {OCEAN_SWELL} from './ocean-swell.mjs';
 // World-space depth clips. The original projected alpha is intersected only
 // once per destination pixel; no backdrop reads, texture rebuilds or full-screen CPU loop.
 const cache=new WeakMap();
@@ -22,7 +23,14 @@ export function boardWaterShadowPaths(g,bounds,at){
  const paths=n?waterShadowPaths(wet,s?shallow:null):null;cache.set(g,{signature,terrain:g.terrain,paths});return paths;
 }
 export function shadowWorldBounds(x,y,r=96){return {left:x-r,top:y-r,right:x+r,bottom:y+r};}
-export function shadowWaterOffset(y,time,depth){return Math.round(Math.sin(y*.071-time*1.55)*depth+Math.sin(y*.029+time*.94)*depth*.42);}
+// Refraction follows the prevailing swell along world Y, with a short ripple
+// riding it. This is the transverse component of the water wave, not a
+// camera-relative wobble. Shallows bend less and deep water bends further.
+const swellWaveY=2*Math.PI*OCEAN_SWELL.y/OCEAN_SWELL.spacing;
+const swellWaveTime=2*Math.PI/OCEAN_SWELL.period;
+export function shadowWaterOffset(y,time,depth){
+ return Math.round(depth*(2.2*Math.sin(y*swellWaveY-time*swellWaveTime)+.7*Math.sin(y*.088-time*1.83)));
+}
 export function paintShadowWithWater(c,paths,bounds,time,paint,{strip=16,stripPaint=null}={}){
  if(!paths||!bounds){paint();return;}
  const {left,top,right,bottom}=bounds;
@@ -35,7 +43,7 @@ export function paintShadowWithWater(c,paths,bounds,time,paint,{strip=16,stripPa
   // Horizontal strips are globally registered to water, so nearby shadows
   // deform coherently. Original land artwork remains bit-for-bit unchanged.
   for(let y=Math.floor(top/strip)*strip;y<bottom;y+=strip){
-   const y0=Math.max(top,y),y1=Math.min(bottom,y+strip),shift=shadowWaterOffset(y,time||0,depth);
+   const y0=Math.max(top,y),y1=Math.min(bottom,y+strip),shift=shadowWaterOffset(y+strip*.5,time||0,depth);
    c.save();c.beginPath();c.rect(left,y0,right-left,y1-y0);c.clip();c.translate(shift,0);
    if(stripPaint)stripPaint(y0,y1);else paint();
    c.restore();

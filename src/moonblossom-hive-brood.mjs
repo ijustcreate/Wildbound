@@ -2,8 +2,8 @@
 // one stationary actor becomes one juvenile, retaining identity across saves.
 // Unlike a timed ambient egg, this pod requires nearby sustained attention.
 import {creatures} from './definitions.mjs';
-import {clearShot,navigateEnemy,actorRadius,segmentOpen} from './navigation.mjs';
-import {groveMove} from './moonblossom-hive-ai.mjs';
+import {clearShot,actorRadius,segmentOpen} from './navigation.mjs';
+import {moveMoonblossomSkitter} from './moonblossom-hive-ai.mjs';
 import {enemyAirContactCanReach} from './enemy-flight-combat.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
@@ -54,7 +54,8 @@ export function seedHiveBrood(g,zone){
 export function hiveBroodShells(g){return inRoom(g)?Object.values(g.trainTest.hiveBroodShells||{}):[];}
 function landing(g,e,p){
  const fx=p?(p.x-e.x)/Math.max(1,gap(e,p)):0,fy=p?(p.y-e.y)/Math.max(1,gap(e,p)):1;
- const steps=[[fx*22,fy*22],[fy*22,-fx*22],[-fy*22,fx*22],[-fx*22,-fy*22],[0,24],[24,0],[-24,0],[0,-24]];
+ const a=Math.atan2(fy,fx),steps=[];
+ for(const radius of [22,16,30,36])for(const offset of [0,Math.PI/2,-Math.PI/2,Math.PI,Math.PI/4,-Math.PI/4,Math.PI*3/4,-Math.PI*3/4])steps.push([Math.cos(a+offset)*radius,Math.sin(a+offset)*radius]);
  const blocked=(x,y)=>moonblossomBlocked(x,y,4.5);
  return steps.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy})).find(q=>!blocked(q.x,q.y)&&segmentOpen(e,q,blocked,3,true)&&gap(q,MOONBLOSSOM_HEARTH.landing)>SAFE&&
    !g.enemies.some(a=>a!==e&&a.hp>0&&gap(a,q)<actorRadius(a)+5)&&!g.players.some(a=>a.hp>0&&gap(a,q)<14))||{x:e.x,y:e.y};
@@ -93,10 +94,9 @@ function move(g,e,target,dt,speed=1){
  const pace=e.speed;e.speed=pace*speed;
  let moved=0;
  try{
-  // Spider-style direct pursuit and the native route fallback retain real
-  // collision and body separation. No teleport, target attachment or leash.
-  if(clearShot(g,e,target))moved=g.moveActor(e,e.faceX*Math.min(dist,e.speed*dt),e.faceY*Math.min(dist,e.speed*dt))||0;
-  if(moved<e.speed*dt*.15)moved=groveMove(g,e,target,dt)||navigateEnemy(g,e,target,dt)||moved;
+  // Keep a body-aware local route around the actual fixtures rather than
+  // alternating a projectile ray with incompatible navigation waypoints.
+  moved=moveMoonblossomSkitter(g,e,target,dt,speed!==1);
  }finally{e.speed=pace;}
  return !!moved;
 }
@@ -120,8 +120,9 @@ function tickSkitter(g,e,dt,targets){
  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
  if(e.stun>0||e.frozen>0||e.sleeping>0){if(['windup','swipe'].includes(e.broodPhase))recover(e);return true;}
  if(e.rooted<=0){const trap=nearbyEnemyTrap(g,e);if(trap&&trap.variant!=='slow'){triggerEnemyTrap(g,e,trap);return true;}}
- const valid=targets.filter(p=>legal(g,e,p)&&gap(home(e),p)<LEASH&&gap(e,p)<150);
+ const valid=targets.filter(p=>legal(g,e,p)&&gap(home(e),p)<LEASH&&gap(e,p)<(p.id===e.broodChaseId?185:150));
  const chosen=valid.sort((a,b)=>gap(e,a)-gap(e,b))[0];
+ if(chosen)e.broodChaseId=chosen.id;else delete e.broodChaseId;
  if(e.broodPhase==='windup'){
   e.state='windup';e.faceX=e.broodAimX;e.faceY=e.broodAimY;
   const victim=valid.find(p=>p.id===e.broodTargetId);

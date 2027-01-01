@@ -2,6 +2,7 @@
 // The original garden's actors and return hearth remain independent.
 import {creatures} from './definitions.mjs';
 import {clearShot,navigateEnemy,actorRadius,segmentOpen} from './navigation.mjs';
+import {contactCandidates} from './enemy-separation.mjs';
 import {enemyAirContactCanReach} from './enemy-flight-combat.mjs';
 import {MOONBLOSSOM_ROOM,MOONBLOSSOM_HEARTH,MOONBLOSSOM_BOUNDS,moonblossomBlocked} from './moonblossom-sanctum-layout.mjs';
 const KIND='xeno_stalker',QUEEN='xeno_queen',KEY=MOONBLOSSOM_ROOM+':hive-v1';
@@ -44,27 +45,35 @@ function facing(e,p){
 const HIVE_GRID=14,hiveGrids=new Map(),hiveRoutes=new WeakMap();
 function hiveGrid(r){
  if(hiveGrids.has(r))return hiveGrids.get(r);
- const cols=Math.ceil(MOONBLOSSOM_BOUNDS.w/HIVE_GRID),rows=Math.ceil(MOONBLOSSOM_BOUNDS.h/HIVE_GRID);
- const nodes=Array.from({length:cols*rows},(_,i)=>({id:i,x:(i%cols+.5)*HIVE_GRID,y:(Math.floor(i/cols)+.5)*HIVE_GRID}));
+ const spacing=r<=5?10:HIVE_GRID,cols=Math.ceil(MOONBLOSSOM_BOUNDS.w/spacing),rows=Math.ceil(MOONBLOSSOM_BOUNDS.h/spacing);
+ const nodes=Array.from({length:cols*rows},(_,i)=>({id:i,x:(i%cols+.5)*spacing,y:(Math.floor(i/cols)+.5)*spacing}));
  const blocked=(x,y)=>moonblossomBlocked(x,y,r);
- const good=nodes.map(n=>!blocked(n.x,n.y)),edges=new Map();
+ const status=new Uint8Array(nodes.length),edges=new Map();
+ const good=id=>{if(!status[id])status[id]=blocked(nodes[id].x,nodes[id].y)?1:2;return status[id]===2;};
  const near=id=>{
    if(edges.has(id))return edges.get(id);
    const out=[],a=nodes[id],col=id%cols,row=Math.floor(id/cols);
    for(const dx of [-1,0,1])for(const dy of [-1,0,1]){
      if(!dx&&!dy)continue;
      const x=col+dx,y=row+dy;if(x<0||y<0||x>=cols||y>=rows)continue;
-     const j=y*cols+x;if(good[j]&&segmentOpen(a,nodes[j],blocked,4,true))out.push(j);
+     const j=y*cols+x;if(good(j)&&segmentOpen(a,nodes[j],blocked,4,true))out.push(j);
    }
    edges.set(id,out);return out;
  };
  const grid={nodes,good,near,blocked};hiveGrids.set(r,grid);return grid;
 }
-function grovePath(e,target){
+function liveBodyClear(g,e){
+ // Match the native movement body radii and scene filtering. If an actor
+ // already overlaps a moving body, allow paths that move outward only.
+ const bodies=contactCandidates(g,e,MOONBLOSSOM_BOUNDS.w,MOONBLOSSOM_BOUNDS.h)
+  .map(({other,radius})=>({x:other.x,y:other.y,r2:Math.min(radius,gap(e,other))**2}));
+ return (x,y)=>bodies.every(b=>(x-b.x)**2+(y-b.y)**2>=b.r2-.00001);
+}
+function grovePath(e,target,bodyClear=null,goalReach=36){
  const r=actorRadius(e),{nodes,good,near,blocked}=hiveGrid(r);
- const starts=nodes.filter(n=>good[n.id]&&gap(e,n)<=32&&segmentOpen(e,n,blocked,4,true)).sort((a,b)=>gap(e,a)-gap(e,b)).slice(0,6);
- const goalReach=e.kind==='hive_skitterling'?18:36;
- const goals=new Set(nodes.filter(n=>good[n.id]&&gap(n,target)<=goalReach&&segmentOpen(n,target,(x,y)=>moonblossomBlocked(x,y,2),4,true)).map(n=>n.id));
+ const routeBlocked=(x,y)=>blocked(x,y)||bodyClear&&!bodyClear(x,y);
+ const starts=nodes.filter(n=>gap(e,n)<=32&&good(n.id)&&!routeBlocked(n.x,n.y)&&segmentOpen(e,n,routeBlocked,3,true)).sort((a,b)=>gap(e,a)-gap(e,b)).slice(0,6);
+ const goals=new Set(nodes.filter(n=>gap(n,target)<=goalReach&&good(n.id)&&!routeBlocked(n.x,n.y)&&segmentOpen(n,target,(x,y)=>moonblossomBlocked(x,y,2),4,true)).map(n=>n.id));
  if(!starts.length||!goals.size)return [];
  const cost=new Float32Array(nodes.length).fill(Infinity),parent=new Int32Array(nodes.length).fill(-1),closed=new Uint8Array(nodes.length),open=[];
  for(const n of starts){cost[n.id]=gap(e,n);open.push(n.id);}
@@ -72,10 +81,10 @@ function grovePath(e,target){
  // At most 1520 room cells; obstacle routes resolve infrequently, never a
  // separate search per frame or a sixteen-hundred-square world request.
  for(let i=0;open.length&&i<nodes.length;i++){
-   let best=0,value=Infinity;for(let j=0;j<open.length;j++){const n=open[j],v=cost[n]+Math.max(0,gap(nodes[n],target)-36);if(v<value){best=j;value=v;}}
+   let best=0,value=Infinity;for(let j=0;j<open.length;j++){const n=open[j],v=cost[n]+Math.max(0,gap(nodes[n],target)-goalReach);if(v<value){best=j;value=v;}}
    const id=open.splice(best,1)[0];if(closed[id])continue;closed[id]=1;
    if(goals.has(id)){found=id;break;}
-   for(const j of near(id)){if(closed[j])continue;const n=cost[id]+gap(nodes[id],nodes[j]);if(n>=cost[j])continue;cost[j]=n;parent[j]=id;if(!open.includes(j))open.push(j);}
+   for(const j of near(id)){if(closed[j]||bodyClear&&(!bodyClear(nodes[j].x,nodes[j].y)||!segmentOpen(nodes[id],nodes[j],(x,y)=>!bodyClear(x,y),3,true)))continue;const n=cost[id]+gap(nodes[id],nodes[j]);if(n>=cost[j])continue;cost[j]=n;parent[j]=id;if(!open.includes(j))open.push(j);}
  }
  if(found<0)return [];
  const path=[];for(let i=found;i>=0;i=parent[i])path.push(nodes[i]);return path.reverse();
@@ -90,6 +99,45 @@ export function groveMove(g,e,target,dt){
  const next=route.path[0];if(!next)return false;
  const d=facing(e,next),step=Math.min(d,e.speed*dt);
  return g.moveActor(e,e.faceX*step,e.faceY*step)>0;
+}
+const skitterRoutes=new WeakMap(),skitterBudgets=new WeakMap();
+function skitterPlanAllowed(g,now){
+ let budget=skitterBudgets.get(g);if(!budget||budget.now!==now){budget={now,count:0};skitterBudgets.set(g,budget);}
+ if(budget.count>=2)return false;budget.count++;return true;
+}
+function approachGoal(e,target,reach){
+ const d=gap(e,target)||1,stop=reach>12?Math.min(reach-4,16):0;
+ return {x:target.x-(target.x-e.x)*Math.min(stop,d)/d,y:target.y-(target.y-e.y)*Math.min(stop,d)/d};
+}
+export function moveMoonblossomSkitter(g,e,target,dt,returning=false){
+ const now=g.time||0,reach=returning?9:21,r=actorRadius(e);
+ let route=skitterRoutes.get(e);
+ if(!route||route.game!==g||route.returning!==returning||gap(route.target,target)>12||now>=route.until||route.stuck>=.28&&now>=route.retryAt){
+  if(skitterPlanAllowed(g,now)){
+   const bodyClear=liveBodyClear(g,e),blocked=(x,y)=>moonblossomBlocked(x,y,r)||!bodyClear(x,y),goal=approachGoal(e,target,reach);
+   const direct=!blocked(goal.x,goal.y)&&segmentOpen(e,goal,blocked,3,true);
+   const path=direct?[goal]:grovePath(e,target,bodyClear,reach);
+   route={game:g,target:{x:target.x,y:target.y},returning,until:now+(direct?.25:.85),retryAt:now+.22,path,stuck:0};
+   skitterRoutes.set(e,route);
+  }
+ }
+ if(!route)return 0;
+ while(route.path.length&&gap(e,route.path[0])<1.6)route.path.shift();
+ const step=e.speed*dt;
+ if(route.path.length){
+  const next=route.path[0],d=facing(e,next),length=Math.min(d,step),moved=g.moveActor(e,e.faceX*length,e.faceY*length)||0;
+  route.stuck=moved<length*.22?route.stuck+dt:0;
+  return moved;
+ }
+ // A passing body can occupy a corridor at replan time. Take a small
+ // collision-checked sidestep instead of repeatedly charging its centre.
+ const bodyClear=liveBodyClear(g,e),blocked=(x,y)=>moonblossomBlocked(x,y,r)||!bodyClear(x,y),a=Math.atan2(target.y-e.y,target.x-e.x);
+ for(const delta of [.65,-.65,1.25,-1.25,1.9,-1.9,Math.PI]){
+  const dx=Math.cos(a+delta)*step,dy=Math.sin(a+delta)*step,q={x:e.x+dx,y:e.y+dy};
+  if(blocked(q.x,q.y)||!segmentOpen(e,q,blocked,2,true))continue;
+  facing(e,q);return g.moveActor(e,dx,dy)||0;
+ }
+ return 0;
 }
 function move(g,e,p,dt,fast){
  if(e.rooted>0||gap(e,p)<15){e.moving=false;return false;}

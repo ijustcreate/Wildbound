@@ -73,7 +73,9 @@ export function drawTreeWeb(c,p,time=0,g={}){
   }
   c.restore();
  }
- for(let strand=0;strand<3;strand++){
+ // Authored forest branch fans have their own short wood-anchored silk.
+ // The generic root tethers would add repetitive, unsupported long dangling strands.
+ for(let strand=0;!p.forestSilk&&strand<3;strand++){
   const nodes=treeWebTether(p,strand,time,g),color=webSilkColor(strand%2?'#dfe0e39a':'#f0edf09c',twilight);
   for(let i=0;i<nodes.length-1;i++)pixelLine(c,nodes[i],nodes[i+1],color,1);
 

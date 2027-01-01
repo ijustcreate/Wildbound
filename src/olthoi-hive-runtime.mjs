@@ -1,4 +1,5 @@
-import {OLTHOI_HIVE_ROOM,OLTHOI_HIVE_ENTRANCES,HIVE_SPAWNS,HIVE_LORE,olthoiHiveBlocked,hiveRoom,hiveSurface,hiveSafePoint} from './olthoi-hive-layout.mjs';
+import {tickHiveEcology,hiveDutyOwns,hiveRoyalThreat,royalDefenceAllowed} from './olthoi-hive-ecology.mjs';
+import {OLTHOI_HIVE_ROOM,OLTHOI_HIVE_ENTRANCES,HIVE_SPAWNS,olthoiHiveBlocked,hiveRoom,hiveSurface,hiveSafePoint} from './olthoi-hive-layout.mjs';
 import {creatures} from './definitions.mjs';
 import {expeditionPlayers,expeditionRoom,expeditionReality,enableExpeditionLayers,withExpeditionTravellers,switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
 import {requestPartyTravel} from './party-travel.mjs';
@@ -14,15 +15,8 @@ export function nearbyOlthoiHiveGate(g,p){
  const gate=OLTHOI_HIVE_ENTRANCES.find(e=>distance(p,e[key])<=(inside?48:62));
  return gate?{gate,inside}:null;
 }
-const loreCards=new WeakMap();
-function nearestHiveLore(g,p){
- if(!p||p.hp<=0||p.room||p.swimming||!hiveRoom(expeditionRoom(g,p))||expeditionReality(g,p))return null;
- return HIVE_LORE.find(q=>distance(p,q)<=45)||null;
-}
-export function hiveLoreView(g,p){const a=loreCards.get(p);return a&&hiveRoom(expeditionRoom(g,p))&&distance(p,a)<=112&&(g.trainTest?.time||0)<a.until?a:null;}
 export function olthoiHivePrompt(g,p){
- const q=nearbyOlthoiHiveGate(g,p);if(q)return q.inside?'CLIMB TO '+q.gate.name.toUpperCase():'DESCEND INTO SHELLREEF HIVE';
- const lore=nearestHiveLore(g,p);return lore?'EXAMINE '+lore.name.toUpperCase():'';
+ const q=nearbyOlthoiHiveGate(g,p);return q?q.inside?'CLIMB TO '+q.gate.name.toUpperCase():'DESCEND INTO SHELLREEF HIVE':'';
 }
 function placeTraveller(q,at,i){
  Object.assign(q,{x:at.x,y:at.y+(i===0?0:i%2?15:-15),swimming:false,underBridge:false,trainDeck:false,trainGround:0,trainVisualLift:0,jumpHeight:0,jumpVelocity:0,groundHeight:0,moving:false,dashTime:0,dashRecovery:0,slideX:0,slideY:0,attack:0,charge:0,consumeInput:true});
@@ -30,13 +24,7 @@ function placeTraveller(q,at,i){
 }
 export function interactOlthoiHive(g,p,agreed=false,chosen=null){
  const q=chosen||nearbyOlthoiHiveGate(g,p);
- if(!q){
-  const lore=nearestHiveLore(g,p);if(!lore)return false;
-  const t=g.trainTest,explore=t.wildExploration??={chests:{},opened:new Set(),discovered:new Set(),nextCheck:0};explore.discovered??=new Set();const discovery='shellreef-lore:'+lore.id,known=explore.discovered.has(discovery);
-  t.wildExploration?.discovered?.add?.(discovery);const count=HIVE_LORE.filter(q=>t.wildExploration?.discovered?.has?.('shellreef-lore:'+q.id)).length;
-  loreCards.set(p,{...lore,until:t.time+14,count,total:HIVE_LORE.length});
-  p.consumeInput=true;p.moving=false;p.charge=0;g.onSound?.('menuMove',p);if(!known)g.persist?.();return true;
- }
+ if(!q)return false;
  const {gate,inside}=q,source=inside?OLTHOI_HIVE_ROOM:null;
  if(!agreed&&requestPartyTravel(g,p,'shellreef-hive:'+gate.id+':'+inside,inside?'climb to '+gate.name:'descend into the Shellreef Hive',()=>interactOlthoiHive(g,p,true,q)))return true;
  const players=[...expeditionPlayers(g)].filter(a=>expeditionRoom(g,a)===source&&!expeditionReality(g,a)&&a.hp>0&&!a.room);
@@ -87,7 +75,7 @@ export function tickOlthoiHiveColony(g,dt){
  }
  const now=t.time||0;if(now<memo.next)return;memo.next=now+.22;
  const list=actors(g),party=g.players.filter(p=>p.hp>0&&!p.room&&!p.hidden);
- const visible=new Map();
+ const visible=new Map(),royal=hiveRoyalThreat(g,list,party);
  for(const e of list){
   const spec=limits[e.hiveRole];if(!spec)continue;
   const near=party.filter(p=>distance(home(e),p)<=spec.leash&&distance(e,p)<=spec.range&&(e.hiveRole==='scout'||e.hiveRole==='soldier'||hiveSurface(p.x,p.y)!=='water')&&clearShot(g,e,p,2));
@@ -103,10 +91,11 @@ export function tickOlthoiHiveColony(g,dt){
  for(const e of list){
   const spec=limits[e.hiveRole];if(!spec)continue;
   const allowed=party.filter(p=>{
+   if(royalDefenceAllowed(g,e,p,royal))return true;
    if(distance(home(e),p)>spec.leash||e.hiveRole!=='scout'&&e.hiveRole!=='soldier'&&hiveSurface(p.x,p.y)==='water')return false;
    if(visible.get(e.id)?.includes(p))return true;
    if(e.hiveRole==='queen')return false;
-   return [...memo.alarm.values()].some(a=>a.target===p.id&&(a.group===e.hiveGroup||distance(e,a)<142)&&distance(e,p)<=spec.range+55);
+   return [...memo.alarm.values()].some(a=>a.target===p.id&&(a.group===e.hiveGroup||distance(e,a)<142)&&distance(e,p)<=spec.range+55&&clearShot(g,e,p,2));
   });
   memo.targets.set(e.id,allowed.map(p=>p.id));
   e.hiveAlert=allowed.length>0;e.hiveScoutSignal=e.hiveRole==='scout'&&allowed.length>0&&[...memo.alarm.values()].some(a=>a.group===e.hiveGroup&&a.until>now);
@@ -122,8 +111,10 @@ export function olthoiHiveTargets(g,e,targets){
 }
 export function patrolOlthoiHive(g,dt){
  const t=g.trainTest;if(!hiveRoom(t?.design?.activeRoom))return;
- const memo=caches.get(t);
- for(const e of actors(g)){
+ const memo=caches.get(t),list=actors(g);
+ tickHiveEcology(g,dt,list);
+ for(const e of list){
+  if(hiveDutyOwns(g,e))continue;
   if(e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared'||memo?.targets.get(e.id)?.length||['windup','active','recover'].includes(e.speciesCombat?.phase))continue;
   const at=home(e),radius=e.hiveRole==='queen'?0:e.hiveRole==='guard'?13:e.hiveRole==='scout'?28:21;
   const offset=(Math.floor((t.time||0)/3+e.id*.17)%4)*Math.PI/2,goal={x:at.x+Math.cos(offset)*radius,y:at.y+Math.sin(offset)*radius};

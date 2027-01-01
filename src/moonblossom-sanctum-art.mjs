@@ -288,12 +288,12 @@ function build(){
 }
 function artCache(){return cache??=build();}
 export function drawMoonblossomGround(c){c.drawImage(artCache().ground,0,0);}
-export function moonblossomFixtureEntries(c,actors,time){
+export function moonblossomFixtureEntries(c,actors,time,creepImage=null){
  return SANCTUM_FIXTURES.map(o=>{
   const a=artCache().fixtures.get(o);
   const fade=o.kind==='tree'&&actors.some(p=>p.y<o.y+o.ry&&p.y>o.y-102*(o.scale||1)&&Math.abs(p.x-o.x)<48*(o.scale||1))||
    ['statue','column','banner'].includes(o.kind)&&actors.some(p=>p.y<o.y+o.ry&&p.y>o.y-(o.kind==='statue'?126:65)&&Math.abs(p.x-o.x)<o.rx+6);
-  return {depth:o.y+o.ry,paint:()=>{c.save();if(fade)c.globalAlpha=.38;c.drawImage(a.image,Math.round(a.x),Math.round(a.y));if(o.kind==='lantern')lanternGlow(c,o,time);c.restore();}};
+  return {depth:o.y+o.ry,paint:()=>{c.save();if(fade)c.globalAlpha=.38;c.drawImage(creepImage?.(o,a)||a.image,Math.round(a.x),Math.round(a.y));if(o.kind==='lantern')lanternGlow(c,o,time);c.restore();}};
  });
 }
 export function drawMoonblossomHearth(c,time,known=true,lit=true,tint=false){

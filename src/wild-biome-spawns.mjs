@@ -1,3 +1,4 @@
+import {olthoiHibernationMarker} from './olthoi-save-migration.mjs';
 import {forestAt,forestMargin,forestMainTrailAt} from './hogwarts-forest-layout.mjs';
 import {forestEncounterKey,forestEncounterTime,forestNocturnalEnemy,wakeForbiddenForest,forestGuardCanTarget} from './hogwarts-forest-events.mjs';
 import {OLTHOI_COLONIES,OLTHOI_FIELDS,olthoiIslandAt,isOlthoiKind} from './olthoi-island-layout.mjs';
@@ -242,7 +243,7 @@ export function blackSpiderSpawnCover(g,t,x,y){
  return false;
 }
 function fixedPlacement(g,t,plan,member,point,live,establishedHome=false){
- const {x,y}=point,d=t.design,r=member.wildPlantRole==='giant'?18:member.wildPlantRole==='sprout'?9:actorRadius(member);
+ const {x,y}=point,d=t.design,r=member.wildPlantRole==='giant'?18:member.wildPlantRole==='sprout'?9:actorRadius(member.giant?{...member,forestGiant:true}:member);
  if(x<32||y<wildLandsTop(d)+32||x>d.width-32||y>d.height-32||wildLandsGround(d,x,y)!==plan.biome||
     wildLandsSurfaceAt(d,x,y)!=='grass'||wildBiomeSafe(t,x,y,member.key)||!d.activeRoom&&(wildLandsPathAt(x,y)||wildDesertQuicksandAt(x,y)))return false;
  if(!d.activeRoom&&[t.route,...(t.otherRoutes||[])].some(route=>route&&nearestTrainTrack(route,x,y).distance<105))return false;
@@ -293,7 +294,7 @@ function spawn(g,plan,member,point,record,healthScale=1){
   // Keep stable home identity and normal crabs, not extra spawn slots.
   if(armor){enemy.crabArmor=armor;enemy.displayName=armor==='conch'?'Conchback crab':'Spiralback crab';}
  }
- if(enemy.faction!=='enemy'&&!(kind==='skunk'&&enemy.faction==='neutral'))return null;
+ if(enemy.faction!=='enemy'&&!(kind==='skunk'&&enemy.faction==='neutral')&&!member.bird)return null;
  if(kind==='skunk')Object.assign(enemy,{state:'idle',animationAction:'freeze',faction:'neutral',damage:0});
  if(member.wildPlantRole)initializeWildPlant(enemy,member.wildPlantRole);
  if(kind==='water_elemental'&&plan.biome==='ice')enemy.name='Ice Elemental';
@@ -456,7 +457,7 @@ function hibernate(g,t,anchors){
    (far??=new Set()).add(e);
    const progress=t.wildBiomeSpawns??={};
    const spawnedAt=e.wildSpawnKey===SWAMP_ANACONDA?progress[SWAMP_ANACONDA]?.spawnedAt:undefined;
-   progress[e.wildSpawnKey]={home:{x:e.homeX,y:e.homeY},...(e.hp<e.maxHp?{hp:e.hp}:{}),
+   progress[e.wildSpawnKey]={home:{x:e.homeX,y:e.homeY},...(e.hp<e.maxHp?{hp:e.hp}:{}),...olthoiHibernationMarker(e.wildSpawnKey),
     ...(spawnedAt==null?{}:{spawnedAt}),
     ...(e.kind==='spider_egg'?{hatchIn:e.hatchIn}:e.kind==='baby_spider'?{hatched:true}:{}),
     ...(e.kind==='snake'?{snakeVariant:e.snakeVariant||'green',snakeProvoked:!!e.snakeProvoked}:{}),...(e.wildWolfPackSize?{wolfPackSize:e.wildWolfPackSize}:{}),...(e.wildSpawnLayout?{layout:e.wildSpawnLayout}:{})};

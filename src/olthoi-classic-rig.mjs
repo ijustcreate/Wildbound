@@ -86,6 +86,15 @@ export function defaultClassicOlthoiMotion(kind){
   }
   return p;
  }
+ // Actual independent digging/grooming joint tracks, no body slide.
+ function care(frame,dig){const a=frame/12*tau,reach=(1+Math.sin(a))*.5,p={};const down=dig?9:4;
+  for(const n of ['chest','neck','head','jaw','crown'])p[n]=[0,reach*2,-down*(.65+reach*.35)];
+  for(const side of ['L','R']){const sign=side==='L'?-1:1,u=(1+Math.sin(a+sign*Math.PI/2))*.5;
+   p['foreRoot'+side]=[0,2,-down*.7];p['foreElbow'+side]=[sign*(1+u*2),3+u*5,-down-u*3];p['foreClaw'+side]=[-sign*2,3+u*7,-down-u*5];
+   p['elbow'+side]=[sign*2,3+u*3,-down*(dig?1.7:.5)];p['wrist'+side]=[sign*2,5+u*6,-down*(dig?2.4:.7)];p['clawTip'+side]=[-sign*1,3+u*8,-down*(dig?3:.85)];
+  }return p;}
+ m.clips.hiveDig=clip(m,10,12,true,Array.from({length:12},(_,i)=>[i,care(i,true)]));
+ m.clips.hiveTend=clip(m,10,12,true,Array.from({length:12},(_,i)=>[i,care(i,false)]));
  m.clips.idle=clip(m,10,12,true,Array.from({length:12},(_,i)=>[i,idle(i)]));
  for(const [action,speed,fps]of [['walk',1,12],['run',1.3,18],['charge',1.5,22],['fly',1,23]])m.clips[action]=clip(m,fps,12,true,Array.from({length:12},(_,i)=>[i,gait(i,speed)]));
  m.clips.windup=clip(m,12,10,false,[[0,{}],[3,strike(.45)],[9,strike(1)]]);

@@ -1,3 +1,4 @@
+import {drawOlthoiSword} from './olthoi-forge-art.mjs';
 import {drawFelixBeanie,drawFelixFlannel} from './felix-arcade-resident-art.mjs';
 import {drawScrapHead} from './scrap-head-art.mjs';
 import {drawScrapTorso,drawScrapArm,drawScrapLeg} from './scrap-body-art.mjs';
@@ -88,7 +89,7 @@ import {drawHalloweenBodice,drawHalloweenCarriedProp,drawHalloweenHeadwear,drawH
 import {drawHolidayVisitorCoat,drawHolidayVisitorHead,drawHolidayVisitorProp,poseHolidayVisitor} from './holiday-visitor-art.mjs';
 import {drawDiagonMuppetCoat,drawDiagonMuppetDetails,drawDiagonMuppetHandProp,drawDiagonMuppetHead} from './diagon-carol-muppet-art.mjs';
 import {greyhavenIdleBow,greyhavenIdleWeight,poseGreyhavenIdleArms,fitIdleArms} from './greyhaven-idle.mjs';
-import {drawGhostRobe,drawGhostMist,drawGhostClaws,drawGhostGloves,drawGhostEyes,SPECTRAL_CLOTH} from './ghost-art.mjs';
+import {drawGhostHood,drawGhostRobe,drawGhostMist,drawGhostClaws,drawGhostGloves,drawGhostEyes,SPECTRAL_CLOTH,DARK_CLOTH} from './ghost-art.mjs';
 import {widenBansheeCape} from './banshee-gear-art.mjs';
 import {keeperGearDetails,keeperHeadgear,keeperStaff,keeperBlade,keeperBand} from './keeper-gear-art.mjs';
 import {pumpkinHeadgear} from './pumpkin-art.mjs';
@@ -1667,7 +1668,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   const equipmentPose=playerEquipmentAction(actor,time,model);
   const greyhavenRest=greyhavenIdleWeight(actor,equipmentPose.action);
   const carry=explorerCarry(actor,equipmentPose.action);
-  const curseEyeColor = ITEMS[actor.equipment?.head]?.curseEyeColor || ITEMS[gear.hand1]?.curseEyeColor || ITEMS[gear.hand2]?.curseEyeColor || (actor.crownSkeleton?'#f64256':null);
+  const curseEyeColor = (actor.forestDarkSpirit?'#f64256':null) || ITEMS[actor.equipment?.head]?.curseEyeColor || ITEMS[gear.hand1]?.curseEyeColor || ITEMS[gear.hand2]?.curseEyeColor || (actor.crownSkeleton?'#f64256':null);
   const look = naturalLook && curseEyeColor ? {...naturalLook, eyeColor:curseEyeColor, curseEyeColor} : naturalLook;
   const ink = blankExplorer ? BLANK_EXPLORER_COLORS.outline : human ? "#302b2b" : pal.outline;
   const pixel = (x, y, w, h, color) => {
@@ -2113,8 +2114,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     const wardrobeSleeve=!!ITEMS[gear.chest]?.wardrobeJacket;
     const longSleeve=gear.chest==='pirate_captain_coat'||reedwatchSleeve||gear.chest==='moonsteel_plate'||wardrobeSleeve;
     const cuffColor=wardrobeSleeve?ITEMS[gear.chest].trimColor:reedwatchSleeve?gearPalette(gear.chest,cosmetics.dye).dark:undefined;
-    const spectralArm=!!ITEMS[gear.chest]?.spectralRobe;
-    const armColor=spectralArm?SPECTRAL_CLOTH.base:gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms;
+    const spectralArm=!!ITEMS[gear.chest]?.spectralRobe,spectralCloth=actor.forestDarkSpirit?DARK_CLOTH:SPECTRAL_CLOTH;
+    const armColor=spectralArm?spectralCloth.base:gear.chest?ITEMS[gear.chest]?.artColor||'#6c8580':pal.arms;
     const fittedArms=native&&splitArm&&!nativeSkeleton;
     const forearmDepth=fittedArms
       ? p.chest.depth+(elbow.depth+hand.depth)/2-torsoDepthAt((positions['elbow'+side][2]+positions['hand'+side][2])/2)
@@ -2135,7 +2136,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       () => {
         if(model.robot){drawScrapArm(c,shoulder,elbow,hand,actor.hp!==0);return;}
         if(model.type==='zombie'&&actor.missingArm===side){if(!splitArm){ellipse(c,shoulder.x,shoulder.y,2.5,2.5,pal.headShade);pixel(shoulder.x-1,shoulder.y-1,2,2,pal.head);}return;}
-        const handColor=spectralArm?SPECTRAL_CLOTH.dark:pal.headShade;
+        const handColor=spectralArm?spectralCloth.dark:pal.headShade;
         const armPart=splitArm?'lower':'all';
         let hdArm;
         if(boneArms||nativeSkeleton&&!gear.chest)hdArm=drawSkeletonLimb(c,p,side,boneArms?BONE_PALETTE:pal);
@@ -2153,7 +2154,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           shoulder,
           elbow,
           model.skeleton ? 2 : sculpted?4.5:3.5,
-          spectralArm?SPECTRAL_CLOTH.dark:gear.chest ? ITEMS[gear.chest]?.artColor || "#6c8580" : pal.armShade,
+          spectralArm?spectralCloth.dark:gear.chest ? ITEMS[gear.chest]?.artColor || "#6c8580" : pal.armShade,
         );
         limb(
           c,
@@ -2175,12 +2176,12 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         if (human && !gear.gloves) {
           ellipse(c, hand.x, hand.y, sculpted?2.7:2.4, sculpted?2.5:2.3, ink);
           ellipse(c, hand.x, hand.y - 0.5, sculpted?2:1.8, sculpted?1.9:1.7, pal.head);
-          pixel(hand.x-1,hand.y-1,1,1,spectralArm?SPECTRAL_CLOTH.light:skinPalette(pal.head).light);
+          pixel(hand.x-1,hand.y-1,1,1,spectralArm?spectralCloth.light:skinPalette(pal.head).light);
         }
         if (human) {
           const sleeve=gearPalette(gear.chest,cosmetics.dye||(gear.chest?ITEMS[gear.chest]?.artColor:pal.arms));
           limb(c,{x:shoulder.x-1,y:shoulder.y},{x:elbow.x-1,y:elbow.y-2},1,sleeve.light);
-          limb(c,{x:elbow.x-.5,y:elbow.y+1},{x:hand.x-.5,y:hand.y-2},1,spectralArm?SPECTRAL_CLOTH.base:skinPalette(pal.head).base);
+          limb(c,{x:elbow.x-.5,y:elbow.y+1},{x:hand.x-.5,y:hand.y-2},1,spectralArm?spectralCloth.base:skinPalette(pal.head).base);
           pixel(elbow.x-1,elbow.y,2,1,sleeve.dark);
         }
         if (human && !gear.chest) {
@@ -2192,7 +2193,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         if (gear.gloves&&!boneArms&&!captainHook)
           withBootPose(c,hand,elbow,()=>wear("gloves", hand, () => {
             if(gear.gloves==='bone_carver_claws')drawCarverClaws(c,hand,side,time);
-            else if(ITEMS[gear.gloves]?.spectralHands)drawGhostGloves(c,hand,d,side);
+            else if(ITEMS[gear.gloves]?.spectralHands)drawGhostGloves(c,hand,d,side,!!actor.forestDarkSpirit);
             else if(ITEMS[gear.gloves]?.spectralClaws)drawGhostClaws(c,hand,elbow,d,side);
             else if(!reaperGlove(c,gear.gloves,hand))fittedGear(c,gear.gloves,hand,d,side,cosmetics.dye);
           }),!!model.wearables?.[gear.gloves]?.[d]?.pixels?.some(Boolean));
@@ -2410,6 +2411,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             const material=gearPalette(weaponId);
             if(equippedSword(c,weaponId,hand,tip,side,actor.energyBladeActive!==false&&!submergedEquipment(actor))){
               if(swordCharging(actor))paintSwordChargeSpark(c,hand,tip,actor.charge,time);
+            }else if(drawOlthoiSword(c,weaponId,hand,tip)){
+              // Chitin blade shares the native animated hand and combat tip.
             }else if(weaponId==='cursed_axe'){
               if(!attack&&['idle','walk','run'].includes(equipmentPose.action)){
                 tip=cursedAxeRest(hand,d,side);
@@ -2582,7 +2585,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         else if(boneChest)drawSkeletonTorso(c,p,d,BONE_PALETTE,actor.mirrorHeartVisible?time:undefined);
         else if(gear.chest==='bone_carver_coat')drawCarverVest(c,p,d);
         else if(gear.chest==='santa_coat')drawSantaCoat(c,p,d);
-        else if(ITEMS[gear.chest]?.spectralRobe)drawGhostRobe(c,p,d);
+        else if(ITEMS[gear.chest]?.spectralRobe)drawGhostRobe(c,p,d,!!actor.forestDarkSpirit);
         else if(nativeSkeleton&&!gear.chest)drawSkeletonTorso(c,p,d,pal,actor.mirrorHeartVisible?time:undefined);
         else if(defaultCoat&&turnaround){
           // The donor chest joint is below the shoulder line. Fit the jacket
@@ -3055,7 +3058,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         wear("head", h, () => {
           const enlarged=nativeSkeleton&&model.nativeSkeletonRevision===2&&!model.wearables?.[gear.head]?.[d];
           if(enlarged){c.save();c.translate(h.x,h.y);c.scale(1.3,1.3);c.translate(-h.x,-h.y);}
-          if(gear.head==='one_eyed_willy_eyepatch')
+          if(actor.forestDarkSpirit)drawGhostHood(c,h,d,true);
+          else if(gear.head==='one_eyed_willy_eyepatch')
             drawWillyEyepatch(c,h,d,visible('eyeL')?facePoints.eyeL:null);
           else if (!directionalHelmet(c, gear.head, h, d, cosmetics,time,
             ITEMS[gear.head]?.style==='witch' ? actor.witchHatMotion ?? playerWitchHatMotion(actor,time,model,d) : undefined))

@@ -1,3 +1,4 @@
+import {OLTHOI_FORGE_RECIPES} from './olthoi-forge-items.mjs';
 import {brinebellBedFor} from './brinebell-bed-routines.mjs';
 import {withStructureCollisionQueries} from './expansion.mjs';
 import {householdStory} from './brinebell-room-stories.mjs';
@@ -270,6 +271,7 @@ export function brinebellDialogue(g,p){
     choices.push({label:'Ask about Vixen’s Cowl',action:'fox-cowl-info'});
     if(count(p,'vixen_hide')>=1)choices.push({label:'Craft Vixen’s Cowl · 1 Vixen Hide',action:'fox-cowl-craft'});
   }
+  if(key==='bram')for(const r of OLTHOI_FORGE_RECIPES)if(count(p,r.material)>=1)choices.push({label:r.label,action:r.action});
   if(key==='fenna')choices.push({label:'May I have an apple?',action:'apple'},{label:'Take an apple to Pip',action:'crush'});
   if(key==='pip'){
     if(!q.lost&&!brinebellState(g).returned)choices.push({label:'I’ll recover your lost sheep',action:'lost'});
@@ -336,6 +338,8 @@ export function brinebellDialogueAction(g,p,action){
     q.foxCowlCrafted=true;ui.notice='Vixen’s Cowl is ready. Equip it in the head slot for Master Movement: +20% running speed and twice-as-fast dash recharge.';
     g.onSound?.('loot',p);
   }
+  const forge=npc.brinebellSpec.key==='bram'&&OLTHOI_FORGE_RECIPES.find(r=>r.action===action);
+  if(forge&&reward(g,p,forge.item,1,{item:forge.material,qty:1})){ui.notice=forge.notice;g.onSound?.('loot',p);}
   if(action==='household-story')ui.notice=householdStory(npc.brinebellSpec.key,q);
   if(action==='fiddle'){startFiddle(g,npc,brinebellState(g));p.ui=null;}
   if(action==='apple'&&reward(g,p,'apple',1))ui.notice='A fresh apple. Pip’s sheep love them.';

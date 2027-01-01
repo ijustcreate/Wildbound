@@ -18,7 +18,7 @@ import {sanitizeDesktopRips} from './wildbound-desktop-rifts.mjs';
 import {migrateSavedChestAnchors} from './wild-chest-placement.mjs';
 
 const TRAIN_PROGRESS=[
- 'whaleStartedAt','whaleBarrelSearched','hearthLit','felixArcadeClaw','lobbyFlooReturns','gardenFlooReturns','gardenFlooSeeded','olthoiHiveSeeded','moonblossomWallStalker','hiveBroodShells','hiveCreep',
+ 'whaleStartedAt','whaleBarrelSearched','hearthLit','felixArcadeClaw','lobbyFlooReturns','gardenFlooReturns','gardenFlooSeeded','olthoiHiveSeeded','olthoiEcology','moonblossomWallStalker','hiveBroodShells','hiveCreep',
  'cove','digging','brinebell','cutHarborPlants','liveBrinebellRoutes','greyhavenHorses','reedwatch',
  'distance','speed','throttle','engine','time','driver','doors','roof','derailed','emergencyBrake','homeStart','finalGame',
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',

@@ -21,12 +21,11 @@ export function olthoiIslandMargin(x,y){return olthoiIslandUnjitteredMargin(x,y)
 export function olthoiIslandAt(x,y,pad=0){if(!olthoiIslandIntersects(x-pad,y-pad,x+pad+1,y+pad+1))return null;for(const c of coasts)if(margin(c,x,y)+18*Math.sin(x*.012+y*.01)+11*Math.sin(x*.047-y*.03)+4*Math.sin(x*.093+y*.073)>=-pad)return c.id;return null;}
 export const OLTHOI_BEACH_WIDTH=95;
 export const olthoiIslandSurface=(x,y)=>{const m=olthoiIslandMargin(x,y);return m>=0?'grass':m>-112?'shallow':undefined;};
+export const OLTHOI_RETIRED_CASTES=Object.freeze({"olthoi_worker":{"replacement":"olthoi_classic_worker","hp":72},"olthoi_soldier":{"replacement":"olthoi_classic_soldier","hp":125},"olthoi_acid":{"replacement":"olthoi_classic_soldier","hp":92},"olthoi_queen":{"replacement":null,"hp":340}});
+export const OLTHOI_RETIRED_HOME_KEYS=Object.freeze({"olthoi:watch-worker-1":{"replacement":"olthoi_classic_worker","hp":72},"olthoi:watch-worker-2":{"replacement":"olthoi_classic_worker","hp":72},"olthoi:watch-soldier":{"replacement":"olthoi_classic_soldier","hp":125},"olthoi:watch-acid":{"replacement":"olthoi_classic_soldier","hp":92},"olthoi:watch-soldier-2":{"replacement":"olthoi_classic_soldier","hp":125},"olthoi:hive-worker-1":{"replacement":"olthoi_classic_worker","hp":72},"olthoi:hive-worker-2":{"replacement":"olthoi_classic_worker","hp":72},"olthoi:hive-soldier-1":{"replacement":"olthoi_classic_soldier","hp":125},"olthoi:hive-soldier-2":{"replacement":"olthoi_classic_soldier","hp":125},"olthoi:hive-acid-1":{"replacement":"olthoi_classic_soldier","hp":92},"olthoi:hive-acid-2":{"replacement":"olthoi_classic_soldier","hp":92},"olthoi:hive-queen":{"replacement":null,"hp":340},"olthoi:brood-worker":{"replacement":"olthoi_classic_worker","hp":72}});
+export const isRetiredOlthoiKind=kind=>Object.hasOwn(OLTHOI_RETIRED_CASTES,kind);
 export const isOlthoiKind=kind=>Object.hasOwn(OLTHOI_FIELDS,kind);
 export const OLTHOI_FIELDS=Object.freeze({
- olthoi_worker:{name:'Olthoi Worker',hp:72,speed:84,damage:8,range:38,detection:148,radius:11,scale:1,wcid:3,gold:3},
- olthoi_soldier:{name:'Olthoi Soldier',hp:125,speed:68,damage:13,range:48,detection:172,radius:14,scale:1.16,wcid:214,gold:4},
- olthoi_acid:{name:'Olthoi Acid Maggot',hp:92,speed:58,damage:10,range:176,detection:210,radius:12,scale:1.04,wcid:72449,gold:4},
- olthoi_queen:{name:'Olthoi Hive Queen',hp:340,speed:60,damage:22,range:70,detection:218,radius:21,scale:1.62,wcid:72427,gold:10},
  olthoi_classic_worker:{name:'Olthoi Worker · Classic',hp:85,speed:78,damage:9,range:38,detection:152,radius:9,scale:1,wcid:3,gold:3},
  olthoi_classic_soldier:{name:'Olthoi Soldier · Classic',hp:142,speed:82,damage:15,range:47,detection:182,radius:11,scale:1.08,wcid:214,gold:5},
  olthoi_classic_guard:{name:'Olthoi Eviscerator',hp:215,speed:72,damage:19,range:60,detection:175,radius:14,scale:1.18,wcid:11478,gold:6},
@@ -35,12 +34,11 @@ export const OLTHOI_FIELDS=Object.freeze({
 });
 const member=(key,kind,x,y)=>({key:'olthoi:'+key,kind,positions:[{x,y},{x:x+20,y:y-18},{x:x-20,y:y+18}]});
 export const OLTHOI_COLONIES=Object.freeze([
- {key:'olthoi:watch-1',members:[member('watch-worker-1','olthoi_worker',16350,-2220),member('watch-worker-2','olthoi_worker',16500,-2305),member('watch-soldier','olthoi_soldier',16650,-2120)]},
- {key:'olthoi:watch-2',members:[member('watch-acid','olthoi_acid',16480,-1980),member('watch-soldier-2','olthoi_soldier',16600,-1990)]},
- {key:'olthoi:hive-entrance',members:[member('hive-worker-1','olthoi_worker',17435,-1945),member('hive-worker-2','olthoi_worker',17515,-2120),member('hive-soldier-1','olthoi_soldier',17730,-1900)]},
- {key:'olthoi:hive-guard',members:[member('hive-soldier-2','olthoi_soldier',17900,-2110),member('hive-acid-1','olthoi_acid',17865,-2230),member('hive-acid-2','olthoi_acid',17650,-2295)]},
- {key:'olthoi:hive-queen',members:[member('hive-queen','olthoi_queen',17680,-2090)]},
- {key:'olthoi:brood-ledge',members:[member('brood-worker','olthoi_worker',17272,-1505)]},
+ {key:'olthoi:watch-1',members:[member('watch-worker-1','olthoi_classic_worker',16350,-2220),member('watch-worker-2','olthoi_classic_worker',16500,-2305),member('watch-soldier','olthoi_classic_soldier',16650,-2120)]},
+ {key:'olthoi:watch-2',members:[member('watch-acid','olthoi_classic_soldier',16480,-1980),member('watch-soldier-2','olthoi_classic_soldier',16600,-1990)]},
+ {key:'olthoi:hive-entrance',members:[member('hive-worker-1','olthoi_classic_worker',17435,-1945),member('hive-worker-2','olthoi_classic_worker',17515,-2120),member('hive-soldier-1','olthoi_classic_soldier',17730,-1900)]},
+ {key:'olthoi:hive-guard',members:[member('hive-soldier-2','olthoi_classic_soldier',17900,-2110),member('hive-acid-1','olthoi_classic_soldier',17865,-2230),member('hive-acid-2','olthoi_classic_soldier',17650,-2295)]},
+ {key:'olthoi:brood-ledge',members:[member('brood-worker','olthoi_classic_worker',17272,-1505)]},
  {key:'olthoi:classic-shelf-patrol',members:[member('classic-shelf-worker-a','olthoi_classic_worker',17745,-1080),member('classic-shelf-worker-b','olthoi_classic_worker',17810,-930),member('classic-shelf-soldier','olthoi_classic_soldier',17910,-1005)]},
  {key:'olthoi:classic-shelf-defenders',members:[member('classic-shelf-guard','olthoi_classic_guard',18020,-1205),member('classic-shelf-scout','olthoi_classic_scout',18175,-1080),member('classic-shelf-soldier-b','olthoi_classic_soldier',18160,-905)]},
 ]);

@@ -1,7 +1,6 @@
-import {drawOlthoi} from './olthoi-art.mjs';
 import {drawClassicOlthoi} from './olthoi-classic-art.mjs';
 import {isClassicOlthoiKind} from './olthoi-classic-rig.mjs';
-import {isOlthoiKind} from './olthoi-island-layout.mjs';
+import {isRetiredOlthoiKind} from './olthoi-island-layout.mjs';
 import {drawHiveAlien,isHiveAlienKind} from './hive-alien-art.mjs';
 import {drawHiveBroodActor,isBroodArtKind} from './moonblossom-brood-art.mjs';
 import {drawTikiCrabWitchDoctor} from './tiki-crab-witch-doctor-art.mjs';
@@ -520,7 +519,7 @@ export class Animator {
   }
   drawActor(ctx, actor, time, size = 48,lighting=null,collectTorch) {
     if(isClassicOlthoiKind(actor.kind)){drawClassicOlthoi(ctx,actor,time,size);return;}
-    if(isOlthoiKind(actor.kind)){drawOlthoi(ctx,actor,time,size);return;}
+    if(isRetiredOlthoiKind(actor.kind))return; // defensive, never draw a retired form
     if(isBroodArtKind(actor.kind)){drawHiveBroodActor(ctx,actor,time,size);return;}
     if(isHiveAlienKind(actor.kind)){drawHiveAlien(ctx,actor,time,size);return;}
     if(actor.kind==='tiki_crab_witch_doctor'){drawTikiRitual(ctx,actor,size,'back');drawTikiCrabWitchDoctor(ctx,{actor,time,x:actor.x,y:actor.y,scale:size/48,progress:actor.hp<=0?Math.min(1,(actor.deathTimer||0)/.7):actor.flash>0?Math.max(0,1-actor.flash/.2):actor.tikiProgress});drawTikiRitual(ctx,actor,size,'front');return;}
@@ -614,7 +613,7 @@ export class Animator {
         const sample=spiderQueenSample(actor,time,action);
         const poseFrame=this.reduceGaits&&!sample&&clip.loop&&this.crowdIds.has(actor.id)?Math.floor(frame):frame;
         const key=sample?[density,nameKey,beastMotionRevisions[nameKey],'queen',sample.direction,sample.mode,sample.t,sample.phase,sample.drive,!!actor.nightWildEyes].join(':'):
-          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!actor.denQueen,!!actor.nightWildEyes,tarantulaForm(actor).key].join(':');
+          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!(actor.denQueen||actor.forestGiant),!!actor.nightWildEyes,tarantulaForm(actor).key].join(':');
         let surface=this.spiderFrames.get(key);
         if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:poseFrame},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;

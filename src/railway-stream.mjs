@@ -5,7 +5,7 @@ import {wildLandsTop} from './wild-north-geography.mjs';
 import {HOLLOWDEEP_BOUNDS} from './hollowdeep-gallery.mjs';
 import {hollowdeepWorkerAvailable} from './hollowdeep-floor-stream.mjs';
 const JOB_TIMEOUT=15000;
-const COLD_WORKER_TIMEOUT=30000;
+const COLD_WORKER_TIMEOUT=45000;
 export const RAILWAY_READY_BUDGET=128*1024*1024;
 
 function readyBytes(value){
@@ -56,6 +56,14 @@ export function railwayStream(t){
  // One worker, one painter at a time. Let it continue a short run of
  // visible props while the main thread is busy drawing the current frame.
  const following=[];
+ // Index replaceable animation jobs by family. Requesting the next pose
+ // no longer scans every terrain, prop and prefetch job in the queue.
+ const queuedFamily=new Map();
+ s.dropQueued=key=>{
+  const family=s.queue.get(key)?.args.family;
+  if(family&&queuedFamily.get(family)===key)queuedFamily.delete(family);
+  return s.queue.delete(key);
+ };
  s.request=(kind,key,args={},priority=0)=>{
   if(s.ready.has(key)){
    const value=s.ready.get(key);
@@ -69,7 +77,7 @@ export function railwayStream(t){
    previous.seen=performance.now();
    if(!args.prefetch&&previous.args.prefetch)previous.args.prefetch=false;
   }else if(s.active!==key&&!following.includes(key)){
-   if(args.family)for(const [id,job] of s.queue)if(job.args.family===args.family)s.queue.delete(id);
+   if(args.family){const old=queuedFamily.get(args.family);if(old!==undefined)s.dropQueued(old);queuedFamily.set(args.family,key);}
    s.queue.set(key,{kind,key,args,priority,serial:s.serial++,seen:performance.now()});
   }
   if(!s.planning)s.pump();
@@ -80,11 +88,11 @@ export function railwayStream(t){
   const now=performance.now();
   let next;
   for(const [key,job]of s.queue){
-   if(now-job.seen>800&&job.priority<200&&!s.baseline.has(key)){s.queue.delete(key);continue;}
+   if(now-job.seen>800&&job.priority<200&&!s.baseline.has(key)){s.dropQueued(key);continue;}
    if(!next||job.priority>next.priority||job.priority===next.priority&&job.serial<next.serial)next=job;
   }
   if(!next)return;
-  s.queue.delete(next.key);s.active=next.key;s.activeAt=now;s.busy=true;
+  s.dropQueued(next.key);s.active=next.key;s.activeAt=now;s.busy=true;
   const visible=job=>job.kind==='prop'&&job.priority===170&&!job.args.family&&!job.args.prefetch;
   if(!visible(next)||s.singlePropDispatch)return worker.postMessage(next);
   // Cap both latency for newly arriving terrain and transient bitmap
@@ -96,7 +104,7 @@ export function railwayStream(t){
    if(!visible(job))break;
    pixels+=job.args.size*job.args.height;
    if(!(pixels<=512*1024))break;
-   jobs.push(job);following.push(job.key);s.queue.delete(job.key);
+   jobs.push(job);following.push(job.key);s.dropQueued(job.key);
    if(jobs.length===6)break;
   }
   worker.postMessage(jobs.length>1?{kind:'props',jobs}:next);
@@ -160,7 +168,7 @@ export function railwayStarting(t,groundReady,now=performance.now()){
  const stream=t.terrainStream;
  if(!t.preparing||!stream)return false;
  stream.startupAt??=now;
- if(stream.failed||now-stream.startupAt>JOB_TIMEOUT){
+ if(stream.failed||now-stream.startupAt>(t.design.wildLands?COLD_WORKER_TIMEOUT:JOB_TIMEOUT)){
   // The synchronous renderer can supply the same terrain and collision data.
   disableRailwayStream(t,stream.failed?'worker-error':'startup-timeout',now);return false;
  }
@@ -238,12 +246,12 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
  const s=railwayStream(t);if(!s)return;const now=performance.now();s.views??=new Map();
  // Local collision can make The Wild Lands playable while the new Worker is
  // still loading its own module graph. Regular jobs keep the shorter deadline.
- const timeout=t.design.wildLands&&!t.preparing&&!s.hasWorkerReply?COLD_WORKER_TIMEOUT:JOB_TIMEOUT;
+ const timeout=t.design.wildLands&&!s.hasWorkerReply?COLD_WORKER_TIMEOUT:JOB_TIMEOUT;
  if(s.busy&&now-s.activeAt>timeout){disableRailwayStream(t,timeout===COLD_WORKER_TIMEOUT?'cold-timeout':'job-timeout',now);return;}
  const room=t.design.activeRoom||null;
  if(room!==s.viewRoom){
   s.viewRoom=room;s.views.clear();s.pinned.clear();
-  for(const [key,job] of s.queue)if((job.args.room||null)!==room)s.queue.delete(key);
+  for(const [key,job] of s.queue)if((job.args.room||null)!==room)s.dropQueued(key);
  }
  for(const [id,view]of s.views)if(now-view.seen>1000)s.views.delete(id);
  let plan=s.views.get(viewId);if(!plan){plan={seen:now,pinned:new Set(),wanted:new Set()};s.views.set(viewId,plan);}plan.seen=now;
@@ -348,8 +356,8 @@ export function prepareRailwayView(t,bounds,players=[],viewId='shared'){
     }else if(s.baseline.has(key)){
      job.priority=40;
      job.args.prefetch=false;
-    }else if(!allWanted.has(key))s.queue.delete(key);
-   }else if(job.args.prefetch&&!allWanted.has(key))s.queue.delete(key);
+    }else if(!allWanted.has(key))s.dropQueued(key);
+   }else if(job.args.prefetch&&!allWanted.has(key))s.dropQueued(key);
   }
   trimReadyAssets(s);
  }finally{

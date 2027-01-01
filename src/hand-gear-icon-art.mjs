@@ -1,3 +1,4 @@
+import {olthoiForgeIcons} from './olthoi-forge-art.mjs';
 import {guardianIcons} from './guardian-icons.mjs';
 import {shieldIcon,shieldIds} from './shield-art.mjs';
 import {snackPainters,paintSmallSnack} from './maple-snack-icons.mjs';
@@ -308,6 +309,7 @@ function paintWhip(c,rose){
 
 const PAINTERS = {
   ...vixenIcons,
+  ...olthoiForgeIcons,
   ...safariIcons,
   ...rainwrightIcons,
   ...guardianIcons,

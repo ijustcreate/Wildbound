@@ -245,7 +245,7 @@ import {drawWildWheatSoil,wildTallCropFieldAt} from './wild-wheat-fields.mjs';
 import {GrassFieldRenderer} from './grass-field.mjs';
 import {drawForestSunlight} from './forest-sunlight.mjs';
 import {drawFallingLeaves} from './forest.mjs';
-import {drawForestTreePreview,forestTreeForm,treeStructure} from './forest-tree-art.mjs';
+import {drawForestTreePreview,forestTreeForm,treeStructure,isNativeForestCanopy,nativeForestCanopyFade,drawNativeForestFade} from './forest-tree-art.mjs';
 import {forestSettings} from './forest-settings.mjs';
 import {isOccluded} from './world.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
@@ -1355,11 +1355,12 @@ function drawTrainScene(renderer,g,dt){
  const outdoorSunShadows=editView?.shadows!==false&&visibleGrounding&&!d.activeRoom;
  const canopyShadows=editView?.shadows!==false&&detailZoom>=.3;
  const lightProps=[],castProps=[],canopies=[],treeSubjects=[];
+ const canopyViewers=worldParty.filter(p=>p.hp>0&&(!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id)));
  let drawWheatLayers=false;
  for(const tree of forest){
   if(visibleGrounding&&visible(tree,184))lightProps.push(tree);
   if(outdoorSunShadows&&visible(tree,Math.max(184,(tree.size||0)*4.5)))castProps.push(tree);
-  if(tree.realmPalette==='forbiddenForest'&&nativeRasterTrees.has(tree.kind)){
+  if(isNativeForestCanopy(tree)&&tree.treeVariant==='two-tier'||tree.realmPalette==='forbiddenForest'&&nativeRasterTrees.has(tree.kind)){
    // Tall crowns can be visible while roots are below the viewport. Cull
    // by conservative silhouette dimensions, not a symmetric large radius.
    const size=tree.size||110,wide=size*1.2,above=size*(tree.treeVariant==='two-tier'?2.8:2.0);
@@ -1371,7 +1372,7 @@ function drawTrainScene(renderer,g,dt){
    if(insect)treeSubjects.push({depth:Math.max(tree.y+1,insect.y),insect});
   }
   if(tree.kind==='wild_campsite')treeSubjects.push(...campsiteSubjects(tree));
-  else treeSubjects.push({depth:nativeRasterTrees.has(tree.kind)?propBase(tree).y:tree.rootY??tree.y,tree});
+  else{const canopyFade=detailZoom>=.3&&isNativeForestCanopy(tree)?nativeForestCanopyFade(renderer,tree,canopyViewers,dt):null;treeSubjects.push({depth:nativeRasterTrees.has(tree.kind)?propBase(tree).y:tree.rootY??tree.y,tree,canopyFade});}
   if(canopyShadows&&['tree','snow_tree','bush','frost_shrub'].includes(tree.kind)&&visible(tree,80))canopies.push(tree);
   if(t.shaderGrass&&isTallCrop(tree)&&visible(tree,78))drawWheatLayers=true;
  }
@@ -1989,13 +1990,15 @@ if(d.activeRoom==='shadow'){
  }
  if(o.wisp){drawWisp(ctx,o.wisp);continue;}
  if(o.insect){drawGraveyardCritter(ctx,o.insect,t.time);continue;}
- if(o.subject){if(o.subject.stationCat&&editView?.shadows!==false)drawRailPlayerContact(ctx,d,o.subject,34);drawStationSubject(ctx,d,o.subject,t.time,renderer,party,g);continue;}if(o.tree){ctx.save();if(canopyFocus&&inRedwood(REDWOOD_SITE,o.tree.x,o.tree.y,65))ctx.filter="blur("+(1+canopyFocus*.55)+"px)";if(worldParty.some(p=>isOccluded(o.tree,g.spriteLibrary?.[o.tree.kind],p)))ctx.globalAlpha=.4;const biome=o.tree._biome||(d.wildLands?wildLandsGround(d,o.tree.x,o.tree.y):'forest');paintCemeteryProp(ctx,o.tree,playerLighting,graveSky,cemeteryMist,pen=>{
+ if(o.subject){if(o.subject.stationCat&&editView?.shadows!==false)drawRailPlayerContact(ctx,d,o.subject,34);drawStationSubject(ctx,d,o.subject,t.time,renderer,party,g);continue;}if(o.tree){ctx.save();if(canopyFocus&&inRedwood(REDWOOD_SITE,o.tree.x,o.tree.y,65))ctx.filter="blur("+(1+canopyFocus*.55)+"px)";if(!isNativeForestCanopy(o.tree)&&canopyViewers.some(p=>isOccluded(o.tree,g.spriteLibrary?.[o.tree.kind],p)))ctx.globalAlpha=.4;const biome=o.tree._biome||(d.wildLands?wildLandsGround(d,o.tree.x,o.tree.y):'forest');paintCemeteryProp(ctx,o.tree,playerLighting,graveSky,cemeteryMist,pen=>{
   if(o.tree.kind===COTTAGE)return drawLodge(pen,t.time,dark);
+  if(o.canopyFade){drawNativeForestFade(pen,o.tree,t.time,propWorld(biome),o.canopyFade);if(o.tree.harvest&&detailZoom>=.3)drawTreeHarvestProgress(pen,o.tree,t.time);return;}
   if(o.tree.kind!=='grave_briar'&&!(o.tree.kind==='pumpkin_crop'&&t.time-o.tree.pickWiggleAt>=0&&t.time-o.tree.pickWiggleAt<.52)&&(detailZoom<.3||detailZoom<.6&&!['tree','snow_tree','palm','leafless_tree','grave_forest_tree','rock','ice_rock','forest_ruin'].includes(o.tree.kind)))drawDistantProp(pen,t,o.tree,g,biome);else drawNativePropCached(pen,t,o.tree,g,biome,false,propWorld,opticalFar(o.tree));
  },canopyFocus?null:bounds,()=>drawNativePropCached(null,t,o.tree,g,biome,false,undefined,opticalFar(o.tree)),
     !editView&&detailZoom>.85&&!g.spriteLibrary?.[o.tree.kind]&&underLoad(g)?t.time:undefined);
  dreamTreeGuard?.skip();
  if(o.tree.votive&&graveSky)drawVotive(ctx,o.tree,t.time,dark);
+ if(o.canopyFade)ctx.globalAlpha*=Math.min(o.canopyFade.lower,o.canopyFade.upper);
  if(o.tree.forestSilk&&detailZoom>=.4)drawForbiddenSilkCanopy(ctx,o.tree,t.time,g,bounds);
  else if(nests.length&&/tree|palm|gravestone|mausoleum|cemetery_fence/.test(o.tree.kind)){
   let opacity=0;

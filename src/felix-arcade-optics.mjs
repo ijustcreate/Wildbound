@@ -8,16 +8,16 @@ export function arcadeMarqueeId(gameId,theme){
  if(gameId==='wildbound-rally')return theme==='brooms'?'broomstick-rally':'wildbound-rally';
  return IMAGE_IDS.has(gameId)?gameId:null;
 }
-export function arcadeMarqueeURL(gameId,theme){
- const id=arcadeMarqueeId(gameId,theme);return id?new URL('../assets/felix-arcade/marquees/'+id+'.png',import.meta.url).href:null;
+export function arcadeMarqueeURL(gameId,theme,format='wide'){
+ const id=arcadeMarqueeId(gameId,theme);return id?new URL('../assets/felix-arcade/marquees/'+(format==='compact'?'wide-compact':'wide')+'/'+id+'.png',import.meta.url).href:null;
 }
 export function mountArcadeMarquee(header,gameId,theme){
- const src=arcadeMarqueeURL(gameId,theme);if(!header||!src)return null;
- const art=document.createElement('img');art.className='cab-marquee-art';art.alt='';art.setAttribute('aria-hidden','true');art.decoding='async';art.addEventListener('load',()=>{header.dataset.logoArt='true';});art.addEventListener('error',()=>{delete header.dataset.logoArt;});art.src=src;
+ const src=arcadeMarqueeURL(gameId,theme,header?.classList?.contains('ah-head')?'compact':'wide');if(!header||!src)return null;
+ const art=document.createElement('img');art.className='cab-marquee-art';art.alt='';art.setAttribute('aria-hidden','true');art.decoding='async';art.addEventListener('load',()=>{header.dataset.logoArt='true';});art.addEventListener('error',()=>{delete header.dataset.logoArt;if(!art.dataset.panoramaFallback){art.dataset.panoramaFallback='true';art.src=art.src.replace(/\/marquees\/wide(?:-compact)?\//,'/marquees/');}});art.src=src;
  header.prepend(art);return art;
 }
 export function updateArcadeMarquee(state,theme){
- const src=arcadeMarqueeURL(state.gameId,theme);if(src&&state.marqueeArt&&state.marqueeArt.src!==src){delete state.marquee.dataset.logoArt;state.marqueeArt.src=src;}
+ const src=arcadeMarqueeURL(state.gameId,theme,state.marqueeFormat);if(src&&state.marqueeArt&&state.marqueeArt.src!==src&&state.marqueeArt.src!==src.replace(/\/marquees\/wide(?:-compact)?\//,'/marquees/')){delete state.marquee.dataset.logoArt;delete state.marqueeArt.dataset.panoramaFallback;state.marqueeArt.src=src;}
  const title=state.marquee?.querySelector('.cab-marquee-name'),rect=state.marquee?.getBoundingClientRect();
  if(title&&rect?.width>0&&rect.height>0){
   const size=Math.max(12,Math.min(36,rect.height*.48,rect.width*.69/(Math.max(7,title.textContent.length)*.61)));
@@ -40,8 +40,34 @@ export function setArcadePhosphorGeometry(dialog,w,h,dpr=globalThis.devicePixelR
  dialog.style.setProperty('--cab-crt-triplet',g.triplet+'px');
  dialog.style.setProperty('--cab-crt-scan',Math.max(2/dpr,g.scan)+'px');
 }
+// Spend only genuinely unused cabinet height on the larger illuminated
+// header. This is placement-only, not a frame/animation task. Existing canvas
+// and controls cannot lose an actual pixel or get clipped by this adjustment.
+export function growArcadeMarquee(state,layout,{count=1,inviting=false}={}){
+ const header=state.marquee,shell=state.dialog?.querySelector('.cab-shell'),screen=state.canvas,deck=state.controlDeck;
+ if(!header||!shell||!screen||!deck)return 0;
+ header.style.removeProperty('height');
+ if(layout.handheldPlay||layout.split||layout.tiny||count!==1||inviting||state.dialog.dataset.duelTwo==='true')return 0;
+ const h=header.getBoundingClientRect(),s=screen.getBoundingClientRect(),d=deck.getBoundingClientRect(),box=shell.getBoundingClientRect();
+ if(h.height<26||!s.width||!d.height)return 0;
+ const slack=Math.max(0,Math.floor(layout.height-Math.max(box.height,shell.scrollHeight)-3));
+ const cap=layout.compact?(layout.height>580?28:10):28;
+ const extra=Math.min(slack,cap);if(extra<4)return 0;
+ header.style.height=Math.floor(h.height+extra)+'px';
+ const after=screen.getBoundingClientRect(),controls=deck.getBoundingClientRect();
+ const visible=globalThis.visualViewport,top=visible?.offsetTop||0,bottom=top+(visible?.height||globalThis.innerHeight||Infinity);
+ if(after.width<s.width-.5||after.height<s.height-.5||controls.width<d.width-.5||controls.height<d.height-.5||
+    controls.bottom>bottom+1||after.bottom>bottom+1||header.getBoundingClientRect().top<top||shell.scrollHeight>layout.height){
+  header.style.removeProperty('height');return 0;
+ }
+ return extra;
+}
 export function placeArcadeOptics(state,layout,{count=1,inviting=false}={}){
+ growArcadeMarquee(state,layout,{count,inviting});
  const header=state.marquee?.getBoundingClientRect(),deck=state.controlDeck?.getBoundingClientRect(),screen=state.canvas?.getBoundingClientRect();
+ // Narrow portrait keeps the whole original stacked logo; widescreen and
+ // handheld titles can use the enlarged horizontal pixel-wordmark variant.
+ if(header?.height>0)state.marqueeFormat=header.width/header.height>=8.4?'wide':'compact';
  if(screen?.width&&screen?.height)setArcadePhosphorGeometry(state.dialog,screen.width,screen.height);
  updateArcadeMarquee(state,state.gameId==='sky-squadron'?state.lastSkyTitle:state.dialog.dataset.rallySkin);
  const viewport=globalThis.visualViewport,top=viewport?.offsetTop||0,left=viewport?.offsetLeft||0,right=left+(viewport?.width||globalThis.innerWidth||Infinity),bottom=top+(viewport?.height||globalThis.innerHeight||Infinity);

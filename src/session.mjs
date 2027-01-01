@@ -1,3 +1,4 @@
+import {normalizeOlthoiSaves} from './olthoi-save-migration.mjs';
 import {retireReedSharks} from './reed-shark-data.mjs';
 import {normalizeVixenQueenSaves} from './forest-fox-habitat.mjs';
 import {ensureOutfits} from './outfit-keeper.mjs';
@@ -147,6 +148,7 @@ export function restoreSession(saved) {
     for(const p of g.players)if(p.redwoodTier||p.redwoodFall)restoreRedwoodFooting(g.trainTest,p);
   }
   else initializeBoundlessWorld(g);
+  normalizeOlthoiSaves(g);
   for(const p of g.players)restoreFollowerControl(g,p);
   initLivingEcosystem(g);
   tickCharmStatuses(g,0);

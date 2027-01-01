@@ -1,5 +1,5 @@
 import {HIVE_RASTER_REVISION,HIVE_GROUND_PNG,HIVE_MAP_PNG} from './olthoi-hive-ground-raster.mjs';
-import {OLTHOI_HIVE_BOUNDS as B,OLTHOI_HIVE_ENTRANCES,HIVE_CHAMBERS,HIVE_FIXTURES,HIVE_LORE,HIVE_POOLS,HIVE_DRIPS,hiveFloorMargin,hiveWaterMargin,hiveSurface} from './olthoi-hive-layout.mjs';
+import {OLTHOI_HIVE_BOUNDS as B,OLTHOI_HIVE_ENTRANCES,HIVE_CHAMBERS,HIVE_FIXTURES,HIVE_POOLS,HIVE_DRIPS,hiveFloorMargin,hiveWaterMargin,hiveSurface} from './olthoi-hive-layout.mjs';
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 const b=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));};
 const poly=(c,col,v)=>pixelPolygon(c,v.map(([x,y])=>({x,y})),col);
@@ -7,7 +7,7 @@ const line=(c,col,a,z,w=1)=>pixelLine(c,{x:a[0],y:a[1]},{x:z[0],y:z[1]},col,w);
 const hash=(x,y,seed=0)=>{let n=Math.imul(x+31,374761393)^Math.imul(y+47,668265263)^Math.imul(seed+1,1274126177);n=Math.imul(n^(n>>>13),1274126177);return (n^(n>>>16))>>>0;};
 const make=(w,h)=>typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):typeof document!=='undefined'?Object.assign(document.createElement('canvas'),{width:w,height:h}):null;
 let ground=null,map=null,groundBakes=0,mapBakes=0,ripples=null,edgeProps=[],groundPrebaked=false,mapPrebaked=false;
-const rasterRevision='underhive-tidecut-2';
+const rasterRevision='underhive-ant-colony-3';
 // Loading an original native pre-baked raster during asset startup avoids
 // a large geometry rasterization hitch on entering the cave on H700.
 // Fallback stays deterministic for editors/test contexts without Image.
@@ -31,7 +31,7 @@ export async function preloadOlthoiHiveRasters(){
 }
 const clamp=(x,a=0,z=1)=>Math.max(a,Math.min(z,x)),mix=(a,z,t)=>a.map((x,i)=>Math.round(x+(z[i]-x)*t));
 const color=(v,delta=0)=>v.map(n=>clamp(Math.round(n+delta),0,255));
-const slate=[48,57,63],warm=[83,64,45],resin=[101,68,38],dry=[65,59,53],dark=[20,26,34];
+const slate=[51,66,64],warm=[115,82,50],resin=[117,74,42],dry=[86,61,43],dark=[24,19,19];
 
 function tintAt(x,y){
  // Each geological zone has its own material; transition gradually along
@@ -83,7 +83,7 @@ function strata(c){
   const h=hash(x,y,7),xx=x+(h%7)-3,yy=y+((h>>>5)%5)-2,m=hiveFloorMargin(xx,yy);
   if(m<-1&&m>-12&&hiveFloorMargin(xx,yy+12)>5&&hiveFloorMargin(xx,yy-16)<-10){
    const wet=tintAt(xx,yy)[2]>tintAt(xx,yy)[0],w=14+h%15,z=13+(h>>>5)%15;
-   const pal=wet?['#263039','#48545b','#68777b','#333f44','#8d9893']:['#2b2c2f','#514b43','#6d6354','#383633','#847962'];
+   const pal=wet?['#263039','#48545b','#68777b','#333f44','#8d9893']:['#34251e','#75523a','#a47b50','#483127','#c09662'];
    // Front-facing vertical slice, with shadowed cleft and sediment cap.
    const L=xx-w*.55,R=xx+w*.55,T=yy-z;
    poly(c,pal[0],[[L,yy-2],[L+2,T+5],[xx-3,T-3],[R-6,T+2],[R,yy-3],[R-4,yy+1],[L+5,yy+1]]);
@@ -93,7 +93,7 @@ function strata(c){
    line(c,pal[4],[L+6,T+7],[xx-3,T+2],1);
    for(let k=0;k<2;k++){line(c,pal[3],[L+5,yy-6-k*6],[xx-2,yy-3-k*6],1);}
   }else if(m<-13&&m>-37&&h%7===0){
-   const wet=tintAt(xx,yy)[2]>tintAt(xx,yy)[0],pal=wet?['#29343c','#48575e','#67777a','#354147','#7c8a89']:['#2d2a2b','#524e46','#6c6455','#393637','#827962'];
+   const wet=tintAt(xx,yy)[2]>tintAt(xx,yy)[0],pal=wet?['#29343c','#48575e','#67777a','#354147','#7c8a89']:['#30231c','#684934','#98744d','#412e25','#b38d5c'];
    rock(c,xx,yy,17+h%16,8+(h>>>5)%12,pal,h);
   }else if(m>19&&h%13===0&&hiveSurface(xx,yy)==='grass'){
    if(h%5===0)shellChip(c,xx,yy,.65+(h%3)*.15);
@@ -107,8 +107,8 @@ function strata(c){
   const h=hash(x,y,81),xx=x+(h%11)-5,yy=y+((h>>>6)%11)-5,m=hiveFloorMargin(xx,yy);
   if(m>=-15&&m<=1&&h%4===0){
    const wet=tintAt(xx,yy)[2]>tintAt(xx,yy)[0];
-   if(wet||h%7===0)crystal(c,xx,yy,.64+(h%4)*.11,wet?0:h%3);
-   else if(h%3===0)root(c,xx,yy,.7,h%2?1:-1);
+   if(wet&&h%3===0)crystal(c,xx,yy,.64+(h%4)*.11,wet?0:h%3);
+   else if(h%2===0)root(c,xx,yy,.7,h%2?1:-1);
   }
  }
  // Flattened floor scratches: curving groups of three claw marks along
@@ -204,6 +204,41 @@ function excavatedDetails(c){
   line(c,'#8e6743',[xx+1,yy],[xx+Math.cos(a)*15,yy+Math.sin(a)*9],1);
  }
 }
+// Short curved banks, packed sand and small pellets are baked once; they
+// follow the same signed floor contour as movement, not a tile grid.
+function antExcavation(c){
+ const groundColor=['#66442e','#8d613e','#aa8051','#50382b'];
+ for(let y=10;y<B.h-10;y+=4)for(let x=10;x<B.w-10;x+=4){
+  const h=hash(x,y,113),xx=x+(h%3)-1,yy=y+((h>>>3)%3)-1,m=hiveFloorMargin(xx,yy);
+  const water=hiveSurface(xx,yy);
+  if(m<-2&&m>-22&&h%13===0){
+   const dx=hiveFloorMargin(xx+3,yy)-hiveFloorMargin(xx-3,yy),dy=hiveFloorMargin(xx,yy+3)-hiveFloorMargin(xx,yy-3),len=Math.hypot(dx,dy);
+   if(!Number.isFinite(len)||len<.1)continue;
+   const tx=-dy/len,ty=dx/len,nx=dx/len,ny=dy/len,L=3+h%6;
+   const wet=tintAt(xx,yy)[2]>tintAt(xx,yy)[0],p=wet?['#30403c','#62766c','#394e49']:['#422b22','#957047','#705035'];
+   line(c,p[0],[xx-tx*L,yy-ty*L],[xx+tx*L,yy+ty*L],2);
+   line(c,p[2],[xx-tx*L+nx,yy-ty*L+ny],[xx+tx*L*.8+nx,yy+ty*L*.8+ny],1);
+   if(h%5===0)line(c,p[1],[xx-tx*L*.7,yy-ty*L*.7],[xx,yy],1);
+  }else if(m>3&&m<15&&water==='grass'&&h%8===0){
+   const k=1+h%3;
+   b(c,xx,yy,k+2,2,groundColor[3]);b(c,xx,yy-1,k+1,2,groundColor[h%3]);
+   if(h%2===0)b(c,xx+1,yy-1,1,1,'#c19360');
+  }else if(m>16&&water==='grass'&&h%29===0){
+   line(c,'#735037',[xx,yy],[xx+2+(h%4),yy+2],1);
+   if(h%3===0)b(c,xx+1,yy-1,2,1,'#a4774e');
+  }
+ }
+ // The blind galleries contain scattered old husks and excavation spoil,
+ // not raised barriers. All marks are flat, contained inside the opening.
+ for(const [cx,cy,kind] of [[162,501,0],[1210,505,1]]){
+  for(let i=0;i<22;i++){
+   const h=hash(cx,i,51),x=cx-24+h%49,y=cy-23+(h>>>9)%45;
+   if(hiveFloorMargin(x,y)<8)continue;
+   if(kind===0&&i%3===0)shellChip(c,x,y,.58+h%3*.09);
+   else{b(c,x,y-1,3+h%4,2,'#553829');b(c,x,y-2,2+h%3,2,'#9d7146');}
+  }
+ }
+}
 function paintGround(c){
  // Pixel raster: each ground/depth contour is generated from actual floor
  // collision. Color shifts and sediment strata are not repeating tiles.
@@ -222,21 +257,21 @@ function paintGround(c){
     }else if(m<2.5)col=color(mix(t,[26,29,31],.50),grain);
     else{
      const bank=wm> -9?clamp(1+wm/9):0,band=(Math.sin(x*.022+y*.031)+Math.sin(x*.062-y*.027))*2.6;
-     const z=m<11?-8+m*.36:0;
-     col=color(mix(t,[69,82,78],bank*.62),n*.68+grain*.9+band+z+(h0%31===0?8:0));
+     const z=m<12?-18+m:Math.min(8,(m-12)*.24);
+     col=color(mix(t,[62,75,65],bank*.80),n*.68+grain*.9+band+z+(h0%31===0?8:0));
     }
    }else{
-    const north=hiveFloorMargin(x,y+12)>m+6,wet=t[2]>t[0],stone=wet?[55,68,73]:[67,58,48];
+    const north=hiveFloorMargin(x,y+12)>m+6,wet=t[2]>t[0],stone=wet?[56,70,69]:[91,61,39];
     // Real cliff face projects toward the floor when a northern cut meets
     // the floor. Southern faces read as dark natural silhouettes.
     const edge=-m,layer=edge<3?mix(stone,dark,.56):edge<9?mix(stone,dark,north?.22:.49):edge<20?mix(stone,dark,north?.12:.57):edge<35?mix(stone,dark,.42):mix(stone,dark,clamp((edge-30)/50+.43));
-    const band=Math.sin(x*.044+y*.087+Math.sin(x*.027)*1.5)*3;
+    const band=Math.sin(x*.044+y*.087+Math.sin(x*.027)*1.5)*3+Math.sin(edge*.64+Math.sin(x*.07+y*.058)*1.5)*(edge<27?5:0);
     col=color(layer,n*.67+grain+band+(north&&edge>8&&edge<12?6:0));
    }
    for(let oy=0;oy<2;oy++)for(let ox=0;ox<2;ox++){const k=((j*2+oy)*B.w+i*2+ox)*4;data[k]=col[0];data[k+1]=col[1];data[k+2]=col[2];data[k+3]=255;}
   }
  }
- c.putImageData(image,0,0);strata(c);paintResin(c);excavatedDetails(c);
+ c.putImageData(image,0,0);strata(c);antExcavation(c);paintResin(c);excavatedDetails(c);
  // Water-worn old wood, pale fossil flecks and tiny sediment crescents.
  for(let i=0;i<360;i++){
   const x=hash(i,35,10)%B.w,y=hash(i,18,6)%B.h,h=hash(x,y,17);
@@ -249,7 +284,7 @@ function paintGround(c){
 export function prepareOlthoiHiveGround(){if(ground)return ground;if(ready(groundImage)){ground=groundImage.image;groundBakes++;groundPrebaked=true;return ground;}const cv=make(B.w,B.h);if(!cv)return null;paintGround(cv.getContext('2d'));ground=cv;groundBakes++;return ground;}
 export function drawOlthoiHiveGround(c){const cv=prepareOlthoiHiveGround();if(cv){c.imageSmoothingEnabled=false;c.drawImage(cv,0,0);}else paintGround(c);}
 function egg(c,x,y,size=1,t=0,phase=0){
- const s=size,at=(a,z)=>[x+a*s,y+z*s],q=v=>v.map(([a,z])=>at(a,z)),dark=phase%3===0?'#49352b':'#3c302a',warm=phase%3===0?'#b38953':'#a59666',lit=phase%3===0?'#e1bf83':'#d9ca9b';
+ const s=size,at=(a,z)=>[x+a*s,y+z*s],q=v=>v.map(([a,z])=>at(a,z)),dark=phase%3===0?'#49352b':'#3c302a',warm=phase%3===0?'#c79455':'#b9ab78',lit=phase%3===0?'#f1d4a1':'#eee1bd';
  poly(c,'#2b2926',q([[-8,-3],[-7,-11],[-3,-18],[2,-20],[7,-13],[9,-4],[7,3],[0,5],[-6,4]]));
  poly(c,dark,q([[-7,-4],[-6,-11],[-2,-17],[2,-18],[6,-12],[8,-3],[5,3],[-5,3]]));
  poly(c,warm,q([[-5,-5],[-4,-13],[-1,-16],[3,-15],[5,-11],[5,-2],[2,2],[-4,1]]));
@@ -280,7 +315,7 @@ function pillar(c,q,t){
   else{for(let k=0;k<4;k++){line(c,'#b68950',[x-10+k*6,y-h+7],[x-7+k*5,y-5-k],2);b(c,x-6+k*4,y-h+17+k*5,2,3,'#ddb87b');}b(c,x-5,y-h+8,7,4,'#805c3b');b(c,x-3,y-h+9,2,2,Math.sin(t*1.4+x)>.1?'#e3b46d':'#b78c56');}
  }
 }
-function drawFixture(c,q,t){
+function drawFixture(c,q,t,liveEggs=false){
  if(q.kind==='eggs'){
   // Resin clutches are irregular sacs layered along the excavated ground.
   const x=q.x,y=q.y,r=q.rx;
@@ -289,51 +324,13 @@ function drawFixture(c,q,t){
   const h=hash(x,y,10),count=5+h%3,poses=[[-22,-6,.72],[-8,-13,.94],[8,-10,1.08],[22,-4,.68],[-13,1,.85],[4,3,1.16],[15,1,.70]];
   // Each clutch has a different egg stage and silhouette, with resin
   // strands pooling into the excavated sediment instead of repeated tiles.
-  poses.slice(0,count).map(([xx,yy,size],i)=>{const k=hash(x,y,i);return [xx+(k%5)-2,yy+((k>>>6)%5)-2,size*(.87+(k%5)*.055),i];}).sort((a,b)=>a[1]-b[1]).forEach(([xx,yy,size,i])=>egg(c,x+xx*(r/30),y+yy,size,t,i+h%9));
+  if(!liveEggs)poses.slice(0,count).map(([xx,yy,size],i)=>{const k=hash(x,y,i);return [xx+(k%5)-2,yy+((k>>>6)%5)-2,size*(.87+(k%5)*.055),i];}).sort((a,b)=>a[1]-b[1]).forEach(([xx,yy,size,i])=>egg(c,x+xx*(r/30),y+yy,size,t,i+h%9));
   for(let i=0;i<5;i++){const xx=x-r+5+i*r*.37,yy=y+5+(hash(x,y,i)%5);line(c,'#46372d',[xx,yy],[xx+(i%2?4:-3),yy+5],2);line(c,'#926c45',[xx,yy],[xx+(i%2?4:-3),yy+4],1);}
   for(let k=0;k<4;k++){const xx=x-r+k*r*.49;line(c,'#9e7248',[xx,y+5],[xx+4,y+2],1);}
  }else if(q.kind==='shell')shell(c,q);else pillar(c,q,t);
 }
-function loreFixture(c,q,t){
- const x=q.x,y=q.y;
- if(q.kind==='anchor'){
-  poly(c,'#262c30',[[x-15,y+2],[x-14,y-7],[x-4,y-11],[x+10,y-10],[x+14,y+2],[x+7,y+7],[x-8,y+7]]);
-  line(c,'#647475',[x,y-21],[x+1,y-2],4);line(c,'#a4a098',[x-1,y-21],[x,y-3],1);
-  line(c,'#7d827d',[x-8,y-13],[x+9,y-13],3);line(c,'#808e8a',[x-14,y-5],[x-7,y+3],4);line(c,'#808e8a',[x+13,y-5],[x+7,y+3],4);line(c,'#9a764e',[x-8,y+3],[x+7,y+3],2);
-  c.strokeStyle='#a9b8b2';c.lineWidth=1;c.beginPath();c.arc(x,y-24,3,0,Math.PI*2);c.stroke();
- }else if(q.kind==='claw'){
-  rock(c,x,y,27,19,['#30303a','#687174','#929991','#475359','#c2c0a1']);
-  for(let i=0;i<3;i++)line(c,'#313e42',[x-8+i*5,y-9],[x-3+i*5,y+2],2);
- }else if(q.kind==='ruin'||q.kind==='cache'){
-  rock(c,x,y,28,10,['#2c292c','#5e5345','#83765e','#433c33','#b5a17a']);
-  for(let i=0;i<3;i++){line(c,'#302e2a',[x-12+i*8,y-7],[x-8+i*8,y+5],3);line(c,'#a78b61',[x-12+i*8,y-8],[x-8+i*8,y+4],1);}
-  c.strokeStyle='#7d887d';c.lineWidth=2;c.beginPath();c.arc(x+7,y-5,6,0,Math.PI*1.6);c.stroke();
-  b(c,x-4,y-10,3,2,'#b0ad8f');
- }else if(q.kind==='exuvia'){
-  shell(c,{...q,kind:'shell'});for(let i=0;i<3;i++){line(c,'#a69b83',[x-12+i*11,y-1],[x-16+i*11,y+8],2);}
- }else{
-  // Old queen’s split empty carapace, laid down in the resin cradle.
-  poly(c,'#2c2730',[[x-31,y-1],[x-24,y-12],[x-13,y-19],[x-5,y-28],[x+5,y-26],[x+14,y-18],[x+27,y-10],[x+32,y],[x+18,y+10],[x-18,y+10]]);
-  for(const s of [-1,1]){
-   poly(c,'#74627a',[[x,y-24],[x+s*12,y-17],[x+s*26,y-9],[x+s*29,y],[x+s*17,y+7],[x+s*4,y+4],[x+s*9,y-7]]);
-   line(c,'#b19ab4',[x+s*11,y-17],[x+s*23,y-9],2);
-   for(let i=0;i<3;i++)line(c,'#524357',[x+s*(7+i*5),y-12+i*6],[x+s*(12+i*5),y-9+i*5],2);
-  }
-  poly(c,'#39323d',[[x-4,y-23],[x+4,y-24],[x+7,y-8],[x+4,y+6],[x-5,y+7],[x-8,y-8]]);
-  // Empty curved scythes, joint sockets and split abdominal plates: the
-  // old Matron is a recognizable moult, not a generic purple rock.
-  for(const s of [-1,1]){
-   poly(c,'#302a35',[[x+s*11,y-12],[x+s*20,y-30],[x+s*30,y-33],[x+s*41,y-20],[x+s*36,y-12],[x+s*29,y-23],[x+s*20,y-24],[x+s*15,y-9]]);
-   poly(c,'#73617b',[[x+s*13,y-13],[x+s*21,y-28],[x+s*29,y-30],[x+s*38,y-20],[x+s*35,y-17],[x+s*29,y-25],[x+s*21,y-25]]);
-   line(c,'#a190a6',[x+s*21,y-28],[x+s*28,y-30],1);
-   for(let i=0;i<2;i++){line(c,'#6c6073',[x+s*(8+4*i),y+2],[x+s*(17+4*i),y+11-i*2],2);line(c,'#a292a6',[x+s*(17+4*i),y+11-i*2],[x+s*(23+4*i),y+13],1);}
-  }
-  for(let i=0;i<3;i++)line(c,'#786583',[x-5,y-13+i*5],[x+5,y-14+i*5],2);
-  b(c,x-2,y-24,4,3,'#514658');
- }
-}
-export function olthoiHiveFixtureEntries(c,t,visible=()=>true){
- return [...HIVE_FIXTURES.filter(q=>visible(q,75)).map(q=>({depth:q.y+q.ry,paint:()=>drawFixture(c,q,t)})),...HIVE_LORE.filter(q=>visible(q,75)).map(q=>({depth:q.y+q.ry,paint:()=>loreFixture(c,q,t)}))];
+export function olthoiHiveFixtureEntries(c,t,visible=()=>true,liveEggs=false){
+ return HIVE_FIXTURES.filter(q=>visible(q,75)).map(q=>({depth:liveEggs&&q.kind==='eggs'?q.y-24:q.y+q.ry,paint:()=>drawFixture(c,q,t,liveEggs)}));
 }
 export function drawHiveShaft(c,entry,t){
  const {x,y}=entry.inside,side=entry.id==='watch'?-1:1;
@@ -367,7 +364,7 @@ export function drawOlthoiHiveWater(c,t,visible=()=>true){
   b(c,x,y,p.span,1,p.deep?'#6fadb1':'#bbd5c0');if(p.span>8)b(c,x+2,y+2,Math.round(p.span*.4),1,p.deep?'#467181':'#8eafa6');c.restore();
  }
 }
-export function drawOlthoiHiveAmbient(c,t,visible=()=>true){
+export function drawOlthoiHiveAmbient(c,t,visible=()=>true,crystalLighting=false){
  const lights=[
   {x:112,y:365,r:67,color:'#d2a263',strength:.20},{x:287,y:120,r:64,color:'#7db4b5',strength:.14},
   {x:589,y:129,r:87,color:'#76adbc',strength:.17},{x:607,y:277,r:100,color:'#76b2c3',strength:.18},
@@ -375,7 +372,7 @@ export function drawOlthoiHiveAmbient(c,t,visible=()=>true){
   {x:876,y:615,r:97,color:'#c9915c',strength:.16},{x:697,y:566,r:83,color:'#70a4b7',strength:.17},
   {x:1170,y:390,r:66,color:'#d1ad72',strength:.13},{x:1163,y:634,r:62,color:'#ba9c65',strength:.15},
  ];
- for(const [i,q]of lights.entries())if(visible(q,q.r)){
+ if(!crystalLighting)for(const [i,q]of lights.entries())if(visible(q,q.r)){
   c.save();c.globalAlpha*=q.strength+.015*Math.sin(t*1.6+i);
   const g=c.createRadialGradient(q.x,q.y,5,q.x,q.y,q.r);g.addColorStop(0,q.color);g.addColorStop(.55,q.color+'42');g.addColorStop(1,q.color+'00');c.fillStyle=g;c.fillRect(q.x-q.r,q.y-q.r,q.r*2,q.r*2);c.restore();
  }
@@ -394,12 +391,12 @@ export function drawOlthoiHiveAmbient(c,t,visible=()=>true){
 function paintMap(c){
  b(c,0,0,B.w,B.h,'#202832');
  for(let y=0;y<B.h;y+=4){let start=0,prev=null;for(let x=0;x<B.w;x+=4){
-  const m=hiveFloorMargin(x+2,y+2);let col=m>=7?'#977f61':m>=0?'#c0ac86':m>=-8?'#485057':'#202832';
+  const m=hiveFloorMargin(x+2,y+2);let col=m>=7?'#a47a4d':m>=0?'#cba271':m>=-8?'#485057':'#202832';
   if(m>=0){const q=hiveWaterMargin(x+2,y+2,m);if(q.margin>=0)col=q.margin>=q.edge?'#29596e':'#73a6a8';}
   if(col!==prev){if(prev)b(c,start,y,x-start,4,prev);start=x;prev=col;}}
   if(prev)b(c,start,y,B.w-start,4,prev);
  }
- for(const q of [...HIVE_FIXTURES,...HIVE_LORE]){c.fillStyle=q.kind==='eggs'?'#d4b477':q.text?'#bba988':'#543d35';c.beginPath();c.ellipse(q.x,q.y,q.rx,q.ry,0,0,Math.PI*2);c.fill();}
+ for(const q of HIVE_FIXTURES){c.fillStyle=q.kind==='eggs'?'#d4b477':'#543d35';c.beginPath();c.ellipse(q.x,q.y,q.rx,q.ry,0,0,Math.PI*2);c.fill();}
  for(const e of OLTHOI_HIVE_ENTRANCES){b(c,e.inside.x-10,e.inside.y-10,20,20,'#251f26');b(c,e.inside.x-7,e.inside.y-7,14,14,'#c6e2c8');}
 }
 export function drawOlthoiHiveMap(c){if(!map){if(ready(mapImage)){map=mapImage.image;mapPrebaked=true;mapBakes++;}else{map=make(B.w,B.h);if(map){paintMap(map.getContext('2d'));mapBakes++;}}}if(map){c.imageSmoothingEnabled=false;c.drawImage(map,0,0);}else paintMap(c);}

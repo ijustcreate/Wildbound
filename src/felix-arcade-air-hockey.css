@@ -149,3 +149,7 @@ dialog:is(#felix-arcade-cabinet,[data-arcade-window]).wb-felix-air-hockey{
 }
 
 :is(#felix-arcade-cabinet,[data-arcade-window]) .ah-head[data-logo-art=true] .ah-brand strong{opacity:0;}
+
+/* Matching full-width art on the physical table's existing shallow header. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .ah-head[data-logo-art=true] .cab-marquee-art{object-fit:cover;opacity:1}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .ah-head[data-logo-art=true] .cab-marquee-art[data-panorama-fallback=true]{object-fit:contain}

@@ -1123,3 +1123,16 @@ html[data-wildbound-handheld="rg34xxsp"] .handheld-arcade-play .cab-deck-reflect
 @media (max-height:560px) and (orientation:landscape){
  :is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wilds-duel"] .cab-duel-attack[data-scheme="modern"]{font-size:8px}
 }
+
+/* Full-width panoramic cabinet marquee. The approved art remains its exact
+   central 320x90 native pixels; only extension panels can be cropped. Keep
+   pixels square and title edges whole; the screen/controls never shrink. */
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-art,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-compact=true] .cab-marquee[data-logo-art=true] .cab-marquee-art,
+:is(#felix-arcade-cabinet,[data-arcade-window])[data-tiny=true] .cab-marquee[data-logo-art=true] .cab-marquee-art{
+ left:0;top:0;width:100%;height:100%;transform:none;object-fit:cover;padding:0;opacity:1;
+ image-rendering:pixelated;z-index:1;
+}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-stripe{z-index:2;opacity:.24;}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-brand{font-size:7px;opacity:.85}
+:is(#felix-arcade-cabinet,[data-arcade-window]) .cab-marquee[data-logo-art=true] .cab-marquee-art[data-panorama-fallback=true]{object-fit:contain}

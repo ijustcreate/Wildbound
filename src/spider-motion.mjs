@@ -129,6 +129,6 @@ export function drawSpider(c,a,time,m,suppliedPose=null) {
   const base=projectPoint([pose.head[0]+sign*2,pose.head[1]+2,pose.head[2]-1],d),tip={x:p[jaw].x-sign,y:p[jaw].y+2};
   pixelLine(c,base,p[jaw],pal.outline,3);pixelLine(c,p[jaw],tip,pal.fang,2);
  }});}
- if(a.denQueen)dressSilkQueen(c,layers,pose,direction,s,visible);
+ if(a.denQueen||a.forestGiant)dressSilkQueen(c,layers,pose,direction,s,visible);
  c.save();if(a.kind==='baby_spider')c.scale(.62,.62);paintLayers(layers,m,d,c,p);c.restore();return p;
 }

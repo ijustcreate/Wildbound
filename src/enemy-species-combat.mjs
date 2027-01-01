@@ -32,10 +32,6 @@ export const SPECIES_ATTACKS=Object.freeze({
  bat:{style:'rush',windup:.46,active:.38,recover:.65,range:170,speed:290,width:22,fly:true},
  wasp:{style:'rush',windup:.52,active:.32,recover:.9,range:155,speed:345,width:20,fly:true},
  tsetse:{style:'rush',windup:.75,active:.24,recover:1.15,range:120,speed:330,width:19,fly:true},
- olthoi_worker:{style:'melee',windup:.47,active:.19,recover:.86,range:38,arc:.42},
- olthoi_soldier:{style:'melee',windup:.62,active:.24,recover:1.02,range:48,arc:.48},
- olthoi_acid:{style:'spell',windup:.83,active:.15,recover:1.1,range:176},
- olthoi_queen:{style:'melee',windup:.95,active:.31,recover:1.45,range:70,arc:.2},
  olthoi_classic_worker:{style:'melee',windup:.45,active:.22,recover:.86,range:38,arc:.48},
  olthoi_classic_soldier:{style:'melee',windup:.56,active:.25,recover:.9,range:47,arc:.4},
  olthoi_classic_guard:{style:'combo',windup:.74,active:.34,recover:1.19,range:60,arc:.22},
@@ -219,7 +215,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
    }else if(base.style==='spell'&&isWaterChannel(e)){
     const active=speciesPhase(e,'active',base.active);active.dx=s.dx;active.dy=s.dy;active.targetId=s.targetId;active.channel=true;active.width=base.width;active.reach=waterChannelReach(g,e,active);
     e.cooldown=cfg.stats.fireCooldown||2.4;
-   }else if(base.style==='spell'&&(e.kind==='olthoi_acid'||e.kind==='olthoi_classic_soldier')){
+   }else if(base.style==='spell'&&e.kind==='olthoi_classic_soldier'){
     const lane={x:e.x+s.dx*d,y:e.y+s.dy*d};
     if(d<attack.range&&clearShot(g,e,p)&&clearShot(g,e,lane)&&!allyInAttackLane(g,e,s.dx,s.dy,d,15)){
      g.poisonShots??=[];g.poisonShots.push({x:e.x,y:e.y,vx:s.dx*178,vy:s.dy*178,life:1.45,damage:cfg.stats.poisonDamage,duration:cfg.stats.poisonDuration,enemyDamageScene:hostileDamageScene(g,e)});

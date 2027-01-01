@@ -27,6 +27,8 @@ export const HIVE_CHAMBERS=Object.freeze([
  chamber('drowned-cut','Drowned excavation','wet',616,275,88,72,[[510,267],[536,232],[569,224],[591,209],[615,235],[638,225],[677,243],[698,274],[682,315],[653,332],[624,323],[597,342],[563,326],[538,311]]),
  chamber('blind-pocket','Collapsed claw pocket','stone',434,230,40,34,[[397,221],[410,204],[434,199],[455,210],[471,233],[454,252],[431,263],[408,251]]),
  chamber('miner-pocket','Abandoned prospect','wet',443,495,39,43,[[412,487],[420,466],[444,459],[463,471],[480,492],[470,520],[444,532],[418,517]]),
+ chamber('sentry-scrape','Spent shell pocket','shell',162,501,34,38,[[132,488],[142,472],[166,467],[187,481],[195,501],[183,519],[162,533],[141,518]]),
+ chamber('east-scrape','Worker spoil pocket','egg',1210,505,33,36,[[1181,493],[1190,475],[1209,469],[1227,484],[1238,504],[1228,524],[1208,535],[1188,522]]),
  chamber('old-gallery','Flooded haulway','wet',696,568,92,67,[[610,547],[628,513],[656,501],[681,513],[711,495],[744,517],[765,535],[798,560],[801,595],[770,617],[745,645],[707,641],[684,624],[658,622],[624,594]]),
 ]);
 const tunnel=(id,points)=>({id,points});
@@ -47,6 +49,8 @@ export const HIVE_TUNNELS=Object.freeze([
  tunnel('lower-dry-notch',[[590,556,36],[561,524,24],[566,487,30],[592,441,36],[592,393,40]]),
  tunnel('flooded-old-haul',[[590,556,39],[648,562,34],[696,568,45],[749,598,36],[817,621,40],[889,631,45]]),
  tunnel('brood-neck',[[897,408,39],[872,466,28],[884,513,32],[887,537,41],[889,631,45]]),
+ tunnel('sentry-side-scrape',[[168,408,27],[179,445,21],[158,473,19],[162,501,24]]),
+ tunnel('east-side-scrape',[[1167,391,29],[1190,445,21],[1215,470,18],[1210,505,24]]),
  tunnel('scythe-haul',[[889,631,43],[986,640,36],[1034,615,27],[1080,633,31],[1163,637,41]]),
 ]);
 // Water levels are geological (not walls) and share exact geometry with
@@ -60,16 +64,8 @@ export const HIVE_POOLS=Object.freeze([
  {id:'miner-seep',name:'Prospect seep',edge:9,points:[[421,480],[436,470],[451,477],[455,491],[441,501],[426,497]]},
  {id:'brood-sump',name:'Brood sump',edge:9,points:[[956,685],[979,671],[998,653],[1006,675],[992,700],[970,713]]},
 ]);
-export const HIVE_LORE=Object.freeze([
- {id:'wreck-iron',name:'Salt-crusted anchor',kind:'anchor',x:158,y:425,rx:12,ry:8,text:'The anchor is older than the Watch Islet lighthouse. Its shank is sealed in resin: a wreck trapped here before the reef rose above the sea.'},
- {id:'scout-score',name:'Claw-marked stone',kind:'claw',x:320,y:112,rx:13,ry:8,text:'Three long scores mark the dry routes. The smallest strokes bend toward the shafts. Scouts have used this stone to guide the colony through rising tides for generations.'},
- {id:'drowned-haul',name:'Lost haulway',kind:'ruin',x:670,y:326,rx:15,ry:9,text:'An abandoned winch and a broken cart lie beneath the salt. Islanders once mined here; when the sea broke through, the Olthoi sealed the upper galleries with resin.'},
- {id:'first-brood',name:'Old nursery shell',kind:'exuvia',x:230,y:657,rx:17,ry:10,text:'Empty husks of tiny workers lie beside warm eggs. The colony dug around these chambers rather than through them. The thick resin keeps the nursery above the tide.'},
- {id:'matron',name:'Matron’s ancient moult',kind:'carapace',x:860,y:97,rx:31,ry:14,text:'A colossal shell lies in the amber cradle. The old Matron is gone; the reigning Queen guards her brood and the three island shafts. The colony is defending its home, not hunting beyond it.'},
- {id:'collapsed-pocket',name:'Fresh excavation',kind:'claw',x:449,y:232,rx:10,ry:6,text:'Fresh chips are bright against the old basalt. The worker’s cut ends here: the next chamber will be carved into the dry rock, not toward the sea.'},
- {id:'prospect',name:'Broken survey stake',kind:'cache',x:458,y:508,rx:10,ry:7,text:'A rusted human survey marker stands in an abandoned prospect. The old miners followed the ore seam; the colony now excavates around the water instead.'},
- {id:'lower-gallery',name:'Tide-locked cache',kind:'cache',x:766,y:626,rx:14,ry:9,text:'Salt has closed the lowest cut. A shallow shelf leads back to the dry brood stair, while scouts take the higher passage to the royal gate. The reef is still being excavated.'},
-]);
+// Deprecated compatibility export: no inspectable objects or collision remain.
+export const HIVE_LORE=Object.freeze([]);
 export const HIVE_DRIPS=Object.freeze([
  [205,129],[239,163],[559,112],[627,121],[638,145],[559,260],[594,287],[651,277],[648,294],[641,552],[685,570],[732,552],[747,598],[972,689],[437,483],
 ].map(([x,y],i)=>({x,y,phase:(i*.618)%1})));
@@ -155,7 +151,7 @@ export function hiveWaterMargin(x,y,m=hiveFloorMargin(x,y)){
  return {margin:best+2.8*Math.sin(x*.098+y*.051)+1.7*Math.sin(x*.170-y*.13),edge,id};
 }
 export function hiveSurface(x,y){const q=hiveWaterMargin(x,y);return q.margin<0?'grass':q.margin<q.edge?'shallow':'water';}
-const solidFixtures=[...HIVE_FIXTURES,...HIVE_LORE];
+const solidFixtures=HIVE_FIXTURES;
 export function olthoiHiveBlocked(x,y,r=0){
  if(hiveFloorMargin(x,y)<r)return true;
  return solidFixtures.some(q=>Math.hypot((x-q.x)/(q.rx+r),(y-q.y)/(q.ry+r))<1);

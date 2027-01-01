@@ -17,6 +17,13 @@ function poly(c,p,color){
 function pixelLine(c,a,b,color,w=1){let x=R(a.x),y=R(a.y),tx=R(b.x),ty=R(b.y),dx=Math.abs(tx-x),dy=-Math.abs(ty-y),sx=x<tx?1:-1,sy=y<ty?1:-1,e=dx+dy;c.fillStyle=color;
  for(let n=0;n<300;n++){c.fillRect(x-Math.floor(w/2),y-Math.floor(w/2),w,w);if(x===tx&&y===ty)break;const q=e*2;if(q>=dy){e+=dy;x+=sx;}if(q<=dx){e+=dx;y+=sy;}}
 }
+// Supercover the actual polygon edge at integer scale. At a diagonal
+// transition include its orthogonal neighbor; a pointed blade must never
+// become a detached one-pixel island after scan conversion.
+function connectedEdge(c,a,b,col){
+ let x=R(a.x),y=R(a.y),tx=R(b.x),ty=R(b.y),dx=Math.abs(tx-x),dy=-Math.abs(ty-y),sx=x<tx?1:-1,sy=y<ty?1:-1,e=dx+dy;c.fillStyle=col;
+ for(let n=0;n<300;n++){c.fillRect(x,y,1,1);if(x===tx&&y===ty)break;const q=e*2,stepX=q>=dy,stepY=q<=dx;if(stepX&&stepY)c.fillRect(x+sx,y,1,1);if(stepX){e+=dy;x+=sx;}if(stepY){e+=dx;y+=sy;}}
+}
 const xy=(p,x,y)=>({x:p.x+x,y:p.y+y});
 function limb(c,a,b,w0,w1,pal,spine=false){const dx=b.x-a.x,dy=b.y-a.y,n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n,sx=-uy,sy=ux,P=(p,t,s)=>xy(p,ux*t+sx*s,uy*t+sy*s);
  const contour=[P(a,-1,w0),P(a,n*.27,w0+1),P(b,0,w1),P(b,1,-w1),P(a,n*.25,-w0),P(a,-1,-w0*.65)];
@@ -25,6 +32,21 @@ function limb(c,a,b,w0,w1,pal,spine=false){const dx=b.x-a.x,dy=b.y-a.y,n=Math.hy
  poly(c,[P(a,0,w0*.6),P(a,n*.29,w0*.7),P(b,-1,w1*.48),P(b,-1,w1*.04),P(a,n*.28,w0*.13)],pal.light);
  poly(c,[P(a,n*.06,w0*.65),P(a,n*.22,w0*.72),P(a,n*.50,w0*.32),P(a,n*.28,w0*.24)],pal.highlight);
  if(spine)for(let i=1;i<4;i++){const q=P(a,n*i*.22,-w0*.65);poly(c,[q,P(q,-2,-3),P(q,3,-.5)],pal.outline);}
+}
+// Queen's larger articulated scythes and feeding limbs require a
+// continuous tapered chitin core even when the 3-D bone foreshortens.
+// This is on the actual parent-to-child axis, underneath the shaded plate.
+function queenLink(c,a,b,w0,w1,pal){
+ pixelLine(c,a,b,pal.outline,2);
+ limb(c,a,b,w0,w1,pal);
+ if(Math.hypot(b.x-a.x,b.y-a.y)<1.5)gem(c,a,Math.max(2,w0),Math.max(1.7,w0*.72),pal);
+}
+// A shoulder socket is located INSIDE its own posed parent chest; the
+// old enlarged queen shoulder lies beyond the narrow torso cross-section.
+// The short graded sleeve is actual anatomy, not a screen-space bridge.
+function queenSocket(c,parent,joint,pal,width){
+ queenLink(c,parent,joint,width,width*.72,pal);
+ gem(c,parent,width,width*.78,pal);
 }
 function gem(c,p,rx,ry,pal){
  poly(c,[xy(p,-rx,0),xy(p,-rx*.65,-ry*.7),xy(p,0,-ry),xy(p,rx*.8,-ry*.5),xy(p,rx,0),xy(p,rx*.65,ry*.75),xy(p,0,ry),xy(p,-rx*.76,ry*.55)],pal.outline);
@@ -48,11 +70,11 @@ function shell(c,sections,d,pal,belly=false){
   if(face.i>=0&&(face.j===0||face.j===7)){const a=projectPoint(lerp(face.v[0],face.v[1],.15),d),b=projectPoint(lerp(face.v[0],face.v[1],.72),d);pixelLine(c,a,b,pal.highlight);}
  }
 }
-function scythe(c,base,tip,w,pal,talon=false){const dx=tip.x-base.x,dy=tip.y-base.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d,sx=-uy,sy=ux;
+function scythe(c,base,tip,w,pal,talon=false,connected=false){const dx=tip.x-base.x,dy=tip.y-base.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d,sx=-uy,sy=ux;
  // The broad, recurved upper spine tapers to a needle, not a round pincer.
  const side=dy<0?-1:1,P=(f,n)=>xy(base,ux*d*f+sx*n*side,uy*d*f+sy*n*side);
  const shape=[P(-.04,w*.58),P(.14,w+1),P(.45,w*.9),P(.72,w*.5),P(1,0),P(.72,-w*.14),P(.38,-w*.52),P(.03,-w*.52)];
- poly(c,shape,pal.outline);poly(c,[P(.02,w*.37),P(.20,w*.73),P(.46,w*.67),P(.72,w*.32),P(.94,.1),P(.64,-w*.04),P(.31,-w*.32),P(.04,-w*.25)],pal.body);
+ poly(c,shape,pal.outline);if(connected)for(let i=0;i<shape.length;i++)connectedEdge(c,shape[i],shape[(i+1)%shape.length],pal.outline);poly(c,[P(.02,w*.37),P(.20,w*.73),P(.46,w*.67),P(.72,w*.32),P(.94,.1),P(.64,-w*.04),P(.31,-w*.32),P(.04,-w*.25)],pal.body);
  poly(c,[P(.05,w*.34),P(.22,w*.62),P(.47,w*.57),P(.7,w*.22),P(.55,w*.13),P(.24,w*.21)],pal.light);
  pixelLine(c,P(.20,w*.58),P(.46,w*.55),pal.highlight);
  if(talon)for(const f of [.20,.34,.48])poly(c,[P(f,w*.67),P(f-.06,w*1.3),P(f+.08,w*.62)],pal.shade);
@@ -78,11 +100,16 @@ export function drawClassicOlthoiRig(c,a,time=0,m=classicOlthoiMotions[a.kind],p
    const points=[P(root),P(add(wrist,[0,width*.70,1])),P(tip),P(add(tip,[-sign*6,-width*.6,-1])),P(add(wrist,[-sign*2,-width*.85,-1]))];wing(c,points,pal);
   });
   const A=p['shoulder'+side],B=p['elbow'+side],C=p['wrist'+side],D=p['clawTip'+side];
-  if(visible('clawTip'+side))addPart((scout?'Forward hunting limb ':'Overhead scythe ')+side,'shoulder'+side,['shoulder'+side,'elbow'+side,'wrist'+side,'clawTip'+side],A.depth*.62+B.depth*.15+C.depth*.23,()=>{
-   gem(c,A,3.6,3.4,pal);limb(c,A,B,guard||queen?3:2.35,1.8,pal,guard);gem(c,B,2.3,2.3,pal);limb(c,B,C,guard||queen?2.8:1.95,2.35,pal,guard);gem(c,C,2.55,2,pal);scythe(c,C,D,s.clawWidth,pal,guard);
+  if(visible('clawTip'+side))addPart((scout?'Forward hunting limb ':'Overhead scythe ')+side,'shoulder'+side,['shoulder'+side,'elbow'+side,'wrist'+side,'clawTip'+side],queen?A.depth*.85+B.depth*.1+C.depth*.05:A.depth*.62+B.depth*.15+C.depth*.23,()=>{
+   if(queen){const socket=P(lerp(pose.chest,pose['shoulder'+side],.34));
+    queenSocket(c,socket,A,pal,3.8);gem(c,A,3.6,3.4,pal);queenLink(c,A,B,3,1.8,pal);gem(c,B,2.3,2.3,pal);queenLink(c,B,C,2.8,2.35,pal);gem(c,C,2.55,2,pal);scythe(c,C,D,s.clawWidth,pal,false,true);
+   }else{gem(c,A,3.6,3.4,pal);limb(c,A,B,guard?3:2.35,1.8,pal,guard);gem(c,B,2.3,2.3,pal);limb(c,B,C,guard?2.8:1.95,2.35,pal,guard);gem(c,C,2.55,2,pal);scythe(c,C,D,s.clawWidth,pal,guard);}
   });
-  if(visible('foreClaw'+side))addPart('Lower feeding claw '+side,'foreRoot'+side,['foreRoot'+side,'foreElbow'+side,'foreClaw'+side],p['foreRoot'+side].depth*.6+p['foreClaw'+side].depth*.4,()=>{
-   const root=p['foreRoot'+side],el=p['foreElbow'+side],cl=p['foreClaw'+side];gem(c,root,2.25,2.5,pal);limb(c,root,el,1.8,1.15,pal);limb(c,el,cl,guard?2.7:1.6,.65,pal,guard);const tip=P(add(pose['foreClaw'+side],[-sign*2,3,-2]));scythe(c,cl,tip,guard?2.45:1.1,pal);
+  if(visible('foreClaw'+side))addPart('Lower feeding claw '+side,'foreRoot'+side,['foreRoot'+side,'foreElbow'+side,'foreClaw'+side],queen?p['foreRoot'+side].depth*.85+p['foreClaw'+side].depth*.15:p['foreRoot'+side].depth*.6+p['foreClaw'+side].depth*.4,()=>{
+   const root=p['foreRoot'+side],el=p['foreElbow'+side],cl=p['foreClaw'+side],tip=P(add(pose['foreClaw'+side],[-sign*2,3,-2]));
+   if(queen){const socket=P(lerp(pose.chest,pose['foreRoot'+side],.30));
+    queenSocket(c,socket,root,pal,2.7);gem(c,root,2.25,2.5,pal);queenLink(c,root,el,1.8,1.15,pal);gem(c,el,1.65,1.5,pal);queenLink(c,el,cl,1.6,.85,pal);gem(c,cl,1.65,1.4,pal);scythe(c,cl,tip,1.1,pal,false,true);
+   }else{gem(c,root,2.25,2.5,pal);limb(c,root,el,1.8,1.15,pal);limb(c,el,cl,guard?2.7:1.6,.65,pal,guard);scythe(c,cl,tip,guard?2.45:1.1,pal);}
   });
  }
  if(visible('chest'))addPart('Humped dorsal carapace','chest',['chest','neck'],p.chest.depth+.3,()=>{
@@ -111,6 +138,16 @@ export function drawClassicOlthoiRig(c,a,time=0,m=classicOlthoiMotions[a.kind],p
  paintLayers(q,m,dir,c,p);return p;
 }
 const SIZE=120,ORIGIN_X=60,ORIGIN_Y=94,maxFrames=220,cache=new Map();
+ // Exact emission anchors use the very same cached frame, sprite scale,
+ // facing and head pose as the visible raster. Back facings have no eyes.
+ export function classicOlthoiEyePoints(a,time=0,size=48){
+  if(a.hp<=0)return[];const m=classicOlthoiMotions[a.kind];if(!m)return[];
+  const dir=facingIndex(a.faceX,a.faceY),action=classicOlthoiAction(a),clip=m.clips[action]||m.clips.idle,raw=classicOlthoiFrame(a,time,m,action),frame=clip.loop?((Math.round(raw)%clip.length)+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,Math.round(raw)));
+  if(dir===4||dir===3||dir===5)return[];
+  const pose=poseAt(m,action,frame),width=m.shape.headWidth,scale=size/48*(a.kind==='olthoi_classic_queen'?1.28:a.kind==='olthoi_classic_guard'?1.13:a.kind==='olthoi_classic_scout'?.98:1),s=R(SIZE*scale)/SIZE,ox=R(a.x-ORIGIN_X*scale),oy=R(a.y-ORIGIN_Y*scale);
+  return ['L','R'].filter(side=>!(dir===2&&side==='R'||dir===6&&side==='L')).map(side=>{const sign=side==='L'?-1:1,v=projectPoint(add(pose.head,[sign*width*.65,2,-.25]),dir);return{x:ox+(ORIGIN_X+R(v.x))*s,y:oy+(ORIGIN_Y+R(v.y)-1)*s};});
+ }
+
 export function drawClassicOlthoi(c,a,time=0,size=48){const m=classicOlthoiMotions[a.kind];if(!m)return false;const dir=facingIndex(a.faceX,a.faceY),action=classicOlthoiAction(a),clip=m.clips[action]||m.clips.idle,raw=classicOlthoiFrame(a,time,m,action),frame=clip.loop?((Math.round(raw)%clip.length)+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,Math.round(raw))),key=[a.kind,classicOlthoiRevision(a.kind),dir,action,frame].join(':');let im=cache.get(key);
  if(!im){im=document.createElement('canvas');im.width=im.height=SIZE;const pen=im.getContext('2d');pen.translate(ORIGIN_X,ORIGIN_Y);pen.imageSmoothingEnabled=false;drawClassicOlthoiRig(pen,{...a,animationAction:action,playerFrame:frame},time,m);if(cache.size>=maxFrames)cache.delete(cache.keys().next().value);cache.set(key,im);}
  const scale=size/48*(a.kind==='olthoi_classic_queen'?1.28:a.kind==='olthoi_classic_guard'?1.13:a.kind==='olthoi_classic_scout'?.98:1);c.save();c.imageSmoothingEnabled=false;if(a.hp<=0&&(a.deathTimer||0)>1.7)c.globalAlpha*=Math.max(0,1-(a.deathTimer-1.7)/1.8);c.drawImage(im,R(a.x-ORIGIN_X*scale),R(a.y-ORIGIN_Y*scale),R(SIZE*scale),R(SIZE*scale));c.restore();return true;}

@@ -1,3 +1,4 @@
+import {dropOlthoiForgeMaterial} from './olthoi-forge-items.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {sustainedFlight,hostileArrowCanHitFlight} from './enemy-flight-combat.mjs';
@@ -2125,6 +2126,7 @@ export const adventureMethods = {
     recordWildBiomeDefeat(this,e);
     recordOverlookGhostDefeat(this,e);
     dropVixenHide(this,e);
+    dropOlthoiForgeMaterial(this,e);
     if(e.tickTockCrocodile&&this.trainTest&&!this.trainTest.tickTockDefeated){
       this.trainTest.tickTockDefeated=true;
       this.dropLoot(e.x-12,e.y,HOOK_SHRIVELED_HAND,1,'Tick-Tock',true);

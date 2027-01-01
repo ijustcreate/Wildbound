@@ -43,27 +43,74 @@ export function forestTreeForm(p,shape=treeStructure(p)){
  return form;
 }
 
-export function forestTreeTierOcclusion(p,player){
- const clear={lower:false,upper:false};
- if(!isTwoTierForestTree(p)||p.fallen||p.falling||player.room||player.hp<=0)return clear;
+// Art-space tests use the same authored form and shear as the raster.  The
+// old rectangle ended halfway up ancient crowns and missed their side limbs.
+export const isNativeForestCanopy=p=>p.procedural&&['tree','snow_tree'].includes(p.kind)&&!p.realm&&!p.graveyard&&!p.coastal&&!p.fallen&&!p.falling&&!p.burning&&!p.depleted;
+export function nativeForestCanopyMask(p,player){
+ if(!isNativeForestCanopy(p)||player.room||player.hp<=0)return 0;
  const base=treeBase(p),scale=p.size/64,shape=treeStructure(p);
- if(player.y>=base.y)return clear;
+ if(player.y>=base.y||Math.abs(player.x-base.x)>p.size*2.1+12)return 0;
  const foot=(player.y-(player.jumpHeight||0)-(player.groundHeight||0)-base.y)/(scale*shape.height);
- const head=foot-32/(scale*shape.height),avatarHalfWidth=8/(scale*shape.width);
+ const head=foot-32/(scale*shape.height),half=8/(scale*shape.width),tall=isTwoTierForestTree(p);
+ if(foot<-(tall?176:115)||head>8)return 0;
+ const xAt=y=>((player.x-base.x)/scale-shape.lean*y)/shape.width;
  const overlaps=([cx,cy,rx,ry])=>{
-  const y=Math.max(head,Math.min(foot,cy));
-  const x=((player.x-base.x)/scale-shape.lean*y)/shape.width;
-  const dx=Math.max(0,Math.abs(x-cx)-avatarHalfWidth);
-  return (dx/(rx+3))**2+((y-cy)/(ry+3))**2<1;
+  const y=Math.max(head,Math.min(foot,cy)),dx=Math.max(0,Math.abs(xAt(y)-cx)-half);
+  return (dx/(rx+4))**2+((y-cy)/(ry+4))**2<=1||
+    p.hangingMoss&&head<cy+ry+17&&foot>cy+ry*.65&&Math.abs(xAt(cy+ry)-cx)<rx*.75+half;
  };
- const {crowns,trunk}=forestTreeForm(p,shape);
- const lower=crowns.some((crown,i)=>i<TALL_TREE_LOWER_CROWNS&&overlaps(crown));
- const upper=crowns.some((crown,i)=>i>=TALL_TREE_LOWER_CROWNS&&overlaps(crown));
- // The trunk tapers but still covers part of a hero passing behind the fork.
- const trunkY=Math.max(head,Math.min(foot,-27));
- const trunkX=((player.x-base.x)/scale-shape.lean*trunkY)/shape.width;
- const [stemX,stemWidth]=treeStemAt(trunk,trunkY);
- return {lower:lower||(head<-7&&foot>-91&&Math.abs(trunkX-stemX)<stemWidth/2+avatarHalfWidth),upper};
+ // Intersect the vertical avatar capsule with each articulated, tapered limb.
+ // Test the overlap interval endpoints (the two sheared centerlines are linear).
+ const limb=(ax,ay,bx,by,w)=>{
+  const lo=Math.max(head,Math.min(ay,by)-w),hi=Math.min(foot,Math.max(ay,by)+w);
+  if(lo>hi)return false;
+  if(Math.abs(by-ay)<.001){const x=xAt(Math.max(head,Math.min(foot,ay)));return x>=Math.min(ax,bx)-w-half&&x<=Math.max(ax,bx)+w+half;}
+  const delta=y=>xAt(y)-(ax+(bx-ax)*Math.max(0,Math.min(1,(y-ay)/(by-ay))));
+  const da=delta(lo),db=delta(hi);
+  return da*db<=0||Math.min(Math.abs(da),Math.abs(db))<=w+half;
+ };
+ const {crowns,trunk,branches}=forestTreeForm(p,shape);let mask=0;
+ for(let i=0;i<crowns.length;i++)if(overlaps(crowns[i]))mask|=tall&&i>=TALL_TREE_LOWER_CROWNS?2:1;
+ for(const b of branches)if(limb(b.x,b.y,b.elbowX,b.elbowY,b.thickness*.5+2)||limb(b.elbowX,b.elbowY,b.tipX,b.tipY,b.thickness*.3+2))mask|=tall&&b.crown>=TALL_TREE_LOWER_CROWNS?2:1;
+ // A tall fork has a stem in each independent depth tier. Roots are never
+ // faded. Standard trunks remain solid while their leaves/limbs uncover actors.
+ if(tall)for(let i=1;i<trunk.length;i++){const [ax,ay,aw]=trunk[i-1],[bx,by,bw]=trunk[i];if(limb(ax,ay,bx,by,Math.max(aw,bw)/2))mask|=i>TALL_TREE_TRUNK_JUNCTION?2:1;}
+ return mask;
+}
+export function forestTreeTierOcclusion(p,player){
+ const mask=isTwoTierForestTree(p)?nativeForestCanopyMask(p,player):0;
+ return {lower:Boolean(mask&1),upper:Boolean(mask&2)};
+}
+// Keep only active transitions per renderer; camera owners are filtered by
+// the caller. Dormant trees retain their original streamed/full-raster path.
+export function nativeForestCanopyFade(renderer,tree,viewers,dt){
+ if(!isNativeForestCanopy(tree))return null;
+ const key=tree.id??tree.kind+':'+tree.x+':'+tree.y;
+ let state=renderer.nativeForestFades?.get(key),mask=0;
+ const now=performance.now();if(state&&now-state.seen>850){renderer.nativeForestFades.delete(key);state=null;}
+ for(const p of viewers)mask|=nativeForestCanopyMask(tree,p);
+ if(!mask&&!state)return null;
+ const fades=renderer.nativeForestFades??=new Map();
+ if(!state)state={lower:1,upper:1};state.seen=now;
+ const blend=1-Math.exp(-Math.max(0,Math.min(.12,dt||0))*12);
+ state.lower+=((mask&1?.25:1)-state.lower)*blend;
+ state.upper+=((mask&2?.25:1)-state.upper)*blend;
+ if(!mask&&state.lower>.995&&state.upper>.995){fades.delete(key);return null;}
+ fades.delete(key);fades.set(key,state);
+ while(fades.size>96)fades.delete(fades.keys().next().value);
+ return state;
+}
+export function drawNativeForestFade(c,p,time,g,fade){
+ const alpha=c.globalAlpha;c.save();
+ if(isTwoTierForestTree(p)){
+  c.globalAlpha=alpha*fade.lower;drawForestTree(c,p,time,g,'lower');
+  c.globalAlpha=alpha*fade.upper;drawForestTree(c,p,time,g,'upper');
+  c.globalAlpha=alpha;drawForestTree(c,p,time,g,'roots');
+ }else{
+  c.globalAlpha=alpha;drawForestTree(c,p,time,g,'trunk');
+  c.globalAlpha=alpha*fade.lower;drawForestTree(c,p,time,g,'canopy');
+ }
+ c.restore();
 }
 export function treeStumpPalette(p){
  if(p.realmPalette==='forbiddenForest')return {shadow:'#26332f',bark:'#51493e',highlight:'#8d866d',rings:'#3e3c32',root:'#595748'};
@@ -343,7 +390,7 @@ function drawTreeWood(c,p,part){
 }
 let treeTierSurface;
 function drawTallTreeTier(c,p,time,g,tier){
- const paint=pen=>{drawTreeWood(pen,p,tier);drawTreeFoliage(pen,p,time,g,tier);};
+ const paint=pen=>{drawTreeWood(pen,p,tier==='canopy'?'branches':tier);drawTreeFoliage(pen,p,time,g,tier);};
  if(c.globalAlpha===1||typeof document==='undefined'&&typeof OffscreenCanvas==='undefined'){paint(c);return;}
  // Fade the finished tier as one image so overlapping leaf clumps stay even.
  const x=104,y=163;
@@ -368,7 +415,9 @@ export function drawForestTree(c,p,time,g={},tier,orchard=false){
    if(!tier||tier==='upper')drawTallTreeTier(c,p,time,g,'upper');
    if(!tier||tier==='roots')drawTreeWood(c,p,'roots');
   }
- }else drawSplitTree(c,p,()=>drawTreeWood(c,p,'trunk'),()=>{drawTreeWood(c,p,'branches');drawTreeFoliage(c,p,time,g,undefined,orchard);});
+ }else if(!p.falling&&!p.fallen&&tier==='trunk')drawTreeWood(c,p,'trunk');
+ else if(!p.falling&&!p.fallen&&tier==='canopy')drawTallTreeTier(c,p,time,g,'canopy');
+ else drawSplitTree(c,p,()=>drawTreeWood(c,p,'trunk'),()=>{drawTreeWood(c,p,'branches');drawTreeFoliage(c,p,time,g,undefined,orchard);});
  c.restore();
 }
 

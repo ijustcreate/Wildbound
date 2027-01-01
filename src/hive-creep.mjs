@@ -1,7 +1,8 @@
 // Native ground infestation: small deterministic, room-local cellular membrane.
-// No web nodes, actor clones or per-frame canvas effects. Only live hive actors
+// Surface infestation uses the same persisted mask; cached native fixtures. Only live hive actors
 // maintain and extend it. Player and monster contact sample the same tile mask.
-import {MOONBLOSSOM_ROOM,MOONBLOSSOM_BOUNDS,MOONBLOSSOM_HEARTH,moonblossomBlocked} from './moonblossom-sanctum-layout.mjs';
+import {createHiveSurfaceIndex,prepareHiveSurfaces} from './hive-creep-surfaces.mjs';
+import {MOONBLOSSOM_ROOM,MOONBLOSSOM_BOUNDS,MOONBLOSSOM_HEARTH,insideSanctum,moonblossomBlocked} from './moonblossom-sanctum-layout.mjs';
 export const HIVE_CREEP_CELL=12,HIVE_CREEP_LIMIT=760;
 const CELL=HIVE_CREEP_CELL,W=Math.floor(MOONBLOSSOM_BOUNDS.w/CELL),H=Math.floor(MOONBLOSSOM_BOUNDS.h/CELL);
 const CREEP_VERSION=2, CREEP_DRAG=.45, INITIAL_RADIUS=62, QUEEN_RADIUS=78;
@@ -142,8 +143,7 @@ export function steerAroundHiveCreep(g,a,dx,dy,radius=8,clear=()=>true){
 // and meandering nutrient veins, not a web or individual circular decals.
 // Reuse immutable interior texture values and only repaint changed tiles plus
 // their immediate edge neighbors. A growth tick does not rebuild the full mat.
-const palette=[[29,19,37],[47,23,53],[61,32,63],[77,42,76],[96,56,83],[46,51,42],[78,89,55],[123,140,79],[148,159,97]];
-const samples=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[2,0,2],[-2,0,2],[0,2,2],[0,-2,2],[2,2,2.8],[-2,2,2.8],[2,-2,2.8],[-2,-2,2.8],[4,0,4],[-4,0,4],[0,4,4],[0,-4,4]];
+const palette=[[43,24,49],[55,31,59],[68,39,69],[79,46,77],[96,58,85],[53,57,45],[78,89,55],[123,140,79],[148,159,97]];
 const texture=new Map();
 function tileTexture(k){
  let t=texture.get(k);if(t)return t;
@@ -169,9 +169,12 @@ function tileTexture(k){
 function paint(entry,set){
  if(!entry){
   const canvas=document.createElement('canvas');canvas.width=Math.ceil(MOONBLOSSOM_BOUNDS.w/2);canvas.height=Math.ceil(MOONBLOSSOM_BOUNDS.h/2);
-  const c=canvas.getContext('2d');entry={canvas,c,img:c.createImageData(canvas.width,canvas.height),set:new Set()};
+  const c=canvas.getContext('2d');
+  const pulseCanvas=document.createElement('canvas');pulseCanvas.width=canvas.width;pulseCanvas.height=canvas.height;
+  const pulseContext=pulseCanvas.getContext('2d');
+  entry={canvas,c,img:c.createImageData(canvas.width,canvas.height),pulseCanvas,pulseContext,pulse:pulseContext.createImageData(canvas.width,canvas.height),set:new Set()};
  }
- const {canvas,c,img}=entry,data=img.data,w=canvas.width,dirty=new Set();
+ const {canvas,c,img,pulse,pulseContext}=entry,data=img.data,veins=pulse.data,w=canvas.width,dirty=new Set();
  const mark=k=>{const x=k%W,y=Math.floor(k/W);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const n=key(x+dx,y+dy);if(n>=0)dirty.add(n);}};
  for(const k of set)if(!entry.set.has(k))mark(k);
  for(const k of entry.set)if(!set.has(k))mark(k);
@@ -181,29 +184,68 @@ function paint(entry,set){
  for(const k of dirty){
   const ix=k%W,iy=Math.floor(k/W),on=set.has(k);
   minX=Math.min(minX,ix*6);minY=Math.min(minY,iy*6);maxX=Math.max(maxX,ix*6+6);maxY=Math.max(maxY,iy*6+6);
-  const t=on?tileTexture(k):null,mask=new Uint8Array(9);
-  if(on)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)mask[(dy+1)*3+dx+1]=set.has(key(ix+dx,iy+dy))?1:0;
-  const interior=on&&mask.every(Boolean);
+  const t=tileTexture(k),mask=new Uint8Array(9);
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)mask[(dy+1)*3+dx+1]=set.has(key(ix+dx,iy+dy))?1:0;
+  const interior=on&&mask.every(Boolean),near=mask.some(Boolean);
   for(let j=0;j<6;j++)for(let i=0;i<6;i++){
    const p=((iy*6+j)*w+ix*6+i)*4;
-   if(!on){data[p+3]=0;continue;}
+   veins[p+3]=0;
+   if(!near){data[p+3]=0;continue;}
    let edge=6;
-   if(!interior)for(let n=0;n<samples.length;n++){
-    const [dx,dy,d]=samples[n],mx=i+dx,my=j+dy,mi=(my<0?0:my>=6?2:1)*3+(mx<0?0:mx>=6?2:1);
-    if(!mask[mi])edge=Math.min(edge,d);
+   if(!interior){
+    // Smooth the binary cell centres into a membrane: bilinear contours
+    // round corners, then world-stable warped lobes break up the grid edge.
+    const u=(i-2.5)/6,v=(j-2.5)/6,dx=u<0?-1:0,dy=v<0?-1:0,fx=u-dx,fy=v-dy;
+    const off=(dy+1)*3+dx+1;
+    const a=mask[off]*(1-fx)+mask[off+1]*fx;
+    const b=mask[off+3]*(1-fx)+mask[off+4]*fx;
+    const gx=ix*6+i,gy=iy*6+j;
+    const wobble=.17*Math.sin(gx*.69+Math.sin(gy*.51)*1.4)+.095*Math.sin(gy*.72-gx*.41);
+    const field=a*(1-fy)+b*fy+wobble;
+    if(field<.46){data[p+3]=0;continue;}
+    // Thin translucent fringes can reach a physical fixture's footprint,
+    // never the outer woodland or the protected Floo entry.
+    if(!on&&!legal.has(k)){
+     const x=gx*2+1,y=gy*2+1;
+     if(!insideSanctum(x,y,1)||Math.hypot(x-MOONBLOSSOM_HEARTH.landing.x,y-MOONBLOSSOM_HEARTH.landing.y)<82){data[p+3]=0;continue;}
+    }
+    edge=field<.56?1:field<.72?2:field<.86?3:6;
    }
    const q=(j*6+i)*2;
-   if(edge===1&&t[q+1]){data[p+3]=0;continue;}
-   const color=edge<2?0:edge<3?2:t[q],rgb=palette[color];
-   data[p]=rgb[0];data[p+1]=rgb[1];data[p+2]=rgb[2];data[p+3]=edge===1?216:241;
+   if(edge===1&&t[q+1]&&on&&noise(ix*6+i+(iy*6+j)*280,8)>.65){data[p+3]=0;continue;}
+   // Adjacent cell edges use the membrane's own midtone, not a
+   // dark border. Only the real exterior has a soft alpha falloff.
+   const core=t[q],color=edge===1?(core>=6?6:2):edge===2?(core===1?2:core):core,rgb=palette[color];
+   data[p]=rgb[0];data[p+1]=rgb[1];data[p+2]=rgb[2];data[p+3]=on?(edge===1?187:edge===2?224:241):(edge===1?126:170);
+   // Sparse living highlight film only in the membrane's interior.
+   // The old dirty-tile update also writes its alpha; no per-frame raster.
+   if(on&&edge>=3&&core>=6){
+    const gx=ix*6+i,gy=iy*6+j,flow=.5+.5*Math.sin(gx*.08+gy*.065+Math.sin(gx*.035)*1.4);
+    veins[p]=177;veins[p+1]=187;veins[p+2]=108;veins[p+3]=Math.round(56+flow*108);
+   }
   }
  }
- if(dirty.size)c.putImageData(img,0,0,minX,minY,maxX-minX,maxY-minY);
+ if(dirty.size){c.putImageData(img,0,0,minX,minY,maxX-minX,maxY-minY);pulseContext.putImageData(pulse,0,0,minX,minY,maxX-minX,maxY-minY);}
  entry.set=new Set(set);return entry;
 }
+let surfaceIndex;
 export function drawHiveCreep(c,g){
  const s=stateFor(g),set=indexed(s);if(!set?.size)return;
  let entry=art.get(s);
- if(entry?.cells!==s.cells){entry=paint(entry,set);entry.cells=s.cells;art.set(s,entry);}
- c.save();c.imageSmoothingEnabled=false;c.drawImage(entry.canvas,0,0,MOONBLOSSOM_BOUNDS.w,MOONBLOSSOM_BOUNDS.h);c.restore();
+ if(entry?.cells!==s.cells){entry=paint(entry,set);surfaceIndex??=createHiveSurfaceIndex(CELL,W,H,legal);entry.surface=prepareHiveSurfaces(entry.surface,surfaceIndex,set,entry.canvas);entry.cells=s.cells;art.set(s,entry);}
+ c.save();c.imageSmoothingEnabled=false;
+ // Breath the membrane very slightly; a second cached sparse vein film
+ // slowly creeps by at most a world pixel. No new simulation state and no
+ // mutation of the contact mask, fixture silhouettes or cached texture.
+ const time=Number(g.trainTest?.time??g.time)||0,alpha=c.globalAlpha,phase=time*1.1;
+ c.globalAlpha=alpha*(.988+.012*Math.sin(phase));
+ c.drawImage(entry.surface.layer?.image||entry.canvas,0,0,MOONBLOSSOM_BOUNDS.w,MOONBLOSSOM_BOUNDS.h);
+ // A narrow, slowly travelling pressure front across the veins, not a
+ // second full-room image on every animation frame. The soft brightness
+ // is deliberately understated and the base membrane still breathes.
+ const pw=entry.pulseCanvas.width,ph=entry.pulseCanvas.height;
+ const sw=Math.min(pw,96),sh=Math.min(ph,144),sx=Math.round((pw-sw)*(.5+.5*Math.sin(time*.34))),sy=Math.round((ph-sh)*(.5+.5*Math.sin(time*.27+.8)));
+ c.globalAlpha=alpha*(.14+.09*Math.sin(phase+.9));
+ c.drawImage(entry.pulseCanvas,sx,sy,sw,sh,sx*2+Math.round(Math.sin(time*.83+.3)),sy*2+Math.round(Math.sin(time*.61+1.1)),sw*2,sh*2);
+ c.restore();return entry.surface;
 }

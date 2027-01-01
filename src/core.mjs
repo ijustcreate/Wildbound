@@ -922,7 +922,10 @@ export class Game {
       const x = tetherCoordinate(tether,'x',this.mapMode==='boundless'?actor.x+dx/steps:clamp(actor.x + dx / steps, 24, WORLD - 24));
       // Trial coordinates overlap the overworld sanctuary. Inside the temple
       // the chamber walls, well, pillars and seals own collision.
-      const hostile = this.mapMode==='boundless' && !(actor.trialRole&&trialRoom(this.trainTest?.design.activeRoom)) &&
+      // Moonblossom and Shellreef own their local safety and obstacles.
+      // Its room-local coordinates must not hit the unrelated overworld
+      // sanctuary circle around WORLD/2.
+      const hostile = this.mapMode==='boundless' && this.trainTest?.design.activeRoom!=='moonblossom-sanctum' && this.trainTest?.design.activeRoom!=='shellreef-hive' && !(actor.trialRole&&trialRoom(this.trainTest?.design.activeRoom)) &&
         this.enemies.includes(actor) && !['ally','neutral'].includes(actor.faction);
       const outsideSanctuary = (x - CENTER) ** 2 + (actor.y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
       // Test the clamped coordinate. Even a zero input can move an out-of-bounds

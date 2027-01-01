@@ -280,7 +280,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
     if(!dt){e.moving=wasMoving;return true;}
   }
   if(g.house&&!lineClear(g,e,target)){navigateEnemy(g,e,target,dt);return true;}
-  if(d>28){
+  if(d>(e.forestGiant?55:28)){
     let mx=e.faceX,my=e.faceY;
     if(spider&&d>110&&g.players.includes(target)&&!creatures[e.kind]?.edited){
       const goal=spiderInterceptGoal(e,target,d,pursuitLeash);
@@ -291,10 +291,10 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
     const moved=g.moveActor(e,mx*e.speed*dt,my*e.speed*dt,insect&&e.kind!=='beetle');
     if(moved<e.speed*dt*.2){if(spider)navigateEnemy(g,e,target,dt);else g.moveActor(e,-e.faceY*e.speed*dt,e.faceX*e.speed*dt);}
   }
-  if(d<42&&e.cooldown<=0&&lineClear(g,e,target)&&requestEnemyGroupTurn(g,e,target)){
-    if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,42,'Creature attack',e);
+  if(d<(e.forestGiant?68:42)&&e.cooldown<=0&&lineClear(g,e,target)&&requestEnemyGroupTurn(g,e,target)){
+    if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,e.forestGiant?68:42,'Creature attack',e);
     if(g.players.includes(target))g.hurt(target,e.damage,e);else {target.hp-=e.damage;target.flash=.2;}
-    e.cooldown=spider?.9:1.2;e.attack=.25;
+    e.cooldown=e.forestGiant?1.5:spider?.9:1.2;e.attack=.25;
   }
   return true;
 }

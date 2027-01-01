@@ -12,7 +12,7 @@ import {reedSharkScale} from './reed-shark-encounters.mjs';
 export function expeditionCreatureRenderSize(actor){
  if(actor.kind==='tiki_crab_witch_doctor'||actor.kind==='drowned_reef')return creatureRenderSize(actor.kind);
  if(actor.zombieVariant==='gravebell')return BELLKEEPER_SIZE;
- if(actor.denQueen)return 156;
+ if(actor.denQueen||actor.forestGiant)return 156;
  if(actor.spiderling)return 15;
  if(reedShark(actor.kind))return reedSharkScale(actor);
  if(actor.kind==='carnivorous_flower'&&(actor.plantScale||actor.boardPlantScale))return PLAYER_RENDER_SIZE*(actor.plantScale||actor.boardPlantScale);
