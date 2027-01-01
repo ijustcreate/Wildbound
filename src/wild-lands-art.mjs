@@ -27,7 +27,7 @@ import {brackishWaterBands,drawWildWater,wildCoastShelf,wildOceanAt,coastalDepth
 import {shoreStarfishAt} from './shore-starfish-art.mjs';
 import {drawCastleBeachEdge,drawWildSandTile,wildSandTone} from './wild-sand-art.mjs';
 import {drawRailwayFloorFallback} from './railway-floor-fallback.mjs';
-import {wildHash,wildLandsGround,wildLandsSurface,wildLandsSurfaceAt,WILD_LANDS_STOPS,WILD_LANDS_GATES,WILD_LANDS_EXIT} from './wild-lands-world.mjs';
+import {wildHash,wildLandsGround,overlookEastSnowAt,wildLandsSurface,wildLandsSurfaceAt,WILD_LANDS_STOPS,WILD_LANDS_GATES,WILD_LANDS_EXIT} from './wild-lands-world.mjs';
 import {inTwilightReality} from './twilight-reality.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
 import {railwayTreeClear} from './railway-tree-clearance.mjs';
@@ -41,7 +41,7 @@ import {drawCastleMapMark} from './wild-castle-exterior.mjs';
 import {WILD_SLIME_HOLLOW} from './wild-slime-hollow-site.mjs';
 import {MOONVEIL_CIRCLE} from './wild-runic-sanctuary-site.mjs';
 import {coastalSiteIntersects} from './wild-coastal-sites.mjs';
-import {beaconDeck,stoneBridgeDeck,BRINEBELL_WOOD_PIERS,brinebellSurface,brinebellRoadAt,brinebellClearing,outlyingPierAt} from './brinebell-layout.mjs';
+import {beaconDeck,stoneBridgeDeck,BRINEBELL_WOOD_PIERS,brinebellSurface,brinebellRoadAt,brinebellClearing,outlyingPierAt,arloCottageWaterVisualAt,arloCottageVisualSurface,arloCottageTerrainMargin} from './brinebell-layout.mjs';
 import {inReedwatchBasin} from './reedwatch-layout.mjs';
 import {drawMermaidLagoonMap,mermaidLagoonGroundTone,mermaidLagoonWaterOpacity,mermaidLagoonWaterTone} from './wild-mermaid-lagoon.mjs';
 import {drawSkullRockMap,skullRockGround} from './wild-skull-rock.mjs';
@@ -133,7 +133,7 @@ export function nativeWaterBlock(d,left,top){
 }
 const material=[null,'grass','water','shallow'];
 const code=kind=>kind==='grass'?1:kind==='shallow'?3:2;
-export function nativeWaterRuns(d,x,y,surface){
+function nativeWaterRunsRaw(d,x,y,surface){
  if(!d.activeRoom&&[beaconDeck,stoneBridgeDeck,...BRINEBELL_WOOD_PIERS].some(deck=>x+36>deck.x&&x-4<deck.x+deck.w&&y+36>deck.y&&y-4<deck.y+deck.h))
   return waterRunsAt(x,y,(u,v)=>brinebellSurface(u,v,true)??sketchSurfaceAt(u,v));
  // Decks are walkable but the surf follows the natural bank underneath.
@@ -142,7 +142,7 @@ export function nativeWaterRuns(d,x,y,surface){
  const mountain=x+32>MOUNTAIN_BOUNDS.left&&x<MOUNTAIN_BOUNDS.right&&y+32>MOUNTAIN_BOUNDS.top&&y<MOUNTAIN_BOUNDS.bottom;
  const tideglass=!d.activeRoom&&tideglassIntersects(x,y,x+32,y+32)?tideglassEdge(x+16,y+16):-Infinity;
  const castle=!d.activeRoom&&castleMoatIntersects(x-4,y-4,x+36,y+36);
- const coastal=!d.activeRoom&&(coastalSiteIntersects(x-4,y-4,x+36,y+36)||brinebellClearing(x+16,y+16)||brinebellSurface(x+16,y+16));
+ const coastal=!d.activeRoom&&(arloCottageWaterVisualAt(x+16,y+16,32)||coastalSiteIntersects(x-4,y-4,x+36,y+36)||brinebellClearing(x+16,y+16)||brinebellSurface(x+16,y+16));
  const woodland=d.activeRoom?undefined:eastWoodlandUniformTile(x,y);
  const reedwatch=!d.activeRoom&&inReedwatchBasin(x+16,y+16,24);
  if(!mountain&&!castle&&!coastal&&!reedwatch){
@@ -155,6 +155,26 @@ export function nativeWaterRuns(d,x,y,surface){
   if(uniform)return {x,y,wet:uniform==='grass'?[]:[[x,y,32,32]],shallow:uniform==='shallow'?[[x,y,32,32]]:[],shore:[]};
  }
  return waterRunsAt(x,y,(px,py)=>paved?.(px,py)?'grass':surface?surface(px,py):wildLandsSurfaceAt(d,px,py));
+}
+
+// Keep the existing native wet and shoreline runs byte-for-byte. Extend
+// only the art's shallow mask, using already verified wet pixels.
+export function nativeWaterRuns(d,x,y,surface){
+ const runs=nativeWaterRunsRaw(d,x,y,surface);
+ if(d.activeRoom||!arloCottageWaterVisualAt(x+16,y+16,32)||!runs.wet.length)return runs;
+ const marks=new Uint8Array(256);let added=false;
+ for(const [u,v,w,h] of runs.shallow)for(let py=v;py<v+h;py+=2)for(let px=u;px<u+w;px+=2)marks[((py-y)>>1)*16+((px-x)>>1)]=1;
+ for(const [u,v,w,h] of runs.wet)for(let py=v;py<v+h;py+=2)for(let px=u;px<u+w;px+=2){
+  const i=((py-y)>>1)*16+((px-x)>>1);
+  if(!marks[i]&&arloCottageVisualSurface(px+1,py+1,'water')==='shallow'){marks[i]=1;added=true;}
+ }
+ if(!added)return runs;
+ const shallow=[];
+ for(let row=0;row<16;row++){let start=-1;for(let col=0;col<=16;col++){
+  if(col<16&&marks[row*16+col]){if(start<0)start=col;}
+  else if(start>=0){shallow.push([x+start*2,y+row*2,(col-start)*2,2]);start=-1;}
+ }}
+ return {...runs,shallow};
 }
 
 export function waterRunsAt(x,y,surface){
@@ -255,19 +275,21 @@ function floorColor(d,x,y,detail=false,map=false,dry=false){
   const desert=map&&northDesertMapTone(x,y)||northDesertGroundTone(x,y);if(desert)return desert;
  }
  if(water==='grass'&&!detail&&wildLandsGround(d,x,y)==='beach')return wildSandTone(x,y);
- const biome=water==='grass'?nativeWildBiome(d,x,y):water,kind=biome==='beach'?sketchBiome(x,y):biome;
+ const biome=water==='grass'?(overlookEastSnowAt(d,x,y)?'ice':nativeWildBiome(d,x,y)):water,kind=biome==='beach'?sketchBiome(x,y):biome;
  if(kind==='desert')return desertSandTone(x,y);
  return ['forest','jungle','house'].includes(kind)?forestGroundTone(nativePlan,x,y):(COLORS[kind]||COLORS.forest)[Math.floor(wildHash(x/32,y/32)*3)];
 }
 function drawFineDryBank(c,d,x,y,originX,originY,scale){
- if(sketchUniformSurfaceTile(x,y))return;
+ const arlo=!d.activeRoom&&arloCottageWaterVisualAt(x+16,y+16,24);
+ if(!arlo&&sketchUniformSurfaceTile(x,y))return;
  for(let dy=0;dy<32;dy+=16)for(let dx=0;dx<32;dx+=16){
   const left=x+dx,top=y+dy;
   if(wildLandsSurface(d,left+8,top+8)==='grass')continue;
   for(let py=top;py<top+16;py+=2)for(let px=left;px<left+16;px+=2){
    const sx=px+1,sy=py+1;
    if(wildLandsSurfaceAt(d,sx,sy)!=='grass')continue;
-   c.fillStyle=floorColor(d,sx,sy,true,false,true);
+   const shore=arlo?arloCottageTerrainMargin(sx,sy):null;
+   c.fillStyle=shore!==null&&shore<120?wildSandTone(sx,sy):floorColor(d,sx,sy,true,false,true);
    c.fillRect((px-originX)/scale,(py-originY)/scale,2/scale,2/scale);
   }
  }
@@ -473,6 +495,18 @@ export function drawWildLandsFloor(c,t,bounds,overview=false,g=null,viewOwner=c)
     if(d.wildLands&&!d.activeRoom)drawFineDryBank(pen,d,wx,wy,x0,y0,scale);
     drawNativeWildTile(pen,t,wx,wy,x0,y0,scale);
     drawWildSandTile(pen,d,wx,wy,x0,y0,scale);
+    if(d.wildLands&&!d.activeRoom&&arloCottageWaterVisualAt(wx+16,wy+16,24)){
+     // Lock the final dry profile to the same 2px geometry as water; old
+     // 16px floors and legacy coast masks cannot leave holes on the beach.
+     for(let py=wy;py<wy+32;py+=2)for(let px=wx;px<wx+32;px+=2){
+      const sx=px+1,sy=py+1,m=arloCottageTerrainMargin(sx,sy);
+      if(m===null||m<0||m>46+9*Math.sin(sx*.021+sy*.027)||wildLandsSurfaceAt(d,sx,sy)!=='grass')continue;
+      pen.fillStyle=wildSandTone(sx,sy);
+      pen.fillRect((px-x0)/scale,(py-y0)/scale,2/scale,2/scale);
+      const grain=wildHash(px,py);
+      if(grain<.023||grain>.967){pen.fillStyle=grain<.023?'#aa9873':'#e9d5ac';pen.fillRect((px-x0)/scale,(py-y0)/scale,2/scale,2/scale);}
+     }
+    }
     if(d.wildLands&&!d.activeRoom&&landKind(wx+16,wy+16))paintWildTerrainTransition(pen,wx,wy,x0,y0,scale,landKind);
     drawNorthDesertTile(pen,d,wx,wy,x0,y0,scale);
     if(!d.activeRoom&&tideglassIntersects(wx,wy,wx+32,wy+32))drawTideglassGroundTile(pen,wx,wy,x0,y0,scale);

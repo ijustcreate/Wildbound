@@ -1,3 +1,4 @@
+import {fourIslandAt,fourIslandLanding} from './wild-four-islands-layout.mjs';
 import {BRINEBELL_DOCKS,OWNED_PIER} from './brinebell-layout.mjs';
 import {wildLandsSurface} from './wild-lands-world.mjs';
 
@@ -65,9 +66,13 @@ export function startBrinebellVoyage(g,p,id){
   }
   notice(g,'Tam · Next landing, '+destination.name+'. Enjoy the crossing.');g.persist?.();return true;
 }
+function mooredIslandBoat(g,p){
+ const site=fourIslandAt(p.x,p.y);if(!site)return null;
+ return brinebellBoats(g).find(b=>!b.ferry&&!b.route&&!b.speed&&b.owner===owner(p)&&b.islandMooring?.islandId===site.id&&distance(p,b.islandMooring)<78&&distance(b,b.islandMooring)<205&&deepHull((x,y)=>wildLandsSurface(g.trainTest.design,x,y),b.x,b.y,b.heading||0));
+}
 function dockNear(p){return landings.filter(d=>atLanding(p,d)).sort((a,b)=>Math.min(distance(a,p),distance(pier(a),p))-Math.min(distance(b,p),distance(pier(b),p)))[0];}
 export function brinebellBoatPrompt(g,p){
-  const dock=dockNear(p);if(!dock)return '';
+  const dock=dockNear(p);if(!dock)return mooredIslandBoat(g,p)?'BOARD YOUR SCHOONER':'';
   const boats=brinebellBoats(g),ferry=boats.find(b=>b.ferry&&b.dock===dock.id&&!b.route);
   const skiff=boats.find(b=>b.owner===owner(p)&&b.dock===dock.id);
   return skiff?'BOARD YOUR SCHOONER':ferry?'HAIL TAM’S FERRY':'';
@@ -80,11 +85,19 @@ export function interactBrinebellBoat(g,p){
     if(!b){delete p.brinebellBoat;return false;}
     const berth=b.ferry?sea:skiffBerth;
     const dock=landings.filter(d=>distance(b,berth(d))<115).sort((a,d)=>distance(b,berth(a))-distance(b,berth(d)))[0];
+    if(!dock&&!b.ferry&&!b.route&&b.owner===owner(p)&&p.hp>0){
+     const surface=(x,y)=>wildLandsSurface(g.trainTest.design,x,y);
+     const landing=deepHull(surface,b.x,b.y,b.heading||0)&&fourIslandLanding(b,surface,(x,y)=>g.blocked(x,y,8,false,true,false,0,0,false,p)||g.players.some(q=>q!==p&&Math.hypot(q.x-x,q.y-y)<16));
+     if(landing){
+      delete p.brinebellBoat;Object.assign(p,{x:landing.x,y:landing.y,swimming:false,trainVisualLift:0,trainGround:0});
+      b.speed=0;b.dock=null;b.islandMooring={...landing};notice(g,'Anchored off the beach. Return here to board your schooner.');g.persist?.();return true;
+     }
+    }
     if(b.ferry&&b.route||!dock){notice(g,'Sail close to a landing before stepping ashore.');return true;}
     delete p.brinebellBoat;Object.assign(p,{...pier(dock),swimming:false,trainVisualLift:0,trainGround:0});
-    b.speed=0;b.dock=dock.id;Object.assign(b,berth(dock),{heading:0});g.persist?.();return true;
+    b.speed=0;b.dock=dock.id;delete b.islandMooring;Object.assign(b,berth(dock),{heading:0});g.persist?.();return true;
   }
-  const dock=dockNear(p);if(!dock)return false;
+  const dock=dockNear(p);if(!dock){const islandBoat=mooredIslandBoat(g,p);if(!islandBoat||p.vehicleId||p.trainRide||p.broomMount||p.wingHover||p.hp<=0)return false;p.brinebellBoat=islandBoat.id;p.swimming=false;g.persist?.();notice(g,'Boarded your schooner.');return true;}
   const skiff=boats.find(b=>b.owner===owner(p)&&b.dock===dock.id);
   if(skiff){p.brinebellBoat=skiff.id;p.swimming=false;notice(g,'Move to steer and sail. Interact beside a landing to step ashore.');g.persist?.();return true;}
   const ferry=boats.find(b=>b.ferry&&b.dock===dock.id&&!b.route);
@@ -109,7 +122,7 @@ export function tickBrinebellBoatPlayer(g,p,input,old,dt){
       while(left>0){
         const step=Math.min(left,9),nx=b.x+Math.cos(heading)*step,ny=b.y+Math.sin(heading)*step;
         if(!deepHull(surface,nx,ny,heading)){b.speed=0;break;}
-        Object.assign(b,{x:nx,y:ny,heading,dock:null});left-=step;moved=true;
+        Object.assign(b,{x:nx,y:ny,heading,dock:null});delete b.islandMooring;left-=step;moved=true;
       }
       advanceWake(b,dt,moved);
     }

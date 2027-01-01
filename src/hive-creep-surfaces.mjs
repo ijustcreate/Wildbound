@@ -8,7 +8,7 @@ const forms=Object.freeze({
  tree:{height:25,spread:8,root:5},column:{height:65,spread:13,root:8},
  statue:{height:84,spread:32,root:11},banner:{height:43,spread:7,root:5},
  offering:{height:17,spread:18,root:7},'low-wall':{height:17,spread:22,root:8},
- lantern:{height:12,spread:5,root:4},
+ lantern:{height:12,spread:5,root:4},'hive-rock':{height:23,spread:17,root:7},
 });
 // Actual authored retaining-wall face. Stop below its cap and do not coat
 // unbuilt floor perimeter or the southern Floo approach.
@@ -37,21 +37,36 @@ function rib(c,points,width,seed,root=false){
   if(k===points.length-1||rand(seed,k)>.45)pixelLine(c,a,b,C.vein,1);
  }
 }
+// A world-aligned, irregular pixel membrane surrounds the actual footprint.
+// Sparse tiny lobes, broad organic tissue and branching roots replace the
+// former detached straight strips. No canvas filters or per-frame raster.
+function skirt(c,o,tier,vertical=false){
+ const seed=o.seed||1,rx=o.rx+(vertical?3:7+tier*3),ry=vertical?Math.max(5,o.ry+3):o.ry+7+tier*3;
+ const cy=o.y+(vertical?-2:2),step=vertical?1:2;
+ for(let y=Math.floor(cy-ry-5);y<=cy+ry+5;y+=step)for(let x=Math.floor(o.x-rx-7);x<=o.x+rx+7;x+=step){
+  const dx=(x-o.x)/rx,dy=(y-cy)/ry,d=Math.hypot(dx,dy),theta=Math.atan2(dy,dx);
+  const edge=1+.15*Math.sin(theta*5+seed)+.11*Math.cos(theta*7-seed*.4)+.08*Math.sin(x*.34+y*.21+seed);
+  const coverage=edge-d;if(coverage<-.09||coverage<.05&&rand(x+seed,y)<.45)continue;
+  const a=coverage<.02?.35:coverage<.18?.64:coverage<.34?.85:.95;
+  const tissue=Math.sin(x*.22+y*.18+seed)+Math.cos(y*.31-x*.14+seed*.7);c.globalAlpha=a;c.fillStyle=coverage<.17?C.rim:tissue>1.25?C.light:tissue>-.2?C.flesh:C.rim;c.fillRect(x,y,step,step);
+ }
+ c.globalAlpha=1;
+}
 function growth(c,o,tier,form){
- const f=[0,.34,.66,1][tier],scale=o.kind==='tree'?(o.scale||1):1,h=form.height*f*scale,spread=form.spread*scale,seed=o.seed||1;
- const stems=o.kind==='statue'||o.kind==='low-wall'||o.kind==='offering'||o.kind==='retaining-wall'?3:2;
+ const f=[0,.29,.54,.84][tier],scale=o.kind==='tree'?(o.scale||1):1,h=form.height*f*scale,spread=form.spread*scale,seed=o.seed||1;
+ const stems=o.kind==='statue'||o.kind==='low-wall'||o.kind==='offering'||o.kind==='retaining-wall'?3:2;if(o.kind!=='retaining-wall')skirt(c,o,tier,true);
  for(let k=0;k<stems;k++){
-  const side=k%2?1:-1,start=o.x+(k===2?0:side*form.root*.56),len=h*(.77+rand(seed,k+3)*.23);
+  const side=k%2?1:-1,start=o.x+(k===2?0:side*form.root*.56),len=h*(.54+rand(seed,k+3)*.46);
   const width=Math.max(3,Math.round(form.root*(k===2?.7:1)));
-  const path=[point(start,o.y+1),point(start+side*spread*.13,o.y-len*.25),point(start-side*spread*.14,o.y-len*.49),
-   point(start+side*spread*.18,o.y-len*.76),point(start+side*spread*.32,o.y-len)];
+  const path=[point(start,o.y+1),point(start+side*spread*(.13+rand(seed,k+11)*.18),o.y-len*.25),point(start-side*spread*(.12+rand(seed,k+12)*.16),o.y-len*.49),
+   point(start+side*spread*.18,o.y-len*.76),point(start+side*spread*(.22+rand(seed,k+23)*.13),o.y-len)];
   rib(c,path,width,seed+k);
   for(let j=1;j<=tier;j++){
    const p=path[Math.min(3,j)],dir=(j+k)%2?1:-1;
    const extent=spread*(.31+rand(seed,k*7+j)*.36);
    const end=point(clamp(p.x+dir*extent,o.x-spread,o.x+spread),p.y-len*(.12+rand(seed,j+9)*.12));
    rib(c,[p,point(p.x+dir*extent*.54,p.y-len*.06),end],Math.max(2,width*.52),seed+j*3+k);
-   if(j===tier&&tier>1)oval(c,end.x,end.y,2.4,1.6,C.light);
+   if(j===tier&&tier>1){oval(c,end.x,end.y,2.4,1.6,C.light);const tip=point(end.x+dir*3,end.y-2-rand(seed,j+k)*3);rib(c,[end,tip],2,seed+j+k);}
   }
  }
 }
@@ -81,7 +96,7 @@ export function hiveSurfaceContacts(index,cells){
   // the organism to climb further. This survives reload exactly, and dries
   // away with its actual connected source instead of leaving phantom creep.
   const tier=active.length>=7?3:active.length>=3?2:1;
-  contacts.push({fixture:entry.fixture,tier,active:active.slice(0,3)});
+  contacts.push({fixture:entry.fixture,tier,active:active.slice(0,6)});
  }
  return contacts;
 }
@@ -98,10 +113,12 @@ function attachmentStamp(old,contact){
  c.save();c.setTransform(.5,0,0,.5,-left/2,-top/2);
  // Bridge only from a real occupied, legal adjacent tile into the physical
  // base. The thin tendril is scenery, not a new walk-blocking tile.
+ skirt(c,o,tier);
  for(const [i,p] of active.entries()){
   const foot=point(clamp(p.x,o.x-o.rx*.72,o.x+o.rx*.72),clamp(p.y,o.y-o.ry*.52,o.y+o.ry*.52));
   const mid=point((p.x+foot.x)/2+Math.sin(o.seed+i)*3,(p.y+foot.y)/2+Math.cos(o.seed+i)*2);
-  rib(c,[point(p.x,p.y),mid,foot],i===0?5:3,o.seed+i,true);
+  rib(c,[foot,mid,point(p.x,p.y)],i===0?8:i<3?5:3,o.seed+i,true);
+  const side=i%2?1:-1,branch=point(mid.x+side*(3+tier*2),mid.y+3);rib(c,[mid,branch,point(branch.x+side*3,branch.y+2)],3,o.seed+i+83,true);
  }
  if(o.kind==='retaining-wall'){
   // Exact visible retaining wall face; stop on its masonry cap.

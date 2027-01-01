@@ -1,6 +1,6 @@
 import {forestHash,forestNoise} from './forest-landscape.mjs';
 import {wildTrailCover} from './wild-terrain-transitions.mjs';
-import {wildLandsGround,wildLandsSurfaceAt} from './wild-lands-world.mjs';
+import {wildLandsGround,wildLandsSurfaceAt,overlookEastSnowAt} from './wild-lands-world.mjs';
 
 const span=224,step=4,pixel=2,survey=12,reach=292;
 const frost=['#a9bfc0','#bbcfcf','#c9d9d6','#d5e2dd','#e0e9df'];
@@ -16,7 +16,7 @@ function surveySide(design,wall,top,rows,side){
   let snow=Infinity;
   for(let distance=48;distance<=reach;distance+=survey){
    const x=wall+side*distance;
-   if(wildLandsGround(design,x,y)==='ice'){snow=distance;break;}
+   if(wildLandsGround(design,x,y,false)==='ice'){snow=distance;break;}
   }
   return snow;
  });
@@ -64,7 +64,7 @@ function buildThaw(design,maze,side){
    const wx=origin+col*step+2,distance=(wx-wall)*side,cx=Math.floor(wx/16),key=cx+cy*2048;
    let dry=nativeWater.get(key);
    if(dry===undefined){dry=wildLandsSurfaceAt(design,cx*16+8,cy*16+8)==='grass';nativeWater.set(key,dry);}
-   if(!dry)continue;
+   if(!dry||side>0&&overlookEastSnowAt(design,wx,wy))continue;
    const ramp=forestNoise(wx/34,wy/34,117),grain=forestHash(wx,wy),macro=forestNoise(wx/115,wy/115,42);
    const line=start+Math.min(24,start*.2)+bend+(ramp-.45)*34;
    const frozen=smooth((distance-line+26)/68)*rowWeight;

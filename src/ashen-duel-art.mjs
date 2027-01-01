@@ -1,3 +1,4 @@
+import {drawGuildReturnMarker} from './guild-challenge-art.mjs';
 import {drawAshenWardenPixel} from './ashen-warden-pixel-art.mjs';
 import {drawAshenWarningLayer,drawAshenRetreatCue,drawAshenImpactLayer,drawAshenActiveSmoke,warmAshenEffectArt} from './ashen-warning-art.mjs';
 import {ASHEN_NAME,ASHEN_BOUNDS,ASHEN_HEARTH,ASHEN_ATTACK_SHAPES as shape,ashenDuelState} from './ashen-duel.mjs';
@@ -141,7 +142,7 @@ export function ashenEncounterCamera(g,w,h,preferred=1,reserveHud=true){
  if(!(zoom>0))return null;return {x:ASHEN_BOUNDS.x+ASHEN_BOUNDS.w/2,y:ASHEN_BOUNDS.y+ASHEN_BOUNDS.h/2-hud/(2*zoom),zoom};
 }
 export function drawAshenScene(renderer,g,w,h,bounds,party,promptFor){
- const c=renderer.ctx,s=ashenDuelState(g);warmAshenEffectArt();drawAshenGround(c,g.time||0);drawStanceSeal(c,s);
+ const c=renderer.ctx,s=ashenDuelState(g);warmAshenEffectArt();drawAshenGround(c,g.time||0);drawGuildReturnMarker(c,g);drawStanceSeal(c,s);
  c.save();c.translate(ASHEN_HEARTH.x,ASHEN_HEARTH.y);drawFlooHearth(c,g.time||0,true,true,true);c.restore();
  if(s)drawHazards(c,s,g.time||0);
  const actors=party.filter(p=>!p.room&&p.hp>0).map(p=>({depth:p.y,paint:()=>{c.save();c.fillStyle='#18162084';c.beginPath();c.ellipse(p.x,p.y+2,10,3,0,0,TAU);c.fill();c.restore();renderer.animator.draw(c,p,g.time,PLAYER_RENDER_SIZE);}}));

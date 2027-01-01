@@ -4,9 +4,12 @@ import {activity,yardTarget,beginYard,transferYardRides} from './maple-yard-play
 import {wildHomestead,onHomesteadProperty} from './wild-homestead-layout.mjs';
 import {visitTarget,useVisit} from './maple-visits.mjs';
 import {houseLivingTarget} from './house-living.mjs';
-import {seats} from './maple-court.mjs';
+import {seats,earlyBird} from './maple-court.mjs';
+import {earlyBirdSeatAt,reconcileEarlyBirdSeat,recoverEarlyBirdFooting} from './early-bird-layout.mjs';
+import {earlyBirdCanOrder} from './early-bird-service.mjs';
 import {residents,neighborTarget,visitNeighbor} from './maple-court-people.mjs';
-import {X,Y,unit,play,cottages,doorstep,inCottage,doorNear,onCourt,makeCourtCars} from './maple-court.mjs';
+import {PARK_SHIFT,PARK_OLD_RV,PARK_OLD_CARS,PARK_CARS} from './maple-park-layout.mjs';
+import {X,Y,unit,play,cottages,doorstep,inCottage,doorNear,onCourt,makeCourtCars,courtBlocked,courtWater} from './maple-court.mjs';
 import {parkChess} from './maple-court.mjs';
 import {useChessTable} from './wildbound-chess-ui.mjs';
 import {TRAIN_SEATED_PELVIS_HEIGHT} from './train-clips.mjs';
@@ -81,14 +84,49 @@ export function migrateParkParcel(g,state,fleet){
  }
  state.northRiverLayout=1;
 }
+// New layout migration runs after the legacy Park migration. New fleets already
+// have their latest positions. A moved/missing/damaged car is never respawned.
+export function migrateParkSouth(g,state,fleet,hadFleet=true){
+ if(state.parkParcelSouthLayout)return;
+ state.parkParcelSouthLayout=1;
+ if(!hadFleet)return;
+ const moved=new Map(),delta=PARK_SHIFT*unit;
+ const shiftStock=(id,from,to)=>{const v=fleet.find(a=>a.id===id);if(!v||Math.hypot(v.x-X(from[0]),v.y-Y(from[1]))>2)return;
+  const dx=X(to[0])-v.x,dy=Y(to[1])-v.y;v.x+=dx;v.y+=dy;moved.set(id,{dx,dy});};
+ shiftStock('court-rv',PARK_OLD_RV,[PARK_OLD_RV[0],PARK_OLD_RV[1]+PARK_SHIFT]);
+ for(let i=0;i<2;i++)shiftStock('court-car-'+i,PARK_OLD_CARS[i],PARK_CARS[i]);
+ const oldHouse=p=>p.x>X(180.5)&&p.x<X(211.5)&&p.y>Y(-32.5)&&p.y<Y(-1.5);
+ const oldGarage=p=>p.x>X(177)&&p.x<X(190)&&p.y>Y(0)&&p.y<Y(19);
+ const inNewLot=p=>p.x>X(176)-16&&p.x<X(232)+16&&p.y>Y(-50+PARK_SHIFT)-16&&p.y<Y(20+PARK_SHIFT)+16;
+ const clear=(p,x,y)=>courtWater(x,y)==='grass'&&!courtBlocked(x,y,10,fleet,p,state);
+ const safe=(p,x,y)=>{if(clear(p,x,y))return {x,y};for(let r=12;r<=168;r+=12)for(let a=0;a<16;a++){const u=x+r*Math.cos(a*Math.PI/8),v=y+r*Math.sin(a*Math.PI/8);if(clear(p,u,v))return {x:u,y:v};}return {x:X(193.43),y:Y(40)};};
+ // A user-parked car in the NEW structure may be physically wedged. Only
+ // correct that obstruction, using its original heading and dimensions, not
+ // by resetting to an authored parking point. Do not touch unrelated cars.
+ const vehicleClear=(v,x,y)=>{const angle=v.heading||0,r=Math.max(14,(v.w||72)*.5),span=Math.max(0,(v.h||144)*.5-r),from={launchVehicle:v.id,mapleWest:v.mapleWest};
+  return [-span,0,span].every(d=>{const u=x-Math.sin(angle)*d,w=y+Math.cos(angle)*d;return courtWater(u,w)==='grass'&&!courtBlocked(u,w,r,fleet,from,state);});};
+ for(const v of fleet){if(moved.has(v.id)||!inNewLot(v)||vehicleClear(v,v.x,v.y))continue;
+  let hit;for(let r=12;r<=336&&!hit;r+=12)for(let a=0;a<16;a++){const x=v.x+r*Math.cos(a*Math.PI/8),y=v.y+r*Math.sin(a*Math.PI/8);if(vehicleClear(v,x,y)){hit={x,y};break;}}
+  if(hit){moved.set(v.id,{dx:hit.x-v.x,dy:hit.y-v.y});Object.assign(v,hit);}
+ }
+ for(const p of g.players||[]){if(p.room||p.disconnected||p.trainRide)continue;const v=moved.get(p.vehicleId);if(v){p.x+=v.dx;p.y+=v.dy;continue;}if(p.vehicleId)continue;
+  if(oldHouse(p)||oldGarage(p))Object.assign(p,safe(p,p.x,p.y+delta));
+  else if(inNewLot(p)&&!clear(p,p.x,p.y))Object.assign(p,safe(p,p.x,p.y));
+ }
+}
 // Keep street traffic in this expedition, separate from the editable Villa.
 export function syncCourtCars(g){
  const t=g.trainTest,house=g.house;
  if(!house?.vehicles)return;
  const state=t.finalGame;
  if(onCourt(t)){
-  const fleet=state.courtCars??=makeCourtCars();
+  const hadFleet=!!state.courtCars,fleet=state.courtCars??=makeCourtCars();
+  if(state.earlyBirdExteriorLayout!==2){
+   for(const p of g.players||[])recoverEarlyBirdFooting(earlyBird,g,p,(x,y)=>g.blocked(x,y,8,false,true,false,0,0,false,p));
+   state.earlyBirdExteriorLayout=2;
+  }
   migrateParkParcel(g,state,fleet);
+  migrateParkSouth(g,state,fleet,hadFleet);
   if(fleet.length===5){
    const additions=makeCourtCars().slice(5);
    fleet.push(...additions);
@@ -146,6 +184,9 @@ export function courtTarget(g,p){
  const visit=visitTarget(g,p);if(visit)return visit;
  const yard=yardTarget(g,p,residents(g));
  if(yard&&!houseLivingTarget(g,p))return yard;
+ if(p.courtSeat?.startsWith('early-bird:'))return earlyBirdCanOrder(g,p)?{service:'bread',label:'ORDER HONEY ROLL · 1 COIN'}:null;
+ const cafeSeat=earlyBirdSeatAt(earlyBird,g,p);
+ if(cafeSeat)return {seat:cafeSeat,label:'SIT AT CAFÉ'};
  const neighbor=neighborTarget(g,p);
  if(neighbor){
   if(neighbor.person?.indoors&&houseLivingTarget(g,p))return null;
@@ -184,18 +225,29 @@ export function interactCourt(g,p){
   g.onSound?.('doorOpen',p);
  }else{
   if(seat.chess&&!useChessTable(g,p,'maple-park'))return false;
-  Object.assign(p,{courtSeat:seat.id,x:seat.x,y:seat.y,faceX:seat.chess?-seat.side:0,faceY:seat.chess?0:1,charge:0,blocking:false,bowAiming:false});
+  Object.assign(p,{courtSeat:seat.id,x:seat.x,y:seat.y,faceX:seat.cafe?seat.faceX:seat.chess?-seat.side:0,faceY:seat.cafe?0:seat.chess?0:1,charge:0,blocking:false,bowAiming:false});
  }
  Object.assign(p,{moving:false,walking:false,moveSpeed:0,dashTime:0});
  return true;
 }
 export function tickCourtSeat(g,p,input,use,jump){
  if(!p.courtSeat)return false;
+ if(onCourt(g.trainTest)&&!p.mapleWest)reconcileEarlyBirdSeat(earlyBird,g,p,(x,y)=>g.blocked(x,y,8,false,true,false,0,0,false,p));
+ if(!p.courtSeat)return true;
  const s=seats.find(s=>s.id===p.courtSeat);
  if(!s||!onCourt(g.trainTest)||p.hp<=0||p.vehicleId||Math.hypot(s.x-p.x,s.y-p.y)>6){
   delete p.courtSeat;return false;
  }
- if(use||jump||Math.hypot(input.x||0,input.y||0)>.2)delete p.courtSeat;
+ if(s.cafe&&use&&earlyBirdCanOrder(g,p)){visitNeighbor(g,p,{service:'bread'});return true;}
+ if(use||jump||Math.hypot(input.x||0,input.y||0)>.2){
+  if(s.cafe){
+   const a=s.approach,alternates=[a,{x:a.x,y:a.y+12},{x:a.x-s.side*8,y:a.y}];
+   const exit=alternates.find(q=>!g.blocked(q.x,q.y,8,false,true,false,0,0,false,p)&&!g.players.some(other=>other!==p&&Math.hypot(other.x-q.x,other.y-q.y)<16));
+   if(!exit)return true;
+   Object.assign(p,exit);
+  }
+  delete p.courtSeat;
+ }
  return true;
 }
 export function swingOffset(g,frame,side){
@@ -207,6 +259,7 @@ export function swingOffset(g,frame,side){
 export function courtSeatPose(g,p,size){
  const seat=seats.find(s=>s.id===p.courtSeat);
  if(!seat)return p;
+ if(seat.cafe)return {...p,x:seat.x,y:seat.y-12+TRAIN_SEATED_PELVIS_HEIGHT*size/48,faceX:seat.faceX,faceY:0,animationAction:'train_sit',moving:false,step:0};
  if(seat.chess)return {...p,chessSeat:true,x:seat.x+seat.side*2,y:seat.base-8+TRAIN_SEATED_PELVIS_HEIGHT*size/48,
   faceX:-seat.side,faceY:0,animationAction:'train_sit',moving:false,step:0};
  const {dx,dy}=seat.swing?swingOffset(g,seat.frame,seat.side):{dx:0,dy:76};

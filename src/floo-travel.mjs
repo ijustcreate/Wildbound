@@ -1,3 +1,4 @@
+import {forgetGuildReturn} from './guild-challenge-runtime.mjs';
 import {ASHEN_ROOM,ASHEN_HEARTH} from './ashen-duel.mjs';
 import {gardenReturn,rememberGardenReturn,forgetGardenReturn,flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
 import {togetherParty,requestPartyTravel} from './party-travel.mjs';
@@ -279,6 +280,7 @@ export function tickFlooTravel(g,shop,plan,complete){
   return false;
  }
  if(!freeReturn&&!take(player.inventory,'floo_powder',1))return false;
+ if(transfer.from.room!==transfer.to.room)for(const p of travellers)forgetGuildReturn(g,p);
  if(flooZone(transfer.to.room))for(const p of travellers)rememberGardenReturn(t,p,transfer.from,transfer.twilight);
  if(flooZone(transfer.from.room)&&!flooZone(transfer.to.room))for(const p of travellers)forgetGardenReturn(t,p);
  if(transfer.to.id==='lobby')for(const p of travellers)rememberLobbyVisitReturn(t,p,transfer.from,transfer.twilight);

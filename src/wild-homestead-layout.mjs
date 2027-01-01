@@ -2,6 +2,7 @@ import {activeHouse,faceHouseTableChairs,hasGardenVillaFloorplan,isPublishedGard
 import {houseFloorZones} from './house-surfaces.mjs';
 import {fitGardenVilla} from './house-scale.mjs';
 import {WILD_HOMESTEAD,alignOverlookGate,removeOverlookBorderTrees} from './overlook-maze-layout.mjs';
+import {villaWalkRows} from './maple-park-layout.mjs';
 import {BOARD_TABLE} from './board-table-geometry.mjs';
 
 const size=800;
@@ -115,6 +116,32 @@ export function wildHomestead(design){
    if(rug){rug.x=8326;rug.y=6974;}
   }
   const villa=hasGardenVillaFloorplan(source);
+  if(villa){const i=house.paths.findIndex(r=>r.x===dx+736&&r.y===dy+1120&&r.w===128&&[352,464].includes(r.h));
+   if(i>=0){const rows=villaWalkRows(house.paths[i],dx,dy);house.paths.splice(i,1,...rows);house.villaFrontWalk=rows;}
+   // Restore grass on the north-west pool approach and north lip of the east apron.
+   // Match the exact published Villa pool and the four shipped paving rectangles.
+   const pathAt=(x,y,w,h)=>house.paths.find(r=>r.x===dx+x&&r.y===dy+y&&r.w===w&&r.h===h);
+   const upper=pathAt(744,160,80,64),north=pathAt(744,224,152,48),west=pathAt(816,272,80,128),south=pathAt(480,400,768,80);
+   if(upper&&north&&west&&south&&house.pools.some(p=>p.x===dx+896&&p.y===dy+224&&p.w===272&&p.h===176)){
+    const gate=house.doors.find(d=>d.kind==='gate'&&d.y===dy+144&&d.h===16&&d.w===52);
+    const gateX=gate?gate.x+gate.w/2:dx+856;
+    house.paths=house.paths.filter(r=>r!==upper);
+    Object.assign(north,{x:dx+800,w:96});
+    Object.assign(west,{x:dx+800,w:96});
+    Object.assign(south,{w:704});
+    // Draw a shorter east extension from the lower edge of the patio only.
+    house.paths.push({...south,x:dx+1184,y:dy+432,w:64,h:48});
+    // Three low, walkable stones connect the patio to the real aligned gate.
+    // Inset outlines leave grass visible, with no new collision or raised surface.
+    for(const [i,off,y,w,h] of [[0,1,165,29,15],[1,-2,185,24,14],[2,0,205,30,16]])
+     house.paths.push({id:'homestead:maze-step:'+i,kind:'steppingStone',x:Math.round(gateX+off-w/2),y:dy+y,w,h,steppingStone:i+1});
+   }
+   // Narrow only the two stock aprons. Preserve edited/user-added path data.
+   const side=house.paths.findIndex(r=>r.x===dx+1120&&r.y===dy+472&&r.w===128&&r.h===176);
+   if(side>=0){const r=house.paths[side];house.paths.splice(side,1,{...r,x:dx+1152,w:64,h:144},{...r,y:dy+552,w:96,h:64});}
+   const drive=house.paths.find(r=>r.x===dx+352&&r.y===dy+1360&&r.w===192&&r.h===224);
+   if(drive){drive.x+=24;drive.w=144;}
+  }
   house.hearth=chooseHearth(house);
   const villaBoard=villa?chooseBoard(house,true):null;
   house.board=villaBoard||chooseBoard(house,false);

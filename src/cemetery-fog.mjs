@@ -1,4 +1,5 @@
 import {propLightGeometry} from './world-lighting.mjs';
+import {pixelLightQuality} from './pixel-light-quality.mjs';
 import {pointLightVisibility} from './realtime-shadows.mjs';
 import {nearbyScenery} from './performance.mjs';
 import {BOARD_TABLE,boardLightVolumes} from './board-table-geometry.mjs';
@@ -10,7 +11,7 @@ export const CEMETERY_FOG_LIMITS=Object.freeze({width:320,height:180,lights:4,be
 export const CEMETERY_FOG_FRAGMENT=`precision highp float;
 varying vec2 uv;
 uniform vec2 origin,span;
-uniform float time,ambient;
+uniform float time,ambient,artDepth;
 uniform sampler2D shadows,noiseField;
 uniform vec4 lights[4];
 uniform vec3 colors[4];
@@ -41,17 +42,26 @@ vec3 scatter(vec2 p,float z){
  }
  return light;
 }
-void main(){
+float bayer2(vec2 p){return 2.*mod(p.x+p.y,2.)+p.y;}
+ float worldDither(vec2 p){
+  vec2 q=mod(floor(p/4.),4.),lo=mod(q,2.),hi=floor(q*.5);
+  return (4.*bayer2(lo)+bayer2(hi)+.5)/16.;
+ }
+ void main(){
  bool upper=uv.y>.5;vec2 screen=vec2(uv.x,1.-fract(uv.y*2.));
  vec2 p=origin+screen*span;
  float alpha=0.;vec3 sum=vec3(0.);
  for(int k=0;k<3;k++){
   float z=upper?24.+float(k)*12.:4.+float(k)*8.;
-  vec2 q=p+vec2(0.,z);float d=density(q,z)*(upper?.17:.38);
+  // Height-specific projection produces subtle camera-relative parallax.
+  // Two existing atlas layers and three existing slices; no new passes.
+  vec2 q=p+vec2(0.,z)-(p-(origin+span*.5))*(z*.0011*artDepth);
+  float d=density(q,z)*(upper?.17:.38);
   sum+=(1.-alpha)*d*scatter(q,z);alpha+=(1.-alpha)*d;
  }
  // Restrained palette steps; no temporal random dithering or subpixel shimmer.
- vec3 tint=floor(clamp(sum/max(.001,alpha),0.,1.)*31.+.5)/31.;
+ float threshold=artDepth>0.5?worldDither(p):.5;
+ vec3 tint=floor(clamp(sum/max(.001,alpha),0.,1.)*31.+threshold)/31.;
  gl_FragColor=vec4(tint,min(upper?.30:.62,alpha));
 }`;
 
@@ -109,7 +119,7 @@ export class CemeteryFogRenderer{
    const noiseTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,noiseTexture);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
    gl.uniform1i(gl.getUniformLocation(program,'noiseField'),1);gl.activeTexture(gl.TEXTURE0);
-   const uniforms=Object.fromEntries(['origin','span','time','ambient','lights[0]','colors[0]','shadowOrigins[0]'].map(n=>[n,gl.getUniformLocation(program,n)]));
+   const uniforms=Object.fromEntries(['origin','span','time','ambient','artDepth','lights[0]','colors[0]','shadowOrigins[0]'].map(n=>[n,gl.getUniformLocation(program,n)]));
    canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();this.surface=null;this.failed=true;this.error='WebGL context lost';});
    canvas.addEventListener('webglcontextrestored',()=>{this.failed=false;this.error=null;this.slots=[];this.lastTime=-Infinity;});
    const atlas=document.createElement('canvas'),atlasContext=atlas.getContext('2d');
@@ -161,7 +171,7 @@ export class CemeteryFogRenderer{
   }
   this.bounds={x:camera.x-w/(2*camera.zoom)-32,y:camera.y-h/(2*camera.zoom)-32,w:w/camera.zoom+64,h:h/camera.zoom+64};
   gl.uniform2f(u.origin,this.bounds.x,this.bounds.y);gl.uniform2f(u.span,this.bounds.w,this.bounds.h);
-  gl.uniform1f(u.time,time%4096);gl.uniform1f(u.ambient,frame?.ambient??1);
+  gl.uniform1f(u.time,time%4096);gl.uniform1f(u.ambient,frame?.ambient??1);gl.uniform1f(u.artDepth,pixelLightQuality(g).atmosphere?1:0);
   gl.uniform4fv(u['lights[0]'],positions);gl.uniform3fv(u['colors[0]'],colors);gl.uniform2fv(u['shadowOrigins[0]'],origins);gl.drawArrays(gl.TRIANGLES,0,6);
   // Transfer ownership of the small GPU atlas instead of synchronously copying
   // a WebGL canvas twice into the scene. Close the previous bitmap immediately;

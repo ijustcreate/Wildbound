@@ -112,23 +112,23 @@ export function arcadeAttractFrame(id,tick=0){
 }
 
 // Exact monitor-face projection inherited from the cabinet's authored voxel
-// surface. Reuse its back inset as a secondary demo monitor for rear-facing
-// machines, without changing their silhouette, position or collision.
+// surface. The rear inset is the native cabinet ventilation panel, not a
+// monitor. Only a visible front face can project animated game art.
 export function arcadeAttractProjected(o,frame){
  const result=new Map(),add=(x,y,col)=>result.set(Math.round(x)+':'+Math.round(y),{x:Math.round(x),y:Math.round(y),col});
  if(o.kind==='cocktail'){for(let y=0;y<frame.height;y++)for(let x=0;x<frame.width;x++)add(x-11,y-23,frame.pixels[y*frame.width+x]);return [...result.values()];}
  if(o.kind!=='cabinet')return [];
  const a=(o.dir|0)*Math.PI/4,co=Math.cos(a),si=Math.sin(a);
- if(Math.abs(co)<.5)return [];
- const rear=co<0,claw=o.id==='prize-claw';
- const width=rear?15:frame.width,height=rear?8:frame.height;
+ if(co<.5)return [];
+ const claw=o.id==='prize-claw';
+ const width=frame.width,height=frame.height;
  for(let row=0;row<height;row++)for(let col=0;col<width;col++){
   const frameX=Math.round(col*(frame.width-1)/Math.max(1,width-1)),frameY=Math.round(row*(frame.height-1)/Math.max(1,height-1));
-  const x=(col-(width-1)/2)*(rear?-1:1),z=(rear?38:39)-row;
-  const face=rear?-9.5:z<28?9.5:8-Math.floor((z-28)/5)+.5;
+  const x=col-(width-1)/2,z=39-row;
+  const face=z<28?9.5:8-Math.floor((z-28)/5)+.5;
   add(x*co-face*si,(x*si+face*co)*.57-z,frame.pixels[frameY*frame.width+frameX]);
  }
  // A tiny reflected glass corner never obscures the primary characters.
- if(claw&&!rear)add(-6*co-6*si,(-6*si+6*co)*.57-38,'#7caaa8');
+ if(claw)add(-6*co-6*si,(-6*si+6*co)*.57-38,'#7caaa8');
  return [...result.values()];
 }

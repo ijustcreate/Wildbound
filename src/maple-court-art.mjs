@@ -92,12 +92,7 @@ function ground(c,extension=false){
  c.lineCap='round';
  for(const pad of pads){const r=pad.map(v=>v*unit);rect(c,'#838a74',...r);rect(c,nativePaving,...r);}
  c.restore();c.lineCap='round';
- // Flush parking stops on the far curb, with a gap opposite the gate.
- for(const x of [190,196,207,212]){
-  rect(c,'#665c49',x-1.65,74.15,3.5,.75);
-  rect(c,'#ded1a8',x-1.7,74,3.5,.45);
-  for(const k of [-1,1])rect(c,'#847864',x+k,74.1,.2,.2);
- }
+ // Removed the oversized former canal approach and its curb stops.
  // Repaint asphalt once, over the approach ends alone. The driveway and
  // walkway pavers cut clean openings in the outer curb; no road texture or
  // edging is allowed to intrude onto the interior of the paved street.
@@ -280,7 +275,7 @@ export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},anim
   for(const v of g.trainTest?.finalGame?.courtCars||[])if(sameCarEra(g,null,v))objects.push({depth:v.y,courtPaint:pen=>streetVehicle(pen,v,g)});
  }
  if(!mini)drawWoodlandRim(c,bounds,g,objects,ground);
- drawCourtCreek(c,bounds,g,mini);drawNorthRiver(c,bounds,g,mini);
+ drawCourtCreek(c,bounds,g,mini,objects);drawNorthRiver(c,bounds,g,mini);
  drawLots(c,bounds,g,objects,mini);
  drawFarm(c,g,objects,bounds);
  if(western)drawMapleTeams(c,g,objects,bounds);

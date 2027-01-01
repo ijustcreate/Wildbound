@@ -1,3 +1,4 @@
+import {FOUR_ISLANDS,FOUR_ISLAND_PROPS,fourIslandIntersects,fourIslandAt,fourIslandMargin,fourIslandCoreMargin,fourIslandBiome} from './wild-four-islands-layout.mjs';
 import {DESERT_CLUTTER,drawDesertClutter,drawDesertSand,drawDesertWind} from './desert-art.mjs';
 import {forestGroundTone} from './forest-art.mjs';
 import {forestHash,forestNoise} from './forest-landscape.mjs';
@@ -26,7 +27,7 @@ const mix=(a,b,t)=>{
 };
 
 export function northDesertIntersects({left,top,right,bottom},pad=transition){
- return [NORTH_DESERT_BOUNDS,NORTH_DESERT_JOIN_BOUNDS].some(bounds=>
+ return fourIslandIntersects(left,top,right,bottom,pad)||[NORTH_DESERT_BOUNDS,NORTH_DESERT_JOIN_BOUNDS].some(bounds=>
   left<bounds.right+pad&&top<bounds.bottom+pad&&right>bounds.left-pad&&bottom>bounds.top-pad);
 }
 
@@ -35,7 +36,14 @@ function dryGrassRamp(x,y,woodland){
  return smooth(-225,132,woodland+cut);
 }
 
+function oceanIslandTone(x,y){
+ const island=fourIslandAt(x,y);if(!island)return null;
+ const shore=fourIslandMargin(x,y,4),core=fourIslandCoreMargin(x,y,island);
+ const beach=mix('#a58f71',wildSandTone(x,y),smooth(0,46,shore));
+ return Number.isFinite(core)?mix(beach,desertSandTone(x,y),smooth(-33,27,core)):beach;
+}
 export function northDesertGroundTone(x,y){
+ const added=oceanIslandTone(x,y);if(added)return added;
  const margin=northDesertMargin(x,y,transition),woodland=northDesertWoodlandMargin(x,y,transition);
  const biome=northDesertBiome(x,y,margin,woodland);
  // Meet the mainland on both sides of the surveyed edge. A missing desert
@@ -82,12 +90,22 @@ function nativeDuneTone(x,y,margin,woodland,biome){
 }
 
 export function northDesertMapTone(x,y){
+ const added=fourIslandBiome(x,y);if(added)return added==='beach'?mix('#dfc493','#f5e2b4',.35+.22*Math.sin(x*.036+y*.028)):desertSandTone(x,y);
  if(northDesertBiome(x,y)!=='beach')return null;
  return mix('#dfc493','#f5e2b4',.35+.22*Math.sin(x*.036+y*.028));
 }
 
 export function drawNorthDesertTile(c,d,x,y,originX,originY,scale){
  if(d.activeRoom||!northDesertIntersects({left:x,top:y,right:x+32,bottom:y+32}))return;
+ if(fourIslandIntersects(x,y,x+32,y+32,10)){
+  const site=fourIslandAt(x+16,y+16);
+  if(site&&fourIslandCoreMargin(x+16,y+16,site)>45&&fourIslandMargin(x+16,y+16)>38){c.save();c.scale(1/scale,1/scale);drawDesertSand(c,x,y,32,32,NORTH_DESERT_ART_SEED,originX,originY);c.restore();}
+  else for(let yy=y;yy<y+32;yy+=4)for(let xx=x;xx<x+32;xx+=4){const tone=oceanIslandTone(xx+2,yy+2);if(tone&&wildLandsSurfaceAt(d,xx+2,yy+2)==='grass'){c.fillStyle=tone;c.fillRect((xx-originX)/scale,(yy-originY)/scale,4/scale,4/scale);}}
+  // Sparse world-fixed beach shells and desert pebbles; never paint into water.
+  c.save();c.beginPath();c.rect((x-originX)/scale,(y-originY)/scale,32/scale,32/scale);c.clip();c.scale(1/scale,1/scale);
+  for(let cy=Math.floor((y-12)/58);cy<=Math.floor((y+44)/58);cy++)for(let cx=Math.floor((x-12)/58);cx<=Math.floor((x+44)/58);cx++){const chance=forestHash(cx+341,cy-229),px=cx*58+12+Math.floor(chance*29),py=cy*58+8+Math.floor(forestHash(cx-31,cy+52)*34);if(chance<.72||fourIslandMargin(px,py,10)<14)continue;const kind=fourIslandBiome(px,py);if(!kind)continue;const kinds=kind==='beach'?['salt_crust','shale','thorn_branch']:DESERT_CLUTTER;drawDesertClutter(c,kinds[Math.floor(forestHash(cx+23,cy-16)*kinds.length)],px-originX,py-originY,Math.floor(chance*100));}
+  c.restore();return;
+ }
  const margin=northDesertMargin(x+16,y+16,transition);
  const join=northDesertWoodlandMargin(x+16,y+16,transition);
  if(margin<-50&&join<-50)return;
@@ -170,6 +188,11 @@ export function northDesertProps(t){
   const size=kind==='palm'?90+Math.round(rate*54):kind==='cactus'?28+Math.round(rate*27):25+Math.round(rate*45);
   add(kind,px,py,size);
  }
+ for(const o of FOUR_ISLAND_PROPS){
+  const biome=fourIslandBiome(o.x,o.rootY),site=fourIslandAt(o.x,o.rootY);if(!site||fourIslandMargin(o.x,o.rootY,12)<18||routes.some(route=>nearestTrainTrack(route,o.x,o.rootY).distance<150))continue;
+  const seed=Math.round(forestHash(o.x,o.rootY)*100001);
+  props.push({...o,y:o.rootY-o.size*.19,seed,variant:seed%4,procedural:true,_biome:biome,nativeSource:biome,...(o.kind==='palm'?{coconuts:seed%3}:{})});
+ }
  return props;
 }
 
@@ -179,5 +202,6 @@ export function drawNorthDesertWind(c,g,bounds,zoom){
   left:Math.max(bounds.left,NORTH_DESERT_BOUNDS.left),right:Math.min(bounds.right,NORTH_DESERT_BOUNDS.right),
   top:Math.max(bounds.top,NORTH_DESERT_BOUNDS.top),bottom:Math.min(bounds.bottom,NORTH_DESERT_BOUNDS.bottom),
  };
- drawDesertWind(c,{time:g.time,seed:NORTH_DESERT_ART_SEED},view,1,(x,y)=>northDesertBiome(x,y)==='desert');
+ if(view.left<view.right&&view.top<view.bottom)drawDesertWind(c,{time:g.time,seed:NORTH_DESERT_ART_SEED},view,1,(x,y)=>northDesertBiome(x,y)==='desert');
+ for(const i of FOUR_ISLANDS)if(i.inland.length){const b=i.edge,clip={left:Math.max(bounds.left,b.left),right:Math.min(bounds.right,b.right),top:Math.max(bounds.top,b.top),bottom:Math.min(bounds.bottom,b.bottom)};if(clip.left<clip.right&&clip.top<clip.bottom)drawDesertWind(c,{time:g.time,seed:NORTH_DESERT_ART_SEED},clip,1,(x,y)=>fourIslandBiome(x,y)==='desert');}
 }

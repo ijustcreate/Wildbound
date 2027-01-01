@@ -5,7 +5,7 @@ export const TARANTULA_FORMS=Object.freeze([
  Object.freeze({key:'stocky',scale:1.18,shape:Object.freeze({legWidth:4,bodyWidth:13,abdomenHeight:10})}),
 ]);
 export function tarantulaForm(a){
- if(a?.kind!=='tarantula'||a.id==null||a.hunterPet||a.owner!=null||a.denQueen||a.spiderling||a.rigOverride)return TARANTULA_FORMS[0];
+ if(a?.kind!=='tarantula'||a.id==null||a.hunterPet||a.owner!=null||a.denQueen||a.forestBossSkin||a.spiderling||a.rigOverride)return TARANTULA_FORMS[0];
  let n;
  if(Number.isSafeInteger(a.id))n=(a.id%3+3)%3;
  else n=visualActorId(String(a.id))%3;

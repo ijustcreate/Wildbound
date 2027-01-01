@@ -1,3 +1,4 @@
+import {LOCKBOX_CART_TRACK,LOCKBOX_MAIN_TRACK,lockboxFootwayAt} from './gringotts-lockbox-layout.mjs';
 import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {enableExpeditionLayers,expeditionPlayers,switchPartitionedExpeditionLayer,withExpeditionTravellers} from './expedition-player-layers.mjs';
 
@@ -9,7 +10,7 @@ const door={x:8030,y:4032};
 const attendant={x:8081,y:4060};
 const chest={x:8030,y:3992};
 const dock={x:8000,y:4142};
-const route=[[7642,4275],[7710,4290],[7788,4300],[7852,4277],[7887,4210],[7948,4195],[8000,4142]];
+const route=LOCKBOX_CART_TRACK;
 const railLength=[0];
 for(let i=1;i<route.length;i++)railLength.push(railLength[i-1]+Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]));
 const rideSeconds=5.4;
@@ -49,7 +50,7 @@ export function bankStorageFor(g,p){
 }
 
 function cartPoint(travel,behind=0){
-  const beginning=railLength[1],traversed=Math.max(0,Math.min(1,travel))*(railLength.at(-1)-beginning);
+  const beginning=Math.min(52,railLength.at(-1)),traversed=Math.max(0,Math.min(1,travel))*(railLength.at(-1)-beginning);
   const position=Math.max(0,beginning+traversed-behind);
   const index=Math.max(0,railLength.findIndex(length=>length>=position)-1);
   const a=route[index],b=route[index+1],step=(position-railLength[index])/(railLength[index+1]-railLength[index]);
@@ -83,7 +84,7 @@ export function interactBankCarriage(g,p){
   }
   const boarding=[p,...g.players.filter(guest=>guest!==p&&canStand(guest)&&!guest.ui&&distance(guest,p)<56)].slice(0,5);
   state(g).trip={elapsed:0,returning:false,passengers:boarding.map(guest=>guest.id)};
-  moveParty(g,boarding,BANK_LOCKBOX_ROOM,index=>({x:route[1][0]-index*15,y:route[1][1]}));
+  moveParty(g,boarding,BANK_LOCKBOX_ROOM,index=>{const at=cartPoint(0,index<2?0:43);return {x:at.x,y:at.y+(index%2?6:-6)};});
   return true;
 }
 
@@ -158,10 +159,7 @@ export function bankLockboxAction(g,p,action){
 
 function canWalk(g,x,y){
   const vault=state(g);
-  const platform=x>=7939&&x<=8105&&y>=door.y&&y<=4170;
-  const lockbox=x>=7991&&x<=8069&&y>=3965&&y<=door.y;
-  if(lockbox)return vault.door>=1;
-  return platform&&!(y<door.y+10&&(x<8009||x>8051));
+  return lockboxFootwayAt(x,y,vault.door>=1);
 }
 
 export function tickBankLockboxes(g,dt,inputs,readInput,primary){
@@ -230,5 +228,5 @@ export function tickBankLockboxes(g,dt,inputs,readInput,primary){
 export function bankCartPosition(g){
   const trip=state(g).trip;
   const travel=trip?(trip.returning?1-trip.elapsed/rideSeconds:trip.elapsed/rideSeconds):1;
-  return {...cartPoint(travel),rear:cartPoint(travel,43),moving:!!trip,route,dock,door,chest,attendant,progress:state(g).door};
+  return {...cartPoint(travel),rear:cartPoint(travel,43),moving:!!trip,route:LOCKBOX_MAIN_TRACK,dock,door,chest,attendant,progress:state(g).door};
 }

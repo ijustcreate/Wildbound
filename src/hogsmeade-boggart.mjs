@@ -20,6 +20,7 @@ export const BOGGART_FORMS=[
   appearance:{...DEFAULT_APPEARANCE,hair:'none',skin:'#9e7965',shirt:'#292434',pants:'#282831'},
   equipment:{head:'death_eater_iron_mask',chest:'warlock_robe',cape:'warlock_cape',feet:'warlock_boots',hand1:'alley_ashwood_wand'}},
  {id:'bunny',label:'a little bunny'},
+ {id:'demogorgon',label:'a Demogorgon',kind:'moonblossom_stalker',hp:260,damage:22,speed:76,size:52},
 ];
 
 const surface=g=>g.trainTest?.design?.wildLands&&!g.trainTest.design.activeRoom;
@@ -94,6 +95,7 @@ export function interactShackFixture(g,p){
    homeX:point.x,homeY:point.y,maxHp:form.hp,faction:'enemy',state:'hunt',aggro:true,
    faceX:(p.x-point.x)/range,faceY:(p.y-point.y)/range,attack:0,step:0,flash:0,cooldown:1.1,timer:0,tacticTime:0,
    orbit:1,temperament:'patient'};
+  if(shackBoggart==='demogorgon')Object.assign(actor,{skin:'moonblossom_stalker',stalkerPhase:'stalk',stalkerAge:0,stalkerDuration:.6,stalkerPreviousHp:actor.hp,stalkerFleeing:false});
   status.activeId=id;
   g.enemies.push(actor);
  }

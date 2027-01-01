@@ -1,12 +1,12 @@
+import {drawEastwoodPavers} from './eastwood-lookout-art.mjs';
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 
 // Low-relief archaeological traces: these are not collidable new buildings.
 // Each rests on the region's existing navigable ground, below actors, shadows,
 // grass and rain. Coordinates are authored against the original map.
 export const STORY_LANDMARKS=Object.freeze([
- {id:'jade-court',x:3300,y:2940,rx:92,ry:62,room:null,paint:jade},
  {id:'east-lookout',x:13620,y:5284,rx:100,ry:55,room:null,paint:watch},
- {id:'cemetery-cache',x:3700,y:6412,rx:92,ry:45,room:null,paint:burial},
+ {id:'cemetery-cache',x:3700,y:6640,rx:92,ry:45,room:null,paint:burial},
  {id:'driftwood',x:11295,y:8642,rx:95,ry:50,room:null,paint:wreck},
  {id:'castle-greyhaven',x:17840,y:1971,rx:77,ry:30,room:null,paint:crest},
  {id:'buried-pyramid',x:9070,y:-1617,rx:100,ry:50,room:null,paint:excavation},
@@ -24,7 +24,6 @@ function stone(c,x,y,w,h,p,seed=0){
  if(seed%2===0)L(c,x+w*.44,y+1,x+w*.54,y+h-2,p[0]);
  for(let i=0;i<4;i++)R(c,x+3+(i*9+seed*7)%Math.max(2,w-5),y+2+(i*5+seed)%Math.max(2,h-3),2,1,p[i%2?0:2]);
 }
-const jadeP=['#344e41','#62756a','#8eaa82'];
 const grey=['#343b40','#64686b','#a1a398'];
 const sand=['#8c7254','#bba174','#dfc499'];
 function patina(c,rx,ry,color,seed){
@@ -33,22 +32,6 @@ function patina(c,rx,ry,color,seed){
   const a=((Math.imul(xx+111,73856093)^Math.imul(yy+111,19349663)^Math.imul(seed,83492791))>>>0)%100;
   if(radius<1&&a<Math.round(70*(1-radius)**1.6))R(c,xx,yy,2+(a%2),2,color);
  }
-}
-function leaf(c,x,y,s=1){P(c,[[x,y],[x+4*s,y-5],[x+8*s,y-4],[x+7*s,y],[x+3*s,y+2]],'#537448');L(c,x+1,y,x+6*s,y-2,'#819755');}
-function jade(c){
- // Fallen jade mosaic, missing tiles, a courtyard whose former symmetry is still visible.
- const colors=['#527b60','#648c66','#3b5f4a','#8b9a66'];
- patina(c,82,34,'#475e4277',1);
- for(let row=0;row<6;row++)for(let col=0;col<11;col++){
-  const x=(col-5)*13+(row%2)*4,y=(row-3)*8;
-  if((x*x/5900+y*y/650)>1||((col*17+row*13)%11<2))continue;
-  stone(c,x-6,y-4,12,8,jadeP,col+row);
-  if((col+row)%3===0)R(c,x-3,y-2,6,4,colors[(col*5+row)%4]);
- }
- // Dragon / waterway motif in weathered inset tile.
- for(let i=0;i<23;i++){const x=-40+i*3,y=Math.round(7*Math.sin(i*.37));R(c,x,y,4,3,'#b3b776');R(c,x,y+3,3,1,'#344f47');}
- P(c,[[27,-2],[35,-9],[40,-7],[44,-2],[40,2],[33,1]],'#b9b980');R(c,37,-6,2,2,'#2d574c');
- for(const [x,y] of [[-72,-8],[-55,22],[51,22],[65,-11],[-5,-33]])leaf(c,x,y);
 }
 function watch(c){
  // A broken watchman's map, ruined trail cairn fragments, scattered arrows.
@@ -149,6 +132,7 @@ export function visibleStoryLandmarks(room,bounds){
 }
 export function drawStoryLandmarks(c,room,bounds,zoom=1){
  if(zoom<.35)return;
+ if(!room)drawEastwoodPavers(c,bounds);
  for(const s of visibleStoryLandmarks(room,bounds)){
   const image=raster(s);
   if(image){c.drawImage(image,s.x-s.rx-1,s.y-s.ry-1);}

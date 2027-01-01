@@ -1,4 +1,7 @@
-import {FOREST_BOUNDS,FOREST_BOUNDARY,FOREST_TRAILS,FOREST_PLACES,FOREST_GRAVE_POINTS,forestAt,forestMargin,forestTrailDistance,forestIntersects,forestHash,forestAuthoredProps} from './hogwarts-forest-layout.mjs';
+import {drawAncientSpiderRemains} from './forest-spider-remains.mjs';
+import {FOREST_BOUNDS,MAIN_FOREST_BOUNDS,FOREST_ANNOTATED_POCKETS,FOREST_BOUNDARY,forestMainMargin,forestExtensionAccessClear,FOREST_TRAILS,FOREST_PLACES,FOREST_GRAVE_POINTS,forestAt,forestMargin,forestTrailDistance,forestIntersects,forestHash,forestAuthoredProps} from './hogwarts-forest-layout.mjs';
+import {northernCoastMargin,northernRoad,hogwartsExteriorClearsScenery} from './wild-north-geography.mjs';
+import {nothingLakeClearsProp} from './wildbound-nothing-layout.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 import {drawTreeWeb,treeWebBranchMotion} from './spider-tree-web-art.mjs';
 import {forestTreeForm,treeStructure,treeBase} from './forest-tree-art.mjs';
@@ -11,12 +14,14 @@ const seen=(b,p,r=160)=>p.x+r>b.left&&p.x-r<b.right&&p.y+r>b.top&&p.y-r<b.bottom
 const groundChunks=new Map(),CHUNK=256;
 // Fine recolored leaf duff retains the original grass texture beneath it.
 // Cache world-aligned small transparent tiles, not a giant scene raster.
+const extensionGround=(x,y,size=0,kind)=>northernCoastMargin(x,y)>(kind==='tree'?84:65)&&!northernRoad(x,y,kind==='tree'?48:14)&&!hogwartsExteriorClearsScenery(x,y,kind==='tree'?46:12)&&!nothingLakeClearsProp(x,y)&&!forestExtensionAccessClear(x,y,kind==='tree'?24:8);
 function groundChunk(cx,cy){
  const key=cx+':'+cy;if(groundChunks.has(key))return groundChunks.get(key);
  const left=cx*CHUNK,top=cy*CHUNK,canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(128,128):document.createElement('canvas');canvas.width=128;canvas.height=128;const c=canvas.getContext('2d');
  for(let y=0;y<CHUNK;y+=8)for(let x=0;x<CHUNK;x+=8){
   const wx=left+x+4,wy=top+y+4,m=forestMargin(wx,wy),path=forestTrailDistance(wx,wy),a=forestHash(wx,wy),b=forestHash(wy,wx);
   if(m<-30&&path>12)continue;
+  if(forestMainMargin(wx,wy)<-30&&path>12&&!extensionGround(wx,wy))continue;
   const edge=clamp((m+30)/62),within=path<1+Math.sin(wx*.2)*3;
   if(within){
    box(c,x/2,y/2,4,4,['#736a50bb','#847653bb','#6d644abb','#8b7d5c99'][Math.floor(a*4)]);
@@ -45,8 +50,10 @@ function gravePlot(c,p,i){
 export function drawForbiddenForestGround(c,g,bounds){
  if(!forestIntersects(bounds,550))return;
  // Only forest and the arterial trail visible in camera; no campus blanket tint.
- const l=Math.max(bounds.left,3760),r=Math.min(bounds.right,FOREST_BOUNDS.right+50),t=Math.max(bounds.top,-6640),b=Math.min(bounds.bottom,FOREST_BOUNDS.bottom+50);if(l>=r||t>=b)return;
+ const l=Math.max(bounds.left,Math.min(3760,FOREST_BOUNDS.left-50)),r=Math.min(bounds.right,FOREST_BOUNDS.right+50),t=Math.max(bounds.top,Math.min(-6640,FOREST_BOUNDS.top-50)),b=Math.min(bounds.bottom,FOREST_BOUNDS.bottom+50);if(l>=r||t>=b)return;
  for(let cy=Math.floor(t/CHUNK);cy<=Math.floor(b/CHUNK);cy++)for(let cx=Math.floor(l/CHUNK);cx<=Math.floor(r/CHUNK);cx++){
+  const area={left:cx*CHUNK,top:cy*CHUNK,right:(cx+1)*CHUNK,bottom:(cy+1)*CHUNK};
+  if(!forestIntersects(area,60)&&!(area.right>3760&&area.left<MAIN_FOREST_BOUNDS.right+50&&area.bottom>-6640&&area.top<MAIN_FOREST_BOUNDS.bottom+50))continue;
   const chunk=groundChunk(cx,cy);c.drawImage(chunk,cx*CHUNK,cy*CHUNK,CHUNK,CHUNK);
  }
  if(seen(bounds,waystone,115)){stoneCircle(c,waystone,70,42);for(let i=0;i<6;i++){const a=i*Math.PI/3,x=waystone.x+Math.cos(a)*45,y=waystone.y+Math.sin(a)*28;box(c,x-8,y-2,15,5,'#aaa28b83');}}
@@ -58,6 +65,7 @@ export function drawForbiddenForestGround(c,g,bounds){
 }
 export function drawForestFixture(c,p,time,dark=0){
  const {x,y}=p,k=p.forestFixture;
+ if(k==='old-skeleton'){drawAncientSpiderRemains(c,p);return;}
  if(k==='waystone'){
   roughEllipse(c,x,y,33,10,'#1a302c85');stone(c,x,y+1,36,13,p.seed);stone(c,x,y-9,26,48,p.seed);poly(c,[[x-13,y-57],[x-8,y-65],[x+7,y-66],[x+13,y-57]],'#83958a');box(c,x-10,y-57,20,3,'#b0b6a2');box(c,x-6,y-45,12,17,'#233c42');stroke(c,[x,y-45],[x-4,y-36],'#89b7a4',2);stroke(c,[x-4,y-36],[x+4,y-36],'#89b7a4',2);stroke(c,[x+4,y-36],[x,y-28],'#89b7a4',2);box(c,x-2,y-36,4,4,dark>.15?'#c8f0d4':'#88a69e');for(let i=0;i<5;i++)box(c,x-17+i*8,y-3-i%2*3,4,3,'#668652');
  }else if(k==='lantern'){
@@ -189,9 +197,10 @@ export function drawForbiddenSilkCanopy(c,p,time,g,bounds){
   for(const s of [-1,1])for(let row=0;row<3;row++)stroke(c,[sx,sy+row-1],[sx+s*(4+row%2),sy+row-2],'#25242a');
  }
 }
-let mapTreeCache;const mapTrees=()=>mapTreeCache??=(forestAuthoredProps(()=>true,false).filter(p=>p.kind==='tree'));
+let mapTreeCache;const mapTrees=()=>mapTreeCache??=(forestAuthoredProps(()=>true,false,extensionGround).filter(p=>p.kind==='tree'));
 export function paintForbiddenForestMap(c,overview=false,twilight=false){
  c.save();c.beginPath();FOREST_BOUNDARY.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=twilight?'#302b49':'#213e35';c.fill();
+ for(const pocket of FOREST_ANNOTATED_POCKETS){c.beginPath();pocket.points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
  for(const p of mapTrees()){
   const x=p.x,y=p.rootY,r=p.size*.22;roughEllipse(c,x+4,y+8,r+3,r*.57,twilight?'#242039':'#162f2a');roughEllipse(c,x,y-9,r,r*.77,p.forestSilk?'#5a5a60':twilight?'#4c4166':'#355746');roughEllipse(c,x-4,y-13,r*.57,r*.43,p.forestSilk?'#77737b':twilight?'#63517a':'#46664b');
  }

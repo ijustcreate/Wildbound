@@ -1,7 +1,7 @@
 import {enableExpeditionLayers,expeditionRoom,withExpeditionPlayer,withExpeditionTravellers,switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
 import {togetherParty} from './party-travel.mjs';
 import {REEDWATCH_CAST} from './reedwatch-layout.mjs';
-import {trialRoom,halls,axis,door,trialBlocked} from './sister-layout.mjs';
+import {trialRoom,halls,axis,door,trialBlocked,recoverTrialPillarFooting} from './sister-layout.mjs';
 import {canEnterTemple,progress,altarDoor,joinReedwatchRun} from './reedwatch-lessons.mjs';
 import {saberColors} from './reedwatch-gear.mjs';
 import {give,take,count,BACKPACK_SLOTS,ITEMS} from './items.mjs';
@@ -116,9 +116,14 @@ export function tickTrial(g,dt=.05){
  const t=g.trainTest,room=t.design.activeRoom;
  if(!trialRoom(room))return;
  const q=t.reedwatch?.trials?.[room];
- if(!q||q.stage>=3)return;
+ if(!q)return;
  const p=g.players.find(a=>expeditionRoom(g,a)===room&&!a.disconnected);
  if(!p)return;
+ if(q.stage>=2&&q.pillarLayoutVersion!==2){
+  const moved=recoverTrialPillarFooting(t,p);q.pillarLayoutVersion=2;
+  if(moved)g.persist?.();
+ }
+ if(q.stage>=3)return;
  const cy=halls[q.stage],plan=encounters[q.stage];
  if(p.hp<=0||p.y>cy+(q.stage===0?152:218)){
   if(q.started){

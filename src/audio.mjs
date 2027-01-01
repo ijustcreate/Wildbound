@@ -1,3 +1,4 @@
+import {eastwoodMaterialAt} from './eastwood-lookout-layout.mjs';
 import {voidMazeAudioStrength} from './void-maze-layout.mjs';
 import {synthesizeGoldPickup} from './gold-pickup-sound.mjs';
 import {synthesizeStairSteps} from './stair-step-sound.mjs';
@@ -114,7 +115,7 @@ export function footstepMaterial(game,p){
    const home=wildHomestead(game.trainTest.design);
    return floorCue(home,x,y)||(home?.paths.some(r=>contains(r,x,y))?'stone':courtMaterial(x,y));
   }
-  return railwayFootstep(game.trainTest,x,y);
+  return eastwoodMaterialAt(game.trainTest.design,x,y,p)||railwayFootstep(game.trainTest,x,y);
  }
  if(p.groundHeight>=16&&boardTableSupport(game,x,y)>0)return 'wood';
  const ground=p.underBridge?waterBelowBridge(game,x,y):waterAt(game,x,y);

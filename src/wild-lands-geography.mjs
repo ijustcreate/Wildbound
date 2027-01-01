@@ -1,3 +1,5 @@
+import {CEMETERY_MAIN_CURVE,CEMETERY_STATION_CURVE} from './cemetery-world-layout.mjs';
+import {fourIslandAt,fourIslandMargin,fourIslandBiome,fourIslandCoreMargin,fourIslandSurface,fourIslandUniformTile} from './wild-four-islands-layout.mjs';
 import {MOSSBELL_TRAIL} from './wild-slime-hollow-site.mjs';
 import {brinebellRoadAt} from './brinebell-layout.mjs';
 import {MOONVEIL_TRAIL} from './wild-runic-sanctuary-site.mjs';
@@ -168,12 +170,13 @@ export function eastWoodlandUniformTile(x,y){
  if(edge>=-175)return null;
  return undefined;
 }
-export const wildLandsOpenOcean=(x,y)=>northDesertLandMargin(x,y)<0&&(y<0?northernCoastMargin(x,y)<0:!inWildPolygon(x,y,coast)&&!inWildPolygon(x,y,island)&&!eastWoodlandTerrain(x,y));
-export const wildLandsCoastDistance=(x,y)=>Math.min(Math.abs(northDesertLandMargin(x,y,132)),y<0?Math.abs(northernCoastMargin(x,y)):Math.min(edgeDistance(x,y,coast),edgeDistance(x,y,island),Math.abs(paintedMargin(eastWoodland,x,y,180))));
+export const wildLandsOpenOcean=(x,y)=>!fourIslandAt(x,y)&&northDesertLandMargin(x,y)<0&&(y<0?northernCoastMargin(x,y)<0:!inWildPolygon(x,y,coast)&&!inWildPolygon(x,y,island)&&!eastWoodlandTerrain(x,y));
+export const wildLandsCoastDistance=(x,y)=>Math.min(Math.abs(fourIslandMargin(x,y)),Math.abs(northDesertLandMargin(x,y,132)),y<0?Math.abs(northernCoastMargin(x,y)):Math.min(edgeDistance(x,y,coast),edgeDistance(x,y,island),Math.abs(paintedMargin(eastWoodland,x,y,180))));
 
 export const cemeteryShoreMargin=(x,y)=>paintedMargin(cemeteryShore,x,y);
 
 export function wildLandsPaintedBiome(x,y){
+ const oceanIsland=fourIslandBiome(x,y);if(oceanIsland)return oceanIsland;
  if(y<0)return northernBeachMargin(x,y)>0?'beach':'forest';
  const east=eastWoodlandTerrain(x,y);
  if(east==='forest'||east==='beach')return east;
@@ -212,7 +215,11 @@ const deltaDistance=spatialLines(BAYOU_DELTA_CHANNELS,104);
 export const bayouDeltaDistance=(x,y)=>x<12150||x>15200||y<2170||y>3260?Infinity:deltaDistance(x,y);
 export function bayouDeltaShallowAt(x,y){const distance=bayouDeltaDistance(x,y);return distance<35+4*Math.sin(x*.024+y*.018)+2*Math.sin(x*.065-y*.034);}
 
-export const WILD_TRAILS=[smooth([[.19,.20],[.205,.30],[.35,.40],[.50,.38],[.56,.50]]),smooth([[.19,.80],[.25,.70],[.37,.64],[.50,.72],[.50,.81]]),smooth([[.87,.50],[.79,.53],[.69,.49],[.61,.50]]),smooth([[.81,.20],[.81,.33],[.86,.50],[.82,.81]])];
+// The cemetery's annotated west/east road replaces its diagonal, while
+// preserving the original eastern continuation beyond the marked district.
+const previousCemeteryTrail=smooth([[.19,.80],[.25,.70],[.37,.64],[.50,.72],[.50,.81]]);
+const cemeteryTrail=[...CEMETERY_MAIN_CURVE,...previousCemeteryTrail.filter(p=>p[0]>CEMETERY_MAIN_CURVE.at(-1)[0])];
+export const WILD_TRAILS=[smooth([[.19,.20],[.205,.30],[.35,.40],[.50,.38],[.56,.50]]),cemeteryTrail,smooth([[.87,.50],[.79,.53],[.69,.49],[.61,.50]]),smooth([[.81,.20],[.81,.33],[.86,.50],[.82,.81]])];
 // Join the snow lane to the joke shop steps, skirting the east wall.
 for(const point of WILD_TRAILS[0]){
  const [x,y]=point;
@@ -232,6 +239,7 @@ for(const point of WILD_TRAILS[3]){
 WILD_TRAILS.push(smooth([[.56,.50],[.568,.507],[.581,.504],[.598,.498],[.61,.50]]));
 // The Silkfall approach turns north between the entrance lamps.
 WILD_TRAILS.push([[13617,4237],[13685,4216],[13729,4181],[13744,4139],[13744,4105]]);
+WILD_TRAILS.push(CEMETERY_STATION_CURVE);
 const trailDistance=spatialLines(WILD_TRAILS,85);
 export const JUNGLE_APPROACH_BOUNDS=Object.freeze({left:2720,top:1984,right:3460,bottom:2736});
 const jungleTrailDistance=spatialLines([WILD_TRAILS[0]],250);
@@ -245,6 +253,7 @@ export const tideglassTrailDistance=spatialLines(TIDEGLASS_PATHS,62);
 export const WILD_BRIDGES=[{id:'woodland',x:10900,y:4710,w:760,h:110},{id:'bayou',x:12960,y:3230,w:110,h:720},{id:'south',x:8870,y:7600,w:150,h:820}];
 export const WILD_BIOMES=['forest','jungle','ice','graveyard','house','beach','swamp','desert'];
 export function sketchBiome(x,y){
+ const oceanIsland=fourIslandBiome(x,y);if(oceanIsland)return oceanIsland;
  const desert=northDesertBiome(x,y);if(desert)return desert;
  const painted=wildLandsPaintedBiome(x,y);
  if(painted)return painted;
@@ -279,6 +288,7 @@ export function sketchTile(x,y){
  const tx=Math.floor(x/32),ty=Math.floor(y/32)-SKETCH_TOP;if(tx<0||ty<0||tx>=SKETCH_COLS||ty>=SKETCH_ROWS)return -1;
  const index=ty*SKETCH_COLS+tx;if(biomeCache[index]!==255)return index;
  x=tx*32+16;y=(ty+SKETCH_TOP)*32+16;
+ const added=fourIslandSurface(x,y);if(added){biomeCache[index]=WILD_BIOMES.indexOf(fourIslandBiome(x,y)||'beach');terrainCache[index]=added==='grass'?0:2;return index;}
  const desertKind=northDesertBiome(x,y);
  if(desertKind){biomeCache[index]=WILD_BIOMES.indexOf(desertKind);terrainCache[index]=0;return index;}
  const desert=northDesertLandMargin(x,y,132);
@@ -300,10 +310,11 @@ export function sketchTile(x,y){
  }
  biomeCache[index]=WILD_BIOMES.indexOf(biome);terrainCache[index]=terrain;pathCache[index]=!terrain&&trailDistance(x,y)<52?1:0;return index;
 }
-export function sketchGround(x,y){const i=sketchTile(x,y);return i<0?'beach':WILD_BIOMES[biomeCache[i]];}
-export function sketchSurface(x,y){const i=sketchTile(x,y);return i<0?'water':['grass','water','shallow'][terrainCache[i]];}
+export function sketchGround(x,y){const added=fourIslandBiome(x,y);if(added)return added;const i=sketchTile(x,y);return i<0?'beach':WILD_BIOMES[biomeCache[i]];}
+export function sketchSurface(x,y){const added=fourIslandSurface(x,y);if(added)return added;const i=sketchTile(x,y);return i<0?'water':['grass','water','shallow'][terrainCache[i]];}
 export const sandEdge=(x,y)=>sketchBeachMargin(x,y)+7*Math.sin(x*.083-y*.091)+4*Math.sin(x*.149+y*.155);
 export function sketchBeachMargin(x,y){
+ const added=fourIslandAt(x,y);if(added){const core=fourIslandCoreMargin(x,y,added);return core>=0?-Infinity:Number.isFinite(core)?Math.max(1,-core):380;}
  const desert=northDesertBiome(x,y);
  if(desert)return desert==='beach'?northDesertBeachWidth(x,y)-northDesertMargin(x,y):-Infinity;
  if(y<0)return northernBeachMargin(x,y);
@@ -330,6 +341,7 @@ function shelfVariation(x,y){
 // Continuous surface classification is for the pixel-art edge mask only. The
 // cached 32px classification above remains authoritative for movement/collision.
 export function sketchSurfaceAt(x,y){
+ const added=fourIslandSurface(x,y);if(added)return added;
  const desert=northDesertLandMargin(x,y,132);
  if(desert>=0)return 'grass';
  if(y<0)return northernSurface(Math.max(northernCoastMargin(x,y),desert));
@@ -348,6 +360,7 @@ export function sketchSurfaceAt(x,y){
 // Distance fields are 1-Lipschitz: a tile farther than its half-diagonal
 // from every wet boundary cannot contain a shoreline pixel.
 export function sketchUniformSurfaceTile(x,y){
+ const added=fourIslandUniformTile(x,y);if(added!==undefined)return added;
  if(bayouDeltaDistance(x+16,y+16)<75)return null;
  if(x>14720&&x<15712&&y>416&&y<1344)return null;
  const desert=northDesertLandMargin(x+16,y+16,132);

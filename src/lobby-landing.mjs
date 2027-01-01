@@ -1,3 +1,4 @@
+import {registerCrtSurface} from './crt-filter.mjs';
 // Only an explicit join claims a device. Pointer motion and stick drift are ignored.
 export function landingPadActive(pad) {
   return pad?.connected !== false && !!pad?.buttons?.some(button => button?.pressed || button?.value > .5);
@@ -10,7 +11,7 @@ export class LobbyLanding {
     this.node = document.createElement('section');
     this.node.className = 'lobby-landing' + (touch ? ' has-touch-landing' : '');
     this.node.setAttribute('aria-label', 'Welcome to Wildbound');
-    this.node.innerHTML = `<div class="landing-scene"><picture>${touch ? '<source media="(orientation: portrait) and (max-width: 1024px)" srcset="assets/wildbound-landing-mobile-v1.png">' : ''}<img src="assets/wildbound-landing-v1.png" alt="Wildbound: two explorers around an open magical board, with a lion and skeleton warriors in the jungle." fetchpriority="high"></picture><div class="landing-join" role="note" aria-label="Press a keyboard key or controller button to start Wildbound"><span>Press any key or controller button to start</span><small>Keyboard · Controller</small></div></div>`;
+    this.node.innerHTML = `<div class="landing-scene"><picture>${touch ? '<source media="(orientation: portrait) and (max-width: 1024px)" srcset="assets/wildbound-landing-mobile-v1.png">' : ''}<img src="assets/wildbound-landing-v1.png" alt="Wildbound: two explorers around an open magical board, with a lion and skeleton warriors in the jungle." fetchpriority="high"></picture><div class="world-crt-surface" data-crt-surface="landing" aria-hidden="true" hidden></div><div class="landing-join" role="note" aria-label="Press a keyboard key or controller button to start Wildbound"><span>Press any key or controller button to start</span><small>Keyboard · Controller</small></div></div>`;
     if (touch) {
       const entry = document.createElement('div');
       entry.className = 'landing-touch';
@@ -23,6 +24,7 @@ export class LobbyLanding {
       this.touch = touch;
     }
     area.append(this.node);
+    registerCrtSurface(this.node.querySelector('[data-crt-surface=landing]'));
     this.lastResize=-Infinity;
     window.addEventListener('resize',()=>{this.lastResize=performance.now();});
     this.sync();

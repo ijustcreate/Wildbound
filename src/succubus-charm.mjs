@@ -1,3 +1,4 @@
+import {arenaLeagueTargets} from './diagon-arena-league.mjs';
 import {ashenCombatTargets} from './ashen-duel.mjs';
 import {ITEMS,itemKind} from './items.mjs';
 import {pirateShotFloor,samePirateCombatFloor} from './pirate-combat-floor.mjs';
@@ -47,6 +48,7 @@ export function charmCanTarget(g,source,target){
  return true;
 }
 export function playerCombatTargets(g,source,enemies=g.enemies){
+ const league=arenaLeagueTargets(g,source);if(league!==null)return league;
  const ashen=ashenCombatTargets(g,source,enemies);if(ashen!==null)return ashen;
  if(g.trainTest?.design?.activeRoom==='felix-arcade')return []; // Friendly practice only.
  const owner=source?.owner??source?.id;

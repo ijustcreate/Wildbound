@@ -1,4 +1,8 @@
+import {arenaLeagueHurtPlayer,arenaLeagueAttackAllowed} from './diagon-arena-league.mjs';
+import {GUILD_ENDLESS_ROOM} from './guild-challenge-layout.mjs';
+import {guildEndlessKnockout,settleGuildEnemyDeath} from './guild-challenge-runtime.mjs';
 import {olthoiHiveTargets} from './olthoi-hive-runtime.mjs';
+import {noteMoonblossomQueenDefeat} from './moonblossom-hive-expansion.mjs';
 import {spawnHiveAcid} from './hive-acid.mjs';
 import {applyTimedStatus,captureTimedStatusFrame,finishTimedStatusFrame} from './timed-status.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
@@ -925,7 +929,7 @@ export class Game {
       // Moonblossom and Shellreef own their local safety and obstacles.
       // Its room-local coordinates must not hit the unrelated overworld
       // sanctuary circle around WORLD/2.
-      const hostile = this.mapMode==='boundless' && this.trainTest?.design.activeRoom!=='moonblossom-sanctum' && this.trainTest?.design.activeRoom!=='shellreef-hive' && !(actor.trialRole&&trialRoom(this.trainTest?.design.activeRoom)) &&
+      const hostile = this.mapMode==='boundless' && this.trainTest?.design.activeRoom!=='moonblossom-sanctum' && this.trainTest?.design.activeRoom!=='shellreef-hive' && this.trainTest?.design.activeRoom!==GUILD_ENDLESS_ROOM && !(actor.trialRole&&trialRoom(this.trainTest?.design.activeRoom)) &&
         this.enemies.includes(actor) && !['ally','neutral'].includes(actor.faction);
       const outsideSanctuary = (x - CENTER) ** 2 + (actor.y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
       // Test the clamped coordinate. Even a zero input can move an out-of-bounds
@@ -1064,6 +1068,7 @@ export class Game {
     this.log = this.log.slice(0, 5);
   }
   hurt(p, amount, source, {charge = false,shieldChecked=false,reportBlock=false,unmitigated=false,damageOrigin} = {}) {
+    if(inDiagonArena(this)&&arenaLeagueHurtPlayer(this,p,amount,source)!==null)return charge?'hit':undefined;
     if(!ashenPlayerDamageAllowed(this,p,source))return;
     if(expeditionRoom(this,p)==='felix-arcade')return; // Safe practice room, even when PvP is enabled.
     if(p.fate==='ghost'||source?.fate==='ghost')return;
@@ -1133,7 +1138,7 @@ export class Game {
     // Double the ordinary resolved hit after flat armor/gear/difficulty.
     // Raw doubling before flat mitigation would exceed 2x with armor.
     amount*=realmDamage;
-    if(amount>0&&source?.kind==='zombie')applyZombieBite(p,p.hardcore?'wild':this.difficulty);
+    if(amount>0&&source?.kind==='zombie'&&!source.guildEndless)applyZombieBite(p,p.hardcore?'wild':this.difficulty);
     const healthBefore=p.hp;
     p.hp=Math.max(0,p.hp-amount);
     const healthLost=healthBefore-p.hp;
@@ -1142,6 +1147,7 @@ export class Game {
       if(damageDebug[side])traceContact(this,side,p,source?'Resolved damage contact':'Status / environmental contact');
     }
     if(p.hp===0)p.deathFall=deathDirection(p,source);
+    if(p.hp===0&&guildEndlessKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&scoobyCaseKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&ashenKnockout(this,p))return charge?'hit':undefined;
     if(p.hp===0&&hogwartsDuelKnockout(this,p))return charge?'hit':undefined;
@@ -1184,7 +1190,7 @@ export class Game {
   attack(p, charge = 0) {
     if(p.fate==='ghost')return false;
     if(!hogwartsDuelAttackAllowed(this,p))return false;
-    if(inDiagonArena(this)&&!arenaFighter(this,p))return false;
+    if(inDiagonArena(this)&&(!arenaFighter(this,p)||!arenaLeagueAttackAllowed(this,p)))return false;
     if(p.frozen>0)return false;
     if(this.worldTravel)return false;
     if(p.heldChickenId)return throwHeldChicken(this,p);
@@ -1372,6 +1378,7 @@ export class Game {
         const chargedSlot=hands.find(({slot,item},index)=>(index===0||!item.magic)&&p.equipmentSockets?.[slot]?.includes('dark_essence'))?.slot;
         const cut=swordLoadout(p)||(!ITEMS[p.equipment.hand1]?.hockeyStick&&p.attackClip?.startsWith('scythe'));
         const dealtDamage=damageEnemy(e,appliedDamage,'physical',{g:this,p,heavy,melee:true,cut,glancing:guard,contact:struckSection,shot:chargedSlot?weaponHitContext(p,chargedSlot):undefined});
+        if(e.arenaLeagueNpc)continue; // League contacts award no world loot, status, lifesteal or combo progression.
         if(dealtDamage>0&&p.equipment.hand1==='stormcaller_blade'){
           p.stormStrikes=((p.stormStrikes||0)+1)%5;
           if(!p.stormStrikes&&e.hp>0){
@@ -2651,6 +2658,7 @@ export class Game {
     }
     separateActorBodies(this,dt);
     for (const e of this.enemies.filter((e) => e.hp <= 0 && !e.defeated)) {
+      if(settleGuildEnemyDeath(this,e))continue;
       if(e.trialRole||e.duellingClubMatch||e.scoobyCaseBoss){e.defeated=true;continue;}
       if(e.smokeMonsterRole||e.runeboundCat)voidMoonveilKill(this,e);
       if(settleSmokeMonsterDefeat(this,e))continue;
@@ -2664,7 +2672,7 @@ export class Game {
       e.defeated = true;
       e.deathTimer = 0;
       e.wasSnared = e.state === "snared";
-      spawnHiveAcid(this,e);
+      noteMoonblossomQueenDefeat(this,e);spawnHiveAcid(this,e);
       // Death is a real actor state. Rendering owns the collapse/fade window;
       // combat and AI already ignore defeated actors.
       if (!e.wasSnared) {

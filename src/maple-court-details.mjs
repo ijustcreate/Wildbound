@@ -1,4 +1,4 @@
-import {X,Y,cottages,lots,inCottage,doorNear,courtStructures} from './maple-court.mjs';
+import {X,Y,cottages,lots,inCottage,doorNear,courtStructures,earlyBird} from './maple-court.mjs';
 import {lanterns} from './maple-court-square.mjs';
 
 import {drawPixelChatText} from './pixel-chat-font.mjs';
@@ -63,6 +63,7 @@ export function neighborhoodLights(c,bounds,g,dark){
   glow(p.x,p.y-48,34,.92);glow(p.x,p.y,83,.48);
  }
  glow(X(29),Y(304)-37,99,.65);
+ if(!g.trainTest.finalGame.western){for(const dx of [-100,100]){glow(X(29)+dx,Y(304)-42,49,.66);glow(X(29)+dx,Y(304)+5,50,.26);}for(const p of earlyBird.lamps){glow(p.x,p.y-53,36,.93);glow(p.x,p.y,78,.44);}}
  for(const b of courtStructures(g.trainTest.finalGame).cottages){
   if(g.trainTest.finalGame.western){
    glow(b.entry.x,b.entry.y-32,88,.53);

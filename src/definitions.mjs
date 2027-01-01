@@ -355,11 +355,11 @@ creatures.drowned_reef={...creatureDefaults('skeleton'),name:'Drowned Reefspawn'
 Object.assign(creatures.drowned_reef.stats,{hp:52,speed:67,damage:9,detection:300,attackRange:45,windup:.48,recovery:1.5});
 Object.assign(creatures.drowned_reef.behaviors,{jump:false,melee:true,hunt:true,roam:false});
 creatures.xeno_stalker={...creatureDefaults('skeleton'),name:'Moonblossom Hive Stalker',aiKind:'xeno_stalker',faction:'enemy'};
-Object.assign(creatures.xeno_stalker.stats,{hp:112,speed:86,damage:12,detection:145,attackRange:47,windup:.55,recovery:.8});
+Object.assign(creatures.xeno_stalker.stats,{hp:112,speed:107.5,damage:12,detection:145,attackRange:47,windup:.55,recovery:.8});
 Object.assign(creatures.xeno_stalker.behaviors,{jump:false,melee:true,hunt:true,roam:false});
 creatures.xeno_stalker.lootDrops=[{item:'gold',qty:3,chance:35,source:'Hive Stalker'}];
 creatures.xeno_queen={...creatureDefaults('skeleton'),name:'Moonblossom Hive Queen',aiKind:'xeno_queen',faction:'enemy'};
-Object.assign(creatures.xeno_queen.stats,{hp:280,speed:62,damage:21,detection:145,attackRange:68,windup:.9,recovery:1.1});
+Object.assign(creatures.xeno_queen.stats,{hp:280,speed:77.5,damage:21,detection:145,attackRange:68,windup:.9,recovery:1.1});
 Object.assign(creatures.xeno_queen.behaviors,{jump:false,melee:true,hunt:true,roam:false});
 creatures.xeno_queen.lootDrops=[{item:'gold',qty:8,chance:100,source:'Hive Queen'}];
 creatures.hive_brood_egg={...creatureDefaults('beetle'),name:'Moonblossom Brood Pod',aiKind:'hive_brood_egg',faction:'enemy',stationary:true,tamable:false,startArea:'temple',testOnly:true};
@@ -367,7 +367,7 @@ Object.assign(creatures.hive_brood_egg.stats,{hp:26,speed:0,damage:0,detection:6
 Object.assign(creatures.hive_brood_egg.behaviors,{jump:false,melee:false,ranged:false,hunt:false,roam:false});
 creatures.hive_brood_egg.lootDrops=[];
 creatures.hive_skitterling={...creatureDefaults('beetle'),name:'Moonblossom Skitterling',aiKind:'hive_skitterling',faction:'enemy',tamable:false,startArea:'temple',testOnly:true};
-Object.assign(creatures.hive_skitterling.stats,{hp:36,speed:107,damage:7,detection:150,attackRange:22,windup:.34,recovery:.72});
+Object.assign(creatures.hive_skitterling.stats,{hp:36,speed:133.75,damage:7,detection:150,attackRange:22,windup:.34,recovery:.72});
 Object.assign(creatures.hive_skitterling.behaviors,{jump:false,melee:true,ranged:false,hunt:true,roam:false});
 creatures.hive_skitterling.lootDrops=[{item:'gold',qty:3,chance:20,source:'Moonblossom Skitterling'}];
 creatures.shore_goblin={...creatureDefaults('skeleton'),name:'Shore goblin',aiKind:'shore_goblin',startArea:'sand'};

@@ -1,4 +1,5 @@
 import {preloadOlthoiHiveRasters} from './olthoi-hive-art.mjs';
+import {preloadEarlyBirdFacade} from './early-bird-art.mjs';
 import {REALM_SPRITES} from './realm-art.mjs';
 import {FAUNA_SPRITES} from './realm-life.mjs';
 import { rigSubject } from "./rig-subjects.mjs";
@@ -20,7 +21,7 @@ export class Assets {
   async load() {
     const read = name => fetch(`assets/${name}.json`).then(response=>response.json());
     const [animations,library,parts,animalParts] = await Promise.all([
-      read('animations'),read('library'),read('parts'),read('animal-parts'),loadHumanoidArt(),preloadOlthoiHiveRasters(),
+      read('animations'),read('library'),read('parts'),read('animal-parts'),loadHumanoidArt(),preloadOlthoiHiveRasters(),preloadEarlyBirdFacade(),
     ]);
     this.animationBank = animations;
     this.library = Object.assign(library,parts,animalParts);

@@ -1,3 +1,12 @@
+import {GUILD_ENDLESS_ROOM,GUILD_ENDLESS_BOUNDS,GUILD_ENDLESS_VIEW} from './guild-challenge-layout.mjs';
+import {drawGuildEndlessScene} from './guild-challenge-art.mjs';
+import {guardedFirstPersonProjection,releaseFirstPersonProjection} from './first-person-projection.mjs';
+import {firstPersonCameraTarget,paintFirstPersonCamera} from './graphics-camera-zoom.mjs';
+import {eastwoodActorDepth,eastwoodFadeForView} from './eastwood-lookout-layout.mjs';
+import {createNativeRasterKey} from './native-raster-key.mjs';
+import {finishAdaptiveWorld} from './adaptive-render-backing.mjs';
+import {pixelLightQuality} from './pixel-light-quality.mjs';
+import {paintTransportBounce,paintTransportAtmosphere,transportWaterVisible} from './pixel-light-transport.mjs';
 import {drawFallbackMeadow,fallbackMeadowOptIn} from './fallback-meadow.mjs';
 import {applyCinematicWorldBlur,cinematicBlurAllowed} from './cinematic-depth-blur.mjs';
 import {drawStoryLandmarks} from './environmental-story-landmarks.mjs';
@@ -407,14 +416,7 @@ function drawRailwayTrackNative(ctx,d,route,bounds,overview,ranges){
 const previewTrees=new Set(['tree','snow_tree','palm','leafless_tree']);
 const nativeRasterTrees=new Set([...previewTrees,'grave_forest_tree']);
 const nativeRasterKinds=new Set([...nativeRasterTrees,'rock','ice_rock','forest_ruin']);
-function nativeRasterKey(o,biome,sprite,scale){
- const key=[o.id,o.kind,o.size,o.width,o.height,biome,sprite?.revision||0,scale];
- if(nativeRasterTrees.has(o.kind))key.push(o.artSourceX??o.x,o.artSourceY??o.y,(o.rootY??o.y)-o.y,o.seed,o.coconuts,o.treeType,o.treeVariant,o.variant,o.season,
-  o.leafHabit,o.autumnAccent,o.realmPalette,o.hangingMoss,forestSettings.season,forestSettings.trunkHeight,
-  forestSettings.canopyWidth,forestSettings.branchSpread,forestSettings.oak,forestSettings.birch,forestSettings.pine,
-  forestSettings.wind,forestSettings.canopySway,forestSettings.leafFlutter);
- return key.join(':');
-}
+const nativeRasterKey=createNativeRasterKey(kind=>nativeRasterTrees.has(kind),forestSettings);
 const distantRasterKey=(o,biome)=>['distant',biome,o.kind,o.treeType||'',o.autumnAccent?1:0,o.season||'',o.variant||0,Math.round(o.size/16)].join(':');
 const nativePropAtOrigin=o=>({...o,...(o.coastal&&o.kind==="rock"?{artSourceX:o.artSourceX??o.x,artSourceRootY:o.artSourceRootY??o.rootY??o.y}:{}),x:0,y:0,rootY:(o.rootY??o.y)-o.y,seed:o.seed??o.x+o.y});
 // Sample the real world anchor, species and wind phase even on a local canvas.
@@ -480,6 +482,7 @@ function propPreview(t,o,g,biome){
 // leaf/wood animation resumes at normal play distance instead of repainting
 // subpixel bark and thousands of foliage stamps on every overview frame.
 function drawDistantProp(ctx,t,tree,g,biome){
+ if(tree.eastwoodPart){drawNativePropCached(ctx,t,tree,g,biome,true);return;}
  if(tree.forestFixture){drawForestFixture(ctx,tree,t.time,1-daylight(g));return;}
  if(overviewTree(tree)){
   const cache=t.overviewTrees??=new DecorationCache(256*1024);
@@ -564,7 +567,7 @@ function drawNativePropCached(ctx,t,o,g,biome,still=false,worldFor,opticalFar=fa
   }
   const canvas=base||document.createElement('canvas');
   image={canvas,half,above,worldHeight:above+below,scale,pixels:width*height};
-  if(base)Object.assign(image,{bitmap:base,phase:0,ready:true});
+  if(base)Object.assign(image,{bitmap:base,bitmapKey:'prop:'+key+':base',phase:0,ready:true});
   else{canvas.width=width;canvas.height=height;watchRailwayRaster(canvas,'native-prop');if(!railwayRasterReady(canvas)){if(ctx)drawProp(ctx,o,t.time,worldFor?worldFor(biome):propWorldForView(g)(biome),{dynamicShadows:true});return;}paintNativeProp(image,o,g,biome,phase);}
   t.nativePropPixels=(t.nativePropPixels||0)+image.pixels;
  }else{
@@ -580,7 +583,7 @@ function drawNativePropCached(ctx,t,o,g,biome,still=false,worldFor,opticalFar=fa
   const target=streamImage(t,'prop','prop:'+key+':'+phase,{...job(image.canvas.width,image.canvas.height,image.half,image.above),phase,family:key},20);
   if(target&&target!==image.bitmap){
    image.canvas=target;
-   image.bitmap=target;image.phase=phase;
+   image.bitmap=target;image.bitmapKey='prop:'+key+':'+phase;image.phase=phase;
   }
  }
  image.seen=t.nativeDrawFrame;
@@ -589,6 +592,12 @@ function drawNativePropCached(ctx,t,o,g,biome,still=false,worldFor,opticalFar=fa
   if(ctx)drawPendingProp(ctx,t,o,g,biome,null);return;
  }
  if(!ctx)return image.canvas;
+ // Warm local raster entries share worker-owned bitmaps. Protect actual
+ // recently drawn art in worker LRU without touching speculative poses.
+ // At most once per eight rendered frames per raster; no paint/job/clone.
+ if(stream&&image.bitmap&&t.nativeDrawFrame-(image.lastStreamTouchFrame??-Infinity)>=8){
+  stream.ready.touch(image.bitmapKey,image.bitmap);image.lastStreamTouchFrame=t.nativeDrawFrame;
+ }
  ctx.imageSmoothingEnabled=false;
  if(tree&&!bare&&distant&&!still&&!opticalFar){
   ctx.save();ctx.translate(o.x,o.y);ctx.transform(1,0,Math.sin(beatTime(t.time,beats.distant,plantGroup(o.x,o.y))*1.4+(o.seed??o.x)*.017)*.003,1,0,0);
@@ -775,7 +784,7 @@ function drawRailPlayerContact(ctx,d,actor,size,renderer,g,shadows=true){
  const wet=actor.swimming||(!onCourt(g?.trainTest)&&!actor.trainRide&&!actor.trainDeck&&!actor.pirateRide&&railwayTravelSurface(d,actor.x,actor.y+(actor.characterSurfaceLift||0))==='water');
  const waterPaths=renderer?.waterShadowPaths;
  if(wet&&(!renderer||!waterPaths))return;
- const contact=actorContact(null,actor,size,true,0);contact.material=aoMaterial(d.activeRoom?'stone':actor._biome||(d.wildLands&&g?wildLandsGround(d,actor.x,actor.y):'forest'));
+ const contact=actorContact(null,actor,size,true,0);contact.quality=g?pixelLightQuality(g):undefined;contact.material=aoMaterial(d.activeRoom?'stone':actor._biome||(d.wildLands&&g?wildLandsGround(d,actor.x,actor.y):'forest'));
  if(waterPaths&&!actor.trainRide&&!actor.trainDeck&&!actor.pirateRide){contact.waterShadow=wet;contact.projectShadow=shadowWaterContact(waterPaths,actor.x,actor.y,g?.time,size);}
  if(d.activeRoom===DEN&&renderer?.dynamicShadows)contact.overhead=true;
  if(renderer&&!groundLight(actor)){
@@ -794,7 +803,7 @@ function railCharacterLighting(renderer,g,party,cars,props,visible,extra){
   return groundLift&&!source.groundLift?{...source,groundLift,height:(source.height??36)+groundLift}:source;
  }).filter(source=>visible({x:source.x,y:source.y-(source.groundLift||0)},source.radius));
  const actors=[...party,...(renderedEnemyActors(g))].filter(a=>visible(a,240));
- return outdoorLightingFrame(g,{view:renderer,sources,scenery:props,actors,active:renderer.dynamicShadows,sun});
+ return outdoorLightingFrame(g,{view:renderer,sources,scenery:props,actors,active:renderer.dynamicShadows,sun,groundAt:(x,y)=>d.activeRoom?'caverns':d.wildLands?wildLandsGround(d,x,y):'forest'});
 }
 export function drawTrainTestMap(renderer,g,w,h){return preserveDiagnosticLighting(renderer.ctx,()=>drawVisibleTrainTestMap(renderer,g,w,h));}
 function drawVisibleTrainTestMap(renderer,g,w,h){
@@ -833,6 +842,7 @@ function paintTrainTestMap(renderer,g,w,h){
  if(d.activeRoom===TWILIGHT_PYRAMID_ROOM){drawVoidPyramidRoomMap(renderer,g,w,h);return;}
  if(inHogwarts(g)){drawHogwartsMap(renderer,g,w,h);return;}
  if(drawScoobyCaseMap(renderer,g,w,h))return;
+ if(d.activeRoom===GUILD_ENDLESS_ROOM){drawSupplementalAreaMap(renderer,g,w,h);return;}
  if(hiveRoom(d.activeRoom)||inDiagon(g)||d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LOBBY_VISIT_ROOM||d.activeRoom===ASHEN_ROOM||flooZone(d.activeRoom)){drawSupplementalAreaMap(renderer,g,w,h);return;}
  if(d.activeRoom===LAGOON_GROTTO){
   const world={left:7800,top:5300,width:400,height:360};
@@ -1000,7 +1010,8 @@ function drawTrainScene(renderer,g,dt){
  beginParticleFrame(renderer.ctx,{budget:reduceFx?128:384,maxPixelFx:reduceFx?6:12,quality:reduceFx||renderer.camera.zoom<.3?.4:1});
  const costs={},start=performance.now();let last=start;const mark=name=>{const now=performance.now();costs[name]=now-last;last=now;};
  syncStationAssets(g);
- const t=g.trainTest,d=t.design,{w,h}=renderer.resize(),ctx=renderer.ctx,hollow=d.activeRoom===HOLLOW_ROOM,pitch=inQuidditch(g),arena=inDiagonArena(g);
+ const t=g.trainTest,d=t.design,{w,h}=renderer.resize(),hollow=d.activeRoom===HOLLOW_ROOM,pitch=inQuidditch(g),arena=inDiagonArena(g);
+ let ctx=renderer.ctx;
  const cottage=d.activeRoom===COTTAGE,vault=d.activeRoom===VAULTS,den=d.activeRoom===DEN,cove=d.activeRoom===COVE,caverns=d.activeRoom===LAGOON_GROTTO||cove||cottage||vault||d.activeRoom==='caverns',pyramidRoom=d.activeRoom===TWILIGHT_PYRAMID_ROOM||pyramidMazeRoom(d.activeRoom)||trialRoom(d.activeRoom),showRailway=!hiveRoom(d.activeRoom)&&!flooZone(d.activeRoom)&&d.activeRoom!==FELIX_ARCADE_ROOM&&d.activeRoom!==LOBBY_VISIT_ROOM&&!onCourt(t)&&!den&&!hollow&&!caverns&&!pyramidRoom;
  const motion=renderer.trainMotionFrame?.train===t?renderer.trainMotionFrame:null;
  const party=g.players.filter(p=>!p.room).map(p=>presentTrainActor(motion,greyhavenOutlawActor(g,expeditionPlayerPresentation(g,p))));
@@ -1078,6 +1089,10 @@ function drawTrainScene(renderer,g,dt){
   focus.x=camera.x;focus.y=camera.y;zoom=camera.zoom;
  }
  const editView=g.liveEditView;
+ const firstPerson=!castleReveal?firstPersonCameraTarget(g,renderer,focusParty,w,h):null;
+ renderer.experimentalFirstPerson=firstPerson;
+ if(!firstPerson&&(renderer.firstPersonBuffers||renderer.firstPersonProjectionBudget))releaseFirstPersonProjection(renderer);
+ if(firstPerson){focus.x=firstPerson.x;focus.y=firstPerson.y;zoom=firstPerson.zoom;}
  const road=focusParty.some(p=>p.vehicleId)&&!renderer.cameraOverride&&!d.activeRoom&&!t.wildLandsOverview&&!renderer.hordeCamera&&!editView?.expand?
   drivingCameraTarget(g,focusParty,{...focus,zoom},w,h,{bounds:overviewArea}):null;
  if(road){focus.x=road.x;focus.y=road.y;zoom=road.zoom;}
@@ -1101,6 +1116,7 @@ function drawTrainScene(renderer,g,dt){
 
  // Follow at the same native zoom as the surface; keep an enclosed room in
  // view instead of panning into empty black beyond its exterior walls.
+ if(d.activeRoom===GUILD_ENDLESS_ROOM&&!renderer.cameraOverride){const b=GUILD_ENDLESS_VIEW;const reserve=Math.min(34,h*.18);focus.x=b.x+b.w/2;zoom=Math.min(zoom,w/(b.w+12),(h-reserve)/(b.h+14));focus.y=b.y+b.h/2-reserve/(2*zoom);}
  if((hiveRoom(d.activeRoom)||d.activeRoom===WARDROBE_ROOM||d.activeRoom===ALIEN_CAVE_ROOM||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LOBBY_VISIT_ROOM||d.activeRoom===ASHEN_ROOM||flooZone(d.activeRoom))&&!renderer.cameraOverride){
   const room=(hiveRoom(d.activeRoom)?OLTHOI_HIVE_BOUNDS:null)||flooZone(d.activeRoom)?.bounds||(d.activeRoom===LOBBY_VISIT_ROOM?LOBBY_VISIT_BOUNDS:d.activeRoom===ASHEN_ROOM?ASHEN_BOUNDS:d.activeRoom===FELIX_ARCADE_ROOM?FELIX_ARCADE_BOUNDS:d.activeRoom===ALIEN_CAVE_ROOM?ALIEN_CAVE_BOUNDS:WARDROBE_ROOM_BOUNDS),hx=w/(2*zoom),hy=h/(2*zoom);
   focus.x=hx*2>=room.w?room.left+room.w/2:clamp(focus.x,room.left+hx,room.right-hx);
@@ -1146,6 +1162,7 @@ function drawTrainScene(renderer,g,dt){
  const showVoidPyramid=d.wildLands&&!d.activeRoom&&t.activeTwilightReality&&visible(NORTH_PYRAMID,400);
  ctx.fillStyle=hiveRoom(d.activeRoom)?'#18191f':d.activeRoom===ASHEN_ROOM?'#101119':d.activeRoom==='moonblossom-sanctum'?'#10182a':d.activeRoom==='verdant-glasshouse'?'#203a37':d.activeRoom===LOBBY_VISIT_ROOM?'#101619':d.activeRoom===FELIX_ARCADE_ROOM?'#13151f':d.activeRoom===WARDROBE_ROOM?'#181a1d':pyramidRoom?'#100c1b':lockboxes?'#171822':story||hogwarts||mystery?'#161820':d.wildLands?'#235765':'#31553b';ctx.fillRect(0,0,w,h);ctx.save();applyWorldCamera(ctx,camera,w,h);
  if(hiveRoom(d.activeRoom)){drawOlthoiHiveScene(renderer,g,w,h,party,trainPrompt);return;}
+ if(d.activeRoom===GUILD_ENDLESS_ROOM){t.preparing=false;drawGuildEndlessScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
  if(flooZone(d.activeRoom)){t.preparing=false;(d.activeRoom==='moonblossom-sanctum'?MOONBLOSSOM_ZONE:VERDANT_ZONE).drawScene(renderer,g,w,h,party,trainPrompt);return;}
  if(d.activeRoom===LOBBY_VISIT_ROOM){t.preparing=false;drawLobbyVisitScene(renderer,g,w,h,party,trainPrompt);return;}
  if(d.activeRoom===ASHEN_ROOM){t.preparing=false;g.scenery=[];drawAshenScene(renderer,g,w,h,bounds,party,trainPrompt);return;}
@@ -1332,7 +1349,7 @@ function drawTrainScene(renderer,g,dt){
  // rail traces remain map annotations rather than physical surfaces.
  const deferPlantTendrils=showRailway&&!t.wildLandsOverview;
  renderer.drawCombatGround(g,w,h,{omitTelegraphs:true,paintWaterDonors,deferPlantTendrils,
-  skipReflections:!camera.zoom<.75&&!party.some(p=>p.swimming)});
+  skipReflections:!camera.zoom<.75&&!party.some(p=>p.swimming)&&!(pixelLightQuality(g).water&&camera.zoom>=.75&&!d.activeRoom&&!t.wildLandsOverview&&transportWaterVisible(renderer,g,bounds,(x,y)=>railwayTravelSurface(d,x,y)))});
  if(!t.wildLandsOverview)drawReindeerFrost(ctx,t,bounds);
  const showTideglass=d.wildLands&&!d.activeRoom&&!t.wildLandsOverview&&detailZoom>=.35;
  if(showTideglass)drawTideglassGround(ctx,t,bounds);
@@ -1370,8 +1387,8 @@ function drawTrainScene(renderer,g,dt){
   ?closeCanopySubjects(canopyViewers,renderedEnemyActors(g),4,pets,g.villageFollowers||[]) :canopyViewers;
  let drawWheatLayers=false;
  for(const tree of forest){
-  if(visibleGrounding&&visible(tree,184))lightProps.push(tree);
-  if(outdoorSunShadows&&visible(tree,Math.max(184,(tree.size||0)*4.5)))castProps.push(tree);
+  if(!tree.eastwoodNoShadow&&visibleGrounding&&visible(tree,184))lightProps.push(tree);
+  if(!tree.eastwoodNoShadow&&outdoorSunShadows&&visible(tree,Math.max(184,(tree.size||0)*4.5)))castProps.push(tree);
   if(isNativeForestCanopy(tree)&&tree.treeVariant==='two-tier'||tree.realmPalette==='forbiddenForest'&&nativeRasterTrees.has(tree.kind)){
    // Tall crowns can be visible while roots are below the viewport. Cull
    // by conservative silhouette dimensions, not a symmetric large radius.
@@ -1434,7 +1451,7 @@ function drawTrainScene(renderer,g,dt){
   paintSceneryAO(ctx,renderer,forest,{bounds,baseFor:propBase,visible,cacheKey:'rail:'+String(d.activeRoom||'world')+':'+String(t.activeTwilightReality||''),reduced:siegeView,
    materialFor:(p,b)=>{const surface=railwayTravelSurface(d,b.x,b.y);return surface==='water'||surface==='shallow'?'water':aoMaterial(d.activeRoom?'stone':p._biome||(d.wildLands?wildLandsGround(d,b.x,b.y):'forest'));}});
  }
- if(editView?.shadows!==false&&playerLighting)preserveDiagnosticLighting(ctx,()=>renderer.worldLights.drawGround(ctx,playerLighting,s=>!s.redwoodTier));
+ if(editView?.shadows!==false&&playerLighting){if(playerLighting.probe)preserveDiagnosticLighting(ctx,()=>paintTransportBounce(ctx,playerLighting.probe,camera));preserveDiagnosticLighting(ctx,()=>renderer.worldLights.drawGround(ctx,playerLighting,s=>!s.redwoodTier));}
  drawCemeteryMist(ctx,cemeteryMist);drawCemeteryMist(ctx,forbiddenForestMist);
  // Behind all train/world bodies: no projected beam or lamp pixel ever covers
  // the occupied cabin. The night veil still lights the physical scene.
@@ -1701,7 +1718,7 @@ function drawTrainScene(renderer,g,dt){
     const chair=houseSeats.get(player.id)?.chair,toilet=usingToilet(g,g.players.find(p=>p.id===player.id)||player);
     const overRail=showShip&&player.pirateRide?.level==='deck'&&player.jumpHeight>=PIRATE_RAIL_HEIGHT;
     const depth=overRail?Math.max(railDepth+.1,player.y):chair?houseSeatDepth(chair):houseSofaActorDepth(g.house,player,lagoonShelfDepth(t,player,trainActorDepth(player,player.trainRide?carsFor(player):exteriorCars)));
-    return {toilet,depth:toilet?toilet.y+toilet.h+.1:player.courtSeat?player.y-32:player.bedRest?player.bedRest.y+player.bedRest.h+.1:campLogDepth(g,player)??wagonActorDepth(g,player,carActorDepth(g.house?.vehicles,player,depth,g)),player:campLogActor(g,player),houseSeat:chair};
+    return {toilet,depth:toilet?toilet.y+toilet.h+.1:player.courtSeat?player.y-32:player.bedRest?player.bedRest.y+player.bedRest.h+.1:campLogDepth(g,player)??wagonActorDepth(g,player,carActorDepth(g.house?.vehicles,player,eastwoodActorDepth(d,player,depth),g)),player:campLogActor(g,player),houseSeat:chair};
    }),
  ].sort((a,b)=>a.depth-b.depth);
  const visitors=detailZoom>=.3?mysteryVisitors(g).filter(npc=>visible(npc,60)):[];
@@ -1957,7 +1974,7 @@ if(d.activeRoom==='shadow'){
    else if(!wetPet&&editView?.shadows!==false&&enemy.hp!==0&&!(enemy.kind==='squirrel'&&enemy.squirrelTree&&enemy.groundHeight>0)){
     if(renderer.dynamicShadows&&(enemy.kind==='forest_fox'||enemy.hunterPet||den&&enemy.denSpider))drawRailPlayerContact(pen,d,enemy,size,renderer,g);
     else if(!(enemy.hunterPet&&enemy.owlVariant)&&(!renderer.dynamicShadows||!outdoorSunShadows||groundLight(enemy)))drawRailPlayerContact(pen,d,enemy,size);
-    else if(!groundLight(enemy)&&!['water','shallow'].includes(railwayTravelSurface(d,enemy.x,enemy.y)))paintActorAO(pen,enemy,size,actorContact(null,enemy,size,true,0),aoMaterial(enemy._biome));
+    else if(!groundLight(enemy)&&!['water','shallow'].includes(railwayTravelSurface(d,enemy.x,enemy.y)))paintActorAO(pen,enemy,size,{...actorContact(null,enemy,size,true,0),dynamicCast:true,quality:playerLighting?.quality},aoMaterial(enemy._biome));
    }
    drawActorGameplayFx(pen,g,enemy,size,'back');
    if(enemy.hunterPet&&(enemy.owlVariant||enemy.kind==='scooby_doo'&&enemy.swimming))
@@ -2005,7 +2022,7 @@ if(d.activeRoom==='shadow'){
  }
  if(o.wisp){drawWisp(ctx,o.wisp);continue;}
  if(o.insect){drawGraveyardCritter(ctx,o.insect,t.time);continue;}
- if(o.subject){if(o.subject.stationCat&&editView?.shadows!==false)drawRailPlayerContact(ctx,d,o.subject,34);drawStationSubject(ctx,d,o.subject,t.time,renderer,party,g);continue;}if(o.tree){ctx.save();if(canopyFocus&&inRedwood(REDWOOD_SITE,o.tree.x,o.tree.y,65))ctx.filter="blur("+(1+canopyFocus*.55)+"px)";if(!isNativeForestCanopy(o.tree)&&canopyViewers.some(p=>isOccluded(o.tree,g.spriteLibrary?.[o.tree.kind],p)))ctx.globalAlpha=.4;const biome=o.tree._biome||(d.wildLands?wildLandsGround(d,o.tree.x,o.tree.y):'forest');paintCemeteryProp(ctx,o.tree,playerLighting,graveSky,cemeteryMist,pen=>{
+ if(o.subject){if(o.subject.stationCat&&editView?.shadows!==false)drawRailPlayerContact(ctx,d,o.subject,34);drawStationSubject(ctx,d,o.subject,t.time,renderer,party,g);continue;}if(o.tree){ctx.save();if(canopyFocus&&inRedwood(REDWOOD_SITE,o.tree.x,o.tree.y,65))ctx.filter="blur("+(1+canopyFocus*.55)+"px)";if(o.tree.eastwoodPart)ctx.globalAlpha*=eastwoodFadeForView(renderer,d,o.tree,canopyViewers,dt);else if(!isNativeForestCanopy(o.tree)&&canopyViewers.some(p=>isOccluded(o.tree,g.spriteLibrary?.[o.tree.kind],p)))ctx.globalAlpha=.4;const biome=o.tree._biome||(d.wildLands?wildLandsGround(d,o.tree.x,o.tree.y):'forest');paintCemeteryProp(ctx,o.tree,playerLighting,graveSky,cemeteryMist,pen=>{
   if(o.tree.kind===COTTAGE)return drawLodge(pen,t.time,dark);
   if(o.canopyFade){drawNativeForestFade(pen,o.tree,t.time,propWorld(biome),o.canopyFade);if(o.tree.harvest&&detailZoom>=.3)drawTreeHarvestProgress(pen,o.tree,t.time);return;}
   if(o.tree.kind!=='grave_briar'&&!(o.tree.kind==='pumpkin_crop'&&t.time-o.tree.pickWiggleAt>=0&&t.time-o.tree.pickWiggleAt<.52)&&(detailZoom<.3||detailZoom<.6&&!['tree','snow_tree','palm','leafless_tree','grave_forest_tree','rock','ice_rock','forest_ruin'].includes(o.tree.kind)))drawDistantProp(pen,t,o.tree,g,biome);else drawNativePropCached(pen,t,o.tree,g,biome,false,propWorld,opticalFar(o.tree));
@@ -2023,8 +2040,8 @@ if(d.activeRoom==='shadow'){
   }
   if(opacity>0){ctx.save();ctx.globalAlpha*=opacity;drawTreeWeb(ctx,{...o.tree,webbed:true},t.time,g);ctx.restore();}
  }
- if(renderer.dynamicShadows&&canopyShadows)drawLeafShade(ctx,o.tree,g.time,g.sky?.elapsed);
- ctx.restore();continue;}if(o.player){const p=o.player;if(mireheartCaptive(g.players.find(q=>q.id===p.id)||p))continue;if(p.vehicleId||p.brinebellBoat||drawBedSleeper(ctx,p,g.time,renderer.animator))continue;const studentSize=expeditionPartyRenderSize(p,p.trainPuppy?36:p.trainStudent?TRAIN_STUDENT_RENDER_SIZE:PLAYER_RENDER_SIZE),r=p.trainRide,seat=r?.seat;
+ if(renderer.dynamicShadows&&canopyShadows)drawLeafShade(ctx,o.tree,g.time,g.sky?.elapsed,canopyFocus?null:bounds);
+ ctx.restore();continue;}if(o.player){const p=o.player;if(firstPerson?.id===p.id&&camera.zoom>1.5)continue;if(mireheartCaptive(g.players.find(q=>q.id===p.id)||p))continue;if(p.vehicleId||p.brinebellBoat||drawBedSleeper(ctx,p,g.time,renderer.animator))continue;const studentSize=expeditionPartyRenderSize(p,p.trainPuppy?36:p.trainStudent?TRAIN_STUDENT_RENDER_SIZE:PLAYER_RENDER_SIZE),r=p.trainRide,seat=r?.seat;
  if(neighborhood&&p.stun>0&&p.wireShockUntil>g.time){paintShock(ctx,p,g.time);continue;}
  if(o.toilet){drawToiletUser(ctx,p,o.toilet,g,renderer.animator,studentSize);continue;}
  if((neighborhood||t.finalGame?.homeRides?.length)&&drawYardPlayer(ctx,g,p,renderer.animator,studentSize))continue;
@@ -2239,11 +2256,16 @@ if(d.activeRoom==='shadow'){
  if(!starting&&!d.activeRoom&&!t.wildLandsOverview&&!t.activeTwilightReality&&shipView.level==='shore')preserveDiagnosticLighting(ctx,()=>drawSunriseLight(ctx,g,renderer,w,h));
  if(!neighborhood)preserveDiagnosticLighting(ctx,()=>drawTwilightWorld(renderer,g,w,h));
  if(mistTransform){ctx.save();ctx.setTransform(mistTransform);drawMistDepth(ctx,t,bounds,mistDepth===null?'all':'foreground');ctx.restore();}
+ if(playerLighting?.quality.atmosphere&&!starting&&!t.wildLandsOverview&&!t.activeTwilightReality&&shipView.level==='shore')preserveDiagnosticLighting(ctx,()=>paintTransportAtmosphere(ctx,g,renderer,{w,h,camera,scenery:lightProps,sources:playerLighting.sources,sun:playerLighting.sun,ambient:playerLighting.ambient,dt,outdoors:!d.activeRoom,rain:rainFrame?.value?.rain||0,quality:playerLighting.quality}));
  if(opticalActive)applyCinematicWorldBlur(renderer,g,w,h,party,camera,()=>{
   // Reuse this view's existing actual character-light field and the exact
   // visible bulbs reported by the station paint; do not scan the world again.
-  return {primary:playerLighting?.sources,extra:playerLighting?opticalBulbs:[...extraLights,...opticalBulbs]};
+  return {primary:playerLighting?.sources,field:playerLighting?.field,extra:playerLighting?opticalBulbs:[...extraLights,...opticalBulbs]};
  });
+ if(firstPerson){const amount=clamp((camera.zoom-1.4)/.8,0,1);renderer.firstPersonProjection=guardedFirstPersonProjection(renderer,firstPerson,w,h,amount,reduceFx);paintFirstPersonCamera(ctx,w,h,firstPerson,amount);}
+ // Native HUD boundary: the optional low-resolution world target is
+ // composited before all existing screen-space typography and map UI.
+ ctx=finishAdaptiveWorld(renderer);
  if(showCoastalSites){
   const residentLine=g.players.filter(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id))
    .map(p=>redwoodSpeech(g,p)).find(Boolean);

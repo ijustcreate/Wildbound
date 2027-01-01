@@ -153,7 +153,7 @@ export function migrateEmporiumOwl(p){
 }
 export function nearestTamable(g,p){
  const spirit=(g.ghosts||[]).filter(a=>a.ritualTiger&&a.wildTiger&&a.hp>0&&((p.room&&a.room===p.room)?Math.hypot(a.roomX-p.roomX,a.roomY-p.roomY):(!p.room&&!a.room?distance(a,p):Infinity))<=90).sort((a,b)=>((p.room&&a.room===p.room)?Math.hypot(a.roomX-p.roomX,a.roomY-p.roomY):distance(a,p))-((p.room&&b.room===p.room)?Math.hypot(b.roomX-p.roomX,b.roomY-p.roomY):distance(b,p)))[0];
- const animal=p.room?null:g.enemies.filter(e=>e.hp>0&&!e.defeated&&creatures[e.kind]?.tamable&&distance(e,p)<=90&&clearShot(g,p,e)).sort((a,b)=>distance(a,p)-distance(b,p))[0];
+ const animal=p.room?null:g.enemies.filter(e=>e.hp>0&&!e.defeated&&!e.guildEndless&&creatures[e.kind]?.tamable&&distance(e,p)<=90&&clearShot(g,p,e)).sort((a,b)=>distance(a,p)-distance(b,p))[0];
  return spirit&&(!animal||((p.room&&spirit.room===p.room)?Math.hypot(spirit.roomX-p.roomX,spirit.roomY-p.roomY):distance(spirit,p))<distance(animal,p))?spirit:animal;
 }
 export function tamePet(g,p,target=nearestTamable(g,p)){
@@ -168,7 +168,7 @@ export function tamePet(g,p,target=nearestTamable(g,p)){
   g.ghosts=g.ghosts.filter(a=>a!==target);p.hunterPet=pet;g.message('The ghost tiger accepts your call and becomes your companion.');g.onSound('magic',pet);g.persist();return true;
  }
  if(p.room)return false;
- if(!target||!g.enemies.includes(target)||!creatures[target.kind]?.tamable||target.hp<=0||distance(p,target)>90||!clearShot(g,p,target)){g.message('Approach a living lion, wolf, bat, panther, or tiger to tame it.');return false;}
+ if(!target||target.guildEndless||!g.enemies.includes(target)||!creatures[target.kind]?.tamable||target.hp<=0||distance(p,target)>90||!clearShot(g,p,target)){g.message('Approach a living lion, wolf, bat, panther, or tiger to tame it.');return false;}
  const pet=restoreHunterPet({kind:target.kind,name:target.kind[0].toUpperCase()+target.kind.slice(1),collar:p.color});
  Object.assign(pet,{id:g.nextId++,owner:p.id,x:target.x,y:target.y,hp:pet.maxHp});
  p.hunterPet=pet;g.enemies=g.enemies.filter(e=>e!==target);

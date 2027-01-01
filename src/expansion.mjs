@@ -238,7 +238,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   if(e.frozen>0||e.stun>0){e.frozen=Math.max(0,(e.frozen||0)-dt);e.stun=Math.max(0,(e.stun||0)-dt);e.moving=false;return true;}
   // Only the closest visible rival is used. A farther candidate never
   // needs a ray test once a closer unobstructed rival has been found.
-  const rival=decision(g,e,'rival',visiblePlayers.some(p=>(p.x-e.x)**2+(p.y-e.y)**2<=90000)?0:Infinity,()=>{
+  const rival=e.forestBossSkin?null:decision(g,e,'rival',visiblePlayers.some(p=>(p.x-e.x)**2+(p.y-e.y)**2<=90000)?0:Infinity,()=>{
   let closest=null,best=300*300;
   for(const q of g.enemies){
     if(q===e||q.hp<=0||!(spider?['wasp','bee','beetle'].includes(q.kind):isSpider(q)))continue;
@@ -258,7 +258,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   if(e.state==='recover'&&e.timer>0){e.timer-=dt;return true;}
   let target=targets.sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];
   let pursuitLeash=null;
-  if (adultSpider(e)) {
+  if (adultSpider(e)&&!e.forestBossSkin) {
     const web = (g.webs || []).filter(w => !w.wildColonyLink&&(w.group === e.group || Math.hypot(e.x-w.x,e.y-w.y)<w.radius+30)).sort((a,b)=>Math.hypot(e.x-a.x,e.y-a.y)-Math.hypot(e.x-b.x,e.y-b.y))[0];
     if (web) {
       if(target){

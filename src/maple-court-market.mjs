@@ -7,7 +7,8 @@ import {homePose,paintResident} from './maple-court-home-art.mjs';
 import {drawWorldSpeech} from './pixel-chat.mjs';
 import {speechMouth} from './dialogue-mouth.mjs';
 import {courtSeatPose} from './maple-court-life.mjs';
-import {X,Y,seats,inCottage} from './maple-court.mjs';
+import {X,Y,seats,inCottage,earlyBird} from './maple-court.mjs';
+import {drawEarlyBirdFacade,paintCafeTable,paintCafeChair,paintCafePlanter,paintCafeUmbrella,paintCafeStage,paintCafeLamp,paintCafeBorder} from './early-bird-art.mjs';
 import {neighbors,residents,standOpen} from './maple-court-people.mjs';
 import {drawShopShell} from './diagon-shop-architecture.mjs';
 import {SHOP_FRONTAGES} from './diagon-shop-frontages.mjs';
@@ -33,7 +34,27 @@ function counter(c,g,x,y){
 export function drawMarket(bounds,g,objects,mini,animator){
  const queue=(depth,courtPaint)=>objects.push({depth,courtPaint});
  const visible=(x,y,r)=>x+r>=bounds.left&&x-r<=bounds.right&&y+r>=bounds.top&&y-r<=bounds.bottom;
- if(visible(shop.x,shop.y,200)){
+ if(visible(shop.x+70,shop.y,350)){
+  if(!g.trainTest?.finalGame?.western){
+   queue(Y(304)-2,c=>{
+    if(!drawEarlyBirdFacade(c,earlyBird,g.time,mini)){
+     drawShopShell(c,shop,1,false);breadSign(c,shop.x,shop.y+1,g);
+    }
+   });
+   queue(Y(304)-125,c=>paintCafeBorder(c,earlyBird));
+   queue(earlyBird.stage.top-9,c=>paintCafeStage(c,earlyBird.stage));
+   for(const p of earlyBird.lamps)queue(p.y,c=>paintCafeLamp(c,p));
+   for(const table of earlyBird.tables){
+    queue(table.y,c=>paintCafeTable(c,table));
+    if(table.umbrella)queue(table.y+18,c=>paintCafeUmbrella(c,table,g.players.some(p=>Math.hypot(p.x-table.x,p.y-table.y)<50)));
+   }
+   for(const seat of earlyBird.seats){
+    queue(seat.y-35,c=>paintCafeChair(c,seat,false));
+    queue(seat.y+2,c=>paintCafeChair(c,seat,true));
+   }
+   for(const p of earlyBird.planters)queue(p.y,c=>paintCafePlanter(c,p));
+  }else{
+
   queue(Y(304)-100,c=>bakeryMat(c,shop.x,Y(305)));
   queue(Y(304),c=>{
    drawShopShell(c,shop,1,false);
@@ -41,6 +62,7 @@ export function drawMarket(bounds,g,objects,mini,animator){
    fixture(c,g,'breadtable',X(24),Y(304)+1,60,47);
    fixture(c,g,'floursack',X(34),Y(304),40,44);
   });
+   }
  }
  if(mini)return;
  drawVisits(g,queue,visible,animator);
@@ -60,7 +82,7 @@ export function drawMarket(bounds,g,objects,mini,animator){
  if(!animator)return;
  const actors=residents(g);
  for(const [i,a] of actors.entries()){
-  if(!visible(a.x,a.y,70)||a.indoors&&!g.players.some(p=>inCottage(neighbors[i].home,p)))continue;
+  if(a.cafeDoorIdle||!visible(a.x,a.y,70)||a.indoors&&!g.players.some(p=>inCottage(neighbors[i].home,p)))continue;
   const home=yardPose(a,g.time)??homePose(a);
   const pose=home?.actor??(a.courtSeat?courtSeatPose(g,a,a.size):a);
   const seat=a.courtSeat&&seats.find(s=>s.id===a.courtSeat);

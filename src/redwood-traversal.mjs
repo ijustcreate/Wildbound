@@ -3,7 +3,7 @@ import {tickWingFlight} from './wing-flight.mjs';
 import {canTurnFromMovement} from './ranged-aim.mjs';
 import {
  REDWOOD_GUIDE,REDWOOD_HEIGHTS,REDWOOD_HOLLOWS,REDWOOD_SITE,
- inRedwood,redwoodDeckAt,redwoodGroundBlocked,redwoodHomeBlocked,
+ inRedwood,redwoodDeckAt,redwoodGroundBlocked,redwoodHomeBlocked,redwoodLandingRailBlocked,
 } from './redwood-layout.mjs';
 
 const guides=new WeakMap();
@@ -13,6 +13,9 @@ const eligible=(t,p)=>t?.design.wildLands&&
  !(t.expeditionRoomActors&&p.wildLandsRoom!==undefined?p.wildLandsRoom:t.design.activeRoom)&&
  !p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.room;
 const atTier=(tier,p)=>tier===0||redwoodDeckAt(tier,p.x,p.y,5);
+const safeFooting=(tier,p)=>atTier(tier,p)&&!redwoodHomeBlocked(tier,p.x,p.y,4)&&!redwoodLandingRailBlocked(tier,p.x,p.y,4);
+function nearbyFooting(tier,p){for(let r=6;r<=90;r+=6)for(let i=0;i<16;i++){const a=i*Math.PI/8,q={x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r};if(safeFooting(tier,q))return q;}return null;}
+
 
 export function redwoodTier(t,p){
  return eligible(t,p)&&REDWOOD_HEIGHTS[p.redwoodTier]>0?p.redwoodTier:0;
@@ -40,24 +43,23 @@ export function restoreRedwoodFooting(t,p){
  if(p.redwoodFall){const safe=redwoodCheckpointPlayer(t,p);Object.assign(p,safe);delete p.redwoodFall;}
  const tier=redwoodTier(t,p);
  if(!tier)return false;
- if(atTier(tier,p)&&!redwoodHomeBlocked(tier,p.x,p.y,4)){
+ if(safeFooting(tier,p)){
   place(p,p.x,p.y,tier);
   return true;
  }
- const hollow=REDWOOD_HOLLOWS.find(link=>link.upper===tier);
- if(!hollow)return false;
- place(p,hollow.b.x,hollow.b.y,tier);
+ const hollow=REDWOOD_HOLLOWS.find(link=>link.upper===tier),safe=nearbyFooting(tier,p)||hollow?.b;
+ if(!safe)return false;
+ place(p,safe.x,safe.y,tier);
  return true;
 }
 
 export function redwoodCheckpointPlayer(t,p){
  const tier=p.redwoodFall?.tier||redwoodTier(t,p);
  if(!eligible(t,p)||!tier||!REDWOOD_HEIGHTS[tier])return p;
- if(!p.redwoodFall&&atTier(tier,p)&&!redwoodHomeBlocked(tier,p.x,p.y,4))return p;
+ if(!p.redwoodFall&&safeFooting(tier,p))return p;
  const saved={...p},fall=p.redwoodFall;
  const last=fall?{x:fall.lastX,y:fall.lastY}:null;
- const safe=last&&atTier(tier,last)&&!redwoodHomeBlocked(tier,last.x,last.y,4)?last:
-  REDWOOD_HOLLOWS.find(link=>link.upper===tier).b;
+ const safe=last&&safeFooting(tier,last)?last:nearbyFooting(tier,last||p)||REDWOOD_HOLLOWS.find(link=>link.upper===tier).b;
  place(saved,safe.x,safe.y,tier);
  return saved;
 }
@@ -121,6 +123,7 @@ function stepAcross(p,tier,x,y,airborne){
  if(!inRedwood(REDWOOD_SITE,x,y,2))return false;
  if(p.redwoodFall)return !redwoodGroundBlocked(x,y,6,p.jumpHeight||0);
  if(redwoodHomeBlocked(tier,x,y,6))return false;
+ if(!p.wingHover&&(p.jumpHeight||0)<18&&redwoodLandingRailBlocked(tier,x,y,6,p))return false;
  if(!redwoodDeckAt(tier,x,y,2)&&!p.wingHover&&!airborne)return false;
  return true;
 }

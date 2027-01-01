@@ -8,6 +8,7 @@ import {contactCandidates} from './enemy-separation.mjs';
 import {enemyAirContactCanReach} from './enemy-flight-combat.mjs';
 import {MOONBLOSSOM_ROOM,MOONBLOSSOM_HEARTH,MOONBLOSSOM_BOUNDS,moonblossomBlocked} from './moonblossom-sanctum-layout.mjs';
 const KIND='xeno_stalker',QUEEN='xeno_queen',KEY=MOONBLOSSOM_ROOM+':hive-v1';
+export const MOONBLOSSOM_HIVE_KEY=KEY;
 export const HIVE_SPAWNS=Object.freeze([
  {key:'hive-0',kind:KIND,x:155,y:275},{key:'hive-1',kind:KIND,x:442,y:278},
  {key:'hive-2',kind:KIND,x:160,y:125},{key:'hive-3',kind:KIND,x:400,y:125},
@@ -63,7 +64,8 @@ function hiveGrid(r){
    }
    edges.set(id,out);return out;
  };
- const grid={nodes,good,near,blocked};hiveGrids.set(r,grid);return grid;
+ const nearby=(p,r)=>{const out=[];for(let j=Math.max(0,Math.floor((p.y-r)/spacing));j<=Math.min(rows-1,Math.floor((p.y+r)/spacing));j++)for(let i=Math.max(0,Math.floor((p.x-r)/spacing));i<=Math.min(cols-1,Math.floor((p.x+r)/spacing));i++)out.push(nodes[j*cols+i]);return out;};
+ const grid={nodes,good,near,blocked,nearby};hiveGrids.set(r,grid);return grid;
 }
 function liveBodyClear(g,e){
  // Match the native movement body radii and scene filtering. If an actor
@@ -73,17 +75,17 @@ function liveBodyClear(g,e){
  return (x,y)=>bodies.every(b=>(x-b.x)**2+(y-b.y)**2>=b.r2-.00001);
 }
 function grovePath(e,target,bodyClear=null,goalReach=36){
- const r=actorRadius(e),{nodes,good,near,blocked}=hiveGrid(r);
+ const r=actorRadius(e),{nodes,good,near,blocked,nearby}=hiveGrid(r);
  const routeBlocked=(x,y)=>blocked(x,y)||bodyClear&&!bodyClear(x,y);
- const starts=nodes.filter(n=>gap(e,n)<=32&&good(n.id)&&!routeBlocked(n.x,n.y)&&segmentOpen(e,n,routeBlocked,3,true)).sort((a,b)=>gap(e,a)-gap(e,b)).slice(0,6);
- const goals=new Set(nodes.filter(n=>gap(n,target)<=goalReach&&good(n.id)&&!routeBlocked(n.x,n.y)&&segmentOpen(n,target,(x,y)=>moonblossomBlocked(x,y,2),4,true)).map(n=>n.id));
+ const starts=nearby(e,32).filter(n=>gap(e,n)<=32&&good(n.id)&&!routeBlocked(n.x,n.y)&&segmentOpen(e,n,routeBlocked,3,true)).sort((a,b)=>gap(e,a)-gap(e,b)).slice(0,6);
+ const goals=new Set(nearby(target,goalReach).filter(n=>gap(n,target)<=goalReach&&good(n.id)&&!routeBlocked(n.x,n.y)&&segmentOpen(n,target,(x,y)=>moonblossomBlocked(x,y,2),4,true)).map(n=>n.id));
  if(!starts.length||!goals.size)return [];
  const cost=new Float32Array(nodes.length).fill(Infinity),parent=new Int32Array(nodes.length).fill(-1),closed=new Uint8Array(nodes.length),open=[];
  for(const n of starts){cost[n.id]=gap(e,n);open.push(n.id);}
  let found=-1;
  // At most 1520 room cells; obstacle routes resolve infrequently, never a
  // separate search per frame or a sixteen-hundred-square world request.
- for(let i=0;open.length&&i<nodes.length;i++){
+ for(let i=0;open.length&&i<Math.min(nodes.length,2200);i++){
    let best=0,value=Infinity;for(let j=0;j<open.length;j++){const n=open[j],v=cost[n]+Math.max(0,gap(nodes[n],target)-goalReach);if(v<value){best=j;value=v;}}
    const id=open.splice(best,1)[0];if(closed[id])continue;closed[id]=1;
    if(goals.has(id)){found=id;break;}
@@ -169,15 +171,18 @@ export function seedHiveAliens(g,zone){
   placed.push({...s,...point,r});
  }
  seeded[KEY]=true;delete t.xenoSeedRetryAt;
- for(const [i,s] of placed.entries()){
+ for(const [i,s] of placed.entries())spawnMoonblossomAlien(g,s,i);
+ return true;
+}
+export function spawnMoonblossomAlien(g,s,i=0){
    const cfg=creatures[s.kind],e={id:g.nextId++,kind:s.kind,skin:s.kind,name:cfg.name,group:MOONBLOSSOM_ROOM+':hive',
     gardenZone:MOONBLOSSOM_ROOM,xenoSpawnId:s.key,x:s.x,y:s.y,homeX:s.x,homeY:s.y,hp:cfg.stats.hp,maxHp:cfg.stats.hp,
     speed:cfg.stats.speed,damage:cfg.stats.damage,hitRadius:s.kind===QUEEN?25:13,boss:s.kind===QUEEN,
     faction:'enemy',state:'hunt',faceX:0,faceY:1,step:0,attack:0,flash:0,cooldown:1.25,dx:0,dy:0,timer:1,tacticTime:1.6,
     orbit:i%2?1:-1,temperament:'patient',xenoCooldown:1.1+i*.13,xenoPhase:'idle',xenoPhaseTime:0,xenoPhaseDuration:0};
    g.configureCreature(e,false);g.enemies.push(e);
- }
- return true;
+
+ return e;
 }
 export function tickHiveAlien(g,e,dt,targets){
  if(!kindOf(e))return false;
@@ -189,6 +194,11 @@ export function tickHiveAlien(g,e,dt,targets){
  e.xenoPhaseTime=(e.xenoPhaseTime||0)+dt;e.moving=false;
  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
  if(e.frozen>0||e.stun>0||e.sleeping>0){if(attackPhase(e))recover(e);e.animationAction='idle';return true;}
+ if(e.hiveVentEmergence){
+  const v=e.hiveVentEmergence;v.age=(v.age||0)+dt;const d=facing(e,v.to);
+  if(d>2&&v.age<=v.duration){const step=Math.min(d,Math.max(30,e.speed)*dt);g.moveActor(e,e.faceX*step,e.faceY*step);phase(e,'stalk');e.animationAction='walk';e.moving=true;return true;}
+  delete e.hiveVentEmergence;e.xenoCooldown=Math.max(e.xenoCooldown,1);idle(e);return true;
+ }
  const valid=targets.filter(p=>legalTarget(e,p));
  const chosen=valid.reduce((a,b)=>!a||gap(e,b)<gap(e,a)?b:a,null);
  const attack=e.xenoAttack,details=profile(e)[attack];

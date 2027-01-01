@@ -54,11 +54,23 @@ function drawHomesteadPaths(c,house,western=false){
   const dx=WILD_HOMESTEAD.x-800,dy=WILD_HOMESTEAD.y-800,terrain=Array(2500).fill('grass'),tiles=[];
   for(let j=0;j<50;j++)for(let i=0;i<50;i++){
    const x=i*32,y=j*32,px=dx+x+16,py=dy+y+16;
-   if(house.paths.some(r=>px>=r.x&&px<r.x+r.w&&py>=r.y&&py<r.y+r.h)){
+   if(house.paths.some(r=>!r.curvedFront&&!r.steppingStone&&px>=r.x&&px<r.x+r.w&&py>=r.y&&py<r.y+r.h)){
     terrain[j*50+i]='path';tiles.push({x,y});
    }
   }
-  yard={terrain,tiles,dx,dy};paving.set(house,yard);
+  yard={terrain,tiles,dx,dy,steps:house.paths.filter(r=>r.steppingStone)};
+  const rows=house.villaFrontWalk;
+  if(rows?.length){
+   const left=Math.floor(Math.min(...rows.map(r=>r.x))/32)*32,top=rows[0].y,right=Math.ceil(Math.max(...rows.map(r=>r.x+r.w))/32)*32,bottom=rows.at(-1).y+rows.at(-1).h;
+   const raster=document.createElement('canvas');raster.width=right-left;raster.height=bottom-top;
+   const pen=raster.getContext('2d');pen.translate(-left,-top);pen.imageSmoothingEnabled=false;
+   const mask=new Path2D();mask.moveTo(rows[0].x,top);for(const row of rows)mask.lineTo(row.x,row.y+row.h/2);
+   mask.lineTo(rows.at(-1).x,bottom);mask.lineTo(rows.at(-1).x+rows.at(-1).w,bottom);
+   for(const row of rows.slice().reverse())mask.lineTo(row.x+row.w,row.y+row.h/2);mask.lineTo(rows[0].x+rows[0].w,top);mask.closePath();
+   pen.save();pen.clip(mask);for(let y=Math.floor(top/32)*32;y<bottom;y+=32)for(let x=left;x<right;x+=32)drawPavingTile(pen,{},x,y);
+   pen.restore();yard.curve={raster,left,top,mask};
+  }
+  paving.set(house,yard);
  }
  c.save();c.translate(yard.dx,yard.dy);
  for(const {x,y} of yard.tiles){
@@ -67,6 +79,17 @@ function drawHomesteadPaths(c,house,western=false){
   c.fillStyle='#91613d';c.fillRect(x+((x+y)%13)+4,y+7,5,2);c.fillStyle='#c99153';c.fillRect(x+16,y+22,7,2);
  }
  c.restore();
+ // Small irregular stone faces set flush into the grass. Pixel-stair silhouette,
+ // beveled upper-left rim and interrupted highlight, rather than more paving tiles.
+ for(const r of yard.steps){
+  const {x,y,w,h}=r,i=r.steppingStone;
+  c.fillStyle='#484f42';c.fillRect(x+3,y+h-3,w-6,3);c.fillRect(x+1,y+4,w-2,h-7);
+  c.fillStyle=western?'#a68b69':'#a2a69b';c.fillRect(x+2,y+3,w-4,h-7);c.fillRect(x+5,y+1,w-10,h-4);
+  c.fillStyle=western?'#c2a581':'#c5c7b9';c.fillRect(x+5,y+1,w-11,2);c.fillRect(x+2,y+4,2,h-8);
+  c.fillStyle=western?'#8c765d':'#7d8a7e';c.fillRect(x+5,y+h-5,w-10,2);c.fillRect(x+w-4,y+5,2,h-9);
+  c.fillStyle='#d2d5be';c.fillRect(x+7+i*2,y+4,4,1);c.fillStyle='#92998d';c.fillRect(x+w-10,y+7,3,2);
+ }
+ if(yard.curve){const {raster,left,top,mask}=yard.curve;if(western){c.fillStyle='#b27a48';c.fill(mask);}else c.drawImage(raster,left,top);}
 }
 
 function drawWallGroundShadow(c,wall){

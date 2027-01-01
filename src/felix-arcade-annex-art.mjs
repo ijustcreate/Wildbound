@@ -1,3 +1,4 @@
+import {drawApprovedArcadeSign} from './felix-arcade-approved-signs.mjs';
 // Original native-pixel extension to Felix's arcade. Furniture is drawn at
 // expedition scale: 1 world pixel matches the main arcade's cabinet recipes.
 import {paintMicroCabinetLogo} from './felix-arcade-micro-logos.mjs';
@@ -65,7 +66,7 @@ export function drawArcadeAnnexGround(c){
  const sx=617;
  px(c,'#171522',sx-61,2,122,23);px(c,'#795063',sx-59,3,118,21);
  px(c,'#262237',sx-56,5,112,17);px(c,'#578a92',sx-53,6,106,1);px(c,'#b68382',sx-53,20,106,1);
- text(c,'GAME GALLERY',sx,10,'#f9db9e',2);
+ drawApprovedArcadeSign(c,'wildbound-arcade',sx-27,7);
  lamp(c,A.left+14,15);lamp(c,A.right-14,15);
  px(c,'#201b29',A.left-5,A.bottom,A.right-A.left+10,9);px(c,'#76516b',A.left-4,A.bottom,A.right-A.left+9,4);
  px(c,'#d09b8b',A.left-3,A.bottom+1,A.right-A.left+7,1);px(c,'#40727d',A.left-3,A.bottom+4,A.right-A.left+7,1);
@@ -153,7 +154,7 @@ function paintSkeeLane(c,o){
  for(const d of [-1,1]){const xx=d*25-2;r('#3f3545',xx,hy-12,5,11);r('#986d54',xx+1,hy-11,2,8);r('#151925',xx-2,hy-2,8,3);}
  r('#1b1d29',-30,-hy-27,60,44);r('#543547',-28,-hy-26,56,43);r('#b2745f',-27,-hy-25,54,2);r('#b97866',-27,-hy-25,2,38);
  r('#252338',-25,-hy-22,50,14);r('#6d4754',-23,-hy-21,46,1);
- paintMicroCabinetLogo(c,'skee-ball',(u,v,col)=>r(col,u-9,v-hy-18,1,1));
+ drawApprovedArcadeSign(c,'skee-ball',x-21,y-hy-20);
  r('#21252d',-24,-hy-7,48,15);r('#5c5556',-22,-hy-5,44,1);
 
  // Cabinet side apron, shadow, track and back rails.

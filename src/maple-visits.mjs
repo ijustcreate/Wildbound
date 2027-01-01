@@ -14,6 +14,7 @@ export function courtSpeech(g,actor,text){
 export function shopPosition(v,p){
  return carProject(v,p.shopSide??29,p.shopAlong??61);
 }
+import {PARK_SHIFT} from './maple-park-layout.mjs';
 import {X,Y,poles,makeCourtCars} from './maple-court.mjs';
 
 export const flavors=['Strawberry','Honey','Mint'];
@@ -69,7 +70,7 @@ export function hidingSpot(g,index){
  const car=g.trainTest.finalGame.courtCars?.[0]||parked[0];
  return [
   {x:car.x,y:car.y+32,hint:'under the car near the Park house'},
-  {x:X(180),y:Y(-12),hint:'in the side garden west of the Park house'},
+  {x:X(180),y:Y(-12+PARK_SHIFT),hint:'in the side garden west of the Park house'},
   {x:X(82),y:Y(81),lift:48,hint:'up the tree north of the lemonade stand'}
  ][index];
 }

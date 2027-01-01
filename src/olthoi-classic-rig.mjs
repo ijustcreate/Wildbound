@@ -96,12 +96,12 @@ export function defaultClassicOlthoiMotion(kind){
  m.clips.hiveDig=clip(m,10,12,true,Array.from({length:12},(_,i)=>[i,care(i,true)]));
  m.clips.hiveTend=clip(m,10,12,true,Array.from({length:12},(_,i)=>[i,care(i,false)]));
  m.clips.idle=clip(m,10,12,true,Array.from({length:12},(_,i)=>[i,idle(i)]));
- for(const [action,speed,fps]of [['walk',1,12],['run',1.3,18],['charge',1.5,22],['fly',1,23]])m.clips[action]=clip(m,fps,12,true,Array.from({length:12},(_,i)=>[i,gait(i,speed)]));
- m.clips.windup=clip(m,12,10,false,[[0,{}],[3,strike(.45)],[9,strike(1)]]);
- m.clips.attack=clip(m,22,9,false,[[0,strike(1)],[2,strike(.25,.75,0,1)],[4,strike(0,1,0,1)],[6,strike(0,.7)],[8,strike(0,.25)]]);
- m.clips.recover=clip(m,12,10,false,[[0,strike(0,.55)],[4,strike(0,.2)],[9,{}]]);
- m.clips.cast=clip(m,12,10,false,[[0,{}],[4,strike(.5,0,.5)],[9,strike(.8,0,1)]]);
- m.clips.cast_release=clip(m,20,8,false,[[0,strike(.8,0,1)],[2,strike(.15,.55,1)],[4,strike(0,.35,.2)],[7,{}]]);
+ for(const [action,speed,fps]of [['walk',1,15],['run',1.3,22.5],['charge',1.5,27.5],['fly',1,28.75]])m.clips[action]=clip(m,fps,12,true,Array.from({length:12},(_,i)=>[i,gait(i,speed)]));
+ m.clips.windup=clip(m,15,10,false,[[0,{}],[3,strike(.45)],[9,strike(1)]]);
+ m.clips.attack=clip(m,27.5,9,false,[[0,strike(1)],[2,strike(.25,.75,0,1)],[4,strike(0,1,0,1)],[6,strike(0,.7)],[8,strike(0,.25)]]);
+ m.clips.recover=clip(m,15,10,false,[[0,strike(0,.55)],[4,strike(0,.2)],[9,{}]]);
+ m.clips.cast=clip(m,15,10,false,[[0,{}],[4,strike(.5,0,.5)],[9,strike(.8,0,1)]]);
+ m.clips.cast_release=clip(m,25,8,false,[[0,strike(.8,0,1)],[2,strike(.15,.55,1)],[4,strike(0,.35,.2)],[7,{}]]);
  m.clips.hurt=clip(m,18,7,false,[[0,{}],[2,strike(.2,0,0,-1)],[3,{head:[1,-3,-3],neck:[1,-2,-2],chest:[.6,-1,-1],clawTipL:[-2,-4,-3],clawTipR:[3,-4,-3]}],[6,{}]]);
  function death(t){const p={};for(const [n,j]of Object.entries(m.joints)){const [x,y,z]=j.position;const v=t*t*(3-2*t);p[n]=[v*(z*.27+Math.sign(x)*2),v*(y*.08-4),-v*z*.82];}return p;}
  m.clips.death=clip(m,14,15,false,[[0,{}],[4,death(.24)],[9,death(.85)],[14,death(1)]]);
@@ -123,5 +123,5 @@ export function classicOlthoiAction(a){
  if(a.moving||a.state==='charge')return a.kind==='olthoi_classic_scout'?'fly':a.state==='charge'?'run':'walk';
  return 'idle';
 }
-export function classicOlthoiFrame(a,time,m=classicOlthoiMotions[a.kind],action=classicOlthoiAction(a)){const clip=m.clips[action]||m.clips.idle;if(Number.isFinite(a.playerFrame))return a.playerFrame;const s=a.speciesCombat;if(action==='death')return (a.deathTimer||0)*clip.fps;if(action==='hurt')return (1-Math.min(1,(a.flash||0)/.22))*(clip.length-1);if(action==='cast_release')return (1-Math.min(1,(a.spitTime||0)/.6))*(clip.length-1);if(['windup','cast','attack','recover'].includes(action)&&s)return (1-Math.max(0,s.remaining)/Math.max(.01,s.duration))*(clip.length-1);return time*clip.fps+(a.id||0)*.41;}
+export function classicOlthoiFrame(a,time,m=classicOlthoiMotions[a.kind],action=classicOlthoiAction(a)){const clip=m.clips[action]||m.clips.idle;if(Number.isFinite(a.playerFrame))return a.playerFrame;const s=a.speciesCombat;if(action==='death')return (a.deathTimer||0)*clip.fps;if(action==='hurt')return (1-Math.min(1,(a.flash||0)/.22))*(clip.length-1);if(action==='cast_release')return (1-Math.min(1,(a.spitTime||0)/.48))*(clip.length-1);if(['windup','cast','attack','recover'].includes(action)&&s)return (1-Math.max(0,s.remaining)/Math.max(.01,s.duration))*(clip.length-1);return time*clip.fps+(a.id||0)*.41;}
 export function classicOlthoiPose(a,time,m=classicOlthoiMotions[a.kind]){const action=classicOlthoiAction(a);return poseAt(m,action,classicOlthoiFrame(a,time,m,action));}

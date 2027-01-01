@@ -1,5 +1,6 @@
 // Solid equipment and its work positions share one definition, in street units.
 // The last four fields give the footprint and the height for cast shadows.
+import {PARK_SHIFT} from './maple-park-layout.mjs';
 const plans=[
  [['grill',49,-4,44,26,36],['picnic',55,-4,52,30,19],['chair',55,-1.6,21,21,22,2],
   ['bike',67,-3,0,0,0],['ball',61,-3,0,0,0],['sand',89,-3,96,59,6],['scooter',84,-7,30,12,27]],
@@ -27,7 +28,7 @@ const roles=[
 export function makeYard(i,X,Y){
  const props=plans[i].map(([kind,u,v,w,h,z,artTurn=0],slot)=>({
   yardKey:"yard:"+i+":"+slot,
-  kind,x:X(u)-w/2,y:Y(v)-h/2,w,h,z,artTurn,cx:X(u),cy:Y(v)
+  kind,x:X(u)-w/2,y:Y(v+(i===1?PARK_SHIFT:0))-h/2,w,h,z,artTurn,cx:X(u),cy:Y(v+(i===1?PARK_SHIFT:0))
  }));
  const jobs=roles[i].map(([k,action,dx,dy,faceX,faceY])=>{
   const f=props[k];

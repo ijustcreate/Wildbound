@@ -1,3 +1,4 @@
+import {beginGpuPass,endGpuPass} from './gpu-performance.mjs';
 import {beats,beatFrame} from './pixel-beats.mjs';
 import {pixelLightQuality} from './pixel-light-quality.mjs';
 import {SCHLICK_WATER_GLSL,paintPixelCaustics} from './pixel-water-atmosphere.mjs';
@@ -55,7 +56,7 @@ export function drawWaterSurface(c,g,x,y,w,h,options={}){
  const t=g.time||0,quality=pixelLightQuality(g),optics=options.fineIce?0:quality.water;
  if(renderer){
   const r=renderer,frame=beatFrame(t,beats.water);
-  if(frame!==r.frame||r.lastQuality!==optics){r.gl.uniform1f(r.time,frame/beats.water);r.gl.uniform1f(r.quality,optics);r.lastQuality=optics;r.gl.drawArrays(r.gl.TRIANGLE_STRIP,0,4);r.pen.drawImage(r.canvas,0,0);r.frame=frame;r.patterns=new WeakMap();r.finePatterns=new WeakMap();}
+  if(frame!==r.frame||r.lastQuality!==optics){r.gl.uniform1f(r.time,frame/beats.water);r.gl.uniform1f(r.quality,optics);r.lastQuality=optics;const gpuToken=beginGpuPass(r.gl,'water tile');try{r.gl.drawArrays(r.gl.TRIANGLE_STRIP,0,4);}finally{endGpuPass(gpuToken);}r.pen.drawImage(r.canvas,0,0);r.frame=frame;r.patterns=new WeakMap();r.finePatterns=new WeakMap();}
   const fine=options.fineIce===true,patterns=fine?r.finePatterns:r.patterns;
   let pattern=patterns.get(c);
   if(!pattern){

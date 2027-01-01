@@ -1,4 +1,4 @@
-import {FOREST_ENCOUNTERS,forestAt,forestMargin,forestTrailAt,forestMainTrailAt,forestMainTrailDistance} from './hogwarts-forest-layout.mjs';
+import {FOREST_ENCOUNTERS,FOREST_SPIDER_BOSSES,ancientTarantulaIslet,forestAt,forestMargin,forestMainAt,forestMainMargin,forestTrailAt,forestMainTrailAt,forestMainTrailDistance} from './hogwarts-forest-layout.mjs';
 import {daylight} from './night-cycle.mjs';
 import {GHOST_EQUIPMENT} from './items.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
@@ -19,7 +19,7 @@ function dressDarkSpirit(e,record){
   appearance:{...DEFAULT_APPEARANCE,skin:'#24232f',shirt:'#262330',pants:'#1d1d29',shoes:'#12121b',hair:'none',eyeColor:'#fa384f',build:'slim'},
   equipment:{...GHOST_EQUIPMENT,cape:'deaths_shroud'}});
 }
-function dressGiantSpider(e,record){const hp=410;Object.assign(e,{name:'Grand Silkwood Spider',displayName:'Grand Silkwood Spider',forestGiant:true,maxHp:hp,hp:Math.min(hp,record?.hp??hp),damage:24,speed:55,cooldown:1.4});}
+export function dressForestSpiderBoss(e,b,record){const hp=410;Object.assign(e,{kind:b.kind,skin:b.kind,name:b.name,displayName:b.name,forestGiant:true,forestBossSkin:b.skin,maxHp:hp,hp:Math.min(hp,record?.hp??hp),damage:24,speed:55,cooldown:1.4});}
 function dressForestBird(e){Object.assign(e,{forestRaven:true,faction:'neutral',damage:0,state:'idle',speed:70,raven:{version:1,phase:'perch',phaseTime:0,height:0,flock:{id:'forest-raven:'+e.wildSpawnKey}}});}
 export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacement,spawn){
  if(t.design.activeRoom||!anchors.some(p=>forestAt(p.x,p.y,180)))return 0;
@@ -28,9 +28,9 @@ export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacemen
  // Authored encounters consume normal enemy budgets, and don't wake outside
  // this island grove. Door paths and the safe school return stay unguarded.
  for(const event of FOREST_ENCOUNTERS){
-  const group=PREFIX+event.id,token=realm+':'+group,near=anchors.filter(p=>distance(p,event.center)<event.center.r+115&&!forestMainTrailAt(p.x,p.y,12));
+  const group=PREFIX+event.id,token=realm+':'+group,near=anchors.filter(p=>distance(p,event.center)<event.center.r+115&&!forestMainTrailAt(p.x,p.y,12)&&(!event.boss||event.boss.skin!=='ancient-tarantula'||ancientTarantulaIslet(p.x,p.y)));
   if(!near.length||!forestEncounterTime(g,event.when)){runtime.delete(token);continue;}
-  const due=event.members.map((m,i)=>({...m,key:group+':'+i})).filter(m=>!active.has(m.key)&&!(saved[m.key]?.defeatedAt!=null&&t.time-saved[m.key].defeatedAt<480));
+  const due=event.members.map((m,i)=>({...m,key:group+':'+(m.keyIndex??i)})).filter(m=>!active.has(m.key)&&!(saved[m.key]?.defeatedAt!=null&&t.time-saved[m.key].defeatedAt<480));
   if(!due.length){runtime.delete(token);continue;}
   if(live.length>=limits.maxLive||live.filter(e=>forestEncounterKey(e.wildSpawnKey)&&distance(e,event.center)<420).length>=6)continue;
   const fresh=!due.some(m=>saved[m.key]?.home)&&!live.some(e=>e.group===group);
@@ -40,18 +40,18 @@ export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacemen
    g.effects?.push({x:event.center.x,y:event.center.y-18,text:event.center.name,color:'#cbded3',life:2.2});continue;
   }
   if((runtime.get(token)||0)>t.time)continue;
-  const plan={key:group,biome:'forest',nest:event.id==='silkwood'||event.id==='grand-silk'};
+  const plan={key:group,biome:'forest',nest:event.id==='silkwood'||event.id==='grand-silk'||event.boss?.skin==='widow'};
   for(const member of due){
    if(count>=2||live.length>=limits.maxLive||live.filter(e=>distance(e,event.center)<500).length>=limits.maxLocal)break;
-   const record=saved[member.key],base={x:member.at[0],y:member.at[1]},positions=record?.home?[record.home]:offsets.map(([dx,dy])=>({x:base.x+dx,y:base.y+dy}));
+   const record=saved[member.key],base={x:member.at[0],y:member.at[1]},positions=event.boss?[base]:record?.home?[record.home]:offsets.map(([dx,dy])=>({x:base.x+dx,y:base.y+dy}));
    for(const point of positions){
-    if(forestMargin(point.x,point.y)<30||forestTrailAt(point.x,point.y,12)||forestMainTrailDistance(point.x,point.y)<65||distance(point,event.center)>event.center.r+64||near.some(p=>distance(p,point)<74)||!near.some(p=>distance(p,point)<425))continue;
+    if((event.boss?.skin==='ancient-tarantula'?forestMargin(point.x,point.y):forestMainMargin(point.x,point.y))<30||forestTrailAt(point.x,point.y,12)||forestMainTrailDistance(point.x,point.y)<65||distance(point,event.center)>event.center.r+64||near.some(p=>distance(p,point)<74)||!near.some(p=>distance(p,point)<425))continue;
     if(!fixedPlacement(g,t,plan,member,point,live,!!record?.home))continue;
     const e=spawn(g,plan,member,point,record);if(!e)continue;
     e.forestEncounterWhen=event.when;
     if(member.dementor)dressDementor(e,record);
     if(member.darkSpirit)dressDarkSpirit(e,record);
-    if(member.giant)dressGiantSpider(e,record);
+    if(member.giant&&event.boss)dressForestSpiderBoss(e,event.boss,record);
     if(member.bird)dressForestBird(e);
     if(member.rise&&!record?.home){e.state='emerging';e.graveEmergence={elapsed:0,duration:2.4,origin:{x:point.x,y:point.y,groundY:point.y+14,plotId:member.key}};}
     if(plan.nest){e.nestX=event.center.x;e.nestY=event.center.y;}
@@ -71,6 +71,7 @@ export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacemen
 export function forestGuardCanTarget(g,enemy,p,{retaliating=false}={}){
  if(!forestEncounterKey(enemy.wildSpawnKey))return true;
  if(enemy.forestRaven)return false;
+ if(enemy.forestBossSkin==='ancient-tarantula'&&!ancientTarantulaIslet(p.x,p.y))return false;
  const event=FOREST_ENCOUNTERS.find(a=>PREFIX+a.id===enemy.group);if(!event)return false;
  const prior=enemy.wildAwareOf?.includes(p.id),pursuit=retaliating||prior;
  const centerRange=event.center.r+(pursuit?155:72),homeRange=pursuit?270:180;

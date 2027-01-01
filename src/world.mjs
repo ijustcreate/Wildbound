@@ -202,6 +202,8 @@ function touchesRect(x,y,r,left,right,top,bottom){
   return Math.abs(dy)<r&&(dx===0||dy===0||Math.hypot(dx,dy)<r);
 }
 export function footprintHit(prop, sprite, x, y, radius = 8, from = null, footOffset = 0) {
+  if(prop.forestRemains)return false;
+  if(prop.eastwoodPart)return false; // exact authored support/collision is checked once in the Wilds path
   if(prop.realm){const b=realmFootprint(prop);if(b){
       if(prop.kind==='bayou_shrine'&&from&&!Number.isFinite(prop.collisionWidth)){
         // A player saved inside the old decorative shrine can step out.

@@ -7,6 +7,7 @@ import {drawHouseWall,drawHouseDoor,drawHouseFloor} from './house-architecture-a
 import {drawHouseRoof} from './house-roof.mjs';
 import {drawForestTree} from './forest-tree-art.mjs';
 import {drawGardenBed,drawGardenLamp} from './diagon-mage-garden.mjs';
+import {PARK_SHIFT} from './maple-park-layout.mjs';
 import {forestHash} from './forest-landscape.mjs';
 import {paintPixelMeadow} from './pixel-meadow.mjs';
 
@@ -44,6 +45,10 @@ export function portico(c,b){
    box(c,'#543a30',a,d+i*(nx?18:8),nx?40:90,nx?18:8);
    box(c,'#ba8659',a+1,d+i*(nx?18:8),nx?38:88,nx?16:6);
   }
+  // The Reed and Lin street entrances keep their real threshold steps,
+  // but omit the marked decorative north-facing canopy and unsupported
+  // painted posts which obscured their main roof in the overhead map.
+  if(ny<0&&(b.index===4||b.index===5)){c.restore();return;}
   for(const s of [-1,1]){
    const u=nx*34+ny*s*39,v=ny*34+nx*s*39;
    box(c,'#392630',u-5,v-38,10,40);box(c,'#a27550',u-3,v-36,5,37);
@@ -131,11 +136,11 @@ function garden(l){
   for(const sign of [-1,1])for(let k=0;k<10;k++){
    const v=52+k*1.23;
    if(k===4||k===5)continue;
-   beds.push({x:l.gate.x+sign*(52+Math.round(6*Math.cos(k))),y:Y(v-48),seed:301+k,kind:blooms[k%3]});
+   beds.push({x:l.gate.x+sign*(52+Math.round(6*Math.cos(k))),y:Y(v-48+PARK_SHIFT),seed:301+k,kind:blooms[k%3]});
   }
   // Keep the side garden clear of the garage and its approach.
   for(const [u,v] of [[178,-12],[179,-13],[180,-13],[181,-12],[182,-11],[183,-11],[186,-17],[187,-18],[188,-19],[188,-21]]){
-   beds.push({x:X(u),y:Y(v),seed:u*37+v,kind:blooms[(v%3+3)%3]});
+   beds.push({x:X(u),y:Y(v+PARK_SHIFT),seed:u*37+v,kind:blooms[(v%3+3)%3]});
   }
  }
  return beds;

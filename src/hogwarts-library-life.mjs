@@ -1,3 +1,4 @@
+import {TUNNEL_LIBRARY_SHELVES,tunnelShelfApproach} from './tunnel-library-layout.mjs';
 import {HOGWARTS_GROUND_FLOOR as CASTLE,HOGWARTS_TUNNEL_ROOM as TUNNEL,hogwartsLocalPoint,hogwartsWorldPoint} from './hogwarts-coordinates.mjs';
 import {hogwartsCastleBlocked,hogwartsCastleRoomAt} from './hogwarts-castle.mjs';
 import {hogwartsTunnelWalkable,HOGWARTS_TUNNEL} from './hogwarts-tunnel.mjs';
@@ -127,11 +128,7 @@ export function validateLibraryFurniture(g,p,target){return reachableFurniture(g
 let nav;
 const libraryNavigation=()=>nav??=createResidentNavigation({width:HOGWARTS_TUNNEL.width,height:2400,hasStory:r=>r===TUNNEL||r===CASTLE,transferGoals:()=>[],spacing:8,alternativeReach:0});
 const shelfStops={
- tunnel:[
-  {...point(TUNNEL,1504,139),key:'wonder'}, {...point(TUNNEL,1590,134),key:'letters'},
-  {...point(TUNNEL,1606,164),key:'poetry'}, {...point(TUNNEL,1625,213),key:'gothic'},
-  {...point(TUNNEL,1428,196),key:'wonder'},
- ],
+ tunnel:TUNNEL_LIBRARY_SHELVES.filter(s=>s.key).map(s=>{const a=tunnelShelfApproach(s,.5,16);return {...point(TUNNEL,a.x,a.y),key:s.key};}),
  castle:[
   {...point(CASTLE,704,235),key:'gothic'}, {...point(CASTLE,792,274),key:'wonder'},
   {...point(CASTLE,706,348),key:'letters'}, {...point(CASTLE,793,349),key:'poetry'},

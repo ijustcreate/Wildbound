@@ -1,3 +1,4 @@
+import {DIAGON_ARENA_ROOM,arenaFloorHeight} from './diagon-arena-layout.mjs';
 import {waterAt} from './environment.mjs';
 import {beginIceSpinJump,finishIceSpinJump} from './ice-skating.mjs';
 import {nativeIceAt} from './wild-native-biomes.mjs';
@@ -31,6 +32,7 @@ function houseFurnitureSupport(house,x,y){
 export function supportHeight(g,a,offset=0){
  if(a.room)return 0;
  if(g?.trainTest){
+  if(g.trainTest.design?.activeRoom===DIAGON_ARENA_ROOM)return arenaFloorHeight(a.x,a.y);
   const rail=Math.max(trainSupportHeight(g,a),carSupport(g,a),miniSupport(g,a),floatingSupport(g,a)?.height||0,lagoonShelfSupport(g.trainTest,a));
   if(a.trainRide||!wildHomesteadAt(g.trainTest.design,a.x,a.y))return rail;
   return Math.max(rail,boardTableSupport(g,a.x,a.y),houseFurnitureSupport(wildHomestead(g.trainTest.design),a.x,a.y+offset));

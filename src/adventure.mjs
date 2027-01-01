@@ -2005,7 +2005,7 @@ export const adventureMethods = {
       return true;
     }
     if(def.redwoodStarfall){
-      for(const impact of launchStarfall(this,p,charge,aim,damage,playerCombatTargets(this,p),clearShot))impact.visualScale=spellScale;
+      for(const impact of launchStarfall(this,p,charge,aim,damage,playerCombatTargets(this,p),clearShot)){impact.visualScale=spellScale;if(p.arenaLeagueBout){impact.arenaLeagueBout=p.arenaLeagueBout;impact.weapon=p.equipment?.[slot];}}
       return true;
     }
     if(launchImperio(this,p,slot,origin,chargedProjectileRange(charge,growthScale(p)),clearShot)){this.spells.at(-1).visualScale=spellScale;return true;}

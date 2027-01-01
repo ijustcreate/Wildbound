@@ -1,3 +1,8 @@
+import {arenaLeagueMatch,leagueProgress,leagueComplimentary} from './diagon-arena-league.mjs';
+import {LEAGUE_RULES} from './diagon-arena-league-data.mjs';
+import {drawGuildArches} from './guild-challenge-art.mjs';
+import {ARENA_OUTER,ARENA_PIT,ARENA_DECK_HEIGHT,arenaFloorHeight,arenaFloorProjection} from './diagon-arena-layout.mjs';
+import {arenaPracticeLoan,arenaPracticePose} from './diagon-arena-practice.mjs';
 import {ARENA_BOUNDS,ARENA_COUNTER,ARENA_FENCE_EDGES,ARENA_FURNITURE,ARENA_RACK,ARENA_RING,ARENA_RING_GATE,ARENA_RING_VERTICES,ARENA_SEATING,ARENA_STAIRS,ARENA_TORCHES,arenaFighter} from './diagon-arena-layout.mjs';
 import {diagonArenaExchange,diagonArenaGuests,diagonArenaPrompt} from './diagon-arena.mjs';
 import {PLAYER_RENDER_SIZE} from './render-settings.mjs';
@@ -16,7 +21,7 @@ const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.r
 const tone=(x,y)=>((Math.imul(x+57,0x9e3779b1)^Math.imul(y-33,0x85ebca77))>>>28);
 const stones=['#3c3f3b','#3e423c','#454742','#40403c','#484945'];
 const trim='#c3a16c';
-const lampPositions=[[7601,4516],[7957,4516],[8074,4503],[8296,4503],[7601,4878],[7968,4878],[7974,5052],[8090,5052]];
+const lampPositions=[[7601,4516],[7957,4516],[8074,4503],[8296,4594],[7601,4878],[7968,4878],[7974,5052],[8090,5052]];
 const fenceSlices=new WeakMap();
 let torchHalo;
 
@@ -31,26 +36,61 @@ function octagon(c,offset,color){
  c.closePath();c.fillStyle=color;c.fill();
 }
 
+function roomPath(c,shape,project=0,inset=0){
+ const center={x:ARENA_RING.x+ARENA_RING.w/2,y:ARENA_RING.y+ARENA_RING.h/2};
+ c.beginPath();for(const [i,o]of shape.entries()){
+  const dx=o.x-center.x,dy=o.y-center.y,len=Math.hypot(dx,dy)||1;
+  const x=Math.round(o.x-dx/len*inset),y=Math.round(o.y-dy/len*inset+project);
+  if(i)c.lineTo(x,y);else c.moveTo(x,y);
+ }c.closePath();
+}
+function outline(c,shape,color,width=1,project=0,inset=0){roomPath(c,shape,project,inset);c.strokeStyle=color;c.lineWidth=width;c.stroke();}
+function stoneField(c,bounds,pit=false){
+ const b=ARENA_BOUNDS,ramp=pit?['#333c3e','#384143','#394647','#303a3b','#404a4b']:stones;
+ for(let y=Math.max(-2,Math.floor((bounds.top-b.y)/16));y<Math.min(b.h/16+2,(bounds.bottom-b.y)/16);y++)
+  for(let x=Math.max(-1,Math.floor((bounds.left-b.x)/32)-1);x<Math.min(b.w/32+1,(bounds.right-b.x)/32+1);x++){
+   const sx=b.x+x*32+(y%2?16:0),sy=b.y+y*16,shade=tone(x,y);
+   rect(c,sx,sy,31,15,ramp[shade%ramp.length]);
+   if(shade<7)rect(c,sx+3,sy+2,12+shade,1,pit?'#596463':'#53534a');
+   if(shade<3)rect(c,sx+3+shade*5,sy+10,3,1,pit?'#283237':'#303332');
+  }
+}
+let floorSurface;
+function paintRecess(c,bounds){
+ // Four contiguous stone terraces descend around the pit; their elevations
+ // correspond to the continuous 24px physical support ramp. The lower central
+ // stone floor is never drawn as black void or a fake impassable ring.
+ for(const [inset,lift,color]of [[0,0,'#25292a'],[5,3,'#585c56'],[10,7,'#414b4b'],[17,10,'#3d4748'],[24,14,'#2a3437']]){
+  roomPath(c,ARENA_PIT,lift,inset);c.fillStyle=color;c.fill();
+  outline(c,ARENA_PIT,inset===0?'#171e22':'#7d8476',inset===0?3:1,lift,inset);
+ }
+ c.save();roomPath(c,ARENA_PIT,14,25);c.clip();stoneField(c,bounds,true);c.restore();
+}
+function ringGateRamp(c){
+ // The stair noses must paint above the red aisle instead of disappearing
+ // under a flat rug; the original gate stays the only ring access.
+ const gate=ARENA_RING_GATE,step=6;
+ for(let j=0;j<4;j++){
+  const x=gate.x+j*step,y=gate.top+3+Math.round(j*ARENA_DECK_HEIGHT/4);
+  rect(c,x,y,step+1,gate.bottom-gate.top-6,'#6d6354');
+  rect(c,x+step-2,y+1,2,gate.bottom-gate.top-8,'#a18f71');
+ }
+}
+function paintArenaFloor(c,bounds){
+ c.save();roomPath(c,ARENA_OUTER);c.clip();c.fillStyle='#292e2c';c.fillRect(bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);
+ stoneField(c,bounds);paintRecess(c,bounds);tavernGround(c);ringGateRamp(c);c.restore();
+ outline(c,ARENA_OUTER,'#232a2a',13);outline(c,ARENA_OUTER,'#514b3d',7);outline(c,ARENA_OUTER,'#746650',1);
+}
 function floor(c,bounds){
  const b=ARENA_BOUNDS;
  rect(c,bounds.left,bounds.top,bounds.right-bounds.left+1,bounds.bottom-bounds.top+1,'#151b1c');
- rect(c,b.x-6,b.y-5,b.w+12,b.h+12,'#282c2b');
- rect(c,b.x,b.y,b.w,b.h,'#292c2b');
- for(let y=Math.max(0,Math.floor((bounds.top-b.y)/16));y<Math.min(b.h/16,(bounds.bottom-b.y)/16);y++){
-  for(let x=Math.max(0,Math.floor((bounds.left-b.x)/32)-1);x<Math.min(b.w/32,(bounds.right-b.x)/32+1);x++){
-   const sx=b.x+x*32+(y%2?16:0),sy=b.y+y*16,sw=Math.min(31,b.x+b.w-sx);
-   if(sw<=0)continue;
-   const shade=tone(x,y);
-   rect(c,sx,sy,sw,15,stones[shade%stones.length]);
-   if(shade<7)rect(c,sx+3,sy+2,Math.min(sw-3,12+shade),1,'#53534a');
-   if(shade<3)rect(c,sx+3+shade*5,sy+10,3,1,'#303332');
-  }
+ if(!floorSurface){
+  const left=b.x-22,top=b.y-40,right=b.x+b.w+24,bottom=b.y+b.h+20;
+  const canvas=document.createElement('canvas');canvas.width=right-left;canvas.height=bottom-top;
+  const pen=canvas.getContext('2d');pen.translate(-left,-top);paintArenaFloor(pen,{left,top,right,bottom});
+  floorSurface={canvas,left,top};
  }
- rect(c,b.x,b.y,b.w,18,'#212827');
- rect(c,b.x,b.y+18,b.w,3,'#595346');
- rect(c,b.x,b.y+b.h-6,b.w,6,'#513d35');
- rect(c,b.x,b.y+18,8,b.h-24,'#383330');
- rect(c,b.x+b.w-8,b.y+18,8,b.h-24,'#302d2a');
+ c.drawImage(floorSurface.canvas,floorSurface.left,floorSurface.top);
 }
 
 function arch(c,x,y,w){
@@ -234,6 +274,10 @@ function rack(c,{x,y,w=52,h=13}){
  rect(c,left+1,y-3,w-2,5,'#73563e');
  rect(c,left+2,y-2,w-4,1,'#a68055');
  rect(c,left+3,y+1,4,6,'#3c3028');rect(c,left+w-7,y+1,4,6,'#3c3028');
+ // Brass-strapped practice chest under the real rack. Its menu never grants tradable gear.
+ rect(c,left+7,y+1,w-14,11,'#352b25');rect(c,left+8,y+1,w-16,5,'#96714b');
+ rect(c,left+8,y+7,w-16,5,'#6c4e36');rect(c,x-4,y+4,8,6,'#483a2a');rect(c,x-2,y+4,4,4,'#c4a26b');
+ for(const dx of [12,w-16])rect(c,left+dx,y+3,2,8,'#a48556');
 }
 
 function aisle(c,x,y,w,h,color,thread){
@@ -260,13 +304,13 @@ function tavernGround(c){
  label(c,'‹ SEATS',7952,4981,10,'#e4c78f');
  label(c,'RING',8043,4981,9,'#edd49e');
  const b=ARENA_COUNTER;
- rect(c,b.x-28,b.y-112,b.w+56,179,'#53443b');
+ rect(c,b.x-20,b.y-108,b.w+44,159,'#53443b');
  for(let i=0;i<16;i++){
-  const x=b.x-28+i*14;
-  rect(c,x,b.y-112,13,179,['#674e40','#604a3e','#704f42','#57443b'][tone(i,4)%4]);
-  rect(c,x,b.y-112+(i%3)*35,13,1,'#3e3231');
+  const x=b.x-20+i*13;
+  rect(c,x,b.y-108,12,159,['#674e40','#604a3e','#704f42','#57443b'][tone(i,4)%4]);
+  rect(c,x,b.y-108+(i%3)*35,12,1,'#3e3231');
  }
- rect(c,b.x-28,b.y-112,b.w+56,2,'#a48662');
+ rect(c,b.x-20,b.y-108,b.w+44,2,'#a48662');
  const stair=ARENA_STAIRS;
  rect(c,stair.x-30,stair.y-31,60,56,'#222728');
  for(let i=0;i<7;i++){
@@ -304,6 +348,23 @@ function bottle(c,x,y,color,size){
 function barBack(c){
  const {x,y,w}=ARENA_COUNTER;
  const top=y-94,left=x+9,shelfWidth=w-18;
+ // The floor notch is the bar's masonry wall, not empty space. Its high
+ // stones support the illuminated name plaque and bottle shelving.
+ const cap=y-142,wallLeft=x+2,wallW=w-2;
+ rect(c,wallLeft-5,cap+8,wallW+10,70,'#282d2c');
+ rect(c,wallLeft,cap,wallW,70,'#46433a');
+ for(let row=0;row<5;row++)for(let col=0;col<6;col++){
+  const xx=wallLeft+3+col*27+(row%2?7:0);
+  if(xx<wallLeft+wallW-2)rect(c,xx,cap+3+row*11,Math.min(25,wallLeft+wallW-xx-2),10,['#4b4840','#555044','#514b42'][tone(row,col)%3]);
+ }
+ rect(c,wallLeft-2,cap-3,wallW+4,5,'#72634c');
+ rect(c,wallLeft-2,cap+1,wallW+4,2,'#8b7759');
+ rect(c,wallLeft+6,cap+8,wallW-12,23,'#4b372c');
+ rect(c,wallLeft+8,cap+10,wallW-16,19,'#6e5039');
+ rect(c,wallLeft+8,cap+10,wallW-16,1,'#be9962');
+ for(const sx of [wallLeft+7,wallLeft+wallW-10])rect(c,sx,cap+18,3,3,'#c6a875');
+ // Small keg recess belongs to the same wall, not the empty outer void.
+ rect(c,x+w+5,y-88,39,46,'#3a3933');rect(c,x+w+5,y-88,39,3,'#6a5c48');
  rect(c,left-5,top-4,shelfWidth+10,68,'#392b29');
  rect(c,left,top,shelfWidth,61,'#6a4e3e');
  rect(c,left+3,top+3,shelfWidth-6,55,'#363431');
@@ -437,58 +498,79 @@ export function drawDiagonArena(renderer,g,w,h,bounds){
  const c=renderer.ctx,arena=g.trainTest.arena;
  const visible=(o,pad=100)=>o.x+pad>bounds.left&&o.x-pad<bounds.right&&o.y+pad>bounds.top&&o.y-pad<bounds.bottom;
  floor(c,bounds);
- for(const x of [7436,7570,7704,7838,7972,8106,8240])if(visible({x,y:4414},128))arch(c,x,ARENA_BOUNDS.y-17,111);
+ // The three rear alcoves lead to their labeled challenge rooms.
+ for(const x of [7591,7708,7825])if(visible({x,y:4414},128))arch(c,x,ARENA_BOUNDS.y-17,109);
+ drawGuildArches(c,g,visible);
+ for(const x of [7578,7966])if(visible({x,y:4407},60))arch(c,x-16,ARENA_BOUNDS.y-25,32);
  if(visible({x:ARENA_RING.x+ARENA_RING.w/2,y:ARENA_RING.y+ARENA_RING.h/2},245))ring(c);
- tavernGround(c);
  const barX=ARENA_COUNTER.x+ARENA_COUNTER.w/2;
  if(visible({x:barX,y:ARENA_COUNTER.y-50},136))barBack(c);
- label(c,'WEAPON RACK',ARENA_RACK.x,ARENA_RACK.y-40,9);
- label(c,'THE LAMPLIT VAULT',barX,ARENA_COUNTER.y-130,15);
+ label(c,'WEAPON RACK',ARENA_RACK.x,ARENA_RACK.y-42,9);
+ label(c,'THE LAMPLIT VAULT',barX,ARENA_COUNTER.y-119,13,'#e6c089');
  label(c,'MERIDIAN HALL',ARENA_STAIRS.x,ARENA_STAIRS.y+29,10);
  for(const [x,y] of lampPositions)lamp(c,x,y,g.time,visible);
- for(const [x,y]of ARENA_TORCHES)if(visible({x,y},70))torchGlow(c,x,y,g.time);
+ for(const [x,y]of ARENA_TORCHES)if(visible({x,y},70))torchGlow(c,x,y+arenaFloorProjection(x,y),g.time);
  renderer.drawWorldLoot(g,w,h);
  for(const p of g.players)if(arenaFighter(g,p)){
-  paintSwordCharge(c,p,g.time);drawBowAim(c,p,1,g.time,g);
+  const actor=arenaPracticePose(p);paintSwordCharge(c,actor,g.time,0);drawBowAim(c,actor,1,g.time,g);
  }
  const queue=[{depth:ARENA_COUNTER.y+ARENA_COUNTER.h,paint:()=>drawTavernCounter(c)}];
  if(visible(ARENA_RACK,70))queue.push({depth:ARENA_RACK.y+9,paint:()=>rack(c,ARENA_RACK)});
  for(const bench of ARENA_SEATING)if(visible(bench,Math.max(bench.w,bench.h)/2+38))
-  queue.push({depth:bench.y-9,paint:()=>arenaSeating(c,bench)});
+  queue.push({depth:bench.y-9,paint:()=>arenaSeating(c,{...bench,y:bench.y+arenaFloorProjection(bench.x,bench.y)})});
  drawArenaSpectators(renderer,g,bounds,queue);
- for(const [x,y]of ARENA_TORCHES)if(visible({x,y},70))queue.push({depth:y,paint:()=>torch(c,x,y,g.time)});
+ for(const [x,y]of ARENA_TORCHES)if(visible({x,y},70))queue.push({depth:y,paint:()=>torch(c,x,y+arenaFloorProjection(x,y),g.time)});
  for(const edge of ARENA_FENCE_EDGES){
   const {a,b}=edge;
   if(!visible({x:(a.x+b.x)/2,y:(a.y+b.y)/2},Math.hypot(b.x-a.x,b.y-a.y)/2+44))continue;
   for(const part of fenceSections(edge))if(visible({x:part.x,y:part.y},100))
    queue.push({depth:part.depth,paint:()=>c.drawImage(part.art,part.x,part.y)});
  }
- for(const o of ARENA_FURNITURE)if(visible(o))queue.push({depth:o.y+o.h,paint:()=>furniture(c,o)});
- const guests=diagonArenaGuests();
+ for(const o of ARENA_FURNITURE)if(visible(o))queue.push({depth:o.y+o.h,paint:()=>furniture(c,{...o,y:o.y+arenaFloorProjection(o.x+o.w/2,o.y+o.h/2)})});
+ const guests=diagonArenaGuests(g),match=arenaLeagueMatch(g);
  const local=g.players.filter(p=>!renderer.cameraOwnerIds?.length||renderer.cameraOwnerIds.includes(p.id));
  const talks=local.map(p=>arena?.talk[p.id]).filter(talk=>talk?.until>g.time);
  if(!talks.length){
   const exchange=local.map(p=>diagonArenaExchange(g,p)).find(Boolean);
   if(exchange)talks.push(exchange);
  }
+ if(match?.phase==='active'&&match.telegraph){
+  const k=match.telegraph,alpha=.18+.18*Math.sin(g.time*9);c.save();c.globalAlpha=alpha;c.strokeStyle='#efab69';c.lineWidth=3;
+  c.beginPath();c.moveTo(k.x,k.y);c.lineTo(k.x+k.dx*k.range,k.y+k.dy*k.range);c.stroke();c.restore();
+ }
  for(const p of [...guests,...g.players])if(visible(p)){
   queue.push({depth:p.y,paint:()=>{
    const talk=guests.includes(p)&&talks.find(line=>line.id?line.id===p.id:line.speaker===p.name);
    const elapsed=talk&&(talk.until!=null?g.time-talk.until+5:(g.time-(arena?.enteredAt||0))%57-talk.at);
-   renderer.animator.draw(c,{...p,y:p.y+(p.role==='bartender'?12:0),kind:p.kind||'player',
+   const actor=arenaPracticePose(p),height=arenaFloorHeight(p.x,p.y);
+   renderer.animator.draw(c,{...actor,y:p.y+ARENA_DECK_HEIGHT+(p.role==='bartender'&&!p.moving&&!p.leagueEngaged&&!p.recovery?12:0),groundHeight:p.jumpHeight?0:height,kind:p.kind||'player',
     speechMouth:talk?speechMouth(talk.line,elapsed):undefined},g.time,PLAYER_RENDER_SIZE);
    drawManaWardSparkles(c,p,g.time);
+   if(match?.actor===p&&match.phase==='active'){
+    const y=p.y-51,ratio=Math.max(0,Math.min(1,p.hp/p.maxHp));rect(c,p.x-27,y,54,5,'#252421');rect(c,p.x-26,y+1,52*ratio,3,'#d79965');
+   }
+   if(p.recovery&&local.some(a=>Math.hypot(a.x-p.x,a.y-p.y)<106)){
+    const y=p.y+arenaFloorProjection(p.x,p.y)-45,ratio=Math.max(0,Math.min(1,p.hp/p.maxHp));rect(c,p.x-22,y,44,4,'#252421');rect(c,p.x-21,y+1,42*ratio,2,'#9dbb88');
+    if(p.leagueDrinking){const sx=p.x+5,sy=p.y+arenaFloorProjection(p.x,p.y)-20+Math.round(Math.sin(g.time*5)*2);rect(c,sx,sy,7,6,'#95663b');rect(c,sx+1,sy,5,2,'#f1d08a');rect(c,sx+7,sy+2,2,3,'#b89562');}
+   }
+
   }});
  }
  for(const subject of queue.sort((a,b)=>a.depth-b.depth))subject.paint();
- renderer.drawCombatProjectiles(g,w,h);
- renderer.drawCombatEffects(g);
+ if(match?.bolts)for(const shot of match.bolts){c.fillStyle=shot.style==='arrow'?'#e8cc91':'#f0bc7c';c.beginPath();c.arc(shot.x,shot.y-21,shot.style==='arrow'?2.4:4,0,Math.PI*2);c.fill();c.strokeStyle='#d7985f';c.beginPath();c.moveTo(shot.x,shot.y-21);c.lineTo(shot.x-shot.dx*12,shot.y-21-shot.dy*12);c.stroke();}
+ c.save();c.translate(0,ARENA_DECK_HEIGHT);renderer.drawCombatProjectiles(g,w,h);renderer.drawCombatEffects(g);c.restore();
  c.restore();
  drawTwilightWorld(renderer,g,w,h);
  const fighting=local.some(p=>arenaFighter(g,p));
  rect(c,14,13,143,33,'#232321e8');
  c.font='bold 11px system-ui';c.fillStyle=fighting?'#f5b485':'#d7c79d';
- c.fillText(fighting?'RING · PVP ACTIVE':'GALLERY · SAFE',24,32);
+ c.fillText(match?'DUELLING LEAGUE':fighting?'RING · PVP ACTIVE':'GALLERY · SAFE',24,32);
+ if(match){
+  const relevant=local.some(p=>p.id===match.ownerId),text=match.phase==='countdown'?String(Math.max(1,Math.ceil(match.countdown))):match.phase==='approach'?'MEET IN THE RING':'DUEL · '+match.actor.name.toUpperCase();
+  const subtitle=match.phase==='countdown'?match.actor.name+' · '+LEAGUE_RULES[match.tuning.rule].label:match.phase==='approach'?match.actor.name+' · '+LEAGUE_RULES[match.tuning.rule].label:relevant?LEAGUE_RULES[match.tuning.rule].label:'Spectating · safe';
+  c.textAlign='center';c.font=match.phase==='countdown'?'bold 38px Georgia':'bold 14px system-ui';c.fillStyle='#eac695';c.fillText(text,w/2,25+(match.phase==='countdown'?18:0));c.font='11px system-ui';c.fillStyle='#ece0c7';c.fillText(subtitle,w/2,match.phase==='countdown'?58:40);c.textAlign='start';
+ }
+ const loan=local.map(arenaPracticeLoan).find(Boolean);if(loan){rect(c,14,49,178,17,'#232321e8');c.fillStyle='#d7c79d';c.font='10px system-ui';c.fillText('PRACTICE · '+loan.label,22,61);}
  dialogue(c,talks,guests,w,h,bounds,g.time);
  for(const p of local){
   const prompt=diagonArenaPrompt(g,p);

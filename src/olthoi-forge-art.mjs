@@ -1,6 +1,6 @@
+import {railwayRaster,railwayRasterReady} from './railway-raster-health.mjs';
 // Original native chitin gear: dark tapered segmented blade and angular royal
 // purple shell. Integer scanlines preserve the explorer rig's pixel grid.
-import {hoodOpening} from './headwear-geometry.mjs';
 const I='#171721',D='#292832',B='#464450',L='#696871',H='#939099';
 const P='#251631',S='#51256f',M='#7c38a1',V='#a95bc8',G='#d28bea';
 function poly(c,color,points){
@@ -13,7 +13,8 @@ function poly(c,color,points){
 }
 function blade(c,hand,tip,scale=1){
  const dx=tip.x-hand.x,dy=tip.y-hand.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len;
- const at=(v)=>[hand.x+dx*v[0]-uy*v[1]*scale,hand.y+dy*v[0]+ux*v[1]*scale],p=(k,v)=>poly(c,k,v.map(at));
+ // Only the blade beyond the guard extends; grip and animation anchor stay fixed.
+ const at=(v)=>{const t=v[0]+Math.max(0,v[0]-.19)*.20;return [hand.x+dx*t-uy*v[1]*scale,hand.y+dy*t+ux*v[1]*scale]},p=(k,v)=>poly(c,k,v.map(at));
  // Back ridge broadens into the hooked chitin shoulder; keen edge tapers
  // continuously into the point. The guard is deliberately iron, not gold.
  p(I,[[-.27,-1.7],[-.27,1.7],[.13,1.6],[.16,3.5],[.50,3.1],[.83,1.7],[1.04,0],[.83,-1.3],[.40,-2.8],[.16,-3.1],[.13,-1.6]]);
@@ -38,46 +39,60 @@ export function drawOlthoiSword(c,id,hand,tip){if(id!=='olthoi_sword')return fal
  // authored hand/attack vector sets direction and preserves foreshortening.
  const extended={x:hand.x+(tip.x-hand.x)*1.25,y:hand.y+(tip.y-hand.y)*1.25};
  blade(c,hand,extended,.86);return true;}
-function inside(x,y,points){let b=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],q=points[j];if((a[1]>y)!==(q[1]>y)&&x<(q[0]-a[0])*(y-a[1])/(q[1]-a[1])+a[0])b=!b;}return b;}
-export function drawOlthoiHelm(c,h,d){
- const ax=Math.round(h.x),ay=Math.round(h.y),v=Math.min(d,8-d),flip=d>4?-1:1,open=hoodOpening(d);
- // No worn chitin pixel may obscure the face aperture, even on a diagonal.
- const pen={set fillStyle(k){c.fillStyle=k;},fillRect(x,y,w,hh){for(let yy=y;yy<y+hh;yy++)for(let xx=x;xx<x+w;xx++)if(!inside(xx-ax+.5,yy-ay+.5,open))c.fillRect(xx,yy,1,1);}};
- const p=(k,a)=>poly(pen,k,a.map(([x,y])=>[ax+x*flip,ay+y]));
- const shell=[
-  [[-8,-5],[-7,-10],[-3,-13],[3,-13],[7,-10],[8,-5],[7,4],[4,6],[2,3],[-2,3],[-4,6],[-7,4]],
-  [[-8,-5],[-7,-10],[-2,-13],[4,-12],[7,-9],[8,-3],[7,4],[4,6],[-1,4],[-5,5],[-7,2]],
-  [[-8,-4],[-7,-10],[-2,-13],[4,-12],[8,-8],[8,2],[5,6],[1,6],[-3,4],[-7,2]],
-  [[-8,-4],[-6,-10],[-2,-13],[4,-12],[7,-9],[8,-3],[7,4],[2,6],[-4,5],[-7,2]],
-  [[-8,-4],[-7,-10],[-3,-13],[3,-13],[7,-10],[8,-4],[7,4],[3,6],[-3,6],[-7,4]]
- ][v];p(P,shell);
- const outer=shell.map(([x,y])=>[x*.89,y<0?y+1:y-1]);p(S,outer);
- if(v===0){
-  p(M,[[-6,-9],[-3,-12],[0,-12],[0,-5],[-3,-6],[-6,-4]]);
-  p(V,[[0,-12],[3,-12],[6,-9],[6,-4],[3,-6],[0,-5]]);
-  p(G,[[-5,-9],[-3,-11],[-1,-11],[-1,-9],[-4,-8]]);
-  p(S,[[-7,-4],[-5,-3],[-4,5],[-6,3]]);p(M,[[5,-3],[7,-4],[6,3],[4,5]]);
-  p(P,[[-6,-6],[-3,-7],[0,-5],[3,-7],[6,-6],[5,-4],[0,-3],[-5,-4]]);
-  p(G,[[-6,-7],[-3,-8],[0,-6],[3,-8],[6,-7],[3,-6],[0,-4],[-3,-6]]);
- }else if(v===1||v===2){
-  p(M,[[-6,-9],[-2,-12],[2,-11],[5,-8],[1,-5],[-5,-4]]);
-  p(V,[[2,-11],[5,-10],[7,-7],[6,-3],[3,-4],[1,-5]]);
-  p(G,[[-5,-9],[-2,-11],[1,-10],[-1,-8],[-5,-7]]);
-  p(P,[[-7,-6],[-3,-7],[1,-5],[4,-7],[6,-6],[1,-3],[-5,-4]]);
-  p(V,[[3,-4],[6,-5],[7,-1],[5,4],[2,5],[2,0]]);
-  p(S,[[2,0],[5,-1],[5,4],[2,5]]);
- }else{
-  p(M,[[-6,-9],[-3,-12],[0,-12],[0,3],[-4,4],[-6,2]]);
-  p(V,[[0,-12],[4,-11],[6,-8],[6,1],[3,4],[0,3]]);
-  p(P,[[-1,-11],[1,-11],[1,4],[-1,4]]);
-  p(G,[[-5,-8],[-3,-11],[-1,-11],[-1,-9],[-3,-7]]);
-  p(S,[[-6,-2],[-3,0],[0,-1],[3,0],[6,-2],[5,3],[3,5],[-3,5],[-5,3]]);
-  p(V,[[-5,-1],[-3,1],[0,0],[3,1],[5,-1],[3,2],[0,1],[-3,2]]);
+// Exact measured production Explorer cranial trace, re-authored on its
+// half-unit lattice. Rows begin at (-8,-7). Reflections are the opposite turns.
+// No outline hole exists in the solid rear/side carapace; intentional face
+// aperture is confined to occupied source skull pixels.
+const helmRows=[["..........iiiiiiiiiiii..........","........iillllmddmmmmmii........","......iilhhhhhhddmmmmmmmii......",".......ilhhhhhhddmmmmmmmi.......","......illlllllmddmmmmmmmsi......",".....illllllllmddmmmmmmmssi.....","....illlllllllmddmmllllmsssi....","....immmmmllllmddmmllllmsssi....","....immmmdddllmddmmldddmsssi....","....ismmd...ddmmlldd...dllmi....","....ismd......dmld......dlmi....","....ismd.......dd.......dlmi....",".....imd................dli.....",".....ims................sli.....",".....ims................sli.....",".....ims................sli.....",".....ims................sli.....",".....ims................sli.....","......imss............ssli......",".......iss............smi.......","........iss..........smi........",".........iis........sii.........","...........is......si...........","............iiiiiiii............"],["...........iiiiiiiiiiii.........","........iiilllmmmssmmmmii.......","......iilhhhhhhmmssmmmmmmii.....",".......ilhhhhhhmmssmmmmmmi......","......illhhhhhhmmssmmmmmmsi.....",".....illllllllmmmssmmmmmmssi....",".....illllllllmmmssmmmmmmsssi...",".....ildddllllmmmssmmmmmmsssi...",".....id...dddlmmmssmmmmmmsssi...",".....id......ddddmmllllllsssi...",".....id..........dmllllllsssi...",".....id..........dmllllllsssi...",".................dmllllllssi....",".................smllllllssi....",".................smllllllssi....",".................smllllllssi....",".................smllllllssi....",".....is..........smllllllsi.....",".....ims.........smlllllli......",".....imms.......smmmmmmmi.......","......imms......smmmmmii........",".......iims....smmmmii..........",".........iii...smmii............","............iiiiii.............."],["............iiiiiiiiiii.........",".........iiillmmmssmmmmii.......",".......iihhhhhhmmssmmmmmmii.....",".......ilhhhhhhmmssmmmmmmsi.....","......idddhhhhhmmssmmmmmmssi....",".....i....ddllmmmssmmmmmmsssi...","............dddmmssmmmmmmssssi..","...............dmssmmmmmmssssi..","...............dmssmmmmmmssssi..",".....i.........dmmmllllllssssi..","...............dmmmllllllssssi..","...............dmmmllllllsssi...","...............dmmmllllllsssi...","...............smmmllllllsssi...","...............smmmllllllssi....","...............smmmllllllssi....","...............smmmllllllssi....","..............smmmmllllllssi....","..............smmmmllllllsi.....",".....i........smmmmmmmmmmi......","......i......smmmmmmmmmii.......",".......i.....smmmmmmmii.........","........i....smmmmmii...........","..........iiiiiiiii............."],["...........iiiiiiiiiiii.........","........iiillllmdddlllliii......","......iimllllllmdddllllllmii....",".......imllllllmdddllllllmi.....","......immllllllmdddllllllmmi....",".....ismmmmmmmmmdddllllllmmmi...","....issmmmmmmmmmdddllllllmmmi...","....issmmmmmmmmmdddllllllmmmmi..","....issmmmmmmmmmdddllllllmmmmi..","....issmmmmmmmmmdddllllllmmmmi..","....issmmmmmmmmmdddllllllmmmmi..","....issmmmmmmmmmdddllllllmmmi...",".....ismmmmmmmmmdddmmmmmmmmmi...",".....ismmmmmmmmmdddmmmmmmmmmi...",".....ismmmmmmmmmdddmmmmmmmmi....",".....ismmmmmmmmmdddmmmmmmmmi....",".....ismmmmmmmmmdddmmmmmmmmi....",".....ismmmmmmmmmdddmmmmmmmi.....",".....ismmmmmmmmmdddmmmmmmi......","......immmmmmmmmdddmmmmii.......","......immmmmmmmmdddsiii.........",".......iimmmmmmmdddi............",".........iiimmmmdddi............","............iiiiiiii............"],["..........iiiiiiiiiiii..........","........iillllldddllllii........","......iimlllllldddllllllii......",".......imlllllldddlllllli.......","......immlllllldddllllllli......",".....ismmmmmmmmdddlllllllmi.....","....issmmmmmmmmdddlllllllmmi....","....issmmmmmmmmdddlllllllmmi....","....issmmmmmmmmdddlllllllmmi....","....issmmmmmmmmdddlllllllmmi....","....issmmmmmmmmdddlllllllmmi....","....issmmmmmmmmdddlllllllmmi....",".....ismmmmmmmmdddmmmmmmmmi.....",".....ismmmmmmmmdddmmmmmmmmi.....",".....ismmmmmmmmdddmmmmmmmmi.....",".....ismmmmmmmmdddmmmmmmmmi.....",".....ismmmmmmmmdddmmmmmmmmi.....",".....ismmmmmmmmdddmmmmmmmmi.....","......immmmmmmmdddmmmmmmmi......",".......immmmmmmdddmmmmmmi.......","........iimmmmmdddssssii........","..........iimmmdddssii..........","............immdddsi............","............iiiiiiii............"]];
+const helmColors={i:'#291234',d:'#43134f',s:'#5b1c6c',m:'#7b258d',l:'#a23cb6',h:'#ca67d6'};
+const helmTiles=new Map(),helmLiningTiles=new Map();
+function paintFittedHelmCells(c,h,d){
+ const v=Math.min(d,8-d),flip=d>4,rows=helmRows[v];
+ for(let y=0;y<rows.length;y++)for(let x=0;x<rows[y].length;x++){
+  const k=rows[y][x];if(k==='.')continue;
+  c.fillStyle=helmColors[k];
+  const left=-8+x*.5;
+  c.fillRect(h.x+(flip?-left-.5:left),h.y-7+y*.5,.5,.5);
  }
  return true;
 }
-const swordIcon=c=>blade(c,{x:12,y:35},{x:37,y:7},1.85);
-const helmIcon=c=>{c.save();c.translate(24,27);c.scale(2,2);drawOlthoiHelm(c,{x:0,y:0},1);c.restore();};
+// A continuous dark inner chitin surface sits behind the actual skull.
+ // In the few profile/bald poses where the facial raster falls back from
+ // the brow, the aperture reveals the physical lining instead of the world.
+function paintOlthoiLining(c,h,d){
+ const rows=helmRows[Math.min(d,8-d)],flip=d>4;c.fillStyle='#291234';
+ for(let y=0;y<rows.length;y++){
+  const a=rows[y].search(/[^.]/),b=rows[y].search(/[^.](?=\.*$)/);if(a<0)continue;
+  const lo=-8+a*.5,hi=-8+(b+1)*.5;
+  c.fillRect(h.x+(flip?-hi:lo),h.y-7+y*.5,hi-lo,.5);
+ }
+ return true;
+}
+export function drawOlthoiHelmLining(c,h,d){
+ if(!c.drawImage||typeof document==='undefined')return paintOlthoiLining(c,h,d);
+ let tile=helmLiningTiles.get(d);
+ if(!railwayRasterReady(tile)){
+  tile=railwayRaster(64,48,'olthoi-fitted-lining').canvas;
+  const pen=tile.getContext('2d');pen.scale(4,4);paintOlthoiLining(pen,{x:8,y:7},d);
+  tile.__olthoiInnerLining=true;helmLiningTiles.set(d,tile);
+ }
+ c.save();c.imageSmoothingEnabled=false;c.drawImage(tile,h.x-8,h.y-7,16,12);c.restore();return true;
+}
+export function drawOlthoiHelm(c,h,d){
+ if(!c.drawImage||typeof document==='undefined')return paintFittedHelmCells(c,h,d);
+ let tile=helmTiles.get(d);
+ if(!railwayRasterReady(tile)){
+  tile=railwayRaster(64,48,'olthoi-fitted-helm').canvas;
+  const pen=tile.getContext('2d');pen.scale(4,4);paintFittedHelmCells(pen,{x:8,y:7},d);
+  helmTiles.set(d,tile);
+ }
+ c.save();c.imageSmoothingEnabled=false;
+ // Use the exact fractional skull pivot; rounding creates a gap when tilted.
+ c.drawImage(tile,h.x-8,h.y-7,16,12);
+ c.restore();return true;
+}
+const swordIcon=c=>blade(c,{x:12,y:36},{x:35,y:8},1.65);
+const helmIcon=c=>{c.save();c.translate(24,26);c.scale(3.2,3.2);drawOlthoiHelm(c,{x:0,y:0},0);c.restore();};
 function clawIcon(c){
  poly(c,I,[[7,39],[5,29],[9,17],[20,10],[32,3],[42,3],[39,9],[31,13],[24,19],[20,27],[22,34],[15,43],[9,45]]);
  poly(c,D,[[8,38],[7,29],[12,18],[22,11],[33,5],[40,4],[36,10],[29,14],[22,20],[18,28],[20,34],[14,41],[10,43]]);

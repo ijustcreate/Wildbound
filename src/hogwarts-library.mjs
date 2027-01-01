@@ -1,3 +1,4 @@
+import {TUNNEL_LIBRARY_SHELVES,tunnelShelfFront,tunnelShelfApproach} from './tunnel-library-layout.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {HOGWARTS_GROUND_FLOOR,HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsWorldPoint} from './hogwarts-coordinates.mjs';
 import {castleEditorFixtures,hogwartsCastleBlocked,hogwartsCastleRoomAt} from './hogwarts-castle.mjs';
@@ -47,16 +48,12 @@ const identities=Object.freeze({
    {question:'Any advice for a young reader?',answer:'Never mistake a book for a dull object. One can speak to you across centuries, even when everyone else has gone to sleep. Just turn the pages gently.'}
   ])}
 });
-const tunnelShelfPlans=[
- ['wonder',1474,114,51,38],['letters',1568,113,41,38],
- ['poetry',1610,150,37,41],['gothic',1643,192,20,41],
- ['gothic',1631,235,24,41],['wonder',1402,179,29,40],
-];
-const tunnelShelves=Object.freeze(tunnelShelfPlans.map(([key,x,base,w,h],i)=>{
- const p=tunnelPoint(x,base),width=w*1.5;
- return Object.freeze({kind:'shelf',site:'tunnel',room:HOGWARTS_TUNNEL_ROOM,key,id:'tunnel-shelf-'+i,
-  label:'Browse '+LIBRARY_SHELF_LABELS[key],x:p.x,y:p.y,width,depth:5*1.5,height:h*1.5,
-  body:{left:p.x,top:p.y-h*1.5-6,right:p.x+width+5,bottom:p.y+4}});
+const tunnelShelves=Object.freeze(TUNNEL_LIBRARY_SHELVES.filter(s=>s.key).map(s=>{
+ const p=tunnelPoint(s.x,s.y),other=tunnelPoint(s.x+s.w,s.y+s.slope*s.w),center=tunnelShelfFront(s),mid=tunnelPoint(center.x,center.y),width=s.w*1.5;
+ const approaches=[.22,.5,.78].map(t=>{const a=tunnelShelfApproach(s,t,14);return tunnelPoint(a.x,a.y);});
+ return Object.freeze({kind:'shelf',site:'tunnel',room:HOGWARTS_TUNNEL_ROOM,key:s.key,id:s.id,
+  label:'Browse '+LIBRARY_SHELF_LABELS[s.key],x:p.x,y:mid.y,width,depth:7*1.5,height:s.h*1.5,
+  frontStart:p,frontEnd:other,approaches,body:{left:p.x-5,top:Math.min(p.y,other.y)-s.h*1.5-6,right:other.x+5,bottom:Math.max(p.y,other.y)+4}});
 }));
 function castleShelves(room,design) {
  if(!CASTLE_FLOORS.has(room))return [];
@@ -84,6 +81,12 @@ function canSee(room,a,b,design){
 function shelfDistance(g,p,s){
  if(!visitor(p)||roomFor(g,p)!==s.room)return Infinity;
  const at=hogwartsLocalPoint(p),design=g.trainTest?.design;
+ if(s.site==='tunnel'&&s.frontStart){
+  const a=s.frontStart,b=s.frontEnd,dx=b.x-a.x,dy=b.y-a.y,u=clamp(((at.x-a.x)*dx+(at.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+  if(Math.hypot(at.x-a.x-u*dx,at.y-a.y-u*dy)>48)return Infinity;
+  const front=s.approaches.filter(q=>hogwartsTunnelWalkable(q.x,q.y,5)&&canSee(s.room,at,q,design)).sort((a,b)=>distance(at,a)-distance(at,b))[0];
+  return front?distance(at,front):Infinity;
+ }
  const xx=clamp(at.x,s.x,s.x+s.width),yy=clamp(at.y,s.y-s.depth,s.y);
  if(Math.hypot(at.x-xx,at.y-yy)>46)return Infinity;
  // Find a reachable tile beside the real footprint rather than accepting clicks
@@ -201,5 +204,5 @@ function plaque(ctx,s){
 export function libraryShelfSubjects(room,bounds,design){
  return libraryShelves(room,design).filter(s=>!bounds||
   s.body.right>=bounds.left&&s.body.left<=bounds.right&&s.body.bottom>=bounds.top&&s.body.top<=bounds.bottom)
-  .map(s=>({depth:s.y+.1,paint(c){c.save();plaque(c,s);c.restore();}}));
+  .map(s=>({depth:(s.site==='tunnel'&&s.frontStart?Math.max(s.frontStart.y,s.frontEnd.y):s.y)+.1,paint(c){c.save();plaque(c,s);c.restore();}}));
 }

@@ -41,7 +41,7 @@ export function backLayer(gl, buffer, batches, prior) {
   for (const b of batches) {
     if (!b.bytes) continue;
     gl.bindBuffer(gl.COPY_READ_BUFFER, b.buffer);
-    gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, offset, b.bytes);
+    gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, b.offset||0, offset, b.bytes);
     offset += b.bytes;
   }
   gl.bindBuffer(gl.COPY_READ_BUFFER, null);

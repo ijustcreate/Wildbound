@@ -8,7 +8,7 @@ import {beats} from './pixel-beats.mjs';
 import {drawShoreStarfish} from './shore-starfish-art.mjs';
 import {fillStrips,washColors,oceanWashPaths} from './ocean-wash.mjs';
 import {bankRibbon,prepareBankRun,paintBankRun,touchesBlock,bankViewport} from './rendering/railway/bank-geometry.mjs';
-import {brinebellAt,harborDepth} from './brinebell-layout.mjs';
+import {brinebellAt,harborDepth,arloCottageSaltwater,arloCottageVisualDepth,arloCottageWaterVisualAt} from './brinebell-layout.mjs';
 import {drawWaterSurface,waterShaderStatus} from './water-surface.mjs';
 import {EAST_WOODLAND_LAKE_BOUNDS,eastWoodlandLakeDepth,wildLandsCoastDistance,wildLandsOpenOcean,wildLandsRiverDistance} from './wild-lands-geography.mjs';
 import {tideglassEdge,tideglassLagoonAt} from './tideglass-layout.mjs';
@@ -43,6 +43,7 @@ const freshwaterBankPaths=new WeakMap();
 let causticTexture;
 
 export function wildOceanAt(x,y){
+ const arlo=arloCottageSaltwater(x,y);if(arlo!==null)return arlo;
  // The saltwater shelf on the west of Greyhaven overlaps the old
  // mainland outline. Follow the inlet down to the woodland boundary.
  if(x>15200&&x<15650&&y>3420&&y<4450&&tideglassEdge(x,y)<0)return true;
@@ -65,6 +66,7 @@ const estuaryTints=Array.from({length:33},(_,i)=>{
  return 'rgba('+Math.round(110-3*t)+','+Math.round(128+41*t)+','+Math.round(95+68*t)+','+(206-89*t)/255+')';
 });
 export function brackishWaterBands(x,y,mask){
+ if(arloCottageWaterVisualAt(x+16,y+16,32))return null;
  if(wildLandsRiverDistance(x+16,y+16)>249||wildLandsCoastDistance(x+16,y+16)>202||tideglassLagoonAt(x+16,y+16,48))return null;
  const bands=[],wetBanks=new Path2D();
  for(let row=y;row<y+32;row+=2)for(let col=x;col<x+32;col+=2){
@@ -83,7 +85,7 @@ export function brackishWaterBands(x,y,mask){
   freshShore:mask.shore.filter(([x,y])=>!wildOceanAt(x,y))};
 }
 
-export function coastalDepth(x,y){
+function originalCoastalDepth(x,y){
  const harbor=harborDepth(x,y);
  if(harbor!==null)return harbor;
  const skull=skullRockShoreDepth(x,y);
@@ -102,6 +104,8 @@ export function coastalDepth(x,y){
  const coast=Math.hypot(wildLandsCoastDistance(x,y),Math.max(0,219-river)*2.03)/110;
  return eastern>=-24?Math.min(coast,eastern/90):coast;
 }
+
+export function coastalDepth(x,y){return arloCottageVisualDepth(x,y,originalCoastalDepth(x,y));}
 
 // Cached only on the swell's coarse lattice: real coastal depth plus
 // upstream open-water fetch. Islands and bay headlands damp NW swell.

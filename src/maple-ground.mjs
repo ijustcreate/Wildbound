@@ -1,7 +1,9 @@
 import {yardPads} from './maple-yard-layout.mjs';
-import {X,Y,unit,cottages,lots,play,inCottage,onCourtBridge,courtWater} from './maple-court.mjs';
+import {X,Y,unit,cottages,lots,play,inCottage,onCourtBridge,courtWater,earlyBird} from './maple-court.mjs';
+import {earlyBirdStageHeight} from './early-bird-layout.mjs';
 import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
 import {contains} from './maple-court-lots.mjs';
+import {PARK_CARS,parkApproach,parkGarageApproach} from './maple-park-layout.mjs';
 import {mapleRiverBridgeAt} from './maple-north-river.mjs';
 
 // Each segment ends at its last pair. Earlier pairs are Bezier controls.
@@ -11,19 +13,19 @@ export const trails=[
  [[95,103],[102,103]],[[119,145],[122,166,128,168]],[[100,126],[104,145,96,159]],[[60,105],[69,109,76,103]],[[28,85],[56,122,100,126],[124,112,142,66]],
  [[39,181],[89,156,100,126],[132,158,163,178]],
  [[100,126],[91,97,96,64]],[[109,119],[130,108,160,111],[176,111]],
- [[146,236],[146,271],[146,280,138,282],[131,285,131,297],[133,314,139,334],[144,410]],
+ [[146,216],[146,236],[146,271],[146,280,138,282],[131,285,131,297],[133,314,139,334],[144,410]],
  [[320,132],[250,189],[236,210,209,219],[191,228,195,248],[199,275,149,278,191,332],[210,408]],
  [[62,297],[175,297],[187,284,201,292],[217,301,226,301],[236,283,227,269],[212,268,201,292]],
  [[201,292],[211,296]]
 ];
-export const drives=[[[183.5,19],[183.5,21],[189,25],[189,70]],[[157,69],[168,70,176,70],[215,70]],[[215,128],[175,128]],[[189,169],[164,169]],[[146,238],[146,202]],[[29,302],[29,321]]];
+export const drives=[[[170,91],[177,92,182,93]],[[215,128],[175,128]],[[189,169],[164,169]],[[29,302],[29,321]]];
 
-export const pads=[[183,165,12,8],[140,219,12,8],
- [19,302,20,6],[111,39,10,25],[139,38,4,26]];
+export const pads=[...PARK_CARS.map(([x,y])=>[x-3.6,y-6,7.2,12]),[183,165,12,8],
+ [15,302,35,11],[111,39,10,25],[139,38,4,26]];
 export const walks=cottages.map(({entry:e},i)=>{
- const x=(e.x-X(0))/unit,y=(e.y-Y(0))/unit,street=[64,71,175,168,210,210,62,42][i];
- return {line:i===1?[[x,y],[x,20],[189,24],[189,71]]:[[x,y],[e.nx?street:x,e.ny?street:y]],width:i?4.5:8};
-});
+ const x=(e.x-X(0))/unit,y=(e.y-Y(0))/unit,street=[64,71,175,168,220,216,62,42][i];
+ return {line:i===1?[[x,y],[x,36],...parkApproach.slice(1)]:[[x,y],[e.nx?street:x,e.ny?street:y]],width:i===4||i===5?3.9:i?4.5:8};
+}).concat([{line:parkGarageApproach,width:7.2},{line:[[145.78,50],[146,54,145.3,59]],width:4.6}]);
 export function trace(line){
  const p=new Path2D();
  p.moveTo(...line[0]);
@@ -74,6 +76,7 @@ export function courtMeadowAt(x,y){
  return courtWater(x,y)==='grass'&&courtMaterial(x,y)==='grass';
 }
 export function courtMaterial(x,y){
+ if(earlyBirdStageHeight(earlyBird,x,y)>0)return 'wood';
  if(onCourtBridge(x,y)||mapleRiverBridgeAt(x,y))return 'wood';
  for(const b of cottages){
   if(b.porch&&contains(b.porch,x,y))return 'wood';

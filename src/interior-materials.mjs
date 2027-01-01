@@ -1,4 +1,7 @@
 import {paintCachedInterior} from './pixel-material-atlas.mjs';
+import {pixelLightQuality} from './pixel-light-quality.mjs';
+// Source-level diagnostic isolates for matched visual QA; always enabled in production.
+export const MATERIAL_STOCHASTIC=1;
 const materials={
   wood:['#795c42','#9e764f','#b18a61','#c59e70','#dfbd8b','#8a674b'],
   panel:['#57473d','#755846','#916d50','#ad835c','#cda671','#634c41'],
@@ -15,15 +18,20 @@ const block=(c,x,y,w,h,color)=>{
   c.fillStyle=color;
   c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
 };
-const cell=(x,y)=>((Math.imul(x+217,0x1f123bb5)^Math.imul(y+183,0x5274a13))>>>2)%29;
+const legacyCell=(x,y)=>((Math.imul(x+217,0x1f123bb5)^Math.imul(y+183,0x5274a13))>>>2)%29;
+const variation=(x,y,salt=0)=>{let h=Math.imul(x+71,0x45d9f3b)^Math.imul(y+193,0x27d4eb2d)^Math.imul(salt+11,0x165667b1);h=Math.imul(h^(h>>>16),0x85ebca6b);return (h^(h>>>13))>>>0;};
+// Existing tile edges and course coordinates are untouched. Independent
+// hashed wear/grain and correlated macro-tones prevent small periodic motifs.
+const cell=(x,y,stochastic)=>stochastic?variation(x,y,4)%29:legacyCell(x,y);
+const tone=(x,y,v,stochastic)=>stochastic?1+(v%5<3?variation(Math.floor(x/4),Math.floor(y/3),9)%3:variation(x,y,19)%3):1+v%3;
 
-function wood(c,r,m,vertical){
+function wood(c,r,m,vertical,stochastic){
   const a=vertical?10:47,b=vertical?36:9;
   for(let row=Math.floor(r.y/b);row<Math.ceil((r.y+r.h)/b);row++){
     const shift=vertical?0:(row%2?22:0);
     for(let col=Math.floor((r.x-shift)/a);col<Math.ceil((r.x+r.w-shift)/a);col++){
-      const value=cell(col,row),x=col*a+shift,y=row*b;
-      block(c,x+1,y+1,a-1,b-1,m[1+value%3]);
+      const value=cell(col,row,stochastic),x=col*a+shift,y=row*b;
+      block(c,x+1,y+1,a-1,b-1,m[tone(col,row,value,stochastic)]);
       if(vertical){
         block(c,x+1,y+2,1,b-3,m[4]);
         block(c,x+4+(value%3),y+5,1,9+value%11,m[5]);
@@ -44,13 +52,13 @@ function wood(c,r,m,vertical){
   }
 }
 
-function masonry(c,r,m){
+function masonry(c,r,m,stochastic){
   for(let row=Math.floor(r.y/10);row<Math.ceil((r.y+r.h)/10);row++){
     const shift=row%2?11:0;
     for(let col=Math.floor((r.x-shift)/22);col<Math.ceil((r.x+r.w-shift)/22);col++){
-      const x=col*22+shift,y=row*10,v=cell(col,row);
-      block(c,x+1,y+2,20,7,m[1+v%3]);
-      block(c,x+2,y+1,17,2,m[1+v%3]);
+      const x=col*22+shift,y=row*10,v=cell(col,row,stochastic);
+      block(c,x+1,y+2,20,7,m[tone(col,row,v,stochastic)]);
+      block(c,x+2,y+1,17,2,m[tone(col,row,v,stochastic)]);
       block(c,x+2,y+2,7+v%10,1,m[4]+'7a');
       if(v%5===0){
         block(c,x+3+v%6,y+6,9,2,m[5]+'9a');
@@ -60,13 +68,13 @@ function masonry(c,r,m){
   }
 }
 
-function masonrySlabs(c,r,m,isMetal){
+function masonrySlabs(c,r,m,isMetal,stochastic){
   const size=isMetal?28:36,rows=isMetal?23:27;
   for(let row=Math.floor(r.y/rows);row<Math.ceil((r.y+r.h)/rows);row++){
     const shift=row%2?9:0;
     for(let col=Math.floor((r.x-shift)/size);col<Math.ceil((r.x+r.w-shift)/size);col++){
-      const x=col*size+shift,y=row*rows,v=cell(col,row);
-      block(c,x+1,y+1,size-1,rows-1,m[1+v%3]);
+      const x=col*size+shift,y=row*rows,v=cell(col,row,stochastic);
+      block(c,x+1,y+1,size-1,rows-1,m[tone(col,row,v,stochastic)]);
       block(c,x+2,y+1,size-5,1,m[4]+'83');
       block(c,x+3+v%7,y+7,9,1,m[4]+'4a');
       block(c,x+6+v%14,y+rows-5,10,2,m[5]+'68');
@@ -81,18 +89,19 @@ function masonrySlabs(c,r,m,isMetal){
 
 function paintInteriorMaterialRaw(c,r,material='wood',palette){
   const m=palette||materials[material]||materials.wood;
+  const stochastic=MATERIAL_STOCHASTIC&&pixelLightQuality().materials===2;
   if(r.w<1||r.h<1)return;
   c.save();c.beginPath();c.rect(r.x,r.y,r.w,r.h);c.clip();
   block(c,r.x,r.y,r.w,r.h,m[0]);
-  if(material==='wood'||material==='panel')wood(c,r,m,material==='panel');
-  else if(material==='masonry')masonry(c,r,m);
-  else if(material==='cement'||material==='metal')masonrySlabs(c,r,m,material==='metal');
+  if(material==='wood'||material==='panel')wood(c,r,m,material==='panel',stochastic);
+  else if(material==='masonry')masonry(c,r,m,stochastic);
+  else if(material==='cement'||material==='metal')masonrySlabs(c,r,m,material==='metal',stochastic);
   else if(material==='checker'){
     for(let row=Math.floor(r.y/16);row<Math.ceil((r.y+r.h)/16);row++){
       for(let col=Math.floor(r.x/16);col<Math.ceil((r.x+r.w)/16);col++){
         const x=col*16,y=row*16,v=(row+col)&1;
         block(c,x+1,y+1,15,15,m[v+1]);block(c,x+2,y+1,13,1,m[v+3]);
-        if(cell(col,row)%4===0)block(c,x+3,y+11,7,2,m[v+3]+'76');
+        if(cell(col,row,stochastic)%4===0)block(c,x+3,y+11,7,2,m[v+3]+'76');
       }
     }
   }else if(material==='carpet'){
@@ -109,7 +118,7 @@ function paintInteriorMaterialRaw(c,r,material='wood',palette){
     block(c,r.x,r.y,r.w,r.h,m[2]);
     for(let y=3;y<r.h;y+=8){
       for(let x=2+(y%16?7:0);x<r.w;x+=19){
-        const v=cell(x,y);
+        const v=cell(x,y,stochastic);
         if(v%3===0)block(c,r.x+x,r.y+y,8+v%6,2,m[1]+'59');
         if(v%7===0)block(c,r.x+x+3,r.y+y-2,7,1,m[4]+'85');
       }

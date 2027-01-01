@@ -33,11 +33,11 @@ export const SPECIES_ATTACKS=Object.freeze({
  bat:{style:'rush',windup:.46,active:.38,recover:.65,range:170,speed:290,width:22,fly:true},
  wasp:{style:'rush',windup:.52,active:.32,recover:.9,range:155,speed:345,width:20,fly:true},
  tsetse:{style:'rush',windup:.75,active:.24,recover:1.15,range:120,speed:330,width:19,fly:true},
- olthoi_classic_worker:{style:'melee',windup:.45,active:.22,recover:.86,range:38,arc:.48},
- olthoi_classic_soldier:{style:'melee',windup:.56,active:.25,recover:.9,range:47,arc:.4},
- olthoi_classic_guard:{style:'combo',windup:.74,active:.34,recover:1.19,range:60,arc:.22},
- olthoi_classic_scout:{style:'rush',windup:.51,active:.36,recover:.95,range:120,speed:250,width:16},
- olthoi_classic_queen:{style:'combo',windup:.96,active:.34,recover:1.5,range:76,arc:.12},
+ olthoi_classic_worker:{style:'melee',windup:.36,active:.176,recover:.688,range:38,arc:.48},
+ olthoi_classic_soldier:{style:'melee',windup:.448,active:.20,recover:.72,range:47,arc:.4},
+ olthoi_classic_guard:{style:'combo',windup:.592,active:.272,recover:.952,range:60,arc:.22},
+ olthoi_classic_scout:{style:'rush',windup:.408,active:.288,recover:.76,range:120,speed:312.5,width:16},
+ olthoi_classic_queen:{style:'combo',windup:.768,active:.272,recover:1.2,range:76,arc:.12},
  beetle:{style:'melee',windup:.56,active:.18,recover:.95,range:41,arc:.55},
  monkey:{style:'melee',windup:.44,active:.16,recover:.65,range:44,arc:.35},
  skeleton:{style:'combo',windup:.56,active:.2,recover:.72,range:57,arc:.2},
@@ -79,7 +79,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
   const phase=e.speciesCombat?.phase,casting=phase==='windup'&&e.speciesCombat?.style==='ranged';
   const distance=Math.min(...targets.filter(p=>p.hp>0&&!p.room).map(p=>Math.hypot(p.x-e.x,p.y-e.y)));
   if(casting||(!phase||phase==='approach')&&distance>=78&&distance<176&&e.classicSpitCooldown<=0)
-   base={style:'spell',windup:.76,active:.15,recover:1.12,range:176};
+   base={style:'spell',windup:.608,active:.12,recover:.896,range:176};
  }
  if(e.kind==='skeleton')base=regularSkeletonAttack(base,e);
  if(e.kind==='snake'&&e.snakeVariant==='rattlesnake')base={...base,windup:1.08,active:.19,recover:1.16,range:78,speed:295,width:22};
@@ -220,7 +220,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
     const lane={x:e.x+s.dx*d,y:e.y+s.dy*d};
     if(d<attack.range&&clearShot(g,e,p)&&clearShot(g,e,lane)&&!allyInAttackLane(g,e,s.dx,s.dy,d,15)){
      g.poisonShots??=[];g.poisonShots.push({x:e.x,y:e.y,vx:s.dx*178,vy:s.dy*178,life:1.45,damage:cfg.stats.poisonDamage,duration:cfg.stats.poisonDuration,enemyDamageScene:hostileDamageScene(g,e)});
-     e.spitTime=.6;
+     e.spitTime=.48;
     }
     speciesPhase(e,'recover',base.recover);e.cooldown=3.6;if(e.kind==='olthoi_classic_soldier')e.classicSpitCooldown=4.5;
    }else if(base.style==='spell'){

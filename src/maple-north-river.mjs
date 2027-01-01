@@ -1,27 +1,14 @@
 import {WILD_HOMESTEAD as home} from './overlook-maze-layout.mjs';
-import {wildLandsRiverDistance,sketchSurfaceAt,WILD_BRIDGES} from './wild-lands-geography.mjs';
 const X=u=>home.x+(u-141)*14,Y=v=>home.y+854+(v-64)*14;
-// A real stretch of the Wilds river, rather than a duplicate painted pond.
-// The alternate town stops its southwest branch with a rounded shallower
-// cove before the paved main road. The main visible channel is identical.
-export const MAPLE_NORTH_RIVER={left:X(118),top:Y(1),right:X(320),bottom:Y(54)};
-const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+// Local ornamental pond at the west end of the old canal. Wilds geography
+// outside Maple Court is untouched. Bounds are tight enough for cached banks.
+export const MAPLE_NORTH_RIVER={left:X(158),top:Y(36),right:X(180),bottom:Y(51)};
 export function mapleRiverSurface(x,y){
- const b=MAPLE_NORTH_RIVER;
- if(x<b.left||x>b.right||y<b.top||y>=b.bottom)return 'grass';
- const taper=smooth((b.bottom-y)/(Y(54)-Y(45)));
- const distance=wildLandsRiverDistance(x,y);
- // The village has its own smaller watercourse, retaining the centerline,
- // native shallow banks and existing footbridge. The Wilds river is unchanged.
- const width=74+9*Math.sin(y/60)+6*Math.sin(y/27);
- if(distance>=width*taper)return 'grass';
- const native=sketchSurfaceAt(x,y);
- if(native==='grass')return 'grass';
- return distance<Math.max(24,width*.48)*taper&&native==='water'?'water':'shallow';
+ const b=MAPLE_NORTH_RIVER;if(x<b.left||x>b.right||y<b.top||y>b.bottom)return 'grass';
+ const u=(x-X(168.5))/(8.8*14),v=(y-Y(43.5))/(4.8*14),angle=Math.atan2(v,u);
+ const radius=Math.hypot(u,v),rim=1+.09*Math.sin(angle*3+.7)+.045*Math.cos(angle*5-1);
+ if(radius>=rim)return 'grass';return radius<rim*.61?'water':'shallow';
 }
-const south=WILD_BRIDGES.find(b=>b.id==='south');
-export const MAPLE_RIVER_BRIDGE={x:south.x,y:Y(39),w:south.w,h:28*14};
-export function mapleRiverBridgeAt(x,y){
- const b=MAPLE_RIVER_BRIDGE;
- return Math.abs(x-b.x)<=b.w/2&&Math.abs(y-b.y)<=b.h/2;
-}
+// Compatibility for callers checking a bridge surface: the north bridge is gone.
+export const MAPLE_RIVER_BRIDGE=null;
+export function mapleRiverBridgeAt(){return false;}

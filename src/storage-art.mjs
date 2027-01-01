@@ -1,8 +1,11 @@
 import {drawStarterChest} from './starter-chest.mjs';
 import {drawDesignedRoom} from './location-designs.mjs';
+import {pixelLightQuality} from './pixel-light-quality.mjs';
+import {ambientOcclusionStrength} from './ambient-occlusion.mjs';
+import {diagnosticLightingViewEnabled} from './ao-lighting-view.mjs';
 import {drawInteriorFace,drawInteriorCutawayEdge,paintInteriorMaterial} from './interior-materials.mjs';
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
-let backdrop=null;
+let backdrop=null,backdropKey=null;
 function paintBackdrop(c){
  rect(c,0,0,320,240,'#141824');
  const trim=['#323b35','#667466','#a0a392'];
@@ -31,7 +34,8 @@ function paintBackdrop(c){
 }
 export function drawStorageBackdrop(c,design=undefined){
  if(drawDesignedRoom(c,'storage',design))return;
- if(!backdrop&&globalThis.document){backdrop=document.createElement('canvas');backdrop.width=320;backdrop.height=240;paintBackdrop(backdrop.getContext('2d'));}
+ const tier=pixelLightQuality().materials,key=tier+':'+(tier?Math.round(ambientOcclusionStrength()*8):0)+':'+Number(diagnosticLightingViewEnabled());
+ if((!backdrop||backdropKey!==key)&&globalThis.document){backdropKey=key;backdrop=document.createElement('canvas');backdrop.width=320;backdrop.height=240;paintBackdrop(backdrop.getContext('2d'));}
  if(backdrop)c.drawImage(backdrop,0,0);else paintBackdrop(c);
 }
 // Localised tube dips, not high-contrast full-screen flashes. The reflected

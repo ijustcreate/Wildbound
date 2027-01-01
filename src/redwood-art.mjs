@@ -16,9 +16,9 @@ import {
 } from './redwood-fauna-art.mjs';
 import {redwoodLadyVisible,redwoodRelicVisible,redwoodShardFound} from './redwood-quest.mjs';
 import {redwoodGuideActor,redwoodTier} from './redwood-traversal.mjs';
-import {drawRedwoodTree,drawRedwoodTreeCollar,redwoodTreeReveal} from './redwood-tree-art.mjs';
+import {drawRedwoodTree,drawRedwoodTreeCollar,redwoodTreeReveal,redwoodTreeCrownWidth} from './redwood-tree-art.mjs';
 import {drawRedwoodDepthObject,drawRedwoodMovingSubject} from './redwood-depth-art.mjs';
-import {drawRedwoodCrossing,drawRedwoodHouse,drawRedwoodLanding,redwoodBridgeRails} from './redwood-village-art.mjs';
+import {drawRedwoodCrossing,drawRedwoodHouse,drawRedwoodLanding,redwoodBridgeRails,redwoodLandingFrontRail} from './redwood-village-art.mjs';
 import {drawRedwoodMillYard,drawRedwoodWindmill} from './redwood-windmill-art.mjs';
 import {drawRedwoodRaisedPool} from './redwood-lighting.mjs';
 import {drawRedwoodClimbMarker,drawRedwoodLandingWayfinding,drawRedwoodSpanWayfinding} from './redwood-wayfinding-art.mjs';
@@ -351,11 +351,11 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
  const time=g.time,t=g.trainTest,viewTier=tierViewer(g,party,owners),viewer=party.find(p=>owners?.includes(p.id))||party[0];
  const sharpTier=redwoodFocusTier(g,party,owners),twilight=t.activeTwilightReality===true;
  const actors=localViewers(party,owners).filter(p=>!p.trainRide&&!p.pirateRide&&!p.vehicleId&&!p.swimming)
-  .map(p=>({x:p.x,foot:p.y-treeLift(t,p),depth:p.y}));
+  .map(p=>({x:p.x,foot:p.y-treeLift(t,p),depth:p.y,lift:treeLift(t,p),tier:redwoodTier(t,p)}));
  const fades=viewFades(view,g,owners,time);
  const objects=[],add=(depth,paint,tier=0,mixed=false)=>objects.push(sceneObject(depth,paint,tier,mixed));
  for(const tree of REDWOOD_TREES){
-  const crownWidth=tree.rx*3.4+24;
+  const crownWidth=redwoodTreeCrownWidth(tree)+10;
   if(tree.x<bounds.left-crownWidth||tree.x>bounds.right+crownWidth||tree.y<bounds.top-28||tree.y-tree.height>bounds.bottom+44)continue;
   const paintTree=(depth,part,rows={})=>{
    const alpha=fadeTreeLayer(fades,tree,part,redwoodTreeReveal(tree,actors,depth,rows.top,rows.bottom),dt);
@@ -370,7 +370,15 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
    paintTree(landingDepth(support)-.2,'lower',{top:joint});
    const upperDepth=Math.min(tree.y,support.y),alpha=paintTree(upperDepth,'upper',{bottom:joint});
    add(upperDepth-.01,c=>{c.save();c.globalAlpha*=alpha.wood;drawRedwoodTreeCollar(c,tree,REDWOOD_HEIGHTS[viewTier]);c.restore();},viewTier,true);
-  }else paintTree(tree.y,'all');
+  }else{
+   // For a high local view, a nearby tree's lower boughs belong below the
+   // viewer's landing, even when that tree does not support this particular
+   // deck. Only split overlapping trees; distant trees retain one pass.
+   const high=sharpTier>0&&actors.filter(a=>a.tier>=sharpTier&&Math.abs(a.x-tree.x)<crownWidth+15&&a.foot>tree.y-tree.height-22&&a.foot-46<tree.y+22&&a.depth<=tree.y);
+   if(high?.length){const joint=tree.y-REDWOOD_HEIGHTS[sharpTier]+4,lowerDepth=Math.min(tree.y,...high.map(a=>a.depth-.2));
+    paintTree(lowerDepth,'high-lower',{top:joint});paintTree(tree.y,'high-upper',{bottom:joint});
+   }else paintTree(tree.y,'all');
+  }
  }
  for(const rock of REDWOOD_BOULDERS)if(visible(bounds,rock.x,rock.y,125))add(groundDetailDepth(viewTier,rock,rock.height,rock.rx*.8),c=>
   drawRedwoodDepthObject(c,rock,{left:rock.x-rock.rx*1.5-12,right:rock.x+rock.rx*1.5+12,top:rock.y-rock.height-30,bottom:rock.y+rock.ry+28},sharpTier,pen=>drawBoulder(pen,rock)));
@@ -400,9 +408,10 @@ export function redwoodSceneSubjects(g,party,owners,bounds,daylight,zoom,view=g,
  }
  for(const deck of REDWOOD_DECKS){
   const x=deck.x,y=deck.y-REDWOOD_HEIGHTS[deck.tier];
-  if(visible(bounds,x,y,119))add(landingDepth(deck),c=>{
+  if(visible(bounds,x,y,Math.max(119,deck.rx+45)))add(landingDepth(deck),c=>{
    drawRedwoodLanding(c,deck,sharpTier-deck.tier);drawRedwoodRaisedPool(c,deck,view,lighting);drawRedwoodLandingWayfinding(c,deck,sharpTier,time);
   },deck.tier);
+  if(deck.tier===3&&visible(bounds,x,y,Math.max(119,deck.rx+45))){const rail=redwoodLandingFrontRail(deck,sharpTier-deck.tier);if(rail)add(rail.depth,rail.paint,deck.tier);}
  }
  for(const link of REDWOOD_HOLLOWS){const {lower,upper,a,b}=link;
   const up=viewTier===lower,down=viewTier===upper;

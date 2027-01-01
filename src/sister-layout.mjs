@@ -23,7 +23,7 @@ export function hallDepth(i,dx,r=0){
 export const hallAt=(i,x,y,r=0)=>Math.abs(y-halls[i])<=hallDepth(i,Math.abs(x-axis),r);
 export const pillars=halls.flatMap((cy,i)=>[-1,1].flatMap(side=>
  (i===2?[-1,0,1]:[-1,1]).map(row=>({
-  x:axis+side*(row===0?121:i===1?126:144),y:cy+row*98,
+  x:axis+side*(row===0?(side<0?188:178):i===1?126:144),y:cy+row*98,
   kind:'pillar',side,rx:15,ry:10,variant:(i+row+1+(side>0?2:0))%4,
  }))));
 export const tombs=[{x:716,y:1537},{x:884,y:1537},{x:895,y:1272}]
@@ -37,4 +37,13 @@ export function trialBlocked(t,x,y,r=0){
  if(!bridge&&!halls.some((_,i)=>hallAt(i,x,y,r)))return true;
  if(Math.hypot((x-font.x)/(font.rx+r),(y-font.y)/(font.ry+r))<1)return true;
  return props.some(a=>Math.abs(a.x-x)<a.rx+r&&Math.abs(a.y-y)<a.ry+r);
+}
+
+// Old trials may have been saved standing where the two outer pillars now sit.
+export function recoverTrialPillarFooting(t,p,r=11){
+ const moved=pillars.find(a=>a.y===halls[2]&&Math.abs(a.x-p.x)<a.rx+r&&Math.abs(a.y-p.y)<a.ry+r);
+ if(!moved)return false;
+ const x=moved.x-moved.side*(moved.rx+r+1);
+ if(trialBlocked(t,x,p.y,r))return false;
+ p.x=x;return true;
 }

@@ -3,38 +3,46 @@ const DEFAULT_SIZE=512;
 
 // Local lights use finite 3-D volumes, unlike a sun height field's top-only
 // silhouette. A crown has a bottom, so a low lantern can shine beneath it.
-export function lightVolumeInterval(source,point,volume){
- const a=[source.x,source.y,source.height??30],b=[point.x,point.y,point.z??0];
- const center=[volume.x,volume.y,(volume.minZ+volume.maxZ)/2];
- const radii=[Math.max(.1,volume.rx),Math.max(.1,volume.ry),Math.max(.1,(volume.maxZ-volume.minZ)/2)];
+// A scalar ray solver preserves the public interval API and avoids creating
+// four vectors (and a result pair for visibility-only queries) per candidate.
+function solveLightVolume(source,point,volume,hitOnly){
+ const ax=source.x,ay=source.y,az=source.height??30,bx=point.x,by=point.y,bz=point.z??0;
+ const cx=volume.x,cy=volume.y,cz=(volume.minZ+volume.maxZ)/2;
+ const rx=Math.max(.1,volume.rx),ry=Math.max(.1,volume.ry),rz=Math.max(.1,(volume.maxZ-volume.minZ)/2);
+ const dx=bx-ax,dy=by-ay,dz=bz-az;
  let lo=.001,hi=.999;
  if(volume.shape==='convex'&&volume.planes?.length){
-  // A finite convex roof wedge: clip the lamp ray against its authored planes.
-  const d=b.map((v,i)=>v-a[i]);for(const [n,limit] of volume.planes){const from=n[0]*a[0]+n[1]*a[1]+n[2]*a[2]-limit,delta=n[0]*d[0]+n[1]*d[1]+n[2]*d[2];
+  for(const [n,limit] of volume.planes){const from=n[0]*ax+n[1]*ay+n[2]*az-limit,delta=n[0]*dx+n[1]*dy+n[2]*dz;
    if(Math.abs(delta)<1e-8){if(from>0)return null;continue;}const t=-from/delta;if(delta>0)hi=Math.min(hi,t);else lo=Math.max(lo,t);if(lo>=hi)return null;}
  }else if(volume.shape==='box'){
-  for(let k=0;k<3;k++){const d=b[k]-a[k],mn=center[k]-radii[k],mx=center[k]+radii[k];
-   if(Math.abs(d)<1e-8){if(a[k]<mn||a[k]>mx)return null;continue;}
-   let t0=(mn-a[k])/d,t1=(mx-a[k])/d;if(t0>t1)[t0,t1]=[t1,t0];lo=Math.max(lo,t0);hi=Math.min(hi,t1);if(lo>=hi)return null;
+  for(let k=0;k<3;k++){
+   const a=k===0?ax:k===1?ay:az,d=k===0?dx:k===1?dy:dz,center=k===0?cx:k===1?cy:cz,r=k===0?rx:k===1?ry:rz,mn=center-r,mx=center+r;
+   if(Math.abs(d)<1e-8){if(a<mn||a>mx)return null;continue;}
+   let t0=(mn-a)/d,t1=(mx-a)/d;if(t0>t1){const v=t0;t0=t1;t1=v;}lo=Math.max(lo,t0);hi=Math.min(hi,t1);if(lo>=hi)return null;
   }
  }else{
-  // Trunks/solid shrubs are upright cylinders; crowns/rocks are ellipsoids.
   const cylinder=volume.shape==='cylinder',axes=cylinder?2:3;
   let aa=0,bb=0,cc=-1;
-  for(let k=0;k<axes;k++){const o=(a[k]-center[k])/radii[k],d=(b[k]-a[k])/radii[k];aa+=d*d;bb+=2*o*d;cc+=o*o;}
+  for(let k=0;k<axes;k++){
+   const a=k===0?ax:k===1?ay:az,center=k===0?cx:k===1?cy:cz,r=k===0?rx:k===1?ry:rz;
+   const o=(a-center)/r,d=(k===0?dx:k===1?dy:dz)/r;
+   aa+=d*d;bb+=2*o*d;cc+=o*o;
+  }
   if(aa<1e-12){if(cc>0)return null;}else{const disc=bb*bb-4*aa*cc;if(disc<=0)return null;const root=Math.sqrt(disc);lo=Math.max(lo,(-bb-root)/(2*aa));hi=Math.min(hi,(-bb+root)/(2*aa));}
-  if(cylinder){const dz=b[2]-a[2];if(Math.abs(dz)<1e-8){if(a[2]<volume.minZ||a[2]>volume.maxZ)return null;}else{let t0=(volume.minZ-a[2])/dz,t1=(volume.maxZ-a[2])/dz;if(t0>t1)[t0,t1]=[t1,t0];lo=Math.max(lo,t0);hi=Math.min(hi,t1);}}
+  if(cylinder){if(Math.abs(dz)<1e-8){if(az<volume.minZ||az>volume.maxZ)return null;}else{let t0=(volume.minZ-az)/dz,t1=(volume.maxZ-az)/dz;if(t0>t1){const v=t0;t0=t1;t1=v;}lo=Math.max(lo,t0);hi=Math.min(hi,t1);}}
  }
- return lo<hi?[lo,hi]:null;
+ return lo<hi?(hitOnly?true:[lo,hi]):null;
 }
+export function lightVolumeInterval(source,point,volume){return solveLightVolume(source,point,volume,false);}
 export function pointLightVisibility(field,source,point,ignoreOwner=null){
  if(!field)return 1;
  const volumes=field.near?field.near(source):field.volumes||[],low=Math.min(source.height??30,point.z??0),high=Math.max(source.height??30,point.z??0);
+ const left=Math.min(source.x,point.x),right=Math.max(source.x,point.x),top=Math.min(source.y,point.y),bottom=Math.max(source.y,point.y);
  let transmission=1;
  for(const v of volumes){
   if(ignoreOwner!==null&&v.owner===ignoreOwner||source.owner!==undefined&&source.owner===v.owner||v.minZ>high||v.maxZ<low)continue;
-  if(Math.max(source.x,point.x)<v.x-v.rx||Math.min(source.x,point.x)>v.x+v.rx||Math.max(source.y,point.y)<v.y-v.ry||Math.min(source.y,point.y)>v.y+v.ry)continue;
-  if(lightVolumeInterval(source,point,v)){transmission*=1-(v.opacity??1);if(transmission<.01)return 0;}
+  if(right<v.x-v.rx||left>v.x+v.rx||bottom<v.y-v.ry||top>v.y+v.ry)continue;
+  if(solveLightVolume(source,point,v,true)){transmission*=1-(v.opacity??1);if(transmission<.01)return 0;}
  }
  return transmission;
 }

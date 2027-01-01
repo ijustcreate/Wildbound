@@ -1,3 +1,4 @@
+import {transportEnabled,transportDrama} from './pixel-light-transport.mjs';
 import {preserveDiagnosticLighting} from './ao-lighting-view.mjs';
 // Independent, world-space ambient contact lighting. No screen readback,
 // raymarch or full-viewport overlay. Stamps and chunk rasters use native pixels.
@@ -89,7 +90,14 @@ export function paintActorAO(c,actor,size,contact={},material='grass'){
  const separation=Math.max(0,contact.separation??actor.jumpHeight??0);if(separation>13||actor.roostHeight>0||actor.owlHeight>8)return;
  const sizeScale=clamp(size||43,10,100),rx=contact.rx??sizeScale*.25,ry=contact.ry??sizeScale*.1;
  if(rx<=0||ry<=0)return;
- paintAmbientContact(c,{x:contact.x??actor.x,y:contact.y??actor.y-(actor.groundHeight||0)+1,rx:rx*1.3,ry:ry*1.65,material,height:sizeScale*.48,opacity:(1-separation/14)*.85});
+ const x=contact.x??actor.x,y=contact.y??actor.y-(actor.groundHeight||0)+1,opacity=(1-separation/14)*.85*(contact.dynamicCast ? .55 : 1);
+ const extra=transportEnabled('contact',contact.quality)&&separation<8,drama=extra&&transportDrama(contact.quality);
+ paintAmbientContact(c,{x,y,rx:rx*1.3,ry:ry*1.65,material,height:sizeScale*.48,opacity:drama?Math.min(1,opacity*2.15):extra?opacity*.83:opacity});
+ if(extra){
+  // Tighter low-occluder floor stamp, separated from the ambient body lobe.
+  // Fade off the floor continuously instead of a floating dark footprint.
+  paintAmbientContact(c,{x,y,rx:Math.max(2,rx*(drama?1.05:.72)),ry:Math.max(2,ry*(drama?.88:.67)),material,height:8,opacity:Math.min(1,opacity*(drama?2.05:.52))*(1-separation/8)});
+ }
 }
 export function aoFootprint(prop,base=prop,material='grass'){
  if(!prop||prop.destroyed||prop.depleted||prop.falling||prop.picked||prop.hidden||!Number.isFinite(base.x+base.y))return null;
@@ -126,7 +134,7 @@ export function paintSceneryAO(c,owner,props,{bounds,baseFor=p=>p,materialFor=()
     const k=cx+':'+cy;let g=grouped.get(k);if(!g){g={x,y,items:[]};grouped.set(k,g);}g.items.push(f);
    }
  }
- c.save();c.globalAlpha*=strength*(reduced?.75:1);c.imageSmoothingEnabled=false;
+ const q=owner.animator?.lighting?.quality,drama=transportEnabled('contact',q)&&transportDrama(q);c.save();c.globalAlpha*=Math.min(1,strength*(drama?1.7:1))*(reduced?.75:1);c.imageSmoothingEnabled=false;
  let chunks=0,rebuilt=0;
  for(const [key,g] of grouped){
   // Quantization pins the mask to the world grid; a cut tree, moved/destroyed

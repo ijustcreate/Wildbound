@@ -121,12 +121,39 @@ export function drawTreeCaster(raster,p,game,dx,dy,step,bounds){
  if(!cached||cached.shape!==shape||cached.type!==type||cached.variant!==p.treeVariant||cached.size!==p.size||
     cached.leaves!==leaves||cached.dx!==sx||cached.dy!==sy||cached.step!==step){
   cached={shape,type,variant:p.treeVariant,size:p.size,leaves,dx:sx,dy:sy,step,spans:shadowSpans(p,shape,leaves,sx,sy,step)};
-  tiers.set(step,cached);
+  const len=Math.hypot(sx,sy)||1,ux=sx/len,uy=sy/len;let extent=0;
+  for(let i=0;i<cached.spans.length;i+=3)extent=Math.max(extent,Math.max(cached.spans[i]*ux,cached.spans[i+2]*ux)+cached.spans[i+1]*uy);
+  cached.extent=extent;tiers.set(step,cached);
+
  }
  const root=p.rootY??(p.kind==='palm'?p.y+p.size*.19:treeBase(p).y);
  const ox=Math.round(p.x/step)*step,oy=Math.round(root/step)*step;
+ raster.setCaster?.(ox,oy,cached.extent);
  const left=Math.floor((bounds?.left??-Infinity)/step)*step,right=Math.ceil((bounds?.right??Infinity)/step)*step;
  const top=Math.floor((bounds?.top??-Infinity)/step)*step,bottom=Math.ceil((bounds?.bottom??Infinity)/step)*step;
+ // Grade the stable tree silhouette once with its existing staggered sun
+ // cache. Warm frames only clip spans and merge alpha into the shared mask.
+ if(raster.writeBand&&!raster.legacy&&cached.extent>26){
+  if(!cached.graded){
+   const len=Math.hypot(cached.dx,cached.dy)||1,ux=cached.dx/len,uy=cached.dy/len;
+   const near=Math.max(8,cached.extent*.54),band=Math.max(1,(cached.extent-near)/7),inc=step*ux;
+   const shade=d=>d<near?0:Math.min(7,1+Math.floor((d-near)/band));
+   const graded=[],sp=cached.spans;
+   for(let i=0;i<sp.length;i+=3){
+    const [left,y,right]=[sp[i],sp[i+1],sp[i+2]];let x=left;
+    let d=(left+step*.5)*ux+(y+step*.5)*uy;
+    while(x<right){const k=shade(d);let n=(right-x)/step;
+     if(Math.abs(inc)>1e-8&&k!==shade(d+(n-1)*inc)){const boundary=inc>0?near+k*band:near+(k-1)*band;
+      n=Math.min(n,inc>0?Math.max(1,Math.ceil((boundary-d)/inc-1e-7)):Math.max(1,Math.floor((d-boundary)/-inc+1e-7)+1));}
+     const stop=x+n*step;graded.push(x,y,stop,k);x=stop;d+=n*inc;
+    }
+   }
+   cached.graded=Int32Array.from(graded);
+  }
+  const sp=cached.graded;for(let i=0;i<sp.length;i+=4){const y=oy+sp[i+1];if(y<top||y>=bottom)continue;
+   const a=Math.max(left,ox+sp[i]),b=Math.min(right,ox+sp[i+2]);if(b>a)raster.writeBand(a,y,b-a,sp[i+3]);}
+  return true;
+ }
  const spans=cached.spans;
  for(let i=0;i<spans.length;i+=3){
   const y=oy+spans[i+1];if(y<top||y>=bottom)continue;

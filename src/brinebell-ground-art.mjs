@@ -1,4 +1,4 @@
-import {eastShore,beaconIslet,stoneBridgeDeck,BRINEBELL_WOOD_PIERS,BRINEBELL,BRINEBELL_ROADS,brinebellAt,brinebellRoadDistance,brinebellSurface,surveyPoint,townScale,brinebellPlacementClear} from './brinebell-layout.mjs';
+import {eastShore,beaconIslet,stoneBridgeDeck,BRINEBELL_WOOD_PIERS,BRINEBELL,BRINEBELL_ROADS,BRINEBELL_UPPER_PATH,BRINEBELL_UPPER_EDIT,BRINEBELL_HALL_JUNCTION,brinebellHallJunctionDistance,brinebellAt,brinebellRoadDistance,brinebellSurface,surveyPoint,townScale,brinebellPlacementClear} from './brinebell-layout.mjs';
 import {shore} from './brinebell-survey.mjs';
 import {northernCoastMargin} from './wild-north-geography.mjs';
 import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
@@ -80,9 +80,16 @@ function groundChunk(col,row){
   }
 
   const roads=BRINEBELL_ROADS.map(path=>path.map(local));
-  for(const road of roads)stroke(c,road,'#888468',23);
-  for(const road of roads)stroke(c,road,'#c8b693',20);
-  for(const road of roads)stroke(c,road,'#bca27c',14);
+  // Cut only the local former lanes, paint the registered contour with the
+  // same native palette and edge widths, then keep normal road detailing.
+  const edit=BRINEBELL_UPPER_EDIT.map(local),upper=BRINEBELL_UPPER_PATH.map(local),tracePoly=points=>{for(let i=0;i<points.length;i++){const p=points[i];i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y);}c.closePath();};
+  const visibleEdit=edit.some(p=>p.x>=-size&&p.x<=size*2&&p.y>=-size&&p.y<=size*2);
+  const junction=local(BRINEBELL_HALL_JUNCTION);
+  const fillet=(color,width)=>{const r=40;if(junction.x<-r||junction.x>size+r||junction.y<-r||junction.y>size+r)return;c.fillStyle=color;for(let y=Math.max(0,Math.floor(junction.y-r));y<Math.min(size,Math.ceil(junction.y+r));y++)for(let x=Math.max(0,Math.floor(junction.x-r));x<Math.min(size,Math.ceil(junction.x+r));x++)if(brinebellHallJunctionDistance(wx(x+.5),wy(y+.5))<width)c.fillRect(x,y,1,1);};
+  c.save();if(visibleEdit){c.beginPath();c.rect(-2,-2,size+4,size+4);tracePoly(edit);c.clip('evenodd');}
+  for(const [color,width] of [['#888468',23],['#c8b693',20],['#bca27c',14]]){for(const road of roads)stroke(c,road,color,width);fillet(color,width);}
+  c.restore();
+  if(visibleEdit){c.save();c.beginPath();tracePoly(edit);c.clip();c.beginPath();tracePoly(upper);c.fillStyle='#bca27c';c.fill();c.clip();c.lineJoin='round';c.lineCap='round';c.strokeStyle='#c8b693';c.lineWidth=9;c.stroke();c.strokeStyle='#888468';c.lineWidth=3;c.stroke();c.restore();}
   const center=local(BRINEBELL);
   b.oval(center.x,center.y,58,51,'#b9aa90');
   for(let y=-5;y<size+5;y+=4){

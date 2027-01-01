@@ -1,3 +1,4 @@
+import {eastwoodArchitectureProps} from './eastwood-lookout-layout.mjs';
 import {wildLandsGround,wildLandsSurface} from './wild-lands-world.mjs';
 
 const placements=[
@@ -14,7 +15,7 @@ export function wildSurfaceRelics(design){
  if(!design.wildLands||design.activeRoom)return [];
  let relics=worlds.get(design);
  if(!relics){
-  relics=[];
+  relics=[...eastwoodArchitectureProps(design)];
   for(const [name,x,y,width,depth,height,shape,capTerrain] of placements){
    const biome=capTerrain==='snow'?'ice':'desert';
    if(wildLandsGround(design,x,y)!==biome||wildLandsSurface(design,x,y)!=='grass')continue;

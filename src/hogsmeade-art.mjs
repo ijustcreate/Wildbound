@@ -132,33 +132,103 @@ function facade(c,g,z,f,interior){
  }
  b(c,x,front-54,z.w,55,f.wall);b(c,x+4,front-50,z.w-8,41,f.plaster);
  for(let i=9;i<z.w-1;i+=33)b(c,x+i,front-54,5,51,f.trim);
+ // Weathered infill, upright timber edges and grounded sill details.
+ if(z.tone==='shack'){
+  for(let row=0;row<4;row++)for(let i=0;i<7;i++){
+   const u=x+11+i*29+(row%2)*6,v=front-45+row*9;
+   if(u<x+z.w-8){b(c,u,v,10+(i*3+row)%9,1,'#554e4566');if((i+row)%3===0)b(c,u+2,v+1,5,1,'#b1a58b66');}
+  }
+  for(const side of [-1,1]){const u=z.x+side*z.w*.43;l(c,'#3b362e',u-6,front-48,u+side*3,front-5,6);l(c,'#97816a',u-7,front-46,u+side*3-1,front-8,2);}
+ }else{
+  b(c,x+6,front-48,z.w-12,3,'#d3aaa5');b(c,x+6,front-8,z.w-12,2,'#c49d94');
+  for(const side of [-1,1]){const u=z.x+side*z.w*.44;b(c,u-4,front-43,8,37,'#4c354b');b(c,u-3,front-42,2,31,'#ba879e');b(c,u-6,front-10,12,4,'#777a78');}
+ }
  b(c,x,front-6,z.w,6,f.trim);
  for(const i of [-1,1])window(c,z.x+i*z.w*.286,front-11,z.tone==='inn'?36:29,24,f,z.tone==='shack');
  const label=z.name.toUpperCase(),width=pixelChatTextWidth(label)+14;
  b(c,z.x-width/2,front-65,width,14,f.trim);b(c,z.x-width/2+2,front-63,width-4,10,f.wall);
  text(c,label,z.x,front-61,z.tone==='shack'?'#c7b599':'#f2d7a9');
+ if(z.tone==='joke'){
+  b(c,z.x-width/2+3,front-64,width-6,1,'#d0ae83');b(c,z.x-width/2+4,front-52,width-8,1,'#906548');
+  for(const side of [-1,1]){const u=z.x+side*27,v=front-31;b(c,u-3,v-1,6,7,'#483b46');b(c,u-2,v,4,5,'#e3b472');b(c,u-1,v+1,2,3,'#ffe3aa');b(c,u-4,v-2,8,1,'#705344');}
+ }
  entrance(c,g,z,f);
 }
 
 function roof(c,z,f){
  if(z.tone==='inn'){drawThreeBroomsticksRoof(c,z);return;}
- const x=z.x,w=z.w/2+10,front=z.y+z.h/2-61,back=z.y-z.h/2-35,peak=z.y-z.h/2-76;
- const sway=z.tone==='shack'?16:0;
- const outline=[[x-w,front],[x-w+2,back],[x+sway,peak],[x+w-2,back+2],[x+w,front+3]];
- p(c,'#27373b',outline);
- p(c,f.roof[0],[[x-w+4,front-3],[x-w+6,back+2],[x+sway,peak+3],[x+w-4,back+4],[x+w-4,front-1]]);
- p(c,f.roof[1],[[x-w+6,back+2],[x+sway,peak+3],[x+14,front-5],[x-w+4,front-3]]);
- c.save();c.beginPath();for(const [i,[u,v]] of outline.entries()){if(i)c.lineTo(u,v);else c.moveTo(u,v);}c.closePath();c.clip();
- for(let row=back-25;row<front;row+=8){b(c,x-w,row,w*2,2,'#293a415f');b(c,x-w,row+2,w*2,1,f.roof[2]);
-  for(let col=x-w+(row%17+17)%17;col<x+w;col+=18)b(c,col,row+3,1,5,'#293a4153');}
- p(c,'#cbdee1',[[x-w+5,back+3],[x+sway,peak+3],[x+w-4,back+4],[x+w-16,back+13],[x+19,peak+21],[x-8,peak+17],[x-w+12,back+11]]);
- p(c,'#8eafb7',[[x-w+6,back+10],[x-8,peak+15],[x+19,peak+20],[x+w-15,back+12],[x+26,peak+24],[x-6,peak+20],[x-w+11,back+14]]);
- b(c,x-w,front-6,w*2,4,'#adc5c7');
- c.restore();
- const lean=z.tone==='shack'?4:0,chimney=x-w*.62;
- p(c,'#7f756a',[[chimney-10,back+2],[chimney-10+lean,back-33],[chimney+9+lean,back-33],[chimney+9,back+1]]);
- b(c,chimney-12+lean,back-35,23,5,'#c1ced0');
- for(let i=-27;i<0;i+=7)b(c,chimney-8+lean,back+i,16,1,'#534d48');
+ const shack=z.tone==='shack',x=z.x,w=z.w/2+10,front=z.y+z.h/2-61,back=z.y-z.h/2-35,peak=z.y-z.h/2-76;
+ const ridge=x+(shack?16:0),foot=x+(shack?10:0),a=x-w,d=x+w;
+ const outline=[[a,front],[a+2,back],[ridge,peak],[d-2,back+2],[d,front+3]];
+ const L=shack?['#484440','#625751','#75665b','#544944','#8b7661']:['#4c4258','#6c5b76','#88748c','#53445e','#9e839a'];
+ const R=shack?['#383b39','#514e45','#6b6053','#45443c','#7f6e58']:['#3d394b','#544961','#6b5b76','#473e56','#826d83'];
+ const rand=(i,j)=>((Math.imul(i+93,73856093)^Math.imul(j+51,19349663))>>>0)%997/997;
+ p(c,'#26343b',outline);
+ p(c,L[1],[[a+4,front-5],[a+6,back+4],[ridge,peak+4],[foot,front-4]]);
+ p(c,R[1],[[ridge,peak+4],[d-6,back+5],[d-4,front-1],[foot,front-4]]);
+ // Independent slate courses, stepped across the bent roof projection. Each
+ // tile is a few native pixels, with staggered joints and a lower overlap lip.
+ const shingle=(side,ramp)=>{
+  const e=side<0?a+5:d-5,lip=side<0?-3:1;
+  c.save();c.beginPath();[[ridge,peak+4],[e,back+4],[e,front-2+lip],[foot,front-3]].forEach(([qx,qy],i)=>i?c.lineTo(qx,qy):c.moveTo(qx,qy));c.closePath();c.clip();
+  const rowH=shack?10:9, tileW=shack?17:15;
+  for(let row=0,y=peak+3;y<front+5;y+=rowH,row++){
+   const u=Math.max(0,Math.min(1,(y-peak)/(front-peak))),center=ridge+(foot-ridge)*u;
+   for(let col=0;col<Math.ceil(w/tileW)+2;col++){
+    const k=(col-(row%2)*.53)*tileW,xx=Math.round(center+side*k),xx2=xx+side*tileW;
+    const slant=side<0?Math.round(2+k*.018):Math.round(2+k*.015);
+    const top1=y+Math.round(k/w*slant),top2=y+Math.round((k+tileW)/w*slant);
+    const r=rand(row,col+(side<0?11:89)),shade=ramp[r<.1?2:r<.32?3:1];
+    p(c,ramp[0],[[xx,top1],[xx2,top2],[xx2,top2+rowH],[xx,top1+rowH]]);
+    p(c,shade,[[xx+side,top1+1],[xx2-side,top2+1],[xx2-side,top2+rowH-2],[xx+side,top1+rowH-2]]);
+    l(c,ramp[2],xx+side*2,top1+rowH-3,xx2-side*2,top2+rowH-3,1);
+    if(r>.77)b(c,Math.min(xx,xx2)+4,top1+4,3+Math.floor(r*3),1,ramp[4]);
+   }
+  }c.restore();
+ };shingle(-1,L);shingle(1,R);
+ // Worn ridge flashing, left highlight and cool right drop shadow.
+ l(c,'#302d36',ridge,peak+4,foot,front-3,7);l(c,shack?'#756659':'#95839b',ridge-1,peak+5,foot-1,front-5,3);
+ // The damaged roof opens into a dark attic, not a painted stain or
+ // transparent patch. Jagged slate ends and broken timber reveal the framing.
+ if(shack){
+  const hx=x+48,hy=back+49;
+  const hole=[[hx-27,hy-35],[hx-8,hy-39],[hx-4,hy-31],[hx+15,hy-34],[hx+23,hy-21],[hx+31,hy-16],[hx+24,hy-2],[hx+28,hy+10],[hx+12,hy+12],[hx+10,hy+26],[hx-6,hy+22],[hx-21,hy+26],[hx-18,hy+12],[hx-31,hy+5],[hx-25,hy-9],[hx-34,hy-14]];
+  p(c,'#332c27',hole.map(([u,v])=>[u+(u<hx?-3:3),v+(v<hy?-3:3)]));p(c,'#161d21',hole);
+  c.save();c.beginPath();hole.forEach(([u,v],i)=>i?c.lineTo(u,v):c.moveTo(u,v));c.closePath();c.clip();
+  p(c,'#222a2d',[[hx-34,hy-32],[hx+22,hy-35],[hx+29,hy-19],[hx-29,hy+4]]);
+  // Under-roof braces cross the opening, with torn tips and warm raw timber.
+  for(const q of [-22,1,23]){l(c,'#171715',hx-42,hy+q-6,hx+36,hy+q+1,7);l(c,'#806a50',hx-42,hy+q-8,hx+36,hy+q-1,4);l(c,'#ae9270',hx-34,hy+q-10,hx+24,hy+q-5,1);}
+  l(c,'#4c3e30',hx-11,hy-44,hx-4,hy+28,6);l(c,'#9d8462',hx-13,hy-39,hx-6,hy+24,2);
+  c.restore();for(const [u,v] of [[-28,-34],[-5,-30],[22,-21],[18,12],[-19,22],[-33,-12]]){b(c,hx+u,hy+v,3,6,'#ae9677');b(c,hx+u+2,hy+v,2,3,'#49392e');}
+ }
+ // Irregular accumulated snow drifts along each high shoulder. Separate
+ // powder, compacted body and blue-gray underside rather than a thin outline.
+ const snow=(pts)=>{
+  p(c,'#8faab8',pts.map(([u,v])=>[u,v+3]));p(c,'#c8dbe0',pts);
+  p(c,'#e7eff0',pts.map(([u,v],i)=>i<Math.ceil(pts.length/2)?[u,v]:[u,v-3]));
+ };
+ const lx=a+4,rx=d-4;
+ snow([[lx,back+2],[lx+13,back-1],[ridge-34,peak+15],[ridge-13,peak+4],[ridge,peak+2],[ridge+8,peak+10],[ridge-5,peak+18],[ridge-18,peak+19],[ridge-28,peak+29],[ridge-43,peak+27],[lx+18,back+15],[lx+7,back+15]]);
+ snow([[ridge,peak+2],[ridge+21,peak+10],[ridge+49,peak+19],[rx,back+3],[rx-2,back+15],[rx-16,back+15],[ridge+47,peak+31],[ridge+34,peak+28],[ridge+20,peak+25],[ridge+12,peak+17],[ridge+4,peak+14]]);
+ // Drift tongues follow the near slate face, one bank deeper in the lee;
+ // snow breaks into little compact patches at the slope rather than a ruler line.
+ snow([[ridge-46,peak+23],[ridge-28,peak+18],[ridge-12,peak+17],[ridge-13,peak+32],[ridge-23,peak+34],[ridge-26,peak+43],[ridge-35,peak+39],[ridge-48,peak+41],[ridge-56,peak+35]]);
+ const dx=a+23,dy=front-34;
+ snow([[dx-9,dy-4],[dx+2,dy-9],[dx+15,dy-7],[dx+23,dy+1],[dx+15,dy+6],[dx+5,dy+3],[dx-3,dy+7],[dx-12,dy+3]]);
+ if(!shack){const sx=x+w*.57,sy=front-45;snow([[sx-8,sy-2],[sx+2,sy-6],[sx+10,sy-2],[sx+16,sy+4],[sx+5,sy+9],[sx-3,sy+6]]);}
+ // Scattered slab edges at the eave have actual overhang and thin icicles.
+ const eave=[];for(let u=a+1,n=0;u<d;u+=10,n++){const j=rand(n,127);eave.push([u,front-8-Math.floor(j*7)]);}eave.push([d-1,front-7]);
+ const lower=[...eave].reverse().map(([u,v],i)=>[u,front+Math.round((u-a)/(2*w)*3)+Math.floor(rand(i,157)*3)]);
+ snow([...eave,...lower]);
+ for(let n=0;n<12;n++){const u=Math.round(a+7+(n+.35)*w*2/12);if(rand(n,48)<.62){const q=3+Math.floor(rand(n,64)*8);p(c,'#98b8c3',[[u-2,front-1],[u+3,front-1],[u+1,front+q]]);b(c,u,front,1,q-1,'#e1edf0');}}
+ // Chimney retains familiar site geometry but gains individual stonework,
+ // a shadowed opening and an actual soft snow cap.
+ const lean=shack?4:0,chimney=x-w*.62;
+ p(c,'#554c48',[[chimney-11,back+3],[chimney-10+lean,back-32],[chimney+10+lean,back-32],[chimney+11,back+3]]);
+ p(c,shack?'#81715e':'#937a79',[[chimney-9,back],[chimney-8+lean,back-30],[chimney+4+lean,back-30],[chimney+5,back]]);
+ for(let i=-27;i<0;i+=7){b(c,chimney-8+lean,back+i,16,1,'#534d48');b(c,chimney-6+lean+(i&3),back+i+1,8,1,'#a39083');}
+ b(c,chimney-13+lean,back-35,26,7,'#647781');p(c,'#e3edef',[[chimney-13+lean,back-35],[chimney+13+lean,back-35],[chimney+11+lean,back-30],[chimney-12+lean,back-31]]);
+ b(c,chimney-7+lean,back-34,13,2,'#454951');
 }
 
 function propPaint(c,prop){

@@ -1,3 +1,4 @@
+import {transportEnabled,transportDrama} from './pixel-light-transport.mjs';
 import {surfaceArmedSwim} from './swim-equipment.mjs';
 import {pixelLightQuality} from './pixel-light-quality.mjs';
 import {SCHLICK_WATER_GLSL} from './pixel-water-atmosphere.mjs';
@@ -113,7 +114,8 @@ function reflectionMasks(g,left,top,ww,hh,iceShelves){
 const fragment=`precision highp float;
 varying vec2 uv;uniform sampler2D reflection;uniform float time;uniform float quality;
 ${SCHLICK_WATER_GLSL}
-uniform vec4 view;uniform vec4 swimmers[8];uniform vec4 headings[8];
+uniform float depthOptics;uniform sampler2D depthMap;
+ uniform vec4 view;uniform vec4 swimmers[8];uniform vec4 headings[8];
 uniform vec4 impacts[8];
 void main(){
  vec2 world=view.xy+vec2(uv.x,1.-uv.y)*view.zw;
@@ -156,7 +158,15 @@ void main(){
   trough=max(trough,inner*moving*.45);
   shift+=vec2(dir.y,-dir.x*.55)*sign(cross)*(wake-inner)*moving*4.;
  }
- vec2 offset=clamp(shift,vec2(-10.),vec2(10.))*vec2(1.,-1.)/view.zw;
+ if(depthOptics>0.){
+  float depth=texture2D(depthMap,uv).r;
+  float broad=dot(q,vec2(.037,.061))-time*1.8;
+  float drama=step(1.5,depthOptics);
+  shift*=mix(mix(.64,1.45,depth),mix(.85,2.7,depth),drama);
+  shift+=depth*vec2(mix(2.5,8.,drama)*sin(broad),mix(1.15,3.8,drama)*cos(broad*.71));
+ }
+ float limit=depthOptics>1.5?18.:10.;
+ vec2 offset=clamp(shift,vec2(-limit),vec2(limit))*vec2(1.,-1.)/view.zw;
  vec4 reflected=texture2D(reflection,uv+offset);
  float bands=.72+.28*step(.2,sin(phase*1.8));
  vec3 color=mix(reflected.rgb,vec3(.12,.43,.48),.25);float alpha=reflected.a*.32*bands;
@@ -252,7 +262,9 @@ export class WaterInteractionRenderer{
   gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const pos=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
   const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST);for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-  this.uniforms=Object.fromEntries(['time','quality','view','swimmers[0]','headings[0]','impacts[0]'].map(key=>[key,gl.getUniformLocation(program,key)]));
+  this.depthTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.depthTexture);for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,1,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,new Uint8Array([128]));gl.uniform1i(gl.getUniformLocation(program,'depthMap'),1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+  this.uniforms=Object.fromEntries(['time','quality','depthOptics','view','swimmers[0]','headings[0]','impacts[0]'].map(key=>[key,gl.getUniformLocation(program,key)]));
   this.canvas=canvas;this.gl=gl;
  }
  prepareShader(){
@@ -273,10 +285,11 @@ export class WaterInteractionRenderer{
   if(this.world!==g||this.design!==design||this.terrain!==g.terrain||this.room!==design?.activeRoom){
    this.world=g;this.design=design;this.terrain=g.terrain;this.room=design?.activeRoom;this.frame=-1;this.props=new DecorationCache(4*1024*1024);
    this.contacts=new WeakMap();this.impactSlots.fill(0);this.impactIndex=0;
-   this.iceShelves.clear();this.wildMasks=null;
+   this.iceShelves.clear();this.wildMasks=null;this.depthKey=null;
   }
   const quality=pixelLightQuality(g),optics=quality.water,hz=optics&&(optics===1||globalThis.wildboundHandheld?.enabled)?18:24;
-  const key=[optics,Math.floor((g.time||0)*hz),Math.floor(cam.x/64),Math.floor(cam.y/64),cam.zoom,w,h,g.seed,g.generatedEnvironment,design?.activeRoom,Math.round((g.snowDepth||0)*32)].join(':');
+  const depthOptics=transportEnabled('refraction',quality)?(transportDrama(quality)?2:1):0;
+  const key=[optics,depthOptics,Math.floor((g.time||0)*hz),Math.floor(cam.x/64),Math.floor(cam.y/64),cam.zoom,w,h,g.seed,g.generatedEnvironment,design?.activeRoom,Math.round((g.snowDepth||0)*32)].join(':');
   const shaderReady=this.pendingProgram&&!this.failed&&this.prepareShader();
   if(key!==this.frame||shaderReady){
    const wild=design?.wildLands&&!design.activeRoom;
@@ -390,11 +403,23 @@ export class WaterInteractionRenderer{
     }
     impacts=this.collectImpacts(g,visible);
     if(donors||swimmers||impacts.landings||impacts.steps){
-    const gl=this.gl,u=this.uniforms;gl.uniform1f(u.time,g.time||0);gl.uniform1f(u.quality,optics);gl.uniform4f(u.view,left,top,ww,hh);gl.uniform4fv(u['swimmers[0]'],positions);gl.uniform4fv(u['headings[0]'],headings);gl.uniform4fv(u['impacts[0]'],this.impactUniforms);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,this.source);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    const gl=this.gl,u=this.uniforms;gl.uniform1f(u.depthOptics,depthOptics);
+    if(depthOptics){
+     // Coarse physical water-depth field, built from the actual material
+     // query only when the view changes. Shader interpolates it smoothly.
+     const k=[left,top,ww,hh,g.seed,design?.activeRoom].map(v=>typeof v==='number'?Math.round(v/12):v).join(':');
+     if(k!==this.depthKey){this.depthKey=k;const data=this.depthData??=new Uint8Array(16*12);
+      for(let row=0;row<12;row++)for(let col=0;col<16;col++){
+       const x=left+(col+.5)*ww/16,y=top+(11.5-row)*hh/12,m=design?.wildLands&&!design.activeRoom?wildLandsSurfaceAt(design,x,y):waterAt(g,x,y);
+       data[row*16+col]=m==='water'?255:m==='shallow'||m==='floodbridge'?70:0;
+      }gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.depthTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,16,12,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,data);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.activeTexture(gl.TEXTURE0);
+     }
+    }
+    gl.uniform1f(u.time,g.time||0);gl.uniform1f(u.quality,optics);gl.uniform4f(u.view,left,top,ww,hh);gl.uniform4fv(u['swimmers[0]'],positions);gl.uniform4fv(u['headings[0]'],headings);gl.uniform4fv(u['impacts[0]'],this.impactUniforms);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,this.source);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
    }
    }
    this.emptySurface=!(donors||swimmers||impacts.landings||impacts.steps);
-   this.frame=key;this.view={left,top,ww,hh};this.stats={mode:waterShader?'webgl':water?'fallback':'ice-canvas',donors,kinds,swimmers,...impacts,iceTiles:masks.iceCells.size,pixels:512*384};
+   this.frame=key;this.view={left,top,ww,hh};this.stats={mode:waterShader?'webgl':water?'fallback':'ice-canvas',donors,kinds,swimmers,...impacts,iceTiles:masks.iceCells.size,pixels:512*384,depthOptics:!!depthOptics&&waterShader};
   }
   if(this.emptySurface||!this.mask&&!this.iceMask)return;
   const v=this.view;

@@ -1,3 +1,8 @@
+import {leagueGuests,leagueGuestInteractAt,openLeagueMenu,leagueOffer,arenaLeagueView,arenaLeagueAction,tickArenaLeague,arenaLeagueBeforeTravel,arenaLeagueCheck,arenaLeagueMatch,arenaLeagueViolation,leagueComplimentary,serveLeagueComplimentary} from './diagon-arena-league.mjs';
+import {guildArchPrompt,enterGuildChallenge} from './guild-challenge-runtime.mjs';
+import {guildDoorNear} from './guild-challenge-layout.mjs';
+import {ARENA_RACK,arenaFloorHeight,recoverArenaPosition} from './diagon-arena-layout.mjs';
+import {arenaPracticeRackNear,arenaRackView,arenaRackAction,arenaPracticeLoan,returnArenaPractice,withArenaPractice} from './diagon-arena-practice.mjs';
 import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {equippedShield} from './items.mjs';
 import {ARENA_ARRIVAL,ARENA_BAR,ARENA_BAR_SERVICE,ARENA_ENTRANCES,ARENA_STAIRS,DIAGON_ARENA_ROOM,arenaCanFight,arenaFighter,arenaPlayerSource,inDiagonArena} from './diagon-arena-layout.mjs';
@@ -66,7 +71,7 @@ export function enterDiagonArena(g,p,entranceId,agreed=false){
  for(const [i,q] of g.players.entries()){
   clearCharm(q,false);
   settle(q,ARENA_ARRIVAL,i);
-  q.arenaVisit=visit;
+  q.arenaVisit=visit;recoverArenaPosition(q);q.groundHeight=arenaFloorHeight(q.x,q.y);
  }
  spellTransition(g,g.players,{sound:'stairsDown'});
  g.persist?.();
@@ -77,6 +82,7 @@ export function leaveDiagonArena(g,p=g.players[0],agreed=false){
  const t=g.trainTest,state=t?.arena,door=state&&ARENA_ENTRANCES[state.entranceId];
  if(!inDiagonArena(g)||!door)return false;
  if(!agreed&&requestPartyTravel(g,p,'exit-arena','leave the vault arena',()=>leaveDiagonArena(g,p,true)))return true;
+ arenaLeagueBeforeTravel(g);
  if(!switchPartitionedExpeditionLayer(g,'diagon')){
   t.arenaGroundLoot=g.loot;
   Object.assign(g,state.actors,{house:state.house});
@@ -84,6 +90,7 @@ export function leaveDiagonArena(g,p=g.players[0],agreed=false){
  }
  delete t.arena;
  for(const [i,p] of g.players.entries()){
+  returnArenaPractice(g,p);delete p.arenaLayoutRevision;
   delete p.arenaVisit;
   settle(p,door.arrival,i);
  }
@@ -103,7 +110,8 @@ export function arenaKnockout(g,p,source){
  const x=p.x,y=p.y;
  recordArenaAction(g,p,'knockout');
  const index=Math.max(0,g.players.indexOf(p));
- settle(p,{x:8055,y:4990,faceX:0,faceY:-1},index);
+ returnArenaPractice(g,p);settle(p,{x:8055,y:4990,faceX:0,faceY:-1},index);
+ p.groundHeight=arenaFloorHeight(p.x,p.y);
  p.hp=Math.max(1,Math.min(p.maxHp||100,state.entryHealth[p.id]||1));
  p.invuln=1;p.getUpTime=.35;p.stun=0;p.frozen=0;p.hit=0;
  g.effects.push({x,y:y-28,text:'OUT OF THE RING',color:'#e8cc92',life:1.05});
@@ -128,19 +136,23 @@ const bartender={id:'arena-bartender',name:'Brindle',role:'bartender',title:'Lam
  dialogue:['Mugs stay up here. Broken noses go in the ring.',
   'The lamps mark the boundary. Stand outside them if you want to keep your drink.']};
 const guests=[bartender,...arenaGuestActors()];
-export const diagonArenaGuests=()=>guests;
+export const diagonArenaGuests=g=>g?leagueGuests(g,guests):guests;
 
 const drinks=[['vault_smoke_cider',6],['vault_ember_mead',10],[CHAMPION_DRINK,24]];
 export function arenaBarView(g,p){
+ if(p.ui?.arenaRack)return arenaRackView(g,p);
+ if(p.ui?.arenaLeague)return arenaLeagueView(g,p);
  const leave={label:'Leave the bar',action:'close'};
  if(!inDiagonArena(g)||p.ui?.ownerDevice!==p.device||!within(p,ARENA_BAR_SERVICE,32))return {text:'The bar is out of reach.',choices:[leave]};
- const won=championUnlocked(p);
- const text=p.ui.notice||(won?"I saw you put someone down in the ring. You've earned a Champion’s Draught. I’ll keep a bottle for you whenever you come back.":'Mugs stay up here. Broken noses go in the ring. What are you drinking?');
- const choices=drinks.slice(0,won?drinks.length:2).map(([type,price])=>({label:ARENA_DRINK_ITEMS[type].name+' · '+price+' gold',detail:ARENA_DRINK_ITEMS[type].description,action:'drink:'+type,type,price,disabled:(p.coins||0)<price}));
- return {npc:bartender,text,choices:[...choices,leave]};
+ const won=championUnlocked(p),bartenderNow=diagonArenaGuests(g).find(a=>a.id===bartender.id)||bartender,reward=leagueComplimentary(g,p);
+ const text=p.ui.notice||reward?.line||(won?"I saw you put someone down in the ring. You've earned a Champion’s Draught. I’ll keep a bottle for you whenever you come back.":'Mugs stay up here. Broken noses go in the ring. What are you drinking?');
+ const choices=drinks.slice(0,won?drinks.length:2).map(([type,price])=>({label:ARENA_DRINK_ITEMS[type].name+(reward?' · On the house':' · '+price+' gold'),detail:ARENA_DRINK_ITEMS[type].description+(reward?' · Served and consumed now.':'') ,action:'drink:'+type,type,price,disabled:!reward&&(p.coins||0)<price}));
+ return {npc:bartenderNow,text,choices:[...choices,{label:'Challenge Brindle to a duel',action:'league:bartender',...leagueOffer(g,p,bartenderNow)},leave]};
 }
 
 export function arenaBarAction(g,p,action,give){
+ if(p.ui?.arenaRack)return arenaRackAction(g,p,action);
+ if(p.ui?.arenaLeague)return arenaLeagueAction(g,p,action);
  const ui=p.ui,{npc,choices}=arenaBarView(g,p);
  if(!npc||action==='close'){p.ui=null;p.consumeInput=true;return true;}
  if(['next','prev','up','down'].includes(action)){
@@ -151,6 +163,8 @@ export function arenaBarAction(g,p,action,give){
  if(action==='close'){p.ui=null;p.consumeInput=true;return true;}
  const choice=choices.find(c=>c.action===action&&!c.disabled);
  if(!choice)return true;
+ if(action==='league:bartender'){openLeagueMenu(g,p,npc);return true;}
+ if(serveLeagueComplimentary(g,p,choice.type)){p.ui.notice='Enjoy your drink. The next one costs its usual price.';return true;}
  if(!give(p.inventory,choice.type,1)){ui.notice='Come back when there’s room in your pack.';return true;}
  p.coins-=choice.price;
  if(!g.trainTest.persistent&&g.trainTest.returnPlayers){
@@ -173,13 +187,15 @@ export function diagonArenaExchange(g,p){
  return exchanges.find(exchange=>at>=exchange.at&&at<exchange.at+3.3)||null;
 }
 
-function nearbyGuest(p){
- return guests.find(a=>within(p,a.interactAt||a,a.role==='bartender'?24:30));
+function nearbyGuest(g,p){
+ return diagonArenaGuests(g).filter(a=>within(p,leagueGuestInteractAt(a),a.role==='bartender'?24:30)).sort((a,b)=>Math.hypot(p.x-leagueGuestInteractAt(a).x,p.y-leagueGuestInteractAt(a).y)-Math.hypot(p.x-leagueGuestInteractAt(b).x,p.y-leagueGuestInteractAt(b).y))[0];
 }
 export function diagonArenaPrompt(g,p){
  if(!inDiagonArena(g)||p.hp<=0||p.ui)return '';
  if(within(p,ARENA_STAIRS,28))return 'RETURN TO MERIDIAN HALL';
- const guest=nearbyGuest(p);
+ const guildPrompt=guildArchPrompt(g,p);if(guildPrompt)return guildPrompt;
+ if(arenaPracticeRackNear(g,p))return 'OPEN PRACTICE WEAPON CHEST';
+ const guest=nearbyGuest(g,p);
  if(guest)return inTwilightReality(g,p)?'Listen to '+guest.name:'TALK TO '+guest.name.toUpperCase();
  if(within(p,ARENA_BAR_SERVICE,25))return 'THE BAR IS A SAFE AREA';
  return '';
@@ -187,10 +203,13 @@ export function diagonArenaPrompt(g,p){
 export function interactDiagonArena(g,p){
  if(!inDiagonArena(g)||p.hp<=0||p.ui||p.jumpHeight>0)return false;
  if(within(p,ARENA_STAIRS,28))return leaveDiagonArena(g,p);
- const guest=nearbyGuest(p);
+ const guildArch=guildDoorNear(p);if(guildArch)return enterGuildChallenge(g,p,guildArch.id);
+ if(arenaPracticeRackNear(g,p)){p.ui={shop:'npc-dialogue',arenaBar:true,arenaRack:true,ownerDevice:p.device,index:0};p.consumeInput=true;return true;}
+ const guest=nearbyGuest(g,p);
  if(!guest)return false;
  if(openTwilightMumble(g,p,guest))return true;
- if(guest===bartender){p.ui={shop:'npc-dialogue',arenaBar:true,ownerDevice:p.device,index:0,node:'drinks'};p.consumeInput=true;return true;}
+ if(guest.id===bartender.id&&!guest.moving&&!guest.leagueEngaged&&within(p,ARENA_BAR_SERVICE,32)){p.ui={shop:'npc-dialogue',arenaBar:true,ownerDevice:p.device,index:0,node:'drinks'};p.consumeInput=true;return true;}
+ if(openLeagueMenu(g,p,guest))return true;
  const state=g.trainTest.arena,previous=state.talk[p.id],lines=guest.dialogue||[];
  if(!lines.length)return true;
  const index=previous?.id===guest.id?(previous.index+1)%lines.length:0;
@@ -200,16 +219,23 @@ export function interactDiagonArena(g,p){
 
 export function tickDiagonArena(g,dt,inputs){
  if(!inDiagonArena(g))return false;
+ return withArenaPractice(g,()=>tickArena(g,dt,inputs));
+}
+function tickArena(g,dt,inputs){
+ if(!inDiagonArena(g))return false;
  const t=g.trainTest;
  if(!t.arena||!['play','won'].includes(g.phase))return true;
  dt=Math.max(0,Math.min(.05,dt));t.time+=dt;g.time+=dt;
  g.tickWorldLoot?.(dt);
+ tickArenaLeague(g,guests,dt);
  for(const p of g.players){
   const input=playerInput(g.players,p,inputs),previous=t.previous.get(p.id)||{};
   const use=input.interact&&!previous.interact,jump=input.jump&&!previous.jump;
   t.previous.set(p.id,{...input});
   if(p.hp<=0){g.tickDownedPlayer?.(p,dt,inputs);continue;}
+  recoverArenaPosition(p);if(!p.jumpHeight)p.groundHeight=arenaFloorHeight(p.x,p.y);
   if(input.inventory&&!previous.inventory){
+   returnArenaPractice(g,p,true);
    if(p.ui)p.ui=null;
    else g.openInventory?.(p);
   }
@@ -227,6 +253,7 @@ export function tickDiagonArena(g,dt,inputs){
    if(!interactDiagonArena(g,p))collectNearbyWorldLoot(g,p);
    if(!inDiagonArena(g))return true;
   }
+  arenaLeagueCheck(g,p);
   const fighter=arenaFighter(g,p);
   updateAimFacing(p,input);
   p.bowAiming=!!(fighter&&input.block&&hasAimWeapon(p));
@@ -241,7 +268,10 @@ export function tickDiagonArena(g,dt,inputs){
    clearSwordPolish(p);p.charge=0;p.swordChargeAim=false;
    delete p.swordDash;delete p.swordStrike;delete p.swordFacing;delete p.queuedAttack;
   }
-  if(input.potion&&!previous.potion)g.usePotion?.(p);
+  if(input.potion&&!previous.potion){
+   const m=arenaLeagueMatch(g);if(m?.ownerId===p.id&&m.phase==='active')arenaLeagueViolation(g,p,'Potions were excluded by our agreement.');
+   else if(!m||m.ownerId!==p.id)g.usePotion?.(p);
+  }
   if(jump)startJump(p);
   if(!input.jump)releaseJump(p);
   p.jumpHeld=!!input.jump;tickJump(p,dt,g);
@@ -253,7 +283,8 @@ export function tickDiagonArena(g,dt,inputs){
   if(moved>.02&&canTurnFromMovement(p,input)&&length>.05){
    p.faceX=x/length;p.faceY=y/length;
   }
-  g.tickMeleeContact?.(p);
+  if(!p.jumpHeight)p.groundHeight=arenaFloorHeight(p.x,p.y);
+  if(arenaLeagueCheck(g,p))g.tickMeleeContact?.(p);
   p.moving=moved>.02;p.walking=p.moving&&length<.75;p.step=(p.step||0)+moved*.13;
   p.moveSpeed=moved/Math.max(.001,dt);p.movementGait=p.moving?p.walking?'walk':'run':'idle';
   g.tickAutomaticLoot?.(p);

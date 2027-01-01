@@ -45,7 +45,7 @@ function makeScene(){
    picked.push({x:wx,y:wy});crystals.push(crystal);
   }
  }
- return {crystals,walls,buckets,revision:32901};
+ return {crystals,walls,buckets,revision:33204};
 }
 export const underhiveLightingGeometry=()=>staticScene??=makeScene();
 function candidates(scene,source){

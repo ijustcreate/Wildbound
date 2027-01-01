@@ -1,11 +1,12 @@
 // Native ground infestation: small deterministic, room-local cellular membrane.
 // Surface infestation uses the same persisted mask; cached native fixtures. Only live hive actors
 // maintain and extend it. Player and monster contact sample the same tile mask.
+import {hiveRemainsPixel} from './hive-remains-art.mjs';
 import {createHiveSurfaceIndex,prepareHiveSurfaces} from './hive-creep-surfaces.mjs';
 import {MOONBLOSSOM_ROOM,MOONBLOSSOM_BOUNDS,MOONBLOSSOM_HEARTH,insideSanctum,moonblossomBlocked} from './moonblossom-sanctum-layout.mjs';
 export const HIVE_CREEP_CELL=12,HIVE_CREEP_LIMIT=760;
 const CELL=HIVE_CREEP_CELL,W=Math.floor(MOONBLOSSOM_BOUNDS.w/CELL),H=Math.floor(MOONBLOSSOM_BOUNDS.h/CELL);
-const CREEP_VERSION=2, CREEP_DRAG=.45, INITIAL_RADIUS=62, QUEEN_RADIUS=78;
+const CREEP_VERSION=3, CREEP_DRAG=.45, INITIAL_RADIUS=62, QUEEN_RADIUS=78;
 const kinds=new Set(['xeno_stalker','xeno_queen','hive_skitterling','hive_brood_egg']);
 export const isHiveCreepCreature=a=>kinds.has(a?.kind);
 const room=g=>g.trainTest?.design.activeRoom===MOONBLOSSOM_ROOM;
@@ -27,6 +28,7 @@ for(let k=0;k<W*H;k++){
 export const hiveCreepCellAllowed=k=>legal.has(k);
 function indexed(s){
  if(!s||!Array.isArray(s.cells))return null;
+ if(s.version!==CREEP_VERSION){s.cells=s.cells.filter(k=>Number.isInteger(k)&&k>=0&&k<46*43).map(k=>key(k%46,Math.floor(k/46)));if(s.version!==2)s.seeded=[];s.version=CREEP_VERSION;}
  let index=sets.get(s);if(index?.cells===s.cells)return index.set;
  const set=new Set(s.cells.filter(k=>Number.isInteger(k)&&legal.has(k)).slice(0,HIVE_CREEP_LIMIT));
  sets.set(s,{cells:s.cells,set});return set;
@@ -217,6 +219,7 @@ function paint(entry,set){
    // dark border. Only the real exterior has a soft alpha falloff.
    const core=t[q],color=edge===1?(core>=6?6:2):edge===2?(core===1?2:core):core,rgb=palette[color];
    data[p]=rgb[0];data[p+1]=rgb[1];data[p+2]=rgb[2];data[p+3]=on?(edge===1?187:edge===2?224:241):(edge===1?126:170);
+   if(on){const bone=hiveRemainsPixel(ix*6+i,iy*6+j);if(bone){const a=bone.a*(edge===1?.45:edge===2?.72:1);for(let k=0;k<3;k++)data[p+k]=Math.round(data[p+k]*(1-a)+bone.rgb[k]*a);}}
    // Sparse living highlight film only in the membrane's interior.
    // The old dirty-tile update also writes its alpha; no per-frame raster.
    if(on&&edge>=3&&core>=6){

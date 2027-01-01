@@ -95,6 +95,12 @@ export function crowdSteering(g,e,dx,dy,radius=8){
 }
 export function allyInAttackLane(g,e,dx,dy,length,width=18){
   const mag=Math.hypot(dx,dy)||1;dx/=mag;dy/=mag;
-  return g.enemies?.some(a=>a!==e&&a.hp>0&&a.faction!=='ally'&&Math.abs((a.groundHeight||0)-(e.groundHeight||0))<16&&
-    (a.x-e.x)*dx+(a.y-e.y)*dy>12&&(a.x-e.x)*dx+(a.y-e.y)*dy<length&&Math.abs((a.x-e.x)*dy-(a.y-e.y)*dx)<width);
+  const hit=a=>a!==e&&a.hp>0&&a.faction!=='ally'&&Math.abs((a.groundHeight||0)-(e.groundHeight||0))<16&&
+    (a.x-e.x)*dx+(a.y-e.y)*dy>12&&(a.x-e.x)*dx+(a.y-e.y)*dy<length&&Math.abs((a.x-e.x)*dy-(a.y-e.y)*dx)<width;
+  const grid=g.enemies?.length>=48?crowdGrid(g):null;
+  // The lane rectangle lies inside this conservative circle. The same
+  // predicate decides admission, including strict edges and height; only
+  // candidate discovery changes. anyNear falls back on a broad/tiny crowd.
+  if(grid&&Number.isFinite(length)&&Number.isFinite(width)&&length>=0&&width>=0)return grid.anyNear(e,Math.hypot(length,width)+1e-7,hit);
+  return g.enemies?.some(hit);
 }

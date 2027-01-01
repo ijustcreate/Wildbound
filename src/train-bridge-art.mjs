@@ -138,9 +138,12 @@ export function drawTrackBridgeReflection(c,d,route,bounds){
 export function drawTrackBridgeRipples(c,d,route,bounds,time){
  const water=(x,y)=>railwaySurface(d,x,y);
  for(const s of trackSampleDistances(route,trackRangesInView(route,bounds),SUPPORT_STEP)){
-  const q=sampleTrainRoute(route,s),z=railElevation(d,q);
-  if(q.x<bounds.left-80||q.x>bounds.right+80||q.y<bounds.top-80||q.y>bounds.bottom+80||
-   !exposedRailSample(route,q)||z<=2&&!railwayWater(d,q.x,q.y)||railSpanBroken(d,route,s))continue;
+  const q=sampleTrainRoute(route,s);
+  // A coarse route range can include hundreds of world pixels outside the
+  // camera. Test bounds and exposed track before costly shoreline probes.
+  if(q.x<bounds.left-80||q.x>bounds.right+80||q.y<bounds.top-80||q.y>bounds.bottom+80||!exposedRailSample(route,q))continue;
+  const z=railElevation(d,q);
+  if(z<=2&&!railwayWater(d,q.x,q.y)||railSpanBroken(d,route,s))continue;
   for(const {foot,wet} of trackBridgePiers(d,q,z)){
    if(wet)drawSupportWake(c,{...foot,halfWidth:6,halfDepth:4},time,water,{bounds,wet});
   }

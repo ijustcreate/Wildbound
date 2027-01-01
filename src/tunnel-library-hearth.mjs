@@ -1,11 +1,12 @@
+import {TUNNEL_ARCHIVE_HEARTH_PLAN as placement} from './tunnel-library-layout.mjs';
 import {flooFireTint} from './digital-floo.mjs';
 import {drawFlooHearth} from './floo-art.mjs';
 
-// Local tunnel coordinates (plan x=1468, y=214 at 1.5x).
-// The west side of the archive remains clear of its shelves and south entrance.
+// Same permanent Floo destination, now seated against the central back wall.
+// Approach and arrival are both on the open floor in front of the flame.
 export const TUNNEL_LIBRARY_HEARTH=Object.freeze({
  id:'hogwarts-tunnel-library',name:'The Hidden Library',room:'hogwarts-tunnel',
- x:1986,y:321,approach:Object.freeze({x:1986,y:332}),landing:Object.freeze({x:1986,y:350}),
+ x:(placement.x-144)*1.5,y:placement.y*1.5,approach:Object.freeze({x:(placement.x-144)*1.5,y:placement.y*1.5+15}),landing:Object.freeze({x:(placement.x-144)*1.5,y:placement.y*1.5+31}),
 });
 
 export function tunnelLibraryHearthSubject(g,bounds){

@@ -1,3 +1,5 @@
+import {drawGuildReturnMarker} from './guild-challenge-art.mjs';
+import {drawHiveVents} from './moonblossom-expansion-art.mjs';
 import {readableBossTell,drawAttackFootprint} from "./enemy-telegraphs.mjs";
 import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {drawHiveAcid,drawHiveAcidSplash} from './hive-acid.mjs';
@@ -22,7 +24,7 @@ import {hiveCreepFixtureImage} from './hive-creep-surfaces.mjs';
 
 export function drawMoonblossomScene(renderer,g,w,h,party,promptFor){
  const c=renderer.ctx,t=g.trainTest,time=t.time||0;
- drawMoonblossomGround(c);const creep=drawHiveCreep(c,g);drawMoonblossomStalkerHoles(c,g,time);drawHiveAcid(c,g);
+ drawMoonblossomGround(c);drawGuildReturnMarker(c,g);const creep=drawHiveCreep(c,g);drawMoonblossomStalkerHoles(c,g,time);drawHiveVents(c,g,time);drawHiveAcid(c,g);
  renderer.drawWorldLoot?.(g,w,h);drawStoragePortals(c,g,()=>true);
  const explorers=party.filter(p=>!p.room&&p.hp>0);
  const enemies=renderedEnemyActors(g).filter(e=>!e.room&&(e.hp>0||e.kind===MOONBLOSSOM_STALKER_KIND&&e.stalkerPhase==='death'||(['xeno_stalker','xeno_queen'].includes(e.kind)||isBroodArtKind(e.kind))&&(e.deathTimer||0)<3.5)&&!(e.kind===MOONBLOSSOM_STALKER_KIND&&e.stalkerPhase==='hidden'));

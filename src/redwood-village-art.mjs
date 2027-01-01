@@ -1,10 +1,10 @@
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
-import {REDWOOD_HEIGHTS,REDWOOD_SPANS,redwoodBridgeThresholds,redwoodDockingDeck} from './redwood-layout.mjs';
+import {REDWOOD_HEIGHTS,REDWOOD_SPANS,redwoodBridgeThresholds,redwoodDockingDeck,redwoodLandingFrontSegments,redwoodGuardKeepsOpening} from './redwood-layout.mjs';
 import {drawRedwoodDepthImage} from './redwood-depth-art.mjs';
 
 const beam=['#3e3129','#594435','#73533b','#927050','#ae885b','#be9c6e'];
 const cedar=['#42332d','#604435','#7d5640','#936a4c','#a9805a'];
-const landings=new WeakMap(),crossings=new WeakMap(),houses=new WeakMap(),bridgePlans=new WeakMap(),bridgeRails=new WeakMap();
+const landings=new WeakMap(),landingRails=new WeakMap(),crossings=new WeakMap(),houses=new WeakMap(),bridgePlans=new WeakMap(),bridgeRails=new WeakMap();
 const rect=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
 const poly=(c,color,points)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
 const line=(c,color,x,y,a,b,w=1)=>pixelLine(c,{x,y},{x:a,y:b},color,w);
@@ -137,15 +137,7 @@ function timberGuard(c,points,height){
  }
 }
 
-function guardKeepsOpening(deck,[x,y]){
- return REDWOOD_SPANS.every(span=>{
-  if(span.tier!==deck.tier)return true;
-  const other=redwoodDockingDeck(span,0)===deck?span.b:redwoodDockingDeck(span,1)===deck?span.a:null;
-  if(!other)return true;
-  const vx=other.x-deck.x,vy=other.y-deck.y;
-  return (vx*x+vy*y)/(Math.hypot(x,y)*Math.hypot(vx,vy))<.79;
- });
-}
+const guardKeepsOpening=redwoodGuardKeepsOpening;
 
 function paintLanding(c,deck){
  const {rx,ry}=deck,seed=deck.x*.09+deck.y*.014;
@@ -162,8 +154,10 @@ function paintLanding(c,deck){
   timberBeam(c,[start[0],start[1]-3],[brace[0],brace[1]-9],3);
   ironPeg(c,brace[0],brace[1]-2);
  }
- poly(c,timber.shade,curb(9,1.018));
- poly(c,timber.edge,curb(6,1.008));
+ const fascia=deck.tier===3?15:9;
+ poly(c,timber.shade,curb(fascia,1.018));
+ poly(c,timber.edge,curb(fascia-3,1.008));
+ if(deck.tier===3)poly(c,'#775439',curb(6,1.004));
  poly(c,timber.body,outline);
  clipped(c,outline,()=>{
   for(let y=-Math.ceil(ry),row=0;y<ry;y+=5+row%3,row++){
@@ -189,9 +183,9 @@ function paintLanding(c,deck){
  });
  for(let i=6;i<outline.length;i++){
   const a=outline[i],b=outline[(i+1)%outline.length];
-  line(c,timber.end,a[0],a[1]+5,b[0],b[1]+5,3);
+  line(c,timber.end,a[0],a[1]+(deck.tier===3?10:5),b[0],b[1]+(deck.tier===3?10:5),3);
   line(c,timber.light,...a,...b);
-  if(i%2===0)ironPeg(c,a[0],a[1]+4);
+  if(i%2===0)ironPeg(c,a[0],a[1]+(deck.tier===3?8:4));
  }
  // Trailing sword ferns break the hard front fascia without hiding exits.
  for(const side of [-1,1]){
@@ -226,10 +220,18 @@ function paintLanding(c,deck){
  }
 }
 
+// Raised inhabited landings have a clearly visible near guardrail, sorted
+// at the solid deck edge, with the actual bridge/climb exit sectors open.
+export function redwoodLandingFrontRail(deck,gap=0){
+ const {x,y,rx,ry,tier}=deck,z=REDWOOD_HEIGHTS[tier];
+ const segments=redwoodLandingFrontSegments(deck);
+ if(!segments.length)return null;
+ return {depth:y+ry*.97+1,paint:c=>{c.save();c.translate(x,y-z);asset(c,landingRails,deck,-rx-5,-22,rx+5,ry+8,pen=>{for(const points of segments)timberGuard(pen,points,16);},gap);c.restore();}};
+}
 export function drawRedwoodLanding(c,deck,gap=0){
  const {x,y,rx,ry,tier}=deck;
  c.save();c.translate(x,y-REDWOOD_HEIGHTS[tier]);
- asset(c,landings,deck,-rx-4,-ry-18,rx+4,ry+35,pen=>paintLanding(pen,deck),gap);
+ asset(c,landings,deck,-rx-6,-ry-18,rx+6,ry+38,pen=>paintLanding(pen,deck),gap);
  c.restore();
 }
 
@@ -278,7 +280,7 @@ function bridgePlan(span){
   const sections=Math.max(2,Math.ceil(steps/3));
   const posts=Array.from({length:sections+1},(_,i)=>i/sections);
   const railKeys=posts.slice(1).map(()=>({}));
-  plan={at,steps,front,posts,railKeys};
+  plan={at,steps,front,posts,railKeys,active:(to-from)*span.length>3};
   bridgePlans.set(span,plan);
  }
  return plan;
@@ -344,7 +346,7 @@ function paintBridge(c,span){
 }
 
 export function redwoodBridgeRails(span,gap=0){
- const {at,front,posts,railKeys}=bridgePlan(span),z=REDWOOD_HEIGHTS[span.tier];
+ const {at,front,posts,railKeys,active}=bridgePlan(span),z=REDWOOD_HEIGHTS[span.tier];if(!active)return [];
  const edge=front*(span.width-1);
  return posts.slice(1).map((to,i)=>{
   const from=posts[i],y=at((from+to)*.5,edge)[1];
@@ -361,7 +363,7 @@ export function redwoodBridgeRails(span,gap=0){
 }
 
 export function drawRedwoodCrossing(c,span,gap=0){
- const {tier,a,b,width,length,kind}=span,z=REDWOOD_HEIGHTS[tier];
+ const {tier,a,b,width,length,kind}=span,z=REDWOOD_HEIGHTS[tier];if(kind==='bridge'&&!bridgePlan(span).active)return;
  const point=crossingPoint(span);
  const pad=width+Math.ceil(length*.14)+24;
  c.save();c.translate(a.x,a.y-z);
@@ -477,14 +479,35 @@ function paintBearHut(c,home){
  timberBeam(c,[-19,1],[13,1],3);
 }
 
+function paintRaisedFoundation(c,home){
+ const half=home.width/2,raise=home.raised||0;
+ for(const x of [-half+7,half-12]){timberBeam(c,[x,-raise],[x+3,4],5);timberBeam(c,[x-5,-raise],[x+8,4],3);ironPeg(c,x+3,3);}
+ poly(c,timber.shade,[[-half-3,-raise+1],[half+3,-raise+1],[half+5,-raise+5],[-half-5,-raise+5]]);
+ for(let k=0;k<3;k++){const z=Math.round(raise*(1-k/3)),y=k*4;rect(c,timber.shade,-13-k*2,y-z,27+k*4,5);rect(c,timber.light,-12-k*2,y-z,25+k*4,2);}
+}
+function paintTallBearHouse(c,home){
+ // Original bear resident keeps its identity, now a distinct gabled canopy
+ // cottage with a high shingled loft and open veranda supports.
+ const seed=home.x*.071,front=[[-21,0],[-21,-39],[0,-64],[20,-38],[20,0]],side=[[20,0],[20,-38],[28,-49],[28,-10]];
+ poly(c,timber.shade,[[-23,2],[-23,-40],[-1,-67],[9,-79],[30,-49],[30,-10],[20,5],[-20,4]]);
+ cedarBoards(c,side,{left:20,top:-50,right:30,bottom:2},seed+7,true);cedarBoards(c,front,{left:-21,top:-64,right:21,bottom:1},seed);
+ const peak=[0,-66],far=[9,-79],eaveL=[-27,-38],eaveR=[24,-37];
+ cedarRoof(c,[far,peak,eaveL,[-17,-51]],leafShake,seed+29);cedarRoof(c,[far,peak,eaveR,[34,-49]],mossShake,seed+13);
+ roofTrim(c,eaveL,peak,true);roofTrim(c,peak,eaveR);roofTrim(c,far,peak,true);roofTrim(c,eaveR,[34,-49]);
+ timberBeam(c,[-20,-37],[-20,0],4);timberBeam(c,[19,-38],[19,0],4);timberBeam(c,[-21,-37],[20,-37],3);timberBeam(c,[-20,-1],[20,-1],3);
+ leadedWindow(c,-7,-52,13,13);leadedWindow(c,7,-25,12,14);door(c,-17,0,13,23,['#594438','#8f6650']);entryLantern(c,18,-14);
+}
 export function drawRedwoodHouse(c,home,daylight,time,gap=0){
  const {x,y,tier,width,depth,kind}=home,p=width/2;
  c.save();c.translate(x,y-REDWOOD_HEIGHTS[tier]);
- asset(c,houses,home,-p-9,-Math.max(depth+47,kind==='cottage'?90:0),p+14,11,pen=>{
+ asset(c,houses,home,-p-14,-Math.max(depth+67,kind==='cottage'?112:kind==='bear'?99:0),p+22,18,pen=>{
   poly(pen,'#30282065',[[-p-5,-3],[p+2,-5],[p+10,1],[p+2,8],[-p+3,8],[-p-6,3]]);
-  if(kind==='cottage')paintCottage(pen,home);
+  if(home.raised)paintRaisedFoundation(pen,home);
+  pen.save();pen.translate(0,-(home.raised||0));
+  if(kind==='cottage'){pen.scale(1.10,1.10);paintCottage(pen,home);}
   else if(kind==='owl')paintRoost(pen,home);
-  else paintBearHut(pen,home);
+  else if(home.raised)paintTallBearHouse(pen,home);else paintBearHut(pen,home);
+  pen.restore();
  },gap);
  if(kind==='cottage'){
   c.save();c.globalAlpha*=.6+.19*Math.sin(time*4.5)+(1-daylight)*.17;

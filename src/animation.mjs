@@ -1,3 +1,4 @@
+import {drawMoonblossomStalker} from './moonblossom-stalker-art.mjs';
 import {drawClassicOlthoi} from './olthoi-classic-art.mjs';
 import {isClassicOlthoiKind} from './olthoi-classic-rig.mjs';
 import {isRetiredOlthoiKind} from './olthoi-island-layout.mjs';
@@ -49,6 +50,7 @@ import {beastMotions,beastMotionRevisions} from './beast-motion.mjs';
 import {beetleAction,beetleFrame} from './beetle-motion.mjs';
 import {tarantulaForm} from './tarantula-variants.mjs';
 import {spiderAction,spiderFrame,spiderQueenSample} from './spider-motion.mjs';
+import {forestSpiderBristlePhase} from './forest-spider-boss-art.mjs';
 import {ScarfInertia} from './school-scarves.mjs';
 import {headwearDrawSubject,recordHeadwearTarget,renderedHeadwearFit,wornHeadwear} from './live-edit-headwear.mjs';
 import {drawBee,drawBeeHive} from './bee-art.mjs';
@@ -263,7 +265,8 @@ export class Animator {
   // Project the unlit rig alpha once, before scene effects and UI are added.
   drawPlayerShadow(ctx,actor,time,size=48,contact={},azimuth=215){
     if(actor.carriedBy||actor.swimming&&!contact.waterShadow||actor.underBridge)return;
-    paintActorAO(ctx,actor,size,contact,contact.material);
+    const dynamic=Number.isFinite(arguments[5])&&!contact.overhead;
+    paintActorAO(ctx,actor,size,this.lighting?.quality?.tier&&this.lighting.quality.tier!=="classic"?{...contact,quality:this.lighting.quality,dynamicCast:dynamic||contact.dynamicCast}:dynamic?{...contact,dynamicCast:true}:contact,contact.material);
     const mask=this.playerShadowMask??=document.createElement('canvas');
     const half=Math.ceil(size*1.6);
     if(mask.width!==half*2||mask.height!==half*2)mask.width=mask.height=half*2;
@@ -279,18 +282,27 @@ export class Animator {
     pen.restore();
     pen.save();
     pen.globalCompositeOperation='source-in';
-    pen.fillStyle='#162331';
+    // Tint and distance fade in the same source-in pass, no extra mask
+    // fill or full-frame filtering. Reuse the gradient for a given rig size.
+    if(dynamic){
+      if(this.playerShadowFade?.half!==half||this.playerShadowFade?.size!==size){
+        const fade=pen.createLinearGradient(0,half-size*1.02,0,half-size*.25);
+        fade.addColorStop(0,'rgba(22,35,49,.13)');fade.addColorStop(.38,'rgba(22,35,49,.58)');fade.addColorStop(1,'#162331');
+        this.playerShadowFade={half,size,fade};
+      }
+      pen.fillStyle=this.playerShadowFade.fade;
+    }else pen.fillStyle='#162331';
     pen.fillRect(0,0,mask.width,mask.height);
     pen.restore();
     const angle=azimuth*Math.PI/180;
     const lift=actor.owlHeight||actor.roostHeight||contact.separation||actor.jumpHeight||0;
     if(contact.projectShadow){
-      contact.projectShadow(ctx,()=>this.paintPlayerShadow(ctx,mask,half,actor,contact,angle,lift));
+      contact.projectShadow(ctx,()=>this.paintPlayerShadow(ctx,mask,half,actor,contact,angle,lift,dynamic));
       return;
     }
-    this.paintPlayerShadow(ctx,mask,half,actor,contact,angle,lift);
+    this.paintPlayerShadow(ctx,mask,half,actor,contact,angle,lift,dynamic);
   }
-  paintPlayerShadow(ctx,mask,half,actor,contact,angle,lift){
+  paintPlayerShadow(ctx,mask,half,actor,contact,angle,lift,dynamic=false){
     ctx.save();
     ctx.translate(contact.x??actor.x,contact.y??actor.y-(actor.groundHeight||0)+1);
     // Project height along the light vector while keeping the shoe line horizontal.
@@ -303,7 +315,8 @@ export class Animator {
       ctx.transform(.97,0,.73*Math.cos(angle),Math.abs(vertical)<.12?(vertical<0?-.12:.12):vertical,0,lift?0:actor.moving?-2.3:-1);
     }
     ctx.globalAlpha*=contact.alpha??Math.max(.16,.38-lift*.003);
-    ctx.imageSmoothingEnabled=false;
+    ctx.imageSmoothingEnabled=dynamic;
+    if(dynamic)ctx.imageSmoothingQuality='low';
     ctx.drawImage(mask,-half,-half-lift);
     ctx.restore();
   }
@@ -356,6 +369,7 @@ export class Animator {
       }};
     }
     size=(actor.shackBoggart?actor.boggartSize??size:size)*championPower(actor)*shrinkingScale(actor)*growthScale(actor);
+    if(actor.kind==='moonblossom_stalker'&&actor.shackBoggart==='demogorgon'){if(!shadow)drawMoonblossomStalker(ctx,actor,time,size);return;}
     if(actor.kind==='baby_spider'&&!actor.sprite)actor={...actor,sprite:'spider'};
     actor=renderFallbackSkeleton(actor);
     actor=enemyCombatAnimation(actor,rigSubject(actor.sprite||actor.kind)?.data);
@@ -473,10 +487,10 @@ export class Animator {
       c.restore();
       surface=glow;
     }
-    if(!lighting?.lights.length)return surface;
+    if(!lighting?.lights.length&&!lighting?.probe)return surface;
     const target=this.litSurface=healthyActorRaster(this.litSurface,surface.width,surface.height,'actor-lit');
     const c=target.getContext('2d');c.clearRect(0,0,target.width,target.height);c.imageSmoothingEnabled=false;c.drawImage(surface,0,0);
-    shadeCharacterSurface(target,lighting,{pixelsPerWorld:surface.width/worldWidth});return target;
+    shadeCharacterSurface(target,lighting.lights.length?lighting:{...lighting,sun:0},{pixelsPerWorld:surface.width/worldWidth});return target;
   }
   // Reuse the native rig at its authored frame rate across both cameras.
   // Unusual costumes, editor previews and ragdolls retain the full painter.
@@ -613,9 +627,9 @@ export class Animator {
         const sample=spiderQueenSample(actor,time,action);
         const poseFrame=this.reduceGaits&&!sample&&clip.loop&&this.crowdIds.has(actor.id)?Math.floor(frame):frame;
         const key=sample?[density,nameKey,beastMotionRevisions[nameKey],'queen',sample.direction,sample.mode,sample.t,sample.phase,sample.drive,!!actor.nightWildEyes].join(':'):
-          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!(actor.denQueen||actor.forestGiant),!!actor.nightWildEyes,tarantulaForm(actor).key].join(':');
+          [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!(actor.denQueen||actor.forestGiant),!!actor.nightWildEyes,tarantulaForm(actor).key,actor.forestBossSkin||'',forestSpiderBristlePhase(actor,time,poseFrame)].join(':');
         let surface=this.spiderFrames.get(key);
-        if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:poseFrame},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
+        if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:poseFrame,forestBristlePhase:forestSpiderBristlePhase(actor,time,poseFrame)},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
         ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
       }
       if(nameKey==='beetle'&&(!explicitPose||actor.enemyCombatFrame)&&!actor.rigOverride){

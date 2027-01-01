@@ -200,6 +200,28 @@ export function overlookNorth(game) {
   return game.generatedEnvironment === 'house' && hasOverlookGarden(game.house) ? OVERLOOK_NORTH : 0;
 }
 
+// The exterior west verge is native turf, not part of the maze footpaths.
+ // Keep the north apron and south entrance walk; the broader reservation
+ // remains for props, encounter limits, hedge collision and navigation.
+export function inOverlookWestVerge(maze,x,y){
+ return x>=maze.x-76&&x<maze.x&&y>=maze.y+16&&y<maze.y+maze.h;
+}
+// Surveyed east exterior turf from the marked atlas (35.5% zoom, 1.25 DPR).
+// Coordinates are relative to the maze's east wall and north cap, not a
+// replacement rectangle. Retain every path/hedge and feather only native soil.
+const EAST_SNOW_CONTOUR=Object.freeze([[0,-5],[29,-5],[52,5],[72,34],[99,92],[124,160],[149,228],[165,288],[178,345],[183,388],[178,543],[176,631],[155,712],[153,795],[160,856],[174,933],[122,926],[63,910],[14,897],[-18,856],[-68,834],[-52,771],[-45,721],[-50,647],[-43,577],[-18,451],[2,338],[2,268],[-7,205],[-7,77]]);
+export const OVERLOOK_EAST_SNOW_BOUNDS=Object.freeze({left:WILD_HOMESTEAD.x+Math.round((poster.right-poster.left)*scale)/2,top:WILD_HOMESTEAD.y-800+112-Math.round((poster.bottom-poster.top)*scale)-16,right:WILD_HOMESTEAD.x+Math.round((poster.right-poster.left)*scale)/2+200,bottom:WILD_HOMESTEAD.y-800+112-Math.round((poster.bottom-poster.top)*scale)+950});
+export function inOverlookEastSnow(maze,x,y){
+ const px=x-(maze.x+maze.w),py=y-maze.y;
+ if(px<0||px>190||py< -12||py>950)return false;
+ // Small coherent irregularity along the traced thaw edge, never into the hedge.
+ const nx=px+3*Math.sin(py*.077)+2*Math.sin(py*.163),ny=py+5*Math.sin(px*.091)+3*Math.sin(px*.173);
+ let inside=false;for(let i=0,j=EAST_SNOW_CONTOUR.length-1;i<EAST_SNOW_CONTOUR.length;j=i++){
+  const [ax,ay]=EAST_SNOW_CONTOUR[i],[bx,by]=EAST_SNOW_CONTOUR[j];
+  if((ay>ny)!==(by>ny)&&nx<(bx-ax)*(ny-ay)/(by-ay)+ax)inside=!inside;
+ }
+ return inside;
+}
 export function inOverlookGround(maze, x, y, pad = 0) {
   return x >= maze.x - 76 - pad && x < maze.x + maze.w + 54 + pad &&
     y >= maze.y - 73 - pad && y < maze.gate.y + 8 + pad;

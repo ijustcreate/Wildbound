@@ -96,23 +96,27 @@ export function separateActorBodies(game,dt){
   const seated=game.trainTest?.design.activeRoom==='diagon'?new Set(players.filter(p=>activeGardenBench(game,p))):null;
   // Keep even temporarily non-solid enemies indexed for contactCandidates.
   const indices=new Map(actors.map((a,i)=>[a,i]));
+  // Players and solid summons used to be scanned globally for every source,
+  // and fewer than 24 enemies meant all-pairs even in a crowded summon fight.
+  // They now share the same synchronous grid; ordinary AI still sees only
+  // enemies through its original near() API.
+  const extras=[...players,...(game.ghosts||[]).filter(a=>indices.has(a))];
   duringCrowd(game,game.enemies||[],spacingRadius,grid=>{
-  const extras=[...players,...(game.ghosts||[])];
   let pairs=0;
-  for(let pass=0;pass<2;pass++)for(let i=0;i<actors.length;i++){
-   const source=actors[i],range=grid&&spacingRadius(source)+grid.max+5;
-   const candidates=after=>{
-    const result=[];
-    // Body movement already rejects overlap. Only sort pairs which could
-    // actually touch. Requery if a push changes the source position.
-    for(const b of grid.near(source,range,false)){
+  // Reuse two pass-local arrays. Reentrant moveActor contact queries allocate
+  // their own results; these never escape the ordered separation loop.
+  const nearby=[],list=[];
+  const candidates=(source,range,after)=>{
+    list.length=0;
+    for(const b of grid.nearInto(source,range,nearby,false,true)){
       const j=indices.get(b);
-      if(j>after&&Math.abs(b.x-source.x)<=range&&Math.abs(b.y-source.y)<=range)result.push(j);
+      if(j>after&&Math.abs(b.x-source.x)<=range&&Math.abs(b.y-source.y)<=range)list.push(j);
     }
-    for(const b of extras){const j=indices.get(b);if(j>after)result.push(j);}
-    return result.sort((a,b)=>a-b);
-   };
-   let list=grid&&candidates(i),k=0;
+    if(list.length>1)list.sort((a,b)=>a-b);
+  };
+  for(let pass=0;pass<2;pass++)for(let i=0;i<actors.length;i++){
+   const source=actors[i],range=grid&&spacingRadius(source)+grid.allMax+5;
+   if(grid)candidates(source,range,i);let k=0;
    for(let j=grid?list[k++]:i+1;j<actors.length;j=grid?list[k++]:j+1){
     pairs++;
     const a=actors[i],b=actors[j];
@@ -142,16 +146,16 @@ export function separateActorBodies(game,dt){
     else if(players.includes(b)&&enemies.includes(a))game.moveActor(a,-ux*push*2,-uy*push*2,flies(a));
     else {game.moveActor(a,-ux*push,-uy*push,flies(a));game.moveActor(b,ux*push,uy*push,flies(b));}
     if(grid){
-      if(grid.order.has(b))grid.move(b);
+      if(grid.contains(b))grid.move(b);
       if(a.x!==x0||a.y!==y0){
-       if(grid.order.has(a))grid.move(a);
-       list=candidates(j);k=0;
+       if(grid.contains(a))grid.move(a);
+       candidates(source,range,j);k=0;
       }
     }
    }
   }
   if(game.crowdStats)game.crowdStats.pairs=pairs;
-  });
+  },extras);
 }
 export function separateRoomEnemyBodies(game,room,dt){
  const enemies=[...(game.enemies||[]),...(game.ghosts||[])].filter(a=>a.hp>0&&hasSolidBody(a)&&a.room===room),players=(game.players||[]).filter(a=>a.hp>0&&a.room===room),actors=[...players,...enemies];

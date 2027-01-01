@@ -172,7 +172,7 @@ function place(state,renderer){
   const soloPlay=!!handheldProfile()&&!coop&&!pane.split&&count===1&&!state.party?.count()&&!inviting
     &&d.dataset.duelTwo!=='true'&&['playing','paused','upgrade','map','won','lost'].includes(phase);
   if(soloPlay)layout=handheldCabinetLayout(pane)||layout;
-  const key=[layout.width,layout.height,Math.round(layout.left),Math.round(layout.top),layout.compact,layout.tiny,layout.split,coop,count,inviting,!!layout.handheldPlay].join('|');
+  const key=[layout.width,layout.height,Math.round(layout.left),Math.round(layout.top),layout.compact,layout.tiny,layout.split,coop,count,inviting,!!layout.handheldPlay,state.config.duel?[phase,d.dataset.duelTwo,d.dataset.duelScheme,d.dataset.duelP2Scheme].join('/'):null].join('|');
   if(key===state.placementKey)return;
   state.placementKey=key;
   d.dataset.coop=String(coop);d.dataset.compact=String(layout.compact);

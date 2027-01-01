@@ -204,30 +204,25 @@ function paintMarkings(c){
    for(const dx of [-36,36])b(c,x+dx-2,y-1,5,2,pale);
   }
   for(let y=cy-360;y<=cy+360;y+=27){b(c,goalX+side*96,y,10,2,soft);b(c,goalX+side*96,y,5,1,pale);}
-  const {x,y}=home;
-  p(c,'#4c6652',[[x-91,y-2],[x-69,y-41],[x+69,y-41],[x+91,y-2],[x+65,y+38],[x-65,y+38]]);
-  p(c,team==='gold'?'#807d5d':'#717686',[[x-83,y-3],[x-62,y-34],[x+62,y-34],[x+83,y-3],[x+60,y+31],[x-60,y+31]]);
-  p(c,team==='gold'?'#96845d':'#848095',[[x-73,y-2],[x-58,y-26],[x+58,y-26],[x+73,y-2],[x+53,y+25],[x-53,y+25]]);
-  for(const dx of [-65,65])for(let f=0;f<3;f++)b(c,x+dx-3,y-15+f*13,6,1,pale);
+
  }
 }
 
 function paintArrival(c){
- const y=QUIDDITCH_RETURN.y;
- p(c,'#5c6b56',[[cx-124,y-98],[cx-77,y-126],[cx+74,y-126],[cx+123,y-98],[cx+113,bottom],[cx-116,bottom]]);
- p(c,'#817f67',[[cx-113,y-92],[cx-64,y-116],[cx+67,y-116],[cx+112,y-89],[cx+105,bottom],[cx-106,bottom]]);
- c.save();c.beginPath();QUIDDITCH_ARRIVAL_PAVING.forEach(([dx,dy],i)=>i?c.lineTo(cx+dx,y+dy):c.moveTo(cx+dx,y+dy));c.closePath();c.clip();
+ const y=QUIDDITCH_RETURN.y,poly=QUIDDITCH_ARRIVAL_PAVING.map(([dx,dy])=>[cx+dx,y+dy]);
+ p(c,'#696858',poly.map(([x,y])=>[x,y+3]));
+ p(c,'#8e8974',poly);
+ c.save();c.beginPath();poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
  const tones=['#777967','#89836c','#918970','#7e7d67','#9b9176'];
- for(let py=y-116,row=0;py<bottom;py+=15,row++)for(let px=cx-125-row%2*12;px<cx+126;px+=24){
-  const n=noise(px,py);
-  p(c,tones[n%tones.length],[[px+1,py+3],[px+5,py],[px+22,py+1],[px+23,py+4],
-   [px+23,py+13],[px+2,py+14],[px,py+11]]);
+ for(let py=y-108,row=0;py<bottom;py+=15,row++)for(let px=cx-196-row%2*12;px<cx+286;px+=24){
+  const n=noise(px,py);p(c,tones[n%tones.length],[[px+1,py+3],[px+5,py],[px+22,py+1],[px+23,py+4],[px+23,py+13],[px+2,py+14],[px,py+11]]);
   b(c,px+5,py+1,15,1,'#dac49770');b(c,px+3,py+13,18,1,'#463d3266');
-  b(c,px+2,py+4,1,7,'#d4c09155');b(c,px+4+n%14,py+4+(n>>>5)%7,3,1,'#544b3a50');
   if(n%3===0)b(c,px+5,py+3,9,1,'#aca080');
  }
  c.restore();
- chalkEllipse(c,cx,y,57,34,'#c3ac84',2);chalkEllipse(c,cx,y,48,27,'#74795d',2);
+ // Flush perimeter edging defines the two side bays without extra pads.
+ for(let i=1;i<=poly.length;i++){const a=poly[i-1],z=poly[i%poly.length];line(c,'#c4b28f',a[0],a[1],z[0],z[1],2);}
+ chalkEllipse(c,QUIDDITCH_RETURN.x,y,33,19,'#d6c49a',2);
 }
 
 function paintGround(c){paintForestEdge(c);paintTurf(c);paintMarkings(c);paintArrival(c);}
@@ -288,7 +283,7 @@ function deck(c,x,y,w){
 function pavilion(c,{x,y,width:w,team,index},time){
  const gold=team==='gold',cloth=gold?'#d89033':'#8851a0',shadow=gold?'#78362b':'#412957',silk=gold?'#ffda7a':'#d9a8f6';
  const roof=['#364153','#424d63','#465670','#53617a','#424e68','#49566a'];
- const eave=y-101,peak=eave-[53,36,42,47][index],left=x-w/2-7,right=x+w/2+7;
+ const eave=y-101,peak=eave-[53,36,42,47][index%4],left=x-w/2-7,right=x+w/2+7;
  const brass='#e0ad55',glint='#ffe7a0',ink='#251f2d';
  // Hip planes taper into a ridge. Every tile shares the same light direction.
  for(let v=peak;v<eave;v++){
@@ -351,11 +346,11 @@ function bleacher(c,fixture,time,crowd,visible){
   b(c,x+dx-4,y-107,9,4,sun);b(c,x+dx-4,y-54,9,4,sun);
  }
  const directions=[];
- const seats=Math.floor((w-38)/19);
+ const seats=Math.min(14,Math.max(3,Math.floor((w-38)/22))),spacing=Math.min(26,(w-38)/seats);
  let reaction;
  if(crowd)crowd.stats.stands++;
  for(let row=3;row>=0;row--)for(let seat=0;seat<seats;seat++){
-  const n=noise(index*71+row*31+(team==='gold'?47:109),seat),xx=x+(seat-(seats-1)/2)*19+(row%2?4:-4),yy=y-7-row*20+n%3;
+  const n=noise(index*71+row*31+(team==='gold'?47:109),seat),xx=x+(seat-(seats-1)/2)*spacing+(row%2?4:-4),yy=y-7-row*20+n%3;
   if(!visible(xx,yy,12,32))continue;
   const side=xx<x?0:1;
   directions[side]??=crowd?.watch(fixture,side,time)??(fixture.south?4:0);
@@ -400,6 +395,53 @@ function bleacher(c,fixture,time,crowd,visible){
   b(c,u-3,y-77,7,8,'#ffdf84');b(c,u-2,y-76,3,6,'#fff4c3');
   b(c,u-7,y-81,15,2,sun);b(c,u-5,y-64,11,2,oak);
  }
+}
+
+function southBleacher(c,f,time,crowd,visible){
+ const {x,y,width:w,team,index}=f,{dark,color}=QUIDDITCH_TEAMS[team];
+ deck(c,x,y,w);
+ // South spectators look north, away from the camera. The raised rear
+ // wall hides their lower bodies while leaving a row of heads on the edge.
+ const seats=Math.min(10,Math.max(3,Math.floor((w-34)/24))),spacing=(w-34)/seats;
+ if(crowd)crowd.stats.stands++;
+ const reaction=crowd?.reaction(f),age=reaction&&crowd.match.time-reaction.at;
+ for(let i=0;i<seats;i++){
+  const xx=x+(i-(seats-1)/2)*spacing,yy=y-78+noise(index,i)%3;
+  if(!visible(xx,yy,14,31))continue;
+  const cheer=!!reaction&&age>.1&&age<.65&&(i+reaction.id)%5<2;
+  drawPitchSpectator(c,xx,yy-(cheer?2:0),4,noise(i,index)%24,team,cheer);
+  if(crowd){crowd.stats.spectators++;if(cheer)crowd.stats.cheering++;}
+ }
+ pavilion(c,f,time);
+ const left=x-w/2,right=x+w/2;
+ // Rear structural facade: horizontal planking, oak posts, braced bays,
+ // little shuttered ventilation panels and raised coping, not a front row.
+ b(c,left-3,y-63,w+6,82,deep);
+ for(let v=y-62,row=0;v<y+17;v+=9,row++){
+  b(c,left,v,w,8,row%2?'#71533d':'#805e42');b(c,left,v,w,1,'#aa825a');
+  for(let u=left+18+(row%2?13:0);u<right-2;u+=44)b(c,u,v+2,1,6,'#513f35');
+ }
+ b(c,left-6,y-67,w+12,7,outline);b(c,left-5,y-67,w+10,2,sun);
+ for(let u=left+8;u<right;u+=Math.max(25,Math.round(w/5))){
+  b(c,u-4,y-68,9,91,deep);b(c,u-2,y-66,4,86,oak);b(c,u-2,y-66,1,86,sun);
+  line(c,deep,u,y+10,Math.min(right-8,u+27),y-22,4);line(c,oak,u+1,y+9,Math.min(right-7,u+27),y-22,2);
+  b(c,u-6,y+16,13,6,'#b3a181');
+ }
+ // Low rear pennants and a colored narrow fascia identify each team.
+ b(c,left-3,y-46,w+6,6,dark);b(c,left-3,y-46,w+6,1,color);
+ for(let u=left+22;u<right-14;u+=42){
+  b(c,u-6,y-36,12,16,deep);b(c,u-5,y-35,10,14,'#a28359');b(c,u-3,y-33,6,10,'#473c35');
+  for(let v=1;v<9;v+=3)b(c,u-3,y-33+v,6,1,'#a78660');
+ }
+ b(c,left-4,y+12,w+8,8,outline);b(c,left-4,y+12,w+8,2,sun);
+}
+function paintBleacher(c,f,time,crowd,visible){
+ c.save();
+ const slope=f.slope||0;
+ if(slope){c.translate(f.x,f.y);c.transform(1,slope,0,1,0,0);c.translate(-f.x,-f.y);}
+ const see=slope?(x,y,r,up)=>visible(x,y+slope*(x-f.x),r,up):visible;
+ if(f.south)southBleacher(c,f,time,crowd,see);else bleacher(c,f,time,crowd,see);
+ c.restore();
 }
 
 function fence(c,x,y,to){
@@ -550,20 +592,20 @@ export function queueQuidditchPitch(c,match,time,visible,objects,crowd=null,view
  const add=(x,y,padX,padY,paint,depth=y)=>{if(visible(x,y,padX,padY))objects.push({depth,paint});};
  drawVerge(c,time,visible);
  for(const fixture of bleachers){
-  const {x,y,width}=fixture,pad=width/2+32;
-  if(viewBounds&&(x-pad>viewBounds.right||x+pad<viewBounds.left||y-205>viewBounds.bottom||y+33<viewBounds.top))continue;
-  add(x,y,pad,205,()=>{
+  const {x,y,width}=fixture,pad=width/2+42,extra=Math.abs(fixture.slope||0)*width/2;
+  if(viewBounds&&(x-pad>viewBounds.right||x+pad<viewBounds.left||y-205-extra>viewBounds.bottom||y+33+extra<viewBounds.top))continue;
+  add(x,y,pad,205+extra,()=>{
    // Tall south pavilions can obscure a player on valid ground just north
    // of their physical base. Reveal that walker without moving the collision.
    const obscures=portraitPlayer&&portraitPlayer.y<y-12&&portraitPlayer.y>y-185&&Math.abs(portraitPlayer.x-x)<width/2+12;
-   if(!obscures){bleacher(c,fixture,time,crowd,visible);return;}
+   if(!obscures){paintBleacher(c,fixture,time,crowd,visible);return;}
    // Composite one fully painted stand, then fade it once. Fading its
    // hundreds of overlapping pixels individually still hides the explorer.
-   bleacherCutaway??=makeSurface(368,266);
-   if(!bleacherCutaway){bleacher(c,fixture,time,crowd,visible);return;}
-   const pen=bleacherCutaway.getContext('2d'),left=Math.floor(x-184),top=Math.floor(y-226);
-   pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,368,266);pen.imageSmoothingEnabled=false;
-   pen.translate(-left,-top);bleacher(pen,fixture,time,crowd,visible);
+   bleacherCutaway??=makeSurface(512,366);
+   if(!bleacherCutaway){paintBleacher(c,fixture,time,crowd,visible);return;}
+   const pen=bleacherCutaway.getContext('2d'),left=Math.floor(x-256),top=Math.floor(y-283);
+   pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,512,366);pen.imageSmoothingEnabled=false;
+   pen.translate(-left,-top);paintBleacher(pen,fixture,time,crowd,visible);
    c.save();c.globalAlpha*=.38;c.drawImage(bleacherCutaway,left,top);c.restore();
   });
  }
@@ -577,7 +619,7 @@ export function queueQuidditchPitch(c,match,time,visible,objects,crowd=null,view
   add(x,y,54,z+radius+22,()=>goalBack(c,hoop,time),y-5);
   add(x,y,54,z+radius+22,()=>goalRing(c,hoop,true,time),y+6);
  }
- for(const [team,{home:{x,y}}] of teamEntries)add(x,y,56,90,()=>stand(c,x,y,team,match,time));
+ // Removed both redundant team-home platforms; Snitch goes to central chest.
  if(quidditchTrunkVisible(match))add(QUIDDITCH_TRUNK.x,QUIDDITCH_TRUNK.y,50,70,()=>trunk(c,time));
  add(QUIDDITCH_RACK.x,QUIDDITCH_RACK.y,39,63,()=>pitchRack(c,QUIDDITCH_RACK));
  add(QUIDDITCH_BOARD.x,QUIDDITCH_BOARD.y,68,100,()=>{
@@ -657,7 +699,8 @@ export function drawQuidditchScoreboard(c,match,width,height,bottom=7){
  if(match?.phase==='finished'){
   banner=match.winner==='tie'?'MATCH DRAWN':match.winner?`${match.winner.toUpperCase()} WINS`:'MATCH ENDED';
   ink=QUIDDITCH_TEAMS[match.winner]?.color??ink;
- }else if(match?.snitch?.holderId!=null)banner='RETURN THE SNITCH';
+ }else if(match?.phase==='lineup')banner='LINE UP - '+Math.max(1,Math.ceil(match.lineupRemaining||0));
+ else if(match?.snitch?.holderId!=null)banner='RETURN THE SNITCH';
  const cardHeight=banner?37:25;
  const x=Math.round((width-w)/2),y=Math.floor(height-bottom-cardHeight);
  if(y<8)return null;

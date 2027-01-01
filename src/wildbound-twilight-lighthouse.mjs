@@ -1,3 +1,4 @@
+import {NORTH_LIGHTHOUSE_PROFILE} from './northern-beacon-profile.mjs';
 import {galleryLanternBlocked,strikeGalleryRail} from './lighthouse-gallery.mjs';
 import {lighthouseProgress,lighthouseGeneratorPrompt,lighthouseBeaconPrompt,restoreLighthousePart} from './lighthouse-restoration.mjs';
 import {rejectGiantEntry} from './strange-mushroom.mjs';
@@ -71,13 +72,14 @@ export function twilightLighthouseSurface(wx, wy) {
 
 export const isLighthouseRoom = design => ROOM.includes(design?.activeRoom);
 
-// The exterior plinth encloses the same round floor as the three interior rooms.
+// The slimmer exterior plinth has a matching collision ellipse; room layouts remain stable.
 export function blockedLighthouseExterior(wx,wy,radius,from){
-  const rx=116+radius,ry=75+radius;
-  const distance=(px,py)=>((px-x)/rx)**2+((py-y+42)/ry)**2;
+  const {collisionRadiusX,collisionRadiusY,collisionCenterY}=NORTH_LIGHTHOUSE_PROFILE;
+  const rx=collisionRadiusX+radius,ry=collisionRadiusY+radius;
+  const distance=(px,py)=>((px-x)/rx)**2+((py-y-collisionCenterY)/ry)**2;
   const next=distance(wx,wy);
   if(next>=1)return false;
-  // Actors restored inside the enlarged footprint can walk out.
+  // Actors restored inside the exterior footprint can walk out.
   return !from||next<distance(from.x,from.y)||distance(from.x,from.y)>=1;
 }
 

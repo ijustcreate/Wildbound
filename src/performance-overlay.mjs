@@ -1,3 +1,4 @@
+import {gpuProfilingStats} from './gpu-performance.mjs';
 import {createRailwayDiagnosticHistory} from './railway-render-diagnostic.mjs';
 import {currentExpeditionRoom,expeditionRoom} from './expedition-player-layers.mjs';
 import {pointInCell} from './split-screen-motion.mjs';
@@ -54,11 +55,11 @@ export function sceneDiagnosticLines(game,renderer,isVisible=()=>true){
 }
 
 export function performanceLines(metrics,{game={},screen='',paused=false,canvas,renderer,memory,errors=[],views=1,version,isVisible}={}) {
-  const frame=metrics.stats('frame'),fmt=n=>n.toFixed(1);
+  const frame=metrics.stats('frame'),fmt=n=>Number.isFinite(n)?n.toFixed(1):'—';
   const lines=['PERFORMANCE · '+screen+(paused?' · paused':'')];
   const fps=frame?1000/frame.mean:0;
   lines.push(frame?`${fps<10?fmt(fps):Math.round(fps)} FPS · ${fmt(frame.mean)} ms/frame`:'FPS · collecting samples…');
-  if(frame)lines.push(`Frame p95 ${fmt(frame.p95)} · max ${fmt(frame.max)} ms · >33ms ${frame.over33}/${frame.count}`);
+  if(frame)lines.push(`Frame median ${fmt(frame.median)} · p95 ${fmt(frame.p95)} · p99 ${fmt(frame.p99)} · max ${fmt(frame.max)} ms · >33ms ${frame.over33}/${frame.count} · >50ms ${frame.over50??0}`);
   if(version||game.seed!=null)lines.push([version&&`Build v${version}`,game.seed!=null&&`Seed ${game.seed}`,game.difficulty&&label(game.difficulty)].filter(Boolean).join(' · '));
   if(game.phase==='play')lines.push([game.trainTest?.design?.wildLands?'Wild Lands':game.adventureMode&&label(game.adventureMode),game.weather?.type&&label(game.weather.type),Number.isFinite(game.time)&&`Session ${Math.floor(game.time)} s`].filter(Boolean).join(' · '));
   lines.push(...sceneDiagnosticLines(game,renderer,isVisible));
@@ -79,7 +80,11 @@ export function performanceLines(metrics,{game={},screen='',paused=false,canvas,
   if(canvas)lines.push(`Canvas ${canvas.width}×${canvas.height} · backing pixels`);
   if(memory?.usedJSHeapSize)lines.push(`JS heap ${fmt(memory.usedJSHeapSize/1048576)} / ${fmt(memory.jsHeapSizeLimit/1048576)} MiB`);
   lines.push(`Renderer errors: ${errors.length}${errors.length?' · '+String(errors.at(-1)).slice(0,100):''}`);
-  lines.push('Timings mean / p95 · rolling 240 samples · CPU ≠ GPU');
+  for(const gpu of gpuProfilingStats())lines.push(gpu.count
+    ? `GPU ${gpu.pass}: median ${fmt(gpu.median)} / p95 ${fmt(gpu.p95)} / p99 ${fmt(gpu.p99)} / max ${fmt(gpu.max)} ms · ${gpu.count} samples`
+    : `GPU ${gpu.pass}: ${gpu.status}`);
+  lines.push('GPU elapsed queries: WebGL only; Canvas2D compositor not exposed.');
+  lines.push('CPU timings mean / p95 · rolling 240 samples · CPU ≠ GPU');
   return lines;
 }
 export function createPerformanceOverlay(metrics) {

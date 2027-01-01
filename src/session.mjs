@@ -1,3 +1,6 @@
+import {normalizeForestSpiderBosses} from './forest-spider-boss-migration.mjs';
+import {snapshotLeaguePlayer,snapshotLeagueActors} from './diagon-arena-league.mjs';
+import {arenaPracticeSnapshotPlayer} from './diagon-arena-practice.mjs';
 import {normalizeOlthoiSaves} from './olthoi-save-migration.mjs';
 import {retireReedSharks} from './reed-shark-data.mjs';
 import {normalizeVixenQueenSaves} from './forest-fox-habitat.mjs';
@@ -35,15 +38,15 @@ import {hogwartsDuelMatch,hogwartsDuelSnapshotActors,hogwartsDuelSnapshotPlayer,
 export function saveSession(game) {
   if(game.trainTest?.persistent){
     const duel=inHogwartsDuellingFloor(game)&&hogwartsDuelMatch(game);
-    const snapshotGame={...game,...hogwartsDuelSnapshotActors(game,duel),...ashenSnapshotActors(game,game.trainTest),
-      players:expeditionPlayers(game).map(p=>redwoodCheckpointPlayer(game.trainTest,ashenSnapshotPlayer(hogwartsDuelSnapshotPlayer(p),game.trainTest)))};
+    const snapshotGame={...game,...snapshotLeagueActors(game),...hogwartsDuelSnapshotActors(game,duel),...ashenSnapshotActors(game,game.trainTest),
+      players:expeditionPlayers(game).map(p=>redwoodCheckpointPlayer(game.trainTest,ashenSnapshotPlayer(hogwartsDuelSnapshotPlayer(snapshotLeaguePlayer(arenaPracticeSnapshotPlayer(p))),game.trainTest)))};
     const state=snapshot(snapshotGame);
     delete state.trainTest;
     state.house=null;
     return {version:1,state,wilds:snapshotWildLands(game.trainTest)};
   }
   checkpointBoundlessWorld(game);
-  return { version: 1, state: snapshot(game) };
+  return { version: 1, state: snapshot({...game,...snapshotLeagueActors(game),players:(game.players||[]).map(p=>snapshotLeaguePlayer(arenaPracticeSnapshotPlayer(p)))}) };
 }
 function hydrateEncounterState(state) {
   if (state.eventActionRun instanceof Set) return;
@@ -149,6 +152,7 @@ export function restoreSession(saved) {
   }
   else initializeBoundlessWorld(g);
   normalizeOlthoiSaves(g);
+  normalizeForestSpiderBosses(g);
   for(const p of g.players)restoreFollowerControl(g,p);
   initLivingEcosystem(g);
   tickCharmStatuses(g,0);

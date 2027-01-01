@@ -141,7 +141,7 @@ export function treeStumpPalette(p){
  if(type==='maple')return MAPLE_BARK;
  if(type==='birch')return {shadow:'#343b35',bark:'#c9cbb3',highlight:'#ebebcf',rings:'#4f5650',root:'#bfc3af'};
  if(type==='pine')return {shadow:'#39332a',bark:'#6d543d',highlight:'#a38661',rings:'#493d31',root:'#6d5942'};
- return {shadow:'#39352c',bark:'#69513d',highlight:'#ad8c60',rings:'#594330',root:'#6f5840'};
+ return {shadow:'#382f29',bark:'#70553d',highlight:'#b08e60',rings:'#523e2f',root:'#765d43'};
 }
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));};
 function line(c,x,y,xx,yy,width,color){const n=Math.ceil(Math.hypot(xx-x,yy-y));for(let i=0;i<=n;i++)rect(c,x+(xx-x)*i/(n||1)-width/2,y+(yy-y)*i/(n||1),width,width,color);}
@@ -176,7 +176,7 @@ function paintTaper(c,x,y,width,endX,endY,endWidth,colors,lit){
   rect(c,left,top+cut,w,w-2*cut,colors.shadow);
   rect(c,left+1,top+cut,w-2,w-2*cut,colors.bark);
   rect(c,left+cut,top+1,w-2*cut,w-2,colors.bark);
-  if(lit&&w>=5&&Math.sin(top*.42+left*.18)>-.5)rect(c,left+1,top+cut,1,2,colors.highlight);
+  if(lit&&w>=5){rect(c,left+1,top+cut,1,Math.max(1,w-2*cut),colors.root);if(Math.sin(top*.42+left*.18)>-.42)rect(c,left+1,top+cut,1,2,colors.highlight);if(w>=9&&Math.sin(top*.23+left*.14)>.38)rect(c,left+2,top+cut,1,2,colors.highlight);}
   if(w>=7)rect(c,left+w-3,top+cut,1,2,colors.rings);
  }
 }
@@ -213,22 +213,46 @@ function paintBranches(c,branches,colors,tier){
 
 // Project the canopy onto the stem after the cached tree is composited.
 // Work in the wood's own grid so moving patches stop at the bark outline.
-export function drawLeafShade(c,p,time,elapsed=0){
+const leafShadeLayouts=new WeakMap();
+function leafShadeLayout(trunk){
+ let layout=leafShadeLayouts.get(trunk);if(layout)return layout;
+ const rows=[];let left=Infinity,right=-Infinity;
+ for(let y=-23;y<=-5;y+=2){
+  const [x,w]=treeStemAt(trunk,y),parts=[];
+  for(let u=Math.ceil(x-w*.43);u<x+w*.43;u+=2){
+   const width=Math.min(2,Math.ceil(x+w*.43-u));
+   parts.push([u,width,u*.87+y*.52]);left=Math.min(left,u);right=Math.max(right,u+width);
+  }
+  if(parts.length)rows.push({y,parts,weight:Math.min(1,-y/12)});
+ }
+ layout={rows,left,right};leafShadeLayouts.set(trunk,layout);return layout;
+}
+export function drawLeafShade(c,p,time,elapsed=0,bounds=null){
  if(!['tree','snow_tree'].includes(p.kind)||p.depleted||p.fallen||p.falling||p.burning||p.torchBurn||p.size<38)return;
  const sun=206+elapsed*.75,light=Math.max(0,Math.sin((elapsed+30)*Math.PI/300));
  if(light<.04||treeSeason(p)==='winter'&&treeType(p)!=='pine')return;
  const shape=treeStructure(p),{trunk,crowns}=forestTreeForm(p,shape),base=treeBase(p),scale=p.size/64;
+ const layout=leafShadeLayout(trunk),bx=Math.round(base.x),by=Math.round(base.y);
+ // A crown may still be visible when this tiny ground-side trunk patch is
+ // far outside the camera. Test its exact transformed rectangle, padded
+ // generously for raster edges; blurred/special callers omit bounds.
+ if(bounds&&layout.rows.length){
+  const leanA=-23*shape.lean,leanB=-3*shape.lean,lo=bx+(Math.min(layout.left*shape.width,layout.right*shape.width)+Math.min(leanA,leanB))*scale,
+   hi=bx+(Math.max(layout.left*shape.width,layout.right*shape.width)+Math.max(leanA,leanB))*scale,
+   a=by-23*shape.height*scale,b=by-3*shape.height*scale;
+  if(hi<bounds.left-16||lo>bounds.right+16||Math.max(a,b)<bounds.top-16||Math.min(a,b)>bounds.bottom+16)return;
+ }
  const drift=Math.sin(beatTime(time,beats.branch,plantGroup(p.x,p.y))*1.45+shape.seed)*1.2,angle=Math.cos(sun*Math.PI/180);
  const cover=crowns?.length?Math.min(1,crowns.length*.24):.72;
- c.save();c.translate(Math.round(base.x),Math.round(base.y));c.scale(scale,scale);
+ c.save();c.translate(bx,by);c.scale(scale,scale);
  c.transform(shape.width,0,shape.lean,shape.height,0,0);
  c.fillStyle='#101c28';const alpha=c.globalAlpha*cover*light;
- for(let y=-23;y<=-5;y+=2){
-  const [x,w]=treeStemAt(trunk,y);
-  for(let u=Math.ceil(x-w*.43);u<x+w*.43;u+=2){
-   const leaf=Math.sin(u*.87+y*.52+drift+angle*5)+Math.cos(y*.87+shape.seed+drift*.51);
-   c.globalAlpha=alpha*(.21+.08*leaf)*Math.min(1,-y/12);
-   c.fillRect(u,y,Math.min(2,Math.ceil(x+w*.43-u)),2);
+ for(const {y,parts,weight}of layout.rows){
+  const row=Math.cos(y*.87+shape.seed+drift*.51);
+  for(const [u,width,phase]of parts){
+   const leaf=Math.sin(phase+drift+angle*5)+row;
+   c.globalAlpha=alpha*(.21+.08*leaf)*weight;
+   c.fillRect(u,y,width,2);
   }
  }
  c.restore();
@@ -250,9 +274,9 @@ const foliageCache=new Map();
 const canopyColors={
  forbiddenOak:['#193a30','#284b38','#34583f','#496645','#53734b','#6d8754','#93a467'],
  forbiddenPine:['#18342f','#254638','#335441','#42654b','#547750','#6d8c64','#90a780'],
- oak:['#253d31','#304e36','#3c5b3a','#506c3e','#637e43','#839750','#a5ae5c'],
- birch:['#2e4934','#3f5a39','#506a3d','#608049','#79954d','#96ab5a','#b7bf70'],
- pine:['#223a2e','#304935','#3a573d','#486442','#58744a','#748652','#929c65'],
+ oak:['#24382b','#304c34','#406039','#53713d','#698644','#879d50','#a8b45e'],
+ birch:['#2d4531','#3e5a36','#526e3d','#648b45','#7c9d4e','#98ad5a','#bbc46d'],
+ pine:['#223a2e','#2f4a35','#3c5f3e','#4f7342','#64884c','#849c58','#a5b56b'],
  snowPine:['#1d3437','#29434a','#365255','#475e5e','#566e67','#6b8575','#8f9a85'],
  autumn:['#4c4330','#615033','#796437','#9a813f','#b19848','#ccae54','#e0c66b'],
  shadow:['#29233e','#372c4e','#47385f','#56446e','#695980','#82719b','#a095ba'],
@@ -357,7 +381,8 @@ function paintTreeCluster(c,crowns,i,{type,season,shadow,colors,tall,seed,hangin
  }
  if(type==='maple'&&!shadow){paintMapleFoliageCluster(c,x,y,rx,ry,seed,i,season);return;}
  const heightIndex=tall?i%TALL_TREE_LOWER_CROWNS:i;
- paintForestCanopy(c,x,y,rx,ry,colors,seed*91+i*7.3,{
+ if(type==='maple')paintMapleFoliageCluster(c,x,y,rx,ry,seed,i,season,colors);
+ else paintForestCanopy(c,x,y,rx,ry,colors,seed*91+i*7.3,{
   exposure:Math.min(.34,heightIndex*.15-.24)+(hash(i+11,seed)-.5)*.18,
  });
  if(hangingMoss&&(i===0||i===1||i===3))paintHangingMoss(c,x,y,rx,ry,seed+i*7);
@@ -444,8 +469,9 @@ export function drawForestTree(c,p,time,g={},tier,orchard=false){
 
 const previewPaths=new WeakMap();
 const previewCrownEdge=[[-.99,.25],[-.93,-.23],[-.67,-.4],[-.5,-.74],[-.24,-.65],[-.14,-.96],[.22,-.91],[.33,-.62],[.63,-.66],[.92,-.35],[.83,-.08],[1,.15],[.75,.56],[.38,.56],[.22,.92],[-.17,.77],[-.34,.91],[-.72,.7]];
-function previewCrown(path,x,y,rx,ry){
- const [[a,b],...outline]=previewCrownEdge;
+const maplePreviewCrownEdge=[[-1,.12],[-.79,-.22],[-.89,-.51],[-.52,-.56],[-.48,-.83],[-.14,-.70],[0,-1],[.24,-.76],[.52,-.87],[.61,-.47],[.91,-.55],[.86,-.22],[1,.13],[.69,.29],[.79,.65],[.39,.70],[.26,.94],[-.06,.76],[-.40,.93],[-.53,.61],[-.82,.65],[-.72,.31]];
+function previewCrown(path,x,y,rx,ry,edge=previewCrownEdge){
+ const [[a,b],...outline]=edge;
  path.moveTo(x+a*rx,y+b*ry);
  for(const [dx,dy]of outline)path.lineTo(x+dx*rx,y+dy*ry);
  path.closePath();
@@ -480,7 +506,7 @@ export function drawForestTreePreview(c,p,g={}){
     wood.moveTo(x,y+w/2);wood.lineTo(elbowX,elbowY+w/2);wood.lineTo(tipX,tipY);
     wood.lineTo(elbowX,elbowY-w/2);wood.lineTo(x,y-w/2);wood.closePath();
    }
-   const pine=treeType(p)==='pine';
+   const pine=treeType(p)==='pine',edge=treeType(p)==='maple'?maplePreviewCrownEdge:previewCrownEdge;
    for(const [x,y,rx,ry]of crowns){
     if(pine){
      for(const side of [-1,1]){
@@ -491,10 +517,10 @@ export function drawForestTreePreview(c,p,g={}){
      previewCrown(leaves,x,y-ry*.31,rx*.33,ry*.74);
      previewCrown(light,x,y-ry*.46,rx*.16,ry*.48);
     }else{
-     previewCrown(leaves,x,y,rx,ry);
-     previewCrown(face,x-rx*.16,y-ry*.10,rx*.77,ry*.76);
-     previewCrown(light,x-rx*.28,y-ry*.32,rx*.45,ry*.51);
-     previewCrown(light,x+rx*.42,y-ry*.16,rx*.31,ry*.36);
+     previewCrown(leaves,x,y,rx,ry,edge);
+     previewCrown(face,x-rx*.16,y-ry*.10,rx*.77,ry*.76,edge);
+     previewCrown(light,x-rx*.28,y-ry*.32,rx*.45,ry*.51,edge);
+     previewCrown(light,x+rx*.42,y-ry*.16,rx*.31,ry*.36,edge);
     }
    }
   }

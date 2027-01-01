@@ -26,11 +26,11 @@ export const OLTHOI_RETIRED_HOME_KEYS=Object.freeze({"olthoi:watch-worker-1":{"r
 export const isRetiredOlthoiKind=kind=>Object.hasOwn(OLTHOI_RETIRED_CASTES,kind);
 export const isOlthoiKind=kind=>Object.hasOwn(OLTHOI_FIELDS,kind);
 export const OLTHOI_FIELDS=Object.freeze({
- olthoi_classic_worker:{name:'Olthoi Worker · Classic',hp:85,speed:78,damage:9,range:38,detection:152,radius:9,scale:1,wcid:3,gold:3},
- olthoi_classic_soldier:{name:'Olthoi Soldier · Classic',hp:142,speed:82,damage:15,range:47,detection:182,radius:11,scale:1.08,wcid:214,gold:5},
- olthoi_classic_guard:{name:'Olthoi Eviscerator',hp:215,speed:72,damage:19,range:60,detection:175,radius:14,scale:1.18,wcid:11478,gold:6},
- olthoi_classic_scout:{name:'Olthoi Winged Scout',hp:76,speed:102,damage:8,range:120,detection:218,radius:8,scale:.9,wcid:35734,gold:3},
- olthoi_classic_queen:{name:'Olthoi Royal Queen',hp:460,speed:55,damage:25,range:76,detection:216,radius:19,scale:1.28,wcid:72427,gold:12},
+ olthoi_classic_worker:{name:'Olthoi Worker · Classic',hp:85,speed:97.5,damage:9,range:38,detection:152,radius:9,scale:1,wcid:3,gold:3},
+ olthoi_classic_soldier:{name:'Olthoi Soldier · Classic',hp:142,speed:102.5,damage:15,range:47,detection:182,radius:11,scale:1.08,wcid:214,gold:5},
+ olthoi_classic_guard:{name:'Olthoi Eviscerator',hp:215,speed:90,damage:19,range:60,detection:175,radius:14,scale:1.18,wcid:11478,gold:6},
+ olthoi_classic_scout:{name:'Olthoi Winged Scout',hp:76,speed:127.5,damage:8,range:120,detection:218,radius:8,scale:.9,wcid:35734,gold:3},
+ olthoi_classic_queen:{name:'Olthoi Royal Queen',hp:460,speed:68.75,damage:25,range:76,detection:216,radius:19,scale:1.28,wcid:72427,gold:12},
 });
 const member=(key,kind,x,y)=>({key:'olthoi:'+key,kind,positions:[{x,y},{x:x+20,y:y-18},{x:x-20,y:y+18}]});
 export const OLTHOI_COLONIES=Object.freeze([

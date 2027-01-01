@@ -10,7 +10,6 @@ import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 import {STORY_LANDMARKS} from './environmental-story-landmarks.mjs';
 
 const momentDetails=[
- ['jade-court',4.4,.58,'#b6df9b'],
  ['cemetery-cache',5.4,.45,'#a4ebd9'],
  ['greywake-trail',4.2,.55,'#ffbd71'],
  ['grotto',3.9,1.1,'#92efe7']
@@ -71,15 +70,7 @@ function jewel(c,x,y,alpha,color){
 export function drawStoryMomentGround(c,moments){
  for(const {s,elapsed:e,alpha:a} of moments){
   c.save();c.translate(s.x,s.y);c.globalAlpha*=a;
-  if(s.id==='jade-court'){
-   // Light travels along the actual dragon inlay, one segment at a time.
-   const lead=Math.floor(e*10);
-   for(let i=Math.max(0,lead-8);i<Math.min(23,lead+1);i++){
-    const x=-40+i*3,y=Math.round(7*Math.sin(i*.37));
-    R(c,x,y,4,3,'#c9ef91');R(c,x,y+1,3,1,'#f5ffd0');
-   }
-   if(lead>=20&&e<3.6){R(c,37,-6,2,2,'#fff9ca');jewel(c,39,-6,.7,'#b6df9b');}
-  }else if(s.id==='grotto'){
+  if(s.id==='grotto'){
    // Sequential mineral luminescence follows the actual fossil whorl.
    const lead=Math.floor(e*9);
    for(let i=Math.max(0,lead-5);i<Math.min(18,lead+1);i++){

@@ -1,14 +1,15 @@
 // Original, authored Floo-only violet grove.
+import {HIVE_EXPANDED_BOUNDS,HIVE_EXPANDED_EAST_EDGE,HIVE_EXPANSION_FIXTURES,hiveVentBlocked} from './moonblossom-hive-expansion-layout.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
 import {stalkerWallBlocked} from './moonblossom-stalker-holes.mjs';
 export const MOONBLOSSOM_ROOM='moonblossom-sanctum';
 export const MOONBLOSSOM_NAME='Moonblossom Sanctum';
-export const MOONBLOSSOM_BOUNDS=Object.freeze({x:0,y:0,w:560,h:520,left:0,top:0,right:560,bottom:520});
+export const MOONBLOSSOM_BOUNDS=HIVE_EXPANDED_BOUNDS;
 export const MOONBLOSSOM_HEARTH=Object.freeze({id:MOONBLOSSOM_ROOM,room:MOONBLOSSOM_ROOM,name:MOONBLOSSOM_NAME,x:280,y:435,lit:true,
  footprint:{halfWidth:25,back:18,front:3},approach:{x:280,y:449},landing:{x:280,y:454}});
 // Distinct silhouette: stone esplanade ringed by deep-blue woodland. All
 // vertices in floor coordinates; no visible foreground foliage is a fake wall.
-export const SANCTUM_FLOOR=Object.freeze([[75,147],[115,104],[183,78],[377,78],[445,104],[485,147],[518,219],[518,401],[469,460],[394,489],[166,489],[91,460],[42,401],[42,219]]);
+export const SANCTUM_FLOOR=Object.freeze([[75,147],[115,104],[183,78],[377,78],[445,104],[485,147],...HIVE_EXPANDED_EAST_EDGE,[469,460],[394,489],[166,489],[91,460],[42,401],[42,219]]);
 export const SANCTUM_RUNE=Object.freeze({x:280,y:269,rx:73,ry:47});
 export const SANCTUM_FIXTURES=Object.freeze([
  {kind:'statue',x:280,y:157,rx:42,ry:13,seed:34},
@@ -39,6 +40,7 @@ export const SANCTUM_FIXTURES=Object.freeze([
  {kind:'tree',x:399,y:475,rx:13,ry:8,seed:73,scale:.85},
  {kind:'low-wall',x:111,y:355,rx:21,ry:8,seed:2},
  {kind:'low-wall',x:449,y:355,rx:21,ry:8,seed:3},
+ ...HIVE_EXPANSION_FIXTURES,
 ]);
 export const MOONBLOSSOM_SPAWNS=Object.freeze([
  {kind:'ghost',x:111,y:236},{kind:'bat',x:446,y:201},{kind:'skeleton',x:429,y:329}
@@ -55,10 +57,10 @@ export function insideSanctum(x,y,r=0){
  return inside;
 }
 function fixtureHit(f,x,y,r){const dx=Math.abs(x-f.x),dy=Math.abs(y-f.y);
- if(f.kind==='tree'||f.kind==='lantern'||f.kind==='column')return Math.hypot(dx/(f.rx+r),dy/(f.ry+r))<1;
+ if(f.kind==='tree'||f.kind==='lantern'||f.kind==='column'||f.kind==='hive-rock')return Math.hypot(dx/(f.rx+r),dy/(f.ry+r))<1;
  return dx<f.rx+r&&dy<f.ry+r;
 }
 export function moonblossomBlocked(x,y,r=0,from=null){
- if(!insideSanctum(x,y,r)||hearthBlocks(MOONBLOSSOM_HEARTH,x,y,r,from)||stalkerWallBlocked(x,y,r))return true;
+ if(!insideSanctum(x,y,r)||hearthBlocks(MOONBLOSSOM_HEARTH,x,y,r,from)||stalkerWallBlocked(x,y,r)||hiveVentBlocked(x,y,r))return true;
  return SANCTUM_FIXTURES.some(f=>fixtureHit(f,x,y,r));
 }

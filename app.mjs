@@ -1,7 +1,8 @@
+import {bindAdaptiveBacking,observeAdaptiveBacking,adaptiveBackingEnabled} from './src/adaptive-render-backing.mjs';
 import {LOBBY_VISIT_ROOM,nearLobbyVisitBoard} from './src/lobby-floo-visit-layout.mjs';
 import {archiveFreeRoamCheckpoint,listFreeRoamCheckpoints,loadFreeRoamCheckpoint} from './src/lobby-free-roam-checkpoint.mjs';
 import {bindGraphicsCameraZoom} from './src/graphics-camera-zoom.mjs';
-import {bindCinematicDepthBlur} from './src/cinematic-depth-blur.mjs';
+import {bindCinematicDepthBlur,cinematicDepthBlurEnabled} from './src/cinematic-depth-blur.mjs';
 import {blockingArcadeDialog,arcadeDeviceDialog} from './src/felix-arcade-session-view.mjs';
 import {createLiveDiagnosticReporter} from './src/live-diagnostic-reporter.mjs';
 import {eventTestPopup} from './src/event-test-board.mjs';
@@ -1897,13 +1898,14 @@ const campHints={
  'cel-shading-toggle':'Angular cutout shapes, flat painted tones and sharper silhouettes.',
  'crt-filter-toggle':'Choose the original retro filter or a mathematical monitor/TV phosphor profile. Off skips the display mask.',
  'cinematic-depth-blur-toggle':'Strong miniature tilt-shift with defocused real lights. Explorers and controls remain sharp; adaptive effects may pause it.',
- 'graphics-camera-zoom':'Near, normal or wide view. Vehicle and party framing still adjust automatically.',
+ 'graphics-camera-zoom':'Eight world zoom levels plus experimental first person. The near-eye 2.5D view is solo outdoor only; other contexts use Near automatically. Under frame pressure the experimental perspective safely degrades to near-eye.',
  'dynamic-shadows-toggle':'Use real-time shadows in the world.',
  'pixel-lighting-tier':'Choose cached material depth and local effects; Classic preserves original appearance.',
  'ambient-occlusion-toggle':'Add subtle contact depth around grounded objects and walls.',
  'ambient-occlusion-strength':'Adjust contact depth without changing the sun shadows.',
  'ao-lighting-view-toggle':'Experimental clay-style view of the world with neutral materials and existing illumination.',
  'adaptive-effects-toggle':'Temporarily simplify shadows and particles below 30 FPS.',
+ 'adaptive-world-backing-toggle':'Experimental: after persistent low frame rate, draw only the outdoor world at a lower integer pixel density. Screen-space HUD, camera and controls remain native.',
  'sound-toggle':'Turn music and all sound effects on or off.',
  'controller-layout':'Choose a preset or your own bindings.',
  'stick-response':'Adjust how quickly the stick responds.',
@@ -2076,6 +2078,7 @@ $("cel-shading-toggle").onchange = e => setCelShading(e.target.checked);
 bindCrtFilter($("crt-filter-toggle"),$("crt-screen-effect"));
 bindCinematicDepthBlur($("cinematic-depth-blur-toggle"));
 bindGraphicsCameraZoom($("graphics-camera-zoom"));
+bindAdaptiveBacking($("adaptive-world-backing-toggle"));
 const initialGrid=worldGridSettings();
 $('world-grid-toggle').checked=initialGrid.enabled;$('world-grid-style').value=initialGrid.style;$('world-grid-opacity').value=initialGrid.opacity;
 $('world-grid-toggle').onchange=e=>setWorldGridSettings({enabled:e.target.checked});
@@ -3186,6 +3189,9 @@ function frame(now) {
         settings:{map:$('environment').value,difficulty:$('difficulty').value,dice:Number($('dice-count').value)},errors:diagnosticErrors});
     }
     const modal=blockingArcadeDialog();
+    if(adaptiveBackingEnabled()||renderer?.adaptiveBackingPolicy)
+      observeAdaptiveBacking(renderer,game,interval,now,{active:screen==='play'&&!warming&&!paused&&!liveEditor.active&&!preparingMotion&&!modal&&!chessSuspended&&!pocketArcadeActive(game)&&!rooms.role&&document.visibilityState!=='hidden',
+        effectsCompatible:!celShadingEnabled()&&!cinematicDepthBlurEnabled()&&!diagnosticLightingViewEnabled()});
     // A stationary local solo cabinet owns the same retained backdrop and
     // world clock as chess. Co-op partners keep their own simulation.
     const sleepMinigame = screen==='play' && !warming && !preparingMotion && !paused &&

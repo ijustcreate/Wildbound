@@ -125,6 +125,9 @@ export function directionalHelmet(c, id, h, d, cosmetics = {}, time = 0, witchMo
   if(id==='one_eyed_willy_eyepatch')return drawWillyEyepatch(c,h,d);
   const style=headwearStyle(id,def);
   if(isNeffBeanie(id))return drawResolvedHeadwear(c,h,d,style,gearPalette(id,cosmetics.dye),id,time);
+  // The fitted Olthoi carapace already uses the current head's quarter-unit raster.
+  // Reprocessing it through detailedProcedural would resample its aperture and pivot.
+  if(id==='olthoi_helm')return drawResolvedHeadwear(c,h,d,style,gearPalette(id,cosmetics.dye),id,time);
   if(id==='bone_carver_crown'||id==='santa_hat')return drawResolvedHeadwear(c,h,d,style,gearPalette(id),id,time);
   if(detailedProcedural(c,h,pen=>directionalHelmet(pen,id,h,d,cosmetics,time),materialIndex(id,'metal')))return true;
   const p=gearPalette(id,cosmetics.dye),r=gearPixels(c,h);

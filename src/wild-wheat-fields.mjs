@@ -1,5 +1,6 @@
 import {forestHash} from './forest-landscape.mjs';
 import {REED_SHARK_HABITATS} from './reed-shark-data.mjs';
+import {brinebellPlacementClear,brinebellBlocked} from './brinebell-layout.mjs';
 
 // Three cultivated clearings on the dry ground east of the Homestead.
 export const WILD_WHEAT_FIELDS=[
@@ -27,7 +28,7 @@ export function wildTallCropFieldAt(x,y,padX=0,padY=padX,room=null){
  return fields.some(field=>(field.room||null)===room&&fieldEdge(field,x,y,padX,padY)<1);
 }
 
-const cropByDesign=new WeakMap();
+const cropByDesign=new WeakMap(),surfaceCropsByDesign=new WeakMap();
 const rowSpacing=18,tuftSpacing=54;
 const soilTiles=new WeakMap();
 const soilRamps=[
@@ -138,10 +139,70 @@ function plantGrassBorder(field,tufts){
  }
 }
 
+// The two Croft drifts are manually surveyed from Felix's outline against
+// the actual sheep fence, gate, shoreline and atlas tile registration. They're
+// ornamental lavender, not cultivated beds: never clear existing scenery,
+// alter habitat/barriers, or introduce the older reed-shark encounter.
+export const CROFT_LAVENDER_OUTLINES=Object.freeze([
+ {id:'croft-lavender-meadow',pen:false,points:[[15145,-5702],[15179,-5720],[15206,-5729],[15275,-5727],[15334,-5725],[15372,-5707],[15404,-5689],[15456,-5677],[15512,-5677],[15530,-5686],[15546,-5716],[15564,-5754],[15586,-5779],[15609,-5779],[15631,-5761],[15645,-5738],[15645,-5711],[15636,-5677],[15625,-5639],[15627,-5614],[15645,-5589],[15661,-5540],[15668,-5504],[15674,-5456],[15672,-5391],[15683,-5360],[15670,-5321],[15654,-5290],[15629,-5272],[15595,-5256],[15575,-5240],[15557,-5238],[15539,-5254],[15517,-5287],[15490,-5301],[15458,-5310],[15404,-5312],[15381,-5326],[15370,-5353],[15363,-5387],[15368,-5429],[15357,-5452],[15332,-5470],[15287,-5477],[15233,-5493],[15188,-5504],[15170,-5522],[15147,-5560],[15131,-5601],[15129,-5641],[15133,-5673]]},
+ {id:'croft-lavender-pasture',pen:true,points:[[15359,-5245],[15381,-5256],[15408,-5256],[15431,-5245],[15453,-5227],[15471,-5204],[15476,-5179],[15478,-5152],[15469,-5123],[15456,-5116],[15440,-5125],[15426,-5148],[15417,-5170],[15393,-5182],[15372,-5195],[15359,-5213],[15352,-5229]]}
+].map(f=>Object.freeze({...f,points:Object.freeze(f.points.map(q=>Object.freeze(q))),left:Math.min(...f.points.map(q=>q[0])),right:Math.max(...f.points.map(q=>q[0])),top:Math.min(...f.points.map(q=>q[1])),bottom:Math.max(...f.points.map(q=>q[1]))})));
+export function croftLavenderSignedDistance(f,x,y){
+ let inside=false,nearest=Infinity;
+ for(let i=0,j=f.points.length-1;i<f.points.length;j=i++){
+  const [ax,ay]=f.points[j],[bx,by]=f.points[i],dx=bx-ax,dy=by-ay;
+  if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+  const u=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+  nearest=Math.min(nearest,(x-ax-u*dx)**2+(y-ay-u*dy)**2);
+ }
+ return (inside?1:-1)*Math.sqrt(nearest);
+}
+function lavenderDriftNoise(x,y,scale,seed){
+ const qx=x/scale,qy=y/scale,ix=Math.floor(qx),iy=Math.floor(qy),px=qx-ix,py=qy-iy,sx=px*px*(3-2*px),sy=py*py*(3-2*py);
+ const lerp=(a,b,u)=>a+(b-a)*u;
+ return lerp(lerp(forestHash(ix+seed,iy),forestHash(ix+seed+1,iy),sx),lerp(forestHash(ix+seed,iy+1),forestHash(ix+seed+1,iy+1),sx),sy);
+}
+// Roots and the conservative wind-swept blossom envelope stay within the
+// hand-drawn boundary; only the player's temporary trampling can fold stems
+// sideways. This works equally for the native fallback and existing shader.
+export function croftLavenderFits(f,x,y,size){
+ for(const [u,v] of [[0,0],[-.64,0],[.64,0],[-.57,-.27],[.57,-.27],[-.38,-.56],[.38,-.56],[0,-.74],[-.42,.15],[.42,.15]]){
+  if(croftLavenderSignedDistance(f,x+u*size,y+v*size)<2)return false;
+ }
+ return true;
+}
+function plantCroftLavender(design){
+ const result=[];
+ for(const f of CROFT_LAVENDER_OUTLINES){
+  const rowStep=f.pen?19:25,colStep=f.pen?25:36;
+  for(let row=0;f.top+row*rowStep<f.bottom+rowStep;row++)for(let col=0;f.left+col*colStep<f.right+colStep;col++){
+   const n=row*71+col,x=Math.round(f.left+col*colStep+(row%2?colStep*.48:0)+(forestHash(n,731)-.5)*colStep*(f.pen?.48:.86));
+   const rootY=Math.round(f.top+row*rowStep+(forestHash(n,183)-.5)*rowStep*(f.pen?.62:.92));
+   const edge=croftLavenderSignedDistance(f,x,rootY);if(edge<7)continue;
+   const taper=Math.max(0,Math.min(1,edge/(f.pen?40:77))),density=lavenderDriftNoise(x,rootY,118,712);
+   // Broad thick and thin waves with short, open fringes. No per-frame noise.
+   if(forestHash(n,295)>Math.min(.95,(f.pen?.43:.38)+.46*taper+.22*density))continue;
+   const tall=lavenderDriftNoise(x,rootY,139,77),small=lavenderDriftNoise(x,rootY,61,185);
+   let size=Math.round((f.pen?61:96)*(f.pen?.70+.27*tall+.12*small:.58+.44*tall+.14*small)*(.39+.61*taper));
+   while(size>=22&&!croftLavenderFits(f,x,rootY,size))size-=3;
+   if(size<22||!brinebellPlacementClear(x,rootY,Math.min(14,size*.18),design)||brinebellBlocked(design,x,rootY,8))continue;
+   result.push({id:'wild-wheat:'+f.id+':'+row+':'+col,kind:'tall_grass',grassVariant:'lavender',cropField:f.id,cropRoom:null,
+    x,y:rootY-size*.4,rootY,size,procedural:true,_biome:'house',grassShade:.9+.18*small,tuftSeed:Math.floor(forestHash(x,rootY)*0x7fffffff)});
+  }
+ }
+ return result;
+}
+
 export function wildWheatProps(design,bounds){
  if(!design.wildLands||design.activeRoom&&design.activeRoom!=='caverns')return [];
  let props=cropByDesign.get(design);
  if(!props){props=fields.flatMap(plantField);cropByDesign.set(design,props);}
+ if(!design.activeRoom){
+  // The mutable design can first be viewed inside the cavern. Survey and
+  // check the Croft only once it is actually a surface design.
+  if(!surfaceCropsByDesign.has(design))surfaceCropsByDesign.set(design,[...props,...plantCroftLavender(design)]);
+  props=surfaceCropsByDesign.get(design);
+ }
  // Supply whole fringe chunks to the grass worker as the camera approaches.
  // Bringing in only the visible roots would invalidate their buffers on pan.
  const lookahead=384;

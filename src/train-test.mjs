@@ -1,3 +1,7 @@
+import {ashenBeforeTravel as guildAshenBeforeTravel} from './ashen-duel.mjs';
+import {GUILD_ENDLESS_ROOM,guildEndlessBlocked} from './guild-challenge-layout.mjs';
+import {guildReturnPrompt,returnGuildChallenge,inGuildEndless,tickGuildEndless} from './guild-challenge-runtime.mjs';
+import {eastwoodSurfaceHeight,eastwoodBlocked} from './eastwood-lookout-layout.mjs';
 import {startLobbyBoardResume,lobbyBoardResumePrompt} from './floo-travel.mjs';
 import {OLTHOI_HIVE_ROOM,hiveRoom,olthoiHiveBlocked,hiveSurface} from './olthoi-hive-layout.mjs';
 import {olthoiHivePrompt,interactOlthoiHive,tickOlthoiHiveColony,patrolOlthoiHive} from './olthoi-hive-runtime.mjs';
@@ -187,8 +191,10 @@ import {HOLLOW_ROOM,advanceMountainDescent,beginMountainDescent,mountainDescentC
 import {tickMountainEncounters} from './wild-mountain-encounters.mjs';
 import {tickYard,wildRideTarget,beginYard} from './maple-yard-play.mjs';
 import {courtTarget,interactCourt,tickCourtSeat} from './maple-court-life.mjs';
+import {earlyBird} from './maple-court.mjs';
+import {earlyBirdStageHeight} from './early-bird-layout.mjs';
 import {shockContact} from './maple-power.mjs';
-import {onCourt,courtBlocked,courtWater} from './maple-court.mjs';
+import {onCourt,courtBlocked,courtWater,onCourtBridge,mapleBridgeHeight} from './maple-court.mjs';
 import {updateFinalExploration,wardBlocks} from './final-expedition.mjs';
 import {tickWildBiomeSpawns,syncWildWebs} from './wild-biome-spawns.mjs';
 import {tickImpHazards} from './imps.mjs';
@@ -319,9 +325,13 @@ export function repairTrain(g){
 export function applyTrainDesign(g,raw){const d=validateTrainDesign(raw),route=buildTrainRoute(d);if(g?.trainTest){const t=g.trainTest;cancelRailwayTicket(g,'The active railway was changed.');stopRailwayStream(t);t.design=d;delete t.derailed;t.route=route;t.routeSegments=[{at:-Infinity,route,offset:0}];t.pendingRoute=null;delete t.autoStationStop;delete t.conductor;resetTrainJourney(t);t.distance=d.spawnDistance;t.speed=0;t.throttle=0;t.engine=false;t.doors={};t.roof={};t.particles=[];delete t.nativeFarView;delete t.floorLod;delete t.meadowRailField;delete t.nativeKinds;delete t.wildNativeWorlds;delete t.nativePopulated;delete t.nativeCollision;delete t.nativeCollisionAreas;delete t.nativeCollisionRoom;delete t.trees;delete t.forestChunks;delete t.floorChunks;delete t.meadowMask;delete t.forestWorld;delete t.stationCats;delete t.wildFloorChunks;delete t.wildPropChunks;delete t.wildPropData;delete t.distantProps;delete t.distantStations;delete t.distantTrain;delete t.wildMap;delete t.wildOverview;t.otherRoutes=d.routes.filter(r=>r.id!==d.activeRoute).map(r=>buildTrainRoute(d,r.id));spawnOutside(g);notice(t,'Saved railway applied. Train parked and explorers placed beside the coach.');}return d;}
 export async function openTrainEditor(g,host){const {TrainEditor}=await import('./train-editor.mjs');document.querySelector('dialog[data-railway-modal]')?.remove();const opener=document.activeElement,modal=document.createElement('dialog');modal.id='train-editor-dialog';modal.dataset.railwayModal='true';modal.style.cssText='padding:0;border:0;background:transparent;max-width:none;max-height:none;width:100vw;height:100vh';const box=document.createElement('section');box.dataset.trainEditor='true';modal.append(box);document.body.append(modal);modal.showModal();const editor=await new TrainEditor({game:g,embedded:true}).mount(box);modal.oncancel=e=>{e.preventDefault();try{editor.close();}catch(error){editor.message(error.message);}};modal.addEventListener('close',()=>{if(opener?.isConnected)opener.focus();});return editor;}
 
+// The caboose's last end frame has the same central gap as the gangway art,
+ // but no following carriage. Other end walls retain their existing limits.
+const rearDoorway=(c,y,radius=7)=>c.kind==='caboose'&&Math.abs(y)<=Math.max(0,20-radius);
 export function trainInteriorBlocked(t,c,x,y,ignore,height=0,items){
  const r=7,exit=trainSideDoorway(c,x)||height>=trainSideWallHeight(c);
- if(Math.abs(x)>c.length/2-r||Math.abs(y)>c.width/2-r&&!exit||Math.abs(y)>c.width/2+8)return true;
+ const rear=rearDoorway(c,y,r)&&x<0&&x>=-c.length/2-8;
+ if(Math.abs(x)>c.length/2-r&&!rear||Math.abs(y)>c.width/2-r&&!exit||Math.abs(y)>c.width/2+8)return true;
  if(c.kind==='engine'&&x> -c.length*.07&&Math.abs(y)<c.width/2-16)return true;
  if(c.kind==='tender'){
   const coal=tenderLayout(c);
@@ -422,7 +432,7 @@ function broomTrainHover(p,cs,jump){
 }
 
 function blocksCarExterior(c,q,radius,height,airborne){
- const doorway=airborne&&height>=carFloor(c)&&Math.abs(q.y)>=c.width/2-9&&trainSideDoorway(c,q.x);
+ const doorway=airborne&&height>=carFloor(c)&&(Math.abs(q.y)>=c.width/2-9&&trainSideDoorway(c,q.x)||q.x<=-c.length/2+9&&rearDoorway(c,q.y,radius));
  return Math.abs(q.x)<c.length/2+radius&&Math.abs(q.y)<c.width/2+radius&&height<carRoof(c)&&!doorway;
 }
 
@@ -448,6 +458,18 @@ function guideTrainApproach(g,t,p,cars,motion,dt){
  const height=p.jumpHeight+(p.trainGround||0);
  for(const car of cars){
   const q=trainLocal(car,p),gap=Math.abs(q.y)-car.width/2;
+  const rearGap=-car.length/2-q.x;
+  if(car.kind==='caboose'&&rearGap>=-1&&rearGap<=22&&height>=carFloor(car)-12&&height<carRoof(car)&&Math.abs(q.y)<=20){
+   const cos=Math.cos(car.a),sin=Math.sin(car.a);
+   if(cos*motion.dx+sin*motion.dy>.15){
+    const offset=clamp(q.y,-8,8)-q.y,along=clamp(offset,-42*dt,42*dt);
+    if(along){
+     const point=trainWorld(car,q.x,q.y+along);
+     if(!trainWorldBlocked(g,point.x,point.y,8,!!p.broomMount,true,p.jumpHeight,false,p)){p.x=point.x;p.y=point.y;}
+    }
+    return {dx:motion.dx+cos*12*dt,dy:motion.dy+sin*12*dt};
+   }
+  }
   if(gap<-1||gap>22||height<carFloor(car)-12||height>=carRoof(car))continue;
   const side=Math.sign(q.y),cos=Math.cos(car.a),sin=Math.sin(car.a);
   if(side*(-sin*motion.dx+cos*motion.dy)>-.15)return motion;
@@ -480,8 +502,12 @@ export function tryBoardTrain(g,p,cs=null,previous=null){
  const height=p.jumpHeight+(p.trainGround||0);
  for(const car of cs){
   const q=trainLocal(car,p),sideDistance=Math.abs(q.y),edge=car.width/2;
-  if(height<carFloor(car)||height>=carRoof(car)||sideDistance>edge||sideDistance<edge-9||!trainSideDoorway(car,q.x))continue;
-  if(previous&&Math.abs(trainLocal(car,previous).y)<=sideDistance+.01)continue;
+  if(height<carFloor(car)||height>=carRoof(car))continue;
+  const rear=rearDoorway(car,q.y)&&q.x>=-car.length/2&&q.x<=-car.length/2+9;
+  const side=sideDistance<=edge&&sideDistance>=edge-9&&trainSideDoorway(car,q.x);
+  if(!rear&&!side)continue;
+  const prev=previous&&trainLocal(car,previous);
+  if(prev&&!(rear&&prev.x<q.x-.01)&&!(side&&Math.abs(prev.y)>sideDistance+.01))continue;
   const lift=p.broomMount?BROOM_CABIN_HOVER:height-carFloor(car);
   if(trainInteriorBlocked(t,car,q.x,q.y,null,lift))continue;
   p.trainRide=markRailwayRide(t,{car:car.index,x:q.x,y:q.y},car.service??t.railService);
@@ -491,6 +517,24 @@ export function tryBoardTrain(g,p,cs=null,previous=null){
   return true;
  }
  return false;
+}
+// Rear dismount stays in the carriage's tangent frame and keeps the normal
+// airborne/platform/water landing path. Underwater service uses its proven
+// dry-tunnel dismount rather than spawning a player outside the glass.
+function leaveCabooseRear(g,p,c,r,y=r.y){
+ const t=g.trainTest;
+ const hold=()=>{r.x=Math.max(r.x,-c.length/2+8);p.moving=false;return false;};
+ if(!rearDoorway(c,y)||togetherParty(g))return hold();
+ if(disembarkAquariumTrain(g,p,c,Math.sign(y||1))){if(p.trainRide)hold();return !p.trainRide;}
+ const height=carFloor(c)+(p.jumpHeight||p.groundHeight||0);
+ const q=trainWorld(c,-c.length/2-10,y);
+ const outside={...p,trainRide:null,trainGround:0,groundHeight:0,underBridge:false,swimming:false};
+ if(trainWorldBlocked(g,q.x,q.y,8,!!p.broomMount,true,height,false,outside)){
+  notice(t,'No clear landing behind the caboose.');return hold();
+ }
+ delete p.trainRide;
+ Object.assign(p,{x:q.x,y:q.y,trainGround:0,trainDeck:false,groundHeight:0,swimming:false,underBridge:false,jumpHeight:height,jumpVelocity:Math.max(0,p.jumpVelocity||0),jumpHeld:!!p.jumpHeld,trainBoardAfter:t.time+.6});
+ cue(g,'door',p);notice(t,'Left the train. Jump onto the raised floor to board again.');return true;
 }
 export function leaveTrainCar(g,p,c,r){if(togetherParty(g)){r.y=Math.max(-c.width/2+8,Math.min(c.width/2-8,r.y));p.moving=false;return;}const t=g.trainTest,side=Math.sign(r.y||1);if(disembarkAquariumTrain(g,p,c,side))return;const q=trainWorld(c,r.x,side*Math.max(Math.abs(r.y),c.width/2+8));delete p.trainRide;Object.assign(p,{x:q.x,y:q.y,trainGround:0,trainDeck:false,groundHeight:0,swimming:false,underBridge:false,jumpHeight:20+c.z+(p.jumpHeight||p.groundHeight||0),jumpVelocity:Math.max(0,p.jumpVelocity||0),jumpHeld:!!p.jumpHeld,trainBoardAfter:t.time+.6});cue(g,'door',p);notice(t,'Left the train. Jump onto the raised floor to board again.');}
 function stand(t,c,r){
@@ -596,6 +640,7 @@ export function trainInteraction(g,p,cs=null){
  const door=near.find(o=>o.kind==='door'&&nearCompartmentDoor(aisle,c,r,o));if(door){const key=c.id+':'+door.id,next=!(t.doors[key]??door.open);if(!next&&[...g.players,...hunterPets(g)].some(q=>onCurrentRailService(t,q.trainRide)&&q.trainRide.car===c.index&&Math.abs(q.trainRide.x-door.x)<door.w/2+8&&Math.abs(q.trainRide.y-door.y)<door.h/2+8)){notice(t,'The doorway is occupied.');return true;}t.doors[key]=next;cue(g,'door',p);notice(t,next?'Compartment door opened.':'Compartment door closed.');return true;}
  const console=near.find(o=>o.kind==='console');if(console){if(t.driver&&t.driver!==p.id){notice(t,'Another explorer has the controls.');return true;}t.driver=p.id;r.driving=true;delete t.serviceDepartAt;if(cancelConductorDestination(t)){notice(t,'Cab controls taken. The conductor’s destination was cleared.');g.persist?.();return true;}t.engine=!t.engine;if(t.engine){delete t.emergencyBrake;t.throttle=Math.max(t.throttle,.2);cue(g,'steam',p);notice(t,'Steam on.');}else{t.throttle=0;cue(g,'brake',p);notice(t,'Steam closed. The train is braking.');}return true;}
  const seat=near.find(o=>o.kind==='seat'&&![...trainStudents(g,cs),trainTailor(g,cs)].filter(Boolean).some(n=>n.seatId===c.id+':'+o.id)&&!g.players.some(q=>onCurrentRailService(t,q.trainRide)&&q.trainRide.seat===c.id+':'+o.id));if(seat){r.seat=c.id+':'+seat.id;r.x=seat.x;r.y=seat.y;r.facing=(seat.facing??0)*Math.PI/2;p.groundHeight=0;p.jumpHeight=0;p.jumpVelocity=0;notice(t,'Seated. Rest quietly to recover health. Interact or jump to stand.');return true;}
+ if(rearDoorway(c,r.y)&&r.x< -c.length/2+12){leaveCabooseRear(g,p,c,r);return true;}
  if(trainSideDoorway(c,r.x)&&Math.abs(r.y)>c.width/2-12){leaveTrainCar(g,p,c,r);return true;}
  return false;
 }
@@ -618,6 +663,7 @@ function nearTrainChess(t,c,r){
   &&Math.hypot(Math.max(0,Math.abs(o.x-r.x)-o.w/2),Math.max(0,Math.abs(o.y-r.y)-o.h/2))<16);
 }
 export function trainPrompt(g,p){
+ const guildPrompt=guildReturnPrompt(g,p);if(guildPrompt||inGuildEndless(g))return guildPrompt?actionInputLabel(g,p,'interact')+' · '+guildPrompt:'';
  const hivePrompt=olthoiHivePrompt(g,p);if(hivePrompt||hiveRoom(g.trainTest?.design?.activeRoom))return hivePrompt?actionInputLabel(g,p,'interact')+' · '+hivePrompt:'';
  if(inAshenRoom(g,p)){const prompt=ashenPrompt(g,p)||alleyFlooPrompt(g,p);return prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'';}
  if(flooZone(g.trainTest?.design.activeRoom)&&!p.room){const prompt=flooPrompt(g,p,DISCOVERY_SHOP);return prompt?actionInputLabel(g,p,'interact')+' · '+prompt:'';}
@@ -644,7 +690,7 @@ export function trainPrompt(g,p){
  if(cemetery)return actionInputLabel(g,p,'interact')+' · '+cemetery;
  if(onCourt(g.trainTest)){
   if(usingToilet(g,p))return '';
-  const label=bathroomTarget(g,p)?.label||(p.courtSeat?'GET UP':p.vehicleId?'STOP AND EXIT':freeRidePrompt(g,p)||courtTarget(g,p)?.label||wildHomesteadPrompt(g,p));
+  const label=bathroomTarget(g,p)?.label||(p.courtSeat?(p.courtSeat.startsWith('early-bird:')?courtTarget(g,p)?.label||'GET UP':'GET UP'):p.vehicleId?'STOP AND EXIT':freeRidePrompt(g,p)||courtTarget(g,p)?.label||wildHomesteadPrompt(g,p));
   if(label)return actionInputLabel(g,p,'interact')+' · '+label;
   if(!wildHomesteadAt(g.trainTest.design,p.x,p.y,110))return '';
  }
@@ -749,6 +795,7 @@ function worldTrainPrompt(g,p){
  if(r.gangway)return 'GANGWAY · '+trainCarName(cs[r.car],true).toUpperCase()+' → '+trainCarName(cs[r.gangway.to],true).toUpperCase();
  const c=cs[r.car];
  if(r.seat)return key+' · STAND'+(t.passengerRest?.[p.id]?.resting?' · RESTING':'');
+ if(rearDoorway(c,r.y)&&r.x< -c.length/2+18)return 'WALK OUT · '+jump+' · JUMP OFF';
  if(nearbyTrainConductor(g,p,cs))return key+' · TALK TO CONDUCTOR';
  if(closerTrainCocoa(g,p,cs))return key+' · TAKE HOT CHOCOLATE';
  const student=nearbyTrainStudent(g,p,cs);if(student)return key+' · TALK TO '+student.name.toUpperCase();
@@ -825,7 +872,7 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
   clearSwordPolish(p);
   return;
  }
- const hive=hiveRoom(t.design.activeRoom),garden=flooZone(t.design.activeRoom)||(hive?{room:OLTHOI_HIVE_ROOM}:null);
+ const hive=hiveRoom(t.design.activeRoom),garden=flooZone(t.design.activeRoom)||(inGuildEndless(g)?{room:GUILD_ENDLESS_ROOM}:hive?{room:OLTHOI_HIVE_ROOM}:null);
  if(!ashen&&!garden&&tickArcadeSkeeBall(g,p,input,old,dt))return;
  observeFlooHearth(g,p,DISCOVERY_SHOP);
  if(input.inventory&&!old.inventory){if(p.ui)p.ui=null;else g.openInventory?.(p);}
@@ -847,6 +894,7 @@ function tickFelixArcadeExplorer(g,p,dt,inputs,ashen=false){
  if(p.stun>0||p.frozen>0||p.sleeping>0){p.moving=false;p.walking=false;p.moveSpeed=0;return;}
  // Keep the ordinary storage lifecycle, including room movement and portal exit.
  if(!ashen&&(garden||!activeArcadeSeat(g,p))&&tickRailwayStoragePlayer(g,p,input,old,dt))return;
+ if(use&&guildReturnPrompt(g,p)&&returnGuildChallenge(g,p,{beforeTravel:guildAshenBeforeTravel}))return;
  if(use&&(hive?interactOlthoiHive(g,p):ashen?(interactAshenDuel(g,p)||interactFlooHearth(g,p)):garden?startFlooTravel(g,p,DISCOVERY_SHOP):interactFelixArcade(g,p)))return;
  if(!ashen&&!garden&&tickArcadeSeat(g,p,input,input.jump&&!old.jump))return;
  if((input.loot&&!old.loot)||use)collectNearbyWorldLoot(g,p);
@@ -1199,6 +1247,10 @@ function tickTrainExplorer(g,p,dt,inputs,cs,atriumDropping,dismissedBoardPlayer)
     if(r.gangway){const [from,to]=trainGangwayEnds(cs,r),length=Math.max(1,dist(from,to)),axis={x:(to.x-from.x)/length,y:(to.y-from.y)/length};r.gangway.progress+=(mx*axis.x+my*axis.y)*moveScale*dt/length;r.y=clamp(r.y+dy,-10,10);if(r.gangway.progress>=1){const direction=r.gangway.direction;r.car=r.gangway.to;c=cs[r.car];r.x=-direction*(c.length/2-14);delete r.gangway;}else if(r.gangway.progress<=0){r.x=r.gangway.direction*(c.length/2-14);delete r.gangway;}}
     else{const wanted=r.x+dx,direction=Math.sign(wanted),nextIndex=r.car+(direction>0?-1:1),next=cs[nextIndex];
      if(next&&Math.abs(wanted)>c.length/2-14&&Math.abs(r.y)<12){const overshoot=Math.abs(wanted)-(c.length/2-14);r.x=direction*(c.length/2-14);r.gangway={to:nextIndex,direction,progress:0};const [a,b]=trainGangwayEnds(cs,r);r.gangway.progress=Math.min(1,overshoot/Math.max(1,dist(a,b)));}
+     else if(!next&&dx<0&&wanted< -c.length/2&&rearDoorway(c,r.y+dy)&&rearDoorway(c,r.y)){
+      // Validate both ends of a diagonal step; blocked landings keep the rider aboard.
+      leaveCabooseRear(g,p,c,r,r.y+dy);r=p.trainRide;if(!r)c=null;
+     }
      else{const outward=Math.sign(r.y||dy)*dy>0,edge=Math.abs(r.y+dy)>c.width/2,doorway=trainSideDoorway(c,r.x),clearsWall=(p.jumpHeight||p.groundHeight||0)>=trainSideWallHeight(c);
       if(outward&&edge&&(doorway||clearsWall)){r.y+=dy;leaveTrainCar(g,p,c,r);r=null;c=null;}else walkInside(t,c,r,dx,dy,p.jumpHeight||p.groundHeight||0);}
     }
@@ -1339,12 +1391,12 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
   if(d.activeRoom===ASHEN_ROOM){g.tickProjectiles?.(dt);tickAshenDuel(g,dt);g.effects=expireEffects(g.effects||[],dt);for(const trap of g.traps||[])trap.life-=dt;g.traps=(g.traps||[]).filter(f=>f.life>0);}
   return true;
  }
- const hive=hiveRoom(d.activeRoom),garden=flooZone(d.activeRoom)||(hive?{room:OLTHOI_HIVE_ROOM}:null);
+ const hive=hiveRoom(d.activeRoom),endless=inGuildEndless(g),garden=flooZone(d.activeRoom)||(endless?{room:GUILD_ENDLESS_ROOM}:hive?{room:OLTHOI_HIVE_ROOM}:null);
  if(garden){
   g.scenery=[];g.house=null;
   if(primary&&t.railServiceState)advanceNativeTrainServices(g,dt);
   if(tickAlley(g,dt))return true;
-  if(hive)tickOlthoiHiveColony(g,dt);else seedFlooZone(g,garden);
+  if(hive)tickOlthoiHiveColony(g,dt);else if(!endless)seedFlooZone(g,garden);
   if(garden.room==='moonblossom-sanctum')tickMoonblossomStalkerPopulation(g,dt);
   tickPortalClosures(g,dt,g.portals.filter(door=>door.railwayScene===garden.room&&privateStoragePortal(door)));
   tickCharmStatuses(g,dt);g.tickWorldLoot?.(dt);
@@ -1357,6 +1409,7 @@ function tickTrainTestLayer(g,dt,inputs,primary=true,partitioned=false){
    const follow=(owner,pet)=>!!tickFlooCompanion(g,owner,pet);
    tickPetRoster(g);tickGhosts(g,dt);tickHunterPets(g,dt,inputs,follow);tickStationOwls(g,dt,follow);
    g.tickProjectiles?.(dt);g.tickCombatActors?.(dt);if(hive)patrolOlthoiHive(g,dt);if(garden.room==='moonblossom-sanctum')tickHiveAcid(g);tickActorBurns(g,dt);tickPlayerPoison(g,dt);
+   if(endless){tickGuildEndless(g,dt);if(!inGuildEndless(g))return true;}
    g.effects=expireEffects(g.effects||[],dt);for(const trap of g.traps||[])trap.life-=dt;
    g.traps=(g.traps||[]).filter(f=>f.life>0);
   }
@@ -1611,7 +1664,9 @@ export function updateTrainWater(t,p,previous=p,activeActor=p){
  const floating=beholderPetFlies(activeActor);
  if(lagoonShelfRider(t,p)||floatingRider(t,p)){p.trainDeck=false;p.underBridge=false;p.trainGround=0;p.swimming=false;p.diveDepth=0;return;}
  if(onCourt(t)){
-  p.trainDeck=false;p.underBridge=false;p.trainGround=0;
+  const oldGround=p.trainGround||0,oldDeck=p.trainDeck,deck=onCourtBridge(p.x,p.y);
+  p.trainDeck=deck;p.underBridge=false;p.trainGround=deck?mapleBridgeHeight(p.x,p.y):(!p.mapleWest&&!p.vehicleId&&!p.room?earlyBirdStageHeight(earlyBird,p.x,p.y):0);
+  if(p.jumpHeight>0&&(deck||oldDeck)&&oldGround!==p.trainGround)p.jumpHeight=Math.max(.01,p.jumpHeight+oldGround-p.trainGround);
   p.swimming=!floating&&!(p.jumpHeight>0)&&!p.broomMount&&!p.wingHover&&!p.vehicleId&&!homesteadSpringboardSupport(t.design,p)&&
    (!p.mapleWest&&wildHomesteadPoolAt(t.design,p.x,p.y)||courtWater(p.x,p.y)==='water');
   if(!p.swimming)p.diveDepth=0;
@@ -1644,9 +1699,10 @@ export function updateTrainWater(t,p,previous=p,activeActor=p){
  }
  const harborArch=d.wildLands&&!d.activeRoom?brinebellStoneDeckAt(p.x,p.y):0;
  if(harborArch){
-  const raw=brinebellSurface(p.x,p.y,true),wet=raw!=='grass',airborne=p.jumpHeight>0;
+  const raw=brinebellSurface(p.x,p.y,true),wet=raw!=='grass',airborne=p.jumpHeight>0,oldGround=p.trainGround||0;
   p.trainDeck=!p.swimming&&!p.underBridge;
   p.trainGround=p.trainDeck?harborArch:0;p.underBridge=wet&&!p.trainDeck&&!floating;
+  if(p.trainDeck&&airborne&&oldGround!==p.trainGround)p.jumpHeight=Math.max(.01,p.jumpHeight+oldGround-p.trainGround);
   p.swimming=wet&&!p.trainDeck&&!floating&&!airborne;if(!p.swimming)p.diveDepth=0;return;
  }
  const footbridge=wildLandsBridgeDeck(d,p.x,p.y),railSupport=bridgeSupportAt(t,p.x,p.y),
@@ -1656,16 +1712,18 @@ export function updateTrainWater(t,p,previous=p,activeActor=p){
  const fromBank=railwayTravelSurface(d,previous.x,previous.y)==='grass'&&!p.swimming;
  const clearsDeck=airborne&&p.jumpHeight+oldGround>=deckHeight;
  p.trainDeck=bridge&&(floating||!!oldDeck||fromBank&&!airborne||clearsDeck);
- p.trainGround=water?(p.trainDeck?deckHeight:0):Math.max(d.wildLands?mountainHeight(d,p.x,p.y):0,stationFloor,footbridge,q.distance<d.gauge/2+17&&railSupport?railElevation(d,q):0);
+ p.trainGround=water?(p.trainDeck?deckHeight:0):Math.max(d.wildLands?mountainHeight(d,p.x,p.y):0,stationFloor,footbridge,eastwoodSurfaceHeight(d,p,previous),q.distance<d.gauge/2+17&&railSupport?railElevation(d,q):0);
  // Move the airborne reference plane with the deck while preserving screen height.
  if(airborne&&oldGround!==p.trainGround&&(p.peakFlight||p.trainDeck||oldDeck||stationFloor>0||
-   stationHardscapeHeightAt(d,previous.x,previous.y)>0||rainwheelHeight(d,previous.x,previous.y)>0))p.jumpHeight=Math.max(.01,p.jumpHeight+oldGround-p.trainGround);
+   stationHardscapeHeightAt(d,previous.x,previous.y)>0||rainwheelHeight(d,previous.x,previous.y)>0||eastwoodSurfaceHeight(d,p,previous)>0||eastwoodSurfaceHeight(d,previous,previous)>0))p.jumpHeight=Math.max(.01,p.jumpHeight+oldGround-p.trainGround);
  p.underBridge=!floating&&bridge&&!p.trainDeck;
  p.swimming=!floating&&surface==='water'&&!p.trainDeck&&!airborne&&!reindeerFrostAt(t,p.x,p.y);
  if(!p.swimming)p.diveDepth=0;
 }
 
 export function trainWorldBlocked(g,x,y,radius=7,flying=false,ignoreWater=false,height=0,projectile=false,from=null){
+ if(inGuildEndless(g))return guildEndlessBlocked(x,y,radius);
+ if(!from?.trainRide&&!from?.room&&eastwoodBlocked(g.trainTest?.design,x,y,radius,from,height))return true;
  if(hiveRoom(g.trainTest?.design?.activeRoom)){
   if(olthoiHiveBlocked(x,y,radius))return true;
   // Dry-land castes cannot wade out over the submerged cliff edge.

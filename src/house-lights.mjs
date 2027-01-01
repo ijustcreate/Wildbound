@@ -42,7 +42,7 @@ export function drawHouseLampLight(c,g,f){
   if(houseLightOn(g,f)){c.fillStyle='#d6fbff40';c.fillRect(f.x+2,f.y-23,f.w-4,13);}
   return;
  }
- const x=f.x+f.w/2,y=f.y+f.h/2,on=houseLightOn(g,f);c.save();if(on){c.fillStyle='#fff3bd88';c.beginPath();c.ellipse(x,y-20,Math.min(f.w*.19,5),2,0,0,Math.PI*2);c.fill();}if(g.players.some(p=>!p.bedRest&&!p.room&&Math.hypot(p.x-x,p.y-y)<65)){c.font='9px sans-serif';c.textAlign='center';c.fillStyle='#ebdfaf';c.fillText('Interact · light '+(on?'off':'on'),x,y-22);}c.restore();}
+ const x=f.x+f.w/2,y=f.y+f.h/2,on=houseLightOn(g,f);c.save();if(on){c.fillStyle='#fff3bd88';c.beginPath();c.ellipse(x,y-20,Math.min(f.w*.19,5),2,0,0,Math.PI*2);c.fill();}if(g.players?.some(p=>!p.bedRest&&!p.room&&Math.hypot(p.x-x,p.y-y)<65)){c.font='9px sans-serif';c.textAlign='center';c.fillStyle='#ebdfaf';c.fillText('Interact · light '+(on?'off':'on'),x,y-22);}c.restore();}
 export function drawHouseLights(c,g){
  for(const t of templeTorchSpots(g)){const on=templeLightOn(g,t);c.save();c.fillStyle='#5a4634';c.fillRect(t.x-2,t.y-7,4,8);c.fillStyle=on?'#ffd174':'#6a6956';c.fillRect(t.x-3,t.y-10,6,4);if(on)drawTorchFlame(c,t.x,t.y-11,g.time||0,t.id);const p=(g.players||[]).find(p=>!p.room&&Math.hypot(p.x-t.x,p.y-t.y)<65);if(p){c.font='9px sans-serif';c.textAlign='center';c.fillStyle='#ebdfaf';c.fillText('Interact · torch '+(on?'off':'on'),t.x,t.y-24);}c.restore();}
 }

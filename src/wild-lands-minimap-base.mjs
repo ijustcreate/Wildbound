@@ -1,6 +1,7 @@
+import {FOUR_ISLANDS_MAP_BOUNDS} from './wild-four-islands-layout.mjs';
 import {OLTHOI_ISLAND_BOUNDS} from './olthoi-island-layout.mjs';
 import raster from '../assets/wild-lands-minimap-base.json' with {type:'json'};
-import {WILD_HOMESTEAD} from './overlook-maze-layout.mjs';
+import {WILD_HOMESTEAD,OVERLOOK_EAST_SNOW_BOUNDS} from './overlook-maze-layout.mjs';
 import {FROSTMERE_SNOW_EXPANSION_BOUNDS} from './wild-lands-geography.mjs';
 
 // Each index stores the original six-digit ink at the exact center of a
@@ -23,8 +24,10 @@ export function paintMinimapBase(pen,d,top,width,height,sample){
  const {x,y}=WILD_HOMESTEAD;
  patch(x-1056,y-1056,x+1056,y+1056);
  const reef=OLTHOI_ISLAND_BOUNDS;patch(reef.left,reef.top,reef.right,reef.bottom);
+ const added=FOUR_ISLANDS_MAP_BOUNDS;patch(added.left,added.top,added.right,added.bottom);
  const snow=FROSTMERE_SNOW_EXPANSION_BOUNDS;
  patch(snow.left,snow.top,snow.right,snow.bottom);
+ const eastSnow=OVERLOOK_EAST_SNOW_BOUNDS;patch(eastSnow.left,eastSnow.top,eastSnow.right,eastSnow.bottom);
  const stops=d.wildStops||[],fixed=raster.stops||[];
  // Station order also matters where the house bank touches another clearing.
  // Reevaluate both old and new footprints when a station moves or disappears.

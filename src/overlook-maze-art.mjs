@@ -3,7 +3,7 @@ import {drawOverlookHedge, drawOverlookHedgeGround} from './overlook-hedge-art.m
 import {nearOverlookChest,overlookPartArt} from './overlook-maze.mjs';
 import {drawStarterChest} from './starter-chest.mjs';
 import {pixelPolygon} from './pixel-shapes.mjs';
-import {overlookSnowCoverage} from './overlook-maze-layout.mjs';
+import {overlookSnowCoverage,inOverlookWestVerge} from './overlook-maze-layout.mjs';
 import {drawOverlookThaw} from './overlook-thaw-art.mjs';
 
 const STEP = 8, PAD = 80, SOUTH = 76;
@@ -110,7 +110,8 @@ function drawGardenRaster(c, maze, offsetX, offsetY, nativeOutside) {
   for (let py = -PAD; py < h + SOUTH; py += STEP) for (let px = -PAD; px < w + PAD; px += STEP) {
     const cx = px + STEP / 2, cy = py + STEP / 2;
     const inside = cx >= 0 && cx < w && cy >= 0 && cy < h;
-    const path = inside || Math.min(walkDistance(trail,cx,cy),walkDistance(south,cx,cy)) < (23 + hash(px,py) * 5) ** 2;
+    const westVerge=nativeOutside&&inOverlookWestVerge(maze,maze.x+cx,maze.y+cy);
+    const path = !westVerge&&(inside || Math.min(walkDistance(trail,cx,cy),walkDistance(south,cx,cy)) < (23 + hash(px,py) * 5) ** 2);
     if(nativeOutside&&!path)continue;
     const edge = Math.max(-cx, cx - w, -cy, cy - h);
     const alpha = path ? 1 : Math.max(0, .82 - edge / 84 + hash(px, py) * .2);

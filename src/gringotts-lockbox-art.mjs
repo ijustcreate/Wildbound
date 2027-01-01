@@ -1,3 +1,4 @@
+import {paintLockboxCavern} from './gringotts-lockbox-cavern-art.mjs';
 import {paintActorAO,paintAmbientContact} from './ambient-occlusion.mjs';
 import {bankCartPosition,bankLockboxPrompt} from './gringotts-lockbox.mjs';
 import {drawTwilightWorld} from './twilight-reality-art.mjs';
@@ -14,15 +15,6 @@ function slab(context,x,y,width,height){
   rect(context,x+2,y+height-3,width-4,1,'#3c3c4b');
 }
 
-function paving(context,x,y,width,height){
-  for(let yOffset=0;yOffset<height;yOffset+=11){
-    for(let xOffset=-(yOffset%22?10:0);xOffset<width;xOffset+=21){
-      const left=Math.max(0,xOffset),right=Math.min(width,xOffset+21);
-      slab(context,x+left,y+yOffset,right-left,Math.min(11,height-yOffset));
-    }
-  }
-}
-
 function lamp(context,x,y,time){
   rect(context,x-6,y-6,12,9,'#312b33');
   const glow=context.createRadialGradient(x,y,1,x,y,53);
@@ -36,23 +28,10 @@ function lamp(context,x,y,time){
   rect(context,x-1,y-8+(Math.sin(time*7+x)*1.1|0),2,5,'#fff3b7');
 }
 
-function track(context,points){
-  for(let i=1;i<points.length;i++){
-    const [ax,ay]=points[i-1],[bx,by]=points[i],size=Math.hypot(bx-ax,by-ay);
-    context.save();context.translate(ax,ay);context.rotate(Math.atan2(by-ay,bx-ax));
-    rect(context,-3,-14,size+6,28,'#36333b');
-    for(let x=0;x<size;x+=10){
-      rect(context,x,-11,5,22,'#51433e');
-      rect(context,x,-10,4,2,'#826756');
-    }
-    for(const rail of [-7,7]){
-      rect(context,-2,rail,size+4,3,'#27272f');
-      rect(context,-2,rail,size+4,1,'#9a8580');
-    }
-    context.restore();
-  }
+function vaultSconce(c,x,y,time){
+  rect(c,x-7,y-10,14,3,'#50415c');rect(c,x-6,y-10,3,13,'#625076');rect(c,x+3,y-10,3,13,'#625076');
+  rect(c,x-7,y+2,14,3,'#2a2538');rect(c,x-4,y+5,8,3,'#594762');lamp(c,x,y-4,time);
 }
-
 function bufferStop(c,route,time){
   const [[x,y],[u,v]]=route;
   slab(c,x-15,y+16,24,32);
@@ -159,32 +138,14 @@ function lockboxGate(context,gate,progress){
 export function drawBankLockboxes(renderer,game,width,height,party){
   const context=renderer.ctx;
   const {x,y,angle,rear,moving,route,dock,attendant,door,chest,progress}=bankCartPosition(game);
-  context.fillStyle='#171822';
-  context.fillRect(7550,3820,740,660);
-  for(let i=0;i<52;i++){
-    const px=7640+(i*139)%550,py=3920+(i*81)%410;
-    rect(context,px,py,7+i%15,3+i%7,['#212330','#2a2a36','#242631'][i%3]);
-  }
-  for(const [i,[px,py]] of route.entries()){
-    rect(context,px-19,py+11,38,7,'#312d36');
-    if(i%2){slab(context,px-11,py+18,22,30);
-      for(const y of [19,27,35]){
-        rect(context,px-10,py+y,20,1,'#393642');rect(context,px+(y===27?-5:3),py+y,1,8,'#393642');
-        rect(context,px-9,py+y+1,8,1,'#797485');
-      }
-      for(const sign of [-1,1])for(let i=0;i<11;i++)rect(context,px+sign*(16-i),py+17+i,3,3,'#695340');rect(context,px-19,py+43,37,6,'#26252f');}
-  }
-  track(context,route);
+  paintLockboxCavern(context);
   bufferStop(context,route,game.time);
-  paving(context,7929,4028,189,151);
-  paving(context,7984,3953,92,80);
-  slab(context,7984,3952,92,11);
-  slab(context,7983,3964,8,75);
-  slab(context,8069,3964,8,75);
-  for(const offset of [-68,65])lamp(context,door.x+offset,door.y+7,game.time);
-  for(let i=3;i<route.length-1;i+=2)lamp(context,route[i][0],route[i][1]-23,game.time);
-  rect(context,door.x-17,door.y-35,34,31,'#62516c');
-  rect(context,door.x-15,door.y-33,30,27,'#796479');
+  // Actual lanterns remain attached to the existing terrace and track.
+  for(const offset of [-68,65]){
+    vaultSconce(context,door.x+offset,door.y+7,game.time);
+    vaultSconce(context,door.x+offset,door.y+105,game.time);
+  }
+  for(const [lx,ly] of [[7574,4171],[7798,4277],[7920,4172],[8188,4160],[8365,4103]])lamp(context,lx,ly,game.time);
   if(progress>0){if(game.liveEditView?.shadows!==false)paintAmbientContact(context,{x:chest.x,y:chest.y,rx:18,ry:6,material:'stone',box:true});goldenChest(context,chest.x,chest.y);}
   lockboxGate(context,door,progress);
   const position={x:x+(moving?Math.sin(game.time*19):0),y,angle};

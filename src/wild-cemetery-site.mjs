@@ -1,3 +1,4 @@
+import {CEMETERY_SIDE_WALKS} from './cemetery-world-layout.mjs';
 import {lodge} from './keeper-cottage.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 
@@ -42,21 +43,7 @@ function walk(points,straight=false){
   }
  }
 }
-walk([[3500,6260],[3500,6310],[3730,6310]],true);
-walk([[3730,6310],[3860,6310],[3860,6440],[3944,6660]]);
-walk([[3730,6310],[3670,6410],[3560,6470],[3500,6310]]);
-walk([[3730,6310],[3730,6040]]);
-for(const x of [1600,3200,4800])for(const y of [4800,6400]){
- const cx=x+800;
- walk([[x+350,y+852],[cx,y+852],[x+1250,y+852]]);
- walk([[cx,y+288],[cx,y+414],[cx,y+852],[cx,y+1216]]);
- walk([[x+496,y+414],[cx,y+414],[x+1104,y+414]],true);
-}
-walk([[2400,6016],[2400,6688]]);
-walk([[4000,6016],[3730,6040]]);
-walk([[3944,6660],[4000,6688]]);
-walk([[2850,5652],[3550,5652]]);
-walk([[2850,7252],[3550,7252]]);
+for(const line of CEMETERY_SIDE_WALKS)walk(line,true);
 export const nearCemeteryWalk=(x,y)=>walks.has(Math.floor(x/128)*1024+Math.floor(y/128));
 const segmentDistance=(x,y,a,b)=>{
  const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));

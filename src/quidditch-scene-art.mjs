@@ -114,7 +114,7 @@ export function drawQuidditchScene(renderer,g,w,h,bounds){
  }
  drawInteractionPrompts(c,renderer,w,h,speakers);
  const viewer=local.find(p=>!p.ui&&p.broomMount);
- if(viewer&&w>=350){
+ if(viewer&&w>=350&&match?.phase!=='lineup'){
   const keyboard=viewer.device==='keyboard',buttons=controllerButtonNames(viewer.controllerFamily||'generic');
   const dash=actionInputLabel(g,viewer,'dodge');
   const help=keyboard?'X grab / throw · J rise · K descend · '+dash+' dash · C dismount':buttons[2]+' play ball · '+actionInputLabel(g,viewer,'jump')+' rise · D-pad ↓ descend · '+dash+' dash · '+actionInputLabel(g,viewer,'loot')+' dismount';

@@ -1,3 +1,4 @@
+import {brinebellArchLift,brinebellArchRailBlocked} from './brinebell-stone-arch.mjs';
 import {northernCoastMargin,northernSurface} from './wild-north-geography.mjs';
 import {fitHarborRoom} from './brinebell-room-plans.mjs';
 import {hearthBlocks} from './floo-footprint.mjs';
@@ -69,7 +70,27 @@ for(const s of BRINEBELL_SITES.filter(s=>!['beacon','ferry','marsh','croft'].inc
  spurs.push([start,{x:s.x,y:Math.max(start.y,q.y)},q]);
 }
 const marshLane=worldLine([[946,130],[962,140],[977,158],[990,169],[1005,174],[1020,174],[1031,170],[1031,162]]);
-export const BRINEBELL_ROADS=[...worldRoads,...spurs,worldLine([[49,-94],[49,-72],[61,-49],[76,-32],[76,-2],[100,-6]]),worldLine([[706,462],[734,440],[748,432],[778,430],[808,430],[816,434]]),roundLane(roundLane(marshLane))];
+export const BRINEBELL_ROADS=[...worldRoads,...spurs,roundLane(worldLine([[49,-94],[49,-72],[52,-62],[61,-49],[69,-39],[76,-25],[76,-13],[78,-7],[86,-4],[94,0],[100,6],[102,15],[103,28]])),worldLine([[706,462],[734,440],[748,432],[778,430],[808,430],[816,434]]),roundLane(roundLane(marshLane))];
+// User-traced upper lane contour, registered against real hall/orchard entry feet.
+export const BRINEBELL_UPPER_PATH=worldLine([[72.114,63.454],[72.114,79.554],[72.845,94.191],[76.139,109.559],[81.261,122.366],[84.189,131.513],[90.409,142.491],[85.652,147.248],[74.675,153.468],[65.527,158.591],[55.648,166.275],[51.989,174.325],[41.011,183.473],[50.891,192.62],[60.404,180.911],[67.723,173.959],[75.773,169.202],[83.457,164.445],[92.97,159.323],[102.85,155.298],[109.07,155.298],[116.023,158.957],[124.439,161.884],[148.955,167.739],[174.568,171.032],[196.523,175.057],[210.427,177.252],[211.159,194.45],[211.525,212.379],[209.696,227.748],[207.134,238.359],[205.671,253.727],[203.109,272.023],[200.182,294.709],[197.986,318.859],[209.33,318.859],[214.086,286.659],[217.746,268.364],[221.039,250.068],[223.234,231.773],[224.698,213.477],[223.966,191.523],[223.6,173.593],[236.041,170.3],[252.873,166.275],[277.389,159.323],[298.977,156.761],[319.468,155.664],[334.105,153.102],[348.375,151.273],[348.375,135.904],[331.177,140.661],[314.346,144.686],[294.587,147.614],[277.023,150.175],[255.068,154.932],[236.773,159.323],[223.6,160.786],[223.234,135.538],[210.427,135.538],[209.696,160.42],[194.693,160.786],[177.861,159.323],[160.664,157.859],[143.466,154.2],[133.22,152.004],[129.927,148.711],[128.83,144.32],[129.195,137.368],[130.293,131.148],[128.83,128.952],[124.073,128.22],[121.145,131.513],[119.316,135.904],[117.486,139.198],[113.095,141.027],[108.339,140.661],[104.314,136.27],[99.923,129.684],[96.264,122.366],[93.336,113.584],[89.677,104.07],[88.214,92.727],[88.945,80.286],[89.677,63.454]]);
+export const BRINEBELL_UPPER_EDIT=worldLine([[60.404,71.87],[101.386,71.87],[103.948,113.218],[144.564,118.707],[170.909,132.977],[198.352,131.148],[233.114,131.148],[336.666,129.318],[336.666,165.543],[241.53,187.132],[238.602,304.955],[188.473,304.955],[187.375,189.693],[123.341,187.132],[50.159,187.864],[50.159,156.395],[72.114,140.295],[60.404,112.486]]);
+const upperBounds={left:Math.min(...BRINEBELL_UPPER_EDIT.map(p=>p.x)),right:Math.max(...BRINEBELL_UPPER_EDIT.map(p=>p.x)),top:Math.min(...BRINEBELL_UPPER_EDIT.map(p=>p.y)),bottom:Math.max(...BRINEBELL_UPPER_EDIT.map(p=>p.y))};
+function polyInside(x,y,poly){
+ let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)hit=!hit;}return hit;
+}
+export function brinebellUpperPathEditAt(x,y){return x>=upperBounds.left&&x<=upperBounds.right&&y>=upperBounds.top&&y<=upperBounds.bottom&&polyInside(x,y,BRINEBELL_UPPER_EDIT);}
+export function brinebellUpperPathDistance(x,y){
+ if(!brinebellUpperPathEditAt(x,y))return Infinity;
+ let nearest=Infinity;for(let i=0,j=BRINEBELL_UPPER_PATH.length-1;i<BRINEBELL_UPPER_PATH.length;j=i++)nearest=Math.min(nearest,distance2(x,y,BRINEBELL_UPPER_PATH[j],BRINEBELL_UPPER_PATH[i]));
+ const d=Math.sqrt(nearest);return Math.max(0,23+(polyInside(x,y,BRINEBELL_UPPER_PATH)?-d:d));
+}
+export const BRINEBELL_HALL_JUNCTION=surveyPoint(204,331.2667);
+const hallJunctionSegments=[worldRoads[3],worldRoads[4]].map(line=>line.slice(1).map((b,i)=>[line[i],b]).filter(([a,b])=>distance2(BRINEBELL_HALL_JUNCTION.x,BRINEBELL_HALL_JUNCTION.y,a,b)<140**2));
+export function brinebellHallJunctionDistance(x,y){
+ const j=BRINEBELL_HALL_JUNCTION,range=Math.hypot(x-j.x,y-j.y);if(range>=78)return Infinity;
+ const near=line=>{let d=Infinity;for(const [a,b] of line)d=Math.min(d,distance2(x,y,a,b));return Math.sqrt(d);};
+ const da=near(hallJunctionSegments[0]),db=near(hallJunctionSegments[1]),k=28*Math.min(1,(78-range)/25),h=Math.max(0,k-Math.abs(da-db))/Math.max(.01,k);return Math.max(0,Math.min(da,db)-h*h*k*.25);
+}
 // A small spatial index keeps classification local, including while baking terrain chunks.
 const segments=new Map(),bin=128;
 for(const line of BRINEBELL_ROADS)for(let i=1;i<line.length;i++){
@@ -78,12 +99,16 @@ for(const line of BRINEBELL_ROADS)for(let i=1;i<line.length;i++){
   const key=k+','+j;if(!segments.has(key))segments.set(key,[]);segments.get(key).push([a,b]);
  }
 }
-export function brinebellRoadDistance(x,y){
+function brinebellStockRoadDistance(x,y){
  if(x<frame.x-500||x>frame.x+frame.w+400||y<frame.y-430||y>frame.y+frame.h)return Infinity;
  let best=Infinity;
  for(const [a,b] of segments.get(Math.floor(x/bin)+','+Math.floor(y/bin))||[])best=Math.min(best,distance2(x,y,a,b));
  // Match the oval cobble apron so lane edging stays inside the paving.
  return Math.min(Math.sqrt(best),Math.max(0,Math.hypot(x-BRINEBELL.x,(y-BRINEBELL.y)*1.12)-95));
+}
+export function brinebellRoadDistance(x,y){
+ const upper=brinebellUpperPathDistance(x,y);if(Number.isFinite(upper))return upper;
+ return Math.min(brinebellStockRoadDistance(x,y),brinebellHallJunctionDistance(x,y));
 }
 export const brinebellRoadAt=(x,y)=>brinebellRoadDistance(x,y)<18;
 // The visible split-rail paddock is built from short panels; collision and
@@ -94,12 +119,13 @@ export const BRINEBELL_ORCHARD_FENCE=Object.freeze(pasture.slice(1).flatMap((poi
  return Array.from({length:n},(_,j)=>{
   const start={x:a.x+(z.x-a.x)*j/n,y:a.y+(z.y-a.y)*j/n};
   const end={x:a.x+(z.x-a.x)*(j+1)/n,y:a.y+(z.y-a.y)*(j+1)/n};
-  return Object.freeze({id:'orchard-'+i+'-'+j,a:start,b:end,width:3.5,height:16,open:brinebellRoadDistance(start.x,start.y)<26});
+  return Object.freeze({id:'orchard-'+i+'-'+j,a:start,b:end,width:3.5,height:16,open:brinebellStockRoadDistance(start.x,start.y)<26});
  });
 }));
 const side=(x,y,w,h)=>Object.freeze({x,y,w,h,kind:'fence'});
+const croftFront=brinebellSite('croft').base,CROFT_FRONT_LEFT=croftFront.x,CROFT_FRONT_RIGHT=croftFront.x+croftFront.w;
 export const BRINEBELL_FIELD_FENCES=Object.freeze((f=>[
- side(f.x,f.y,CROFT_GATE_X-f.x-32,6),side(CROFT_GATE_X+32,f.y,f.x+f.w-CROFT_GATE_X-32,6),
+ side(f.x,f.y,CROFT_FRONT_LEFT-f.x,6),side(CROFT_FRONT_RIGHT,f.y,f.x+f.w-CROFT_FRONT_RIGHT,6),
  side(f.x,f.y,6,f.h),side(f.x+f.w-6,f.y,6,f.h),
  side(f.x,f.y+f.h,f.w/2-35,6),side(f.x+f.w/2+35,f.y+f.h,f.w/2-35,6)
 ])(BRINEBELL_FIELD));
@@ -159,7 +185,7 @@ export const brinebellWoodPierAt=(x,y,pad=0)=>BRINEBELL_WOOD_PIERS.find(r=>inRec
 // The stone arch retains its walkable deck independently of the tidal bed.
 const decks=[[740,417,72,27],[819,116,79,24]].map(rect);
 export const stoneBridgeDeck=decks[1];
-export const brinebellStoneDeckAt=(x,y)=>inRect(stoneBridgeDeck,x,y)?10:0;
+export const brinebellStoneDeckAt=(x,y)=>inRect(stoneBridgeDeck,x,y)?brinebellArchLift(stoneBridgeDeck,x):0;
 // The two surveyed banks formerly pinched into one another under the arch.
 // A narrow deeper channel and a stepped shallow margin keep the water continuous.
 const crossingChannel=[[75,887],[90,883],[112,874],[130,872],[145,868],[160,875],[175,878],[195,884],[220,896],[245,907]];
@@ -200,7 +226,7 @@ export function outlyingPierAt(x,y,pad=0){
  return false;
 }
 export const beaconDeck=decks[0];
-export function brinebellSurface(x,y,underDeck=false){
+function brinebellSurfaceRaw(x,y,underDeck=false){
  if(!underDeck&&brinebellWoodPierAt(x,y))return 'grass';
  const islandMargin=Math.hypot((x-island.x)*.8,y-island.y);
  if(islandMargin<134)return 'grass';if(islandMargin<166)return 'shallow';
@@ -219,7 +245,128 @@ export function brinebellSurface(x,y,underDeck=false){
  const u=Math.min(479,Math.max(0,Math.floor((x-frame.x)/townScale/2))),v=Math.min(319,Math.max(0,Math.floor((y-frame.y)/townScale/2)));
  return ['water','shallow','grass'][waterGrid[v*480+u]];
 }
+// The legacy circular cut-out meets the northern coast at sharp staircase
+// intersections. Soften only the small mainland apron around Arlo Cottage.
+// Cache signed native terrain distances, not a visual-only mask: boats,
+// swimmers, floor painting and wave edges read the same continuous bank.
+const arloContourRadius=440,arloContourStep=4;
+const arloContourLeft=Math.floor((island.x-590)/arloContourStep)*arloContourStep;
+const arloContourTop=Math.floor((island.y-480)/arloContourStep)*arloContourStep;
+const arloContourCols=298,arloContourRows=243;
+let arloContours;
+const arloRaw=(x,y)=>brinebellSurfaceRaw(x,y,true)??northernSurface(northernCoastMargin(x,y));
+function arloContourGrid(){
+ if(arloContours)return arloContours;
+ const w=arloContourCols,h=arloContourRows,s=arloContourStep,diag=s*Math.SQRT2,n=w*h;
+ const dry=new Float32Array(n),wet=new Float32Array(n);dry.fill(4096);wet.fill(4096);
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const k=j*w+i;
+  if(arloRaw(arloContourLeft+i*s,arloContourTop+j*s)==='grass')dry[k]=0;else wet[k]=0;
+ }
+ function distance(raster){
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=y*w+x;let v=raster[i];
+   if(x)v=Math.min(v,raster[i-1]+s);
+   if(y){v=Math.min(v,raster[i-w]+s);if(x)v=Math.min(v,raster[i-w-1]+diag);if(x+1<w)v=Math.min(v,raster[i-w+1]+diag);}
+   raster[i]=v;
+  }
+  for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){
+   const i=y*w+x;let v=raster[i];
+   if(x+1<w)v=Math.min(v,raster[i+1]+s);
+   if(y+1<h){v=Math.min(v,raster[i+w]+s);if(x)v=Math.min(v,raster[i+w-1]+diag);if(x+1<w)v=Math.min(v,raster[i+w+1]+diag);}
+   raster[i]=v;
+  }
+ }
+ distance(dry);distance(wet);
+ // A 36px triangular smoothing kernel rounds the two mainland bank
+ // corners and removes narrow bites. The island perimeter/landing stay exact.
+ const raw=new Float32Array(n),pass=new Float32Array(n),smooth=new Float32Array(n);
+ for(let i=0;i<n;i++)raw[i]=wet[i]-dry[i];
+ const r=9,weight=(r+1)**2;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let k=-r;k<=r;k++)v+=raw[y*w+Math.max(0,Math.min(w-1,x+k))]*(r+1-Math.abs(k));pass[y*w+x]=v/weight;}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let k=-r;k<=r;k++)v+=pass[Math.max(0,Math.min(h-1,y+k))*w+x]*(r+1-Math.abs(k));smooth[y*w+x]=v/weight;}
+ return arloContours={raw,smooth};
+}
+export function arloCottageTerrainMargin(x,y,known=null){
+ const r=Math.hypot((x-island.x)*.8,y-island.y);
+ if(r>=arloContourRadius)return null;
+ if(r<178)return 134-r; // original smooth ellipse, never change its physical shore
+ const {raw,smooth}=arloContourGrid(),w=arloContourCols,fx=(x-arloContourLeft)/arloContourStep,fy=(y-arloContourTop)/arloContourStep,ix=Math.floor(fx),iy=Math.floor(fy),ux=fx-ix,uy=fy-iy,i=iy*w+ix;
+ const sample=f=>(f[i]*(1-ux)+f[i+1]*ux)*(1-uy)+(f[i+w]*(1-ux)+f[i+w+1]*ux)*uy;
+ const t=Math.max(0,Math.min(1,(arloContourRadius-r)/74,(r-178)/24)),a=t*t*(3-2*t);
+ // Near both feather ends keep the original dry/wet sign; away from the
+ // fixture this is the same continuous field as the smoother bank.
+ if(a>=.999)return sample(smooth);
+ const old=(known??arloRaw(x,y))==='grass'?1:-1,rawD=sample(raw);
+ const signed=old*Math.max(.25,Math.abs(rawD));
+ return signed*(1-a)+sample(smooth)*a;
+}
+export function brinebellSurface(x,y,underDeck=false){
+ if(!underDeck&&brinebellWoodPierAt(x,y))return 'grass';
+ const r=Math.hypot((x-island.x)*.8,y-island.y);
+ if(r<178||r>=arloContourRadius)return brinebellSurfaceRaw(x,y,underDeck);
+ const old=arloRaw(x,y),m=arloCottageTerrainMargin(x,y,old);
+ if(m>=0)return 'grass';
+ return old==='grass'?(-m<32?'shallow':'water'):old;
+}
 export const brinebellLandMargin=(x,y)=>brinebellSurface(x,y)==='grass'?1:-1;
+// Arlo Cottage inherits a legacy coastline which runs through the authored
+// island's cut-out. The wet/dry classifier is unchanged; only the visible
+// ocean shelf follows the actual dry banks of the cottage and mainland.
+const arloShelfRadius=500,arloShelfStep=8;
+const arloMargin=(x,y)=>Math.hypot((x-island.x)*.8,y-island.y);
+export function arloCottageWaterVisualAt(x,y,pad=0){
+ const r=arloShelfRadius+pad;
+ return Math.abs(x-island.x)*.8<=r&&Math.abs(y-island.y)<=r&&arloMargin(x,y)<=r;
+}
+function arloUnderPierSurface(x,y){
+ return brinebellSurface(x,y,true)??northernSurface(northernCoastMargin(x,y));
+}
+export function arloCottageSaltwater(x,y){
+ if(!arloCottageWaterVisualAt(x,y))return null;
+ return arloUnderPierSurface(x,y)!=='grass';
+}
+// Small, deterministic, lazily built shore-distance raster. Sampling the
+// authored under-deck terrain rather than the original polygon keeps the
+// sandy shelf connected at both banks without modifying boat/swim collision.
+// Bilinear interpolation produces smooth depth bands on the native 4px grid.
+const arloShelfLeft=Math.floor((island.x-660)/arloShelfStep)*arloShelfStep;
+const arloShelfTop=Math.floor((island.y-540)/arloShelfStep)*arloShelfStep;
+const arloShelfCols=167,arloShelfRows=137;
+let arloShelfDistances;
+function arloDistanceField(){
+ if(arloShelfDistances)return arloShelfDistances;
+ const w=arloShelfCols,h=arloShelfRows,s=arloShelfStep,diag=s*Math.SQRT2,raster=new Float32Array(w*h);
+ raster.fill(8192);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(arloUnderPierSurface(arloShelfLeft+x*s,arloShelfTop+y*s)==='grass')raster[y*w+x]=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x;let v=raster[i];
+  if(x)v=Math.min(v,raster[i-1]+s);
+  if(y){v=Math.min(v,raster[i-w]+s);if(x)v=Math.min(v,raster[i-w-1]+diag);if(x+1<w)v=Math.min(v,raster[i-w+1]+diag);}
+  raster[i]=v;
+ }
+ for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){
+  const i=y*w+x;let v=raster[i];
+  if(x+1<w)v=Math.min(v,raster[i+1]+s);
+  if(y+1<h){v=Math.min(v,raster[i+w]+s);if(x)v=Math.min(v,raster[i+w-1]+diag);if(x+1<w)v=Math.min(v,raster[i+w+1]+diag);}
+  raster[i]=v;
+ }
+ return arloShelfDistances=raster;
+}
+export function arloCottageVisualDepth(x,y,base){
+ if(!arloCottageWaterVisualAt(x,y))return base;
+ const f=arloDistanceField(),w=arloShelfCols,fx=(x-arloShelfLeft)/arloShelfStep,fy=(y-arloShelfTop)/arloShelfStep,ix=Math.floor(fx),iy=Math.floor(fy),ux=fx-ix,uy=fy-iy,i=iy*w+ix;
+ const d=(f[i]*(1-ux)+f[i+1]*ux)*(1-uy)+(f[i+w]*(1-ux)+f[i+w+1]*ux)*uy;
+ const local=Math.max(0,Math.min(1,(d-4)/54));
+ const fade=Math.max(0,Math.min(1,(arloShelfRadius-arloMargin(x,y))/135)),blend=fade*fade*(3-2*fade);
+ return Math.min(1,base)*(1-blend)+local*blend;
+}
+export function arloCottageVisualSurface(x,y,kind){
+ // Only the rendering mask receives the extended shallow shelf. Preserve all
+ // original land, wet coverage, normals and gameplay surface classifications.
+ return kind==='water'&&arloCottageWaterVisualAt(x,y)&&arloCottageVisualDepth(x,y,1)<.96?'shallow':kind;
+}
+
 function walls(h){
  const f=h.base,door=h.x,th=8,gap=23;
  const pieces=[],part=(key,x,y,w,height,kind='wall')=>{if(w>0&&height>0)pieces.push({id:h.id+'-'+key,kind,x,y,w,h:height,brinebellHouse:h.id});};
@@ -250,6 +397,7 @@ export function brinebellHearth(design){
  const x=item.x+item.w/2,y=item.y+item.h;
  return {...SEDGE_HEARTH,x,y,approach:{x,y:y+11},landing:{x,y:y+32}};
 }
+const retiredHallBenchPlantBox=(()=>{const b=rect([48,286,58,29]),h=Math.min(b.h*.47,32);return {...b,y:b.y+b.h-h,h};})();
 const cache=new WeakMap();
 export function brinebellBuildings(design){
  if(!design?.wildLands||design.activeRoom)return [];
@@ -367,7 +515,7 @@ export function brinebellBuildings(design){
   for(let j=0;j<3;j++){
    const shrub=j>0,xoff=j===1?-10:j===2?11:0;
    const p=surveyPoint(u+xoff,v+(shrub?5:0)),pad=shrub?12:21;
-   if(!brinebellPlacementClear(p.x,p.y,pad)||placed.some(a=>Math.hypot(p.x-a.x,p.y-a.y)<20))continue;
+   if((i!==24||j!==0)&&!brinebellPlacementClear(p.x,p.y,pad)||placed.some(a=>Math.hypot(p.x-a.x,p.y-a.y)<20)||inRect(retiredHallBenchPlantBox,p.x,p.y,pad))continue;
    if(houses.some(h=>Math.hypot(h.x-p.x,h.y+20-p.y)<65||h.furniture.some(f=>!f.brinebellHouse&&inRect(f,p.x,p.y,pad))))continue;
    const h=houses.reduce((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)<Math.hypot(b.x-p.x,b.y-p.y)?a:b);
    h.trees.push({id:'garden-'+i+'-'+j,kind:shrub?'bush':'tree',procedural:!shrub,treeType:i%4?'oak':'maple',seed:5303+i*17+j,size:shrub?43+i%3*6:82+i%4*9,...p,rootY:p.y});
@@ -417,6 +565,7 @@ function itemBlocks(item,x,y,r,from,overFence){
 }
 export function brinebellBlocked(design,x,y,r=0,overFence=false,from=null){
  if(!brinebellClearing(x,y)&&!design?.liveEditPlacements)return false;
+ if(design?.wildLands&&!design.activeRoom&&brinebellArchRailBlocked(stoneBridgeDeck,x,y,r,overFence,from))return true;
  if(design?.wildLands&&!design.activeRoom&&!design.liveEditPlacements&&r<=indexedPadding){
   for(const {shape,kind} of brinebellCollisionBucket(design,x,y)){
    if(kind==='tree'){
@@ -442,7 +591,7 @@ function plantMargins(houses){
   const borders=[[449,175],[440,193],[535,176],[537,195],[474,211],[501,214],[544,295],[568,302],
    [84,304],[93,309],[176,302],[258,313],[299,317],[311,318],[396,313],[649,309],[683,311],
    [74,407],[78,424],[97,429],[733,408],[713,462],[769,405],[107,141],[794,110],[-70,601],[-80,594]];
-  const exterior=houses.flatMap(h=>h.furniture.filter(f=>!f.brinebellHouse));
+  const exterior=[...houses.flatMap(h=>h.furniture.filter(f=>!f.brinebellHouse)),retiredHallBenchPlantBox];
   for(const [i,[u,v]] of borders.entries()){
    const p=surveyPoint(u,v);
    if(!brinebellPlacementClear(p.x,p.y,24)||exterior.some(f=>inRect(f,p.x,p.y,9)))continue;

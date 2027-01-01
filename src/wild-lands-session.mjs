@@ -1,3 +1,4 @@
+import {snapshotLeagueActors,snapshotLeagueRecovery} from './diagon-arena-league.mjs';
 import {sanitizeBullywugCampFires} from './bullywug-camp-social.mjs';
 import {sanitizeClawStock} from './felix-arcade-claw-stock.mjs';
 import {retireLanternBoardState} from './wild-board-cards.mjs';
@@ -18,7 +19,7 @@ import {sanitizeDesktopRips} from './wildbound-desktop-rifts.mjs';
 import {migrateSavedChestAnchors} from './wild-chest-placement.mjs';
 
 const TRAIN_PROGRESS=[
- 'whaleStartedAt','whaleBarrelSearched','hearthLit','felixArcadeClaw','lobbyFlooReturns','gardenFlooReturns','gardenFlooSeeded','olthoiHiveSeeded','olthoiEcology','moonblossomWallStalker','hiveBroodShells','hiveCreep',
+ 'whaleStartedAt','whaleBarrelSearched','hearthLit','felixArcadeClaw','lobbyFlooReturns','gardenFlooReturns','guildChallengeReturns','guildEndlessRuns','gardenFlooSeeded','olthoiHiveSeeded','olthoiHiveLayoutVersion','olthoiEcology','moonblossomWallStalker','hiveBroodShells','hiveCreep','moonblossomHiveExpansion',
  'cove','digging','brinebell','cutHarborPlants','liveBrinebellRoutes','greyhavenHorses','reedwatch',
  'distance','speed','throttle','engine','time','driver','doors','roof','derailed','emergencyBrake','homeStart','finalGame',
  'autoStationStop','requestedStop','lastArrivalKey','lastStationStop','passengerRest','conductor','railwayTicket','conductorDestination','conductorWhistles',
@@ -26,7 +27,7 @@ const TRAIN_PROGRESS=[
  'alleyOpened','alleyOpenedAt','alleyReturn','wildLandsReturn','hollowActors','hollowSurfaceActors','spiderDen','hollowEncounter','mountainEncounter','damagedBuildings','destructionRevision','overlookMaze','quidditch','quidditchReturn','alleyQuidditchResult','nocturneDarkWizards','nocturneDarkWizardDrops',
  'wildBiomeSpawns','bullywugCampFires','lavenderHiveState','wildBiomeRoomActors','diagonCritterState','nativeGravestoneDamage','nativeCemeteryIronDamage','nativePlantCuts','pickedWildMushrooms','pickedPumpkins','pickedRoses','tomorrowGraves','silkBundles','silkfallFloorEggs','cemeteryStory','keeperHome','keeperAsleep','nocturneCemetery','hogsmeade','wrongTurnDoors',
  'pirateCrew','pirateWreckCrew','homesteadStockings',
- 'arena','arenaSerial','wildCoastalCaught','alleyGroundLoot','arenaGroundLoot','pitchGroundLoot','pitchEntranceLoot','nocturneBoss','homesteadBoard','homeChest','treasureHistory','tickTockDefeated','hollowStalactites',
+ 'arena','arenaSerial','arenaLeagueRecoveries','wildCoastalCaught','alleyGroundLoot','arenaGroundLoot','pitchGroundLoot','pitchEntranceLoot','nocturneBoss','homesteadBoard','homeChest','treasureHistory','tickTockDefeated','hollowStalactites',
  'borginMirrorFight','borginMirrorClaims','borginMirrorReturns','greyhavenBridgeRaised','vigilSlide','vigilStage','wildSlimeHollow','cavernSlimeBasin','moonveilSanctuary','voidMoonveilQuest','fossilCamp','observatoryMeteors',
  'wardrobeRoom','alienCave','expeditionRoomActors','activeTwilightReality','expeditionRealityProgress','holidaySeeded','twilightLighthouse','voidSkiff','pendingRoute',
 ];
@@ -35,6 +36,12 @@ export function snapshotWildLands(train) {
  if(train.railServiceState&&train.railService!=='A')return withRailService(train,'A',()=>snapshotWildLands(train));
  const bridge=railwayBridgeState(train.design);
  const progress=Object.fromEntries(TRAIN_PROGRESS.filter(key=>train[key]!==undefined).map(key=>[key,train[key]]));
+ if(progress.arena){progress.arena={...progress.arena};delete progress.arena.leagueGate;}
+ if(train.arenaLeagueRecoveries||train.arena?.leagueGate)progress.arenaLeagueRecoveries=snapshotLeagueRecovery(train);
+ if(progress.expeditionRoomActors)for(const key of ['diagon-arena','twilight:diagon-arena']){
+  const layer=progress.expeditionRoomActors[key];if(layer)progress.expeditionRoomActors={...progress.expeditionRoomActors,[key]:{...layer,...snapshotLeagueActors(layer)}};
+ }
+
  if(train.desktopRips?.length)progress.desktopRips=sanitizeDesktopRips(train.desktopRips);
  const club=HOGWARTS_DUELLING_CLUB.room,match=train.hogwartsDuellingClub?.match,layer=progress.expeditionRoomActors?.[club];
  if(match&&layer)progress.expeditionRoomActors={...progress.expeditionRoomActors,

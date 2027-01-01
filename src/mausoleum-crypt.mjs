@@ -518,6 +518,7 @@ export function drawMausoleumRoom(c, g, p, d, camera, animator = null,view=UNDER
   const knownPoint = a => known.has(Math.floor(a.y / TILE) * s.width + Math.floor(a.x / TILE));
   c.save(); c.imageSmoothingEnabled = false; rect(c, 0, 0, w, h, '#080a14');
   c.save(); c.beginPath(); c.rect(0, top, w, h-top-bottom); c.clip(); c.translate(0,top);c.scale(zoom,zoom);c.translate(-camera.x,-camera.y);
+  const scavengerView=roomScavengerView(g,p);
   if(s.theme==='mausoleum'||s.visualTheme==='blue_crypt')drawBlueCryptBase(c,s,time,{minX,maxX,minY,maxY,known});else{
   for (let ty = minY; ty <= maxY; ty++) for (let tx = minX; tx <= maxX; tx++) {
     const index = ty * s.width + tx, x = tx * TILE, y = ty * TILE, h = hash(s.seed, tx, ty);
@@ -558,7 +559,7 @@ export function drawMausoleumRoom(c, g, p, d, camera, animator = null,view=UNDER
     rect(c, ch.x - 2, ch.y - 6, 4, 4, '#ecd291');
   }
   if (knownPoint(s.coffin)) coffin(c, s.coffin);
-  const scavengerView=roomScavengerView(g,p);if(s.theme!=='mausoleum')for(const drop of s.drops)if(knownPoint(drop))drawRoomLootItem(c,drop,8,g.time,scavengerView);
+  if(s.theme!=='mausoleum')for(const drop of s.drops)if(knownPoint(drop))drawRoomLootItem(c,drop,8,g.time,scavengerView);
   }
   const ch=s.chest;
   if(s.theme==='mausoleum')for(const drop of s.drops||[])if(knownPoint(drop))drawRoomLootItem(c,drop,18,g.time,scavengerView);drawRoomScavengers(c,scavengerView,knownPoint);

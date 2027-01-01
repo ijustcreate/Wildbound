@@ -72,6 +72,7 @@ function projectedVolumes(geometry,sun){
 }
 function castGround(ctx,geometry,frame,step,bounds){
  const sun=frame.sun,volumes=projectedVolumes(geometry,sun);if(!volumes.some(({bounds:extent})=>intersects(extent,bounds)))return;
+ if(ctx.setCaster){const x=geometry.building.x,y=geometry.building.y,len=Math.hypot(sun.dx,sun.dy)||1,ux=sun.dx/len,uy=sun.dy/len;let extent=0;for(const {poly} of volumes)for(const p of poly)extent=Math.max(extent,(p[0]-x)*ux+(p[1]-y)*uy);ctx.setCaster(x,y,extent);}
  let slot=groundSpanCache.get(geometry);if(slot?.bucket!==sun.bucket||slot.step!==step){
   // Geometry changes together, but preparing every persistent span cache
   // together would hitch. Render exact uncached spans for the remainder;

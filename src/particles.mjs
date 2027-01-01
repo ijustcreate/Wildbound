@@ -114,13 +114,22 @@ export function drawParticleEffect(c,id,x,y,time,seed=0,context){
  let palette=palettes.get(effect);if(!palette||palette.start!==effect.start||palette.end!==effect.end){const a=rgb(effect.start),b=rgb(effect.end);palette={start:effect.start,end:effect.end,colors:Array.from({length:16},(_,n)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*n/15)).join(',')})`)};palettes.set(effect,palette);}
  const count=Math.min(effect.count,Math.floor(effect.count*(frame?.quality??1))||1);
  if(effect.motion==='portal'){
-  const samples=portalParticleSamples({...effect,count},time,seed);
-  for(const p of samples){
+  // Draw-time portal sampling is scalar and budget-aware. The public sample
+  // API remains available to editors, but no cloned effect, output array,
+  // point objects or position closures are allocated by the live renderer.
+  const t=Number.isFinite(time)?time:0,s=Math.max(1,Math.round(effect.size));
+  for(let i=0;i<count;i++){
    if(!spend())break;
-   const s=Math.max(1,Math.round(p.size));
-   c.fillStyle=palette.colors[Math.min(15,Math.floor(p.u*16))];
-   c.globalAlpha=alpha*p.alpha*.25;c.fillRect(Math.round(p.tailX),Math.round(p.tailY),s,s);
-   c.globalAlpha=alpha*p.alpha;c.fillRect(Math.round(p.x),Math.round(p.y),s,s);
+   const phase=t/effect.life+i/count,u=phase-Math.floor(phase),n=i+seed;
+   const v=Math.max(0,u-.026),offset=(noise(n)-.5)*effect.spread*.025;
+   const a=n*2.399963+u*2.4+t*.3,r=(1.2-u*.55)*(effect.orbit/20)+offset;
+   const ta=n*2.399963+v*2.4+t*.3,tr=(1.2-v*.55)*(effect.orbit/20)+offset;
+   const px=Math.cos(a)*19*r+effect.speedX*u*.15,py=-29+Math.sin(a)*39*r+effect.speedY*u*.3;
+   const tx=Math.cos(ta)*19*tr+effect.speedX*v*.15,ty=-29+Math.sin(ta)*39*tr+effect.speedY*v*.3;
+   const opacity=Math.sin(u*Math.PI)**1.5*.65;
+   c.fillStyle=palette.colors[Math.min(15,Math.floor(u*16))];
+   c.globalAlpha=alpha*opacity*.25;c.fillRect(Math.round(tx),Math.round(ty),s,s);
+   c.globalAlpha=alpha*opacity;c.fillRect(Math.round(px),Math.round(py),s,s);
   }
   c.restore();return;
  }

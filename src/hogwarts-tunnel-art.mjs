@@ -1,6 +1,9 @@
+import {paintTunnelBackWall,paintTunnelBridgeBanks,paintTunnelWaterContacts,drawTunnelFallImpactMotion,drawTunnelForegroundFall} from './tunnel-falls-art.mjs';
+import {TUNNEL_LIBRARY_SHELVES,tunnelShelfFront} from './tunnel-library-layout.mjs';
 import {dressTrail,trailFloor,trailMotion} from './tunnel-trail-art.mjs';
 import {paintSeal,chamberLights} from './paw-chamber-art.mjs';
 import { drawCaveFloorCell } from './cave-floor-art.mjs';
+import {drawLagoonRootNetwork} from './hogwarts-lagoon-root-art.mjs';
 import { pixelLine, pixelPolygon } from './pixel-shapes.mjs';
 import {SCOOBY_PAW_LAYOUT as pawChamber} from './scooby-paw-layout.mjs';
 
@@ -17,7 +20,7 @@ const torchSites = [
   [1065,448],[1143,460],[1380,273],[1500,311],[1481,507],[1659,574],
   [1740,448],[1817,400],[1940,367],[2022,321],[2083,288],
 ];
-const falls = [[842,414,24,581],[872,397,8,559],[967,403,5,585],[976,401,17,588],[1070,511,24,639]];
+const falls = [[842,414,24,581],[872,397,8,559],[967,403,5,585],[976,401,17,588]];
 const roomLanterns = [[519,195,53,'144,109,207'],[694,204,49,'144,109,207'],
   [1008,160,80,'48,151,173'],[1087,206,104,'39,172,185'],[1134,264,102,'44,183,179'],
   [1541,199,106,'224,152,65'],[1584,521,65,'166,82,210']];
@@ -224,7 +227,8 @@ function paintRockRim(c,{gridWidth:w,gridHeight:h,step,left}, distance) {
   }
 }
 
-function paintWater(c, {gridWidth:w,gridHeight:h,left,step,cells,water,shallows}) {
+function paintWater(c,scene) {
+  const {gridWidth:w,gridHeight:h,left,step,cells,water,shallows}=scene;
   const wet=cell=>cell===water||cell===shallows;
   for (let y=2;y<h-2;y+=2) for (let x=3;x<w-3;x+=3) {
     const i=y*w+x;
@@ -241,6 +245,8 @@ function paintWater(c, {gridWidth:w,gridHeight:h,left,step,cells,water,shallows}
       if (n%3===0) rect(c,wx+length*.39,wy+2,length*.8,1,'#3a8591');
     }
   }
+  paintTunnelBackWall(c,rockFace,seed);
+  paintTunnelBridgeBanks(c,scene,rockFace,seed);
   for (const [x,head,width,base] of falls) {
     glow(c,x+width*.5,base,57,'38,183,198',.4);
     const travel=base-head;
@@ -260,49 +266,13 @@ function paintWater(c, {gridWidth:w,gridHeight:h,left,step,cells,water,shallows}
     for (const [dx,dy,w,h] of [[-10,2,20,16],[6,6,27,18],[width+6,4,20,15]]) {
       rockFace(c,x+dx,head+dy,w,h,seed(x,dx));
     }
-    rect(c,x+3,head+7,width-5,2,'#66a9ac');
+    rect(c,x+3,head+7,Math.max(1,width-5),2,'#66a9ac');
   }
-}
-
-function rootStrip(c, branch, thickness, tint) {
-  const top=[], bottom=[];
-  for (let i=0;i<branch.length;i++) {
-    const [x,y]=branch[i], [ax,ay]=branch[Math.max(0,i-1)], [bx,by]=branch[Math.min(branch.length-1,i+1)];
-    const dx=bx-ax, dy=by-ay, far=Math.hypot(dx,dy);
-    const taper=1-.93*i/(branch.length-1), w=thickness*taper;
-    top.push([x+dy/far*w,y-dx/far*w]);
-    bottom.push([x-dy/far*w,y+dx/far*w]);
-  }
-  poly(c,[...top,...bottom.reverse()],tint);
+  paintTunnelWaterContacts(c);
 }
 
 function paintRoots(c) {
-  const branches = [
-    [[1201,175],[1193,141],[1174,108],[1129,85],[1065,83],[1014,101],[974,111]],
-    [[1197,153],[1189,111],[1177,82],[1151,67],[1142,51]],
-    [[1178,119],[1151,98],[1112,80],[1091,57],[1063,51]],
-    [[1156,110],[1111,106],[1068,106],[1033,121],[982,129],[958,148]],
-    [[1201,172],[1181,199],[1153,215],[1112,230],[1093,247]],
-    [[1201,167],[1209,203],[1195,229],[1174,248],[1153,261]],
-    [[1203,164],[1226,184],[1241,207],[1266,223],[1273,238]],
-    [[1189,180],[1166,192],[1143,195],[1117,194]],
-  ];
-  for (const [i,branch] of branches.entries()) {
-    const width=i===0?16:9+(i===4?2:0);
-    rootStrip(c,branch.map(([x,y])=>[x+3,y+4]),width+3,'#171d29bb');
-    rootStrip(c,branch,width,'#302830');
-    rootStrip(c,branch.map(([x,y])=>[x,y-2]),width*.8,'#584035');
-    rootStrip(c,branch.map(([x,y])=>[x-1,y-3]),width*.46,'#76533d');
-    for (let j=1;j<branch.length;j++) {
-      const [ax,ay]=branch[j-1], [bx,by]=branch[j], n=seed(ax,ay);
-      line(c,ax+(bx-ax)*.15,ay+(by-ay)*.15-3,ax+(bx-ax)*.71,ay+(by-ay)*.71-3,'#9d6e4c');
-      line(c,ax+(bx-ax)*.21,ay+(by-ay)*.21+2,ax+(bx-ax)*.65,ay+(by-ay)*.65+2,'#413138');
-      if (n%3===0) {
-        line(c,bx,by+1,bx+(i%2===0?14:-12),by+9,'#403637');
-        line(c,bx-1,by-1,bx+4,by+2,'#5d6352');
-      }
-    }
-  }
+  drawLagoonRootNetwork(c);
   for (const [x,y,h] of [[996,126,32],[1034,119,22],[1062,110,39],[1138,111,44],[1225,182,20]]) {
     rect(c,x,y,1,h,'#415661');
     glow(c,x,y+h,23,'59,190,203',.32);
@@ -625,8 +595,16 @@ export function drawHogwartsTunnelArtwork(c, scene) {
       rect(c,x+width*.45+(offset-4)*(3+(grain&3)),base+offset*.9,3,1,'#7fc8c6');
     }
   }
+  drawTunnelFallImpactMotion(c,scene.time,{left:sx+left,top:sy,right:ex+left,bottom:ey});
   trailMotion(c,scene,sx+left,ex+left,mineRail,mineral,mineralColors.violet);
   c.restore();
+}
+
+// Public local-world pass placed after actor/bridge subjects in the scene.
+export function drawHogwartsTunnelForegroundFalls(c,time,bounds){
+ const left=144,scale=1.5;
+ const view=bounds&&{left:bounds.left/scale+left,top:bounds.top/scale,right:bounds.right/scale+left,bottom:bounds.bottom/scale};
+ c.save();c.scale(scale,scale);c.translate(-left,0);drawTunnelForegroundFall(c,time,view);c.restore();
 }
 
 export function drawHogwartsTunnelWadeRipples(c,actor,time){
@@ -700,6 +678,21 @@ function bookshelf(c,x,y,w,h) {
   rect(c,x+w-5,y-2,5,3,'#3b2b33');
 }
 
+// Draw the same native bookshelf in a stepped oblique projection. Vertical
+// uprights stay vertical; each native pixel column is shifted by an integer
+// along the wall, avoiding Canvas rotation blur or decorative texture seams.
+const angledShelfRasters=new Map();
+function angledLibraryShelf(c,s){
+ let raster=angledShelfRasters.get(s.id);
+ if(!raster){raster=surface(s.w+18,s.h+16);const pen=raster.getContext('2d');pen.imageSmoothingEnabled=false;pen.translate(8,s.h+8);bookshelf(pen,0,0,s.w,s.h);angledShelfRasters.set(s.id,raster);}
+ c.save();c.imageSmoothingEnabled=false;
+ for(let col=0;col<raster.width;col++){
+  const dx=col-8,dy=Math.round(s.slope*dx);
+  c.drawImage(raster,col,0,1,raster.height,s.x+dx,s.y-s.h-8+dy,1,raster.height);
+ }
+ c.restore();
+}
+
 function banner(c,x,y) {
   const top=y-41;
   rect(c,x-11,top,22,2,'#be9a60');
@@ -730,9 +723,7 @@ function mineSupport(c,x,y) {
 
 const fixtures = [
   [279,249,c=>arch(c,279,249,26,64,rock,null)],
-  [1500,114,c=>bookshelf(c,1474,114,51,38)], [1587,113,c=>bookshelf(c,1568,113,41,38)],
-  [1629,150,c=>bookshelf(c,1610,150,37,41)], [1653,192,c=>bookshelf(c,1643,192,20,41)],
-  [1643,235,c=>bookshelf(c,1631,235,24,41)], [1416,179,c=>bookshelf(c,1402,179,29,40)],
+  ...TUNNEL_LIBRARY_SHELVES.map(s=>{const p=tunnelShelfFront(s);return [p.x,Math.max(s.y,s.y+s.slope*s.w),c=>angledLibraryShelf(c,s)];}),
   [1454,510,c=>mineSupport(c,1454,510)], [1509,507,c=>mineSupport(c,1509,507)],
   [2076,311,c=>arch(c,2076,311,58,68,goldStone,null)],
 ];

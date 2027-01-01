@@ -495,7 +495,8 @@ function place(s){
  const margin=soloPlay?4:ww<450||hh<500?7:13;
  // Keep the real scoreboard, not the decorative marquee. Explicit table
  // bounds preserve both native orientations and pointer coordinates.
- const chrome=soloPlay?(portrait?118:77):portrait?(hh<620?164:166):(hh<500?103:135);
+ const tallMarquee=!soloPlay&&!pane?.split&&!portrait&&ww>=900&&hh>=650;
+ const chrome=(soloPlay?(portrait?118:77):portrait?(hh<620?164:166):(hh<500?103:135))+(tallMarquee?48:0);
  const ratio=portrait?H/W:W/H;
  const unitW=portrait?9:16,unitH=portrait?16:9;
  const tableW=soloPlay?unitW*Math.floor(Math.min((ww-2*margin-12)/unitW,(hh-2*margin-chrome)/unitH))
@@ -503,6 +504,7 @@ function place(s){
  const sig=[portrait,tableW,ww,hh,v?.offsetLeft||0,v?.offsetTop||0,soloPlay].join('|');
  if(s.layout===sig)return;s.layout=sig;
  if(s.portrait!==portrait){clearInput(s);s.portrait=portrait;}
+ s.dialog.dataset.approvedMarqueeTall=String(tallMarquee);
  s.dialog.dataset.portrait=String(portrait);s.dialog.dataset.compact=String(hh<620||ww<360);
  s.dialog.classList.toggle('handheld-air-hockey-play',soloPlay);
  if(soloPlay){s.stage.style.width=tableW+'px';s.stage.style.height=Math.round(tableW/ratio)+'px';s.dialog.style.width=tableW+12+'px';}

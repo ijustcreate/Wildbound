@@ -1,3 +1,4 @@
+import {registerCrtSurface} from './crt-filter.mjs';
 import {cameraZoomMultiplier} from './graphics-camera-zoom.mjs';
 import {handheldPerformanceProfile} from './handheld-profile.mjs';
 import {paintHandheldLobbyProp,LOBBY_CACHED_PROP_BOUNDS} from './handheld-lobby-prop-cache.mjs';
@@ -219,8 +220,8 @@ export class PlayableLobby {
     this.realmMapArt=Object.fromEntries(['swamp','caverns','shadow'].map(env=>{const image=new Image();image.src=new URL(`../assets/inventory-environment-${env}-v1.png`,import.meta.url).href;return [env,image];}));
     root.classList.add('playable-lobby');
     const area=document.createElement('div');area.className='lobby-world';
-    area.innerHTML='<canvas width="1024" height="620" aria-label="Playable lobby: move with WASD or left stick. E or the primary controller button interacts with nearby objects."></canvas><div class="lobby-panels"></div><div class="lobby-countdown" aria-live="polite"></div>';
-    root.querySelector('#player-slots').before(area);this.area=area;this.canvas=area.querySelector('canvas');this.panels=area.querySelector('.lobby-panels');
+    area.innerHTML='<canvas width="1024" height="620" aria-label="Playable lobby: move with WASD or left stick. E or the primary controller button interacts with nearby objects."></canvas><div class="world-crt-surface" data-crt-surface="lobby" aria-hidden="true" hidden></div><div class="lobby-panels"></div><div class="lobby-countdown" aria-live="polite"></div>';
+    root.querySelector('#player-slots').before(area);this.area=area;this.canvas=area.querySelector('canvas');this.panels=area.querySelector('.lobby-panels');registerCrtSurface(area.querySelector('[data-crt-surface=lobby]'));
     root.querySelector('.party-heading h1').textContent='Gather around the board';
     this.defaultHelp='Enter / A: join · WASD / left stick: move · E / Y (X on Switch): interact · F / X (Y on Switch): attack · J / A (B on Switch): jump · RT / ZR / Space: dash · LT / ZL: hold position / aim · D-pad Up / P: storage portal · LB / L / H: potion · TV: D-pad / arrows move; A (Z key) jumps twice; X runs (X key); down enters pipes; walk away to leave';
     root.querySelector('.party-help').textContent=this.defaultHelp;

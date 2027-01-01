@@ -1,11 +1,11 @@
 export const QUIDDITCH_ROOM='quidditch-pitch';
 export const QUIDDITCH_PITCH={left:7000,right:9000,top:4400,bottom:5820,cx:8000,cy:5110};
 export const QUIDDITCH_TRUNK={x:8000,y:5110};
-export const QUIDDITCH_RETURN={x:8000,y:5670};
-export const QUIDDITCH_RACK={x:7790,y:5630};
-export const QUIDDITCH_BOARD={x:8060,y:5773};
-export const QUIDDITCH_SCOREBOARD={x:9104,y:5750};
-export const QUIDDITCH_ARRIVAL={x:8000,y:5575};
+export const QUIDDITCH_RETURN={x:8060,y:5792};
+export const QUIDDITCH_RACK={x:7900,y:5762};
+export const QUIDDITCH_BOARD={x:8240,y:5768};
+export const QUIDDITCH_SCOREBOARD={x:8000,y:4434};
+export const QUIDDITCH_ARRIVAL={x:8000,y:5710};
 export const QUIDDITCH_SHOP_PORTKEY_LOCAL={x:76,y:-28};
 export const QUIDDITCH_TEAMS={
  gold:{name:'Gold',color:'#e6b36a',dark:'#936441',side:-1,home:{x:7275,y:5410},spawn:{x:7560,y:5210}},
@@ -26,16 +26,34 @@ const {left,right,top,bottom,cx,cy}=QUIDDITCH_PITCH;
 const teamEntries=Object.entries(QUIDDITCH_TEAMS);
 export const QUIDDITCH_ARENA_EDGE=Object.freeze([[-722,-553],[-422,-583],[422,-583],[722,-553],[857,-436],[919,-228],[919,224],
  [857,437],[722,541],[422,573],[-422,573],[-722,541],[-857,437],[-919,224],[-919,-228],[-857,-436]]);
-export const QUIDDITCH_BLEACHERS=Object.freeze(teamEntries.flatMap(([team,info])=>[338,644,875].map((offset,i)=>({team,
- x:cx+info.side*offset,y:top+2,width:[242,234,210][i],index:i,
-}))).concat(teamEntries.map(([team,info])=>({team,x:cx+info.side*660,y:bottom+65,width:282,index:3,south:true}))).map(Object.freeze));
+// Existing field rectangle and flight bounds are unchanged. Continuous
+// bays fit into the old verge; corners shear in plan, not tilted in height.
+const section=(team,side,offset,y,width,index,south=false,slope=0)=>Object.freeze({team,x:cx+side*offset,y,width,index,south,slope});
+export const QUIDDITCH_BLEACHERS=Object.freeze(teamEntries.flatMap(([team,{side}])=>[
+ section(team,side,295,top+25,320,0),section(team,side,654,top+25,388,1),
+ section(team,side,915,top+58,126,2,false,side*.43),
+ section(team,side,345,bottom+89,370,3,true),
+ section(team,side,708,bottom+89,357,4,true),
+ section(team,side,945,bottom+55,117,5,true,-side*.42)
+]));
+// Ready teams face each other within the marked midfield ring.
+export function quidditchLineupPoint(team,index,count){
+ const side=QUIDDITCH_TEAMS[team].side,offset=index-(count-1)/2;
+ return {x:cx+side*(108+Math.max(0,Math.floor(index/4))*32),y:cy+offset*53,faceX:-side,faceY:0};
+}
 export const QUIDDITCH_RAILS=Object.freeze([{y:top+67,width:1800},{y:bottom-9,width:1986}].map(Object.freeze));
 export function quidditchRailSegments(){return QUIDDITCH_RAILS.flatMap(({y,width})=>[
  {left:cx-width/2,right:cx-103,y},{left:cx+103,right:cx+width/2,y}]);}
 const railSegments=quidditchRailSegments();
-export function quidditchBleacherFootprint(f){return {left:f.x-f.width/2-7,right:f.x+f.width/2+9,top:f.y-83,bottom:f.y+22};}
+export function quidditchBleacherFootprint(f){
+ const min=-f.width/2-7,max=f.width/2+9,slope=f.slope||0,lo=-83,hi=22;
+ const points=[[min,lo],[max,lo],[max,hi],[min,hi]].map(([x,y])=>[f.x+x,f.y+y+slope*x]);
+ return {left:Math.min(...points.map(p=>p[0])),right:Math.max(...points.map(p=>p[0])),
+  top:Math.min(...points.map(p=>p[1])),bottom:Math.max(...points.map(p=>p[1])),points,
+  x:f.x,y:f.y,slope,min,max,lo,hi};
+}
 const seats=QUIDDITCH_BLEACHERS.map(quidditchBleacherFootprint);
-export const QUIDDITCH_ARRIVAL_PAVING=Object.freeze([[-113,-92],[-64,-116],[67,-116],[112,-89],[105,bottom-QUIDDITCH_RETURN.y],[-106,bottom-QUIDDITCH_RETURN.y]]);
+export const QUIDDITCH_ARRIVAL_PAVING=Object.freeze([[-106,-105],[106,-105],[120,-68],[280,-68],[280,bottom-QUIDDITCH_RETURN.y],[-186,bottom-QUIDDITCH_RETURN.y],[-186,-68],[-120,-68]]);
 function insidePolygon(x,y,points,ox,oy,scale=1){
  let inside=false;
  for(let i=0,j=points.length-1;i<points.length;j=i++){
@@ -61,16 +79,30 @@ export function drawQuidditchMap(c){
  polygon(QUIDDITCH_ARRIVAL_PAVING,cx,QUIDDITCH_RETURN.y,1,'#9a8a72');
  c.strokeStyle='#d0c99f';c.lineWidth=7;c.beginPath();c.moveTo(cx,cy-555);c.lineTo(cx,cy+553);c.stroke();
  c.beginPath();c.ellipse(cx,cy,180,126,0,0,Math.PI*2);c.stroke();
- for(const f of QUIDDITCH_BLEACHERS){const z=quidditchBleacherFootprint(f);c.fillStyle='#56463f';c.fillRect(z.left,z.top,z.right-z.left,z.bottom-z.top);}
+ for(const f of QUIDDITCH_BLEACHERS){const z=quidditchBleacherFootprint(f);polygon(z.points,0,0,1,'#56463f');}
+ c.fillStyle='#bda071';c.fillRect(QUIDDITCH_SCOREBOARD.x-70,QUIDDITCH_SCOREBOARD.y-8,140,12);
  c.fillStyle='#b89a6d';for(const s of railSegments)c.fillRect(s.left,s.y-3,s.right-s.left,6);
  for(const q of QUIDDITCH_HOOPS){c.fillStyle=QUIDDITCH_TEAMS[q.team].color;c.beginPath();c.arc(q.x,q.y,16,0,Math.PI*2);c.fill();}
 }
 function circleRect(x,y,r,b){return Math.hypot(Math.max(b.left-x,0,x-b.right),Math.max(b.top-y,0,y-b.bottom))<Math.max(.001,r);}
+function circleStand(x,y,r,b){
+ if(!circleRect(x,y,r,b))return false;
+ if(insidePolygon(x,y,b.points,0,0))return true;
+ const reach=Math.max(.001,r)**2;
+ for(let i=0;i<4;i++){
+  const [ax,ay]=b.points[i],[bx,by]=b.points[(i+1)%4],dx=bx-ax,dy=by-ay;
+  const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
+  if((x-ax-dx*t)**2+(y-ay-dy*t)**2<reach)return true;
+ }
+ return false;
+}
 
-export const quidditchTrunkVisible=match=>match?.phase!=='playing';
+
+// The chest remains the physical center hand-in during an active match.
+export const quidditchTrunkVisible=()=>true;
 const trunkFootprint={...QUIDDITCH_TRUNK,w:23,h:10};
 const pitchFixtures=[{...QUIDDITCH_RETURN,w:13,h:8},{...QUIDDITCH_RACK,w:25,h:9},{...QUIDDITCH_BOARD,w:48,h:12},
- ...Object.values(QUIDDITCH_TEAMS).map(team=>({...team.home,w:19,h:11}))];
+ {...QUIDDITCH_SCOREBOARD,w:72,h:8}];
 
 export function quidditchFieldBlocked(x,y,r=0,height=0,match=null){
  const b=QUIDDITCH_PITCH;
@@ -78,7 +110,7 @@ export function quidditchFieldBlocked(x,y,r=0,height=0,match=null){
  // Seating decks occupy their painted base, not their extended shadow.
  // A broom at normal match altitude can clear a low rail, but cannot fly
  // through a grandstand pavilion (the roof is above maximum practice height).
- if(height<150&&seats.some(b=>circleRect(x,y,r,b)))return true;
+ if(height<150&&seats.some(b=>circleStand(x,y,r,b)))return true;
  if(height<=18&&railSegments.some(s=>circleRect(x,y,r,{left:s.left-3,right:s.right+3,top:s.y-2,bottom:s.y+3})))return true;
  if(height>35)return false;
  const overlaps=p=>Math.abs(x-p.x)<p.w+r&&Math.abs(y-p.y)<p.h+r;

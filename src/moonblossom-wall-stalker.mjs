@@ -2,10 +2,11 @@ import {bossContact} from "./boss-hit-feedback.mjs";
 import {STALKER_STRIKE as strikeSpec} from "./boss-strike-profiles.mjs";
 // Moonblossom's original wall-stalker encounter. Hidden individuals are not
 // actors at all; they cannot be selected, hit, charmed, obstruct, or award loot.
+import {HOGSMEADE_SHACK,inHogsmeadeBuilding} from './hogsmeade-layout.mjs';
 import {creatures} from './definitions.mjs';
 import {moonblossomBlocked,MOONBLOSSOM_ROOM} from './moonblossom-sanctum-layout.mjs';
 import {STALKER_HOLES} from './moonblossom-stalker-holes.mjs';
-import {clearShot,segmentOpen} from './navigation.mjs';
+import {clearShot,segmentOpen,navigateEnemy} from './navigation.mjs';
 import {chooseEnemyTarget} from './enemy-systems.mjs';
 import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
@@ -99,25 +100,13 @@ function createActor(g,q,h){
  bindHole(e,h);g.configureCreature?.(e,false);e.hp=hp;phase(e,'emerge',EMERGE);g.enemies.push(e);sound(g,'magic',e);popup(g,e,'!', '#fbafd4');return e;
 }
 export function tickMoonblossomStalkerPopulation(g,dt){
- if(!activeRoom(g))return;
- const q=state(g.trainTest),alive=(g.enemies||[]).filter(e=>e.kind===STALKER_KIND&&!e.stalkerEscaped);
- if(alive.length){
-  const e=alive.find(a=>a.id===q.id)||alive[0]; // repair duplicate/mismatched save records without awarding duplicate loot.
-  if(alive.length>1)g.enemies=g.enemies.filter(a=>a.kind!==STALKER_KIND||a===e);
-  sync(g,e);q.mode=e.hp<=0?'defeated':'active';return;
- }
- if(q.mode==='defeated')return;
- if(q.mode==='active'){q.mode='hidden';q.cooldown=ESCAPE_COOLDOWN;}
- if(q.cooldown>0){
-  const before=q.cooldown;q.cooldown=Math.max(0,before-dt);
-  // Lair recovery is gradual, capped at half HP, visible damage remains in save.
-  const cap=(q.maxHp||HP)*RECOVER_HP;
-  if(q.hp<cap)q.hp=Math.min(cap,Math.max(0,q.hp)+(q.maxHp||HP)*.25*dt/ESCAPE_COOLDOWN);
-  if(q.cooldown>0)return;
-  q.hp=Math.max(q.hp,cap);
- }
- const players=g.players.filter(p=>validPlayer(g,null,p));if(!players.length)return;
- const h=chooseSpawnHole(g,q,players);if(h)createActor(g,q,h);
+ if(g.trainTest?.design?.activeRoom!==MOONBLOSSOM_ROOM)return;
+ // The native wall-stalker is retired from this hive. Old saved encounters
+ // disappear on activation without killing or handing out loot. Its original
+ // form is retained for a wardrobe Boggart, never a roaming population.
+ for(let i=g.enemies.length-1;i>=0;i--){const e=g.enemies[i];if(e.kind===STALKER_KIND&&!e.shackBoggart)g.enemies.splice(i,1);}
+ if(g.trainTest.moonblossomWallStalker)g.trainTest.moonblossomWallStalker.mode='retired';
+ return;
 }
 function retreat(g,e){
  e.stalkerFleeing=true;delete e.stalkerAim;delete e.stalkerAttackHit;phase(e,'run',.6);e.stalkerRetreatStuck=0;
@@ -150,19 +139,19 @@ function updateTimers(e,dt){
 export function tickMoonblossomStalker(g,e,dt,targets=[]){
  if(e.kind!==STALKER_KIND)return false;
  if(!g.trainTest){e.moving=false;return true;}
- const q=state(g.trainTest);
+ const boggart=e.shackBoggart==='demogorgon',q=boggart?null:state(g.trainTest);
  if(e.hp<=0){
-  q.mode='defeated';q.hp=0;q.id=e.id;if(e.stalkerPhase!=='death')phase(e,'death',1.05);
+  if(q){q.mode='defeated';q.hp=0;q.id=e.id;}if(e.stalkerPhase!=='death')phase(e,'death',1.05);
   e.stalkerAge=Math.min(3.5,(e.stalkerAge||0)+dt);e.moving=false;return true; // normal engine defeat path grants loot once.
  }
  if(e.stalkerEscaped)return true;
- if(!activeRoom(g)){e.moving=false;return true;}
- sync(g,e);const oldHp=e.stalkerPreviousHp??e.hp,hit=e.hp<oldHp;e.stalkerPreviousHp=e.hp;
+ if(boggart?!!g.trainTest.design?.activeRoom:!activeRoom(g)){e.moving=false;return true;}
+ if(!boggart)sync(g,e);const oldHp=e.stalkerPreviousHp??e.hp,hit=e.hp<oldHp;e.stalkerPreviousHp=e.hp;
  const impaired=e.frozen>0||e.stun>0||e.sleeping>0||e.rooted>0||e.swordHitPause>0;
  updateTimers(e,dt);
- const candidates=targets.filter(p=>validPlayer(g,e,p));
+ const candidates=targets.filter(p=>validPlayer(g,e,p)&&(!boggart||inHogsmeadeBuilding(HOGSMEADE_SHACK,p.x,p.y,-7)));
  if(e.state==='snared'){e.timer=Math.max(0,(e.timer||0)-dt);e.moving=false;if(e.timer<=0)e.hp=0;return true;}
- if(e.hp<=e.maxHp*RETREAT_AT&&!e.stalkerFleeing&&!['emerge','climb'].includes(e.stalkerPhase))retreat(g,e);
+ if(!boggart&&e.hp<=e.maxHp*RETREAT_AT&&!e.stalkerFleeing&&!['emerge','climb'].includes(e.stalkerPhase))retreat(g,e);
  const trap=!e.unattackable&&nearbyEnemyTrap(g,e);
  if(trap){if(triggerEnemyTrap(g,e,trap)){phase(e,'hit',.65);return true;}if(e.state==='snared')return true;}
  if(impaired){if(['telegraph','claw','lunge'].includes(e.stalkerPhase))phase(e,'hit',.4);e.moving=false;e.attack=0;return true;}
@@ -200,7 +189,7 @@ export function tickMoonblossomStalker(g,e,dt,targets=[]){
  default:break;
  }
  if(e.stalkerFleeing){retreatTick(g,e,dt);return true;}
- const target=chooseEnemyTarget(g,e,candidates)||nearestPlayer(g,e);
+ const target=chooseEnemyTarget(g,e,candidates)||(boggart?null:nearestPlayer(g,e));
  if(!target){e.moving=false;return true;}
  const d=distance(e,target),visible=canSee(g,e,target);
  if(visible&&e.cooldown<=0&&d<=LEAP_REACH){
@@ -208,6 +197,6 @@ export function tickMoonblossomStalker(g,e,dt,targets=[]){
   phase(e,'telegraph',move==='lunge'?.64:.43);e.stalkerMove=move;e.stalkerAim={id:target.id,x:target.x,y:target.y,faceX:e.faceX,faceY:e.faceY};popup(g,e,'!', '#ffb7ca');sound(g,'hurt',e);return true;
  }
  if(e.stalkerPhase!==(d>105?'run':'stalk'))phase(e,d>105?'run':'stalk',.6);
- if(d>27)moveTo(g,e,pursuitPoint(e,target),dt,d>105?88:62);else{e.moving=false;face(e,target.x,target.y);}
+ if(d>27){if(boggart)e.moving=!!navigateEnemy(g,e,target,dt);else moveTo(g,e,pursuitPoint(e,target),dt,d>105?88:62);}else{e.moving=false;face(e,target.x,target.y);}
  return true;
 }

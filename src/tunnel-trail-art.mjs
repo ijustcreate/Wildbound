@@ -107,7 +107,7 @@ export function dressTrail(c,scene,{seed,mineral,mineralColors,mushrooms,mineSup
  for(const [x,y] of [[812,614],[908,643],[994,650],[1051,285]]){
   for(let i=0;i<5;i++)lily(c,x+(i*13)%28,y+i*5,4+i%3,i%2);
  }
- bookshelf(c,1463,153,36,44);bookshelf(c,1598,145,27,42);
+ // These two archive stacks now use the same perimeter fixture plan as the labeled shelves.
  drawWovenRug(c,1546,143,89,44,['#321d35','#74344b','#ba7457','#f5bb62']);
  for(const x of [1510,1582])lantern(c,x,136);
  for(const [x,y] of [[1720,477],[1835,398],[1953,358]]){

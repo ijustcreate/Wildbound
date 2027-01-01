@@ -120,7 +120,7 @@ export function leaveQuidditchPitch(g,p=g.players[0],agreed=false){
 }
 function matchFor(g){const t=g.trainTest;return t.quidditch??=createQuidditchMatch({players:g.players,seed:g.seed||1});}
 export function quidditchScenePrompt(g,p){
- if(!inQuidditch(g)||p.hp<=0||p.ui)return '';
+ if(!inQuidditch(g)||p.hp<=0||p.ui||g.trainTest.quidditch?.phase==='lineup')return '';
  if(nearby(p,QUIDDITCH_BOARD,74))return 'PITCH GAZETTE';
  if((p.jumpHeight||0)<52&&nearby(p,QUIDDITCH_RETURN,41))return 'PORTKEY TO DIAGON ALLEY';
  if(!p.broomMount&&nearby(p,QUIDDITCH_RACK,48))return 'BORROW A PRACTICE BROOM';
@@ -131,7 +131,7 @@ export function quidditchScenePrompt(g,p){
 }
 
 export function interactQuidditchScene(g,p){
- if(!inQuidditch(g)||p.hp<=0||p.ui)return false;
+ if(!inQuidditch(g)||p.hp<=0||p.ui||g.trainTest.quidditch?.phase==='lineup')return false;
  if(nearby(p,QUIDDITCH_BOARD,74)){
   p.ui={quidditchBoard:true,tab:'record',selection:0,ownerDevice:p.device};p.consumeInput=true;
   return true;
@@ -144,7 +144,7 @@ export function interactQuidditchScene(g,p){
  }
  const match=matchFor(g),action=quidditchPrompt(match,p,g.players);
  if(action==='OPEN BALL TRUNK'||action==='START REMATCH'||action==='TURN IN SNITCH'){
-  const result=quidditchAction(match,p,'interact');
+  const result=quidditchAction(match,p,'interact',{},g.players);
   if(match.phase==='finished')recoverPitchFooting(g,p);
   return result;
  }
@@ -193,6 +193,7 @@ export function tickQuidditchScene(g,dt,inputs){
   const old=t.previous.get(p.id)||{},input=playerInput(g.players,p,inputs);
   t.previous.set(p.id,{...input});
   if(p.hp<=0){p.moving=false;g.tickDownedPlayer?.(p,dt,inputs);continue;}
+  if(match.phase==='lineup'){p.moving=false;continue;}
   if(input.inventory&&!old.inventory){
    if(p.ui)p.ui=null;
    else{if(p.quidditchLoaner)land(g,p);g.openInventory?.(p);}

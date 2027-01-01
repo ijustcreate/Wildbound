@@ -1,3 +1,6 @@
+import {drawHiveExpansionGround,drawHiveExpansionRock} from './moonblossom-expansion-art.mjs';
+import {HIVE_VENTS} from './moonblossom-hive-expansion-layout.mjs';
+import {drawJusticeFigure} from './moonblossom-justice-statue.mjs';
 import {box,cut,line,oval,glow,relief} from './regions/sister-temple/sister-pixels.mjs';
 import {MOONBLOSSOM_BOUNDS,MOONBLOSSOM_HEARTH,SANCTUM_FLOOR,SANCTUM_FIXTURES,SANCTUM_RUNE} from './moonblossom-sanctum-layout.mjs';
 import {drawFlooFlame} from './floo-art.mjs';
@@ -191,22 +194,7 @@ function statue(c,o){
  for(let j=0;j<3;j++)stone(c,x-40+j*6,y-6-j*7,80-j*12,7,j+30,4);
  stone(c,x-25,y-34,50,14,9,3);r(c,x-23,y-34,46,2,slate[6]);
  stone(c,x-19,y-39,38,7,10,4);diamond(c,x,y-27,5,7,lavender[2]);
- // Hand-painted original figure: carved hood, cloak, shaped sleeves, moon orb.
- cut(c,'#15142b',[[x-24,y-42],[x-22,y-66],[x-16,y-96],[x-10,y-107],[x,y-112],[x+11,y-106],[x+16,y-95],[x+20,y-69],[x+25,y-42]]);
- cut(c,'#5c4e80',[[x-22,y-43],[x-21,y-65],[x-15,y-92],[x-10,y-105],[x,y-109],[x+9,y-105],[x+14,y-91],[x+17,y-66],[x+23,y-43]]);
- cut(c,'#786694',[[x-20,y-45],[x-14,y-66],[x-12,y-88],[x-3,y-94],[x-4,y-68],[x-9,y-45]]);
- cut(c,'#43385f',[[x+4,y-94],[x+12,y-88],[x+16,y-61],[x+23,y-43],[x+10,y-45],[x+8,y-61]]);
- cut(c,'#a794b9',[[x-13,y-92],[x-12,y-101],[x-6,y-108],[x+5,y-108],[x+11,y-101],[x+12,y-92],[x+1,y-87]]);
- cut(c,'#2b2545',[[x-8,y-100],[x-5,y-104],[x+5,y-104],[x+9,y-99],[x+8,y-93],[x+2,y-90],[x-5,y-93]]);
- r(c,x-4,y-98,2,1,lavender[4]);r(c,x+3,y-98,2,1,lavender[4]);r(c,x-1,y-94,3,1,slate[5]);
- // Arms ease around orb rather than merge into it.
- cut(c,'#9a86af',[[x-14,y-86],[x-20,y-82],[x-21,y-71],[x-12,y-66],[x-2,y-72],[x-6,y-78],[x-10,y-74]]);
- cut(c,'#6a5d86',[[x+14,y-86],[x+20,y-82],[x+21,y-70],[x+12,y-66],[x+2,y-72],[x+6,y-78],[x+10,y-74]]);
- line(c,'#b09ccb',[[x-11,y-62],[x-12,y-50],[x-17,y-44]],2);
- line(c,'#8f7da7',[[x-2,y-64],[x-3,y-45]],2);
- line(c,'#ad99bb',[[x+8,y-63],[x+9,y-51],[x+15,y-44]],1);
- glow(c,x,y-77,27,'#a368f995',.9);oval(c,x,y-77,11,11,'#291c4d');oval(c,x,y-78,9,9,'#9061c9');oval(c,x,y-79,7,7,'#c59dfa');
- oval(c,x-1,y-80,5,5,'#ece0ff');r(c,x-3,y-83,4,2,'#fff7ff');r(c,x+3,y-74,2,1,'#e2d1ff');
+ drawJusticeFigure(c,x,y);
 }
 function lantern(c,o){
  const {x,y,seed}=o;
@@ -275,13 +263,13 @@ function tree(c,o){
 }
 let cache;
 function build(){
- const ground=canvas(MOONBLOSSOM_BOUNDS.w,MOONBLOSSOM_BOUNDS.h);floorArt(ground.ctx);
+ const ground=canvas(MOONBLOSSOM_BOUNDS.w,MOONBLOSSOM_BOUNDS.h);floorArt(ground.ctx);drawHiveExpansionGround(ground.ctx,SANCTUM_FLOOR);
  const fixtures=new Map();
  for(const o of SANCTUM_FIXTURES){
   const art=canvas(o.kind==='tree'?160:130,o.kind==='statue'?166:o.kind==='tree'?155:110);
   const anchor={x:art.image.width/2,y:art.image.height-12};
   art.ctx.translate(anchor.x-o.x,anchor.y-o.y);
-  ({tree,pillar,column:pillar,banner,statue,lantern,offering,'low-wall':lowwall}[o.kind]||offering)(art.ctx,o);
+  ({tree,pillar,column:pillar,banner,statue,lantern,offering,'low-wall':lowwall,'hive-rock':drawHiveExpansionRock}[o.kind]||offering)(art.ctx,o);
   fixtures.set(o,{image:art.image,x:o.x-anchor.x,y:o.y-anchor.y});
  }
  return {ground:ground.image,fixtures};
@@ -292,7 +280,7 @@ export function moonblossomFixtureEntries(c,actors,time,creepImage=null){
  return SANCTUM_FIXTURES.map(o=>{
   const a=artCache().fixtures.get(o);
   const fade=o.kind==='tree'&&actors.some(p=>p.y<o.y+o.ry&&p.y>o.y-102*(o.scale||1)&&Math.abs(p.x-o.x)<48*(o.scale||1))||
-   ['statue','column','banner'].includes(o.kind)&&actors.some(p=>p.y<o.y+o.ry&&p.y>o.y-(o.kind==='statue'?126:65)&&Math.abs(p.x-o.x)<o.rx+6);
+   ['statue','column','banner','hive-rock'].includes(o.kind)&&actors.some(p=>p.y<o.y+o.ry&&p.y>o.y-(o.kind==='statue'?126:65)&&Math.abs(p.x-o.x)<o.rx+6);
   return {depth:o.y+o.ry,paint:()=>{c.save();if(fade)c.globalAlpha=.38;c.drawImage(creepImage?.(o,a)||a.image,Math.round(a.x),Math.round(a.y));if(o.kind==='lantern')lanternGlow(c,o,time);c.restore();}};
  });
 }
@@ -333,11 +321,12 @@ export function drawMoonblossomMap(c){
  // not one-pixel world-art scanlines (those gap when the radar raster ratio
  // is noninteger). Mark each blocked wall mouth as a dark violet aperture.
  const ellipse=(x,y,rx,ry,fill,stroke=false)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=3;c.stroke();}};
- r(c,0,0,560,520,'#10182a');
+ r(c,0,0,MOONBLOSSOM_BOUNDS.w,MOONBLOSSOM_BOUNDS.h,'#10182a');
  c.beginPath();SANCTUM_FLOOR.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle='#807596';c.fill();c.strokeStyle='#b2a3c5';c.lineWidth=3;c.stroke();
  const {x,y,rx,ry}=SANCTUM_RUNE;ellipse(x,y,rx,ry,'#655487','#e3c0ff');
  c.beginPath();c.moveTo(x,y-9);c.lineTo(x+12,y);c.lineTo(x,y+9);c.lineTo(x-12,y);c.closePath();c.fillStyle='#f1d4ff';c.fill();
  for(const o of SANCTUM_FIXTURES){if(o.kind==='tree')ellipse(o.x,o.y,o.rx+8,o.ry+5,'#ce75b6');else if(o.kind==='lantern')ellipse(o.x,o.y,5,5,'#eec593');else r(c,o.x-o.rx,o.y-o.ry,o.rx*2,o.ry*2,o.kind==='statue'?'#e1cfdd':'#493b5b');}
  for(const h of STALKER_HOLES){const f=h.foot;r(c,f.left,f.top,f.right-f.left,f.bottom-f.top,'#302341');ellipse(h.x,h.y-8,10,7,'#9675b1');ellipse(h.x,h.y-8,7,5,'#21152e');r(c,h.x-1,h.y-7,2,2,'#bda1d6');}
+ for(const v of HIVE_VENTS)ellipse(v.x,v.y,v.rx,v.ry,'#21152e','#805890');
  const h=MOONBLOSSOM_HEARTH;r(c,h.x-13,h.y-8,26,16,'#67d3ac');r(c,h.x-7,h.y-3,14,6,'#164d47');
 }

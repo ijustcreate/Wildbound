@@ -1,3 +1,4 @@
+import {drawBrinebellArch,brinebellArchVisible} from './brinebell-stone-arch.mjs';
 import {iriDreamGeometry,iriDreamVisible,iriDreamActors,iriDreamDiscovered,IRI_PRIMARY} from './iri-dream.mjs';
 import {drawIriCircle,drawIriCandle} from './iri-dream-art.mjs';
 import {railwaySurface} from './railway-water.mjs';
@@ -12,7 +13,7 @@ import {drawBeachGull} from './beach-art.mjs';
 import {drawFiddleNotes} from './brinebell-fiddle.mjs';
 import {paintHouseAO} from './ambient-occlusion.mjs';
 import {drawHouseWall,drawHouseFloor,houseFenceBands,drawHouseFenceBand,isVerticalHouseFence} from './house-architecture-art.mjs';
-import {BRINEBELL_FIELD_FENCES,BRINEBELL_WOOD_PIERS,brinebellSurface,BRINEBELL_DOCKS,OWNED_PIER,BRINEBELL_ROADS,brinebellBuildings,townScale,surveyPoint} from './brinebell-layout.mjs';
+import {stoneBridgeDeck,BRINEBELL_FIELD_FENCES,BRINEBELL_WOOD_PIERS,brinebellSurface,BRINEBELL_DOCKS,OWNED_PIER,BRINEBELL_ROADS,brinebellBuildings,townScale,surveyPoint} from './brinebell-layout.mjs';
 import {BRINEBELL_REFERENCE as frame} from './brinebell-reference-plan.mjs';
 import {chimneySmoke,yardPlanting,harborGardenSubjects} from './brinebell-gardens.mjs';
 import {drawHarborBuilding} from './brinebell-buildings-art.mjs';
@@ -119,7 +120,11 @@ export function drawBrinebellGround(c,g,bounds){
  }
 }
 // The arch is composited after the lower water actors and before upper walkers.
-export function drawBrinebellStoneBridge(c,g,bounds){if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom)return;for(const h of brinebellBuildings(g.trainTest.design))for(const f of h.furniture)if(f.brinebellPart==='stonebridge'&&overlaps(bounds,f))drawBrinebellFixture(c,f);}
+function activeStoneArch(g){return brinebellBuildings(g.trainTest.design).some(h=>h.furniture.some(f=>f.brinebellPart==='stonebridge'&&!f.destroyed));}
+export function drawBrinebellStoneBridge(c,g,bounds){
+ if(!g.trainTest?.design.wildLands||g.trainTest.design.activeRoom||!brinebellArchVisible(stoneBridgeDeck,bounds)||!activeStoneArch(g))return;
+ drawBrinebellArch(c,stoneBridgeDeck);
+}
 function iriSubjects(g,bounds,animator,owners){
  const geom=iriDreamGeometry(g),result=[];
  if(!geom||!overlaps(bounds,{x:geom.floor.x-80,y:geom.floor.y-180,w:geom.floor.w+160,h:geom.floor.h+260}))return result;
@@ -139,6 +144,7 @@ export function brinebellSubjects(g,bounds,animator,owners,treeOpacity=()=>1){
   c.save();c.globalAlpha*=alpha;drawHarborTree(c,tree,g,apple);c.restore();
  };
  const result=harborWoodland(bounds).map(tree=>({depth:tree.rootY,brinebellPaint:c=>treePaint(c,tree)}));
+ if(brinebellArchVisible(stoneBridgeDeck,bounds)&&activeStoneArch(g))result.push({depth:stoneBridgeDeck.y+stoneBridgeDeck.h-2,brinebellPaint:c=>drawBrinebellArch(c,stoneBridgeDeck,true)});
  result.push(...harborGardenSubjects(bounds,g.time||0),...iriSubjects(g,bounds,animator,owners));
  const night=timeOfDay(g)==='night';
  const lampStrength=brinebellLampStrength(g);

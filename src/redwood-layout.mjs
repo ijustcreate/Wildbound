@@ -85,22 +85,22 @@ export const REDWOOD_TRAILS=[
 export const REDWOOD_DECKS=[
  platform(1,'first-hollow',146,36,45,35),
  platform(1,'feather-bend',99,-43,33,26),
- platform(1,'bend-hollow',215,-119,43,34),
+ platform(1,'bend-hollow',215,-119,50,39),
  platform(1,'fern-landing',276,-195,30,25),
  platform(1,'rook-perch',83,-140,38,30),
- platform(2,'bend-upper',215,-114,45,33),
+ platform(2,'bend-upper',215,-114,53,41),
  platform(2,'split-oak',284,-210,36,33),
- platform(2,'third-hollow',385,-318,49,36),
+ platform(2,'third-hollow',385,-318,58,43),
  platform(2,'side-nest',471,-268,42,33),
  platform(2,'hemlock',306,-313,37,32),
- platform(3,'third-upper',385,-312,50,37),
- platform(3,'bridge-turn',314,-392,42,35),
- platform(3,'village',180,-474,75,57),
- platform(3,'owl-house',50,-445,44,37),
+ platform(3,'third-upper',385,-312,62,44),
+ platform(3,'bridge-turn',314,-392,54,43),
+ platform(3,'village',180,-474,104,78),
+ platform(3,'owl-house',50,-445,57,47),
  // Branch the inhabited landing into a wider village with its own satellite roosts.
- platform(3,'west-roost',-92,-400,43,34),
- platform(3,'flower-turn',465,-410,36,29),
- platform(3,'blossom-roost',545,-544,48,37),
+ platform(3,'west-roost',-92,-400,50,39),
+ platform(3,'flower-turn',465,-410,44,35),
+ platform(3,'blossom-roost',545,-544,58,44),
  platform(4,'crown-top',181,-470,46,36),
  platform(4,'crown-outlook',119,-541,34,29),
 ];
@@ -114,12 +114,12 @@ export const REDWOOD_SPANS=[
  segment(2,'bridge',284,-210,385,-318,17),
  segment(2,'branch',385,-318,471,-268,19),
  segment(2,'branch',284,-210,306,-313,19),
- segment(3,'branch',385,-312,314,-392,22),
- segment(3,'bridge',314,-392,180,-474,20),
- segment(3,'bridge',180,-474,50,-445,17),
- segment(3,'bridge',50,-445,-92,-400,17),
- segment(3,'bridge',385,-312,465,-410,18),
- segment(3,'bridge',465,-410,545,-544,18),
+ segment(3,'branch',385,-312,314,-392,24),
+ segment(3,'bridge',314,-392,180,-474,23),
+ segment(3,'bridge',180,-474,50,-445,20),
+ segment(3,'bridge',50,-445,-92,-400,20),
+ segment(3,'bridge',385,-312,465,-410,21),
+ segment(3,'bridge',465,-410,545,-544,21),
  segment(4,'branch',181,-470,119,-541,19),
 ];
 
@@ -138,9 +138,9 @@ export const REDWOOD_GUIDE=[
 ].map(([tier,x,y])=>({tier,...redwoodPoint(x,y)}));
 
 export const REDWOOD_HOMES=[
- {...redwoodPoint(172,-501),tier:3,kind:'cottage',width:66,depth:30},
+ {...redwoodPoint(162,-505),tier:3,kind:'cottage',width:76,depth:34,raised:9},
  {...redwoodPoint(52,-467),tier:3,kind:'owl',width:44,depth:23},
- {...redwoodPoint(208,-485),tier:3,kind:'bear',width:43,depth:23},
+ {...redwoodPoint(228,-495),tier:3,kind:'bear',width:50,depth:28,raised:8},
 ];
 export const REDWOOD_ELDER={...redwoodPoint(164,-452),tier:3,id:'elder',name:'Elder Bracken'};
 export const REDWOOD_OWL={...redwoodPoint(45,-437),tier:3,id:'owl',name:'Wrenwood'};
@@ -194,19 +194,15 @@ export function redwoodDockingDeck(span,end){
 
 // Keep both thresholds inside their landings, but stop the bridge at the planked deck edge.
 export function redwoodBridgeThresholds(span){
- return [0,1].map(end=>{
-  const deck=redwoodDockingDeck(span,end);
-  if(!deck)return end;
-  let inside=end,outside=.5;
-  const a=span.a,b=span.b;
-  if(ellipseHit((a.x+b.x)/2,(a.y+b.y)/2,deck,-5))return end;
-  for(let step=0;step<9;step++){
-   const t=(inside+outside)/2;
-   if(ellipseHit(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,deck,-5))inside=t;
-   else outside=t;
-  }
+ const limits=[0,1].map(end=>{
+  const deck=redwoodDockingDeck(span,end);if(!deck)return end;
+  let inside=end,outside=1-end;
+  const a=span.a,b=span.b,hit=t=>ellipseHit(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,deck,-5);
+  if(hit(outside))return outside;
+  for(let step=0;step<11;step++){const t=(inside+outside)/2;if(hit(t))inside=t;else outside=t;}
   return inside;
  });
+ if(limits[0]>=limits[1]){const mid=(limits[0]+limits[1])*.5;return [mid,mid];}return limits;
 }
 
 export function redwoodGroundBlocked(x,y,radius=0,height=0){
@@ -220,6 +216,34 @@ export function redwoodGroundBlocked(x,y,radius=0,height=0){
  return height<REDWOOD_LOG.height&&logDx<61+radius&&logDy<19+radius&&logDy>12-radius;
 }
 
+// One shared landing rail plan serves native art, collision and safe restore.
+const landingRailPlans=new WeakMap();
+export function redwoodGuardKeepsOpening(deck,[x,y]){
+ return REDWOOD_SPANS.every(span=>{
+  if(span.tier!==deck.tier)return true;
+  const other=redwoodDockingDeck(span,0)===deck?span.b:redwoodDockingDeck(span,1)===deck?span.a:null;
+  if(!other)return true;
+  const vx=other.x-deck.x,vy=other.y-deck.y;
+  return (vx*x+vy*y)/(Math.hypot(x,y)*Math.hypot(vx,vy))<.79;
+ });
+}
+export function redwoodLandingFrontSegments(deck){
+ let result=landingRailPlans.get(deck);if(result)return result;
+ const {rx,ry}=deck,sectors=[[[-.88,.36],[-.69,.60],[-.43,.82]],[[-.28,.88],[0,.96],[.28,.88]],[[.43,.82],[.69,.60],[.88,.36]]];
+ result=deck.tier===3?sectors.map(s=>s.map(([u,v])=>[u*rx,v*ry])).filter(points=>points.every(p=>redwoodGuardKeepsOpening(deck,p))):[];
+ landingRailPlans.set(deck,result);return result;
+}
+export function redwoodLandingRailBlocked(tier,x,y,radius=0,from=null){
+ if(tier!==3)return false;
+ for(const deck of surfaces[3].decks){if(Math.abs(x-deck.x)>deck.rx+radius+7||Math.abs(y-deck.y)>deck.ry+radius+7)continue;
+  for(const points of redwoodLandingFrontSegments(deck))for(let i=1;i<points.length;i++){
+   const [a,b]=[points[i-1],points[i]],dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;
+   const dist=(u,v)=>{const px=u-deck.x-a[0],py=v-deck.y-a[1],t=Math.max(0,Math.min(1,(px*dx+py*dy)/(l||1)));return (px-dx*t)**2+(py-dy*t)**2;};
+   const next=dist(x,y),r=(radius+2)**2;if(next>=r)continue;
+   if(from&&dist(from.x,from.y)<r&&next>=dist(from.x,from.y))continue;return true;
+  }
+ }return false;
+}
 export function redwoodHomeBlocked(tier,x,y,radius=0){
  return REDWOOD_HOMES.some(home=>tier===home.tier&&Math.abs(x-home.x)<home.width/2+radius&&
   y>home.y-home.depth-radius&&y<home.y+radius);

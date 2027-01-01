@@ -1,4 +1,4 @@
-import {ARENA_SEATING,arenaFighter} from './diagon-arena-layout.mjs';
+import {ARENA_SEATING,arenaFighter,arenaFloorProjection} from './diagon-arena-layout.mjs';
 import {facingIndex} from './player-motion.mjs';
 import {drawPitchSpectator} from './quidditch-spectators.mjs';
 
@@ -62,7 +62,7 @@ export function drawArenaSpectators(renderer,g,bounds,queue=null){
   for(const seat of seats){
    const seed=seat.i*3+index*5,delay=.09+(seed%5)*.045;
    const cheering=!!action&&(seed+action.event.id)%5<(action.event.kind==='knockout'?3:2)&&action.age>=delay&&action.age<=delay+.56;
-   const paint=()=>drawPitchSpectator(renderer.ctx,seat.x,seat.y-(cheering?2:0),view.direction,seed%6,index===1?'violet':'gold',cheering);
+   const paint=()=>drawPitchSpectator(renderer.ctx,seat.x,seat.y+arenaFloorProjection(bench.x,bench.y)-(cheering?2:0),view.direction,seed%6,index===1?'violet':'gold',cheering);
    stats.painted++;if(cheering)stats.cheering++;
    if(queue)queue.push({depth:seat.y,paint});else paint();
   }

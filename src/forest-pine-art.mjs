@@ -64,9 +64,11 @@ const fans = [
 export function paintConiferBough(c,x,y,dx,dy,depth,palette,{shade=4,highlights=false,snow=false}={}) {
   raster(c, Bough, x, y, dx, dy, depth, palette[shade - 3]);
   raster(c, Face, x, y - .45, dx * .97, dy, depth * .88, palette[shade]);
-  if (highlights) {
-    for (let i = 0; i < Tips.length; i++) raster(c, Tips[i], x, y - .2, dx, dy, depth * .9, palette[shade + Number(i === 1)]);
-  }
+  // Staggered needle fans and shaded branch faces follow the original
+  // branch geometry. Their finest lit tips use the same native seven-color
+  // ramp, not a detached horizontal highlight strip.
+  for (let i=0;i<Tips.length;i++) raster(c,Tips[i],x,y-.25,dx,dy,depth*.90,
+    palette[Math.min(6, shade + (highlights&&i===1?2:highlights?1:0))]);
   if (snow) {
     raster(c, Snow, x, y - 1, dx * .98, dy, depth * 1.13, '#849bb7');
     raster(c, Snow, x, y - 2, dx * .94, dy, depth * .99, '#cadbec');
@@ -89,7 +91,7 @@ export function paintPineTier(c, x, y, rx, ry, palette, seed, { top = false, sno
     const bend = Math.sin(seed * 3.7 + i * 2.1);
     const shade = Math.max(3, value - Number(tx * flip > 0));
     branch(sx * flip, sy, tx * flip * (1 + reach * side), ty + lean * side + bend * .13,
-      width * (1 + bend * .13) * (top ? .77 : 1), shade, i === 3 || i === 6,
+      width * (1 + bend * .13) * (top ? .82 : 1.04), shade, i === 3 || i === 6,
       i === 2 || i === 3 || i === 6 || i === 1 && bend > 0);
   }
 }

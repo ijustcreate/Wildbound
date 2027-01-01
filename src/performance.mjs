@@ -1,42 +1,35 @@
+import {setGpuProfilingEnabled,resetGpuProfiling} from './gpu-performance.mjs';
 // Small bounded diagnostics: measurements are opt-in and never saved with a game.
 export class FrameMetrics {
   constructor() {
-    this.enabled = false;
-    this.samples = {};
+    this._enabled = false;
+    this.samples = Object.create(null);
     this.last = 0;
   }
+  get enabled(){return this._enabled;}
+  set enabled(value){this._enabled=!!value;setGpuProfilingEnabled(this._enabled);}
   record(name, ms) {
-    if (!this.enabled) return;
-    const list = (this.samples[name] ||= []);
-    list.push(ms);
-    if (list.length > 240) list.shift();
+    if (!this.enabled||!Number.isFinite(ms)) return;
+    let ring=this.samples[name];
+    if(!ring)ring=this.samples[name]={data:new Float64Array(240),count:0,next:0};
+    ring.data[ring.next]=ms;ring.next=(ring.next+1)%240;ring.count=Math.min(240,ring.count+1);
   }
   measure(name, fn) {
     if (!this.enabled) return fn();
     const t = performance.now();
-    try {
-      return fn();
-    } finally {
-      this.record(name, performance.now() - t);
-    }
+    try {return fn();} finally {this.record(name, performance.now() - t);}
   }
   summary() {
-    return Object.entries(this.samples)
-      .map(([name, list]) => {
-        const s = [...list].sort((a, b) => a - b);
-        return `${name}: ${(s.reduce((a, b) => a + b, 0) / s.length).toFixed(1)} / ${s[Math.floor((s.length - 1) * 0.95)].toFixed(1)} ms`;
-      })
-      .join(" · ");
+    return Object.keys(this.samples).map(name=>{const s=this.stats(name);return s?name+': '+s.mean.toFixed(1)+' / '+s.p95.toFixed(1)+' ms':'';}).join(" · ");
   }
   stats(name) {
-    const list = this.samples[name] || [];
-    if (!list.length) return null;
-    const sorted = [...list].sort((a,b)=>a-b);
-    return {count:list.length,mean:list.reduce((a,b)=>a+b,0)/list.length,
-      p95:sorted[Math.ceil(sorted.length*.95)-1],max:sorted.at(-1),
-      over33:list.filter(ms=>ms>33.34).length};
+    const ring=this.samples[name];if(!ring?.count)return null;
+    const values=ring.data.subarray(0,ring.count),sorted=Array.from(values).sort((a,b)=>a-b);
+    const percentile=p=>sorted[Math.ceil(sorted.length*p)-1];
+    let total=0,over33=0,over50=0;for(const ms of values){total+=ms;if(ms>33.34)over33++;if(ms>50)over50++;}
+    return {count:ring.count,mean:total/ring.count,median:percentile(.5),p95:percentile(.95),p99:percentile(.99),max:sorted.at(-1),over33,over50};
   }
-  reset() { this.samples = {}; }
+  reset(){this.samples=Object.create(null);resetGpuProfiling();}
 }
 export class FixedClock {
   constructor(step = 1 / 60) {

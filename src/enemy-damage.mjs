@@ -1,3 +1,4 @@
+import {damageLeagueNpc} from './diagon-arena-league.mjs';
 import {damageAshenBoss} from './ashen-duel.mjs';
 import {crabShellDamage,crabShellGuarded,noteArmoredCrabHit} from './crab-shell-defense.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
@@ -24,6 +25,7 @@ import {angerNorthernSquid} from './northern-rail.mjs';
 import {spawnParticleEffect} from './particles.mjs';
 export const DAMAGE_COLORS={physical:'#fff2cf',magic:'#c6a3ff',fire:'#ff9b57',ice:'#7ee5ff',poison:'#ade96e',spectral:'#7ebaff'};
 export function damageEnemy(target,amount,type='physical',context){
+  if(target?.arenaLeagueNpc)return damageLeagueNpc(target,amount,type,context);
   const ownerSource=context?.p||context?.g?.players?.find(p=>p.id===context?.shot?.owner);
   if(!context?.shot&&trainOutsideCombatBlocked(context?.g,ownerSource,target))return 0;
   if(target.ashenDuelBoss)return damageAshenBoss(target,amount,context);

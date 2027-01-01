@@ -1,169 +1,62 @@
-// Shellreef's original continuous underground colony. Coordinates are local
-// floor-space; visual, collision, map, entry and AI all use the same geometry.
+// 1:1 Shellreef underground registration from Felix's orange-solid outline.
+// Cropped annotation mouth fit 6.14953 units/image px; rounded to 6.15.
+// Local -> exact surface translation, no map scaling, warping or camera offsets.
+import {olthoiIslandMargin} from './olthoi-island-layout.mjs';
+import {HIVE_FLOOR_FIELD} from './olthoi-hive-contour.mjs';
+export const HIVE_LAYOUT_VERSION=2;
+export const HIVE_SURFACE_ORIGIN=Object.freeze({x:15640,y:-2810});
 export const OLTHOI_HIVE_ROOM='shellreef-hive';
 export const OLTHOI_HIVE_NAME='Shellreef · Underhive';
-export const OLTHOI_HIVE_BOUNDS=Object.freeze({x:0,y:0,w:1280,h:768,left:0,top:0,right:1280,bottom:768});
-export const OLTHOI_HIVE_ENTRANCES=Object.freeze([
- {id:'watch',name:'Watch Islet',surface:{x:16450,y:-2344},mouth:{x:16450,y:-2380},inside:{x:100,y:387},landing:{x:132,y:393}},
- {id:'hive',name:'Hive Islet',surface:{x:17675,y:-2338},mouth:{x:17675,y:-2390},inside:{x:1183,y:388},landing:{x:1149,y:395}},
- {id:'scythe',name:'Scythe Reef',surface:{x:18020,y:-1235},mouth:{x:18020,y:-1300},inside:{x:1170,y:635},landing:{x:1137,y:635}},
-]);
-// The shafts are kept at their old exact coordinates. These irregular
-// excavations track the topography of the Shellreef island cluster: dry
-// basalt under each island, lower water-worn cuts under the channels.
-const chamber=(id,name,tint,x,y,rx,ry,points)=>({id,name,tint,x,y,rx,ry,points});
-export const HIVE_CHAMBERS=Object.freeze([
- chamber('watch-entry','Watch shaft','stone',112,391,80,76,[[43,370],[58,348],[82,339],[96,318],[128,321],[148,343],[164,350],[176,379],[163,417],[145,437],[109,444],[74,426],[53,409]]),
- chamber('sentry','Claw-cut junction','shell',302,389,114,102,[[204,363],[211,330],[236,319],[261,300],[286,319],[319,307],[347,324],[365,353],[400,365],[415,399],[389,433],[363,451],[340,448],[306,476],[272,451],[231,450],[205,414]]),
- chamber('scout','Salt Scouts’ Watch','wet',284,159,113,101,[[173,146],[185,112],[216,105],[234,75],[267,62],[289,87],[322,83],[346,100],[364,136],[391,152],[379,187],[353,206],[318,231],[284,245],[249,228],[225,220],[194,193]]),
- chamber('nursery','First brood','egg',325,626,142,108,[[181,612],[199,563],[231,547],[269,523],[302,539],[344,523],[381,546],[403,580],[451,594],[456,635],[426,659],[406,701],[363,731],[343,714],[301,736],[262,722],[228,689],[200,677]]),
- chamber('hub','Tide-cut Galleries','wet',592,393,129,113,[[460,356],[483,318],[526,303],[557,319],[594,296],[631,313],[664,295],[690,323],[715,359],[725,389],[706,417],[688,455],[646,473],[621,491],[586,475],[558,486],[525,461],[491,460],[469,431],[452,407]]),
- chamber('east-guard','Resin Bastion','shell',897,408,109,96,[[789,381],[807,345],[831,330],[853,314],[881,334],[917,313],[949,330],[975,362],[1033,391],[1030,424],[1008,449],[968,450],[948,468],[918,487],[880,481],[854,464],[818,462],[790,428]]),
- chamber('east-entry','Hive shaft','stone',1167,391,82,78,[[1087,352],[1111,325],[1142,321],[1157,307],[1186,321],[1203,346],[1230,354],[1243,381],[1231,414],[1211,438],[1183,449],[1147,439],[1118,423],[1091,407]]),
- chamber('royal','The Old Matron’s Vault','royal',939,169,208,120,[[729,153],[755,119],[789,101],[808,71],[849,54],[879,65],[906,44],[934,48],[953,36],[980,52],[1004,45],[1034,71],[1073,83],[1099,120],[1129,142],[1138,181],[1110,207],[1081,239],[1056,253],[1025,274],[992,259],[961,287],[931,270],[899,281],[862,255],[829,255],[798,220],[766,218],[742,191]]),
- chamber('brood','Lower egg vault','egg',889,631,152,104,[[753,599],[782,559],[808,553],[828,529],[861,535],[896,515],[924,539],[960,552],[984,583],[1015,594],[1039,623],[1012,654],[982,676],[969,706],[927,730],[894,717],[862,735],[829,714],[799,702],[774,670],[748,639]]),
- chamber('vent','Sea-breath fissure','wet',589,151,93,81,[[489,151],[507,121],[528,104],[548,80],[577,74],[604,82],[623,63],[645,85],[680,107],[688,138],[670,167],[641,177],[628,207],[596,227],[565,205],[544,216],[515,192]]),
- chamber('scythe-entry','Scythe shaft','stone',1163,637,81,76,[[1081,611],[1100,579],[1131,564],[1154,567],[1174,556],[1204,577],[1227,602],[1240,632],[1223,658],[1198,681],[1169,698],[1140,681],[1115,680],[1090,653]]),
- chamber('drowned-cut','Drowned excavation','wet',616,275,88,72,[[510,267],[536,232],[569,224],[591,209],[615,235],[638,225],[677,243],[698,274],[682,315],[653,332],[624,323],[597,342],[563,326],[538,311]]),
- chamber('blind-pocket','Collapsed claw pocket','stone',434,230,40,34,[[397,221],[410,204],[434,199],[455,210],[471,233],[454,252],[431,263],[408,251]]),
- chamber('miner-pocket','Abandoned prospect','wet',443,495,39,43,[[412,487],[420,466],[444,459],[463,471],[480,492],[470,520],[444,532],[418,517]]),
- chamber('sentry-scrape','Spent shell pocket','shell',162,501,34,38,[[132,488],[142,472],[166,467],[187,481],[195,501],[183,519],[162,533],[141,518]]),
- chamber('east-scrape','Worker spoil pocket','egg',1210,505,33,36,[[1181,493],[1190,475],[1209,469],[1227,484],[1238,504],[1228,524],[1208,535],[1188,522]]),
- chamber('old-gallery','Flooded haulway','wet',696,568,92,67,[[610,547],[628,513],[656,501],[681,513],[711,495],[744,517],[765,535],[798,560],[801,595],[770,617],[745,645],[707,641],[684,624],[658,622],[624,594]]),
-]);
-const tunnel=(id,points)=>({id,points});
-export const HIVE_TUNNELS=Object.freeze([
- tunnel('watch-cut',[[112,391,39],[168,408,37],[214,399,30],[254,375,36],[302,389,39]]),
- tunnel('west-haul',[[302,389,42],[395,402,31],[436,389,25],[471,379,35],[538,391,39],[592,393,37]]),
- tunnel('dry-bypass',[[592,393,43],[653,418,35],[701,430,30],[752,409,26],[787,390,34],[850,394,42],[897,408,44]]),
- tunnel('east-shaft-cut',[[897,408,42],[977,392,34],[1026,382,28],[1074,403,38],[1117,396,32],[1167,391,38]]),
- tunnel('scout-claw-cut',[[302,389,40],[283,340,31],[292,292,31],[265,253,27],[278,202,37],[284,159,43]]),
- tunnel('blind-pocket-cut',[[378,170,28],[397,192,24],[413,210,23],[434,230,23]]),
- tunnel('prospect-crawl',[[474,586,30],[461,553,22],[446,532,20],[443,495,24]]),
- tunnel('scout-vent-cut',[[284,159,39],[372,151,25],[420,125,19],[470,128,23],[514,145,36],[589,151,38]]),
- tunnel('north-vent',[[589,151,38],[662,167,29],[700,190,22],[752,171,30],[807,168,39],[939,169,44]]),
- tunnel('drowned-spine',[[589,151,32],[605,219,39],[616,275,49],[598,332,34],[592,393,42]]),
- tunnel('royal-neck',[[897,408,41],[876,365,27],[897,320,28],[885,285,30],[874,241,38],[939,169,50]]),
- tunnel('nursery-cut',[[302,389,42],[309,467,28],[288,514,31],[307,565,40],[325,626,44]]),
- tunnel('nursery-haul',[[325,626,42],[398,594,36],[474,586,32],[523,569,23],[560,543,32],[590,556,40]]),
- tunnel('lower-dry-notch',[[590,556,36],[561,524,24],[566,487,30],[592,441,36],[592,393,40]]),
- tunnel('flooded-old-haul',[[590,556,39],[648,562,34],[696,568,45],[749,598,36],[817,621,40],[889,631,45]]),
- tunnel('brood-neck',[[897,408,39],[872,466,28],[884,513,32],[887,537,41],[889,631,45]]),
- tunnel('sentry-side-scrape',[[168,408,27],[179,445,21],[158,473,19],[162,501,24]]),
- tunnel('east-side-scrape',[[1167,391,29],[1190,445,21],[1215,470,18],[1210,505,24]]),
- tunnel('scythe-haul',[[889,631,43],[986,640,36],[1034,615,27],[1080,633,31],[1163,637,41]]),
-]);
-// Water levels are geological (not walls) and share exact geometry with
-// render/map/physics. The old undersea routes remain optional swim paths.
-// Outer 12–26 units are shallow; interiors are genuinely deep.
-export const HIVE_POOLS=Object.freeze([
- {id:'scout-sump',name:'Salt seep',edge:11,points:[[189,133],[211,110],[242,114],[250,146],[236,176],[210,183],[194,160]]},
- {id:'sea-breath',name:'Sea-breath fissure',edge:18,points:[[537,97],[561,90],[582,99],[609,87],[638,105],[655,126],[642,148],[614,161],[588,152],[560,162],[538,142]]},
- {id:'drowned-cut',name:'Drowned excavation',edge:15,points:[[542,265],[565,240],[596,236],[620,243],[650,241],[677,266],[661,294],[641,318],[615,309],[589,324],[562,308],[544,289]]},
- {id:'old-haul',name:'Flooded haulway',edge:17,points:[[620,550],[648,528],[678,530],[703,514],[733,534],[760,551],[775,579],[751,611],[721,624],[692,613],[666,608],[641,587]]},
- {id:'miner-seep',name:'Prospect seep',edge:9,points:[[421,480],[436,470],[451,477],[455,491],[441,501],[426,497]]},
- {id:'brood-sump',name:'Brood sump',edge:9,points:[[956,685],[979,671],[998,653],[1006,675],[992,700],[970,713]]},
-]);
-// Deprecated compatibility export: no inspectable objects or collision remain.
+export const OLTHOI_HIVE_BOUNDS=Object.freeze({x:0,y:0,w:3272,h:2620,left:0,top:0,right:3272,bottom:2620});
+export const hiveSurfaceCoordinates=(x,y)=>({x:x+HIVE_SURFACE_ORIGIN.x,y:y+HIVE_SURFACE_ORIGIN.y});
+export const hiveLocalCoordinates=(x,y)=>({x:x-HIVE_SURFACE_ORIGIN.x,y:y-HIVE_SURFACE_ORIGIN.y});
+export const OLTHOI_HIVE_ENTRANCES=Object.freeze([{"id":"watch","name":"Watch Islet","surface":{"x":16450,"y":-2344},"mouth":{"x":16450,"y":-2380},"inside":{"x":810,"y":430},"landing":{"x":806,"y":400}},{"id":"hive-west","name":"Hive Islet · West","surface":{"x":17355,"y":-2200},"mouth":{"x":17355,"y":-2240},"inside":{"x":1715,"y":570},"landing":{"x":1685,"y":578}},{"id":"hive","name":"Hive Islet","surface":{"x":17675,"y":-2338},"mouth":{"x":17675,"y":-2390},"inside":{"x":2035,"y":420},"landing":{"x":2005,"y":424}},{"id":"hive-east","name":"Hive Islet · East","surface":{"x":17972,"y":-2268},"mouth":{"x":17972,"y":-2310},"inside":{"x":2332,"y":500},"landing":{"x":2362,"y":492}},{"id":"scythe","name":"Scythe Reef","surface":{"x":18020,"y":-1235},"mouth":{"x":18020,"y":-1300},"inside":{"x":2380,"y":1510},"landing":{"x":2349,"y":1513}}]);
+export const HIVE_CHAMBERS=Object.freeze([{"id":"watch-entry","name":"Watch shaft","tint":"stone","x":812,"y":430,"rx":80,"ry":80,"points":[[849,412],[855,406],[855,400],[861,400],[867,412],[763,394],[867,400],[750,406],[750,400],[756,387],[750,394],[756,381],[744,400],[744,394],[873,381],[744,387],[756,369],[879,381],[886,387],[879,375],[886,381],[750,363],[886,375],[750,357]]},{"id":"sentry","name":"Claw-cut junction","tint":"shell","x":800,"y":916,"rx":117,"ry":98,"points":[[763,867],[744,879],[744,873],[775,849],[732,886],[732,879],[750,855],[732,873],[726,879],[726,873],[787,830],[720,873],[812,824],[800,818],[898,898],[806,812],[904,898],[904,886],[818,806],[910,892],[812,800],[910,873],[830,800],[676,898]]},{"id":"scout","name":"Salt Scouts’ Watch","tint":"wet","x":590,"y":234,"rx":246,"ry":80,"points":[[590,191],[578,184],[560,184],[603,172],[621,172],[547,172],[535,172],[633,154],[633,148],[646,148],[670,160],[683,166],[480,184],[701,172],[474,172],[461,184],[455,178],[726,160],[437,184],[437,166],[424,172],[412,184],[400,191],[394,178]]},{"id":"nursery","name":"First brood","tint":"egg","x":2097,"y":689,"rx":246,"ry":191,"points":[[2103,664],[2103,646],[2152,664],[2171,658],[2196,664],[1986,652],[2220,664],[2066,560],[2054,554],[2073,541],[2239,621],[2245,615],[1962,584],[2257,615],[1974,554],[2060,504],[1968,541],[2116,486],[1968,523],[1974,510],[2171,480],[2183,480],[1956,504],[1956,486]]},{"id":"hub","name":"Tide-cut Galleries","tint":"wet","x":1685,"y":1242,"rx":154,"ry":105,"points":[[1679,1224],[1660,1218],[1648,1218],[1648,1199],[1636,1199],[1630,1193],[1617,1193],[1611,1187],[1593,1205],[1593,1187],[1581,1193],[1568,1205],[1562,1212],[1728,1119],[1747,1125],[1777,1144],[1796,1162],[1550,1212],[1796,1156],[1790,1144],[1814,1175],[1814,1168],[1814,1162],[1814,1156]]},{"id":"east-guard","name":"Resin Bastion","tint":"shell","x":2515,"y":800,"rx":148,"ry":98,"points":[[2509,781],[2503,775],[2503,769],[2503,763],[2503,756],[2515,744],[2522,738],[2509,732],[2528,726],[2515,713],[2522,707],[2509,701],[2503,695],[2515,683],[2608,707],[2595,695],[2620,713],[2614,701],[2374,781],[2374,769],[2651,738],[2638,713],[2368,763],[2362,775]]},{"id":"east-entry","name":"Hive shaft","tint":"stone","x":2337,"y":523,"rx":98,"ry":105,"points":[[2226,504],[2220,504],[2220,498],[2294,406],[2288,406]]},{"id":"royal","name":"The Old Matron’s Vault","tint":"royal","x":2964,"y":2171,"rx":246,"ry":258,"points":[[3173,2152],[3192,2122],[3204,2128],[3210,2116],[3223,2152],[3229,2152],[3223,2091],[2694,2128],[3223,2073],[2724,2030],[3216,2048],[2755,1980],[2743,1993],[2712,2036],[2749,1980],[3216,2030],[2761,1962],[3216,2023],[2731,1993],[2675,2109],[2694,2048],[2749,1962],[3235,2036],[2768,1937]]},{"id":"brood","name":"Lower egg vault","tint":"egg","x":2300,"y":1863,"rx":338,"ry":215,"points":[[2454,1845],[2122,1839],[2116,1820],[2109,1808],[2109,1784],[2103,1777],[2091,1790],[2503,1759],[2109,1728],[2515,1759],[2509,1734],[2509,1722],[2122,1679],[2522,1728],[2257,1605],[2202,1617],[2159,1636],[2380,1605],[2491,1667],[2491,1660],[2515,1679],[2503,1654],[2638,1827],[2657,1808]]},{"id":"vent","name":"Sea-breath fissure","tint":"wet","x":1470,"y":713,"rx":105,"ry":209,"points":[[1384,695],[1378,695],[1378,689],[1371,695],[1371,689],[1371,683],[1365,695],[1365,689],[1365,683],[1365,676],[1359,695],[1359,689],[1359,683],[1359,676],[1353,695],[1359,670],[1353,689],[1353,683],[1353,676],[1347,695],[1593,695],[1353,670],[1347,689],[1353,664]]},{"id":"scythe-entry","name":"Scythe shaft","tint":"stone","x":2374,"y":1501,"rx":105,"ry":105,"points":[]},{"id":"drowned-cut","name":"Drowned excavation","tint":"wet","x":240,"y":1913,"rx":184,"ry":209,"points":[[74,1894],[68,1894],[74,1851],[68,1857],[74,1833],[74,1827],[68,1833],[86,1796],[74,1802],[80,1784],[86,1765],[98,1747],[98,1740],[215,1685],[197,1685],[228,1679],[92,1728],[166,1685],[221,1673],[209,1673],[283,1673],[111,1704],[258,1667],[209,1667]]},{"id":"blind-pocket","name":"Collapsed claw pocket","tint":"stone","x":320,"y":830,"rx":80,"ry":141,"points":[[320,812],[308,806],[301,800],[308,787],[289,787],[283,781],[283,769],[289,756],[283,750],[412,812],[400,775],[394,763],[406,775],[387,750],[412,775],[271,732],[400,750],[258,732],[264,726],[258,726],[375,720],[271,713],[387,720],[369,707]]},{"id":"miner-pocket","name":"Abandoned prospect","tint":"wet","x":1421,"y":2331,"rx":271,"ry":92,"points":[[1285,2288],[1279,2288],[1273,2300],[1285,2257],[1279,2263],[1279,2257],[1267,2282],[1261,2300],[1267,2269],[1255,2306],[1279,2232],[1273,2232],[1581,2239],[1593,2245],[1599,2245],[1611,2263],[1605,2239],[1624,2276],[1624,2257],[1630,2263],[1642,2294],[1648,2300],[1654,2306],[1660,2306]]},{"id":"sentry-scrape","name":"Spent shell pocket","tint":"shell","x":1107,"y":1285,"rx":148,"ry":111,"points":[[1132,1236],[1150,1242],[1138,1230],[1162,1248],[1119,1218],[1168,1248],[1101,1212],[1168,1242],[1168,1236],[1095,1205],[1181,1242],[1089,1199],[1076,1199],[1199,1261],[1199,1248],[1205,1255],[1212,1261],[1212,1242],[1218,1248],[1046,1181],[1046,1175],[1046,1168],[1242,1267],[1027,1168]]},{"id":"east-scrape","name":"Worker spoil pocket","tint":"egg","x":2011,"y":424,"rx":98,"ry":98,"points":[[1999,394],[2005,387],[1974,406],[2005,381],[1999,381],[1993,381],[1986,381],[2036,381],[1962,406],[1980,381],[2017,369],[1956,406],[2017,363],[2054,375],[2054,369],[2054,363],[2054,357],[2073,363],[2091,381],[2085,369],[2073,351],[2091,369],[2085,357],[2097,369]]},{"id":"old-gallery","name":"Flooded haulway","tint":"wet","x":2552,"y":2429,"rx":197,"ry":111,"points":[[2571,2362],[2577,2355],[2571,2349],[2552,2343],[2589,2349],[2608,2355],[2620,2362],[2626,2362],[2546,2325],[2522,2325],[2528,2319],[2651,2362],[2663,2374],[2657,2355],[2669,2368],[2417,2411],[2485,2306],[2411,2405],[2681,2355],[2681,2343],[2398,2380],[2392,2374],[2700,2331],[2380,2355]]}]);
+export const HIVE_POOLS=Object.freeze([{"id":"watch-sump","name":"Watch outer sump","edge":11,"points":[[308,590],[295,670],[326,756],[369,812],[400,756],[375,683],[351,603]]},{"id":"north-current","name":"North tide seep","edge":17,"points":[[1199,295],[1328,320],[1390,375],[1384,443],[1316,486],[1205,449],[1132,387]]},{"id":"east-current","name":"Eastern sea fissure","edge":20,"points":[[2644,886],[2743,879],[2811,929],[2811,1015],[2768,1101],[2694,1138],[2644,1089],[2688,1009]]},{"id":"middle-seep","name":"Brood channel seep","edge":15,"points":[[1070,1236],[1125,1273],[1199,1279],[1261,1255],[1298,1298],[1242,1378],[1156,1414],[1119,1347]]},{"id":"western-sump","name":"Flooded west chamber","edge":23,"points":[[160,1790],[234,1734],[320,1765],[400,1839],[412,1962],[363,2054],[258,2091],[148,2048],[123,1919]]},{"id":"lower-haul","name":"Lower tide gallery","edge":14,"points":[[1328,2239],[1427,2263],[1525,2306],[1593,2355],[1544,2398],[1427,2380],[1341,2337]]},{"id":"south-basin","name":"Royal approach pool","edge":17,"points":[[2466,2337],[2546,2349],[2657,2392],[2694,2478],[2626,2528],[2528,2478],[2460,2417]]},{"id":"queen-eastern-seep","name":"Outer royal seep","edge":17,"points":[[3063,1759],[3130,1759],[3198,1808],[3210,1888],[3161,1968],[3106,1943],[3069,1882]]},{"id":"queen-bottom-seep","name":"Royal vault seep","edge":17,"points":[[2909,2398],[3014,2380],[3130,2392],[3167,2442],[3100,2491],[2989,2515],[2897,2478]]}]);
+export const HIVE_FIXTURES=Object.freeze([{"id":"scout-root","kind":"pillar","x":480,"y":301,"rx":13,"ry":10},{"id":"scout-shell","kind":"shell","x":929,"y":271,"rx":17,"ry":11},{"id":"sentry-spire","kind":"pillar","x":886,"y":763,"rx":12,"ry":11},{"id":"sentry-cache","kind":"shell","x":818,"y":941,"rx":16,"ry":10},{"id":"nursery-eggs-a","kind":"eggs","x":2011,"y":633,"rx":29,"ry":16},{"id":"nursery-eggs-b","kind":"eggs","x":2208,"y":787,"rx":31,"ry":18},{"id":"nursery-eggs-c","kind":"eggs","x":2288,"y":627,"rx":25,"ry":14},{"id":"hub-pillar","kind":"pillar","x":1562,"y":1365,"rx":14,"ry":10},{"id":"hub-shell","kind":"shell","x":1734,"y":1248,"rx":17,"ry":12},{"id":"vent-spire","kind":"pillar","x":1507,"y":633,"rx":15,"ry":9},{"id":"east-shell","kind":"shell","x":2571,"y":812,"rx":18,"ry":13},{"id":"royal-spire-left","kind":"royal","x":2854,"y":2048,"rx":19,"ry":15},{"id":"royal-spire-right","kind":"royal","x":3136,"y":2171,"rx":19,"ry":15},{"id":"royal-eggs-l","kind":"eggs","x":2841,"y":2276,"rx":31,"ry":17},{"id":"royal-eggs-r","kind":"eggs","x":3100,"y":2294,"rx":31,"ry":17},{"id":"brood-eggs-a","kind":"eggs","x":2245,"y":2036,"rx":30,"ry":16},{"id":"brood-eggs-b","kind":"eggs","x":2534,"y":1648,"rx":29,"ry":16},{"id":"brood-eggs-c","kind":"eggs","x":2103,"y":1507,"rx":27,"ry":16}]);
+export const HIVE_SPAWNS=Object.freeze([{"key":"scout-west","kind":"olthoi_classic_scout","role":"scout","x":646,"y":246,"group":"west"},{"key":"worker-west","kind":"olthoi_classic_worker","role":"worker","x":738,"y":953,"group":"west"},{"key":"soldier-west","kind":"olthoi_classic_soldier","role":"soldier","x":886,"y":836,"group":"west"},{"key":"guard-west","kind":"olthoi_classic_guard","role":"guard","x":1113,"y":504,"group":"west"},{"key":"nursery-a","kind":"olthoi_classic_worker","role":"worker","x":1980,"y":590,"group":"nursery"},{"key":"nursery-b","kind":"olthoi_classic_worker","role":"worker","x":2152,"y":775,"group":"nursery"},{"key":"nursery-soldier","kind":"olthoi_classic_soldier","role":"soldier","x":1986,"y":510,"group":"nursery"},{"key":"scout-vent","kind":"olthoi_classic_scout","role":"scout","x":1494,"y":892,"group":"vent"},{"key":"hub-worker","kind":"olthoi_classic_worker","role":"worker","x":2970,"y":2306,"group":"hub"},{"key":"hub-soldier","kind":"olthoi_classic_soldier","role":"soldier","x":1673,"y":1138,"group":"hub"},{"key":"guard-east","kind":"olthoi_classic_guard","role":"guard","x":2595,"y":1248,"group":"royal"},{"key":"east-soldier","kind":"olthoi_classic_soldier","role":"soldier","x":2491,"y":609,"group":"east"},{"key":"east-scout","kind":"olthoi_classic_scout","role":"scout","x":2806,"y":1046,"group":"east"},{"key":"brood-worker-a","kind":"olthoi_classic_worker","role":"worker","x":2152,"y":1993,"group":"brood"},{"key":"brood-worker-b","kind":"olthoi_classic_worker","role":"worker","x":2583,"y":1691,"group":"brood"},{"key":"brood-guard","kind":"olthoi_classic_guard","role":"guard","x":2220,"y":1408,"group":"brood"},{"key":"royal-guard-a","kind":"olthoi_classic_guard","role":"guard","x":2798,"y":2128,"group":"royal"},{"key":"royal-guard-b","kind":"olthoi_classic_guard","role":"guard","x":3118,"y":2073,"group":"royal"},{"key":"royal-soldier","kind":"olthoi_classic_soldier","role":"soldier","x":2700,"y":2398,"group":"royal"},{"key":"queen","kind":"olthoi_classic_queen","role":"queen","x":2964,"y":2171,"group":"royal"}]);
+export const HIVE_DRIPS=Object.freeze([{"x":344,"y":695,"phase":0.0},{"x":332,"y":713,"phase":0.618},{"x":363,"y":683,"phase":0.236},{"x":1279,"y":394,"phase":0.8540000000000001},{"x":1267,"y":412,"phase":0.472},{"x":1298,"y":381,"phase":0.08999999999999986},{"x":1181,"y":1310,"phase":0.5620000000000003},{"x":1168,"y":1328,"phase":0.17999999999999972},{"x":1205,"y":1298,"phase":0.798},{"x":271,"y":1913,"phase":0.41600000000000037},{"x":258,"y":1931,"phase":0.034000000000000696},{"x":289,"y":1900,"phase":0.6519999999999992},{"x":1458,"y":2325,"phase":0.2699999999999996},{"x":1445,"y":2343,"phase":0.8879999999999999},{"x":1476,"y":2312,"phase":0.5060000000000002},{"x":2571,"y":2423,"phase":0.12400000000000055},{"x":2558,"y":2442,"phase":0.7419999999999991},{"x":2589,"y":2411,"phase":0.35999999999999943},{"x":3136,"y":1857,"phase":0.9779999999999998},{"x":3124,"y":1876,"phase":0.5960000000000001},{"x":3155,"y":1845,"phase":0.2140000000000004},{"x":3032,"y":2442,"phase":0.8320000000000007},{"x":3020,"y":2460,"phase":0.4499999999999993},{"x":3050,"y":2429,"phase":0.06800000000000139},{"x":2744,"y":1078,"phase":0.327}]);
+export const HIVE_QUEEN_SITES=Object.freeze([{"x":2927,"y":2183,"eggX":2927,"eggY":2206},{"x":2921,"y":2171,"eggX":2921,"eggY":2194},{"x":3007,"y":2171,"eggX":3007,"eggY":2194}]);
+// The trace contains the entire connected open component, including all
+// irregular interior solid islands. Field stores signed distance, not image art.
+export const HIVE_TUNNELS=Object.freeze([]);
 export const HIVE_LORE=Object.freeze([]);
-export const HIVE_DRIPS=Object.freeze([
- [205,129],[239,163],[559,112],[627,121],[638,145],[559,260],[594,287],[651,277],[648,294],[641,552],[685,570],[732,552],[747,598],[972,689],[437,483],
-].map(([x,y],i)=>({x,y,phase:(i*.618)%1})));
-export const HIVE_FIXTURES=Object.freeze([
- {id:'scout-root',kind:'pillar',x:238,y:119,rx:13,ry:10},
- {id:'scout-shell',kind:'shell',x:345,y:178,rx:17,ry:11},
- {id:'sentry-spire',kind:'pillar',x:303,y:322,rx:12,ry:11},
- {id:'sentry-cache',kind:'shell',x:260,y:441,rx:16,ry:10},
- {id:'nursery-eggs-a',kind:'eggs',x:251,y:591,rx:29,ry:16},
- {id:'nursery-eggs-b',kind:'eggs',x:390,y:653,rx:31,ry:18},
- {id:'nursery-eggs-c',kind:'eggs',x:319,y:689,rx:25,ry:14},
- {id:'hub-pillar',kind:'pillar',x:590,y:333,rx:14,ry:10},
- {id:'hub-shell',kind:'shell',x:630,y:447,rx:17,ry:12},
- {id:'vent-spire',kind:'pillar',x:587,y:98,rx:15,ry:9},
- {id:'east-shell',kind:'shell',x:942,y:451,rx:18,ry:13},
- {id:'royal-spire-left',kind:'royal',x:805,y:117,rx:19,ry:15},
- {id:'royal-spire-right',kind:'royal',x:1064,y:119,rx:19,ry:15},
- {id:'royal-eggs-l',kind:'eggs',x:803,y:212,rx:31,ry:17},
- {id:'royal-eggs-r',kind:'eggs',x:1074,y:218,rx:31,ry:17},
- {id:'brood-eggs-a',kind:'eggs',x:798,y:620,rx:30,ry:16},
- {id:'brood-eggs-b',kind:'eggs',x:968,y:647,rx:29,ry:16},
- {id:'brood-eggs-c',kind:'eggs',x:885,y:693,rx:27,ry:16},
-]);
-const spawn=(key,role,x,y,group)=>({key,kind:'olthoi_classic_'+role,role,x,y,group});
-export const HIVE_SPAWNS=Object.freeze([
- spawn('scout-west','scout',278,202,'west'),spawn('worker-west','worker',348,405,'west'),
- spawn('soldier-west','soldier',328,365,'west'),spawn('guard-west','guard',395,393,'west'),
- spawn('nursery-a','worker',289,629,'nursery'),spawn('nursery-b','worker',361,602,'nursery'),
- spawn('nursery-soldier','soldier',474,586,'nursery'),
- spawn('scout-vent','scout',584,186,'vent'),spawn('hub-worker','worker',551,410,'hub'),
- spawn('hub-soldier','soldier',661,385,'hub'),spawn('guard-east','guard',852,383,'royal'),
- spawn('east-soldier','soldier',971,394,'east'),spawn('east-scout','scout',1005,420,'east'),
- spawn('brood-worker-a','worker',852,602,'brood'),spawn('brood-worker-b','worker',933,586,'brood'),
- spawn('brood-guard','guard',887,537,'brood'),
- spawn('royal-guard-a','guard',874,241,'royal'),spawn('royal-guard-b','guard',1009,244,'royal'),
- spawn('royal-soldier','soldier',752,171,'royal'),spawn('queen','queen',944,146,'royal')
-]);
-function outline(points){
- const edges=points.map(([x,y],i)=>{const [nx,ny]=points[(i+1)%points.length],dx=nx-x,dy=ny-y;return {x,y,dx,dy,ny,inv:1/(dx*dx+dy*dy||1)};});
- return {points,edges,left:Math.min(...points.map(p=>p[0])),right:Math.max(...points.map(p=>p[0])),top:Math.min(...points.map(p=>p[1])),bottom:Math.max(...points.map(p=>p[1]))};
+const W=532,H=426,S=6.15;
+const field=Uint8Array.from(atob(HIVE_FLOOR_FIELD),c=>c.charCodeAt(0));
+export function hiveFloorMargin(x,y){
+ if(!Number.isFinite(x+y)||x<0||y<0||x>=OLTHOI_HIVE_BOUNDS.w||y>=OLTHOI_HIVE_BOUNDS.h)return -Infinity;
+ const fx=Math.min(W-1.000001,x/S),fy=Math.min(H-1.000001,y/S),ix=Math.floor(fx),iy=Math.floor(fy),u=fx-ix,v=fy-iy,k=iy*W+ix;
+ return ((field[k]*(1-u)+field[k+1]*u)*(1-v)+(field[k+W]*(1-u)+field[k+W+1]*u)*v-128)*S/4;
 }
-const chamberShapes=HIVE_CHAMBERS.map(q=>({...q,...outline(q.points)}));
-const poolShapes=HIVE_POOLS.map(q=>({...q,...outline(q.points)}));
-const segments=HIVE_TUNNELS.flatMap(q=>q.points.slice(1).map(([bx,by,br],i)=>{
- const [ax,ay,ar]=q.points[i],dx=bx-ax,dy=by-ay,r=Math.max(ar,br);
- return {ax,ay,ar,bx,by,br,dx,dy,inv:1/(dx*dx+dy*dy||1),left:Math.min(ax,bx)-r-45,right:Math.max(ax,bx)+r+45,top:Math.min(ay,by)-r-45,bottom:Math.max(ay,by)+r+45};
-}));
-// Geometry is static. Coarse spatial buckets keep both the native first
-// raster and repeated movement/projectile clearance queries local.
-const CELL=64,COLS=Math.floor(OLTHOI_HIVE_BOUNDS.w/CELL)+1,ROWS=Math.floor(OLTHOI_HIVE_BOUNDS.h/CELL)+1;
-function bucket(items,pad){
- const cells=Array.from({length:COLS*ROWS},()=>[]);
- for(const item of items){
-  const l=Math.max(0,Math.floor((item.left-pad)/CELL)),r=Math.min(COLS-1,Math.floor((item.right+pad)/CELL)),t=Math.max(0,Math.floor((item.top-pad)/CELL)),b=Math.min(ROWS-1,Math.floor((item.bottom+pad)/CELL));
-  for(let j=t;j<=b;j++)for(let i=l;i<=r;i++)cells[j*COLS+i].push(item);
- }
- return cells;
+function outline(q){
+ const points=q.points,edges=points.map(([x,y],i)=>{const [nx,ny]=points[(i+1)%points.length],dx=nx-x,dy=ny-y;return {x,y,dx,dy,ny,inv:1/(dx*dx+dy*dy||1)};});
+ return {...q,edges,left:Math.min(...points.map(p=>p[0])),right:Math.max(...points.map(p=>p[0])),top:Math.min(...points.map(p=>p[1])),bottom:Math.max(...points.map(p=>p[1]))};
 }
-const chamberBuckets=bucket(chamberShapes,45),segmentBuckets=bucket(segments,0),poolBuckets=bucket(poolShapes,12);
-const local=(grid,x,y)=>grid[Math.floor(y/CELL)*COLS+Math.floor(x/CELL)]||[];
-function margin(q,x,y,pad=45){
- if(x<q.left-pad||x>q.right+pad||y<q.top-pad||y>q.bottom+pad)return -Infinity;
+const poolShapes=HIVE_POOLS.map(outline);
+function margin(q,x,y){
  let inside=false,near=Infinity;
- for(const e of q.edges){const dx=x-e.x,dy=y-e.y;if((e.y>y)!==(e.ny>y)&&dx<dy*e.dx/e.dy)inside=!inside;
-  const u=Math.max(0,Math.min(1,(dx*e.dx+dy*e.dy)*e.inv));near=Math.min(near,(dx-e.dx*u)**2+(dy-e.dy*u)**2);}
+ for(const e of q.edges){const dx=x-e.x,dy=y-e.y;if((e.y>y)!==(e.ny>y)&&dx<dy*e.dx/e.dy)inside=!inside;const u=Math.max(0,Math.min(1,(dx*e.dx+dy*e.dy)*e.inv));near=Math.min(near,(dx-e.dx*u)**2+(dy-e.dy*u)**2);}
  return (inside?1:-1)*Math.sqrt(near);
 }
-export function hiveFloorMargin(x,y){
- if(!Number.isFinite(x+y)||x<0||x>1280||y<0||y>768)return -Infinity;
- let m=-Infinity;
- for(const q of local(chamberBuckets,x,y))m=Math.max(m,margin(q,x,y));
- for(const q of local(segmentBuckets,x,y)){if(x<q.left||x>q.right||y<q.top||y>q.bottom)continue;
-  const u=Math.max(0,Math.min(1,((x-q.ax)*q.dx+(y-q.ay)*q.dy)*q.inv));
-  m=Math.max(m,q.ar+(q.br-q.ar)*u-Math.hypot(x-q.ax-q.dx*u,y-q.ay-q.dy*u));
- }
- // Chipped organic contours. Broad uneven bites mix with small claw scallops.
- return m+4.8*Math.sin(x*.073+y*.036)+2.9*Math.sin(x*.163-y*.095)+1.3*Math.sin(x*.38+y*.24);
-}
 export function hiveWaterMargin(x,y,m=hiveFloorMargin(x,y)){
- if(m<2)return {margin:-Infinity,edge:0};
+ if(m<3)return {margin:-Infinity,edge:0};
  let best=-Infinity,edge=0,id=null;
- for(const q of local(poolBuckets,x,y)){const m=margin(q,x,y,12);if(m>best){best=m;edge=q.edge;id=q.id;}}
- return {margin:best+2.8*Math.sin(x*.098+y*.051)+1.7*Math.sin(x*.170-y*.13),edge,id};
+ for(const q of poolShapes){if(x<q.left-14||x>q.right+14||y<q.top-14||y>q.bottom+14)continue;const d=margin(q,x,y);if(d>best){best=d;edge=q.edge;id=q.id;}}
+ if(id===null)return {margin:-Infinity,edge:0};
+ // Clip to actual under-ocean geometry and preserve dry banks in the trace.
+ const surface=olthoiIslandMargin(x+HIVE_SURFACE_ORIGIN.x,y+HIVE_SURFACE_ORIGIN.y);
+ const contour=best+2.8*Math.sin(x*.098+y*.051)+1.7*Math.sin(x*.170-y*.13);
+ return {margin:Math.min(contour,m-5,-surface),edge,id};
 }
 export function hiveSurface(x,y){const q=hiveWaterMargin(x,y);return q.margin<0?'grass':q.margin<q.edge?'shallow':'water';}
-const solidFixtures=HIVE_FIXTURES;
-export function olthoiHiveBlocked(x,y,r=0){
- if(hiveFloorMargin(x,y)<r)return true;
- return solidFixtures.some(q=>Math.hypot((x-q.x)/(q.rx+r),(y-q.y)/(q.ry+r))<1);
-}
-export function hiveChamberAt(x,y){return local(chamberBuckets,x,y).find(q=>margin(q,x,y,0)>=0)?.id||'tunnel';}
+export function olthoiHiveBlocked(x,y,r=0){if(hiveFloorMargin(x,y)<r)return true;return HIVE_FIXTURES.some(q=>Math.abs(x-q.x)<q.rx+r&&Math.abs(y-q.y)<q.ry+r&&Math.hypot((x-q.x)/(q.rx+r),(y-q.y)/(q.ry+r))<1);}
+export function hiveChamberAt(x,y){let id='tunnel',best=1;for(const q of HIVE_CHAMBERS){const d=((x-q.x)/q.rx)**2+((y-q.y)/q.ry)**2;if(d<best){best=d;id=q.id;}}return id;}
 export function hiveSafePoint(x,y,r=10,dry=false){
  const valid=(x,y)=>!olthoiHiveBlocked(x,y,r)&&(!dry||hiveSurface(x,y)==='grass');
- if(valid(x,y))return {x,y};
- for(let radius=8;radius<=160;radius+=8)for(let i=0;i<Math.max(8,radius/2);i++){
-  const a=i*Math.PI*2/Math.max(8,radius/2),xx=x+Math.cos(a)*radius,yy=y+Math.sin(a)*radius;
-  if(valid(xx,yy))return {x:xx,y:yy};
- }
- return null;
+ if(valid(x,y))return{x,y};
+ for(let radius=8;radius<=300;radius+=8)for(let i=0;i<Math.max(8,radius/2);i++){const a=i*Math.PI*2/Math.max(8,radius/2),xx=x+Math.cos(a)*radius,yy=y+Math.sin(a)*radius;if(valid(xx,yy))return{x:xx,y:yy};}
+ // Legacy or corrupted coordinates beyond a newly excavated boundary.
+ const gate=OLTHOI_HIVE_ENTRANCES.reduce((a,b)=>Math.hypot(x-a.landing.x,y-a.landing.y)<Math.hypot(x-b.landing.x,y-b.landing.y)?a:b);
+ return valid(gate.landing.x,gate.landing.y)?{...gate.landing}:null;
 }
 export const hiveRoom=room=>room===OLTHOI_HIVE_ROOM;

@@ -1,3 +1,6 @@
+import {GUILD_ROOM,GUILD_CHALLENGES,GUILD_ENDLESS_ROOM,GUILD_ENDLESS_NAME,GUILD_ENDLESS_BOUNDS} from './guild-challenge-layout.mjs';
+import {guildReturnFor,guildChallengeAvailable} from './guild-challenge-runtime.mjs';
+import {drawGuildEndlessMap} from './guild-challenge-art.mjs';
 import {hiveRoom,OLTHOI_HIVE_BOUNDS,OLTHOI_HIVE_NAME,OLTHOI_HIVE_ENTRANCES} from './olthoi-hive-layout.mjs';
 import {drawOlthoiHiveMap} from './olthoi-hive-art.mjs';
 import {eventTestBoardInScene} from './event-test-scene.mjs';
@@ -66,9 +69,10 @@ function getCache(g){
 const colorForSurface=v=>({water:'#23546d',shallow:'#4a8b93',ice:'#a3c9d2',bridge:'#af9262',sand:'#bca46c',road:'#676765',path:'#a18a69',snow:'#d5e3e9',caverns:'#66747a',cave_void:'#253038'})[v]||'#526d49';
 export function fallbackCapture(g,p,canvas,pen){
  const room=g.trainTest?.design.activeRoom;
+ if(room===GUILD_ENDLESS_ROOM){const b=GUILD_ENDLESS_BOUNDS;pen.save();pen.scale(size/b.w,size/b.h);drawGuildEndlessMap(pen);pen.restore();return {left:b.x,top:b.y,width:b.w,height:b.h,x:0,y:0,w:size,h:size};}
  if(room===QUIDDITCH_ROOM){const b=QUIDDITCH_PITCH,w=b.right-b.left,h=b.bottom-b.top;pen.save();pen.scale(size/w,size/h);pen.translate(-b.left,-b.top);drawQuidditchMap(pen);pen.restore();return {left:b.left,top:b.top,width:w,height:h,x:0,y:0,w:size,h:size};}
  if(room===ASHEN_ROOM){const b=ASHEN_BOUNDS;pen.save();pen.scale(size/b.w,size/b.h);drawAshenGround(pen,0);pen.restore();return {left:b.x,top:b.y,width:b.w,height:b.h,x:0,y:0,w:size,h:size};}
- if(hiveRoom(room)){const b=OLTHOI_HIVE_BOUNDS;pen.save();pen.scale(size/b.w,size/b.h);drawOlthoiHiveMap(pen);pen.restore();return {left:b.x,top:b.y,width:b.w,height:b.h,x:0,y:0,w:size,h:size};}
+ if(hiveRoom(room)){const b=OLTHOI_HIVE_BOUNDS,scale=size/Math.max(b.w,b.h),w=b.w*scale,h=b.h*scale,x=(size-w)/2,y=(size-h)/2;pen.save();pen.translate(x,y);pen.scale(scale,scale);drawOlthoiHiveMap(pen);pen.restore();return {left:b.x,top:b.y,width:b.w,height:b.h,x,y,w,h};}
  if(flooZone(room)){const z=room==='moonblossom-sanctum'?MOONBLOSSOM_ZONE:VERDANT_ZONE,b=z.bounds;pen.save();pen.scale(size/b.w,size/b.h);pen.translate(-b.x,-b.y);z.drawMap(pen);pen.restore();return {left:b.x,top:b.y,width:b.w,height:b.h,x:0,y:0,w:size,h:size};}
  if(room===LOBBY_VISIT_ROOM){
   const b=LOBBY_VISIT_BOUNDS;pen.save();pen.scale(size/b.w,size/b.h);drawLobbyVisitMap(pen);pen.restore();
@@ -128,7 +132,7 @@ function staticMap(g,r,p,paint,now,interior){
  const room=g.trainTest?.design.activeRoom;
  // Known rooms with no full map have their own native fallback. A generic
  // surface miniature isn't an interior map.
- if(!interior&&(hiveRoom(room)||room===QUIDDITCH_ROOM||room==='wardrobe-room'||room==='diagon'||room===ALIEN_CAVE_ROOM||room===FELIX_ARCADE_ROOM||room===LOBBY_VISIT_ROOM||room===ASHEN_ROOM||flooZone(room)||!target)){
+ if(!interior&&(room===GUILD_ENDLESS_ROOM||hiveRoom(room)||room===QUIDDITCH_ROOM||room==='wardrobe-room'||room==='diagon'||room===ALIEN_CAVE_ROOM||room===FELIX_ARCADE_ROOM||room===LOBBY_VISIT_ROOM||room===ASHEN_ROOM||flooZone(room)||!target)){
   pen.clearRect(0,0,size,size);pen.radarMarks.length=0;
   const map=fallbackCapture(g,p,canvas,pen);target={x:map.x,y:map.y,w:map.w,h:map.h,world:{left:map.left,top:map.top,width:map.width,height:map.height}};
  }
@@ -197,14 +201,17 @@ function collectDots(g,p,entry,now,r,interior,interiorSight){
 export function transitionPoints(g,p,entry){
  const result=entry.markers;
  const points=result.slice(),room=g.trainTest?.design?.activeRoom;
+ const guildReturn=GUILD_CHALLENGES.find(a=>a.room===room&&guildReturnFor(g,p)?.id===a.id),returnMark=guildReturn?[{...guildReturn.return,kind:'portal'}]:[];
+ if(room===GUILD_ENDLESS_ROOM)return returnMark;
+ if(room===GUILD_ROOM)points.push(...GUILD_CHALLENGES.filter(a=>guildChallengeAvailable(a.id)).map(a=>({x:a.x,y:a.y,kind:'portal'})));
  if(room?.startsWith('hogwarts')){
   const map=hogwartsMap(room);for(const a of map?.ports||[])points.push({x:HOGWARTS_ORIGIN.x+a.x,y:HOGWARTS_ORIGIN.y+a.y,kind:'door'});
   for(const a of map?.hearths||[])points.push({x:HOGWARTS_ORIGIN.x+a.x,y:HOGWARTS_ORIGIN.y+a.y,kind:'portal'});
  }
  if(room===QUIDDITCH_ROOM)return [{...QUIDDITCH_RETURN,kind:'portal'}];
- if(room===ASHEN_ROOM)return [{...ASHEN_HEARTH,kind:'portal'}];
+ if(room===ASHEN_ROOM)return [{...ASHEN_HEARTH,kind:'portal'},...returnMark];
  if(hiveRoom(room))return OLTHOI_HIVE_ENTRANCES.map(e=>({...e.inside,kind:'door'}));
- if(flooZone(room))return [{...flooZone(room).hearth,kind:'portal'}];
+ if(flooZone(room))return [{...flooZone(room).hearth,kind:'portal'},...returnMark];
  if(room===LOBBY_VISIT_ROOM)return [{...LOBBY_VISIT_HEARTH,kind:'portal'}];
  if(room===FELIX_ARCADE_ROOM)return [{...FELIX_ARCADE_HEARTH,kind:'portal'}];
  if(room===ALIEN_CAVE_ROOM){return [{...ALIEN_CAVE_RETURN,kind:'portal'}];}
@@ -216,6 +223,7 @@ export function transitionPoints(g,p,entry){
  return points;
 }
 function boardPoint(g){
+ if(g.trainTest?.design?.activeRoom===GUILD_ENDLESS_ROOM)return null;
  if(hiveRoom(g.trainTest?.design?.activeRoom)||g.trainTest?.design?.activeRoom===QUIDDITCH_ROOM||g.trainTest?.design?.activeRoom===ASHEN_ROOM||flooZone(g.trainTest?.design?.activeRoom)||g.trainTest?.design?.activeRoom===LOBBY_VISIT_ROOM||g.trainTest?.design?.activeRoom===FELIX_ARCADE_ROOM||g.trainTest?.design?.activeRoom===ALIEN_CAVE_ROOM||!hasBoardTable(g))return null;
  const b=eventTestBoardInScene(g)||(g.trainTest?wildHomesteadBoardTable(g.trainTest.design):BOARD_TABLE);
  return b?{x:b.x+b.w/2,y:b.y+b.h/2,kind:'board'}:null;
@@ -233,6 +241,7 @@ function marker(c,x,y,kind,s=1){
  c.restore();
 }
 export function titleFor(g){
+ if(g.trainTest?.design.activeRoom===GUILD_ENDLESS_ROOM)return GUILD_ENDLESS_NAME;
  const t=g.trainTest,room=t?.design.activeRoom;
  if(onCourt(t))return t.finalGame?.western?'Maple Town · 1885':'Maple Town';
  if(room===QUIDDITCH_ROOM)return 'Quidditch Pitch';

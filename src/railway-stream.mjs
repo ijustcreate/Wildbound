@@ -1,6 +1,7 @@
 // Native ground and scenery preparation belongs off the animation thread. A
 // single prioritized worker keeps ahead of the camera without unbounded work.
 import {railwayWorkBudget,railwayArrival,railwaySpeculative} from './railway-stream-budget.mjs';
+import {RailwayReadyCache} from './railway-ready-cache.mjs';
 import {wildHomesteadSource} from './wild-homestead-layout.mjs';
 import {wildLandsTop} from './wild-north-geography.mjs';
 import {HOLLOWDEEP_BOUNDS} from './hollowdeep-gallery.mjs';
@@ -9,21 +10,8 @@ const JOB_TIMEOUT=15000;
 const COLD_WORKER_TIMEOUT=45000;
 export const RAILWAY_READY_BUDGET=128*1024*1024;
 
-function readyBytes(value){
- const image=value.ground||value;
- return (image.width||0)*(image.height||0)*4+(value.data?.byteLength||0);
-}
 function trimReadyAssets(stream,keep){
- if(stream.readyBytes<=RAILWAY_READY_BUDGET)return;
- for(const [key,value] of stream.ready){
-  if(key===keep||stream.pinned.has(key)||stream.baseline.has(key))continue;
-  const bytes=readyBytes(value);
-  if(!bytes)continue;
-  (value.ground||value).close?.();
-  stream.ready.delete(key);
-  stream.readyBytes-=bytes;
-  if(stream.readyBytes<=RAILWAY_READY_BUDGET)break;
- }
+ stream.ready.trim(stream.pinned,stream.baseline,keep,RAILWAY_READY_BUDGET);
 }
 
 export function railwayRegionInterior(cx,cy){
@@ -52,7 +40,8 @@ export function railwayStream(t){
  try{worker=new Worker(new URL('./railway-stream-worker.mjs',import.meta.url),{type:'module'});}
  catch(error){console.warn('Railway terrain worker unavailable:',error.message);disableRailwayStream(t,'unavailable');return null;}
  delete t.streamStop;
- const s={design:t.design,queue:new Map(),ready:new Map(),busy:false,errors:[],serial:0,readyBytes:0,pinned:new Set(),baseline:new Set(),baseGrass:new Map(),generation:0};
+ const ready=new RailwayReadyCache();
+ const s={design:t.design,queue:new Map(),ready,busy:false,errors:[],serial:0,get readyBytes(){return ready.bitmapBytes;},pinned:new Set(),baseline:new Set(),baseGrass:new Map(),generation:0};
  s.worker=worker;
  // One worker, one painter at a time. Let it continue a short run of
  // visible props while the main thread is busy drawing the current frame.
@@ -70,7 +59,7 @@ export function railwayStream(t){
   if(s.ready.has(key)){
    const value=s.ready.get(key);
    // Forecasting a tile is not evidence that either camera used it.
-   if(!args.prefetch){s.ready.delete(key);s.ready.set(key,value);}
+   if(!args.prefetch)s.ready.touch(key);
    return value;
   }
   const previous=s.queue.get(key);
@@ -155,12 +144,10 @@ export function railwayStream(t){
   }
   const previous=s.ready.get(data.key),value=data.value||data.bitmap||true;
   if(previous&&previous!==value){
-   s.readyBytes-=readyBytes(previous);
    (previous.ground||previous).close?.();
    s.ready.delete(data.key);
   }
   s.ready.set(data.key,value);
-  if(previous!==value)s.readyBytes+=readyBytes(value);
   trimReadyAssets(s,data.key);
   s.pump();
  };

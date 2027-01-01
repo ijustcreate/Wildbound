@@ -1,3 +1,4 @@
+import {pixelLightQuality} from './pixel-light-quality.mjs';
 // Local optical response of the carried Dreamember source. The world and
 // lens rim are already composited; no new texture, readback or gameplay state.
 const clamp=v=>Math.max(0,Math.min(1,v));
@@ -23,33 +24,35 @@ export function dreamemberFlarePose(s,w,h,time=0,reduced=false){
  }
  return {x:s.x,y:s.y,radius:s.radius,scale,pulse,edge,ghosts};
 }
-function glow(c,x,y,rx,ry,color,alpha){
+function legacyGlow(c,x,y,rx,ry,color,alpha,angle=0){
  if(alpha<=.002||rx<=0||ry<=0)return;
- c.save();c.translate(x,y);c.scale(rx,ry);c.globalAlpha=alpha;
+ c.save();c.translate(x,y);if(angle)c.rotate(angle);c.scale(rx,ry);c.globalAlpha=alpha;
  const g=c.createRadialGradient(0,0,0,0,0,1);
  g.addColorStop(0,color);g.addColorStop(.22,color+'c0');g.addColorStop(.58,color+'31');g.addColorStop(1,color+'00');
  c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
 }
-function spectralGhost(c,g,pulse){
+function legacyGhost(c,g,pulse){
  const {x,y,r,color,opacity}=g;
  c.save();c.globalAlpha=opacity*pulse;
  const lens=c.createRadialGradient(x,y,0,x,y,r);
  lens.addColorStop(0,color+'10');lens.addColorStop(.63,color+'35');lens.addColorStop(.82,color+'c0');lens.addColorStop(1,color+'00');
  c.fillStyle=lens;c.fillRect(x-r,y-r,2*r,2*r);c.restore();
 }
-export function drawDreamemberLensFlare(c,lights,w,h,time=0,reduced=false){
+export function drawDreamemberLensFlare(c,lights,w,h,time=0,reduced=false,quality=pixelLightQuality()){
  if(!lights?.length)return;
  c.save();c.beginPath();c.rect(0,0,w,h);c.clip();c.globalCompositeOperation='screen';
  for(const s of lights){
   const p=dreamemberFlarePose(s,w,h,time,reduced);if(!p)continue;
   const {x,y,scale:k,pulse,edge}=p,a=pulse*edge;
+  if(!quality.atmosphere){legacyGlow(c,x,y,18*k,13*k,'#87c3b5',a*.36);legacyGlow(c,x,y,42*k,2.9*k,'#a9e5ce',a*.58);legacyGlow(c,x,y,2.0*k,15*k,'#a6e5d6',a*.34);legacyGlow(c,x,y,4.0*k,4.0*k,'#f4ffe7',a*.83);for(const ghost of p.ghosts)legacyGhost(c,ghost,pulse);continue;}
+  // Same bounded native gradient taps, after profiling a sprite-cache approach.
   // A green-white source pin, a wide thin optical streak and a very soft
   // secondary perpendicular streak. Deliberately smaller than the actor.
-  glow(c,x,y,18*k,13*k,'#87c3b5',a*.36);
-  glow(c,x,y,42*k,2.9*k,'#a9e5ce',a*.58);
-  glow(c,x,y,2.0*k,15*k,'#a6e5d6',a*.34);
-  glow(c,x,y,4.0*k,4.0*k,'#f4ffe7',a*.83);
-  for(const g of p.ghosts)spectralGhost(c,g,pulse);
+  legacyGlow(c,x,y,18*k,13*k,'#87c3b5',a*.36);
+  legacyGlow(c,x,y,42*k,2.2*k,'#a9e5ce',a*.51,-.09);
+  legacyGlow(c,x,y,1.65*k,19*k,'#a6e5d6',a*.26,.09);
+  legacyGlow(c,x,y,3.4*k,3.4*k,'#f4ffe7',a*.83);
+  for(const g of p.ghosts)legacyGhost(c,g,pulse*.84);
  }
  c.restore();
 }

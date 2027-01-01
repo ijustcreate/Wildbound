@@ -1,9 +1,9 @@
 // Bounded ecology is room-owned expedition progress, not enemy population.
 // Identity, combat, damage, loot and authored resident actors remain native.
-import {HIVE_FIXTURES,hiveRoom,hiveSurface,hiveFloorMargin,olthoiHiveBlocked} from './olthoi-hive-layout.mjs';
+import {HIVE_FIXTURES,HIVE_QUEEN_SITES,hiveRoom,hiveSurface,hiveFloorMargin,olthoiHiveBlocked} from './olthoi-hive-layout.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clutches=HIVE_FIXTURES.filter(q=>q.kind==='eggs');
-const cap=30,royalCap=3,queenSites=[{x:944,y:146,eggX:944,eggY:169},{x:908,y:149,eggX:908,eggY:172},{x:978,y:149,eggX:978,eggY:172}];
+const cap=30,royalCap=3,queenSites=HIVE_QUEEN_SITES;
 const nurseryWorkers={'nursery-a':'nursery-eggs-a','nursery-b':'nursery-eggs-b','brood-worker-a':'brood-eggs-a','brood-worker-b':'brood-eggs-b','hub-worker':'royal-eggs-r'};
 const dry=(x,y,r=4)=>!olthoiHiveBlocked(x,y,r)&&hiveSurface(x,y)==='grass';
 function eggSite(q,i){
@@ -22,12 +22,7 @@ const face=(a,b)=>{const d=dist(a,b);if(d>.01){a.faceX=(b.x-a.x)/d;a.faceY=(b.y-
 // The only royal attendant uses the actual dry side of the tide-cut,
  // then the winding royal neck. Each waypoint is collision-checked by the
  // existing navigator; no alternate movement or teleport path.
- const royalWaypoints=[[560,416],[736,416],[784,416],[784,400],[816,400],[816,368],[832,368],[832,352],[896,352],[896,256],[960,256],[960,240],[976,240],[976,160]].map(([x,y])=>({x,y}));
- function royalRoute(g,a,goal,dt,d){
-  if(d.route===undefined||d.route===null)d.route=royalWaypoints.reduce((best,q,i)=>dist(a,q)<dist(a,royalWaypoints[best])?i:best,0);
-  const target=royalWaypoints[d.route]||goal;
-  if(walk(g,a,target,dt,.56)&&d.route<royalWaypoints.length)d.route++;
- }
+ function royalRoute(g,a,goal,dt,d){walk(g,a,goal,dt,.56);}
 function walk(g,a,goal,dt,speed=.42){
  if(dist(a,goal)<7){a.moving=false;return true;}
  const hold=a.speed;a.speed*=speed;try{navigateEnemy(g,a,goal,dt);}finally{a.speed=hold;}return false;

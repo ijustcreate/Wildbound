@@ -1,4 +1,4 @@
-import {businesses} from './maple-court.mjs';
+import {businesses,earlyBird} from './maple-court.mjs';
 import {poleView,anchor,spans} from './maple-power.mjs';
 import {cols,rows,sectionRect} from './structure-sections.mjs';
 import {bells} from './maple-woodland.mjs';
@@ -8,7 +8,7 @@ import {residents,standOpen} from './maple-court-people.mjs';
 import {drawOutdoorSunShadows} from './outdoor-lighting.mjs';
 import {addPixelShadowPolygon} from './pixel-shadow.mjs';
 import {wildHomestead} from './wild-homestead-layout.mjs';
-import {poleBroken,yardBroken,X,Y,unit,poles,play,bridge,courtStructures,inCottage,doorNear} from './maple-court.mjs';
+import {poleBroken,yardBroken,X,Y,unit,poles,play,bridge,mapleCreekBridge,mapleBridgeHeight,mapleCreekRocks,courtStructures,inCottage,doorNear} from './maple-court.mjs';
 import {borrower,parking} from './maple-yard-play.mjs';
 import {courtSeatPose,swingOffset} from './maple-court-life.mjs';
 
@@ -45,7 +45,12 @@ export function courtShadows(c,bounds,g,grove,flowers,plants,grassAt=()=>true){
    box(mid+dx,y,34,8,87-dy,79-dy);
   }
  }
- for(const sign of [-1,1])box(X(bridge[0]),Y(bridge[1]+sign*4),bridge[2]*unit,5,8,4);
+ for(const r of mapleCreekRocks){if(r.members)for(const m of r.members)box(m.x,m.footY,m.rx*2,m.ry*2,m.height,0,'round');else box(r.x,r.footY,r.rx*2,r.ry*2,r.height,0,'round');}
+ for(const sign of [-1,1])for(let i=0;i<12;i++){
+  const b=mapleCreekBridge,x=b.x-b.w/2+(i+.5)*b.w/12,y=b.y+sign*(b.h/2-3),h=mapleBridgeHeight(x,b.y);
+  box(x,y,b.w/12+1,5,h+29,h+20);
+ }
+ for(let i=0;i<7;i++){const b=mapleCreekBridge,x=b.x-b.w/2+6+i*(b.w-12)/6;for(const sign of [-1,1]){const y=b.y+sign*(b.h/2-3),h=mapleBridgeHeight(x,b.y);box(x,y,7,7,h+29,h);}}
  if(!g.trainTest?.finalGame?.western)for(const [i,[a,b]] of poles.entries()){
   const x=X(a),y=Y(b);
   if(poleBroken(g,i))continue;
@@ -80,7 +85,7 @@ export function courtShadows(c,bounds,g,grove,flowers,plants,grassAt=()=>true){
   const open=b.doors.some(d=>d.sectionDamage)||b.walls.some(w=>w.sectionDamage)||g.players.some(p=>!p.room&&(inCottage(b,p)||doorNear(b,p)));
   if(!open){
    box((b.left+b.right)/2,(b.top+b.front)/2,b.right-b.left,b.front-b.top,74);
-   if(!b.porch)for(const s of [-1,1])box(b.entry.x+b.entry.ny*s*46,b.entry.y-b.entry.nx*s*46,8,8,53);
+   if(!b.porch&&!(b.entry.ny<0&&(b.index===4||b.index===5)))for(const s of [-1,1])box(b.entry.x+b.entry.ny*s*46,b.entry.y-b.entry.nx*s*46,8,8,53);
   }
   for(const f of [...b.walls,...b.furniture])if(open||f.y>=b.front)asset(f);
  }
@@ -100,11 +105,20 @@ export function courtShadows(c,bounds,g,grove,flowers,plants,grassAt=()=>true){
   const a=v.heading||0;
   for(const k of [-1,0,1])box(v.x-Math.sin(a)*k*v.h*.27,v.y+Math.cos(a)*k*v.h*.27,v.w,v.w*.82,k?24:38,0,'round');
  }
- box(X(29),Y(299),196,140,64);
+ if(g.trainTest.finalGame.western)box(X(29),Y(299),196,140,64);
+ if(!g.trainTest.finalGame.western){
+  const b=earlyBird.building;box(b.x,b.y,b.w,b.h,82);
+  box(earlyBird.stage.x,earlyBird.stage.y,earlyBird.stage.w,earlyBird.stage.h,earlyBird.stage.z);
+  for(const p of earlyBird.lamps)box(p.x,p.y,8,8,66);
+  for(const t of earlyBird.tables){box(t.x,t.y,40,24,18,0,'round');if(t.umbrella)box(t.x,t.y,72,40,48,41,'round');}
+  for(const s of earlyBird.seats)box(s.x,s.y,16,10,28,0,'round');
+  for(const p of earlyBird.planters)box(p.x,p.y,p.w,p.h,36,0,'round');
+ }
  if(standOpen(g))box(X(76),Y(101),86,14,48);
- drawOutdoorSunShadows(c,g,props,residents(g).filter(a=>!a.indoors).map(a=>a.courtSeat?courtSeatPose(g,a,a.size):a),{bounds,moonlight:true,extraCasters(mask,dx,dy,step){
+ drawOutdoorSunShadows(c,g,props,residents(g).filter(a=>!a.indoors&&!a.cafeDoorIdle).map(a=>a.courtSeat?courtSeatPose(g,a,a.size):a),{bounds,moonlight:true,extraCasters(mask,dx,dy,step){
   for(const [x,y,z,u,v,h,width] of lines){
    const a=x+dx*z,b=y+dy*z,e=u+dx*h,f=v+dy*h;
+   mask.setCaster?.((x+u)*.5,(y+v)*.5,Math.max(z,h)*Math.hypot(dx,dy)+Math.hypot(u-x,v-y)*.5+width);
    const scale=Math.max(width,step)/2/(Math.hypot(e-a,f-b)||1),i=(f-b)*scale,j=(a-e)*scale;
    addPixelShadowPolygon(mask,[[a+i,b+j],[e+i,f+j],[e-i,f-j],[a-i,b-j]],step,bounds);
   }

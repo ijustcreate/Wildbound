@@ -1,3 +1,4 @@
+import {NORTH_LIGHTHOUSE_PROFILE,northLighthouseObscures} from './northern-beacon-profile.mjs';
 import {lighthouseBeamTime} from './lighthouse-restoration.mjs';
 import {galleryActive,galleryRailPanels,galleryRailBroken,lighthouseBeamAngle,lighthouseGalleryLights} from './lighthouse-gallery.mjs';
 import {drawLighthouseGenerator} from './lighthouse-generator-art.mjs';
@@ -84,7 +85,7 @@ function paintIsland(ctx,time){
     if(px>90&&py>=-100&&py<-35)continue;
     rect(ctx,'#d7fff0a6',px,py,3+i%8,1);
   }
-  ellipse(ctx, '#343d42', 5, -36, 125, 79);
+  ellipse(ctx, '#343d42', 5, -36, NORTH_LIGHTHOUSE_PROFILE.shadowRadiusX, NORTH_LIGHTHOUSE_PROFILE.shadowRadiusY);
 }
 
 export function drawTwilightLighthouseGround(ctx, game, bounds) {
@@ -96,15 +97,14 @@ export function drawTwilightLighthouseGround(ctx, game, bounds) {
 }
 
 export function northernBeaconSubject(bounds,viewers){
-  if(x+148<bounds.left||x-148>bounds.right||y+43<bounds.top||y-346>bounds.bottom)return null;
+  const reach=148; // Preserve the existing animated beam's exterior visibility margin.
+  if(x+reach<bounds.left||x-reach>bounds.right||y+43<bounds.top||y-346>bounds.bottom)return null;
   const obscured=viewers.some(p=>{
     const dx=Math.abs(p.x-x),dy=p.y-y;
-    if(dx>129||dy>38||p.nothingDesktop)return false;
+    if(p.nothingDesktop)return false;
     const foot=dy-(p.jumpHeight||p.groundHeight||0);
     // Compare the actor's body with the profile of the roof, gallery and tower.
-    const roof=-336+dx*1.05;
-    const front=-42+81*Math.sqrt(Math.max(0,1-(dx/122)**2));
-    return foot>roof&&dy<front&&dx<(foot<-275?90:foot<-185?115:122);
+    return northLighthouseObscures(dx,dy,foot);
   });
   return {northernBeacon:true,depth:y+38,opacity:obscured ? .30 : 1};
 }

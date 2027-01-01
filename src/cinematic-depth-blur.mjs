@@ -3,6 +3,7 @@
 import {reduceEffects} from './simulation-cadence.mjs';
 import {diagnosticLightingViewEnabled} from './ao-lighting-view.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
+import {pointLightVisibility} from './realtime-shadows.mjs';
 export const CINEMATIC_DEPTH_KEY='wildbound-cinematic-depth-blur';
 let enabled=false;
 try{enabled=globalThis.localStorage?.getItem(CINEMATIC_DEPTH_KEY)==='on';}catch{}
@@ -22,10 +23,17 @@ export function bindCinematicDepthBlur(control){
  });
 }
 const clamp=n=>Math.max(0,Math.min(1,n)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);};
-export function cinematicDistanceAlpha(x,y){
+export function cinematicFocalPlane(focus,w,h){
+ if(!focus?.length||!(w>0&&h>0))return .5;
+ let sum=0,n=0;for(const p of focus)if(Number.isFinite(p.y)){sum+=p.y/h;n++}
+ // Quantized focus band tracks the actual actor depth without mask shimmer.
+ // Leave enough foreground/background on both sides of the focus plane.
+ return Math.round(Math.max(.31,Math.min(.69,n?sum/n:.5))*32)/32;
+}
+export function cinematicDistanceAlpha(x,y,plane=.5){
  // Miniature tilted focal plane, strongly defocused foreground/background.
  // At the middle, a horizontal band remains pixel-perfect.
- const X=Math.abs(x-.5)*2,Y=Math.abs(y-.5)*2;
+ const X=Math.abs(x-.5)*2,Y=Math.abs(y-plane)/Math.max(.31,y<plane?plane:1-plane);
  const vertical=smooth((Y-.29)/.56),horizontal=smooth((X-.61)/.39)*.72;
  return Math.min(.985,Math.max(vertical*.985,horizontal));
 }
@@ -37,12 +45,15 @@ function newSurface(source){
  const blur=document.createElement('canvas'),mask=document.createElement('canvas');
  blur.width=mask.width=width;blur.height=mask.height=height;
  const b=blur.getContext('2d'),m=mask.getContext('2d');
- const image=m.createImageData(width,height),d=image.data;
+ return {blur,mask,b,m,width,height,sourceW:source.width,sourceH:source.height,apertures:new Map(),plane:null};
+}
+function updateFocusMask(r,plane){
+ if(r.plane===plane)return;
+ const {m,width,height}=r,image=r.maskPixels??=m.createImageData(width,height),d=image.data;
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-  const i=(y*width+x)*4;d[i]=d[i+1]=d[i+2]=255;d[i+3]=Math.round(cinematicDistanceAlpha((x+.5)/width,(y+.5)/height)*255);
+  const i=(y*width+x)*4;d[i]=d[i+1]=d[i+2]=255;d[i+3]=Math.round(cinematicDistanceAlpha((x+.5)/width,(y+.5)/height,plane)*255);
  }
- m.putImageData(image,0,0);
- return {blur,mask,b,width,height,sourceW:source.width,sourceH:source.height,apertures:new Map()};
+ m.putImageData(image,0,0);r.plane=plane;
 }
 function aperture(r,color){
  let sprite=r.apertures.get(color);if(sprite)return sprite;
@@ -51,13 +62,16 @@ function aperture(r,color){
  sprite=document.createElement('canvas');sprite.width=sprite.height=32;const p=sprite.getContext('2d');
  const grad=p.createRadialGradient(16,16,1,16,16,15);
  grad.addColorStop(0,color);grad.addColorStop(.58,color);grad.addColorStop(.78,color);grad.addColorStop(1,'transparent');
- p.fillStyle=grad;p.beginPath();p.arc(16,16,15,0,Math.PI*2);p.fill();
+ p.fillStyle=grad;p.beginPath();
+ for(let i=0;i<9;i++){const a=-Math.PI/2+i*Math.PI*2/9,x=16+15*Math.cos(a),y=16+15*Math.sin(a);i?p.lineTo(x,y):p.moveTo(x,y);}
+ p.closePath();p.fill();
  // Gentle rim has no hard rings or stray stars.
  p.globalAlpha=.22;p.strokeStyle=color;p.lineWidth=1.4;p.beginPath();p.arc(16,16,11.5,0,Math.PI*2);p.stroke();
  if(r.apertures.size>=16)r.apertures.delete(r.apertures.keys().next().value);
  r.apertures.set(color,sprite);return sprite;
 }
-export function cinematicBokehSources(sources,camera,w,h,day=0,focus=[]){
+export function cinematicBokehSources(sources,camera,w,h,day=0,focus=[],field=null){
+ const plane=cinematicFocalPlane(focus,w,h);
  if(!camera||!Number.isFinite(camera.x+camera.y+camera.zoom))return [];
  const out=[];
  for(const s of sources||[]){
@@ -65,16 +79,26 @@ export function cinematicBokehSources(sources,camera,w,h,day=0,focus=[]){
   const intensity=clamp((s.intensity??.65)*(s.flicker??1));if(intensity<.24)continue;
   const x=w/2+(s.x-camera.x)*camera.zoom,y=h/2+(s.y-camera.y-(s.groundLift||0)-(s.bokehLift||0))*camera.zoom;
   if(x< -30||x>w+30||y< -30||y>h+30)continue;
-  const depth=cinematicDistanceAlpha(x/w,y/h);
+  const depth=cinematicDistanceAlpha(x/w,y/h,plane);
   if(depth<.18||focus.some(p=>Math.hypot(x-p.x,y-p.y)<(p.radius||36)*1.32))continue;
   const radius=(12+Math.min(24,(s.radius||90)*.11*camera.zoom))*depth;
   // Daytime fixtures can still be bright; dim visible bloom with daylight.
   const alpha=depth*intensity*(.73-.40*clamp(day));
   if(alpha<.06)continue;
   const color=typeof s.color==='string'&&/^#[0-9a-f]{6}$/i.test(s.color)?s.color:'#ffd9a2';
-  out.push({x,y,radius,alpha,color,score:alpha*radius});
+  out.push({x,y,radius,alpha,color,score:alpha*radius,source:s});
  }
- out.sort((a,b)=>b.score-a.score);return out.slice(0,12);
+ out.sort((a,b)=>b.score-a.score);
+ const chosen=[];for(const candidate of out.slice(0,12)){
+  const {source:s,...light}=candidate;
+  // A projected camera ray travels toward foreground +Y and up in height,
+  // preserving the same sprite-screen ordinate. Reuse actual finite caster
+  // volumes already built for light/shadows; no whole-world query/readback.
+  const z=s.height??30,visibility=field?pointLightVisibility(field,s,{x:s.x,y:s.y+140,z:z+140}):1;
+  light.alpha*=visibility;if(light.alpha<.06)continue;
+  chosen.push(light);if(chosen.length>=8)break;
+ }
+ return chosen;
 }
 export function applyCinematicDepthBlur(ctx,{w,h,focus=[],lights=[],strength=1,snapshotKey=null}={}){
  if(!enabled||strength<=0||!ctx?.canvas?.width||!ctx.canvas.height||typeof document==='undefined')return false;
@@ -85,6 +109,7 @@ export function applyCinematicDepthBlur(ctx,{w,h,focus=[],lights=[],strength=1,s
  let r=cache.get(source);
  if(!r||r.sourceW!==source.width||r.sourceH!==source.height){r=newSurface(source);cache.set(source,r);}
  const {blur,mask,b,width,height}=r,sx=width/w,sy=height/h;
+ updateFocusMask(r,cinematicFocalPlane(focus,w,h));
  const reuse=snapshotKey!==null&&r.snapshotKey===snapshotKey;
  if(!reuse){
  b.save();b.setTransform(1,0,0,1,0,0);b.globalAlpha=1;b.globalCompositeOperation='copy';
@@ -92,7 +117,10 @@ export function applyCinematicDepthBlur(ctx,{w,h,focus=[],lights=[],strength=1,s
  b.globalCompositeOperation='screen';
  for(const light of lights){
   const rx=Math.max(1.2,light.radius*sx),ry=Math.max(1.2,light.radius*sy);
-  b.globalAlpha=Math.min(.70,light.alpha);b.drawImage(aperture(r,light.color),light.x*sx-rx,light.y*sy-ry,rx*2,ry*2);
+  b.globalAlpha=Math.min(.70,light.alpha);// Subtle cat-eye compression towards the frame edge; an actual
+  // aperture, not a flat arbitrary colored round sticker.
+  const off=Math.min(1,Math.abs(light.x/w-.5)*2),aspect=1-.24*off;
+  b.drawImage(aperture(r,light.color),light.x*sx-rx*aspect,light.y*sy-ry,rx*2*aspect,ry*2);
  }
  b.globalAlpha=1;b.globalCompositeOperation='destination-in';b.imageSmoothingEnabled=false;b.drawImage(mask,0,0);
  b.globalCompositeOperation='destination-out';
@@ -147,7 +175,7 @@ export function applyCinematicWorldBlur(renderer,g,w,h,party=g.players,camera=re
  const focus=cinematicFocusPoints(camera,w,h,party,renderer.cameraOwnerIds);
  const additional=typeof extra==='function'?extra():extra;
  const primary=Array.isArray(additional)?renderer.animator?.lighting?.sources??lightSources(g):additional.primary??lightSources(g),extras=additional.extra??additional;
- const sources=extras.length?[...primary,...extras]:primary,lights=cinematicBokehSources(sources,camera,w,h,g.trainTest?.design?.activeRoom?0:daylight(g),focus);
+ const sources=extras.length?[...primary,...extras]:primary,lights=cinematicBokehSources(sources,camera,w,h,g.trainTest?.design?.activeRoom?0:daylight(g),focus,additional.field??renderer.animator?.lighting?.field);
  // An identical stable world tick may render twice on a high-refresh display.
  // Cache only the exact same camera/scene/light signature, never reproject
  // a moving scene or copy a neighboring view. No stale moving actors.

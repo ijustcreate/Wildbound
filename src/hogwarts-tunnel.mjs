@@ -1,3 +1,4 @@
+import {TUNNEL_LIBRARY_SHELVES,tunnelShelfFootprint} from './tunnel-library-layout.mjs';
 import { drawHogwartsTunnelArtwork, drawTunnelSubjects } from './hogwarts-tunnel-art.mjs';
 import {TUNNEL_LIBRARY_HEARTH} from './tunnel-library-hearth.mjs';
 
@@ -68,7 +69,7 @@ const blockers = [
   [1187,431,19,4], // Falls bell on the east landing
   [581,383,17,6],
   [533,183,9,9],[573,147,10,9],[643,146,10,9],[685,179,10,8],
-  [1201,173,14,13],[1418,179,15,20],[1654,193,13,18],[1643,235,13,18],
+  [1201,173,14,13],
   [1588,548,23,15],[1692,477,13,10],[1751,436,12,10],[1815,398,12,10],
   [1880,372,12,10],[1944,361,12,10],[2007,348,12,10],
 ];
@@ -116,6 +117,13 @@ function map() {
   for (const pool of rootPools) paintEllipse(cells, SHALLOWS, pool);
   paintRoute(cells, BRIDGE, bridge);
   for (const blocker of blockers) paintEllipse(cells, BLOCKED, blocker);
+  for(const s of TUNNEL_LIBRARY_SHELVES){
+    const a=s.y,b=s.y+s.slope*s.w;
+    paintShape(cells,BLOCKED,s.x-2,Math.min(a,b)-9,s.x+s.w+3,Math.max(a,b)+3,(x,y)=>{
+      const col=Math.floor((x-LEFT)/STEP),row=Math.floor(y/STEP);
+      return cells[row*gridWidth+col]===FLOOR&&tunnelShelfFootprint(s,x,y);
+    });
+  }
   terrain = cells;
   return cells;
 }

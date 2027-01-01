@@ -1,4 +1,4 @@
-import {drawOlthoiSword} from './olthoi-forge-art.mjs';
+import {drawOlthoiSword,drawOlthoiHelmLining} from './olthoi-forge-art.mjs';
 import {drawFelixBeanie,drawFelixFlannel} from './felix-arcade-resident-art.mjs';
 import {drawScrapHead} from './scrap-head-art.mjs';
 import {drawScrapTorso,drawScrapArm,drawScrapLeg} from './scrap-body-art.mjs';
@@ -1746,6 +1746,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
   };
   const paintHair=(head,direction,pass)=>{
     if(actor.trainPassengerStyle==='anya'&&!gear.head){drawAnyaTrainHair(c,head,direction,pass);return;}
+    const fittedChitin=gear.head==='olthoi_helm'&&!model.wearables?.[gear.head]?.[direction];
+    if(fittedChitin){c.save();c.beginPath();c.rect(head.x-16,head.y+4.5,32,25);c.clip();}
     if(actor.previewHat&&!actor.previewHat.endsWith('_circlet')){
       c.save();
       c.beginPath();
@@ -1769,6 +1771,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     if(turnaroundHead)drawFittedExplorerHair(c,head,look,direction,frame,action,pass);
     else drawNativeHair(c,head,look,direction,frame,action,pass,sharedHead?1.18:1);
     if(actor.previewHat&&!actor.previewHat.endsWith('_circlet'))c.restore();
+    if(fittedChitin)c.restore();
   };
   const fittedHood=atelierPieces[gear.head]&&!model.wearables?.[gear.head]?.[headDirection];
   if(!fittedHood&&!actor.brinebellPortrait&&humanHead&&!indexedCrop&&look?.hair&&look.hair!=='none'&&!model.wearables?.['hair:'+look.hair]?.[d]?.pixels?.some(Boolean)){
@@ -2887,6 +2890,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
       const faceLook=sculpted?{...look,eyesClosed:['sleep','death'].includes(playerAction(actor)),laughing:playerAction(actor)==='santa_laugh'}:look;
       withPixelRotation(c,p.head,headAngle,()=>withDetailedHeadScale(c,p.head,!hasCustomHead,()=>{
         if(model.type==='zombie'){drawZombieSkull(c,facePoints,d,actor);return;}
+        if(gear.head==='olthoi_helm'&&!model.wearables?.[gear.head]?.[d])withHeadwearFit(c,p.head,actor.liveHeadwearFit,()=>drawOlthoiHelmLining(c,p.head,d));
         if(turnaroundHead){
        if(actor.previewHat)headLayer(c,p.head,d,actor.previewHat,true);
        drawTurnaroundSkull(c,p.head,d,pal.head,look?.face,referenceCrop,baldHead);return;}

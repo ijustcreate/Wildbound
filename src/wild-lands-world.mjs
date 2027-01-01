@@ -1,3 +1,4 @@
+import {GUILD_ENDLESS_ROOM} from './guild-challenge-layout.mjs';
 import {hiveRoom,olthoiHiveBlocked,hiveSurface} from './olthoi-hive-layout.mjs';
 import {olthoiHivePrompt,interactOlthoiHive} from './olthoi-hive-runtime.mjs';
 import {flooZone, FLOO_ZONES} from './floo-garden-zones.mjs';
@@ -10,13 +11,14 @@ import {inTwilightReality} from './twilight-reality.mjs';
 import {inDiagon,switchAlleyLayer} from './diagon-alley.mjs';
 import {inDiagonArena} from './diagon-arena-layout.mjs';
 import {leaveDiagonArena} from './diagon-arena.mjs';
+import {CEMETERY_CAVERNS_GATE} from './cemetery-world-layout.mjs';
 import {VAULTS,vaultBlocked} from './cemetery-vaults.mjs';
 import {nativeWildTile,nearbyNativeBayouShrine} from './wild-native-biomes.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 import {EAST_WILDS_WIDTH,HOLLOW_ROOM,HOLLOW_GATE,HOLLOW_EXIT,HOLLOW_ARRIVAL,hollowSurface,mountainLand,mountainSurface,mountainTerrainBlocked} from './wild-mountain-layout.mjs';
 import {greywakeShoreAt} from './wild-mountain-shore.mjs';
-import {eastWoodlandTerrain,sketchBiome,sketchGround,sketchSurface,sketchSurfaceAt} from './wild-lands-geography.mjs';
-import {WILDS_OVERLOOK,inOverlookGround,inOverlookNorthApron} from './overlook-maze-layout.mjs';
+import {eastWoodlandTerrain,sketchBiome,sketchGround,sketchSurface,sketchSurfaceAt,wildLandsPathAt,wildLandsTrailDistance} from './wild-lands-geography.mjs';
+import {WILDS_OVERLOOK,inOverlookGround,inOverlookNorthApron,inOverlookWestVerge,inOverlookEastSnow} from './overlook-maze-layout.mjs';
 import {clearPirateRide} from './pirate-ship.mjs';
 import {brinebellSurface,brinebellBlocked} from './brinebell-layout.mjs';
 import {reedwatchSurface} from './reedwatch-layout.mjs';
@@ -52,7 +54,7 @@ export const WILD_LANDS_STOPS=[
  {id:'west',name:'West Beach',x:1900,y:4400}
 ];
 const SHADOW_GATE={id:'shadow',name:'Shadow Realm',x:14600,y:8500};
-export const WILD_LANDS_GATES=[{id:'caverns',name:'Caverns',x:3900,y:6600},SHADOW_GATE,HOLLOW_GATE,DEN_GATE];
+export const WILD_LANDS_GATES=[CEMETERY_CAVERNS_GATE,SHADOW_GATE,HOLLOW_GATE,DEN_GATE];
 export const WILD_LANDS_REDWOOD_DESTINATIONS=[REDWOOD_SITE,{...REDWOOD_LAKE,approach:{x:15131,y:5378}}];
 export const WILD_LANDS_EXIT={x:8000,y:5600};
 export const wildHash=(x,y)=>{let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
@@ -61,6 +63,7 @@ import {ASHEN_ROOM} from './ashen-duel.mjs';
 import {FELIX_ARCADE_ROOM} from './felix-arcade-layout.mjs';
 import {LOBBY_VISIT_ROOM} from './lobby-floo-visit-layout.mjs';
 function resolveWildLandsSurface(d,x,y,sketch){
+ if(d.activeRoom===GUILD_ENDLESS_ROOM)return 'grass';
  if(hiveRoom(d.activeRoom))return hiveSurface(x,y);
  if(d.activeRoom===ASHEN_ROOM||flooZone(d.activeRoom)||d.activeRoom===FELIX_ARCADE_ROOM||d.activeRoom===LAGOON_GROTTO||d.activeRoom===LOBBY_VISIT_ROOM)return 'grass';
  if(d.activeRoom===COVE)return pool(x,y)<1?'water':'grass';
@@ -117,12 +120,20 @@ export function wildLandsSurfaceAt(d,x,y){
  if(hiveRoom(d.activeRoom))return hiveSurface(x,y);
  return resolveWildLandsSurface(d,x,y,sketchSurfaceAt);
 }
-export function wildLandsGround(d,x,y){
+// Separate this painted dry snow bank from procedural biome/prop identity:
+ // the nearby existing firs, rocks and maze IDs must not be regenerated.
+export const overlookEastSnowAt=(d,x,y)=>d.wildLands&&!d.activeRoom&&inOverlookEastSnow(WILDS_OVERLOOK,x,y)&&!wildLandsPathAt(x,y)&&wildLandsTrailDistance(x,y)>66&&wildLandsSurfaceAt(d,x,y)==='grass';
+export function wildLandsGround(d,x,y,paintEastSnow=true){
  if(holidayRoom(d.activeRoom))return 'forest';
  if(d.activeRoom)return d.activeRoom==='shadow'?'shadow':'caverns';
  if(greywakeShoreAt(x,y)==='sand')return 'beach';
  if(mountainLand(x,y))return 'mountain';
  if(d.wildLands&&inOverlookNorthApron(WILDS_OVERLOOK,x,y))return 'ice';
+ if(paintEastSnow&&overlookEastSnowAt(d,x,y))return 'ice';
+ // Follow the surveyed snow edge immediately west of the former dirt walk.
+ // The underlying sketch's house reservation is not a natural ground biome.
+ if(d.wildLands&&inOverlookWestVerge(WILDS_OVERLOOK,x,y))
+  return sketchGround(x,y)==='ice'||sketchGround(WILDS_OVERLOOK.x-100,y)==='ice'?'ice':'forest';
  if(d.wildLands&&(inOverlookGround(WILDS_OVERLOOK,x,y)||wildHomesteadAt(d,x,y)))return 'house';
  const coastal=coastalSiteGround(x,y);
  if(coastal)return coastal;
@@ -258,7 +269,10 @@ export function wildLandsInteract(g,p,agreed=false){
   spellTransition(g,travelers);g.persist?.();return true;
  }
  if(gate===WILD_LANDS_EXIT||gate===HOLLOW_EXIT){
-  const outside=t.wildLandsReturn;
+  // A save made inside the original cemetery gate keeps its destination,
+  // but exits at the relocated surface portal. Bayou entrances are distinct.
+  const saved=t.wildLandsReturn;
+  const outside=saved?.id==='caverns'&&!saved.entrance&&saved.x===3900&&saved.y===6600?CEMETERY_CAVERNS_GATE:saved;
   switchWildLandsLayer(g,null);spellTransition(g,null,{sound:gate===HOLLOW_EXIT?'stairsUp':'portal'});
   for(const [i,q]of g.players.entries()){
    const entry=outside.entryPoints?.find(point=>point.id===q.id);

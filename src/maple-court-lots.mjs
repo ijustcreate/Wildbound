@@ -1,12 +1,13 @@
 import {sectionBlocked} from './structure-sections.mjs';
 import {makeYard} from './maple-yard-layout.mjs';
+import {PARK_SHIFT} from './maple-park-layout.mjs';
 // Extents use street-plan coordinates. Openings are measured at ground level.
 export function makeLots(X,Y,unit,cottages){
  const parcels=[
-  [38,-12,99,51],[176,-50,232,20],[193,84,241,135],[197,138,231,178],
+  [38,-12,99,51],[176,-50+PARK_SHIFT,232,20+PARK_SHIFT],[193,84,241,135],[197,138,231,178],
   [78,224,113,279],[115,224,141,273],[3,230,46,284],[1,149,28,191]
  ];
- const garages=[[183.5,9.5,13,19,0],[215,128,16,11,1]];
+ const garages=[[183.5,9.5+PARK_SHIFT,13,19,0],[215,128,16,11,1]];
  return parcels.map(([l,t,r,b],index)=>{
   const home=cottages[index],{nx,ny,x,y}=home.entry;
   const left=X(l),top=Y(t),right=X(r),bottom=Y(b),fences=[];
@@ -42,7 +43,19 @@ export function makeLots(X,Y,unit,cottages){
    if(ny&&d===gate.y)gaps.push([gate.x,index?52:68]);
    rail(false,d,left,right,gaps);
   }
-  return {index,left,top,right,bottom,gate,garage,fences,...makeYard(index,X,Y)};
+  // Preserve original damage indices when opening the Park front lawn.
+  // Keep the rear fence and upper east run. The lower east and front-right
+  // runs were explicitly crossed out in the approved visual markup.
+  const visibleFences=index===1?fences.flatMap((f,i)=>{
+   if(f.w>f.h&&Math.abs(f.y-bottom+3)<.1&&f.x>gate.x)return [];
+   if(f.h>f.w&&Math.abs(f.x-right+3)<.1)return [{...f,h:Math.min(f.h,Y(14.5)-f.y),layoutIndex:i}];
+   return [{...f,layoutIndex:i}];
+  }):fences;
+  // The dotted markup closes the rear side garden along the house front,
+  // but leaves the new oak and the entire former front lawn unenclosed.
+  // Never recycle the removed south fence's save key (index 4).
+  if(index===1)visibleFences.push({...piece(home.right,home.front-3,right-home.right,6),layoutIndex:5});
+  return {index,left,top,right,bottom,gate,garage,fences:visibleFences,...makeYard(index,X,Y)};
  });
 }
 export const contains=(r,x,y,pad=0)=>x>=r.x-pad&&x<=r.x+r.w+pad&&y>=r.y-pad&&y<=r.y+r.h+pad;

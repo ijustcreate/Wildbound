@@ -1,7 +1,7 @@
-import {PITCH_FLIGHT_MAX,PITCH_FLIGHT_MIN,QUIDDITCH_HOOPS,QUIDDITCH_PITCH,QUIDDITCH_TEAMS,QUIDDITCH_TRUNK,SNITCH_POINTS} from './quidditch-layout.mjs';
+import {PITCH_FLIGHT_MAX,PITCH_FLIGHT_MIN,QUIDDITCH_HOOPS,QUIDDITCH_PITCH,QUIDDITCH_TEAMS,QUIDDITCH_TRUNK,quidditchLineupPoint,quidditchFieldBlocked,SNITCH_POINTS} from './quidditch-layout.mjs';
 
 const TEAMS=Object.keys(QUIDDITCH_TEAMS),PITCH=QUIDDITCH_PITCH;
-const TEAM_SIZE=3,MATCH_HEIGHT=38,GRAVITY=130,THROW_SPEED=390;
+const TEAM_SIZE=3,LINEUP_SECONDS=2.6,MATCH_HEIGHT=38,GRAVITY=130,THROW_SPEED=390;
 const TRUNK_REACH=60,RETURN_REACH=66,QUAFFLE_REACH=36,SNITCH_REACH=35;
 const STEAL_REACH=36,STEAL_HEIGHT=22,STEAL_LOCK=.7,SWAT_REACH=37;
 const ROLES=['chaser','keeper','seeker'];
@@ -55,8 +55,47 @@ function record(match,type,detail={}){
  if(match.events.length>24)match.events.shift();
 }
 
+function arrangeLineup(match,players,elapsed=0,finish=false){
+ const humans=players.filter(alive);fillSides(match,humans);
+ const all=[...humans,...match.ai],prepared=match.lineupPrepared??={};
+ for(const team of TEAMS){
+  const side=all.filter(p=>quidditchTeam(match,p)===team),sign=QUIDDITCH_TEAMS[team].side;
+  for(let i=0;i<side.length;i++){
+   const p=side[i],slot=quidditchLineupPoint(team,i,side.length),id=idOf(p),z=p.broomMount?28:0;
+   // The opener and nearby players move visibly to their real slots. A
+   // distant partner joins from a nearby safe staging point, not across
+   // half the field or through the chest / another fixture.
+   if(!prepared[id]&&(distance(p,slot)>230||quidditchFieldBlocked(p.x,p.y,7,z,match))){
+    p.x=slot.x+sign*78;p.y=slot.y+10;
+   }
+   prepared[id]=true;
+   let dx=slot.x-p.x,dy=slot.y-p.y,span=Math.hypot(dx,dy),moved=0;
+   if(finish){p.x=slot.x;p.y=slot.y;}
+   else if(elapsed&&span>1){
+    const step=Math.min(span,158*elapsed),x=p.x+dx/span*step,y=p.y+dy/span*step;
+    if(!quidditchFieldBlocked(x,y,7,z,match)){p.x=x;p.y=y;moved=step;}
+    else if(!quidditchFieldBlocked(p.x,y,7,z,match)){p.y=y;moved=Math.abs(dy/span*step);}
+    else if(!quidditchFieldBlocked(x,p.y,7,z,match)){p.x=x;moved=Math.abs(dx/span*step);}
+    else {p.x=slot.x+sign*78;p.y=slot.y+10;}
+   }
+   if(span>1&&moved>.1){p.faceX=dx/span;p.faceY=dy/span;p.step=(p.step||0)+moved*.10;}
+   else {p.faceX=slot.faceX;p.faceY=0;}
+   Object.assign(p,{moving:moved>.1,walking:moved>.1&&!p.broomMount,movementGait:moved>.1?'walk':'idle',
+    pitchVX:elapsed&&moved?dx/span*moved/elapsed:0,pitchVY:elapsed&&moved?dy/span*moved/elapsed:0,moveSpeed:elapsed?moved/elapsed:0,
+    dashTime:0,dashRecovery:0,jumpHeld:false,jumpHeight:z,jumpVelocity:0,groundHeight:0,wingHover:false});
+   if(p.quidditchAI){p.z=z;p.landed=false;p.animationAction='broom_ride';}
+  }
+ }
+}
+function beginLineup(match,players){
+ match.phase='lineup';match.lineupRemaining=LINEUP_SECONDS;match.lineupPrepared={};
+ match.ballsStowed=true;arrangeLineup(match,players);
+ record(match,'lineup',QUIDDITCH_TRUNK);
+}
 function open(match){
- match.phase='playing';
+ delete match.lineupRemaining;delete match.lineupPrepared;match.phase='playing';
+ for(const p of match.ai){p.z=p.jumpHeight=MATCH_HEIGHT;p.landed=false;}
+
  match.ballsStowed=false;
  const {x,y}=QUIDDITCH_TRUNK;
  match.quaffle={...quaffleAt(x,y-2,25),vy:-16,vz:83};
@@ -86,12 +125,12 @@ export function resetQuidditchMatch(match){
 
 function handIn(match,player,team){
  const snitch=match.snitch;
- if(snitch.holderId!==idOf(player)||!near(player,QUIDDITCH_TEAMS[team].home,RETURN_REACH))return false;
+ if(match.phase!=='playing'||snitch.holderId!==idOf(player)||!near(player,QUIDDITCH_TRUNK,RETURN_REACH))return false;
  match.scores[team]+=SNITCH_POINTS;match.phase='finished';
  match.winner=match.scores.gold===match.scores.violet?'tie':match.scores.gold>match.scores.violet?'gold':'violet';
  match.result={winner:match.winner,scores:{...match.scores},snitchTeam:team,playerId:idOf(player),time:match.time};
  stowBalls(match);
- record(match,'finish',{team,winner:match.winner,playerId:idOf(player),points:SNITCH_POINTS,...QUIDDITCH_TEAMS[team].home});
+ record(match,'finish',{team,winner:match.winner,playerId:idOf(player),points:SNITCH_POINTS,...QUIDDITCH_TRUNK});
  return true;
 }
 
@@ -209,14 +248,15 @@ export function quidditchAction(match,player,action='interact',aim={},players=[]
  const team=quidditchTeam(match,player);
  if(!team)return false;
  if(match.phase==='waiting'){
-  if((action==='open'||action==='interact')&&near(player,QUIDDITCH_TRUNK,TRUNK_REACH)){open(match);return true;}
+  if((action==='open'||action==='interact')&&near(player,QUIDDITCH_TRUNK,TRUNK_REACH)){beginLineup(match,players.length?players:[player]);return true;}
   return false;
  }
  if(match.phase==='finished'){
   if((action!=='interact'&&action!=='rematch')||!near(player,QUIDDITCH_TRUNK,TRUNK_REACH))return false;
   resetQuidditchMatch(match);
-  open(match);return true;
+  beginLineup(match,players.length?players:[player]);return true;
  }
+ if(match.phase!=='playing')return false;
  if(action==='throw')return throwQuaffle(match,player,team,aim);
  if(action==='check')return knockQuaffleLoose(match,player,team,players,aim);
  if(action==='steal-snitch')return stealSnitch(match,player,team,players);
@@ -250,7 +290,8 @@ export function quidditchPrompt(match,player,players=[]){
  if(!team)return '';
  if(match.phase==='waiting')return near(player,QUIDDITCH_TRUNK,TRUNK_REACH)?'OPEN BALL TRUNK':'';
  if(match.phase==='finished')return near(player,QUIDDITCH_TRUNK,TRUNK_REACH)?'START REMATCH':'';
- if(match.snitch.holderId===idOf(player))return near(player,QUIDDITCH_TEAMS[team].home,RETURN_REACH)?'TURN IN SNITCH':'RETURN TO '+team.toUpperCase()+' STAND';
+ if(match.phase!=='playing')return '';
+ if(match.snitch.holderId===idOf(player))return near(player,QUIDDITCH_TRUNK,RETURN_REACH)?'TURN IN SNITCH':'RETURN TO CENTER CHEST';
  if(canCatchSnitch(match,player))return 'CATCH SNITCH';
  if(stealTarget(match,match.snitch,player,team,players))return 'STEAL SNITCH';
  if(match.quaffle.holderId===idOf(player))return 'THROW QUAFFLE';
@@ -294,13 +335,27 @@ function approach(ball,target,speed,turn,dt){
  boundBall(ball);
 }
 
-function moveRider(p,target,dt,speed){
+function moveRider(p,target,dt,speed,match){
  const dx=target.x-p.x,dy=target.y-p.y,span=Math.hypot(dx,dy),move=Math.min(span,speed*dt);
  p.pitchVX=span?dx/span*move/dt:0;p.pitchVY=span?dy/span*move/dt:0;
  p.moving=move>.25;
  if(p.moving){p.faceX=dx/span;p.faceY=dy/span;p.step+=move*.1;}
- if(span){p.x=clamp(p.x+dx/span*move,PITCH.left+40,PITCH.right-40);p.y=clamp(p.y+dy/span*move,PITCH.top+40,PITCH.bottom-40);}
- p.z=clamp(p.z+clamp((target.z??MATCH_HEIGHT)-p.z,-100*dt,100*dt),PITCH_FLIGHT_MIN,PITCH_FLIGHT_MAX);
+ const nextZ=clamp(p.z+clamp((target.z??MATCH_HEIGHT)-p.z,-100*dt,100*dt),PITCH_FLIGHT_MIN,PITCH_FLIGHT_MAX);
+ if(span){
+  const x=clamp(p.x+dx/span*move,PITCH.left+40,PITCH.right-40),y=clamp(p.y+dy/span*move,PITCH.top+40,PITCH.bottom-40);
+  if(!quidditchFieldBlocked(x,y,6,nextZ,match)){p.x=x;p.y=y;}
+  else if(!quidditchFieldBlocked(x,p.y,6,nextZ,match))p.x=x;
+  else if(!quidditchFieldBlocked(p.x,y,6,nextZ,match))p.y=y;
+  else if(quidditchFieldBlocked(p.x,p.y,6,nextZ,match)){
+   // A legacy save near a now-rebuilt pavilion can step onto the nearest
+   // legal flight point instead of remaining embedded.
+   outer:for(const radius of [16,32,48,70,100])for(let i=0;i<8;i++){
+    const nx=p.x+Math.cos(i*Math.PI/4)*radius,ny=p.y+Math.sin(i*Math.PI/4)*radius;
+    if(!quidditchFieldBlocked(nx,ny,6,nextZ,match)){p.x=nx;p.y=ny;break outer;}
+   }
+  }
+ }
+ p.z=nextZ;
  p.jumpHeight=p.z;
 }
 
@@ -313,7 +368,7 @@ function aiMove(match,p,players,dt){
  const team=p.team,{side,home}=QUIDDITCH_TEAMS[team],b=match.quaffle,s=match.snitch;
  const ownQuaffle=players.find(q=>idOf(q)===b.holderId&&quidditchTeam(match,q)===team);
  let target=b,speed=178;
- if(s.holderId===p.id){target=home;speed=199;}
+ if(s.holderId===p.id){target=QUIDDITCH_TRUNK;speed=199;}
  else if(b.holderId===p.id){
   const hoop=QUIDDITCH_HOOPS.filter(h=>h.team!==team).sort((a,b)=>distance(a,p)-distance(b,p))[0];
   if(distance(p,hoop)<360&&p.nextAction<=match.time){
@@ -329,7 +384,7 @@ function aiMove(match,p,players,dt){
  }else if(ownQuaffle){
   target={x:ownQuaffle.x-side*148,y:ownQuaffle.y+(p.role==='seeker'?103:-103),z:height(ownQuaffle)};
  }
- moveRider(p,target,dt,match.stagger[p.id]>match.time?speed*.48:match.dazed[p.id]>match.time?speed*.56:speed);
+ moveRider(p,target,dt,match.stagger[p.id]>match.time?speed*.48:match.dazed[p.id]>match.time?speed*.56:speed,match);
  if(s.holderId===p.id)handIn(match,p,team);
 }
 
@@ -465,7 +520,7 @@ function landTeams(match,dt){
   if(p.landed)continue;
   const {home,side}=QUIDDITCH_TEAMS[p.team],slot=ROLES.indexOf(p.role)+1;
   const landing={x:home.x-side*(100+slot*41),y:home.y+66+slot*24,z:Math.max(PITCH_FLIGHT_MIN,height(p))};
-  if(distance(p,landing)>2){moveRider(p,landing,dt,194);continue;}
+  if(distance(p,landing)>2){moveRider(p,landing,dt,194,match);continue;}
   p.moving=false;
   p.z=p.jumpHeight=Math.max(0,height(p)-dt*105);
   if(p.jumpHeight===0){
@@ -478,6 +533,12 @@ function landTeams(match,dt){
 export function advanceQuidditchMatch(match,dt,players=[],dismount){
  const humans=players.filter(alive);
  const elapsed=clamp(Number(dt)||0,0,.25);
+ if(match.phase==='lineup'){
+  match.lineupRemaining=Math.max(0,(Number.isFinite(match.lineupRemaining)?match.lineupRemaining:LINEUP_SECONDS)-elapsed);
+  arrangeLineup(match,humans,elapsed,match.lineupRemaining<=0);
+  if(match.lineupRemaining<=0)open(match);
+  return;
+ }
  if(match.phase!=='playing'){
   assignPlayers(match,humans);
   if(match.phase==='finished'){

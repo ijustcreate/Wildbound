@@ -6,7 +6,7 @@ import {ALLEY_SHOP_HEARTH as RUNE_SHOP} from './diagon-alley.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
 import {drawHogwartsCastleGround,drawHogwartsCastleMinimap,hogwartsCastleRoomDisplayName,hogwartsCastleSubjects} from './hogwarts-castle.mjs';
 import {drawHogwartsTunnelGround,drawHogwartsTunnelMinimap,hogwartsTunnelSubjects} from './hogwarts-tunnel.mjs';
-import {drawHogwartsTunnelWadeRipples} from './hogwarts-tunnel-art.mjs';
+import {drawHogwartsTunnelWadeRipples,drawHogwartsTunnelForegroundFalls} from './hogwarts-tunnel-art.mjs';
 import {drawWaterActor} from './actor-water-art.mjs';
 import {HOGWARTS_ORIGIN,HOGWARTS_TUNNEL_ROOM,hogwartsLocalPoint,hogwartsMap} from './hogwarts-layout.mjs';
 import {flooFireTint} from './floo-travel.mjs';
@@ -205,6 +205,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   }
   drawActorGameplayFx(ctx,g,actor,size,'front');
  }
+ if(tunnel){ctx.save();ctx.translate(x,y);drawHogwartsTunnelForegroundFalls(ctx,g.time,view);ctx.restore();}
  renderer.drawCombatProjectiles(g,w,h);
  if(room==='hogwarts-b1')drawElementalFireballs(ctx,g);
  renderer.drawCombatEffects(g);

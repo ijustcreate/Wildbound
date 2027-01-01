@@ -1,12 +1,29 @@
 // The original crab-like Olthoi are retired. This is a one-way save-data
 // compatibility map, not a creature definition or a spawn catalog.
 import {OLTHOI_FIELDS,OLTHOI_RETIRED_CASTES,OLTHOI_RETIRED_HOME_KEYS,isRetiredOlthoiKind} from './olthoi-island-layout.mjs';
+import {migrateMappedUnderhive} from './olthoi-hive-migration.mjs';
 const homeInfo=k=>OLTHOI_RETIRED_HOME_KEYS[k];
+// Canonical pre-tuning speed is the migration discriminator.  Restored
+// actors already at the new pace and stationary eggs are left untouched.
+// Scale remaining and full phase together: no replaying committed hits.
+const oldHivePace={olthoi_classic_worker:78,olthoi_classic_soldier:82,olthoi_classic_guard:72,olthoi_classic_scout:102,olthoi_classic_queen:55,xeno_stalker:86,xeno_queen:62,hive_skitterling:107};
+function normalizeHivePace(e){
+ const old=oldHivePace[e?.kind];if(!old||e.speed!==old)return;
+ e.speed=old*1.25;
+ if(!OLTHOI_FIELDS[e.kind])return;
+ const phase=e.speciesCombat;
+ if(phase&&['windup','active','recover'].includes(phase.phase)){
+  for(const k of ['remaining','duration'])if(Number.isFinite(phase[k]))phase[k]*=.8;
+  for(const k of ['timer','motionDuration','attack'])if(Number.isFinite(e[k]))e[k]*=.8;
+ }
+ if(e.spitTime>0)e.spitTime*=.8;
+}
 export function normalizeOlthoiSaves(g){
- const t=g.trainTest,groups=[g,...Object.values(g.houseWorlds?.worlds||{}),...Object.values(t?.expeditionRoomActors||{}),...Object.values(t?.wildBiomeRoomActors||{}),t?.alleyActors,t?.hollowActors,t?.hollowSurfaceActors];
+ const t=g.trainTest,groups=[g,...Object.values(g.houseWorlds?.worlds||{}),...Object.values(t?.expeditionRoomActors||{}),...Object.values(t?.expeditionRealityProgress||{}).flatMap(p=>Object.values(p?.expeditionRoomActors||{})),...Object.values(t?.wildBiomeRoomActors||{}),t?.alleyActors,t?.hollowActors,t?.hollowSurfaceActors];
  const seen=new Set(),actors=new Set();
  for(const layer of groups){
   if(!layer||seen.has(layer)||!Array.isArray(layer.enemies))continue;seen.add(layer);
+  for(const e of layer.enemies)normalizeHivePace(e);
   if(!layer.enemies.some(e=>isRetiredOlthoiKind(e?.kind)))continue;
   layer.enemies=layer.enemies.filter(e=>{
    if(!isRetiredOlthoiKind(e?.kind))return true;
@@ -29,6 +46,7 @@ export function normalizeOlthoiSaves(g){
   if(Number.isFinite(rec.hp)){const v=OLTHOI_FIELDS[info.replacement];rec.hp=Math.max(1,Math.min(v.hp,Math.round(v.hp*rec.hp/info.hp)));}
   rec.olthoiClassic=true;
  }
+ migrateMappedUnderhive(g);
 }
 // Every subsequent hibernation uses the new caste's HP scale. Kept separate
 // from defeated timestamps and all unrelated records.

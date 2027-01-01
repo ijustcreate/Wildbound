@@ -1,6 +1,6 @@
 import {tickHabitatEcology,tickHabitatThreatRetreat,habitatDefenceTargets,restoreHabitatEcology,snapshotHabitatEcology,interruptHabitatEcology} from './wild-habitat-ecology.mjs';
 import {olthoiHibernationMarker} from './olthoi-save-migration.mjs';
-import {forestAt,forestMargin,forestMainTrailAt} from './hogwarts-forest-layout.mjs';
+import {forestMainAt,forestMainMargin,forestMainTrailAt} from './hogwarts-forest-layout.mjs';
 import {forestEncounterKey,forestEncounterTime,forestNocturnalEnemy,wakeForbiddenForest,forestGuardCanTarget} from './hogwarts-forest-events.mjs';
 import {OLTHOI_COLONIES,OLTHOI_FIELDS,olthoiIslandAt,isOlthoiKind} from './olthoi-island-layout.mjs';
 import {wakeTikiBeach,tikiBeachTargets} from './tiki-crab-encounter.mjs';
@@ -19,7 +19,7 @@ import {reedShark} from './reed-shark-data.mjs';
 import {creatures} from './definitions.mjs';
 import {sustainedFlight} from './enemy-flight-combat.mjs';
 import {wildPursuitPace} from './wild-pursuit-variation.mjs';
-import {actorRadius,clearShot} from './navigation.mjs';
+import {actorRadius,clearShot,navigateEnemy} from './navigation.mjs';
 import {monsterFaction,rival} from './monster-factions.mjs';
 import {streamRegion} from './railway-stream.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
@@ -152,7 +152,7 @@ const sentries={
 
 export function wildBiomeSafe(t,x,y,spawnKey){
  const d=t.design,point={x,y};
- if(!d.activeRoom&&forestAt(x,y,65))return !forestEncounterKey(spawnKey)||forestMargin(x,y)<15||x<4600||forestMainTrailAt(x,y,28);
+ if(!d.activeRoom&&forestMainAt(x,y,65))return !forestEncounterKey(spawnKey)||forestMainMargin(x,y)<15||x<4600||forestMainTrailAt(x,y,28);
  if(!d.activeRoom&&olthoiIslandAt(x,y,12))return !String(spawnKey||'').startsWith('olthoi:');
  if(d.activeRoom)return (d.activeRoom==='caverns'&&Math.hypot(x-8000,y-4800)<300)||distance(point,WILD_LANDS_EXIT)<285||
   WILD_LANDS_SITES.some(s=>s.room===d.activeRoom&&distance(s,point)<145);
@@ -886,6 +886,13 @@ export function tickWildBiomeLeash(g,e,dt,targets){
  if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;
  const x=e.homeX-e.x,y=e.homeY-e.y,homeDistance=Math.hypot(x,y);
  const camp=merlockCampOf(e);
+ if(e.forestBossSkin&&!targets.length){
+  if(e.giantBite)return false; // let the native warning/strike cancel deterministically
+  e.moving=false;
+  if(homeDistance>8){const beforeX=e.x,beforeY=e.y;navigateEnemy(g,e,{x:e.homeX,y:e.homeY},dt);e.moving=e.x!==beforeX||e.y!==beforeY;}
+  else{e.state='idle';e.attack=0;delete e.animationAction;}
+  return true;
+ }
  if(camp&&wildNight(g))interruptHabitatEcology(e);
  if(camp&&tickMerlockNightRest(g,e,dt,targets))return true;
  const inRange=camp?Math.hypot(e.x-camp.x,e.y-camp.y)<(e.wildAwareOf?.length?CHASE_RADIUS:MERLOCK_CAMP_AGGRO):homeDistance<CHASE_RADIUS*nightWildAggro(g,e);

@@ -2,6 +2,7 @@ import {GIANT_BITE} from "./boss-strike-profiles.mjs";
 import {tarantulaForm} from './tarantula-variants.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {dressSilkQueen} from './silk-queen-art.mjs';
+import {dressForestSpiderBoss} from './forest-spider-boss-art.mjs';
 import {queenPose,queenSample} from './silk-queen-motion.mjs';
 import {poseAt,projectPoint,facingIndex} from './player-motion.mjs';
 import {pixelLine,pixelVolume} from './pixel-shapes.mjs';
@@ -131,6 +132,7 @@ export function drawSpider(c,a,time,m,suppliedPose=null) {
   const base=projectPoint([pose.head[0]+sign*2,pose.head[1]+2,pose.head[2]-1],d),tip={x:p[jaw].x-sign,y:p[jaw].y+2};
   pixelLine(c,base,p[jaw],pal.outline,3);pixelLine(c,p[jaw],tip,pal.fang,2);
  }});}
- if(a.denQueen||a.forestGiant)dressSilkQueen(c,layers,pose,direction,s,visible);
+ if(a.forestBossSkin)dressForestSpiderBoss(c,layers,pose,direction,s,visible,a,time);
+ else if(a.denQueen||a.forestGiant)dressSilkQueen(c,layers,pose,direction,s,visible);
  c.save();if(a.kind==='baby_spider')c.scale(.62,.62);paintLayers(layers,m,d,c,p);c.restore();return p;
 }

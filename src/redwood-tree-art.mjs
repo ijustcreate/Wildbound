@@ -1,11 +1,12 @@
 import {paintConiferBough,paintPineTier} from './forest-pine-art.mjs';
 import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
-import {REDWOOD_HEIGHTS,redwoodDeckAt} from './redwood-layout.mjs';
+import {REDWOOD_HEIGHTS,REDWOOD_HOMES,redwoodDeckAt} from './redwood-layout.mjs';
 import {drawRedwoodDepthImage} from './redwood-depth-art.mjs';
 import {railwayRasterReady,watchRailwayRaster} from './railway-raster-health.mjs';
 import {drawTwilightShelves} from './twilight-environment-art.mjs';
 
-const images=new WeakMap(),forms=new WeakMap();
+const images=new WeakMap(),forms=new WeakMap(),fadeRasters=new Map(),compactTrees=new Map(),compactMotion=new Map();
+const MAX_FADE_RASTERS=6;
 const fraction=value=>value-Math.floor(value);
 const sample=(seed,index)=>fraction(Math.sin(seed*93.61+index*163.73)*43758.5453);
 const poly=(c,color,points)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
@@ -31,8 +32,8 @@ function sequoiaForm(tree){
   left:Math.max(1,(left+(sample(seed,i+231)-.5)*.19)*rx),
   right:Math.max(1,(right+(sample(seed,i+376)-.5)*.16)*rx),
  }));
- const crownLevels=oldGrowth?[.43,.55,.62,.68,.76,.81,.87,.919,.964,.99]:
-  [.49,.58,.67,.735,.8,.874,.924,.969,.993];
+ const crownLevels=oldGrowth?[.25,.37,.48,.58,.66,.74,.82,.88,.935,.975,.995]:
+  [.29,.41,.52,.62,.70,.78,.86,.925,.973,.995];
  const sidePreference=sample(seed,103)<.55?-1:1;
  const branches=crownLevels.flatMap((level,i)=>{
   const right=(i%4===1||i%4===2?1:-1)*sidePreference;
@@ -41,21 +42,40 @@ function sequoiaForm(tree){
    const slot=i*3+j,rootY=-height*(level+(sample(seed,slot+59)-.5)*.05);
    const stem=stemSlice(spine,rootY),front=sample(seed,slot+311)>.41;
    const startX=stem.x+side*(front?.17:.49)*(side<0?stem.left:stem.right);
-   const span=rx*(.9+sample(seed,slot+81)*1.02+Number(oldGrowth)*.33)*(1.22-level*.62)*(j?.8:1);
+   const span=rx*(1.30+sample(seed,slot+81)*1.10+Number(oldGrowth)*.25)*(1.15-level*.54)*(j?.8:1)*(level>.90?.52+(1-level)*3:1);
    const dip=2+sample(seed,slot+91)*14,rise=3+sample(seed,slot+102)*16;
    // Prune boughs beside built routes where their tips would pass through the deck or its approach.
    const occupied=REDWOOD_HEIGHTS.some((lift,tier)=>tier&&Math.abs(rootY+lift)<37&&
     redwoodDeckAt(tier,x+startX+side*span*.85,y+rootY+lift+dip*.4,7));
    const inward=tree.portalDoor&&side*tree.portalDoor.faceX>.26;
-   const reach=Math.max(i>=crownLevels.length-2?15:22,span)*(occupied?.38:inward?.73:1);
+   const houseFace=REDWOOD_HOMES.some(home=>{const by=home.y-REDWOOD_HEIGHTS[home.tier],lo=Math.min(x+startX,x+startX+side*span),hi=Math.max(x+startX,x+startX+side*span);return y+rootY+12>by-(home.kind==='cottage'?114:home.kind==='bear'?90:65)&&y+rootY-15<by&&lo<home.x+home.width*.58&&hi>home.x-home.width*.58&&Math.abs(tree.y-home.y)<210;});
+   const reach=Math.max(i>=crownLevels.length-2?11:18,span)*(occupied?.38:houseFace?.40:inward?.73:1);
    const bendX=startX+side*reach*.48,bendY=rootY+dip;
    const tipX=startX+side*reach,tipY=rootY+dip*.42-rise;
    return {startX,rootY,bendX,bendY,tipX,tipY,side,front,reach,slot,
     stock:Math.max(2,(side<0?stem.left:stem.right)*(.31+sample(seed,slot+730)*.3)),
-    dead:occupied||i===0&&sample(seed,slot+406)>.48||sample(seed,slot+14)>.89};
+    dead:occupied||houseFace||i===0&&sample(seed,slot+406)>.66||sample(seed,slot+14)>.94};
   });
  }).sort((a,b)=>a.rootY-b.rootY);
- return {seed,spine,branches,oldGrowth,palette:needles[oldGrowth?0:1+Number(sample(seed,3)>.66)]};
+ // Native leafy crowns have a broken lower skirt, then interlocking broad
+ // needle tiers tapering to the terminal spire. Prune only the side of a
+ // particular band occupied by an actual village route; never the whole tree.
+ const profile=oldGrowth?[[.25,1.45],[.38,2.12],[.50,2.67],[.62,2.54],[.73,2.16],[.82,1.78],[.90,1.23],[.958,.65]]:[[.32,1.48],[.45,2.25],[.57,2.52],[.69,2.22],[.79,1.80],[.88,1.28],[.95,.72]];
+ const masses=profile.map(([level,width],i)=>{
+  const rootY=-height*level,stem=stemSlice(spine,rootY),ry=Math.max(13,height*(i<2?.054:.071)*(level>.88?.66:1));
+  const reach=side=>{
+   let w=rx*width*(.86+sample(seed,i*11+(side<0?201:207))*.24);
+   const occupied=REDWOOD_HEIGHTS.some((lift,tier)=>tier&&Math.abs(rootY+lift)<ry*.72+17&&redwoodDeckAt(tier,x+stem.x+side*w*.72,y+rootY+lift,10));
+   const houseFace=REDWOOD_HOMES.some(home=>{const baseY=home.y-REDWOOD_HEIGHTS[home.tier],top=baseY-(home.kind==='cottage'?114:home.kind==='bear'?90:65),lo=Math.min(x+stem.x,x+stem.x+side*w),hi=Math.max(x+stem.x,x+stem.x+side*w);return y+rootY+ry*.6>top&&y+rootY-ry*.6<baseY&&lo<home.x+home.width*.58&&hi>home.x-home.width*.58&&Math.abs(tree.y-home.y)<210;});
+   if(occupied)w*=.53;else if(houseFace)w*=.65;if(i===0&&sample(seed,415+i+side*3)<.34)w*=.46;
+   return w;
+  };
+  const facadeClear=REDWOOD_HOMES.some(home=>{const by=home.y-REDWOOD_HEIGHTS[home.tier];return Math.abs(x+stem.x-home.x)<home.width*.62&&tree.y>=home.y-15&&Math.abs(tree.y-home.y)<205&&tree.y+rootY+ry*.7>by-(home.kind==='cottage'?114:home.kind==='bear'?90:65)&&tree.y+rootY-ry*.6<by;});
+  return {x:stem.x,y:rootY,left:reach(-1),right:reach(1),ry,seed:seed+i*4.1,level,facadeClear};
+ }).filter(m=>!m.facadeClear);
+ const margin=Math.ceil(Math.max(rx*2.7+20,...masses.map(m=>Math.abs(m.x)+Math.max(m.left,m.right)+20),...branches.map(b=>Math.max(Math.abs(b.tipX),Math.abs(b.bendX))+b.reach*.38+20)));
+ const woodMargin=Math.ceil(Math.max(rx*1.5+10,...branches.map(b=>Math.max(Math.abs(b.tipX),Math.abs(b.bendX))+12)));
+ return {seed,spine,branches,masses,margin,woodMargin,oldGrowth,palette:needles[oldGrowth?0:1+Number(sample(seed,3)>.66)]};
 }
 
 function woodyBough(c,branch){
@@ -151,15 +171,39 @@ function paintPortalHollow(c,door){
  rect(c,'#987952',x-rx+3,1,rx*2-5,3);
 }
 
+// Dense but articulated evergreen fans. Each mass is a short, jagged bough
+// tier, not a smooth green triangle; alternating shadow/front branches give
+// the very tall trunks recognisable pointed redwood crowns.
+function paintNeedleMass(c,m,palette,front){
+ const x=m.x,y=m.y+(front?3:-4),ry=m.ry*(front?.89:1),l=m.left*(front?.91:1),r=m.right*(front?.91:1),n=(i)=>sample(m.seed,i);
+ const xx=u=>x+(u<0?u*l:u*r),yy=v=>y+v*ry;
+ const silhouette=[[0,-.88],[-.21,-.61],[-.38,-.57],[-.50,-.32],[-.69,-.41],[-.79,-.11],[-1,.03],[-.86,.23],[-.96,.46],[-.66,.39],[-.57,.68],[-.38,.54],[-.22,.83],[0,.60],[.18,.87],[.38,.58],[.57,.72],[.69,.35],[.91,.45],[.82,.17],[1,-.03],[.79,-.13],[.62,-.45],[.44,-.31],[.31,-.66],[.15,-.61]];
+ poly(c,palette[front?2:0],silhouette.map(([u,v],i)=>[xx(u)*(1)+Math.round((n(i+901)-.5)*3),yy(v)+(n(i+100)-.5)*ry*.13]));
+ for(const side of [-1,1]){
+  const reach=side<0?l:r;
+  for(let i=0;i<4;i++){
+   const t=i/3,bx=x+side*reach*(.07+t*.34),by=y-ry*.42+t*ry*.51,tip=reach*(.83-t*.27);
+   paintConiferBough(c,bx,by,side*tip,(n(i+side*17)-.42)*ry*.52+ry*(.12+t*.18),ry*(.39-t*.055),palette,{shade:front?(i===1?5:4):3,highlights:front&&i!==3});
+  }
+  if(front)for(let i=0;i<3;i++){
+   const t=i/2,bx=x+side*reach*(.23+t*.39),by=y+ry*(.08+t*.16);
+   paintConiferBough(c,bx,by,side*reach*(.38-t*.10),ry*(.42-t*.14),ry*.24,palette,{shade:i%2?4:5,highlights:i===0});
+  }
+ }
+ // Broad central sprays, rather than a vertical dark stripe between side
+ // fans. Needle highlights stay on scattered sun-facing branch tips.
+ if(front){paintPineTier(c,x,y-ry*.12,Math.min(l,r)*.70,ry*.72,palette,m.seed);if(m.level>.88)paintPineTier(c,x,y-ry*.45,Math.min(l,r)*.65,ry*.69,palette,m.seed+3,{top:true});}
+}
 function sequoiaNeedles(c,tree,form,front){
- const {spine,branches,palette,seed}=form;
+ const {spine,branches,masses,palette,seed}=form;
+ for(const m of masses.slice().reverse())paintNeedleMass(c,m,palette,front);
  for(const branch of branches){
   if(branch.front!==front)continue;
   const {startX,rootY,bendX,bendY,tipX,tipY,side,reach,slot,dead}=branch;
   if(!front)woodyBough(c,branch);
   if(dead)continue;
-  const thick=Math.min(15,Math.max(6,reach*.31));
-  const forks=reach>38?6:4;
+  const thick=Math.min(18,Math.max(6,reach*.30));
+  const forks=reach>38?4:3;
   const crownHeight=Math.abs(rootY)/tree.height;
   const shoulderX=startX+(bendX-startX)*.61,shoulderY=rootY+(bendY-rootY)*.61;
   paintConiferBough(c,shoulderX,shoulderY+2,side*(reach*.95),(tipY-bendY)*.64+5,thick,
@@ -189,9 +233,11 @@ function sequoiaNeedles(c,tree,form,front){
  }
  if(front){
   const top=spine.at(-1);
-  const spread=Math.min(38,tree.rx*1.13);
-  paintPineTier(c,top.x,top.y+14,spread,21,palette,seed);
-  paintPineTier(c,top.x,top.y-2,spread*.65,18,palette,seed+4,{top:true});
+  const spread=Math.min(25,tree.rx*.76),leader=Math.min(31,tree.height*.083);
+  paintPineTier(c,top.x,top.y+11,spread,16,palette,seed);
+  poly(c,palette[0],[[top.x-spread*.60,top.y+8],[top.x-spread*.44,top.y-8],[top.x-4,top.y-leader+7],[top.x+1,top.y-leader],[top.x+6,top.y-leader+9],[top.x+spread*.46,top.y-6],[top.x+spread*.65,top.y+9]]);
+  paintConiferBough(c,top.x,top.y+5,1,-leader,spread*.46,palette,{shade:4,highlights:true});
+  for(const side of [-1,1])for(let i=0;i<3;i++)paintConiferBough(c,top.x,top.y-5+i*6,side*spread*(.45+i*.20),7+i*2,5+i*1.5,palette,{shade:front?5:3,highlights:front});
  }
 }
 
@@ -221,8 +267,8 @@ function taper(c,x,y,w,a,b,end,palette){
  if(w>=3)poly(c,palette[1],beam(w*.3,Math.max(.45,end*.21),-.65));
 }
 
-function raster(tree,form,bottom,content,paintHollow){
- const margin=Math.ceil(tree.rx*3.05+22),top=Math.ceil(tree.height+44);
+function raster(tree,form,bottom,content,paintHollow,margin=form.margin){
+ const top=Math.ceil(tree.height+44);
  // Preserve native accelerated rendering; watch retained layers so a
  // restored backing store never leaves a tree persistently blank.
  const canvas=new OffscreenCanvas(margin*2,top+bottom),context=canvas.getContext('2d');
@@ -253,10 +299,10 @@ function reveal(value,edge){
 export function redwoodTreeReveal(tree,actors,depth=tree.y,top=-Infinity,bottom=Infinity){
  const result={wood:0,rear:0,front:0};
  if(!actors.length)return result;
- const {spine,branches}=treeForm(tree);
+ const {spine,branches,masses,margin}=treeForm(tree);
  for(const {x,foot,depth:actorDepth} of actors){
   const behind=reveal(depth-actorDepth+1,13);
-  if(!behind||Math.abs(x-tree.x)>tree.rx*3.2+14||foot<tree.y-tree.height-11||foot-40>tree.y+22)continue;
+  if(!behind||Math.abs(x-tree.x)>margin+12||foot<tree.y-tree.height-11||foot-40>tree.y+22)continue;
   const px=x-tree.x;
   for(const rise of [4,15,26,37]){
    const worldY=foot-rise;
@@ -267,6 +313,12 @@ export function redwoodTreeReveal(tree,actors,depth=tree.y,top=-Infinity,bottom=
     const dx=px-stem.x,edge=dx<0?stem.left:stem.right;
     const root=y>1?Math.min(8,y*.5):0;
     result.wood=Math.max(result.wood,behind*reveal(edge+root+10-Math.abs(dx),16));
+   }
+   for(const m of masses){
+    const side=px<m.x?-1:1,w=(side<0?m.left:m.right)+9;
+    const dist=Math.hypot((px-m.x)/w,(y-m.y)/(m.ry+9));
+    const overlap=behind*reveal(1.13-dist,.48);
+    result.front=Math.max(result.front,overlap);result.rear=Math.max(result.rear,overlap*.92);
    }
    for(const branch of branches){
     const {startX,bendX,bendY,rootY,tipY,reach,side,front,dead}=branch;
@@ -283,6 +335,8 @@ export function redwoodTreeReveal(tree,actors,depth=tree.y,top=-Infinity,bottom=
  return result;
 }
 
+export function redwoodTreeCrownWidth(tree){return treeForm(tree).margin;}
+export function redwoodTreeRasterBudget(tree){const f=treeForm(tree),top=Math.ceil(tree.height+44),last=Math.ceil(Math.max(...f.branches.map(b=>b.rootY),...f.masses.map(m=>m.y+m.ry))+38);return {margin:f.margin,top,woodPixels:f.woodMargin*2*(top+24),leafPixels:f.margin*2*(top+last),basePixels:f.margin*2*(top+24),ordinaryPixels:f.margin*2*(2*top+24+last),compactPixels:f.margin*2*(top+24)};}
 export function drawRedwoodTreeCollar(c,tree,lift){
  const seat=stemSlice(treeForm(tree).spine,4-lift),x=tree.x+seat.x,y=tree.y-lift+4;
  const l=x-seat.left,r=x+seat.right;
@@ -297,7 +351,7 @@ export function drawRedwoodTree(c,tree,woodOpacity,leafOpacity,time,paintHollow,
  c.save();
  const backOpacity=rows?.rearOpacity??leafOpacity,viewTier=rows?.viewTier||0;
  if(rows){
-  const margin=Math.ceil(tree.rx*3.05+24);
+  const margin=redwoodTreeCrownWidth(tree)+2;
   const top=rows.top??tree.y-tree.height-48,bottom=rows.bottom??tree.y+26;
   c.beginPath();c.rect(tree.x-margin,top,margin*2,bottom-top);c.clip();
  }
@@ -311,19 +365,40 @@ export function drawRedwoodTree(c,tree,woodOpacity,leafOpacity,time,paintHollow,
   c.globalAlpha=alpha*leafOpacity;sequoiaNeedles(c,tree,form,true);
   };
  if(typeof OffscreenCanvas!=='function'){rawTree();c.restore();return;}
- let tracks=images.get(tree);
- if(!tracks||![tracks.wood,tracks.back,tracks.leaves].every(layer=>railwayRasterReady(layer?.canvas))){
-  const form=treeForm(tree);
-  const lowestLeaves=Math.ceil(Math.max(...form.branches.map(branch=>branch.rootY))+44);
-  tracks={wood:raster(tree,form,24,sequoiaTrunk,paintHollow),seed:form.seed,
-   back:raster(tree,form,lowestLeaves,(pen,tree,form)=>sequoiaNeedles(pen,tree,form,false)),
-   leaves:raster(tree,form,lowestLeaves,(pen,tree,form)=>sequoiaNeedles(pen,tree,form,true))};
-  images.set(tree,tracks);
+ const compact=globalThis.wildboundHandheld?.enabled===true&&!rows?.twilight;
+ if(compact&&woodOpacity>=.998&&backOpacity>=.998&&leafOpacity>=.998){
+  // At native handheld scale the previous one-pixel needle sway is subpixel
+  // for most uninvolved trees. Draw the same complete art once, rather than
+  // overdraw its alpha-rich crown. Near obstructing viewers keep independent
+  // moving/fading layers below. Elevated views still use true depth bands.
+  let track=compactTrees.get(tree);if(!railwayRasterReady(track?.canvas)){const f=treeForm(tree);track=raster(tree,f,24,(pen,t,form,hollow)=>{sequoiaNeedles(pen,t,form,false);sequoiaTrunk(pen,t,form,hollow);sequoiaNeedles(pen,t,form,true);},paintHollow);compactTrees.set(tree,track);}
+  if(!railwayRasterReady(track.canvas)){rawTree();c.restore();return;}
+  const {canvas,x,y}=track;
+  if(!viewTier)drawRedwoodDepthImage(c,canvas,x,y,canvas.width,canvas.height,0);
+  else for(let tier=0;tier<=viewTier;tier++){const top=tier===viewTier?y:tree.y-(REDWOOD_HEIGHTS[tier]+REDWOOD_HEIGHTS[tier+1])/2,bottom=tier===0?y+canvas.height:tree.y-(REDWOOD_HEIGHTS[tier-1]+REDWOOD_HEIGHTS[tier])/2;drawRedwoodDepthImage(c,canvas,x,y,canvas.width,canvas.height,viewTier-tier,top,bottom);}
+  c.restore();return;
  }
- const {wood,back,leaves,seed}=tracks;
- // Restoration may be in progress. Never suppress the actual world tree
- // just because its cache cannot be rebuilt on this frame.
- if(![wood,back,leaves].every(layer=>railwayRasterReady(layer.canvas))){rawTree();c.restore();return;}
+ const treeCache=compact?compactMotion:images;
+ let tracks=treeCache.get(tree);
+ if(!tracks||![tracks.base,tracks.leaves].every(layer=>railwayRasterReady(layer?.canvas))){
+  const form=treeForm(tree);
+  const lowestLeaves=Math.ceil(Math.max(...form.branches.map(branch=>branch.rootY),...form.masses.map(m=>m.y+m.ry))+38);
+  // Most trees are unobstructed. Bake rear foliage and wood together at
+  // native resolution, leaving the moving front needles independent. This
+  // replaces two warm draws with one and avoids storing three full rasters.
+  tracks={base:raster(tree,form,24,(pen,t,f,hollow)=>{sequoiaNeedles(pen,t,f,false);sequoiaTrunk(pen,t,f,hollow);},paintHollow),seed:form.seed,lowestLeaves,
+   leaves:raster(tree,form,lowestLeaves,(pen,t,f)=>sequoiaNeedles(pen,t,f,true))};
+  treeCache.set(tree,tracks);
+ }
+ if(compact){compactMotion.delete(tree);compactMotion.set(tree,tracks);if(compactMotion.size>MAX_FADE_RASTERS)compactMotion.delete(compactMotion.keys().next().value);}
+ const {base,leaves,seed}=tracks,split=woodOpacity<.998||backOpacity<.998;
+ let layers;
+ if(split){layers=fadeRasters.get(tree);if(!layers||![layers.wood,layers.back].every(layer=>railwayRasterReady(layer?.canvas))){
+  const form=treeForm(tree);layers={wood:raster(tree,form,24,sequoiaTrunk,paintHollow,form.woodMargin),back:raster(tree,form,tracks.lowestLeaves,(pen,t,f)=>sequoiaNeedles(pen,t,f,false))};}
+  fadeRasters.delete(tree);fadeRasters.set(tree,layers);if(fadeRasters.size>MAX_FADE_RASTERS)fadeRasters.delete(fadeRasters.keys().next().value);
+ }
+ // Restoration may be in progress. Never suppress the actual world tree.
+ if(![base,leaves,...(layers?[layers.wood,layers.back]:[])].every(layer=>railwayRasterReady(layer.canvas))){rawTree();c.restore();return;}
  const paint=(track,opacity,dx=0,dy=0)=>{
   const {canvas,x,y}=track,left=x+dx,top=y+dy,bottom=top+canvas.height;
   c.globalAlpha=alpha*opacity;
@@ -335,8 +410,7 @@ export function drawRedwoodTree(c,tree,woodOpacity,leafOpacity,time,paintHollow,
   }
  };
  const alpha=c.globalAlpha;
- paint(back,backOpacity);
- paint(wood,woodOpacity);
+ if(layers){paint(layers.back,backOpacity);paint(layers.wood,woodOpacity);}else paint(base,1);
  if(rows?.twilight){
   if(!railwayRasterReady(tracks.shelves?.canvas))tracks.shelves=raster(tree,treeForm(tree),0,drawShelfLayer);
   if(railwayRasterReady(tracks.shelves.canvas))paint(tracks.shelves,woodOpacity);

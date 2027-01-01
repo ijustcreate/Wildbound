@@ -1,3 +1,5 @@
+import {projectFirstPerson,releaseFirstPersonProjection} from './first-person-projection.mjs';
+import {beginAdaptiveWorld,finishAdaptiveWorld} from './adaptive-render-backing.mjs';
 import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {diagnosticLightingViewEnabled,withDiagnosticMaterials,preserveDiagnosticLighting} from './ao-lighting-view.mjs';
 import {paintSceneryAO,aoMaterial,ambientOcclusionStrength} from './ambient-occlusion.mjs';
@@ -359,17 +361,17 @@ export class Renderer {
   screenToWorld(x, y) {
     const rect = this.canvas.getBoundingClientRect();
     const {w,h}=this.viewport;
-    const sx=(x-rect.left)/rect.width*w,sy=(y-rect.top)/rect.height*h;
+    const {x:sx,y:sy}=projectFirstPerson((x-rect.left)/rect.width*w,(y-rect.top)/rect.height*h,this.firstPersonProjection,w,h,true);
     const view=this.splitViews?.find(v=>v.poly?pointInCell(sx,sy,v.poly):sx>=v.x&&sx<=v.x+v.w&&sy>=v.y&&sy<=v.y+v.h);
     if(view)return {x:view.camera.x+(sx-view.x-view.w/2)/view.camera.zoom,y:view.camera.y+(sy-view.y-view.h/2)/view.camera.zoom};
     return {
       x:
-        (((x - rect.left) / rect.width) * w) /
+        sx /
           this.camera.zoom +
         this.camera.x -
         w / this.camera.zoom / 2,
       y:
-        (((y - rect.top) / rect.height) * h) /
+        sy /
           this.camera.zoom +
         this.camera.y -
         h / this.camera.zoom / 2,
@@ -384,7 +386,8 @@ export class Renderer {
     const camera=view?.camera||this.camera;
     const x=(point.x-camera.x)*camera.zoom+(view?view.x+view.w/2:w/2);
     const y=(point.y-camera.y)*camera.zoom+(view?view.y+view.h/2:h/2);
-    return {x:rect.left+x/w*rect.width,y:rect.top+y/h*rect.height};
+    const projected=projectFirstPerson(x,y,view?null:this.firstPersonProjection,w,h);
+    return {x:rect.left+projected.x/w*rect.width,y:rect.top+projected.y/h*rect.height};
   }
   drawCombatTelegraphs(game,w,h){const ctx=this.ctx;
     if(!game.trainTest)drawDepartedHeroes(ctx,game,this.animator);
@@ -674,8 +677,11 @@ export class Renderer {
   clearSplitRenderers(){for(const child of this.splitRenderers?.values()||[])this.releaseSplitRenderer(child);this.splitRenderers?.clear();}
   drawMultiplayer(game,dt){return drawMultiplayerFrame(this,game,dt,Renderer);}
   draw(game,dt,options={}){
-    if(!diagnosticLightingViewEnabled()||game.phase!=='play')return this.drawScene(game,dt,options);
-    return withDiagnosticMaterials(this.ctx,()=>this.drawScene(game,dt,options));
+    const diagnostic=diagnosticLightingViewEnabled(),adaptive=!diagnostic&&beginAdaptiveWorld(this,game,options);
+    try{
+      if(!diagnostic||game.phase!=='play')return this.drawScene(game,dt,options);
+      return withDiagnosticMaterials(this.ctx,()=>this.drawScene(game,dt,options));
+    }finally{if(adaptive)finishAdaptiveWorld(this);}
   }
   drawScene(game, dt, {sealCapture=false, sharedWorldShadows}={}) {
     // A solo outdoor Wilds frame is a complete redraw. Do not carry a stale
@@ -684,7 +690,8 @@ export class Renderer {
     // shared pane or nested capture: split transitions use the previous frame.
     if(game.trainTest?.design?.wildLands&&!game.trainTest.design.activeRoom&&game.players?.length===1&&!game.players[0].room&&!this.splitViews?.length&&!this.splitChild&&!sealCapture)this.ctx.reset?.();
     // Selection and prompts share a snapshot for this camera pass only.
-    this.lootSelection=null;
+    this.lootSelection=null;this.firstPersonProjection=null;
+    if((!game.trainTest||game.phase!=='play')&&(this.firstPersonBuffers||this.firstPersonProjectionBudget))releaseFirstPersonProjection(this);
     this.animator.liveHeadwearGame=game;
     if(!sealCapture)this.playHudBounds=[];
     if(!this.splitChild&&!sealCapture){this.minimapTravelTargets=[];beginMapHudFrame(this,game);}

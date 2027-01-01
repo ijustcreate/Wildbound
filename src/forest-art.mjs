@@ -1,3 +1,4 @@
+import {drawEastwoodPart} from './eastwood-lookout-art.mjs';
 import {drawMeadowPatch} from './meadow-art.mjs';
 import {drawJungleFern,fernAccentGroup} from './fern-art.mjs';
 import {vegetationWindStrength} from './vegetation-motion.mjs';
@@ -213,6 +214,7 @@ function drawRuinCap(c,left,top,p) {
 }
 
 export function drawForestRuin(c, p) {
+  if(p.eastwoodPart){drawEastwoodPart(c,p);return;}
   const left = p.x - p.width / 2, top = p.y - p.depth - p.height;
   polygon(c, [[left, p.y], [left + p.width, p.y], [left + p.width + p.height * .7, p.y + p.height * .35], [left + p.height * .7, p.y + p.height * .35]], '#193d3533');
   rect(c, left, top + p.depth, p.width, p.height, '#405656');

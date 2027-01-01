@@ -1,3 +1,4 @@
+import {drawApprovedArcadeSign} from './felix-arcade-approved-signs.mjs';
 import {cabinetLogoKey,paintMicroCabinetLogo,paintProjectedCabinetLogo} from './felix-arcade-micro-logos.mjs';
 import {skyCabinetAppearance} from './felix-arcade-sky-theme.mjs';
 import {arcadeAttractFrame,arcadeAttractProjected} from './felix-arcade-attract-art.mjs';
@@ -97,8 +98,7 @@ function sign(c){
  px(c,'#31213c',x+2,y+2,w-4,h-4);px(c,'#63466c',x+4,y+3,w-8,1);
  px(c,'#a55180',x+8,y+5,4,14);px(c,'#e299bb',x+9,y+6,2,12);
  px(c,'#387b91',x+w-12,y+5,4,14);px(c,'#8ce4dc',x+w-11,y+6,2,12);
- pixelText(c,"FELIX'S",260,y+5,1,'#f6b0d3',true);pixelText(c,'ARCADE',260,y+11,2,'#458f9e',true);
- pixelText(c,'ARCADE',260,y+10,2,'#a6f1e6',true);
+ drawApprovedArcadeSign(c,'felix-arcade',x+12,y);
 }
 function wallPoster(c,x,y,col,kind){
  px(c,'#161623',x-12,y-1,24,23);px(c,'#68566f',x-11,y,22,21);
@@ -464,6 +464,9 @@ function buildAttractStrip(o){
 export function drawArcadeAttract(c,o,time=0){
  o=skyCabinetAppearance(o); const demo=o.visualTheme==='planes'?'sky-squadron-planes':o.id;
  if(o.kind!=='cabinet'&&o.kind!=='cocktail')return;
+ // Rear and pure side views have no visible monitor. Preserve the native
+ // vent grille and access panel and avoid building unused attract strips.
+ if(o.kind==='cabinet'&&Math.cos((o.dir|0)*Math.PI/4)<.5)return;
  const tick=((Math.floor(time*7)+(hash(o.x,o.y)%16))%16+16)%16,key=demo+':'+(o.dir||0);
  let img=attractRasters.get(key);
  if(!railwayRasterReady(img)){

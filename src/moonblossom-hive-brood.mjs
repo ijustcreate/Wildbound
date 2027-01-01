@@ -42,14 +42,15 @@ export function seedHiveBrood(g,zone){
   if(!spot){t.broodRetryAt=t.time+.5;return false;}
   placed.push({...spot,kind:HIVE_EGG_KIND,broodEggKey:spec.key});
  }
- const stats=creatures[HIVE_EGG_KIND].stats;
- for(const spec of placed){
-  const e={...spec,id:g.nextId++,skin:HIVE_EGG_KIND,group:'moonblossom-'+spec.broodEggKey,gardenZone:MOONBLOSSOM_ROOM,
-   homeX:spec.x,homeY:spec.y,hp:stats.hp,maxHp:stats.hp,damage:0,speed:0,stationary:true,egg:true,state:'idle',
-   faceX:0,faceY:1,step:0,attack:0,cooldown:0,flash:0,broodPhase:'closed',broodAge:0,broodDuration:0,broodLinger:0};
-  g.configureCreature(e,false);g.enemies.push(e);
- }
+ for(const spec of placed)spawnMoonblossomBrood(g,spec,true);
  seeds[HIVE_BROOD_KEY]=true;delete t.broodRetryAt;return true;
+}
+export function spawnMoonblossomBrood(g,spec,egg=true){
+ const kind=egg?HIVE_EGG_KIND:HIVE_SKITTER_KIND,stats=creatures[kind].stats,key=spec.broodEggKey??spec.key;
+ const e={...spec,id:g.nextId++,kind,skin:kind,broodEggKey:key,group:'moonblossom-'+key,gardenZone:MOONBLOSSOM_ROOM,
+ homeX:spec.x,homeY:spec.y,hp:stats.hp,maxHp:stats.hp,damage:egg?0:stats.damage,speed:egg?0:stats.speed,stationary:egg,egg,state:egg?'idle':'hunt',
+ faceX:0,faceY:1,step:0,attack:0,cooldown:0,flash:0,broodPhase:egg?'closed':'idle',broodAge:0,broodDuration:0,broodLinger:0};
+ g.configureCreature(e,false);g.enemies.push(e);return e;
 }
 export function hiveBroodShells(g){return inRoom(g)?Object.values(g.trainTest.hiveBroodShells||{}):[];}
 function landing(g,e,p){

@@ -1,15 +1,18 @@
+import {grassCullBands,visibleGrassBatches} from './rendering/grass/culling.mjs';
+import {beginGpuPass,endGpuPass} from './gpu-performance.mjs';
 import {beats,beatTime} from './pixel-beats.mjs';
-import {bladeColors,meadowTuft,tuftSpacing} from './meadow-art.mjs';
+import {bladeColors,meadowTuft,tuftSpacing,wildMeadowTuft} from './meadow-art.mjs';
 import {backLayer,indexPatches} from './rendering/grass/batches.mjs';
 import {MAX_CROP_ACTORS,cropActorCandidates,cropActorsForBatch} from './rendering/grass/crop-actors.mjs';
 import {actorRenderSize} from './render-settings.mjs';
 import {presentedActor} from './simulation-cadence.mjs';
 import {renderedEnemyActors} from './editor-render-visibility.mjs';
-import {grassRasterLayout,GRASS_BUFFER_WIDTH,GRASS_BUFFER_HEIGHT} from './grass-raster-layout.mjs';
+import {grassRasterLayout,grassBackingCapacity} from './grass-raster-layout.mjs';
 import {railwayStream,streamImage} from './railway-stream.mjs';
 import {forestHash} from './forest-landscape.mjs';
 import {nearbyScenery} from './performance.mjs';
-import {MEADOW_CHUNK,meadowAllowed,meadowTerrainKey,paintPixelMeadow} from './pixel-meadow.mjs';
+import {shellreefForestGrassAt} from './shellreef-forest-grass.mjs';
+import {MEADOW_CHUNK,meadowAllowed,meadowTerrain,meadowTerrainKey,paintPixelMeadow} from './pixel-meadow.mjs';
 import {GrassWake,vegetationWindGLSL,vegetationWindStrength} from './vegetation-motion.mjs';
 import {grassRootBurned,drawGrassBurnMarks} from './tall-grass.mjs';
 import {wildLandsGround} from './wild-lands-world.mjs';
@@ -124,6 +127,17 @@ void main(){
   }
   return;
  }
+ // New natural-world short blade style (all other grass types unchanged).
+ // The light variation was computed once when assembling the cached
+ // geometry, so the live vertex shader replaces old noise/hash work.
+ if(variation.w>.1&&variation.w<.4&&shadowRealm<.5){
+  float light=variation.y;
+  vec3 rootTone=mix(vec3(.20,.30,.145),vec3(.37,.47,.17),light);
+  vec3 bladeTone=mix(vec3(.27,.38,.175),vec3(.65,.68,.27),light);
+  vec3 sunTip=mix(vec3(.42,.50,.235),vec3(.80,.79,.36),light);
+  color=t<.34?rootTone:t<.82?bladeTone:sunTip;
+  return;
+ }
  vec3 low=vec3(${bladeColors[0]}),mid=vec3(${bladeColors[1]}),tip=vec3(${bladeColors[2]});
  bool bayou=variation.w<-.5;
  if(bayou){low=vec3(.25,.34,.21);mid=vec3(.43,.53,.30);tip=vec3(.63,.66,.42);}
@@ -144,11 +158,21 @@ export function grassFieldInstances(g,bounds={sx:0,sy:0,ex:1600,ey:1600},patches
  const design=g.trainTest?.design,wilds=design?.wildLands&&!design.activeRoom;
  // The last field selects the blade style, including wheat stems and ears.
  const add=(x,y,h,w,lean,shade,style,patch=0)=>{if(x>=sx&&x<ex&&y>=sy&&y<ey)rows.push([x,y,h,w,lean,shade,patch,style]);};
- const addGrass=(x,y,h,w,lean)=>{if(g.lawnMask?g.lawnMask(x,y,4):meadowAllowed(g,x,y,2))add(x,y,h,w,lean,.9,shadow?1:0);};
- for(let y=Math.ceil(sy/spacing)*spacing;y<ey;y+=spacing)for(let x=Math.ceil(sx/spacing)*spacing;x<ex;x+=spacing){
+ const addGrass=(x,y,h,w,lean,tone)=>{
+  if(x<sx||x>=ex||y<sy||y>=ey)return;
+  // Reuse the established medium/tall forest blade style and the existing
+  // chunk worker/instance budget; no extra animation pass or per-frame work.
+  if(wilds&&!shadow&&!g.lawnMask&&shellreefForestGrassAt(x,y)&&meadowTerrain(g,x,y)==='grass'){
+   add(x,y,Math.min(25,8+h*1.18),Math.min(2.6,w*1.17),lean*1.35,tone??.9,1);return;
+  }
+  if(g.lawnMask?g.lawnMask(x,y,4):meadowAllowed(g,x,y,2))add(x,y,h,w,lean,tone??.9,shadow?1:wilds?.25:0);
+ };
+ const apron=wilds&&!shadow?16:0;
+ for(let y=Math.ceil((sy-apron)/spacing)*spacing;y<ey+apron;y+=spacing)for(let x=Math.ceil((sx-apron)/spacing)*spacing;x<ex+apron;x+=spacing){
   const n=forestHash(x+g.seed,y),bayou=wilds&&wildLandsGround(design,x,y)==='swamp';
+  if(bayou&&(x<sx||x>=ex||y<sy||y>=ey))continue;
   if(n>(shadow?.93:bayou?.82:.72))continue;
-  if(!bayou){meadowTuft(x,y,n,addGrass,shadow?15:7);continue;}
+  if(!bayou){if(wilds&&!shadow)wildMeadowTuft(x,y,n,addGrass,g.seed);else meadowTuft(x,y,n,addGrass,shadow?15:7);continue;}
   for(let i=0;i<4;i++){
    const px=x+(n-.5)*8+i*2,py=y+forestHash(y+i,x)*7;
    if(wildLandsGround(design,px,py)!=='swamp'||!meadowAllowed(g,px,py,2,true))continue;
@@ -187,9 +211,9 @@ export function railwayGrassPreview(g,x,y){
  for(let yy=y+8;yy<y+256;yy+=spacing)for(let xx=x+8;xx<x+256;xx+=spacing){
   const n=forestHash(xx+(g.seed||42),yy);
   if(n>.82||!meadowAllowed(g,xx,yy,8))continue;
-  meadowTuft(xx,yy,n,(px,py,h,w,lean)=>{
-   if(px>=x&&px<x+256&&py>=y&&py<y+256)rows.push([px,py,h,w,lean,.9,0,0]);
-  },7);
+  wildMeadowTuft(xx,yy,n,(px,py,h,w,lean,tone)=>{
+   if(px>=x&&px<x+256&&py>=y&&py<y+256)rows.push([px,py,h,w,lean,tone,0,.25]);
+  },g.seed||42);
  }
  rows.sort((a,b)=>a[1]-b[1]);return new Float32Array(rows.flat());
 }
@@ -207,7 +231,7 @@ export class GrassFieldRenderer{
     gl.attachShader(program,shader);gl.deleteShader(shader);
    }
    gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-   this.canvas=canvas;this.gl=gl;this.program=program;this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);
+   this.canvas=canvas;this.gl=gl;this.program=program;this.rasterCapacity=null;this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);
    const mesh=[];for(let i=0;i<3;i++){const a=i/3,b=(i+1)/3;mesh.push(-1,a,1,a,-1,b,-1,b,1,a,1,b);}
    this.mesh=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.mesh);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
@@ -308,7 +332,7 @@ export class GrassFieldRenderer{
      if(entry){gl.deleteBuffer(entry.buffer);this.gpuBytes-=entry.bytes;}
      const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
      this.gpuBytes+=data.byteLength;this.uploads++;
-     entry={x,y,buffer,bytes:data.byteLength,count:data.length/8,terrainKey,geometryKey:prepared?.preview?'preview':prepared?.base&&geometryKey?'base':geometryKey,ground:g.lawnMask?null:prepared?.ground||(entry?.terrainKey===terrainKey?entry.ground:geometryOnly&&stream?null:paintPixelMeadow(g,x,y))};}
+     entry={x,y,buffer,bytes:data.byteLength,count:data.length/8,cullBands:grassCullBands(data,y),terrainKey,geometryKey:prepared?.preview?'preview':prepared?.base&&geometryKey?'base':geometryKey,ground:g.lawnMask?null:prepared?.ground||(entry?.terrainKey===terrainKey?entry.ground:geometryOnly&&stream?null:paintPixelMeadow(g,x,y))};}
     }
     this.chunks.delete(key);this.chunks.set(key,entry);this.visibleBatches.push(entry);this.instances+=entry.count;
     c.save();c.imageSmoothingEnabled=false;
@@ -351,7 +375,14 @@ export class GrassFieldRenderer{
    c.drawImage(raster.canvas,rasterCamera.x-width*pixelStep/2,rasterCamera.y-height*pixelStep/2,width*pixelStep,height*pixelStep);c.restore();
   };
   if(raster?.key===rasterKey){composite();this.active=true;return true;}
-  if(this.canvas.width<GRASS_BUFFER_WIDTH||this.canvas.height<GRASS_BUFFER_HEIGHT){this.canvas.width=GRASS_BUFFER_WIDTH;this.canvas.height=GRASS_BUFFER_HEIGHT;}
+  const capacity=grassBackingCapacity(width,height,this.rasterCapacity);
+  if(this.canvas.width!==capacity.width)this.canvas.width=capacity.width;
+  if(this.canvas.height!==capacity.height)this.canvas.height=capacity.height;
+  this.rasterCapacity=capacity;
+  // Retain full-surface fast clear (a scissor clear can force writes instead
+  // of the GPU's fast-clear path). The backing itself is now much smaller.
+  const gpuToken=beginGpuPass(gl,'grass raster');
+  try{
   gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(this.program);gl.bindVertexArray(this.vao);
   gl.uniform2f(u.camera,rasterCamera.x,rasterCamera.y);gl.uniform2f(u.view,viewW,viewH);gl.uniform1f(u.zoom,camera.zoom);
   gl.uniform1f(u.time,animationTime);gl.uniform1f(u.bloom,g.mapMode==='boundless'?3:g.bloom??3);gl.uniform1f(u.passMode,meadowProps?5:wheatBack?3:wheatFront?2:foreground?1:wildSurface?4:0);
@@ -375,6 +406,8 @@ export class GrassFieldRenderer{
   }
   this.submittedInstances=0;
   let batches=this.visibleBatches||[];
+  if(!foreground&&!wheatOnly)batches=visibleGrassBatches(batches,rasterCamera,width*pixelStep,height*pixelStep);
+  this.culledInstances=!foreground&&!wheatOnly?(this.instances||0)-batches.reduce((sum,b)=>sum+b.count,0):0;
   if(!foreground){
    this.backBatch=backLayer(gl,this.buffer,batches,this.backBatch);
    if(this.backBatch?.merged){batches=this.backBatch.merged;this.batchBytes=this.backBatch.bytes;}
@@ -384,14 +417,15 @@ export class GrassFieldRenderer{
    if(wheatFront){const local=cropActorsForBatch(active,b);if(!local.length)continue;uploadActors(local);}
    else if(foreground&&!active.some(a=>a.x>=b.x-56&&a.x<b.x+312&&a.y>=b.y-56&&a.y<b.y+312))continue;
    gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
-   for(let i=1;i<=2;i++)gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(i-1)*16);
+   for(let i=1;i<=2;i++)gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,(b.offset||0)+(i-1)*16);
    gl.drawArraysInstanced(gl.TRIANGLES,0,18,b.count);this.submittedInstances+=b.count;
   }
+  }finally{endGpuPass(gpuToken);}
   if(!raster){const canvas=document.createElement('canvas');raster={canvas,key:null};view[slotName]=raster;}
   if(raster.canvas.width!==width||raster.canvas.height!==height){raster.canvas.width=width;raster.canvas.height=height;}
   const pen=raster.canvas.getContext('2d');pen.clearRect(0,0,width,height);pen.drawImage(this.canvas,0,this.canvas.height-height,width,height,0,0,width,height);raster.key=rasterKey;composite();
   this.active=true;return true;
  }
- stats(){return {gpuBytes:(this.gpuBytes||0)+(this.batchBytes||0),chunks:this.chunks?.size||0,uploads:this.uploads||0,instances:this.instances};}
+ stats(){return {gpuBytes:(this.gpuBytes||0)+(this.batchBytes||0),chunks:this.chunks?.size||0,uploads:this.uploads||0,instances:this.instances,culledInstances:this.culledInstances||0,submittedInstances:this.submittedInstances||0};}
  dispose(){if(!this.gl)return;const gl=this.gl;for(const b of this.chunks?.values()||[])gl.deleteBuffer(b.buffer);gl.deleteTexture(this.stateTexture);gl.deleteTexture(this.wakeTexture);gl.deleteBuffer(this.mesh);gl.deleteBuffer(this.buffer);gl.deleteVertexArray(this.vao);gl.deleteProgram(this.program);this.gl=null;this.game=null;this.key=null;}
 }

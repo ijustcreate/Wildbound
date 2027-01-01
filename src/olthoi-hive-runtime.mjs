@@ -1,5 +1,5 @@
 import {tickHiveEcology,hiveDutyOwns,hiveRoyalThreat,royalDefenceAllowed} from './olthoi-hive-ecology.mjs';
-import {OLTHOI_HIVE_ROOM,OLTHOI_HIVE_ENTRANCES,HIVE_SPAWNS,olthoiHiveBlocked,hiveRoom,hiveSurface,hiveSafePoint} from './olthoi-hive-layout.mjs';
+import {OLTHOI_HIVE_ROOM,HIVE_LAYOUT_VERSION,OLTHOI_HIVE_ENTRANCES,HIVE_SPAWNS,olthoiHiveBlocked,hiveRoom,hiveSurface,hiveSafePoint} from './olthoi-hive-layout.mjs';
 import {creatures} from './definitions.mjs';
 import {expeditionPlayers,expeditionRoom,expeditionReality,enableExpeditionLayers,withExpeditionTravellers,switchPartitionedExpeditionLayer} from './expedition-player-layers.mjs';
 import {requestPartyTravel} from './party-travel.mjs';
@@ -34,7 +34,7 @@ export function interactOlthoiHive(g,p,agreed=false,chosen=null){
  for(const a of expeditionPlayers(g))if(a.wildLandsRoom===undefined)a.wildLandsRoom=source;
  withExpeditionTravellers(g,party,()=>switchPartitionedExpeditionLayer(g,inside?null:OLTHOI_HIVE_ROOM));
  const at=inside?gate.surface:gate.landing;
- party.forEach((a,i)=>placeTraveller(a,at,i));
+ party.forEach((a,i)=>{if(inside){placeTraveller(a,at,i);return;}const foot=hiveSafePoint(at.x,at.y+(i===0?0:i%2?15:-15),10,true)||at;placeTraveller(a,foot,0);});
  if(!inside){seedOlthoiHive(g);const explore=g.trainTest.wildExploration??={chests:{},opened:new Set(),discovered:new Set(),nextCheck:0};(explore.discovered??=new Set()).add('shellreef-hive');}
  spellTransition(g,party,{sound:inside?'stairsUp':'stairsDown'});g.persist?.();return true;
 }
@@ -51,7 +51,7 @@ export function seedOlthoiHive(g){
    hp:cfg.hp,maxHp:cfg.hp,damage:cfg.damage,speed:cfg.speed,state:'hunt',faceX:0,faceY:1,step:0,attack:0,cooldown:1.0+(i%4)*.13,flash:0,dx:0,dy:0,timer:1,tacticTime:1.5,orbit:i%2?1:-1,temperament:'patient'};
   g.configureCreature(e,false);next.push(e);
  }
- g.enemies.push(...next);t.olthoiHiveSeeded=true;return true;
+ g.enemies.push(...next);t.olthoiHiveSeeded=true;t.olthoiHiveLayoutVersion=HIVE_LAYOUT_VERSION;return true;
 }
 const caches=new WeakMap();const home=e=>({x:e.homeX,y:e.homeY});
 function actors(g){return (g.enemies||[]).filter(e=>e.hp>0&&e.hiveKey&&e.hiveRole);}

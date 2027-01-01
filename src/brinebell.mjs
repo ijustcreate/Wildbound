@@ -184,7 +184,7 @@ function nearBeaconScope(g,p){
 }
 export function brinebellPrompt(g,p){
   if(g.trainTest?.activeTwilightReality){if(echoOnFoot(g,p)&&canRingBell(g,p))return 'RING THE HARBOR BELL';const npc=brinebellEchoAt(g,p);return npc?'TALK TO '+npc.name.toUpperCase():'';}
-  if(p.brinebellBoat)return p.brinebellBoat==='brinebell-ferry'?'ABOARD THE REEDWAKE':'SAILING · move to steer · interact beside a pier to moor';
+  if(p.brinebellBoat)return p.brinebellBoat==='brinebell-ferry'?'ABOARD THE REEDWAKE':'SAILING · move to steer · interact near a pier or sandy island to moor';
   if(!onFoot(g,p))return '';
   if(nearBeaconScope(g,p))return 'USE TELESCOPE';
   if(canRingBell(g,p))return 'RING THE HARBOR BELL';
@@ -265,7 +265,7 @@ export function brinebellDialogue(g,p){
     pip:q.lost==='done'?'You brought our wanderer home! Fenna sent an apple too? I ought to thank her at the market.':
       'One of my sheep slipped out northwest, near the woodland. Ask Fenna for an apple, offer it to the lost sheep, and lead it back within three minutes. My flock is ready for a trim.',
     iri:'I tie three knots in each lavender bundle. One for sleep, one for a steady crossing, and one to lead a lost traveller home. My hearth is on the Floo network.',
-    ada:q.ship==='owned'?'Your schooner is seaworthy. Board at the pier where you last tied up. Steer with movement, then interact alongside a pier to moor.':
+    ada:q.ship==='owned'?'Your schooner is seaworthy. Board at the pier where you last tied up. Steer with movement, then interact alongside a pier or near the four sandy islands to moor.':
       'See those ribs on the slips? She lost her planks in a squall. Help me repair her from the keel up, and I’ll sign her over to you.',
     tam:'Three landings today. Westhaven is on the other continent, Islebell is on the middle island, and Southbank is on the southern shore. I’ll sail you there and wait at the dock for your return.',
   }[key]||errand?.text||'Welcome to Brinebell.';
