@@ -4,7 +4,7 @@ A pixel adventure for one to four local players. Gather your party, roll the liv
 
 **[Play Wildbound Alpha](https://ijustcreate.github.io/Wildbound/alpha/)** · [Play Handheld Alpha](https://ijustcreate.github.io/Wildbound-Handheld/alpha-handheld/) · [Handheld repository](https://github.com/ijustcreate/Wildbound-Handheld) · [Historical build archive (GitHub)](https://github.com/ijustcreate/Wildbound/tree/gh-pages/releases) · [Project presentation](https://wildbound-worlds-pitch.felix13.chatgpt.site/) · [Browse web editions](https://ijustcreate.github.io/Wildbound/) · [Play the preserved original](https://ijustcreate.github.io/Wildbound/original/) · [Share a bug or idea](https://ijustcreate.github.io/Wildbound/feedback/)
 
-## Current Alpha · 332
+## Current Alpha · 334
 
 **[Regular Web Alpha 334](https://ijustcreate.github.io/Wildbound/alpha/)** · **[Alpha 334 Handheld](https://ijustcreate.github.io/Wildbound-Handheld/alpha-handheld/)** · [Handheld repository](https://github.com/ijustcreate/Wildbound-Handheld)
 
