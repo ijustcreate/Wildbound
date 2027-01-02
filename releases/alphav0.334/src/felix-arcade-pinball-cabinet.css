@@ -1,0 +1,120 @@
+/* Pinball-only physical frame. Same screen pixels, pointer targets, owner
+   layout and input engine; no generic upright CRT or arcade joystick art. */
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="wildwest-pinball"]{
+ --pin-case:#9c623b;--pin-panel:#694832;--pin-shadow:#30231f;--pin-art:#d4a26b;--pin-lit:#ffe1a0;--pin-rail:#aaaca0;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game="jungle-temple-pinball"]{
+ --pin-case:#47735b;--pin-panel:#365445;--pin-shadow:#202e29;--pin-art:#91af7b;--pin-lit:#c8e4af;--pin-rail:#a5b7a4;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-shell{
+ border:0;background:var(--pin-shadow);clip-path:none;box-shadow:0 0 0 2px #171b1f,0 12px 20px #000a;
+ border-radius:0;padding:0;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-shell::before,
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-shell::after{display:none}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-marquee{
+ /* Raised, illustrated backglass cabinet over the table hinge, rather than
+    the full width glass-front arcade marquee. */
+ margin:0 5%;border:clamp(3px,.7vw,7px) solid var(--pin-shadow);border-top-color:var(--pin-rail);border-bottom:5px solid #282a2b;
+ background:linear-gradient(180deg,var(--pin-panel) 0 14%,var(--pin-case) 14% 76%,var(--pin-panel) 76% 100%);
+ box-shadow:inset 0 2px var(--pin-art),inset 0 -2px #262a2a,0 3px var(--pin-rail);
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-marquee::before,
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-marquee::after{
+ content:"";position:absolute;bottom:14%;width:22%;height:57%;background:var(--pin-shadow);opacity:.9;
+ clip-path:polygon(0 100%,0 67%,8% 67%,8% 40%,18% 40%,18% 14%,53% 14%,53% 28%,68% 28%,68% 56%,84% 56%,84% 76%,100% 76%,100% 100%);
+ pointer-events:none;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-marquee::before{left:0}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-marquee::after{right:0;transform:scaleX(-1)}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-brand{
+ z-index:1;max-width:76%;transform:none;padding-bottom:5px;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-marquee-name{
+ color:var(--pin-lit);font-size:clamp(14px,3.8vw,32px);letter-spacing:.035em;text-shadow:2px 2px var(--pin-shadow),0 0 8px var(--pin-art);
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-marquee-brand{
+ color:var(--pin-lit);letter-spacing:.12em;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-marquee-stripe{height:3px;bottom:3px;background:var(--pin-art);opacity:.8}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-serial{z-index:2}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-race-stage{background:var(--pin-shadow)}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-bezel{
+ /* Sloped tabletop rails and apron. Flat canvas orientation is intentional:
+    the exact playfield contacts and pointer coordinates remain unchanged. */
+ padding:clamp(5px,1.2vw,13px);background:var(--pin-case);
+ border:6px solid var(--pin-shadow);border-left-color:var(--pin-rail);border-right-color:var(--pin-rail);border-top-color:#525f60;border-bottom-color:#747e79;
+ box-shadow:inset 3px 0 var(--pin-art),inset -3px 0 var(--pin-panel),inset 0 3px var(--pin-art);
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-bezel::before,
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-bezel::after{top:4px;background:#dce3d3}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-tube-frame{
+ padding:4px;clip-path:none;border-radius:0;background:#384542;box-shadow:inset 0 0 0 2px #9cab9e;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-crt{
+ clip-path:none;box-shadow:none;border-radius:0;background:var(--pin-panel);
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-glass{
+ /* Pinball is flat safety glass, not a raster display. A narrow peripheral
+    reflection leaves the ball, lanes and every accessible menu unobscured. */
+ z-index:1;background:linear-gradient(105deg,#d2f4e812 0 3%,transparent 3% 95%,#d4eee40c 95%);
+ box-shadow:inset 0 0 0 1px #d0dfc833;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-control-deck{
+ margin:0;border:0;border-top:5px solid var(--pin-rail);border-bottom:4px solid var(--pin-shadow);
+ background:var(--pin-panel);box-shadow:inset 0 2px #c5cbc0,inset 0 -3px var(--pin-shadow);
+ grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;justify-items:center;gap:3px;padding:6px 7px 7px;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-control-deck::after{height:2px;bottom:1px;background:var(--pin-art)}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-face-buttons{display:contents}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-face-column:has(.cab-start){grid-column:1;grid-row:1}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-face-column:has(.cab-secondary){grid-column:5;grid-row:1}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"][data-owner-device^="pad:"] .cab-face-column:has(.cab-start){grid-column:5}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"][data-owner-device^="pad:"] .cab-face-column:has(.cab-secondary){grid-column:1}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-coin-column{grid-column:2;grid-row:1}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-face-column:has(.cab-exit){grid-column:3;grid-row:1}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-joystick-column{grid-column:4;grid-row:1}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-control-caption{
+ text-align:center;white-space:normal;line-height:1.15;letter-spacing:0;font-size:clamp(6px,1vw,10px);color:var(--pin-lit);
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-face{
+ width:clamp(37px,6vw,57px);max-width:100%;border-color:#24272a;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-start,
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-secondary{
+ --cap-light:#f5ca9f;--cap-middle:#d69674;--cap-color:#bc664c;--cap-edge:#7a4435;--cap-dark:#472b28;
+ background:linear-gradient(#edb58c 0 16%,#cf805d 18% 65%,#a95b46 66% 82%,#67392d 85%);
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-exit{width:clamp(32px,5vw,44px);background:#583c3d}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-coin{max-width:100%;width:clamp(36px,7vw,58px);border-color:var(--pin-rail);background:#353c3a}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-joystick{
+ /* Same touch target and y-axis gesture; visual hardware is a spring
+    plunger, not a ball-top arcade stick. */
+ width:clamp(36px,7vw,61px);aspect-ratio:.94;min-height:0;max-width:100%;
+ background:#282b2b;clip-path:none;border:2px solid var(--pin-rail);box-shadow:inset 0 2px #48514e;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-stick-base{
+ width:39%;height:80%;left:30%;top:10%;clip-path:none;border-radius:0;background:#11181b;box-shadow:inset 1px 0 #74857c;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-stick-stem{
+ width:18%;height:58%;left:41%;top:12%;border-radius:0;transform:translateY(calc(var(--stick-y)*7px));
+ background:repeating-linear-gradient(0deg,#798783 0 2px,#d4d9ca 2px 4px);
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-stick-knob{
+ width:58%;height:18%;aspect-ratio:auto;left:21%;top:68%;border:1px solid #24272a;clip-path:none;border-radius:0;
+ background:linear-gradient(#d8ddcf 0 25%,#a6b1a8 25% 75%,#536160 75%);box-shadow:inset 0 1px #edf0df;
+ transform:translateY(calc(var(--stick-y)*7px));outline:0;
+}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-stick-arrow.east,
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-stick-arrow.west{display:none}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-footer{border-top:1px solid var(--pin-art);background:var(--pin-shadow);color:var(--pin-lit)}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"][data-tiny=true] .cab-control-deck{padding:4px 3px 5px;gap:2px}
+/* Override the shared original joystick sprite layer only in pinball. The
+   spring and T-grip are the actual visual pose of the same drag input. */
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-joystick::after{display:none}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-stick-base,
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-stick-stem,
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-stick-knob{display:block;pointer-events:none}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-stick-knob::before{display:none}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-face{color:#fff2d7;text-shadow:1px 1px #684237;box-shadow:inset 0 2px #e7b38e,inset 0 -3px #633c33}
+dialog:is(#felix-arcade-cabinet,[data-arcade-window])[data-game$="-pinball"] .cab-exit{color:#f1d2bc;box-shadow:inset 0 2px #a47976,inset 0 -3px #39252b}

@@ -1,0 +1,14 @@
+{
+  "version": "alphav0.334",
+  "sourceVersion": "1.2.118",
+  "sourceCommit": "50175b3c5716768cafd1d94a2322b1d5732252fa",
+  "sourceDirty": false,
+  "builtAt": "2027-01-02T10:05:47.392702+00:00",
+  "path": "releases/alphav0.334/",
+  "nativeTargetManifestSha256": "1d405d77c7ce39893d0b0c1f8e2c9172f195ee1f3d6b93e38cbd1e68bbce6e47",
+  "nativeTargetFiles": 4566,
+  "releaseOnlyOmissions": [
+    "assets/concepts/",
+    "assets/sfx/dragon2/ reference recordings"
+  ]
+}

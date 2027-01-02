@@ -1,0 +1,42 @@
+// City centers and time zone identifiers adapted from GeoNames cities15000.
+// https://www.geonames.org/export/ · https://creativecommons.org/licenses/by/4.0/
+
+const city=(id,label,latitude,longitude,timeZone,height)=>Object.freeze({id,label,latitude,longitude,timeZone,...(height===undefined?{}:{height})});
+
+export const OBSERVATORY_LOCATIONS=Object.freeze([
+  city('anchorage','Anchorage, AK',61.2181,-149.9003,'America/Anchorage'),
+  city('atlanta','Atlanta, GA',33.7490,-84.3880,'America/New_York'),
+  city('auckland','Auckland, New Zealand',-36.8485,174.7635,'Pacific/Auckland'),
+  city('austin','Austin, TX',30.2672,-97.7431,'America/Chicago'),
+  city('boston','Boston, MA',42.3584,-71.0598,'America/New_York'),
+  city('buenos-aires','Buenos Aires, Argentina',-34.6132,-58.3772,'America/Argentina/Buenos_Aires'),
+  city('cape-town','Cape Town, South Africa',-33.9258,18.4232,'Africa/Johannesburg'),
+  city('chicago','Chicago, IL',41.8500,-87.6501,'America/Chicago'),
+  city('dallas','Dallas, TX',32.7831,-96.8067,'America/Chicago'),
+  city('denver','Denver, CO',39.7392,-104.9847,'America/Denver'),
+  city('detroit','Detroit, MI',42.3314,-83.0458,'America/Detroit'),
+  city('honolulu','Honolulu, HI',21.3069,-157.8583,'Pacific/Honolulu'),
+  city('las-vegas','Las Vegas, NV',36.1750,-115.1372,'America/Los_Angeles'),
+  city('london','London, United Kingdom',51.5085,-0.1257,'Europe/London'),
+  city('los-angeles','Los Angeles, CA',34.0522,-118.2437,'America/Los_Angeles'),
+  city('mexico-city','Mexico City, Mexico',19.4285,-99.1277,'America/Mexico_City'),
+  city('miami','Miami, FL',25.7743,-80.1937,'America/New_York'),
+  city('minneapolis','Minneapolis, MN',44.9800,-93.2638,'America/Chicago'),
+  city('mumbai','Mumbai, India',19.0728,72.8826,'Asia/Kolkata'),
+  city('nashville','Nashville, TN',36.1659,-86.7844,'America/Chicago'),
+  city('new-orleans','New Orleans, LA',29.9547,-90.0751,'America/Chicago'),
+  city('new-york','New York, NY',40.7143,-74.0060,'America/New_York'),
+  city('paris','Paris, France',48.8534,2.3488,'Europe/Paris'),
+  city('philadelphia','Philadelphia, PA',39.9524,-75.1636,'America/New_York'),
+  city('phoenix','Phoenix, AZ',33.4484,-112.0740,'America/Phoenix'),
+  city('portland','Portland, OR',45.5235,-122.6762,'America/Los_Angeles'),
+  city('salt-lake-city','Salt Lake City, UT',40.7608,-111.8911,'America/Denver'),
+  city('san-francisco','San Francisco, CA',37.7749,-122.4194,'America/Los_Angeles'),
+  city('sao-paulo','São Paulo, Brazil',-23.5475,-46.6361,'America/Sao_Paulo'),
+  city('seattle','Seattle, WA',47.6062,-122.3321,'America/Los_Angeles'),
+  city('st-louis','St. Louis, MO',38.6273,-90.1979,'America/Chicago'),
+  city('stockton','Stockton, CA',37.95770,-121.29078,'America/Los_Angeles',4),
+  city('sydney','Sydney, Australia',-33.8679,151.2073,'Australia/Sydney'),
+  city('tokyo','Tokyo, Japan',35.6895,139.6917,'Asia/Tokyo'),
+  city('washington-dc','Washington, DC',38.8951,-77.0364,'America/New_York'),
+]);

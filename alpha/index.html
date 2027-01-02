@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.333/">
+    <base href="../releases/alphav0.334/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.333">
-    <meta name="wildbound-web-build" content="alphav0.333" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.334">
+    <meta name="wildbound-web-build" content="alphav0.334" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · alphav0.333</title>
+    <title>Wildbound — The Living Board · alphav0.334</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -81,6 +81,7 @@
       </section>
     </div>
     <script src="src/loading-progress.js"></script>
+    <div id="crt-screen-effect" aria-hidden="true" hidden></div>
     <script src="src/boot.js"></script>
     <header id="site-header">
       <a class="brand" href="#" id="home-link"
@@ -165,7 +166,6 @@
     </main>
     <main id="play" class="screen">
       <canvas id="game-canvas"></canvas>
-      <div id="crt-screen-effect" aria-hidden="true" hidden></div>
       <button id="web-map-button" type="button" aria-haspopup="dialog" aria-controls="web-map-dialog">Map</button>
       <p id="creature-motion-loading" role="status" hidden>Preparing creature animations…</p>
       <div class="game-top">
