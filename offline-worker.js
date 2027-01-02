@@ -198,9 +198,7 @@ self.addEventListener('message',event=>{
   })());
 });
 async function networkOrOffline(request,key) {
-  // Stable online launches may cross slow mobile networks or proxy connections.
-  // A completed download is still returned immediately before this network path.
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),request.mode==='navigate'?20000:3500);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);
   try {
     const response=await fetch(request,{cache:'no-store',signal:controller.signal});
     if(response.ok)return response;

@@ -1,8 +1,14 @@
 {
-  "version": "alphav0.332",
+  "version": "alphav0.333",
   "sourceVersion": "1.2.118",
-  "sourceCommit": "ffe3406cb11ad9d7f565ca30d8abf44472bbe314",
+  "sourceCommit": "970eba01072824b4231e19379defe4042687f920",
   "sourceDirty": false,
-  "builtAt": "2027-01-01T11:50:00Z",
-  "path": "releases/alphav0.332/"
+  "builtAt": "2027-01-02T09:59:28.291886+00:00",
+  "path": "releases/alphav0.333/",
+  "nativeTargetManifestSha256": "54d739d5fdaece854ca1352fa84f4f4554a3da6c8e109296fca829749bc3e762",
+  "nativeTargetFiles": 4563,
+  "releaseOnlyOmissions": [
+    "assets/concepts/",
+    "assets/sfx/dragon2/ reference recordings"
+  ]
 }

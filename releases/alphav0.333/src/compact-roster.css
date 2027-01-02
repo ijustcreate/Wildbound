@@ -1,0 +1,96 @@
+/* The lobby and expedition use the same live explorer cards. */
+:is(#play,#lobby.playable-lobby .lobby-world:not(:has(> .expedition-grid)))>#roster{
+  --compact-card:clamp(200px,calc(236px * var(--ui-scale,1)),286px);
+  --portrait-column:41px;
+  --portrait-frame:39px;
+  --portrait-height:48px;
+  --portrait-width:35px;
+  --portrait-art-height:43px;
+  --roster-column-gap:7px;
+  top:var(--game-roster-top,4px);left:8px;right:var(--game-roster-right,8px);gap:5px 12px;align-items:start;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+
+  & .roster-card{
+    grid-template-columns:var(--portrait-column) minmax(0,1fr);grid-template-rows:auto 6px auto;
+    width:min(100%,var(--game-card-limit,var(--compact-card)));max-width:none;
+    min-height:59px;gap:3px var(--roster-column-gap);padding:4px 5px!important;
+    border-width:6px!important;border-image-width:6px!important;
+  }
+  & .roster-card.has-mana{grid-template-rows:auto 6px 11px auto;min-height:72px}
+  & .roster-portrait-wrap{width:var(--portrait-frame);height:var(--portrait-height);border-radius:7px}
+  & .roster-portrait-wrap::after{inset:2px;border-radius:5px}
+  & .roster-portrait{width:var(--portrait-width);height:var(--portrait-art-height)}
+  & .roster-name{gap:5px;padding:0 1px}
+  & .roster-name b{font-size:var(--roster-name-size,12px);letter-spacing:.025em}
+  & .roster-name span{font-size:10px}
+  & .roster-card>.health-track{height:6px!important}
+  & .roster-card .mana-track{height:11px!important}
+  & .roster-card .mana-value{font-size:9px!important;line-height:1}
+  & .roster-supplies{gap:4px}
+  & .roster-supply{gap:2px}
+  & .roster-supply+.roster-supply{padding-left:4px}
+  & .roster-supply .supply-icon{width:13px;height:13px;flex-basis:13px}
+  & .roster-supply b{font-size:11px}
+  & .roster-dash{width:18px;height:16px;flex-basis:18px}
+  & .roster-dash small{bottom:-2px;right:-1px;font-size:8px}
+}
+
+/* Leave the center for expedition instructions and the encounter card. */
+#play{
+  --game-card-limit:min(clamp(200px,calc(236px * var(--ui-scale,1)),286px),calc(31vw - 12px));
+  --game-roster-top:4px;
+  --game-roster-right:8px;
+  --game-roster-bottom:calc(var(--game-roster-top) + var(--game-roster-height,0px));
+  --game-roster-center:calc(100% - 2 * (var(--game-card-limit) + var(--game-roster-right) + 8px));
+}
+#play:has(>#roster>.roster-card)>.field-status{max-width:min(48%,var(--game-roster-center))}
+#play:has(>#roster>.roster-card)>#event-card{
+  top:max(clamp(38px,6vh,72px),var(--event-top,0px))!important;
+  max-width:var(--game-roster-center)!important;
+}
+#play>.game-top{top:max(68px,calc(var(--game-roster-bottom) + 8px))}
+#play>#roster .roster-minions:not(:empty):not(:has(.hunter-pet-card)){
+  position:static;grid-column:2;grid-row:4;min-height:10px;
+}
+#play>#roster .roster-card.has-mana>.roster-minions:not(:empty):not(:has(.hunter-pet-card)){grid-row:5}
+#play>#roster .roster-minions .minion-dot{width:10px;height:10px}
+
+@media(min-width:1120px){
+  body:has(#pvp-safe-indicator:not([hidden]),.live-edit-toggle:not([hidden])) #play{--game-roster-right:120px}
+}
+@media(min-width:521px) and (max-width:1119px){
+  body:has(#pvp-safe-indicator:not([hidden]),.live-edit-toggle:not([hidden])) #play>#roster>.roster-card:nth-child(2){margin-top:42px}
+}
+
+/* Below these widths the counters get a full row beneath the portrait. */
+#play>#roster{container-type:inline-size}
+@container(max-width:744px){
+  #play>#roster .roster-card{
+    --portrait-column:32px;--portrait-frame:31px;--portrait-height:37px;
+    --portrait-width:28px;--portrait-art-height:34px;--roster-column-gap:5px;--roster-name-size:10px;
+  }
+  #play>#roster .roster-card .roster-portrait-wrap{grid-row:1/3}
+  #play>#roster .roster-card.has-mana .roster-portrait-wrap{grid-row:1/4}
+  #play>#roster .roster-info{grid-column:1/-1}
+}
+@media(max-width:520px){
+  #lobby.playable-lobby .lobby-world:not(:has(> .expedition-grid))>#roster{
+    --portrait-column:32px;--portrait-frame:31px;--portrait-height:37px;
+    --portrait-width:28px;--portrait-art-height:34px;--roster-column-gap:5px;--roster-name-size:10px;
+    gap:4px 5px;
+    & .roster-card .roster-portrait-wrap{grid-row:1/3}
+    & .roster-card.has-mana .roster-portrait-wrap{grid-row:1/4}
+    & .roster-info{grid-column:1/-1}
+  }
+  #play{
+    --game-card-limit:calc((100vw - 22px) / 2);
+    --game-roster-top:max(48px,var(--event-top,48px));
+  }
+  #play:has(>#roster>.roster-card)>.field-status{
+    left:8px;transform:none;text-align:left;max-width:calc(100% - 136px);
+  }
+  #play:has(>#roster>.roster-card)>#event-card{
+    top:calc(var(--game-roster-bottom) + 46px)!important;
+    max-width:calc(100% - 24px)!important;
+  }
+}

@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="../releases/alphav0.332/">
+    <base href="../releases/alphav0.333/">
     <script src="src/web-storage.js"></script>
-    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.332">
-    <meta name="wildbound-web-build" content="alphav0.332" data-alpha-url="./">
+    <meta name="wildbound-playtest-feedback" content="https://wildbound-playtest-feedback.felix13.chatgpt.site/api/feedback" data-version="alphav0.333">
+    <meta name="wildbound-web-build" content="alphav0.333" data-alpha-url="./">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://wildbound-playtest-feedback.felix13.chatgpt.site; object-src 'none'; base-uri 'self'"
     />
-    <title>Wildbound — The Living Board · Alpha 332</title>
+    <title>Wildbound — The Living Board · alphav0.333</title>
     <link rel="stylesheet" href="src/wildbound.css">
     
     
@@ -64,10 +64,10 @@
     
     
     
-      <link rel="manifest" href="../../alpha/wildbound.webmanifest">
-    <link rel="apple-touch-icon" sizes="64x64" href="assets/desktop-icons/golden-spiral.png">
+    <link rel="manifest" href="../../alpha/wildbound.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/web-icons/golden-spiral-home.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Wildbound">
       <script type="module" src="src/web-offline.mjs"></script>
   </head>
   <body>
@@ -587,9 +587,9 @@
               <p id="cel-shading-help" class="subtle">Angular cutout shapes, flat painted tones and sharper silhouettes.</p>
             <label class="field-label" for="crt-filter-toggle">CRT DISPLAY PROFILE</label>
             <select id="crt-filter-toggle" aria-describedby="crt-filter-help"><option value="off">Off</option><option value="original">Original CRT</option><option value="aperture">Aperture Grille · Monitor</option><option value="shadow-mask">Shadow Mask · Arcade</option><option value="composite">Composite · Television</option></select>
-            <p id="crt-filter-help" class="subtle">Original scanlines or three mathematical phosphor/beam profiles, keeping controls unchanged.</p>
-              <label class="check-row"><input id="cinematic-depth-blur-toggle" type="checkbox" aria-describedby="cinematic-depth-blur-help" /> Cinematic depth blur</label>
-              <p id="cinematic-depth-blur-help" class="subtle">Strong miniature tilt-shift and bokeh around defocused lights. Off by default; fades out when frame time is under pressure.</p>
+            <p id="crt-filter-help" class="subtle">Apply the chosen CRT profile to the entire display, including menus, inventory, chess and HUD. Controls remain unchanged.</p>
+              <label class="check-row"><input id="cinematic-depth-blur-toggle" type="checkbox" aria-describedby="cinematic-depth-blur-help" /> Cinematic tilt-shift / lens blur</label>
+              <p id="cinematic-depth-blur-help" class="subtle">Sharp center with gradual radial edge blur, optical color fringing and bokeh. Off by default; fades out when frame time is under pressure.</p>
             <label class="field-label" for="graphics-camera-zoom">CAMERA ZOOM</label>
             <select id="graphics-camera-zoom" aria-describedby="graphics-camera-zoom-help"><option value="closest">Closest (+38%)</option><option value="near">Near (+18%)</option><option value="normal">Normal</option><option value="wide">Wide (−22%)</option><option value="wider">Wider (−36%)</option><option value="far">Far (−48%)</option><option value="farther">Farther (−60%)</option><option value="panorama">Panorama (−74%)</option><option value="first_person">First Person (Experimental)</option></select>
             <p id="graphics-camera-zoom-help" class="subtle">Choose your world view; party and vehicle framing still adjust. Experimental first person is a close facing-directed 2.5D perspective, not true 3D. In rooms/vehicles/co-op it safely uses Near; slow devices retain a responsive unwarped near-eye view.</p>
@@ -624,6 +624,9 @@
         </section>
         <section id="settings-controls" class="settings-panel" role="tabpanel" aria-labelledby="camp-tab-controls" data-settings-panel="controls" hidden>
           <div class="panel-title">CONTROLS</div>
+          <label class="field-label" for="keyboard-control-scheme">KEYBOARD &amp; MOUSE MOVEMENT</label>
+          <select id="keyboard-control-scheme"><option value="direct">WASD / arrows</option><option value="point-click">Point &amp; Click</option></select>
+          <p class="subtle">Point &amp; Click: click to move, interact or attack; drag to select your locally controlled actor and active hunter companion. Right-click cancels. Controller controls stay unchanged.</p>
           <label class="field-label" for="controller-layout">CONTROLLER LAYOUT</label>
           <select id="controller-layout"><option value="default">Default</option><option value="alternate">Alternate</option><option value="custom">Custom</option></select>
           <details class="camp-bindings camp-world-grid"><summary>Button bindings &amp; player controls</summary><div id="player-mappings" aria-label="Controls by player"></div><p class="subtle">Changing a used button swaps the two actions.</p><div id="mapping-fields"></div></details>
