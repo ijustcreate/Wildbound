@@ -18,7 +18,11 @@ const dirs=new Map(),activeOwners=new Map();
 // Alpha325 capacity: identical historical graphical asset subsets may
 // reuse the active release's complete, immutable byte-identical directory.
 // Keep audio, all Git history, and every active offline-file path untouched.
-const activeAliasKinds=new Set(['humanoid-hd','tv-arena','astronomy','controller-ui','particles','ui-parchment']);
+// Historical music may point to a fully byte-identical, immutable versioned
+// owner. Every old source reference is re-evaluated against the archived Git
+// tree on each deployment; if a later active release differs, the old owner
+// remains instead. Neither original audio bytes nor active offline paths change.
+const activeAliasKinds=new Set(['music','humanoid-hd','tv-arena','astronomy','controller-ui','particles','ui-parchment']);
 for(const r of rows){
  const m=/^((?:original|releases\/[^/]+)\/assets\/(music|sfx|humanoid-hd|ui|ui-parchment|particles|villagers|reaper|murk-wolf|tv-arena|astronomy|controller-ui|forest-understory|pixel-recipes|greyhaven))\/(.+)$/.exec(r.file);
  if(!m)continue;
@@ -45,6 +49,39 @@ for(const r of rows){
  // Fixed direct versioned URLs must point at a staged release root.
  for(const m of after.matchAll(/(?:\/Wildbound\/|\.\.\/|["'`])releases\/((?:alphav|\d)[\w.]+)\//gi))
   if(!fs.existsSync(p.join(out,'releases',m[1])))throw Error('Missing version route '+m[1]+' referenced by '+r.file);
+}
+// Prove historical music references all resolve to the same exact active
+// versioned file where the complete directory alias is eligible. This is a
+// deployment-only path rewrite; never delete or modify Git archive music.
+const historicalMusicRoots=['original','releases/1.0.74','releases/1.2.189',rollback];
+const musicAliases=historicalMusicRoots.filter(r=>used.has(r+'/assets/music/'));
+if(musicAliases.length){
+ const expectedOwner=active+'/assets/music/', activeMusic=activeOwners.get(active+'/assets/music');
+ if(!activeMusic)throw Error('Missing immutable active music owner');
+ for(const oldRoot of musicAliases){
+  const from=oldRoot+'/assets/music/';
+  if(redirects.get(from)!==expectedOwner)continue;
+  const oldDir=dirs.get(oldRoot+'/assets/music');
+  if(!oldDir||oldDir.files.size!==11)throw Error('Unexpected archive music roster '+oldRoot);
+  for(const [track,hash] of oldDir.files)if(activeMusic.files.get(track)!==hash)throw Error('Changed archival audio '+track);
+  console.log('Historical 11-track exact immutable alias '+from+' -> '+expectedOwner);
+ }
+ for(const r of historicalMusicRoots){
+  const list=p.join(out,r,'src/music.mjs'), text=fs.readFileSync(list,'utf8');
+  const refs=[...text.matchAll(/file:\s*["']([^"']*assets\/music\/[^"']+\.mp3)["']/g)].map(m=>m[1]);
+  if(refs.length!==11)throw Error('Unexpected historical music reference count '+r+':'+refs.length);
+  for(const ref of refs){
+   const target=ref.startsWith('/Wildbound/')?ref.slice('/Wildbound/'.length):r+'/'+ref;
+   const row=rows.find(x=>x.file===target);
+   const original=rows.find(x=>x.file===r+'/assets/music/'+target.split('/').pop());
+   if(!row||!original||row.hash!==original.hash||!fs.existsSync(p.join(out,target)))throw Error('Historical music reference mismatch '+r+' '+ref);
+   if([...used].some(d=>target.startsWith(d)))throw Error('Historical music reference to culled owner '+target);
+  }
+  if(r===rollback){
+   const bundled=fs.readFileSync(p.join(out,r,'app.mjs'),'utf8');
+   for(const ref of refs)if(!bundled.includes(ref))throw Error('Historical compiled music mismatch '+ref);
+  }
+ }
 }
 // Artifact-only dedup of three historical map atlases. Each owner's Git tree is immutable.
 const mapOwner='releases/alphav0.140/assets/map-icons.png';
