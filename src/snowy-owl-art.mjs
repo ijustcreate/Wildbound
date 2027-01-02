@@ -15,16 +15,17 @@ const owlLooks={
  archimedes:{ink:'#41322c',black:'#95663f',shade:'#654833',sheen:'#b58555',glint:'#e1b881',
   disk:'#d5ad78',feet:'#957555',eye:'#ecab4b',mark:'#583e32',beak:'#584435',horns:true,size:1},
 };
-export function drawSnowyOwl(c,a,time=0,size=38,{reflection=false}={}){
+export function drawSnowyOwl(c,a,time=0,size=38,{reflection=false,rainHalo=null}={}){
  observeBabblefishCritter(c,a,{kind:a.owlVariant==='parrot'?'parrot':'snowy_owl',offset:size*.62+(a.owlHeight||0)});
- if(a.owlVariant==='parrot')return drawPirateParrot(c,a,time,size,{reflection});
+ if(a.owlVariant==='parrot')return drawPirateParrot(c,a,time,size,{reflection,rainHalo});
  size*=OWL_RENDER_SCALE;
  const d=facingIndex(a.faceX||0,a.faceY??1),pose=ravenPose({...a,id:Number(a.visualSeed)||Number(a.id)||1,faction:null,hunterPet:false,raven:{phase:a.owlPhase||'perch',phaseTime:a.owlPhaseTime||0}},time),p=v=>projectPoint(v,d),near=d<=3?-1:1;
  const look=owlLooks[a.owlVariant]||owlLooks.snowy;
  const palette={body:look.black,shade:look.shade,light:look.glint,outline:look.ink};
  const shadow=Math.max(4,Math.round(7*size/38*look.size));
  c.save();c.translate(Math.round(a.x),Math.round(a.y));
- if(!reflection){c.fillStyle='#26343b44';c.fillRect(-shadow,-1,shadow*2,3);}
+ if(!reflection){c.fillStyle='#26343b44';c.fillRect(-shadow,-1,shadow*2,3);}c.restore();
+ const body=c=>{c.save();c.translate(Math.round(a.x),Math.round(a.y));
  c.translate(0,-Math.round(a.owlHeight||0));c.scale(size/48*look.size,size/48*look.size);
  // Same articulated shoulder/elbow/wrist strokes as the raven. The owl has
  // a round body, short tail, broad facial disc and tucked hook beak.
@@ -50,7 +51,7 @@ export function drawSnowyOwl(c,a,time=0,size=38,{reflection=false}={}){
  for(const side of [-1,1]){if((d===2||d===3)&&side>0||(d===5||d===6)&&side<0)continue;const eye=p([side*3,hy+5,z+1]);c.fillStyle=look.eye;c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,3,3);c.fillStyle='#242f39';c.fillRect(Math.round(eye.x),Math.round(eye.y)-1,1,3);}
  pixelPolygon(c,[p([-1,hy+5,z-1]),p([1,hy+5,z-1]),p([0,hy+7,z-4])],look.beak);}
  for(const [x,y,z]of [[-4,-2,17],[3,-4,14],[-3,-2,10],[3,0,9]])pixelLine(c,p([x-1,y,z]),p([x+1,y,z-1]),look.mark);
- c.restore();return true;}
+ c.restore();return true;};return rainHalo?rainHalo.paintRainActor(c,a,size,body):body(c);}
 // Station cargo contract: integer clusters, a walnut tray, aged brass frame,
 // dark warm outer contour, broad upper-left highlights. No stroked curves.
 export function drawCagedSnowyOwl(c,a,time=0){return drawSnowyOwl(c,{...a,hp:1,faceX:0,faceY:1,owlPhase:'perch',owlHeight:STATION_OWL_CAGE_PERCH_HEIGHT},time,58*STATION_OWL_CAGE_SCALE);}

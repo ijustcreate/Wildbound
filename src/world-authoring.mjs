@@ -10,7 +10,7 @@ export const WORLD_LEVELS=Object.freeze([
   npcs:[{id:'fern',x:-46,y:4},{id:'bram',x:42,y:-12},{id:'poppy',x:3,y:48},{id:'rowan',x:0,y:-92}],
   props:[{kind:'forest_ruin',dx:-128,dy:-34,width:72,depth:34,height:44,shape:'terrace'},{kind:'forest_ruin',dx:132,dy:30,width:56,depth:28,height:32,shape:'shrine'}]
  }]},
- {id:'jungle',name:'Jungle',environment:'temple',prey:['mother_deer','pig'],predators:['tiger','gorilla','monkey'],food:.95,water:.85,scenes:[]},
+ {id:'jungle',name:'Jungle',environment:'temple',prey:['mother_deer','pig'],predators:['tiger','gorilla_modern','monkey'],food:.95,water:.85,scenes:[]},
  {id:'beach',name:'Beach',environment:'beach',prey:['pig','pig_spotted'],predators:['scorpion'],food:.65,water:.9,scenes:[]},
  {id:'cemetery',name:'Cemetery',environment:'graveyard',prey:['bat'],predators:['skeleton','spider'],food:.4,water:.4,scenes:[]},
  {"id":"swamp","name":"Bayou Marsh","environment":"swamp","description":"Old-growth islands, murky channels, nutria and nesting crocodiles.","prey":[],"predators":["crocodile"],"food":0.9,"water":1,"scenes":[]},

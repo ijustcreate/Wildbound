@@ -25,6 +25,9 @@ export function drawLobbyChessTable(c,o){
 }
 
 export function drawLobbyTarget(c,t){
+  // The moving target carries its own stone-floor contact and short cast
+  // shadow. Never use homeX/homeY: the rail and lever move the real target.
+  drawLobbyCastShadow(c,t.x,t.y+4,34,11);
   c.save();
   c.translate(t.x,t.y-18);
   const disk=(y,r,color)=>{

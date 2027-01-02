@@ -101,13 +101,13 @@ export function drawImpLob(c,bomb){
     const prior=age-i*.028;
     if(prior<=0)continue;
     const u=prior/duration;
-    const px=originX+(targetX-originX)*u,py=originY+(targetY-originY)*u;
+    const px=originX+(targetX-originX)*u+(bomb.visualOriginX||0)*(1-u),py=originY+(targetY-originY)*u+(bomb.visualOriginY||0)*(1-u);
     const height=32*(1-u)+72*Math.sin(Math.PI*u);
     c.globalAlpha=.9-i*.13;
     pixel(c,px-(i<3?2:1),py-height+Math.sin(id+i+age*10)*i*.8,i<3?4:2,i<3?3:2,i<3?copper:red);
   }
   c.globalAlpha=1;
-  ember(c,x,y-z,2,Math.floor(age*18+id));
+  const fade=Math.max(0,1-age/duration);ember(c,x+(bomb.visualOriginX||0)*fade,y-z+(bomb.visualOriginY||0)*fade,2,Math.floor(age*18+id));
   c.restore();
 }
 

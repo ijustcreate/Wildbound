@@ -1,3 +1,5 @@
+import {onCourt} from './maple-court.mjs';
+import {courtVisualSurface,courtWaterVisualPaths} from './maple-water-visual.mjs';
 import {transportEnabled,transportDrama} from './pixel-light-transport.mjs';
 import {surfaceArmedSwim} from './swim-equipment.mjs';
 import {pixelLightQuality} from './pixel-light-quality.mjs';
@@ -31,12 +33,14 @@ const RIPPLE_LIMIT=8,RIPPLE_SECONDS=.92,STEP_DISTANCE=30,ICE_SHELF_CACHE_LIMIT=7
 
 const wet=(g,x,y)=>{
  const d=g.trainTest?.design;
+ if(onCourt(g.trainTest))return ['water','shallow','floodbridge'].includes(courtVisualSurface(g,x,y));
  if(d?.wildLands&&!d.activeRoom)return wildLandsSurfaceAt(d,x,y)!=='grass'&&!stationHardscapeHeightAt(d,x,y);
  return ['water','shallow','floodbridge'].includes(waterAt(g,x,y));
 };
 const surfaceKey=(x,y,step)=>Math.floor(y/step)*32768+Math.floor(x/step);
 export function bareIceAt(g,x,y){
  const t=g.trainTest,d=t?.design;
+ if(onCourt(t))return false;
  if(!t)return waterAt(g,x,y)==='ice'&&snowAt(g,x,y)<.2;
  return !!(d?.wildLands&&!d.activeRoom&&nativeWildBiome(d,x,y)==='ice'&&wildLandsSurfaceAt(d,x,y)==='grass'&&
   !wildLandsPathAt(x,y)&&nativeWildTile(t,x,y)==='ice');
@@ -78,6 +82,10 @@ export function coversReflectionView(cached,key,left,top,width,height){
 }
 function reflectionMasks(g,left,top,ww,hh,iceShelves){
  const path=new Path2D(),iceCells=new Set(),t=g.trainTest;
+ if(onCourt(t)){
+  const masks=courtWaterVisualPaths(g,{left,top,right:left+ww,bottom:top+hh});
+  return {water:masks?.wet||null,ice:null,dry:null,iceCells,step:4};
+ }
  const wilds=t?.design.wildLands&&!t.design.activeRoom;
  const coverage=wilds?new WaterCoverage():null;
  const pools=wilds?wildHomestead(t.design)?.pools||[]:g.house?.pools||[];
@@ -289,7 +297,7 @@ export class WaterInteractionRenderer{
   }
   const quality=pixelLightQuality(g),optics=quality.water,hz=optics&&(optics===1||globalThis.wildboundHandheld?.enabled)?18:24;
   const depthOptics=transportEnabled('refraction',quality)?(transportDrama(quality)?2:1):0;
-  const key=[optics,depthOptics,Math.floor((g.time||0)*hz),Math.floor(cam.x/64),Math.floor(cam.y/64),cam.zoom,w,h,g.seed,g.generatedEnvironment,design?.activeRoom,Math.round((g.snowDepth||0)*32)].join(':');
+  const key=[optics,depthOptics,Math.floor((g.time||0)*hz),Math.floor(cam.x/64),Math.floor(cam.y/64),cam.zoom,w,h,g.seed,g.generatedEnvironment,onCourt(g.trainTest)?'court':'wilds',design?.activeRoom,Math.round((g.snowDepth||0)*32)].join(':');
   const shaderReady=this.pendingProgram&&!this.failed&&this.prepareShader();
   if(key!==this.frame||shaderReady){
    const wild=design?.wildLands&&!design.activeRoom;
@@ -298,7 +306,7 @@ export class WaterInteractionRenderer{
    // stay aligned to the exact camera even while reusing nearby coverage.
    // The moving divider changes pane dimensions every frame. Only the
    // world rectangle needs to cover the new view, not match its size.
-   const maskKey=wild?[g.seed,g.trainTest.grassSeed,...(pools||[]).flatMap(p=>[p.x,p.y,p.w,p.h])].join(':'):null;
+   const maskKey=wild?[onCourt(g.trainTest)?'maple-court':'wilds',g.seed,g.trainTest.grassSeed,...(pools||[]).flatMap(p=>[p.x,p.y,p.w,p.h])].join(':'):null;
    const cached=this.wildMasks,pad=128;
    let masks;
    if(wild&&coversReflectionView(cached,maskKey,left,top,ww,hh)){
@@ -332,7 +340,7 @@ export class WaterInteractionRenderer{
     // Cast from the prop's ground contact into water even on the near bank.
     const scale=-.6*direction;
     pc.save();pc.beginPath();pc.rect(a.x-half,direction>0?a.y:a.y-depth,half*2,depth);pc.clip();
-    pc.translate(0,a.y*(1-scale));pc.scale(1,scale);draw(pc);pc.restore();
+    pc.translate(0,a.y*(1-scale));pc.scale(1,scale);pc.__rainHaloExcluded=true;try{draw(pc);}finally{pc.__rainHaloExcluded=false;pc.restore();}
     donors++;kinds[kind]=(kinds[kind]||0)+1;
    };
    if(water&&paintWaterDonors){
@@ -410,7 +418,7 @@ export class WaterInteractionRenderer{
      const k=[left,top,ww,hh,g.seed,design?.activeRoom].map(v=>typeof v==='number'?Math.round(v/12):v).join(':');
      if(k!==this.depthKey){this.depthKey=k;const data=this.depthData??=new Uint8Array(16*12);
       for(let row=0;row<12;row++)for(let col=0;col<16;col++){
-       const x=left+(col+.5)*ww/16,y=top+(11.5-row)*hh/12,m=design?.wildLands&&!design.activeRoom?wildLandsSurfaceAt(design,x,y):waterAt(g,x,y);
+       const x=left+(col+.5)*ww/16,y=top+(11.5-row)*hh/12,m=onCourt(g.trainTest)?courtVisualSurface(g,x,y):design?.wildLands&&!design.activeRoom?wildLandsSurfaceAt(design,x,y):waterAt(g,x,y);
        data[row*16+col]=m==='water'?255:m==='shallow'||m==='floodbridge'?70:0;
       }gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.depthTexture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,16,12,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,data);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.activeTexture(gl.TEXTURE0);
      }

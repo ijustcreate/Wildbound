@@ -1,5 +1,5 @@
 // Gold is wallet currency, not a backpack item. Only plausible carriers roll it.
-const CARRIERS=new Set(['archer','hunter','necromancer','oathless_captain','shore_goblin','bullywug','murloc','bandit','pirate','goblin','knight','dark_wizard','frost_skeleton_mage']);
+const CARRIERS=new Set(['archer','skeleton_armored_archer','hunter','necromancer','oathless_captain','shore_goblin','bullywug','murloc','bandit','pirate','goblin','knight','dark_wizard','frost_skeleton_mage']);
 export function enemyGoldEligible(e){
  return !!e&&!e.pet&&!e.controlledBy&&!e.practiceTarget&&!e.unattackable&&
   (!e.faction||e.faction==='enemy')&&(e.pirateHostile===true||CARRIERS.has(e.kind)||/^skeleton(?:_|$)/.test(e.kind)||/^pirate(?:_|$)/.test(e.kind));

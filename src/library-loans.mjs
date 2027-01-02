@@ -15,7 +15,7 @@ export function libraryTransferAllowed(p,item,from,to){
  const own=list=>list===p.inventory||privateCardLists(p).includes(list);
  return own(from)&&own(to)&&(type===LIBRARY_CARD||to===p.inventory);
 }
-export function libraryState(p){p.npcQuests??={};const s=p.npcQuests.portableLibrary??={card:false,loans:[],pages:{},manners:false};s.loans=Array.isArray(s.loans)?[...new Set(s.loans.filter(id=>portableLibraryBook(id)))].slice(0,LIBRARY_LOAN_LIMIT):[];s.pages??={};s.readHighwater??={};s.card=hasLibraryCard(p);return s;}
+export function libraryState(p){p.npcQuests??={};const s=p.npcQuests.portableLibrary??={card:false,loans:[],pages:{},manners:false};s.loans=Array.isArray(s.loans)?[...new Set(s.loans.filter(id=>portableLibraryBook(id)))].slice(0,LIBRARY_LOAN_LIMIT):[];s.ownedBooks=Array.isArray(s.ownedBooks)?[...new Set(s.ownedBooks.filter(id=>portableLibraryBook(id)))]:[];s.pages??={};s.readHighwater??={};s.card=hasLibraryCard(p);return s;}
 export function currentLibraryLoans(p){return libraryState(p).loans.map(portableLibraryBook).filter(Boolean);}
 export function reconcileLibraryLoans(p){
  const s=libraryState(p),missing=s.loans.filter(id=>!has(p,portableLibraryBook(id).itemId));
@@ -34,11 +34,18 @@ export function prepareLibraryVisit(g,p,site,isLibrarian){
  }
  if(changed)g.persist?.();return messages.join(' ');
 }
+export function collectOwnedLibraryBook(p,id){
+ const b=portableLibraryBook(id),s=libraryState(p);if(!b)return {ok:false,notice:'That volume is unavailable.'};
+ if(s.loans.includes(b.id)||s.ownedBooks.includes(b.id)||has(p,b.itemId))return {ok:false,notice:'You already have this title.'};
+ if(!give(p.inventory,b.itemId))return {ok:false,notice:'Make a space in your backpack first.'};
+ s.ownedBooks.push(b.id);return {ok:true,notice:'Collected '+b.title+'. You can read your copy from your backpack.'};
+}
 export function borrowLibraryBook(g,p,id){
  const b=portableLibraryBook(id),s=libraryState(p);
  if(!b)return {ok:false,notice:'That volume is not on the catalogue.'};
  if(reconcileLibraryLoans(p))g.persist?.();
  if(!s.card)return {ok:false,notice:'Ask the librarian for your free library card first.'};
+ if(s.ownedBooks.includes(b.id))return {ok:false,notice:'You own a copy of this title.'};
  if(s.loans.includes(b.id))return {ok:false,notice:'You already have this title checked out.'};
  if(s.loans.length>=LIBRARY_LOAN_LIMIT)return {ok:false,notice:'You have two books out already. Return one first.'};
  if(!has(p,b.itemId)&&!give(p.inventory,b.itemId))return {ok:false,notice:'Make a space in your backpack first.'};
@@ -46,10 +53,10 @@ export function borrowLibraryBook(g,p,id){
 }
 export function returnLibraryBook(g,p,id,discard=false){
  const b=portableLibraryBook(id),s=libraryState(p);if(!b)return false;
- const known=s.loans.includes(b.id),held=has(p,b.itemId);
+ const known=s.loans.includes(b.id),owned=s.ownedBooks.includes(b.id),held=has(p,b.itemId);
  if(!known&&!held)return false;
  while(has(p,b.itemId))take(p.inventory,b.itemId);
- s.loans=s.loans.filter(x=>x!==b.id);
+ s.loans=s.loans.filter(x=>x!==b.id);s.ownedBooks=s.ownedBooks.filter(x=>x!==b.id);
  if(discard&&known)s.manners=true;
  g.persist?.();return true;
 }
@@ -78,7 +85,7 @@ export function useLibraryInventory(g,p,action){
  const type=p.inventory[u.index]?.type,b=libraryBookItem(type);
  if(!libraryItem(type))return false;
  if(['drop','dropOne'].includes(action)||action==='store'&&u.storage==null&&!u.shop){
-  if(b){returnLibraryBook(g,p,b.id,true);u.notice='The book vanishes in a flutter of pages, returning to the library.';g.message?.(u.notice);return true;}
+  if(b){const owned=libraryState(p).ownedBooks.includes(b.id);returnLibraryBook(g,p,b.id,!owned);u.notice=owned?'You donate your owned volume to the library.':'The book vanishes in a flutter of pages, returning to the library.';g.message?.(u.notice);return true;}
   take(p.inventory,LIBRARY_CARD);libraryState(p);u.notice='Your library card can be replaced by either librarian.';g.persist?.();return true;
  }
  if(u.shop||u.storage!=null){
@@ -90,10 +97,10 @@ export function useLibraryInventory(g,p,action){
  }
  if(['use','equip'].includes(action)){
   if(!b){u.notice='Your membership is valid at both libraries. Two books at a time.';return true;}
-  if(!libraryState(p).loans.includes(b.id)){u.notice='Please check this book out at the library first.';return true;}
+  if(!libraryState(p).loans.includes(b.id)&&!libraryState(p).ownedBooks.includes(b.id)){u.notice='Please check this book out at the library first.';return true;}
   p.ui={shop:'library-read',ownerDevice:p.device,libraryBook:b.id,libraryMode:libraryReadingMode(p),libraryReturn:u,index:0};p.charge=0;return true;
  }
  return false;
 }
 export function closeLibraryReader(p){if(p.ui?.shop==='library-read')p.ui=p.ui.libraryReturn||null;}
-export function readLibraryLoan(p,id,back=p.ui){const b=portableLibraryBook(id);if(!b||!libraryState(p).loans.includes(b.id)||!has(p,b.itemId))return false;p.ui={shop:'library-read',ownerDevice:p.device,libraryBook:b.id,libraryMode:libraryReadingMode(p),libraryReturn:back,index:0};p.charge=0;return true;}
+export function readLibraryLoan(p,id,back=p.ui){const b=portableLibraryBook(id);if(!b||!(libraryState(p).loans.includes(b.id)||libraryState(p).ownedBooks.includes(b.id))||!has(p,b.itemId))return false;p.ui={shop:'library-read',ownerDevice:p.device,libraryBook:b.id,libraryMode:libraryReadingMode(p),libraryReturn:back,index:0};p.charge=0;return true;}

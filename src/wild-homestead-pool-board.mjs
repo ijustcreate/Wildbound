@@ -21,3 +21,14 @@ export function wildHomesteadDivingBoard(design){
  placements.set(design,board);
  return board;
 }
+
+// Only actors whose ground footprint crosses this small raised board need a
+// depth override. Keep all other world ordering unchanged. A swimmer is
+// always below; jumpHeight and groundHeight are alternative absolute lifts.
+export function poolSpringboardActorDepth(board,actor,depth){
+ if(!board||actor.room||actor.trainRide||actor.pirateRide||actor.vehicleId||
+    actor.x<board.baseX-2||actor.x>board.tipX+4||Math.abs(actor.y-board.y)>board.halfWidth+5)return depth;
+ const deckDepth=board.y-board.halfWidth-1;
+ const above=!actor.swimming&&Math.max(actor.jumpHeight||0,actor.groundHeight||0)>=board.height;
+ return above?Math.max(depth,deckDepth+.01):Math.min(depth,deckDepth-.01);
+}

@@ -80,14 +80,17 @@ export function tickAnaconda(g,e,targets,dt,stats={},behaviors={}){
   }else{
     e.state='hunt';
     const d=distance(e,target),dx=(target.x-e.x)/(d||1),dy=(target.y-e.y)/(d||1);
-    if(behaviors.melee!==false&&e.cooldown<=0&&d<(stats.attackRange??145)&&clearShot(g,e,target)&&requestEnemyGroupTurn(g,e,target,{rush:true})){
+    const neck=anacondaBody(e).segments[1],neckHeading=Math.atan2(e.y-neck.y,e.x-neck.x),targetHeading=Math.atan2(dy,dx),turnError=Math.abs(Math.atan2(Math.sin(targetHeading-neckHeading),Math.cos(targetHeading-neckHeading)));
+    // Telegraph only after the head/neck has aligned to its real attack direction. A quick reversal follows a natural turning arc first.
+    const attackReady=behaviors.melee!==false&&e.cooldown<=0&&d<(stats.attackRange??145)&&clearShot(g,e,target);
+    if(attackReady&&turnError<=Math.PI/6&&requestEnemyGroupTurn(g,e,target,{rush:true})){
       e.state='windup';e.timer=stats.windup??.9;e.dx=dx;e.dy=dy;e.faceX=dx;e.faceY=dy;e.anacondaHeading=Math.atan2(dy,dx);e.anacondaTree=null;
     }else if(behaviors.hunt!==false&&(stats.detection==null||d<stats.detection)){
       if(g.house&&!clearShot(g,e,target))navigateEnemy(g,e,target,dt);
       else{
-        const route=treeRoute(g,e,target,dt),sway=Math.sin(anacondaBody(e).distance/19+(e.id||0))*.64;
+        const route=attackReady?null:treeRoute(g,e,target,dt),sway=Math.sin(anacondaBody(e).distance/19+(e.id||0))*.64;
         const tight=d<42, orbit=e.orbit||1,radial=clamp((d-32)/18,-.8,.8);
-        const vx=route?.x??(tight?dx*radial-dy*orbit:dx-dy*sway),vy=route?.y??(tight?dy*radial+dx*orbit:dy+dx*sway);
+        const vx=attackReady?dx:route?.x??(tight?dx*radial-dy*orbit:dx-dy*sway),vy=attackReady?dy:route?.y??(tight?dy*radial+dx*orbit:dy+dx*sway);
         const desired=Math.atan2(vy,vx),heading=e.anacondaHeading??Math.atan2(e.faceY??0,e.faceX??1);
         const delta=Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading));
         e.anacondaHeading=heading+clamp(delta,-dt*3,dt*3);e.faceX=Math.cos(e.anacondaHeading);e.faceY=Math.sin(e.anacondaHeading);

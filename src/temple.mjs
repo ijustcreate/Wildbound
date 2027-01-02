@@ -195,7 +195,7 @@ function tickFear(g,dt){
  }
 }
 export function tickGorilla(g,e,dt,visiblePlayers=g.players){
- if(e.kind!=='gorilla')return false;e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.attack=Math.max(0,(e.attack||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);
+ if(e.kind!=='gorilla'&&e.kind!=='gorilla_modern')return false;e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.attack=Math.max(0,(e.attack||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);
  const p=visiblePlayers.filter(p=>p.hp>0&&!p.room).sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];if(!p){e.moving=false;return true;}
  const d=Math.hypot(p.x-e.x,p.y-e.y)||1;e.faceX=(p.x-e.x)/d;e.faceY=(p.y-e.y)/d;
  if(e.state==='windup'){e.timer-=dt;if(e.timer<=0){e.attack=.5;if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,105,'Gorilla slam',e);for(const q of visiblePlayers)if(g.players.includes(q)&&!q.room&&q.hp>0&&Math.hypot(q.x-e.x,q.y-e.y)<105&&clearShot(g,e,q))g.hurt(q,26,e);e.state='recover';e.timer=1.1;e.cooldown=2.5;g.onSound('hit',e);}return true;}

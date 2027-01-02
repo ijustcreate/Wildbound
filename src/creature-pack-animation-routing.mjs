@@ -1,5 +1,6 @@
 import {CRAB_PINCER_PHASES} from './crab-pincer.mjs';
 import {crabMotionVisual} from './crab-scuttle.mjs';
+import {useFreshwaterPincerArt} from './freshwater-pincer-art.mjs';
 
 const gaitActions=Object.freeze({
   snail:{walk:'crawl',run:'crawl'},
@@ -8,7 +9,7 @@ const gaitActions=Object.freeze({
   penguin:{walk:'waddle',run:'slide',dive:'dive'},
   crab:{walk:'scuttle',run:'scuttle',attack:'pinch'},
   golden_retriever:{idle:'idle',walk:'walk',run:'run'},
-  triceratops:{idle:'wowhead-idle',walk:'wowhead-walk',run:'wowhead-run',attack:'wowhead-attack'},
+  triceratops:{idle:'idle',walk:'walk',run:'run',attack:'impact'},
   sheep:{walk:'walk',run:'run',idle:'freeze'},
   skunk:{walk:'amble',run:'scurry',idle:'freeze',attack:'attack'},
   river_otter:{idle:'idle',walk:'walk',run:'run',swim:'swim'},
@@ -25,10 +26,17 @@ export function creaturePackVisualActor(actor){
     return {...actor,animationAction:'flap-attack'};
   }
   if(actor?.kind==='triceratops'&&actor.state==='attack'&&actor.hp>0&&!actor.dead&&(actor.hit||0)<=0&&(actor.flash||0)<=0&&(actor.frozen||0)<=0){
-    return {...actor,animationAction:'wowhead-attack'};
+    return {...actor,animationAction:'impact'};
   }
   if(actor?.hp>0&&!actor.dead&&(actor.hit||0)<=0&&(actor.flash||0)<=0&&(actor.frozen||0)<=0){
     if(actor.kind==='crab'&&!actor.rigOverride&&!Number.isFinite(actor.playerFrame)){
+      const controlled=actor.controlledAttack;
+      if(controlled&&useFreshwaterPincerArt(actor)){
+        const progress=(duration)=>Math.max(0,Math.min(1,1-controlled.timer/Math.max(.01,duration)));
+        if(controlled.phase==='windup')return {...actor,animationAction:'raise-claws',poseTime:progress(controlled.windup||.16)};
+        if(controlled.phase==='strike')return {...actor,animationAction:'pinch',poseTime:progress(.12)};
+        if(controlled.phase==='recover')return {...actor,animationAction:'recover',poseTime:progress(.24)};
+      }
       const phase=CRAB_PINCER_PHASES[actor.wildlifeBehaviorPhase];
       if(phase&&Number.isFinite(actor.wildlifeBehaviorTime)){
         const poseTime=Math.max(0,Math.min(1,1-actor.wildlifeBehaviorTime/phase.duration));
@@ -52,6 +60,7 @@ export function creaturePackVisualActor(actor){
     }
   }
   const mappings=gaitActions[actor?.kind];if(!mappings||actor.hp<=0||actor.dead||actor.hit>0||actor.flash>0||actor.frozen>0||actor.state==='snared')return actor;
+  if(actor.kind==='jumping_spider'&&actor.jumpHeight>0&&!actor.rigOverride)return {...actor,animationAction:'jump'};
   if(actor.kind==='skunk'&&actor.state==='attack')return {...actor,animationAction:'attack'};
   if(actor.animationAction&& !['idle','walk','run','attack'].includes(actor.animationAction))return actor;
   let action=actor.animationAction;

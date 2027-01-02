@@ -1,4 +1,5 @@
 import {coachPixels} from './coach-pixels.mjs';
+import {RV_LOFT} from './rv-loft-layout.mjs';
 import {timeBarrierVisual} from './car-time-speed.mjs';
 
 const ink=0x171f22,rubber=0x24292a,chrome=0xb9b9a7,steel=0x737b78,white=0xfff1ca,
@@ -98,7 +99,7 @@ export function drawCoach(c,v,g,lampState='day'){
  skin(front,17,back,19,shade);skin(back-10,belt-4,back-3,belt-1,ink);
  skin(back-9,belt-3,back-3,belt-2,white);
  for(const y of [-h+2,h-6])skin(y,22,y+4,24,amber);
- top(-w,-h,w,back,belt,body);
+ top(-w,-h,w,rv&&v.cutaway?front:back,belt,body);
  // Raised centre pressing, twin creases and chamfered front corners.
  const l=w*.61;
  top(-l,3-h,l,front,belt+1,light);
@@ -155,6 +156,8 @@ export function drawCoach(c,v,g,lampState='day'){
  // Both windscreens are inclined. Even with the rear facing the camera
  // a strip of the front pane can be visible beyond the roof.
  for(const rear of [false,true]){
+  // In the RV cutaway that rear cab pane is an open aisle, not glass.
+  if(rv&&v.cutaway&&rear)continue;
   const Y=rear?back:front,K=rear?b:a;
   const wind=[[-w,Y,belt],[w,Y,belt],[R,K,roof],[-R,K,roof]];
   pane(wind,body);pane(wind,ink,.035,.965,.035,.96);
@@ -208,11 +211,13 @@ export function drawCoach(c,v,g,lampState='day'){
   end(front+9,x-2,belt+1,x+2,belt+(rv?13:5),steel);
   line([[k*(w-1),front+8,belt+1],[x,front+7,belt+1]],ink,2);
  }
+ if(!rv||!v.cutaway){
  box(-R-1,a-1,roof-2,R+1,b+1,roof+1,body,deep,shade);
  top(1-R,a+1,R-1,b-1,roof+2,light);
  line([[2-R,a,roof+2],[R-2,a,roof+2]],shine);
  line([[s*R,a,roof+1],[s*R,b,roof+1]],shade);
  line([[-R,b,roof+1],[R,b,roof+1]],body);
+ }
  if(!rv){
   const lip=5-h;
   top(2-w,lip,w-2,lip+1,belt+1,light);
@@ -421,8 +426,16 @@ function motorhome(p,w,h,cutaway,cooking){
 }
 
 function lounge(p,w,h,cooking){
- const {top,side,end,box,s}=p;
+ const {top,side,end,box,line,s}=p;
  const oak=0x8f5332,wood=0xc88143;
+ // Under the loft, the cab has its own floor and two proper low
+ // seats on either side of the open aisle. Outer bonnet stays opaque.
+ box(-w,-76,15,w,-23,24,oak,0xb6906a);
+ top(-w+3,-74,w-3,-24,24,wood);
+ for(const sx of [-24,24]){
+  box(sx-10,-58,24,sx+10,-40,32,0x465f55,0x2e4540);
+  box(sx-11,-42,32,sx+11,-39,44,0x638071,0x304a43);
+ }
  box(-w,-23,15,w,h,24,oak,0xb6906a);
  for(let y=-22;y<94;y+=7)top(-41,y,41,y+6,24,0xc4834a);
  top(-18,10,18,79,25,teal);top(-16,12,16,77,25,gold);top(-14,14,14,75,25,0x38665d);
@@ -430,16 +443,34 @@ function lounge(p,w,h,cooking){
  // Loft floor and mattress sit directly above the cab, below the outer roof.
  box(-39,-76,62,39,-24,66,oak,0x76523b);
  top(-37,-74,37,-26,66,wood);
- box(-35,-73,66,35,-27,70,0xe7cba5,0xb38e69);
- top(-33,-71,33,-29,70,0x5c8175);
- for(let y=-68;y<-30;y+=6)top(-31,y,31,y+1,70,0x85a99a);
- box(-30,-70,70,30,-61,73,white,cream);
+ // One crosswise twin with its single pillow on the vehicle-right end.
+ const m=RV_LOFT.mattress,b=RV_LOFT.pillow;
+ box(m.x,m.y,66,m.X,m.Y,m.z,0xe7cba5,0xb38e69);
+ top(m.x+2,m.y+2,m.X-2,m.Y-2,m.z,0x5c8175);
+ for(let x=m.x+5;x<m.X-6;x+=7)top(x,m.y+4,x+1,m.Y-4,m.z,0x85a99a);
+ box(b.x,b.y,70,b.X,b.Y,b.z,white,cream);
+ top(b.x+2,b.y+2,b.X-2,b.Y-2,b.z,0xfff5d8);
+ // A real side ladder connects the lounge aisle to the over-cab loft.
+ const {foot,top:landing}=RV_LOFT;
+ for(const offset of [-5,5]){
+  line([[foot.x+offset,foot.y,foot.z],[landing.x+offset,landing.y,landing.z]],ink,3);
+  line([[foot.x+offset,foot.y,foot.z+1],[landing.x+offset,landing.y,landing.z]],0xc6ae84,1);
+ }
+ for(let i=1;i<=6;i++){
+  const t=i/7,x=foot.x+(landing.x-foot.x)*t,y=foot.y+(landing.y-foot.y)*t,z=foot.z+(landing.z-foot.z)*t;
+  line([[x-5,y,z],[x+5,y,z]],oak,3);
+  line([[x-4,y,z+1],[x+4,y,z+1]],0xe3c18a,1);
+ }
  box(-38,-27,26,-32,-23,64,oak,wood);
  box(32,-27,26,38,-23,64,oak,wood);
- box(-40,-21,24,40,6,32,gold,oak);
- top(-38,-18,38,4,33,0xe29b3d);
- for(let x=-34;x<38;x+=6)top(x,-17,x+2,3,33,0xffc156);
- for(const x of [-35,5])box(x,-17,33,x+29,-5,36,white,cream);
+ // Split the cab seats around a clear central walk-through; no bulkhead
+ // blocks the visual opening between the driving area and the lounge.
+ for(const [a,b] of [[-40,-10],[10,40]]){
+  box(a,-21,24,b,6,32,gold,oak);
+  top(a+2,-18,b-2,4,33,0xe29b3d);
+  for(let x=a+6;x<b-3;x+=6)top(x,-17,x+2,3,33,0xffc156);
+  box(a+4,-17,33,b-4,-5,36,white,cream);
+ }
  box(-40,11,24,-22,83,38,cream,oak);
  for(const y of [14,36,58]){
   side(s<0?-40:-22,y,25,y+19,36,wood);

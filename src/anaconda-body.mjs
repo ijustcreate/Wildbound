@@ -124,3 +124,19 @@ export function anacondaBounds(e) {
   const bounds=anacondaBody(e).bounds;
   return {left:bounds.left-8,right:bounds.right+8,top:bounds.top-28,bottom:bounds.bottom+8};
 }
+
+// Rendering-only body contacts. Stable IDs sample the actual swept segment chain, not new game actors.
+ // At most 12 contacts across all snakes per view, spaced 30 world pixels.
+ export function anacondaGrassContacts(actors,camera=null,w=0,h=0,patches=null){
+  const out=[];
+  for(const a of actors||[]){if(a.kind!=='anaconda'||a.hp<=0||a.room||a.swimming||a.jumpHeight>8)continue;
+   const segments=anacondaBody(a).segments;
+   for(let i=2;i<segments.length;i+=3){const v=segments[i];if(!v)continue;
+    if(camera&&(Math.abs(v.x-camera.x)>w/camera.zoom+46||Math.abs(v.y-camera.y)>h/camera.zoom+46))continue;
+    if(patches&&!patches.some(p=>!p.cut&&!p.charred&&Math.abs(p.x-v.x)<65&&Math.abs((p.rootY??p.y)-v.y)<50))continue;
+    out.push({id:'anaconda-grass:'+a.id+':'+i,kind:'anaconda',grassBodyContact:true,realmGrassActor:true,grassRadius:Math.max(12,Math.min(26,v.radius*2.1)),hp:a.hp,x:v.x,y:v.y,moving:!!a.moving,faceX:a.faceX,faceY:a.faceY});
+   }
+  }
+  if(camera)out.sort((a,b)=>(a.x-camera.x)**2+(a.y-camera.y)**2-(b.x-camera.x)**2-(b.y-camera.y)**2);
+  return out.slice(0,12);
+ }

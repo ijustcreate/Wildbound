@@ -244,6 +244,26 @@ function plate(c,x,y,food){
  }
 }
 
+// Three tiny face-up cards inspired by the local original 1909 Waite atlas:
+// Star, Moon and Sun. Cream card edges and native 1px symbols stay legible
+// on the foreshortened tabletop; no UI canvas, image load, or runtime state.
+const tarotMiniPal={n:'#233e52',s:'#7397a1',g:'#71936b',y:'#e6c461',w:'#ead8ba',r:'#ac5d45',o:'#cba27a',t:'#4e5661'};
+const tarotMiniArt=[
+ ['nyn','yyy','nyn','sgs','gsg'],
+ ['nyn','yyn','tnt','sgs','gog'],
+ ['yyy','yyy','nrn','gww','gow']
+];
+function drawMiniTarotCard(c,x,y,picture){
+ b(c,x+1,y+1,5,7,'#382a26');b(c,x,y,5,7,'#d0b990');b(c,x,y,5,1,'#f6e5c2');b(c,x,y+6,5,1,'#997e5f');
+ for(let row=0;row<5;row++)for(let col=0;col<3;col++)b(c,x+1+col,y+1+row,1,1,tarotMiniPal[picture[row][col]]);
+}
+export function drawTavernTarotSpread(c,x,y){
+ drawMiniTarotCard(c,x-11,y-17,tarotMiniArt[0]);
+ drawMiniTarotCard(c,x-4,y-19,tarotMiniArt[1]);
+ drawMiniTarotCard(c,x+3,y-18,tarotMiniArt[2]);
+ // Card stack with a muted maroon back and tiny gilded motif.
+ b(c,x+9,y-14,5,4,'#3d2930');b(c,x+9,y-15,5,4,'#baa17a');b(c,x+10,y-16,4,4,'#76505d');b(c,x+11,y-15,2,1,'#d9b980');
+}
 function drinksTable(c,x,y,w,h,round){
  const left=x-w/2,ramp=timber;
  poly(c,'#302b2a77',x,y,[[-w/2,1],[-w/2+5,-3],[w/2-5,-3],[w/2+1,0],[w/2-3,5],[-w/2+4,5]]);
@@ -251,9 +271,8 @@ function drinksTable(c,x,y,w,h,round){
  poly(c,ramp[0],x,y,[[-w/2,-12],[-w/2+3,-h+4],[-w/3,-h],[w/3,-h],[w/2-3,-h+4],[w/2,-12],[w/2-5,-8],[-w/2+5,-8]]);
  poly(c,ramp[3],x,y,[[-w/2+2,-13],[-w/2+5,-h+4],[-w/3,-h+1],[w/3,-h+1],[w/2-5,-h+4],[w/2-2,-13],[w/2-6,-10],[-w/2+6,-10]]);
  b(c,left+7,y-14,w-14,1,'#c3936b');b(c,left+9,y-11,w-18,1,ramp[4]);
- plate(c,x+(round?-5:3),y-16,round?'stew':'bread');
- drawTavernTankard(c,x+(round?11:-10),y-14);
- if(round){b(c,x+2,y-17,3,1,'#e6dabb');b(c,x+4,y-18,1,3,'#9eac9e');}
+ if(round){plate(c,x-5,y-16,'stew');drawTavernTankard(c,x+11,y-14);b(c,x+2,y-17,3,1,'#e6dabb');b(c,x+4,y-18,1,3,'#9eac9e');}
+ else drawTavernTarotSpread(c,x,y);
 }
 
 export function paintThreeBroomsticksProp(c,prop){

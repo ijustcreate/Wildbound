@@ -1,3 +1,5 @@
+import {onCourt} from './maple-court.mjs';
+import {mapleYardMushroomCandidates} from './maple-yard-mushrooms.mjs';
 import {give} from './items.mjs';
 import {expeditionReality} from './expedition-player-layers.mjs';
 import {STRANGE_MUSHROOM} from './strange-mushroom.mjs';
@@ -5,6 +7,7 @@ export const PLANT_SLASH_HP=Object.freeze({cactus:52,bush:34});
 export function slashableWildPlant(p){return !!p&&!p.realm&&!p.rose&&!p.votive&&p.destructible!==false&&(p.kind==='cactus'||p.kind==='bush'||String(p.kind).startsWith('forest_round_shrub_'));}
 const mushroomAsset=p=>String(p?.forestAsset||p?.kind||'');
 export function mushroomYield(p,twilight=false){
+ if(p?.mapleYardMushroom)return {type:'yard_mushroom',qty:2};
  const k=mushroomAsset(p);if(/^forest_(porcini|fly_agaric)_/.test(k)){const type=twilight?STRANGE_MUSHROOM:k.includes('fly_agaric')?'red_mushroom':'foraged_mushroom',qty=/trio|patch/.test(k)?3:/pair/.test(k)?2:1;return {type,qty};}
  if(k==='cave_mushroom'||k==='echo_fungus')return {type:twilight?STRANGE_MUSHROOM:'cave_fungus',qty:1};
  return null;
@@ -44,7 +47,7 @@ export function slashWildPlant(g,p,damage,range){
 }
 export function nearestWildMushroom(g,p){
  if(!g||!p||p.hp<=0||p.room||p.ui||p.trainRide||p.jumpHeight>5)return null;let best=null,distance=34;
- for(const o of candidates(g,p,35)){if(!mushroomYield(o)||o.depleted||o.picked||wild(g)&&g.trainTest.pickedWildMushrooms?.[o.id])continue;const d=Math.hypot(o.x-p.x,root(o)-feet(g,p));if(d<distance){best=o;distance=d;}}
+ for(const o of onCourt(g.trainTest)?mapleYardMushroomCandidates(g,p,35):candidates(g,p,35)){if(!mushroomYield(o)||o.depleted||o.picked||wild(g)&&g.trainTest.pickedWildMushrooms?.[o.id])continue;const d=Math.hypot(o.x-p.x,root(o)-feet(g,p));if(d<distance){best=o;distance=d;}}
  return best;
 }
 export function pickWildMushroom(g,p){

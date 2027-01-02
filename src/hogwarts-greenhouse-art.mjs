@@ -1,3 +1,5 @@
+import {greenhouseMoistureForBed,greenhouseWateringForBed} from './hogwarts-greenhouse-water.mjs';
+import {drawWaterPlantTarget} from './watering-can-art.mjs';
 import {pixelPolygon} from './pixel-shapes.mjs';
 
 const layers=new WeakMap();
@@ -187,8 +189,17 @@ function paintBed(c,b,map,time,index){
  }
 }
 
-export function hogwartsGreenhouseSubjects(map,time){
- return map.beds.map((bed,i)=>({depth:bed.y,paint:c=>paintBed(c,bed,map,time,i)}));
+export function hogwartsGreenhouseSubjects(map,time,g=null){
+ return map.beds.map((bed,i)=>({depth:bed.y,paint:c=>{
+  paintBed(c,bed,map,time,i);
+  if(!g)return;
+  for(const p of greenhouseWateringForBed(g,map,i))drawWaterPlantTarget(c,p,p.age);
+  for(const p of greenhouseMoistureForBed(g,map,i)){
+   c.save();c.globalAlpha*=p.alpha;
+   rect(c,p.x-5,p.y+1,10,2,'#334d45a0');
+   rect(c,p.x-3,p.y,2,1,'#9bbdb1');rect(c,p.x+3,p.y+2,1,1,'#b9d8cb');c.restore();
+  }
+ }}));
 }
 
 export function drawHogwartsGreenhouseMinimap(c,map){

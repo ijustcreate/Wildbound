@@ -31,7 +31,7 @@ import {drawRealmSprite,REALM_COLORS} from './realm-art.mjs';
 import { buildCreationMenu } from './creation-menu.mjs';
 import {drawLobbyBackdrop} from './lobby-backdrop.mjs';
 import {paintAORoomRim,ambientOcclusionStrength} from './ambient-occlusion.mjs';
-import {drawLobbyCeilingWash,drawLobbyCastShadow,drawLobbyActorShadow} from './lobby-lighting.mjs';
+import {drawLobbyCeilingWash,drawLobbyCastShadow,drawLobbyActorShadow,drawLobbyHearthEmission} from './lobby-lighting.mjs';
 import {LOBBY_CHESS_TABLE,LOBBY_TARGET_LEVER,LOBBY_DESK_BELL,LOBBY_FLOOR} from './lobby-geometry.mjs';
 import {LOBBY_OUTSIDE,LOBBY_ROOM_ART_BOUNDS} from './lobby-room-art.mjs';
 import { Animator } from './animation.mjs';
@@ -1483,6 +1483,8 @@ export class PlayableLobby {
     }
     for(const a of this.practice.players)if(a.hunterPet&&!this.getGame().players.find(p=>p.id===a.id)?.room)drawHunterPet(c,a.hunterPet,a,this.practice.time,48);
     this.drawPractice(c);
+    const hearth=this.state.fireplaceBall;
+    drawLobbyHearthEmission(c,LOBBY_FIREPLACE_GOAL,hearth.lit,this.practice.time,Math.max(0,(this.state.hearthPokeUntil||0)-this.practice.time),this.state.flooTrip?.destination.id===FELIX_ARCADE_ROOM);
     for(const door of this.getGame().portals.filter(d=>d.lobby))drawPortal(c,door,this.practice.time,this.getGame().players.some(p=>{const s=this.state.members.get(p.id);return s?.spawned&&Math.hypot(s.x-door.x,s.y-door.y)<100;})?'STORAGE · WALK IN':'');
     const ball=this.state.fireplaceBall;
     for(const target of [...this.practice.targets,ball])for(const hit of [...target.combatText].reverse()){

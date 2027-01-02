@@ -7,7 +7,7 @@ const preferences = {
     mimic_vine:1.5,burrower:1.15,merchant:1.05,spider:1.15,
   },
   temple: {
-    monkey:2,tiger:1.8,golem:1.35,gorilla:2,archer:1.2,skeleton:1.25,
+    monkey:2,tiger:1.8,golem:1.35,gorilla:2,gorilla_modern:2,archer:1.2,skeleton:1.25,
     vine:1.25,night_stalker:1.15,carrion_pack:1.2,mimic_vine:1.3,
     carnivorous_flower:1.25,poison_pod:1.2,water_elemental:1.15,
   },

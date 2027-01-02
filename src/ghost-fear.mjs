@@ -1,5 +1,5 @@
 export function nearbyGhost(g,a,range=160){
- return (g.enemies||[]).filter(e=>e.kind==='ghost'&&e.hp>0&&!e.room&&Math.hypot(e.x-a.x,e.y-a.y)<range).sort((x,y)=>Math.hypot(x.x-a.x,x.y-a.y)-Math.hypot(y.x-a.x,y.y-a.y))[0]||null;
+ return (g.enemies||[]).filter(e=>(e.kind==='ghost'||e.kind==='restless_wraith')&&e.hp>0&&!e.room&&Math.hypot(e.x-a.x,e.y-a.y)<range).sort((x,y)=>Math.hypot(x.x-a.x,x.y-a.y)-Math.hypot(y.x-a.x,y.y-a.y))[0]||null;
 }
 export function fleeGhostCritter(g,a,dt,valid){
  if(g.paused||!(dt>0))return false;

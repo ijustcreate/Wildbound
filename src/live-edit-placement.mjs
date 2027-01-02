@@ -308,6 +308,21 @@ function placementEntries(g,{category,point,id}={}){
  return results;
 }
 
+// Inspect-only fallback for actual rendered fixed scenery that is deliberately
+// excluded from editable placement targets. Do not generate distant props.
+export function inspectSceneryTargets(game,point,tolerance=8,id=null){
+ const props=[...new Set([...(game.trainTest?.visibleForest||[]),...(game.scenery||[])])];
+ const hits=[];
+ for(const prop of props){
+  if(!prop?.id||prop.depleted||prop.falling||!Number.isFinite(prop.x+prop.y)||id&&'inspect-scenery:'+prop.id!==id)continue;
+  const reach=Math.max(100,prop.size*3||0,prop.height*2||0,prop.width*2||0);
+  if(point&&(Math.abs(point.x-prop.x)>reach||Math.abs(point.y-prop.y)>reach))continue;
+  const bounds=sceneryBounds(prop,game,!!point);
+  if(point&&Math.hypot(point.x-Math.max(bounds.x,Math.min(point.x,bounds.x+bounds.w)),point.y-Math.max(bounds.y,Math.min(point.y,bounds.y+bounds.h)))>tolerance)continue;
+  hits.push({id:'inspect-scenery:'+prop.id,nativeId:prop.id,category:'props',kind:prop.kind,label:labelFor(prop.kind),x:prop.x,y:prop.y,bounds,readOnly:true});
+ }
+ return hits.sort((a,b)=>b.bounds.y+b.bounds.h-a.bounds.y-a.bounds.h);
+}
 export function placementTargets(game,point,category,tolerance=12){
  if(!Number.isFinite(point?.x+point?.y))return [];
  const distance=({bounds:b})=>Math.hypot(point.x-Math.max(b.x,Math.min(point.x,b.x+b.w)),point.y-Math.max(b.y,Math.min(point.y,b.y+b.h)));

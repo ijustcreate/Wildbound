@@ -1,3 +1,4 @@
+import {drawVerdantRitualCircle} from './verdant-ritual-circle.mjs';
 // Procedural pixel particles live strictly in render space. No random state,
 // effect arrays, texture buffers, timers or persistent emitter entities.
 // Both visuals are driven exclusively by existing simulation clocks.
@@ -20,7 +21,9 @@ export function drawTikiRitual(c,a,size,side){
  const age=clamp(cast.age,0,1.72),u=clamp(age/.5),release=clamp((age-1.3)/.42);
  const onset=u*(1-release),power=cast.summon?1:.72,r=size/78;
  const x=a.x,y=a.y+2,rx=(29+14*u+16*release)*r,ry=(9+3*u+5*release)*r;
- c.save();const alpha=c.globalAlpha;ring(c,x,y,rx,ry,side,.85*onset,age*.6);
+ c.save();const alpha=c.globalAlpha;
+ if(side==='back'&&cast.summon)drawVerdantRitualCircle(c,x,y,{radius:rx+5*r,age,opacity:onset*.86});
+ ring(c,x,y,rx,ry,side,.85*onset,age*.6);
  // Alternating, beautifully sparse orbiting ember/shell motes. Back half
  // behind the rig, front half at its sides and feet, never over the mask.
  for(let i=0;i<12;i++){

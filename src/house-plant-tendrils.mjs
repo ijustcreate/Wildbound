@@ -237,7 +237,7 @@ export function tickHousePlantTendrils(g,e,dt,eligible){
     if(v.biteWait>0)v.biteWait=Math.max(0,v.biteWait-dt);
     else{
      v.biteTime=(v.biteTime||0)+dt;
-     if(v.biteTime>=.48){if(!p.invuln){g.hurt?.(p,e.damage||14,e);g.effects?.push({x:p.x,y:p.y-14,text:'CHOMP!',color:'#e9db84',life:.4});}v.biteTime=0;v.biteWait=.75;}
+     if(v.biteTime>=.48){if(!p.invuln){const hp=p.hp;g.hurt?.(p,e.damage||14,e);if(p.hp<hp){spawnParticleEffect(g,'vine-sap-hit',p.x,p.y-14,Math.round((g.time||0)*1000)+v.id*17);g.effects?.push({x:p.x,y:p.y-14,text:'CHOMP!',color:'#e9db84',life:.4});}}v.biteTime=0;v.biteWait=.75;}
     }
     // Pull a fleeing target back into bite range, but leave visible body space.
     if(gap>1){const step=Math.min(gap,(strong?650:350)*dt);g.moveActor?.(p,(tip.x-p.x)*step/gap,(tip.y-p.y)*step/gap);}
@@ -280,4 +280,82 @@ export function cutHousePlantTendrils(g,p,range,arc=100,damage=1){
    g.onSound?.('harvest',p);if(damageDebug.player)traceContact(g,'player',q,'Vine cut');
   }
  }return hits;
+}
+
+// Rooted sandbox/controller uses the native plant path and rounded ribbon,
+// but never enters hostile house-breach logic or relocates the rooted body.
+const flowerTarget=(e,p)=>p&&p!==e&&p.hp>0&&sameRoom(e,p)&&p.faction!=='ally'&&p.faction!=='neutral'&&!p.controlledBy;
+export function beginControlledFlowerBite(g,e,targets=[],aimX=e.faceX??0,aimY=e.faceY??1){
+ if(e?.kind!=='carnivorous_flower'||e.controlledBy==null||e.hp<=0||e.cooldown>0||e.controlledFlowerBite||e.controlledFlowerVine?.phase==='holding')return false;
+ const d=Math.hypot(aimX,aimY)||1;e.faceX=aimX/d;e.faceY=aimY/d;e.moving=false;e.state='windup';e.animationAction='attack';e.poseTime=0;
+ e.controlledFlowerBite={phase:'windup',age:0,dx:e.faceX,dy:e.faceY};g.onSound?.('attack',e);return true;
+}
+function flowerHit(g,e,p,damageEnemy){
+ if(!flowerTarget(e,p)||typeof damageEnemy!=='function')return false;
+ const hp=p.hp,owner=g.players?.find(q=>q.id===e.controlledBy);
+ damageEnemy(p,e.damage||14,'physical',{g,p:owner,secondary:true});if(p.hp<hp){p.killedBy=owner?.id;p.aggro=true;}return p.hp<hp;
+}
+function flowerSeek(g,e,v,targets){
+ const max=config(e).length;
+ const candidates=targets.filter(p=>flowerTarget(e,p)&&dist(e,p)<=max).sort((a,b)=>dist(e,a)-dist(e,b)).slice(0,3);
+ for(const p of candidates){
+  const route=findHouseTendrilPath(g,e,e,p,max);if(route.length<2||dist(route.at(-1),p)>config(e).reach+4)continue;
+  v.targetId=p.id;v.goal=route;v.path=[point(e)];v.length=0;v.phase='grow';v.trackAt=time(g)+.35;v.trackedGoal=point(p);return true;
+ }
+ return false;
+}
+export function tickControlledFlower(g,e,dt,targets=[],held=false,damageEnemy){
+ if(e?.kind!=='carnivorous_flower'||e.controlledBy==null)return false;
+ e.moving=false;e.vx=e.vy=0;e.cooldown=Math.max(0,(e.cooldown||0)-dt);const bite=e.controlledFlowerBite;
+ if(e.hp<=0){delete e.controlledFlowerVine;delete e.controlledFlowerBite;delete e.animationAction;return false;}
+ if(bite){
+  bite.age+=dt;e.animationAction='attack';e.faceX=bite.dx;e.faceY=bite.dy;e.poseTime=Math.min(1,bite.age/.82);
+  if(bite.phase==='windup'&&bite.age>=.44){bite.phase='recover';e.state='attack';
+   for(const p of targets){const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;if(flowerTarget(e,p)&&d<=46&&(dx*bite.dx+dy*bite.dy)/d>=.44&&open(g,e,e,p))flowerHit(g,e,p,damageEnemy);}
+  }
+  if(bite.age>=.82){delete e.controlledFlowerBite;e.cooldown=.35;e.state='idle';delete e.animationAction;delete e.poseTime;}
+  return true;
+ }
+ let v=e.controlledFlowerVine;
+ if(!v&&held){v=e.controlledFlowerVine={id:0,phase:'rest',path:[point(e)],length:0,wait:0};}
+ if(!v)return false;
+ const cfg=config(e);
+ if(!held||e.stun>0||e.frozen>0){if(v.phase==='rest'){delete e.controlledFlowerVine;return false;}v.phase='retract';v.targetId=null;}
+ const target=targets.find(p=>p.id===v.targetId&&flowerTarget(e,p));
+ if(v.phase==='rest'){
+  v.wait=Math.max(0,v.wait-dt);if(v.wait===0&&held){if(!flowerSeek(g,e,v,targets))v.wait=.35;}
+ }else if(v.phase==='grow'){
+  if(!target||dist(e,target)>cfg.length+cfg.reach){v.phase='retract';}
+  else{
+   // Follow the selected nearest target, but never jump the grown tip.
+   if(time(g)>=v.trackAt&&dist(target,v.trackedGoal)>12){v.trackAt=time(g)+.35;const tip=v.path.at(-1),remaining=cfg.length-v.length,tail=findHouseTendrilPath(g,e,tip,target,remaining);if(tail.length>1&&dist(tail.at(-1),target)<=cfg.reach+4){v.goal=[...v.path,...tail.slice(1)];v.length=routeLength(v.path);v.trackedGoal=point(target);}}
+   const nextLength=Math.min(routeLength(v.goal),v.length+cfg.speed*1.25*dt);
+   if(!openRouteAdvance(g,e,v.goal,v.length,nextLength)){v.phase='retract';}
+   else{
+    v.length=nextLength;v.path=resample(truncate(v.goal,nextLength));const tip=v.path.at(-1);
+    if(dist(tip,target)<=cfg.reach+3&&(target.jumpHeight||0)<12&&open(g,e,tip,target)){v.phase='holding';v.biteAge=0;v.hold=0;v.path.push(point(target));v.length=routeLength(v.path);}
+    else if(nextLength>=routeLength(v.goal)-.01){v.phase='retract';}
+   }
+  }
+ }else if(v.phase==='holding'){
+  if(!target||dist(target,v.path.at(-1))>45||(target.jumpHeight||0)>14||target.dashTime>0||!open(g,e,v.path.at(-1),target)){v.phase='retract';}
+  else{
+   v.hold+=dt;
+   const d=dist(e,target);
+   if(d>28){
+    const next=truncate(v.path,Math.max(28,routeLength(v.path)-cfg.pull*dt)),tip=next.at(-1),gap=dist(target,tip);
+    if(gap>0&&open(g,e,target,tip)){g.moveActor?.(target,(tip.x-target.x)/gap*Math.min(gap,cfg.pull*dt),(tip.y-target.y)/gap*Math.min(gap,cfg.pull*dt));if(dist(target,tip)<=4)v.path=next;v.path[v.path.length-1]=point(target);}
+   }else{
+    const dx=target.x-e.x,dy=target.y-e.y,length=Math.hypot(dx,dy)||1;e.faceX=dx/length;e.faceY=dy/length;e.animationAction='attack';v.biteAge+=dt;e.poseTime=Math.min(1,v.biteAge/.8);
+    if(v.biteAge>=.48){flowerHit(g,e,target,damageEnemy);v.phase='retract';}
+   }
+   if(v.hold>cfg.hold)v.phase='retract';
+  }
+ }else if(v.phase==='retract'){
+  const len=routeLength(v.path)-112*dt;
+  if(len<=2){delete e.controlledFlowerVine;delete e.animationAction;delete e.poseTime;e.state='idle';return false;}
+  v.path=truncate(v.path,len);v.length=len;
+ }
+ if(v.phase!=='holding'||!(v.biteAge>0)){e.animationAction=v.phase==='grow'||v.phase==='holding'?'grab':'sway';e.poseTime=v.phase==='grow'?Math.min(.55,v.length/Math.max(1,cfg.length)):.35;}
+ e.state=v.phase==='holding'?'swallow':'idle';return true;
 }

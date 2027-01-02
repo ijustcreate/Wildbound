@@ -43,6 +43,12 @@ export function drawAnimalPawn(c,x,y,animal,direction,color,size=17,hop=0,tilt=0
   if(!water){c.fillStyle=color;c.beginPath();c.ellipse(0,1,size*.36,1.3,0,0,Math.PI*2);c.fill();}
   if(tilt)c.rotate(tilt);paint(c);c.restore();
 }
+// Only the displayed title changes. Preserve the legacy default event
+// name used by save achievements, event flavor, and encounter cue keys.
+export function boardEventDisplayName(event){
+ if(event?.cardId==='piano-lion'||event?.id==='piano-lion'||event?.name==='The Lion on the Keys'||event?.kind==='lion'&&event?.name==='The golden hunter')return 'The Lion';
+ return event?.name||'';
+}
 export function drawBoardScene(c,game,time,options,trail,point){
   const settings=options.settings||boardSettings;c.save();
   const override=packAssets(game).board;
@@ -56,7 +62,7 @@ export function drawBoardScene(c,game,time,options,trail,point){
   if(boardArtBiome(game)==='tv-arena'&&background===backgrounds['tv-arena']&&backgrounds.forest?.complete&&backgrounds.forest.naturalWidth)drawPreservedBoardForeground(c,backgrounds.forest,settings.boardLight,trail);
   const resolved=game.roll?.resolved&&game.event;
   const center=game.roll?.centerLanding||(!game.roll&&game.players?.some(p=>p.progress>=48));
-  const title=options.previewTitle??(center?'WILDBOUND':resolved?game.event.name:game.event&&game.eventTime>0?game.event.name:'');
+  const title=options.previewTitle??(center?'WILDBOUND':resolved?boardEventDisplayName(game.event):game.event&&game.eventTime>0?boardEventDisplayName(game.event):'');
   const warning=options.previewWarning??(center?'':resolved?game.event.tip:'');
   const age=options.previewAge??(game.roll?.resolved?Math.max(0,game.roll.elapsed-game.roll.landingAt):center?10:(game.eventTime||0));
   const duration=options.revealDuration??eventDuration(game.eventDuration);

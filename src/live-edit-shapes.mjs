@@ -4,9 +4,9 @@ export function* paintShape(shape,start,end,size,radius,brush){
  const x0=Math.floor(start.x/size),y0=Math.floor(start.y/size);
  const x1=Math.floor(end.x/size),y1=Math.floor(end.y/size);
  const dx=x1-x0,dy=y1-y0;
- if(shape==='free'||shape==='line'){
+ if(shape==='free'||shape==='line'||shape==='square'){
   const count=Math.max(1,Math.abs(dx),Math.abs(dy));
-  const span=Array.from({length:2*radius+1},(_,i)=>Math.floor(Math.sqrt((radius+.35)**2-(i-radius)**2)));
+  const span=Array.from({length:2*radius+1},(_,i)=>shape==='square'?radius:Math.floor(Math.sqrt((radius+.35)**2-(i-radius)**2)));
   let prev;
   for(let i=0;i<=count;i++){
    const cx=x0+Math.round(dx*i/count),cy=y0+Math.round(dy*i/count);

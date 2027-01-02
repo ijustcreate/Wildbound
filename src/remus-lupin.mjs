@@ -8,6 +8,8 @@ import {hitHogsmeadeDoor,hogsmeadeDoors} from './hogsmeade-door-damage.mjs';
 
 export const LUPIN_MIDNIGHT=375;
 export const LUPIN_DAWN=450;
+export const LUPIN_TRANSFORMATION_SECONDS=1.6;
+const transformTicks=new WeakMap();
 const door=hogsmeadeDoor(HOGSMEADE_SHACK);
 export const LUPIN_OUTSIDE=Object.freeze({x:door.x+39,y:door.y+31});
 const threshold={x:door.x,y:door.y+25},inside={x:door.x,y:door.y-29};
@@ -36,6 +38,7 @@ export function lupinNpc(g){
  if(!outdoor(g))return null;
  const state=progress(g);
  if(state?.form==='wolf'||state?.form==='returning')return null;
+ if(state?.form==='transforming')return {...human,...LUPIN_OUTSIDE,lupinTransformProgress:Math.min(1,(state.transformElapsed||0)/LUPIN_TRANSFORMATION_SECONDS),lupinHuman:{...human,...LUPIN_OUTSIDE},unattackable:true};
  if(state?.form==='sheltered')return {...human,...inside,building:HOGSMEADE_SHACK.id};
  if(state?.form==='injured')return {...human,x:state.x,y:state.y,injured:true,animationAction:'revive',poseTime:.75};
  if(moonUp(g)&&state?.night!==dayNumber(g))return null;
@@ -43,6 +46,7 @@ export function lupinNpc(g){
 }
 
 export function nearbyLupin(g,p,reach=58){
+ if(progress(g)?.form==='transforming')return null;
  const npc=lupinNpc(g);
  if(!npc||!guest(p)||dist(p,npc)>=reach)return null;
  const onInside=inHogsmeadeBuilding(HOGSMEADE_SHACK,p.x,p.y,-4);
@@ -69,7 +73,7 @@ function closeTalk(g){
  for(const p of g.players)if(p.ui?.lupin){p.ui=null;p.consumeInput=true;}
 }
 
-export function tickLupin(g){
+export function tickLupin(g,dt=0){
  if(!outdoor(g))return;
  const old=progress(g),night=dayNumber(g);
  if(old?.form==='sheltered'&&hour(g)<LUPIN_MIDNIGHT&&g.time>=old.wakesAt&&
@@ -79,8 +83,19 @@ export function tickLupin(g){
  if(old?.form==='injured'&&old.night!==night&&!g.players.some(p=>p.ui?.lupin)){
   old.form='human';
  }
- if(!moonUp(g)||old?.night===night||old?.form==='wolf'||old?.form==='returning'||!g.players.some(nearShack))return;
- const state=writable(g),id=g.nextId++;
+ if(old?.form==='transforming'){
+  // Restore from the persistent elapsed timer if the expedition was saved;
+  // do not double advance if partitioned co-op renders the same surface.
+  if(!moonUp(g)||old.night!==night){old.form='human';delete old.transformElapsed;g.persist?.();return;}
+  if(transformTicks.get(old)===g.time)return;transformTicks.set(old,g.time);
+  old.transformElapsed=Math.min(LUPIN_TRANSFORMATION_SECONDS,(old.transformElapsed||0)+Math.max(0,Math.min(.1,dt||0)));
+  if(old.transformElapsed<LUPIN_TRANSFORMATION_SECONDS)return;
+ }else{
+  if(!moonUp(g)||old?.night===night||old?.form==='wolf'||old?.form==='returning'||!g.players.some(nearShack))return;
+  const state=writable(g);Object.assign(state,{form:'transforming',night,transformElapsed:0});
+  transformTicks.set(state,g.time);closeTalk(g);g.onSound?.('growl',LUPIN_OUTSIDE);g.persist?.();return;
+ }
+ const state=writable(g),id=g.nextId++;delete state.transformElapsed;
  const wolf={...LUPIN_OUTSIDE,id,group:id,name:'Lupin',kind:'werewolf',skin:'werewolf',sprite:'werewolf',
   lupinWerewolf:true,faction:'enemy',hp:125,maxHp:125,speed:85,damage:17,state:'idle',
   faceX:.2,faceY:1,step:0,attack:0,cooldown:0,timer:0,tacticTime:0,flash:0,patrolIndex:0};

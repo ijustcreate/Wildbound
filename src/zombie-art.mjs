@@ -1,4 +1,5 @@
 import {mixGearColor} from './gear-art.mjs';
+import {pixelLine,pixelPolygon} from './pixel-shapes.mjs';
 
 const pixel=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 const skullContours=[
@@ -133,16 +134,19 @@ export function drawZombieFace(c,p,d,actor,time,visible=()=>true){
   pixel(c,x+1,y,1,1,tooth);
  }
 }
-export function drawZombieClaws(c,hand,d,actor){
- const turn=d===2?-1:d===6?1:0;
+export function drawZombieClaws(c,hand,d,actor,elbow){
+ const turn=d===2?-1:d===6?1:0,{skin,light,shade}=zombieTones(actor);
  if(actor?.zombieVariant==='gravebell'){
   pixel(c,hand.x-3,hand.y-3,6,4,metal.k);pixel(c,hand.x-3,hand.y-2,6,2,metal.g);
   pixel(c,hand.x-2,hand.y-2,2,1,metal.h);
  }
- for(let n=0;n<3;n++){
-  const x=hand.x-2+n*2+turn,y=hand.y+1+n%2;
-  pixel(c,x,y,1,3,'#453939');pixel(c,x,y,1,2,'#e2d6ad');
- }
+ const dx=hand.x-(elbow?.x??hand.x),dy=hand.y-(elbow?.y??hand.y-4),len=Math.hypot(dx,dy)||1,fx=dx/len,fy=dy/len,sx=-fy,sy=fx;
+ const at=(x,y)=>({x:hand.x+sx*x+fx*y,y:hand.y+sy*x+fy*y});
+ // One attached palm and fingers that extend from its edge, never floating circles.
+ pixelPolygon(c,[at(-2.0,-2.5),at(2,-2.5),at(2.5,1.1),at(1.7,2),at(-2,2),at(-2.5,0)],skullOutline);
+ pixelPolygon(c,[at(-1.5,-2.2),at(1.5,-2.2),at(1.8,1.1),at(-1.6,1.3)],skin);
+ pixelLine(c,at(-1.4,-1.6),at(1.2,-1.6),light,1);
+ for(let i=-1;i<=1;i++){const base=at(i*1.55,1.1),tip=at(i*1.75+turn*.35,3.9-Math.abs(i)*.5);pixelLine(c,base,tip,shade,1.5);pixelLine(c,base,{x:tip.x-fx*.5,y:tip.y-fy*.5},light,.9);}
 }
 export function drawZombieRags(c,p,d,actor){
  const x=p.chest.x,y=p.chest.y,back=d>=3&&d<=5;
@@ -158,12 +162,14 @@ export function drawZombieRags(c,p,d,actor){
   pixel(c,x-2,y+3,5,4,metal.k);pixel(c,x-1,y+3,3,3,metal.g);pixel(c,x,y+4,1,2,metal.a);
   return;
  }
+ if(back){
+  // Rear shirt has a torn vertical seam and worn shoulder fabric, never the
+  // exposed ribs drawn on the front.
+  pixel(c,x-4,y-2,8,2,'#514d59');pixel(c,x-3,y,6,5,'#77707a');pixel(c,x-2,y,1,5,'#443f4c');pixel(c,x+1,y+1,2,3,'#8d8585');pixel(c,x+2,y+4,1,2,'#6a6e5a');
+  if(actor?.zombieVariant!=='runner')return;
+ }
  const u=x+(side?turn:-2);
- pixel(c,u-1,y,3,3,'#352f38');pixel(c,u,y+1,3,4,'#472f37');
- pixel(c,u-1,y+1,3,1,'#d2bf94');pixel(c,u,y+3,2,1,'#b89c80');
- pixel(c,u+2,y+1,1,1,'#8c5950');pixel(c,u+2,y+4,2,2,'#453f51');
- pixel(c,u-2,y+3,1,3,'#78717b');
- if(back){pixel(c,x-1,y-2,4,2,'#727467');pixel(c,x+2,y,1,4,'#b3aa8c');}
+ if(!back)pixel(c,u-1,y,3,3,'#352f38'); if(!back){pixel(c,u,y+1,3,4,'#472f37');pixel(c,u-1,y+1,3,1,'#d2bf94');pixel(c,u,y+3,2,1,'#b89c80');pixel(c,u+2,y+1,1,1,'#8c5950');pixel(c,u+2,y+4,2,2,'#453f51');pixel(c,u-2,y+3,1,3,'#78717b');}
  if(actor?.zombieVariant==='runner'){
   const tail=-turn,run=actor.animationAction==='run';
   for(let i=0;i<5;i++){

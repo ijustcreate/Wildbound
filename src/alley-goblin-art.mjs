@@ -14,8 +14,8 @@ export const goblinOutfit=role=>outfits[role]||outfits.banker;
 const poly=(c,color,points)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
 const rect=(c,color,x,y,w,h=1)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);};
 
-function ear(c,x,y,side,skin,helper,view){
- c.save();c.translate(x,y);c.scale(side,1);
+function ear(c,x,y,side,skin,helper,view,fit=1){
+ c.save();c.translate(x,y);c.scale(side*(helper?1:fit),1);
  if(helper){
   // Project the rim around its fixed root and keep the far tip behind the cheek.
   const span=view===2?10:view%2&&side<0?8:14;
@@ -47,8 +47,8 @@ export function drawGoblinHead(c,h,d,role){
  if(d>4)c.scale(-1,1);
  // The ears root in the temples, behind the near cheek as the head turns.
  const root=front||back?5:4,view=Math.min(d,8-d);
- if(!profile)ear(c,-root,-2,-1,skin,helper,view);
- ear(c,root,-2,1,skin,helper,view);
+ if(!profile)ear(c,-root+(helper?0:1),-2-(helper?0:view%2),-1,skin,helper,view,view%2?.77:.9);
+ ear(c,root-(helper?0:.7),-2+(helper?0:view%2*.35),1,skin,helper,view,.9);
  const left=profile?-5:-6,right=profile?5:6;
  poly(c,skin.ink,[[left,-4],[-4,-7],[0,-8],[4,-7],[right,-4],[right,2],[4,5],[1,7],[-3,6],[left,3]]);
  poly(c,skin.base,[[left+1,-4],[-3,-6],[0,-7],[4,-6],[right-1,-3],[right-1,2],[3,5],[0,6],[-3,5],[left+1,2]]);

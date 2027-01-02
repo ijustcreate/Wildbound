@@ -239,9 +239,11 @@ export function houseFurnitureModel(kind,w,d,opened,rugPattern=0,picnicTable=fal
       for(const z of [4,13,22]){
         box(2,3,w-4,d-4,z,2,wood);
         for(let x=5;x<w-7;x+=5){
-          const ramp=books[(x/5+z)%books.length], tall=4+(x+z)%3;
-          box(x,d-8-(x%2),4,5,z+2,tall,ramp);
-          pixel(z+tall,x+1,d-4-(x%2),2,1,ramp[3]);
+          const ramp=books[(x/5+z)%books.length], tall=4+(x+z)%3,by=d-8-(x%2);
+          box(x,by,4,5,z+2,tall,ramp);
+          for(const band of [z+3,z+tall])pixel(band,x+1,by+4,2,1,'#c7a46c');
+          pixel(z+tall+1,x+1,by+1,2,3,'#dfc99f');
+          pixel(z+tall+1,x+1,by+4,2,1,ramp[3]);
         }
       }
       box(0,0,w,d,31,3,wood);

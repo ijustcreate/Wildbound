@@ -1,3 +1,6 @@
+import {anacondaGrassContacts} from './anaconda-body.mjs';
+import {blackHoleVegetation} from './black-hole-wand.mjs';
+import {mapleFlowerCandidates,cutMapleBorderFlower} from './maple-border-flowers.mjs';
 import {bladeColors} from './meadow-art.mjs';
 import {brinebellBuildings,brinebellClearing} from './brinebell-layout.mjs';
 import {vegetationBlocked} from './house-surfaces.mjs';
@@ -83,14 +86,16 @@ export function createHouseShortGrass(seed,terrain,house){
  return result;
 }
 
+const anacondaBendCache=new WeakMap();
 function playerBend(p,game){
  let x=0,y=0,pressure=0;
  const players=game?.players||[];
- const actors=isTallCrop(p)?[...players,...(game?.enemies||[]).filter(e=>e.reedSharkField)]:players;
+ let body=game&&anacondaBendCache.get(game);if(game&&(!body||body.time!==game.time)){body={time:game.time,contacts:anacondaGrassContacts(game.enemies)};anacondaBendCache.set(game,body);}
+ const actors=isTallCrop(p)?[...players,...(game?.enemies||[]).filter(e=>e.reedSharkField),...(body?.contacts||[])]:[...players,...(body?.contacts||[])];
  for(const a of actors){
   if(a.hp<=0||a.room||a.swimming||a.jumpHeight>8)continue;
   const dx=p.x-a.x,dy=(p.rootY??p.y+p.size*.4)-(a.y+1),d=Math.hypot(dx,dy);
-  const range=a.reedSharkField?81:104;
+  const range=a.grassBodyContact?a.grassRadius+38:a.reedSharkField?81:104;
   if(d>range)continue;
   pressure=Math.max(pressure,(1-Math.max(0,d-18)/(range-18))**2);
   if(d<1)continue;
@@ -107,8 +112,9 @@ function drawGrassTuft(c,p,time,short,palette,game){
  const root=p.rootY??p.y+p.size*.4,scale=p.size/(short?32:80);
  const tick=Math.floor(time*8),phase=forestHash(seed,19)*Math.PI*2;
  const wind=(Math.sin(tick*.16+p.x*.009+p.y*.004+phase)+Math.sin(tick*.095-p.x*.003+p.y*.008+phase*1.618))*.5;
- const bend=playerBend(p,game);
+ const bend=playerBend(p,game),gravity=blackHoleVegetation(game,p.x,root);
  c.save();c.translate(Math.round(p.x),Math.round(root));c.scale(scale,scale);
+ if(gravity&&!p.charred)c.transform(1,0,-gravity.x*.65,1-gravity.y*.18,0,0);
  if(p.charred){
   c.fillStyle='#433d32';
   for(let i=0;i<24;i++){const ox=Math.floor(forestHash(seed,i)*72)-36;c.fillRect(ox,Math.floor(forestHash(i,seed)*7),2+Math.floor(forestHash(i+1,seed)*5),1+Math.floor(forestHash(seed+3,i)*2));}
@@ -159,6 +165,7 @@ export function drawGrassProp(c,p,time,environment,game){
  const wheat=isTallCrop(p),wildField=!wheat&&!!game?.trainTest?.design?.wildLands&&!game.trainTest.design.activeRoom&&game.trainTest.fallbackMeadowActive===true,paint=wheat?paintWheatPatch:wildField?paintWildFieldGrassPatch:paintGrassPatch;
  if(typeof document==='undefined'){
   c.save();c.translate(p.x,p.rootY??p.y+p.size*.4);c.scale(p.size/80,p.size/80);
+  const gravity=blackHoleVegetation(game,p.x,p.rootY??p.y+p.size*.4);if(gravity)c.transform(1,0,-gravity.x*.62,1-gravity.y*.18,0,0);
   paint(c,p,grassPalette(p,environment,cropMuted),grassRootBurned);c.restore();return true;
  }
  const signature=[p.grassPalette,p.grassTint,p.grassShade,p.grassVariant,p.tuftSeed,p.size,environment,p.grassBurnRevision||0,wildField].join('|');
@@ -170,15 +177,16 @@ export function drawGrassProp(c,p,time,environment,game){
   paint(pen,p,grassPalette(p,environment),grassRootBurned);
   entry={sprite,signature};grassSprites.set(p,entry);
  }
- const root=p.rootY??p.y+p.size*.4,scale=p.size/80,bend=playerBend(p,game);
+ const root=p.rootY??p.y+p.size*.4,scale=p.size/80,bend=playerBend(p,game),gravity=blackHoleVegetation(game,p.x,root);
  const wind=wheat?vegetationWind(p.x,root,time,vegetationWindStrength(game))*.25:Math.sin(Math.floor(time*8)*.18+p.x*.009+p.y*.004)*.025;
- const squash=wheat?bend.pressure*.59:Math.abs(bend.y)*.12;
+ const squash=Math.max(0,Math.min(.75,(wheat?bend.pressure*.59:Math.abs(bend.y)*.12)+(gravity?.y||0)*.18));
+ const lean=wind+bend.x*.12-(gravity?.x||0)*.62;
  c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(p.x),Math.round(root));
- c.transform(scale,0,(wind+bend.x*.12)*scale,scale*(1-squash),0,0);
+ c.transform(scale,0,lean*scale,scale*(1-squash),0,0);
  if(cropVoid){
   if(!entry.muted){const muted=document.createElement('canvas');muted.width=entry.sprite.width;muted.height=entry.sprite.height;
    const pen=muted.getContext('2d');pen.translate(half,above);paint(pen,p,grassPalette(p,environment,true),grassRootBurned);entry.muted=muted;}
-  drawTwilightWheatSprite(c,entry.muted,entry.sprite,lights,p,half,above,scale,(wind+bend.x*.12)*scale,scale*(1-squash));
+  drawTwilightWheatSprite(c,entry.muted,entry.sprite,lights,p,half,above,scale,lean*scale,scale*(1-squash));
  }else c.drawImage(entry.sprite,-half,-above);
  c.restore();return true;
 }
@@ -276,13 +284,15 @@ export function strikeTallGrass(g,p,range,{blade=false,fire=false,onContact}={})
       ['tall_grass','tide_lavender','amber_bellflower','shell_poppy'].includes(s.kind))candidates.push(s);
   }
  }
+ if(blade)candidates.push(...mapleFlowerCandidates(g,p,range));
  const target=candidates.map(s=>({s,y:s.rootY??s.y+s.size*.4}))
   .filter(({s,y})=>{const dx=s.x-p.x,dy=y-(p.y+14),d=Math.hypot(dx,dy);return d<range+14&&d>0&&(dx*fx+dy*fy)/(d)>=Math.cos(Math.PI/4);})
   .sort((a,b)=>Math.hypot(a.s.x-p.x,a.y-p.y)-Math.hypot(b.s.x-p.x,b.y-p.y))[0]?.s;
  if(!target)return false;
- if(fire&&!target.harborPlant){burnTallGrass(target);onContact?.(target);return true;}
+ if(fire&&!target.harborPlant&&!target.mapleBorderFlower){burnTallGrass(target);onContact?.(target);return true;}
  if(!blade)return false;
- if(target.harborPlant)(t.cutHarborPlants??={})[target.id]=true;
+ if(target.mapleBorderFlower){if(!cutMapleBorderFlower(g,target))return false;}
+ else if(target.harborPlant)(t.cutHarborPlants??={})[target.id]=true;
  else {target.cut=true;target.grassCutAt=g.time;}
  g.environmentParticles||=[];
  for(let i=0;i<4;i++)g.environmentParticles.push({x:target.x+(forestHash(target.x+i,target.y)-.5)*14,y:(target.rootY??target.y)+forestHash(target.y,i)*5,life:.28,kind:'tall_grass'});

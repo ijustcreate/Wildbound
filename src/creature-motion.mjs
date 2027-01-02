@@ -1,3 +1,7 @@
+import {drawSnareNative} from './snare-native-art.mjs';
+import {drawNativeMonkey} from './monkey-native-art.mjs';
+import {dragonMotionAction,dragonMotionFrame,dragonRenderPose} from './dragon-native-motion.mjs';
+import {drawEarthenGolem,useEarthenGolemArt} from './earthen-golem-pixel-art.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {requestedCreatureDefaults,upgradeRequestedCreature} from './requested-creature-transfer.mjs';
 import {drawDragonPixels} from './dragon-pixels.mjs';
@@ -654,10 +658,11 @@ export function replaceCreatureMotion(kind, m) {
   Object.assign(creatureMotions[kind], upgradeCreatureMotion(kind, m));
 }
 export function creatureAction(kind, a) {
+  if(kind==='dragon')return dragonMotionAction(a,creatureMotions.dragon);
   if (kind === "beholder" || kind === "lesser_beholder") {
     if (a.hp <= 0 || a.state === "death") return "death";
-    if (a.beholderRayTime > 0 || a.attack > 0) return "attack";
     if (a.flash > 0 || a.hit > 0) return "hurt";
+    if (a.beholderRayTime > 0 || a.attack > 0) return "attack";
     if (a.state === "recover") return "recover";
     return a.moving ? "float" : "idle";
   }
@@ -725,6 +730,18 @@ export function creatureFrame(kind, a, time, model = creatureMotions[kind]) {
     clip = model.clips[action] || model.clips.idle;
   if (Number.isFinite(a.playerFrame)) return a.playerFrame;
   if (Number.isFinite(a.poseTime)) return a.poseTime * (clip.length - 1);
+  if(kind==='beholder'||kind==='lesser_beholder'){
+    if(action==='attack'&&a.beholderRayTime>0)return Math.max(0,Math.min(1,1-a.beholderRayTime/(a.beholderRayDuration||.78)))*(clip.length-1);
+    if(action==='hurt')return Math.max(0,Math.min(1,1-(a.flash||a.hit||0)/.2))*(clip.length-1);
+    if(action==='recover'&&a.recovery>0)return Math.max(0,Math.min(1,1-a.recovery/.7))*(clip.length-1);
+    if(action==='death')return Math.min(clip.length-1,(a.deathTimer||0)*clip.fps);
+    if(action==='float'){
+      // The existing bob/sway keys follow actual movement distance.
+      if(Number.isFinite(a.step))return a.step/(.13*34)*clip.length;
+      return time*clip.fps*Math.max(.3,(a.locomotionSpeed||a.speed||34)/34);
+    }
+  }
+  if(kind==='dragon'){const frame=dragonMotionFrame(a,time,model,action);if(frame!=null)return frame;}
   if(isElementalSpirit(kind)&&model.elementalSpiritRevision){
     const phase=(v,d)=>Math.max(0,Math.min(1,1-v/d))*(clip.length-1);
     if(action==='cast'&&a.speciesCombat?.channel)return 2+Math.sin(time*18)*.7;
@@ -813,11 +830,13 @@ export function drawCreature(
         creatureAction(kind, actor),
         creatureFrame(kind, actor, time, model),
       );
+  if(kind==='golem'&&useEarthenGolemArt(model))return drawEarthenGolem(c,actor,time,model,pose,d,'stone');
   if(isElementalSpirit(kind)&&model.elementalSpiritRevision)return drawElementalSpirit(c,actor,time,model,pose,d);
-  if(kind==='dragon'&&model.motionDonorRevision===1)return drawDragonPixels(c,actor,model,pose,d);
+  if(kind==='dragon'&&model.motionDonorRevision===1)return drawDragonPixels(c,actor,model,suppliedPose?pose:dragonRenderPose(model,pose,actor,time),d);
   if (kind === "beholder" || kind === "lesser_beholder")
     return drawBeholder(c, actor, time, model, pose, d);
-  if(kind==='monkey'&&actor.jumpHeight>0&&!suppliedPose){for(const name of ['footL','footR','kneeL','kneeR'])pose[name]=[pose[name][0],pose[name][1]+3,pose[name][2]+5];for(const name of ['handL','handR'])pose[name]=[pose[name][0],pose[name][1],pose[name][2]+8];}
+  if(kind==='monkey')return drawNativeMonkey(c,actor,time,model,pose,d,creatureAction(kind,actor),creatureFrame(kind,actor,time,model),!!suppliedPose);
+  if(kind==='trap'&&!suppliedPose&&!actor.rigOverride)return drawSnareNative(c,actor,time,model,d,creatureAction(kind,actor),creatureFrame(kind,actor,time,model),pose);
   const p = Object.fromEntries(
       Object.entries(pose).map(([n, v]) => [n, projectPoint(v, d)]),
     ),
@@ -1121,12 +1140,12 @@ export function drawCreature(
           const from=body*(i===1?.45:.52),to=body*(i===1?.52:1-2/(chain.length+1));
           const steps=Math.max(1,Math.ceil(Math.hypot(v.x-u.x,v.y-u.y)*2));
           const taper=(extra,color)=>{for(let j=0;j<=steps;j++){const k=j/steps,r=(from+(to-from)*k+extra)/2;ellipse(c,u.x+(v.x-u.x)*k,u.y+(v.y-u.y)*k,r,r,color);}};
-          if(king||rattler)taper(1,pal.outline);
+          taper(1,pal.outline);
           taper(0,pal.body);
           if(king&&i===2){const dx=v.x-u.x,dy=v.y-u.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,m={x:(u.x+v.x)/2,y:(u.y+v.y)/2},half=(from+to)*.21;limb(c,{x:m.x+nx*half,y:m.y+ny*half},{x:m.x-nx*half,y:m.y-ny*half},1,pal.detail);}
           return;
         }
-        if(!king&&!rattler){line(a,b,w,pal.body);ball(b,Math.max(.5,w*.3),pal.light);return;}
+        if(!king&&!rattler){line(a,b,w+1,pal.outline);line(a,b,w,pal.body);ball(b,Math.max(.5,w*.24),pal.light);return;}
         // Both species keep the native eight-direction joint path; markings
         // are anchored to segments and therefore travel with the animal.
         line(a,b,w+1,pal.outline);line(a,b,w,pal.body);
@@ -1141,9 +1160,16 @@ export function drawCreature(
         const h=p.head,j=p.jaw,dx=j.x-h.x,dy=j.y-h.y,n=Math.hypot(dx,dy)||1,nx=-dy/n,ny=dx/n,r=s.headRadius;
         pixelPolygon(c,[{x:h.x+nx*r,y:h.y+ny*r},{x:h.x-nx*r,y:h.y-ny*r},{x:j.x-nx*r*.5,y:j.y-ny*r*.5},{x:j.x+nx*r*.5,y:j.y+ny*r*.5}],pal.outline);
         ball('head',r*.79,pal.body);
-      }else ball('head',s.headRadius,pal.body);
-      line('head','jaw',3,pal.face);
-      if (visible("tongue")) line("jaw", "tongue", 1, "#de6e71");
+      }else{ball('head',s.headRadius+.65,pal.outline);ball('head',s.headRadius,pal.body);}
+      const h=p.head,j=p.jaw,dx=j.x-h.x,dy=j.y-h.y,n=Math.hypot(dx,dy)||1,nx=-dy/n,ny=dx/n;
+      // A short broad snout, distinct lower jaw and two tiny nostrils. Keep
+      // the original skull, pose, tongue and body articulation.
+      if(d<3||d>5){
+       limb(c,h,j,4.4,pal.outline);limb(c,h,j,3.1,pal.face);
+       limb(c,{x:j.x+nx*1.6,y:j.y+ny*1.6},{x:j.x-nx*1.6,y:j.y-ny*1.6},1,pal.light);
+       c.fillStyle=pal.outline;for(const t of [-.75,.75])c.fillRect(Math.round(j.x+nx*t+dx/n*.65),Math.round(j.y+ny*t+dy/n*.65),1,1);
+       if(visible("tongue"))line("jaw","tongue",1,"#de6e71");
+      }else{const v={x:h.x,y:h.y-1};ellipse(c,v.x,v.y,Math.max(1,s.headRadius*.52),Math.max(1,s.headRadius*.38),pal.light);}
     });
   } else if (kind === "vine") {
     add(-100,()=>drawVineRoot(c,p.pelvis));
@@ -1153,7 +1179,7 @@ export function drawCreature(
     for(const leaf of ["leafL","leafR"]){
       add(-80,()=>drawVineLeaf(c,p.stem1,p[leaf]));
     }
-    add(p.head.depth,()=>drawVineJaws(c,p,d,s,pal.face));
+    add(p.head.depth,()=>drawVineJaws(c,p,d,s,pal.face,pose));
   } else if (kind === "trap") {
     ellipse(
       c,
@@ -1256,126 +1282,107 @@ export function drawCreature(
   for (const n of ["eyeL", "eyeR"])
     if (p[n] && visible(n))
       add(p.head.depth + 1, () => {
-        actor.nightWildEyes?paintWildEye(c,actor,p[n].x,p[n].y,pal.eye):ball(n, kind === "golem" ? 1.7 : 1, pal.eye);
+        if(kind==='snake'&&!actor.nightWildEyes){const v=p[n];c.fillStyle=pal.outline;c.fillRect(Math.round(v.x)-1,Math.round(v.y)-1,3,2);c.fillStyle=pal.eye;c.fillRect(Math.round(v.x),Math.round(v.y)-1,1,1);}else actor.nightWildEyes?paintWildEye(c,actor,p[n].x,p[n].y,pal.eye):ball(n, kind === "golem" ? 1.7 : 1, pal.eye);
       });
   paintLayers(queue, model, d, c, p);
   return p;
 }
 
+// All roots and eye tips are native posed joints. Projected depth is the
+// true camera-space sphere depth, not a per-facing silhouette offset table.
+export function beholderStalkGeometry(pose,d,radius=12,time=0){
+ const b=pose.body,ang=d*Math.PI/4,co=Math.cos(ang),si=Math.sin(ang),s=Math.sqrt(.75),out=[];
+ const p=projectPoint(b,d);
+ const view=v=>{const x=v[0],y=v[1],z=v[2]/s,depth=x*si+y*co;return {x:p.x+x*co-y*si,y:p.y+depth*.5-z*s,z:depth*s+z*.5};};
+ const normalize=(v,r)=>{const len=Math.hypot(v[0],v[1],v[2]/s)||1;return v.map(n=>n*r/len);};
+ const visible=q=>{const rr=(q.x-p.x)**2+(q.y-p.y)**2;return rr>=radius*radius||q.z>=Math.sqrt(Math.max(0,radius*radius-rr))-1.0;};
+ for(let i=0;i<7;i++){
+  const base='stalk'+i,tip=base+'Tip';if(!pose[base]||!pose[tip])continue;
+  const delta=pose[base].map((v,j)=>v-b[j]),root=normalize(delta,radius*.98);
+  const raw=pose[tip].map((v,j)=>v-b[j]);const end=Math.hypot(raw[0],raw[1],raw[2]/s)<radius+5?normalize(raw,radius+5):raw;
+  // Outward-stretching curved stems rooted in the orb with a continuous
+  // physical path. A subtle time-driven sway follows the editable tips.
+  const bow=(i%2?-1:1)*(1.5+.35*Math.sin(time*1.7+i)),side=[-root[1],root[0],0],len=Math.hypot(...side)||1;
+  const control=root.map((v,j)=>v+(end[j]-v)*.42+v*.28+side[j]/len*bow);
+  const samples=Array.from({length:25},(_,j)=>{const u=j/24,v=1-u,q=view(root.map((n,k)=>v*v*n+2*v*u*control[k]+u*u*end[k]));return {...q,front:visible(q)&&q.z>=-.25};});
+  const rootView=samples[0],tipView=samples.at(-1);
+  out.push({i,base,tip,root:rootView,end:tipView,samples,front:tipView.front,rootFront:rootView.front});
+ }
+ return {body:p,radius,stalks:out};
+}
 function drawBeholder(c, actor, time, model, pose, d) {
-  const p = Object.fromEntries(Object.entries(pose).map(([n, v]) => [n, projectPoint(v, d)]));
-  const pal = {...model.palette, ...(actor.beholderPalette || {})};
-  const s = model.shape || {}, action = creatureAction(model.type, actor);
-  const body=p.body,eye=p.eye;
-  if(model.type==='beholder'){
-    // Near stalks turn across the face; they do not stay pinned to the silhouette.
-    // Authored joint/pose deltas still move each editable root and eye handle.
-    const fronts=[[-8,-6,-15,-19],[-11,0,-23,-1],[-8,7,-20,12],[8,-6,15,-19],[11,0,23,-1],[8,7,20,12],[0,-10,0,-25]];
-    const diagonals=[[-10,-5,-20,-15],[-11,1,-25,1],[-7,8,-19,14],[6,-7,8,-17],[11,-1,12,0],[7,7,10,16],[-1,-10,-3,-26]];
-    const profiles=[[-7,-8,-16,-20],[-11,-1,-24,-4],[-7,7,-18,13],[-2,-8,-6,-18],[-7,0,-10,0],[-3,8,-6,17],[0,-11,0,-27]];
-    const rearDiagonals=[[-9,-6,-18,-19],[-11,1,-24,2],[-7,7,-17,15],[-8,-7,-10,-11],[-11,0,-13,2],[-7,8,-11,13],[0,-11,2,-26]];
-    const rear=[[-8,-7,-17,-20],[-11,0,-24,-2],[-8,7,-20,13],[8,-7,17,-20],[11,0,24,-2],[8,7,20,13],[0,-11,0,-26]];
-    const view=d===0?fronts:d===4?rear:d===2||d===6?profiles:d===1||d===7?diagonals:rearDiagonals;
-    for(let i=0;i<7;i++)for(const [suffix,start]of [['',0],['Tip',2]]){
-      const name=`stalk${i}${suffix}`,rest=skeletons.beholder[name];if(!p[name]||!rest)continue;
-      const base=projectPoint(rest.slice(1),d),mirror=d>=5?-1:1;
-      p[name]={...p[name],x:body.x+view[i][start]*mirror+p[name].x-base.x,y:body.y+view[i][start+1]+p[name].y-base.y};
-    }
+ const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
+ const pal={...model.palette,...(actor.beholderPalette||{})},action=creatureAction(model.type,actor),radius=model.type==='lesser_beholder'?9:12;
+ const geom=beholderStalkGeometry(pose,d,radius,time),body=geom.body;
+ const faceVisible=!(d>=3&&d<=5),angle=d*Math.PI/4,viewScale=Math.max(.2,Math.abs(Math.cos(angle))),
+  eye={x:body.x-Math.sin(angle)*radius*.71,y:body.y-radius*.28,depth:body.depth};
+ for(const st of geom.stalks){p[st.base]={...p[st.base],x:st.root.x,y:st.root.y,depth:body.depth+st.root.z};p[st.tip]={...p[st.tip],x:st.end.x,y:st.end.y,depth:body.depth+st.end.z};}p.eye=eye;
+ const eyeWidth=7*viewScale,rayColor={disintegrate:'#b7ff74',fear:'#df78ff',sleep:'#7ccfff',petrify:'#ffd46b',slow:'#a6a3ff',death:'#ff5269'}[actor.beholderRayType]||'#fff0b0';
+ // Paint continuous segments in two depth passes. The far pass is masked by
+ // the opaque orb; near stalks overlap forehead/cheek and their own bulbs.
+ const queue=[],add=(depth,fn,id,bones)=>queue.push({depth,fn,id,bones});
+ const strokeSeg=(a,b,u,col,width)=>{
+  const w=Math.max(1,width*(1-u*.30)),n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*2));c.fillStyle=col;
+  for(let j=0;j<=n;j++){const t=j/n,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;c.fillRect(Math.round(x-w/2),Math.round(y-w/2),Math.ceil(w),Math.ceil(w));}
+ };
+ const stem=(st,front)=>{
+  const pts=st.samples;
+  for(const [col,w] of [[pal.outline,4.0],[pal.body,2.7],[pal.light,1.1]])for(let i=1;i<pts.length;i++){
+   const q=pts[i],a=pts[i-1];if(q.front!==front)continue;
+   if(w===1.1)strokeSeg({x:a.x-.55,y:a.y-.65},{x:q.x-.55,y:q.y-.65},i/24,col,w);
+   else strokeSeg(a,q,i/24,col,w);
   }
-  const beam = action === "attack" && actor.hp > 0;
-  const radius = model.type === "lesser_beholder" ? 9 : 12;
-  const limbEye = (base, tip, scale = 1, index = 0, part = 'all') => {
-    // Curved, tapered flesh stems; endpoints remain the editable rig handles.
-    const root=p[base],end=p[tip],dx=end.x-root.x,dy=end.y-root.y,length=Math.hypot(dx,dy)||1;
-    const bend=(index%2?-1:1)*(3+Math.sin(time*.9+index*1.7)*.65)*scale;
-    const nx=-dy/length,ny=dx/length;
-    if(model.type==='lesser_beholder'&&part!=='eye'){limb(c,root,end,3.5*scale,pal.outline);limb(c,root,end,2.2*scale,pal.shade);}
-    else if(part!=='eye')for(const [color,width] of [[pal.outline,3.6],[pal.body,2.2]]){
-      c.fillStyle=color;
-      for(let j=0;j<=24;j++){
-        const t=j/24,curve=Math.sin(t*Math.PI)*(index%3===0?Math.cos(t*Math.PI):1)*bend;
-        const x=root.x+dx*t+nx*curve,y=root.y+dy*t+ny*curve;
-        const size=(width*(1-t*.3))*scale;
-        c.fillRect(Math.round(x-size/2),Math.round(y-size/2),Math.max(1,Math.ceil(size)),Math.max(1,Math.ceil(size)));
-      }
-    }
-    if(part==='stem')return;
-    const bulb=model.type==='lesser_beholder'?3.2:4.3,inner=model.type==='lesser_beholder'?2.2:3.2;
-    ellipse(c,p[tip].x,p[tip].y,bulb*scale,bulb*scale,pal.outline);
-    const back=model.type==='beholder'&&d>=3&&d<=5;
-    ellipse(c,p[tip].x,p[tip].y,inner*scale,inner*scale,back?pal.body:pal.face);
-    if(back){ellipse(c,p[tip].x-scale,p[tip].y-scale,1.6*scale,1.2*scale,pal.light);return;}
-    const idle=action==='idle',phase=time*.78+index*2.13;
-    const blink=idle?Math.pow(Math.max(0,Math.cos(phase)),34):0;
-    if(blink>.22){
-      c.fillStyle=pal.face;c.fillRect(Math.round(p[tip].x-2*scale),Math.round(p[tip].y-.7*scale),Math.ceil(4*scale),Math.max(1,Math.ceil(1.4*scale)));
-      c.fillStyle=pal.outline;c.fillRect(Math.round(p[tip].x-2*scale),Math.round(p[tip].y-.7*scale),Math.ceil(4*scale),1);
-    }else{
-      const gx=(model.type==='beholder'?(d===1||d===2?-1:d===6||d===7?1:0)*scale:0)+(idle?Math.round(Math.sin(time*.63+index*1.71)*scale):0);
-      const gy=idle?Math.round(Math.cos(time*.51+index*2.27)*scale*.55):0;
-      c.fillStyle=pal.outline;
-      c.fillRect(Math.round(p[tip].x-.7*scale+gx),Math.round(p[tip].y-1.7*scale+gy),Math.max(1,Math.ceil(1.5*scale)),Math.ceil(3.5*scale));
-      c.fillStyle=pal.detail;
-      c.fillRect(Math.round(p[tip].x-1.5*scale+gx),Math.round(p[tip].y-1.5*scale+gy),Math.max(1,Math.ceil(scale)),Math.max(1,Math.ceil(scale)));
-    }
-  };
-  const queue=[],add=(depth,fn,id,bones)=>queue.push({depth,fn,id,bones});
-  const faceVisible=model.type==='lesser_beholder'||!(d>=3&&d<=5),eyeWidth=model.type==='lesser_beholder'?7:d===2||d===6?2.8:d===1||d===7?5.6:7;
-  const ray=()=>{
-    const fx=actor.faceX??0,fy=actor.faceY??1,len=Math.hypot(fx,fy)||1,dx=fx/len,dy=fy/len;
-    const warning={disintegrate:'#b7ff74',fear:'#df78ff',sleep:'#7ccfff',petrify:'#ffd46b',slow:'#a6a3ff',death:'#ff5269'}[actor.beholderRayType]||'#fff0b0';
-    const range=Math.min(58,Math.hypot(actor.targetX-eye.x,actor.targetY-eye.y)||58);
-    c.save();c.globalAlpha=.72;c.strokeStyle=warning;c.lineWidth=7;
-    c.setLineDash([5,4]);c.beginPath();c.moveTo(eye.x,eye.y);c.lineTo(eye.x+dx*range,eye.y+dy*range);c.stroke();
-    c.setLineDash([]);c.globalAlpha=1;c.strokeStyle='#fff4d4';c.lineWidth=2;
-    c.beginPath();c.moveTo(eye.x,eye.y);c.lineTo(eye.x+dx*range,eye.y+dy*range);c.stroke();c.restore();
-  };
-  if(beam)add(body.depth+(faceVisible?100:-100),ray,'Eye ray',['eye']);
-  for(let i=0;i<7;i++){
-    const base=`stalk${i}`,tip=base+'Tip';if(!p[base]||!p[tip])continue;
-    const scale=model.type==='lesser_beholder'?.8:1;
-    // Profile/rear roots grow from the far crown, as in the authored turn
-    // reference. The orb masks their overlapping portions, including tips.
-    const behindOrb=model.type==='beholder'&&d>=2&&d<=6;
-    const depth=(p[base].depth+p[tip].depth)/2,eyeDepth=p[tip].depth;
-    if(model.type==='lesser_beholder'){add(depth,()=>limbEye(base,tip,scale,i),`Stalk ${i}`,[base,tip]);continue;}
-    const far=behindOrb||depth<body.depth;
-    // Bulbs cap the stems rather than being painted underneath their own tips.
-    add(body.depth+(far?-60:10)+depth*.1,()=>limbEye(base,tip,scale,i,'stem'),`Stalk ${i} / stem`,[base,tip]);
-    add(body.depth+(far?-20:30)+eyeDepth*.1,()=>limbEye(base,tip,scale,i,'eye'),`Stalk ${i} / eye`,[tip]);
-  }
-  add(body.depth,()=>{
-  const bodyY=model.type==='lesser_beholder'?radius*.86:radius;
-  ellipse(c,body.x,body.y+(model.type==='lesser_beholder'?2:0),radius+2,bodyY+2,pal.outline);
-  ellipse(c,body.x,body.y,radius,bodyY,pal.body);
-  ellipse(c, body.x - 2, body.y - 3, radius * .7, radius * .38, pal.light);
-  },'Orb',['body']);
-  add(body.depth+50,()=>{
-  if(faceVisible){
-  ellipse(c,eye.x,eye.y,eyeWidth,7,pal.outline);
-  ellipse(c,eye.x,eye.y,Math.max(1.6,eyeWidth-1.2),5.8,pal.face);
-  const centralPhase=time*.78+9.1,centralBlink=action==='idle'?Math.pow(Math.max(0,Math.cos(centralPhase)),34):0;
-  if(centralBlink>.22){c.fillStyle=pal.face;c.fillRect(Math.round(eye.x-4),Math.round(eye.y-1),8,2);c.fillStyle=pal.outline;c.fillRect(Math.round(eye.x-4),Math.round(eye.y-1),8,1);}
-  else{
-    const gx=action==='idle'?Math.round(Math.sin(time*.63+4.6)*1.5):0,gy=action==='idle'?Math.round(Math.cos(time*.51+3.7)):0;
-    c.fillStyle=pal.outline;c.fillRect(Math.round(eye.x-1.5+gx),Math.round(eye.y-4+gy),3,8);
-    c.fillStyle=pal.detail;c.fillRect(Math.round(eye.x-2.5+gx),Math.round(eye.y-2.5+gy),2,2);
-  }
-  }
-  if(faceVisible){
-  c.fillStyle = pal.outline;
-  c.beginPath(); c.arc(body.x+(model.type==='beholder'?(d===2?-6:d===6?6:0):0), body.y + 7, model.type==='beholder'&&(d===2||d===6)?3:5, 0, Math.PI); c.fill();
-  c.fillStyle = pal.detail;
-  c.fillRect(Math.round(body.x - 3), Math.round(body.y + 7), 2, 2);
-  c.fillRect(Math.round(body.x + 1), Math.round(body.y + 7), 2, 2);
-  }
-  },'Main eye and mouth',['eye','body']);
-  paintLayers(queue,model,d,c,p,true);
-  if (action === "hurt") {
-    c.strokeStyle = "#fff0c4"; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(body.x - 7, body.y - 7); c.lineTo(body.x + 7, body.y + 7); c.moveTo(body.x + 7, body.y - 7); c.lineTo(body.x - 7, body.y + 7); c.stroke();
-  }
-  return p;
+  if(front&&st.rootFront){const q=st.root;ellipse(c,q.x,q.y,2.6,2.1,pal.outline);ellipse(c,q.x-.3,q.y-.4,1.9,1.5,pal.body);}
+ };
+ const bulb=st=>{
+  const q=st.end,i=st.i,far=!st.front,darker=far&&d>=3&&d<=5;
+  ellipse(c,q.x,q.y,4.3,4.3,pal.outline);ellipse(c,q.x,q.y,3.2,3.2,darker?pal.body:pal.face);
+  if(darker){ellipse(c,q.x-1,q.y-1,1.5,1.1,pal.light);return;}
+  const blink=action==='idle'?Math.pow(Math.max(0,Math.cos(time*.78+i*2.13)),34):0;
+  if(blink>.22){c.fillStyle=pal.outline;c.fillRect(Math.round(q.x-2),Math.round(q.y),4,1);}
+  else{const gx=action==='idle'?Math.round(Math.sin(time*.63+i*1.71)):0,gy=action==='idle'?Math.round(Math.cos(time*.51+i*2.27)*.55):0;c.fillStyle=pal.outline;c.fillRect(Math.round(q.x-1+gx),Math.round(q.y-2+gy),2,4);c.fillStyle=pal.detail;c.fillRect(Math.round(q.x-2+gx),Math.round(q.y-2+gy),1,1);}
+ };
+ for(const st of geom.stalks){
+  add(body.depth-40+st.root.z*.01,()=>stem(st,false),'Stalk '+st.i+' / far',[st.base,st.tip]);
+  if(!st.front)add(body.depth-20+st.end.z*.01,()=>bulb(st),'Stalk '+st.i+' / far eye',[st.tip]);
+ }
+ add(body.depth,()=>{
+  ellipse(c,body.x,body.y,radius+2,radius+2,pal.outline);
+  ellipse(c,body.x,body.y,radius,radius,pal.shade);
+  ellipse(c,body.x-.65,body.y-1.0,radius*.96,radius*.93,pal.body);
+  ellipse(c,body.x-3,body.y-4,radius*.56,radius*.35,pal.light);
+ },'Orb',['body']);
+ add(body.depth+5,()=>{
+  if(!faceVisible)return;
+  c.save();c.beginPath();c.ellipse(body.x,body.y,radius,radius,0,0,Math.PI*2);c.clip();
+  const h=6.7,ew=Math.max(2.3,eyeWidth);
+  ellipse(c,eye.x,eye.y,ew+1,h+.8,pal.outline);ellipse(c,eye.x,eye.y,Math.max(1.5,ew-1.15),h-1.4,pal.face);
+  const blink=action==='idle'?Math.pow(Math.max(0,Math.cos(time*.78+9.1)),34):0;
+  if(blink>.22){c.fillStyle=pal.outline;c.fillRect(Math.round(eye.x-ew*.6),Math.round(eye.y),Math.max(2,Math.round(ew*1.2)),1);}
+  else{const gx=action==='idle'?Math.round(Math.sin(time*.63+4.6)*viewScale):0;c.fillStyle=pal.outline;c.fillRect(Math.round(eye.x-1.5+gx),Math.round(eye.y-3.7),Math.max(1,Math.round(2.6*viewScale)),7);c.fillStyle=pal.detail;c.fillRect(Math.round(eye.x-2+gx),Math.round(eye.y-2.5),Math.max(1,Math.round(1.7*viewScale)),2);}
+  const mouthX=body.x-Math.sin(angle)*radius*.56,mouthY=body.y+7,mouthW=Math.max(2.1,5*viewScale);
+  ellipse(c,mouthX,mouthY,mouthW,2.8,pal.outline);
+  for(const a of [-.48,.28]){c.fillStyle=pal.detail;c.fillRect(Math.round(mouthX+a*mouthW),Math.round(mouthY-1),1,2);}
+  c.restore();
+ },'Main eye and mouth',['eye','body']);
+ for(const st of geom.stalks){
+  add(body.depth+15+st.root.z*.01,()=>stem(st,true),'Stalk '+st.i+' / near',[st.base,st.tip]);
+  if(st.front)add(body.depth+30+st.end.z*.01,()=>bulb(st),'Stalk '+st.i+' / near eye',[st.tip]);
+ }
+ // Native ray warning and actual release remain visibly distinct. Their
+ // root is the same selected eye bulb, with its true near/far occlusion.
+ if((actor.beholderRayTime>0||actor.beholderRayFlash>0)&&actor.hp>0){
+  const st=geom.stalks[((actor.beholderRayIndex||1)-1)%geom.stalks.length];
+  if(st)add(body.depth+(st.front?35:-15),()=>{
+   const q=st.end,dx=actor.beholderAimX??actor.faceX??0,dy=actor.beholderAimY??actor.faceY??1,n=Math.hypot(dx,dy)||1,released=actor.beholderRayFlash>0;
+   c.save();c.globalAlpha=released?.92:.46;
+   c.strokeStyle=rayColor;c.lineWidth=released?5:2;c.setLineDash(released?[]:[4,3]);c.beginPath();c.moveTo(q.x,q.y);c.lineTo(q.x+dx/n*56,q.y+dy/n*56);c.stroke();
+   if(released){c.strokeStyle='#fff4d4';c.lineWidth=1.5;c.beginPath();c.moveTo(q.x,q.y);c.lineTo(q.x+dx/n*56,q.y+dy/n*56);c.stroke();}
+   c.setLineDash([]);c.restore();ellipse(c,q.x,q.y,2.4,2.4,rayColor);ellipse(c,q.x,q.y,1,1,'#fff4d4');
+  },'Charged eye ray',[st.tip]);
+ }
+ paintLayers(queue,model,d,c,p,true);
+ return p;
 }
 export const creatureRigLabels = labels;
 

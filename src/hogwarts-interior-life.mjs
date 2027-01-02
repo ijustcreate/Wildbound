@@ -1,3 +1,4 @@
+import {nearbyFlyingLibraryBook,openFlyingLibraryBook} from './flying-library-books.mjs';
 import {hogwartsThemedProps} from './hogwarts-castle.mjs';
 import {hogwartsLocalPoint,hogwartsWorldPoint} from './hogwarts-layout.mjs';
 import {hogwartsSight,nearbyHogwartsResident,openHogwartsResident} from './hogwarts-cast.mjs';
@@ -25,6 +26,7 @@ function nearestFeature(g,p) {
   const features=[];
   const geometry=nearbyGeometryTarget(g,p);
   if(geometry)features.push({geometry,label:geometry.label,distance:geometry.distance});
+  const flyingBook=nearbyFlyingLibraryBook(g,p);if(flyingBook){const feature={flyingBook,label:flyingBook.label,distance:flyingBook.distance};if(flyingBook.distance<=28)return feature;features.push(feature);}
   const library=nearbyLibraryTarget(g,p);
   if(library)features.push({library,label:library.label,distance:library.distance});
   const divination=nearbyDivinationFixture(g,p);
@@ -70,6 +72,7 @@ function usePotionsStation(g,p,station){
 export function interactHogwartsLife(g,p) {
   const feature=nearestFeature(g,p);
   if (!feature) return false;
+  if(feature.flyingBook)return openFlyingLibraryBook(g,p,feature.flyingBook);
   if (feature.library) return openLibraryTarget(g,p,feature.library);
   if (feature.geometry) return interactGeometryTarget(g,p,feature.geometry);
   if (feature.divination) return interactDivinationFixture(g,p,feature.divination);

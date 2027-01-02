@@ -47,6 +47,22 @@ export function drawNightcourtPoints(c,hem){
     poly(c,wine,a,b,[x,y+depth-1]);
   }
 }
+// The royal skeleton's cowl and hem share the Count's cloth simulation,
+// but carry their own compact soot-black outline and asymmetric tears.
+export function drawBoneKingHem(c,hem){
+ const at=u=>{const f=Math.max(0,Math.min(1,u))*hem.length,i=Math.min(Math.floor(f),hem.length-1),{left:a,right:b}=hem[i];return [a.x+(b.x-a.x)*(f-i),a.y+(b.y-a.y)*(f-i)];};
+ for(const [u,depth,w] of [[.10,3.7,.08],[.29,1.9,.10],[.50,4.4,.08],[.69,2.4,.10],[.88,3.3,.07]]){
+  const [x,y]=at(u),a=at(u-w),b=at(u+w);poly(c,'#111217',a,b,[x-.8,y+depth],[x+.9,y+depth-.9]);poly(c,'#27282e',a,b,[x,y+Math.max(.5,depth-1.1)]);
+ }
+}
+export function drawBoneKingCollar(c,p,d){
+ const x=(p.shoulderL.x+p.shoulderR.x)/2,y=(p.shoulderL.y+p.shoulderR.y)/2,back=d>=3&&d<=5;
+ c.save();c.translate(Math.round(x*2)/2,Math.round(y*2)/2);
+ if(back){if(d===5)c.scale(-1,1);const k=d===4?0:1.2;poly(c,'#111217',[-10,-6+k],[-5,-5],[5,-5],[10,-7-k],[6,0],[0,1],[-6,0]);poly(c,'#27282e',[-8,-5+k],[0,-4],[8,-6-k],[5,-.5],[0,0],[-5,-.5]);poly(c,'#46464e',[-8,-5+k],[-4,-4],[4,-4],[8,-6-k],[5,-4],[-5,-3.5]);}
+ else for(const sign of [-1,1]){if(d===2&&sign<0||d===6&&sign>0)continue;c.save();c.scale(sign,1);poly(c,'#111217',[0,1.5],[4,.5],[9,-4],[6,-6.5],[0,-4.5]);poly(c,'#303137',[0,.5],[3.5,-.2],[8,-4],[6,-5.5],[0,-3.5]);poly(c,'#55565d',[3,-1],[7,-4],[6,-5.2],[2,-4]);c.restore();}
+ if(!back&&d!==2&&d!==6){rect(c,'#15151b',-1,-.5,2,2);rect(c,'#8a8a82',-.5,0,1,1);}
+ c.restore();
+}
 export function drawCapeYoke(c,p,d,cloth){
   const back=d>=3&&d<=5,profile=d===2||d===6;
   const a=p.shoulderL,b=p.shoulderR;

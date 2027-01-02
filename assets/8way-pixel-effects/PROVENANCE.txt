@@ -1,0 +1,8 @@
+GameSlash / 8way-pixel-effects by zaffre001
+Official source: https://github.com/zaffre001/8way-pixel-effects
+CC0-1.0 sprites, metadata; upstream license included. No upstream code or installers executed or bundled.
+Official Pages metadata: https://zaffre001.github.io/8way-pixel-effects/effects.json
+ZIP: https://github.com/zaffre001/8way-pixel-effects/releases/latest/download/8way-pixel-effects-sheets.zip
+Source archive SHA-256: 91d6f04bf43d862e67b0b0f2bfb5ce91bf65a675088a3b2be5bd82f2c90d5ead
+Metadata SHA-256: 926b6d6167f973fc0f79262d6137e99b5d9ffa70d8cc0497e83f2c16ad62dbce
+Original PNG/JSON stored without modification. Optimized active atlas crops are byte-perfect RGBA rearrangements; source pivots and animation metadata preserved.

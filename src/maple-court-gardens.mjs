@@ -1,4 +1,5 @@
-import {drawBreakable} from './structure-destruction.mjs';
+import {mapleGardenBorders,mapleBorderFlowerCut} from './maple-border-flowers.mjs';
+import {drawBreakable,drawStructureDebris} from './structure-destruction.mjs';
 import {drawYard,drawParked} from './maple-yard-art.mjs';
 import {gates,blooms,address} from './maple-court-details.mjs';
 import {X,Y,unit,lots,courtStructures,cottages,court,creekDistance} from './maple-court.mjs';
@@ -118,34 +119,11 @@ function toolWall(c,{x,y,w,west}){
  r(-58,-5,116,6,'#4e362b');r(-57,-5,114,3,'#daa561');
  r(-27,-38,54,5,'#363436');r(-24,-36,48,3,'#ffedb0');
 }
-function garden(l){
- const beds=[],{left,top,right,bottom,index}=l;
- for(const f of l.fences){
-  const horizontal=f.w>f.h,length=Math.max(f.w,f.h);
-  for(let k=24;k<length-15;k+=28){
-   const seed=Math.floor(f.x+f.y+k);
-   if(forestHash(seed,index)<.26)continue;
-   const x=horizontal?f.x+k:f.x+(f.x<left+20?15:-12);
-   const y=horizontal?f.y+(f.y<top+20?18:-14):f.y+k;
-   if(l.garage&&x<l.garage.x+l.garage.w+10&&y>l.garage.y-15&&y<l.garage.y+l.garage.h+15)continue;
-   if(l.props.some(p=>Math.abs(p.cx-x)<p.w/2+19&&Math.abs(p.cy-y)<p.h/2+18))continue;
-   beds.push({x,y,seed,kind:forestHash(index,seed)<.74?blooms[index]:blooms[(index+3)%8]});
-  }
- }
- if(index===1){
-  for(const sign of [-1,1])for(let k=0;k<10;k++){
-   const v=52+k*1.23;
-   if(k===4||k===5)continue;
-   beds.push({x:l.gate.x+sign*(52+Math.round(6*Math.cos(k))),y:Y(v-48+PARK_SHIFT),seed:301+k,kind:blooms[k%3]});
-  }
-  // Keep the side garden clear of the garage and its approach.
-  for(const [u,v] of [[178,-12],[179,-13],[180,-13],[181,-12],[182,-11],[183,-11],[186,-17],[187,-18],[188,-19],[188,-21]]){
-   beds.push({x:X(u),y:Y(v+PARK_SHIFT),seed:u*37+v,kind:blooms[(v%3+3)%3]});
-  }
- }
- return beds;
+// Ground splinters belong to the yard floor, separate from upright depth-sorted rails.
+export function drawCourtFenceLayers(c,g,f,queue){
+ drawStructureDebris(c,g,f,{brokenCells:true});
+ if(!f.destroyed)queue(f.y+f.h,pen=>drawBreakable(pen,g,f,drawHouseWall,'fence',{debris:false}));
 }
-const borders=lots.map(garden);
 export function drawLots(c,bounds,g,objects,mini){
  if(!mini&&!g.trainTest?.finalGame?.western)drawParked(c,g,objects);
  const visible=(x,y,r)=>x>bounds.left-r&&x<bounds.right+r&&y>bounds.top-r&&y<bounds.bottom+r;
@@ -154,9 +132,9 @@ export function drawLots(c,bounds,g,objects,mini){
  for(const l of courtStructures(g.trainTest?.finalGame).lots){
   const {index,garage}=l,b=cottages[index];
   if(l.right<bounds.left-90||l.left>bounds.right+90||l.bottom<bounds.top-90||l.top>bounds.bottom+90)continue;
-  for(const f of l.fences)queue(f.y+f.h,pen=>drawBreakable(pen,g,f,drawHouseWall,'fence'));
-  for(const flower of borders[index])if(visible(flower.x,flower.y,48))
-   queue(flower.y,pen=>drawGardenBed(pen,flower,g));
+  for(const f of l.fences)drawCourtFenceLayers(c,g,f,queue);
+  for(const flower of mapleGardenBorders()[index])if(visible(flower.x,flower.y,48))
+   queue(flower.y,pen=>drawGardenBed(pen,mapleBorderFlowerCut(g,flower)?{...flower,cut:true}:flower,g));
   if(l.props.some(f=>visible(f.cx,f.cy,155)))drawYard(c,l,g,queue,mini);
   for(const p of gates)if(p.index===index)
    queue(p.y+1,pen=>{if(frontier){pen.save();pen.translate(p.x,p.y);gasLamp(pen);pen.restore();}
@@ -171,6 +149,10 @@ export function drawLots(c,bounds,g,objects,mini){
   });
   if(open&&!frontier)queue(y+11,pen=>toolWall(pen,garage));
   for(const wall of garage.walls)queue(wall.y+wall.h,pen=>drawHouseWall(pen,wall));
+  if(garage.yardDoor){
+   const door=garage.yardDoor;
+   queue(door.y+door.h,pen=>drawHouseDoor(pen,door,{progress:-1}));
+  }
   if(!open)queue(y+h+1,pen=>{
    const d=west?{x,y:y+10,w:10,h:h-20}:{x:x+10,y:y+h-10,w:w-20,h:10};
    drawHouseDoor(pen,{...d,kind:'garage'});

@@ -1,3 +1,7 @@
+import {drawNightStalkerPanther} from './night-stalker-panther.mjs';
+import {drawBurrowerPixels} from './burrower-pixels.mjs';
+import {drawCarrionPackNative} from './scavenger-crawler-art.mjs';
+import {MYSTERY_DOG_RIG,sampleMysteryDogPose} from './mystery-dog-motion.mjs';
 import {wildDrinkPose} from './wild-drink-pose.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {fitHerdRig} from './herd-motion.mjs';
@@ -5,8 +9,10 @@ import {creatureRenderSize} from './render-settings.mjs';
 import {drawZebraPixels} from './herd-pixels.mjs';
 import {drawPurpleBloom} from './purple-bloom.mjs';
 import {drawWerewolfPixels} from './werewolf-pixels.mjs';
+import {werewolfRenderPose} from './werewolf-motion-refine.mjs';
 import {ensureWerewolfTail} from './werewolf-tail-rig.mjs';
 import {drawScorpionBossPixels} from './scorpion-boss-pixels.mjs';
+import {scorpionBossRenderPose} from './scorpion-boss-motion.mjs';
 import {drawChickenPixels} from './chicken-pixels.mjs';
 import {drawSquashlingPixels} from './squashling.mjs';
 import { poseAt, projectPoint, facingIndex, ellipse, limb, validateMotion } from './player-motion.mjs';
@@ -252,8 +258,11 @@ export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
     if(actor.hp<=0||actor.dead)return 'death';
     if(actor.hit>0||actor.flash>0)return 'hit';
     if(actor.state==='windup')return 'windup';
-    if(actor.state==='bite'||actor.animationAction==='bite')return 'bite';
+    if(actor.jumpHeight>0)return valid('vixen_leap')||'jump';
+    if(actor.state==='bite'||actor.animationAction==='bite'||actor.controlledAttack&&actor.attack>0)return 'bite';
     if(actor.state==='recover')return 'recover';
+    if(actor.landTime>0)return valid('jump_land')||'idle';
+    if(actor.moving)return valid(actor.walking||actor.movementGait==='walk'?'walk':'run')||'walk';
   }
   if(kind==='forest_fox'&&actor.vixenPresto&&!actor.controlledAttack&&!(actor.animationAction&&(Number.isFinite(actor.playerFrame)||Number.isFinite(actor.poseTime)||actor.rigOverride||actor.layerPreview))){
     const phase=actor.night?.phase;
@@ -263,6 +272,11 @@ export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
     if(phase==='recover')return 'idle';
     if(actor.moving||Math.hypot(actor.vx||0,actor.vy||0)>2)
       return valid(actor.movementGait==='walk'?'walk':'run')||'walk';
+  }
+  if(kind==='burrower'&&actor.night&&actor.hp>0&&!actor.dead&&!(actor.animationAction&&(Number.isFinite(actor.playerFrame)||Number.isFinite(actor.poseTime)))){
+    const phase=actor.night.phase;
+    if(phase==='burrow')return 'underground';if(phase==='burrowing')return 'burrow';if(phase==='emerge')return 'emerge';
+    if(phase==='biteWindup'||phase==='bite')return 'bite';if(phase==='exposed'||phase==='recover'||phase==='idle')return actor.moving?'walk':'idle';
   }
   if (actor.animationAction) return valid(actor.animationAction) || 'idle';
   if (actor.hp <= 0 || actor.dead) return plantKinds.includes(kind) && model.clips.wilt ? 'wilt' : 'death';
@@ -275,7 +289,14 @@ export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
     if(kind==='forest_fox'||kind==='reed_shark_field')return actor.moving?'run':'idle';
   }
   if(actor.faunaCombat){const phase=actor.faunaCombat.phase;if(kind==='zebra'&&phase==='windup')return valid('rear')||'idle';if(kind==='pelican')return valid(phase==='windup'?'flap':phase==='charge'?'charge':'fly')||'idle';}
-  if(kind==='scorpion_boss'&&actor.night?.phase==='windup')return actor.night.strike==='sting'?'sting':'pincer';
+  if(kind==='scorpion_boss'){
+   const n=actor.night;
+   if(actor.jumpHeight>0||actor.landTime>0)return 'idle';
+   if(n?.phase==='windup'||n?.phase==='strike_hold')return n.strike==='sting'?'sting':n.strike==='jump'?'idle':'pincer';
+   if(n?.phase==='jump'||n?.phase==='land')return 'idle';
+   if(n?.phase==='recover')return 'idle';
+   if(actor.moving)return valid(actor.movementGait==='walk'?'walk':'run')||'walk';
+  }
   if(kind==='werewolf'){
     const phase=actor.night?.phase;
     if(phase==='howl')return valid('howl')||'idle';
@@ -283,7 +304,7 @@ export function nightAction(kind, actor = {}, model = nightMotions[kind]) {
     if(phase==='recover'&&!actor.moving)return 'idle';
     // Idle is the brain's ordinary locomotion phase, not an animation. Real
     // travel must beat both night.phase and the stale actor.state fallback.
-    if(actor.moving||Math.hypot(actor.vx||0,actor.vy||0)>2)return valid(actor.movementGait==='walk'?'walk':'run')||'walk';
+    if(actor.moving||Math.hypot(actor.vx||0,actor.vy||0)>2)return valid(actor.movementGait==='walk'||actor.walking?'walk':'run')||'walk';
   }
   if(kind==='fox'&&actor.night?.phase==='windup')return 'bite';
   if(kind==='squashling'&&actor.night?.phase==='windup')return 'attack';
@@ -319,8 +340,19 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
   const action = nightAction(kind, actor, model), clip = model.clips[action];
   if(kind==='chicken'&&action==='peck'&&actor.hp>0&&!actor.releasePeck&&!Number.isFinite(actor.playerFrame))return (time*clip.fps)%(clip.length-1);
   if (Number.isFinite(actor.playerFrame)) return actor.playerFrame;
+  if(kind==='reed_shark_field'){
+   if(action==='vixen_leap')return (actor.jumpVelocity>0?2+3*(1-Math.min(1,actor.jumpVelocity/(actor.jumpLaunchVelocity||125))):5+3*Math.min(1,-(actor.jumpVelocity||0)/180));
+   if(actor.moving&&['walk','run'].includes(action)&&Number.isFinite(actor.step))return actor.step/.13*clip.length/(action==='walk'?28:43);
+  }
   if (Number.isFinite(actor.poseTime)) return actor.poseTime * (clip.length - 1);
   if (Number.isFinite(actor.animationProgress)) return Math.max(0, Math.min(1, actor.animationProgress)) * (clip.length - 1);
+  if(kind==='scorpion_boss'&&(actor.jumpHeight>0||actor.landTime>0))return 0;
+  if(kind==='scorpion_boss'&&actor.night){const n=actor.night,progress=Math.max(0,Math.min(1,1-n.timer/Math.max(.01,n.duration||1)));
+   if(n.phase==='strike_hold'&&['pincer','sting'].includes(action))return n.strike==='sting'?Math.min(clip.length-1,8.5+progress*.5):Math.min(clip.length-1,3.5+progress*1.5);
+   if(n.phase==='windup'&&['pincer','sting'].includes(action))return progress*(n.strike==='sting'?8.5:3.5);
+   if(n.phase==='jump'||n.phase==='land')return 0;
+   if(actor.moving&&['walk','run'].includes(action)&&Number.isFinite(actor.step))return actor.step/.13*clip.length/(action==='walk'?32:47);
+  }
   // Runtime deathTimer is elapsed seconds. It must beat stale attack/phase
   // countdowns, finish the collapse once, then hold until corpse removal.
   if (['death', 'wilt'].includes(action) && Number.isFinite(actor.deathTimer))
@@ -369,9 +401,27 @@ export function nightFrame(kind, actor, time, model = nightMotions[kind]) {
 }
 
 export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] || nightMotions[actor.kind], suppliedPose = null) {
+  if (model.type === "night_stalker") return drawNightStalkerPanther(c, actor, time);
   const kind = model.type, d = facingIndex(actor.faceX, actor.faceY), pal = model.palette, s = model.shape;
   if(kind==='forest_fox'&&actor.vixenPresto&&!activeVixenLeap(actor,time))actor={...actor,vixenLeapProgress:null,vixenLeapLift:0};
   const base = suppliedPose || poseAt(model, nightAction(kind, actor, model), nightFrame(kind, actor, time, model)),pose=suppliedPose?base:wildDrinkPose(base,actor);
+  if(kind==='burrower')return drawBurrowerPixels(c,model,pose,d,actor,time);
+  if(kind==='carrion_pack'&&!actor.rigOverride&&!Object.keys(model.boneSprites||{}).length){
+    const action=nightAction(kind,actor,model);
+    if(!suppliedPose&&['stalk','walk','run','retreat'].includes(action)&&actor.hp>0){
+      // Retarget only locomotion from the existing articulated canine rig.
+      // Keep the original hyena skeleton, silhouette and bite clip intact.
+      const gait=action==='walk'||actor.walking||actor.movementGait==='walk'?'walk':action==='retreat'?'trot':'run',clip=MYSTERY_DOG_RIG.clips[gait];
+      const frame=Number.isFinite(actor.playerFrame)?actor.playerFrame:!actor.moving?time*clip.fps:(actor.step||0)/.13*clip.length/(gait==='walk'?28:38);
+      const dog=sampleMysteryDogPose({animationAction:gait,playerFrame:frame},time),rest=poseAt(model,'idle',0),p={};
+      for(const [key,value]of Object.entries(rest)){const donor=key,source=MYSTERY_DOG_RIG.joints[donor]?.position,at=dog[donor];
+       p[key]=source&&at?value.map((v,i)=>v+(at[i]-source[i])*(i===1?1.15:i===2?.95:1)):value.slice();}
+      // Rear knee uses the donor knee, not the forward-facing elbow. Paws
+      // retain the genuine canine alternating contact and swing heights.
+      return drawCarrionPackNative(c,model,p,d);
+    }
+    return drawCarrionPackNative(c,model,pose,d);
+  }
   if(kind==='reed_shark_field')return drawReedSharkFieldPixels(c,model,pose,d,actor);
   if(kind==='forest_fox')return drawForestFoxPixels(c,actor.vixenPresto?{...model,palette:{...model.palette,body:'#bb5735',light:'#d47743',shade:'#87402d',cream:'#f5dfbd'},shape:{...model.shape,tailWidth:model.shape.tailWidth*1.15,headRadius:model.shape.headRadius*1.08}}:model,pose,d,actor);
   if(kind==='poison_pod')return drawPurpleBloom(c,model,pose,d);
@@ -379,8 +429,8 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
   if(kind==='zebra')return drawZebraPixels(c,model,pose,d);
   if(kind==='elephant')return drawElephantPixels(c,model,pose,d,actor);
   if(kind==='pelican'&&model.pelicanRavenRevision===1)return drawPelicanPixels(c,model,pose,d);
-  if(kind==='werewolf')return drawWerewolfPixels(c,model,pose,d,actor.jaguarSkin);
-  if(kind==='scorpion_boss')return drawScorpionBossPixels(c,model,pose,d,actor);
+  if(kind==='werewolf'){const action=nightAction(kind,actor,model),frame=nightFrame(kind,actor,time,model);return drawWerewolfPixels(c,model,actor.jaguarSkin||actor.rigOverride?pose:werewolfRenderPose(model,pose,actor,action,frame),d,actor.jaguarSkin);}
+  if(kind==='scorpion_boss')return drawScorpionBossPixels(c,model,scorpionBossRenderPose(model,pose,{...actor,scorpionIdlePose:poseAt(model,'idle',0)}),d,actor);
   if(kind==='chicken'){
     if(actor.carriedFlap||actor.thrownFlutter&&actor.jumpHeight>0){
       const wingPose=Object.fromEntries(Object.entries(pose).map(([name,value])=>[name,Array.isArray(value)?value.slice():value]));
@@ -441,14 +491,6 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
       outlined('head', n, 2, pal.body);
       fern('head', n);
     }, p.head.depth + .1);
-  } else if (kind === 'burrower') {
-    add('Burrow mound', ['pelvis'], () => { ellipse(c, p.pelvis.x, p.pelvis.depth * .5, 14, 5, pal.shade); ellipse(c, p.pelvis.x, p.pelvis.depth * .5, 9, 3, pal.outline); }, -100);
-    for (let i = 5; i >= 0; i--) { const n = 'segment' + i; if (pose[n][2] > 0) add('Armor ' + i, [n], () => { ball(n, 8 - i * .7, 5, pal.outline); ball(n, 7 - i * .7, 4, pal.body); dot(n, -3, -3, 5, 1, pal.light); }); }
-    if (pose.head[2] > 0) {
-      add('Head', ['head'], () => { ball('head', 7, 6, pal.outline); ball('head', 6, 5, pal.body); });
-      add('Jaw', ['jaw', 'head'], () => { ball('jaw', 6, 3, pal.face); for (let i = -4; i <= 4; i += 2) dot('jaw', i, -3, 1, 3, pal.detail); });
-      for (const n of ['clawL', 'clawR']) add(n, [n, 'head'], () => outlined('head', n, 2, pal.detail));
-    }
   } else {
     const biped = kind === 'hunter' || kind === 'pelican';
     const hunterCloth=kind==='hunter'?humanoidBaseMaterials({body:pal.body,arms:pal.body,legs:pal.shade}):null;

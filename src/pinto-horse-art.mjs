@@ -1,3 +1,4 @@
+import {eagleNeck,eagleHead,eagleTalons} from './hippogriff-parts.mjs';
 import {facingIndex,projectPoint} from './actor-projection.mjs';
 import {pixelLine,pixelPolygon,pixelVolume} from './pixel-shapes.mjs';
 import {paintLayers} from './render-order.mjs';
@@ -94,7 +95,7 @@ function hoofPaint(c,end,d,pal,near){
   if(near)line(c,pal.hoof,at(-.75,1.2,-.05),at(.75,1.2,-.05),1);
 }
 
-function legPaint(c,p,names,shape,pal,material,near,stocking,front,d,coat){
+function legPaint(c,p,names,shape,pal,material,near,stocking,front,d,coat,frontTalonPose=null){
   const chain=names.map(id=>p[id]);
   // Move only the hidden meat of the attachment inward. Art pivots and
   // actual IK lengths are unchanged. The trunk overpaints the root so the
@@ -103,7 +104,7 @@ function legPaint(c,p,names,shape,pal,material,near,stocking,front,d,coat){
   chain[0]=interpolatePoint(chain[0],socket,.28);
   const widths=front?[2.55,2.15,1.40,1.35]:[2.95,3.5,2.05,1.45,1.35];
   const scale=shape.legWidth/2.2;
-  const base=near?material.body:material.shade;
+  const base=coat==='buckbeak'&&front?(near?'#aaa69b':'#757c7c'):near?material.body:material.shade;
   limbShape(c,pal.outline,chain,widths.map(n=>n*scale+.62));
   limbShape(c,base,chain,widths.map(n=>n*scale));
   // The pinto shoulder blaze crosses onto the proximal foreleg. It ends
@@ -121,7 +122,10 @@ function legPaint(c,p,names,shape,pal,material,near,stocking,front,d,coat){
     const edge=interpolatePoint(joint,ankle,stocking);
     limbShape(c,near?pal.white:pal.whiteShade,[edge,ankle,hoof],[1.20*scale,1.20*scale,1.14*scale]);
   }
-  hoofPaint(c,chain.at(-1),d,pal,near);
+  if(coat==='buckbeak'&&front){
+    // Talons use the exact native hoof contact pivot, not a second gait.
+    eagleTalons(c,frontTalonPose,d);
+  }else hoofPaint(c,chain.at(-1),d,pal,near);
 }
 function proximalMuscle(c,p,side,front,d,shape,pal,material,coat){
   const socket=p[front?'chest':'pelvis'];
@@ -341,7 +345,7 @@ export function drawPintoHorse(c,horse,time,model=pintoHorseMotion,suppliedPose=
     const depth=legDepth(p[fore[0]].depth+(near?.36:-.36));
     const rearNear=p[rear[0]].depth>p['hip'+(side==='L'?'R':'L')].depth;
     const rearDepth=legDepth(p[rear[0]].depth+(rearNear?.36:-.36));
-    draw('Foreleg '+side,fore[0],fore,depth,()=>legPaint(c,p,fore,shape,pal,material,near,coat==='pinto'?(side==='L'?.46:.18):0,true,d,coat));
+    draw('Foreleg '+side,fore[0],fore,depth,()=>legPaint(c,p,fore,shape,pal,material,near,coat==='pinto'?(side==='L'?.46:.18):0,true,d,coat,pose[fore.at(-1)]));
     draw('Hind leg '+side,rear[0],rear,rearDepth,
       ()=>legPaint(c,p,rear,shape,pal,material,rearNear,coat==='pinto'?(side==='L'?.2:.64):0,false,d,coat));
     if(coat==='pack')draw('Canvas saddlebag '+side,'seat',['seat','chest','pelvis'],bodyDepth+(near?1.55:-1.55),()=>saddleBags(c,pose,d,side));
@@ -351,8 +355,8 @@ export function drawPintoHorse(c,horse,time,model=pintoHorseMotion,suppliedPose=
       draw('Wing '+side,wingBones[0],wingBones,wingDepth,()=>wingPaint(c,pose,d,p,pal,shape,side,near||frontFacing>.96));
     }
     const ear='ear'+side,tip='earTip'+side,eye='eye'+side;
-    draw('Ear '+side,ear,[ear,tip],Math.max(p[ear].depth,p.head.depth)+.42,()=>earsPaint(c,p,side,pal,material,d));
-    if(frontFacing>-.2||Math.abs(frontFacing)<.71&&near){
+    if(coat!=='buckbeak')draw('Ear '+side,ear,[ear,tip],Math.max(p[ear].depth,p.head.depth)+.42,()=>earsPaint(c,p,side,pal,material,d));
+    if(coat!=='buckbeak'&&(frontFacing>-.2||Math.abs(frontFacing)<.71&&near)){
       draw('Eye '+side,eye,[eye],Math.max(p[eye].depth,p.head.depth)+.57,()=>{
         rect(c,pal.eye,p[eye].x-.55,p[eye].y,1.52,1.48);
         rect(c,pal.whiteLight,p[eye].x-.1,p[eye].y-.25,1,1);
@@ -375,8 +379,8 @@ export function drawPintoHorse(c,horse,time,model=pintoHorseMotion,suppliedPose=
         proximalMuscle(c,p,side,front,d,shape,pal,material,coat);
     }
   });
-  draw('Neck and mane','neck',['chest','neck','head','mane'],(p.neck.depth+p.chest.depth)/2,()=>neckPaint(c,pose,d,p,pal,material,shape));
-  draw('Head and blaze','head',['head','jaw','muzzle'],p.head.depth+.3,()=>facePaint(c,pose,d,p,pal,material,shape,coat));
+  draw('Neck and mane','neck',['chest','neck','head','mane'],(p.neck.depth+p.chest.depth)/2,()=>coat==='buckbeak'?eagleNeck(c,pose,d):neckPaint(c,pose,d,p,pal,material,shape));
+  draw('Head and blaze','head',['head','jaw','muzzle'],p.head.depth+.3,()=>coat==='buckbeak'?eagleHead(c,pose,d):facePaint(c,pose,d,p,pal,material,shape,coat));
   if(horse.tacked!==false&&coat!=='pony'&&coat!=='pack')draw('Saddle and bridle','seat',['seat','chest','head','muzzle'],
     Math.max(bodyDepth+2.1,p.seat.depth+.55),()=>tack(c,pose,d,p,pal,{reins:!!paintRider,astral}));
   if(paintRider)draw('Rider','seat',['seat'],Math.max(bodyDepth+3.8,p.seat.depth+.85),()=>paintRider(p.seat));

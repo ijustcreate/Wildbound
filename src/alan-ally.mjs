@@ -1,3 +1,4 @@
+import {ALAN_APPEARANCE} from './modern-npc-looks.mjs';
 import {trainCombatSheltered} from './train-combat-shelter.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {damageEnemy} from './enemy-damage.mjs';
@@ -21,7 +22,7 @@ export function alanRollResolved(g){
     hp:180,maxHp:180,speed:86,damage:18,faction:'ally',allyMode:'patrol',patrolX:board.x,patrolY:board.y,
     state:'jump',timer:.6,cooldown:0,flash:0,step:0,faceX:0,faceY:1,dx:0,dy:0,moving:false,
     jumpHeight:32,jumpVelocity:90,attack:0,equipment:{...ALAN_EQUIPMENT},
-    appearance:{skin:'#c78956',shirt:'#b79357',pants:'#9c7140',shoes:'#493523',hair:'long',hairColor:'#49301e',face:'alan',build:'broad'}};
+    appearance:{...ALAN_APPEARANCE}};
   g.configureCreature?.(e,false);e.faction='ally';e.equipment={...ALAN_EQUIPMENT};
   g.enemies.push(e);g.alanArrived=true;(g.houseWorlds??={version:2,worlds:{}}).alanEncountered=true;
   g.reveal={x:e.x,y:e.y,life:5};

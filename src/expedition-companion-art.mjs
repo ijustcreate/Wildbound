@@ -19,11 +19,11 @@ export function expeditionCompanionSubjects(g,visible=()=>true,{emergingOnly=fal
  return subjects;
 }
 
-export function drawExpeditionCompanion(c,{actor,owner,emerging},time,defaultSize=43){
+export function drawExpeditionCompanion(c,{actor,owner,emerging},time,defaultSize=43,rainHalo=null){
  const size=actor.size||(actor.owlVariant?43:defaultSize);
- if(actor.kind==='snowy_owl'){drawSnowyOwl(c,actor,time,43);return;}
+ if(actor.kind==='snowy_owl'){drawSnowyOwl(c,actor,time,43,{rainHalo});return;}
  c.save();
  if(actor.spiritGhost){c.globalAlpha*=.78;c.filter='sepia(.6) hue-rotate(155deg) saturate(1.7)';}
- drawHunterPet(c,actor,owner,time,size,{portrait:emerging});
+ drawHunterPet(c,actor,owner,time,size,{portrait:emerging,rainHalo});
  c.restore();
 }

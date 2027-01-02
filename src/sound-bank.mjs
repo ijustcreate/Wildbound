@@ -20,6 +20,7 @@ const sparrow=(synthesis,gain,distance,group='sparrow-calls')=>({
  synthesis,gain,distance,group,sparrow:true,polyphony:2,priority:18,cooldown:320
 });
 export const CUES={
+ yardRadio:{files:['assets/sfx/ambience/yard-radio-courtyard-afternoon.wav'],gain:.30,distance:650,fixedPitch:true,group:'yard-radio',polyphony:1,priority:20},
  sparrowChirp:sparrow('sparrow-0',.08,460),
  sparrowPip:sparrow('sparrow-1',.08,460),
  sparrowTrill:sparrow('sparrow-2',.08,460),
@@ -175,7 +176,7 @@ CUES.boarCharge={files:['assets/sfx/creatures/snarl.ogg'],rate:.82,bus:'sfx',gai
 CUES.boarDeath={files:oga('creature_die_01'),rate:.68,bus:'sfx',gain:.25,group:'critical',priority:85,polyphony:4,cooldown:180,distance:620,maxDuration:1.2};
 CUES.skeletonBoneCrack={files:oga('item_stone_01,item_wood_01'),rate:1.55,bus:'sfx',gain:.27,group:'critical',priority:85,polyphony:5,cooldown:100,distance:620,maxDuration:.42};
 CUES.bullywugCroak={synthesis:'bullywug-croak',files:[],bus:'sfx',gain:.29,group:'creature',priority:52,polyphony:3,cooldown:900,distance:420,maxDuration:.73};
-export const FAMILIES={gorilla:[9,.65],lion:[1,.75],tiger:[1,.7],white_lion:[1,.66],panther:[2,.85],snow_leopard:[2,.78],wolf:[3,1],crocodile:[4,.65],boar:[5,.9],snake:[6,1.5],bat:[7,1.9],beetle:[8,1.6],wasp:[8,2.2],bee:[8,2.3],vine:[6,.65],golem:[9,.5],monkey:[0,1],skeleton:[10,1.1],skeleton_unarmed:[10,1.2],skeleton_boss:[10,.65],archer:[10,1.05],skeleton_wizard:[10,.85],rhino:[5,.6],dragon:[9,.55],fire_elemental:[6,.65],spider:[8,1.25],baby_spider:[8,1.8],spider_egg:[8,.8]};
+export const FAMILIES={gorilla:[9,.65],gorilla_modern:[9,.65],lion:[1,.75],tiger:[1,.7],white_lion:[1,.66],panther:[2,.85],snow_leopard:[2,.78],wolf:[3,1],crocodile:[4,.65],boar:[5,.9],snake:[6,1.5],bat:[7,1.9],beetle:[8,1.6],wasp:[8,2.2],bee:[8,2.3],vine:[6,.65],golem:[9,.5],monkey:[0,1],skeleton:[10,1.1],skeleton_unarmed:[10,1.2],skeleton_boss:[10,.65],archer:[10,1.05],skeleton_wizard:[10,.85],rhino:[5,.6],dragon:[9,.55],fire_elemental:[6,.65],spider:[8,1.25],baby_spider:[8,1.8],spider_egg:[8,.8]};
 Object.assign(FAMILIES,{forest_fox:[3,1.4],fox:[3,1.6],shore_goblin:[6,1.35],bullywug:[6,1.35],dreadmane_lion:[1,.6],oathless_captain:[10,.8],grim_reaper:[10,.55],banshee_queen:[6,.72],succubus:[6,.9],imp:[0,1.45],zombie:[9,.8],tarantula:[8,.85],anaconda:[6,.5],tsetse:[8,2.5],water_elemental:[6,1.1],frost_skeleton_mage:[10,.8],hunter:[10,1],night_stalker:[2,.75],carrion_pack:[3,.85],burrower:[9,.65],mimic_vine:[6,.8],carnivorous_flower:[6,.7],poison_pod:[8,.7],elephant:[9,.45],zebra:[5,1.1],pelican:[7,1.1],bee_hive:[8,.65]});
 export function creatureCue(kind,action){
  if(kind==='bullywug')return {...CUES.bullywugCroak,key:'bullywugCroak:'+action,rate:action==='death'?.76:action==='hurt'?1.25:1,gain:action==='spawn'?.2:.29};

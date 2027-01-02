@@ -1,3 +1,4 @@
+import {drawShelfBinding} from './book-bindings.mjs';
 import {block as b, shape as p, line, casework} from './diagon-shop-brush.mjs';
 import {paintWizardingShopIcon} from './wizarding-shop-art.mjs';
 import {FLOURISH_SPELLBOOK_STOCK} from './wizarding-shop-goods.mjs';
@@ -14,13 +15,7 @@ const bindings = [
   ['#594636','#886d46','#aa8a59'], ['#424858','#626a7d','#8c8b93'],
 ];
 const define = (id,w,h,x,y,paint,extras={}) => ({id,w,h,x,y,paint,...extras});
-const shelfBook = (c,x,y,w,h,index) => {
-  const [dark,body,light] = bindings[index % bindings.length];
-  b(c,x,y,w,h,dark);
-  b(c,x+1,y+1,w-1,h-1,body);
-  b(c,x+1,y+1,1,h-2,light);
-  if (h>7) b(c,x+1,y+h-4,w-1,1,'#c5a677');
-};
+const shelfBook = drawShelfBinding;
 
 function bowedCase(c) {
   p(c,oak[0],[[-32,-62],[-24,-67],[-12,-70],[11,-70],[22,-67],[31,-62],[31,-4],[26,0],[-27,0],[-32,-4]]);

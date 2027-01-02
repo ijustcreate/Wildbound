@@ -10,13 +10,13 @@ function push(s,x,y,u,curved=false){
  const n=s.count++,p=s.points[n]??(s.points[n]={x:0,y:0,u:0,curved:false});
  p.x=x;p.y=y;p.u=u;p.curved=curved;return p;
 }
-export function roundedVinePolyline(path,s=curveScratch(),{trimLimit=5.4,fraction=.44,cornerDot=.985,asymmetric=false}={}){
+export function roundedVinePolyline(path,s=curveScratch(),{trimLimit=5.4,fraction=.44,cornerDot=.985,asymmetric=false,detail=4}={}){
  // Compare the logical coordinates rather than array identity: held targets
  // update the last node in place. Only refillet on actual geometry change.
- const n=path.length,raw=s.raw;let dirty=n!==s.rawCount||s.trimLimit!==trimLimit||s.fraction!==fraction||s.cornerDot!==cornerDot||s.asymmetric!==asymmetric;
+ const n=path.length,raw=s.raw;let dirty=n!==s.rawCount||s.trimLimit!==trimLimit||s.fraction!==fraction||s.cornerDot!==cornerDot||s.asymmetric!==asymmetric||s.detail!==detail;
  for(let i=0;i<n;i++){const p=path[i];if(raw[i*2]!==p.x||raw[i*2+1]!==p.y)dirty=true;raw[i*2]=p.x;raw[i*2+1]=p.y;}
  if(!dirty)return s;
- s.rawCount=n;s.trimLimit=trimLimit;s.fraction=fraction;s.cornerDot=cornerDot;s.asymmetric=asymmetric;s.count=0;
+ s.rawCount=n;s.trimLimit=trimLimit;s.fraction=fraction;s.cornerDot=cornerDot;s.asymmetric=asymmetric;s.detail=detail;s.count=0;
  if(!n)return s;
  push(s,path[0].x,path[0].y,0);s.original[0]=0;
  for(let i=1;i<n-1;i++){
@@ -32,12 +32,12 @@ export function roundedVinePolyline(path,s=curveScratch(),{trimLimit=5.4,fractio
   push(s,ax,ay,start,true);
   // Four samples preserve a readable native-pixel curvature, no recursive
   // tessellation, and no additional collision tests at render time.
-  for(let k=1;k<=4;k++){const t=k/4,q=1-t;if(k===2)s.original[i]=s.count;push(s,q*q*ax+2*q*t*b.x+t*t*zx,q*q*ay+2*q*t*b.y+t*t*zy,start+(end-start)*t,true);}
+  for(let k=1;k<=detail;k++){const t=k/detail,q=1-t;if(k===detail/2)s.original[i]=s.count;push(s,q*q*ax+2*q*t*b.x+t*t*zx,q*q*ay+2*q*t*b.y+t*t*zy,start+(end-start)*t,true);}
  }
  if(n>1){s.original[n-1]=s.count;push(s,path[n-1].x,path[n-1].y,n-1);}
  return s;
 }
-export function deformVineCurve(path,geometry,s,age,seed,dead=false){
+export function deformVineCurve(path,geometry,s,age,seed,dead=false,sway=.30){
  // The live centreline stays within the old logical 9px clearance even
  // while enlarged under pressure. Sway is restricted to .30 world px and
  // exact root/tip anchors; the smooth fillet supplies the organic motion.
@@ -45,7 +45,7 @@ export function deformVineCurve(path,geometry,s,age,seed,dead=false){
  for(let i=0;i<n;i++){
   const p=pts[i],out=s.points[i]??(s.points[i]={x:0,y:0,u:0,curved:false});let x=p.x,y=p.y;
   if(dead){x=anchor.x+(x-anchor.x)*collapse+Math.cos(p.u*.7+age*18+seed)*Math.sin(age*Math.PI/1.25)*3;y=anchor.y+(y-anchor.y)*collapse+Math.sin(p.u*.9+age*20+seed)*Math.sin(age*Math.PI/1.25)*3;}
-  else if(i>0&&i<n-1){const a=pts[i-1],b=pts[i+1],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,w=Math.sin(p.u*.82-age*5+seed)*.30*Math.min(1,p.u/3);x-=dy/d*w;y+=dx/d*w;}
+  else if(i>0&&i<n-1){const a=pts[i-1],b=pts[i+1],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,w=Math.sin(p.u*.82-age*5+seed)*sway*(sway===.30?Math.min(1,p.u/3):Math.min(1,p.u/3,(path.length-1-p.u)/3));x-=dy/d*w;y+=dx/d*w;}
   out.x=x;out.y=y;out.u=p.u;out.curved=p.curved;
  }
  return s;

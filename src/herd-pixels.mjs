@@ -44,7 +44,7 @@ export function herdPainter(c,model,pose,d){
    const legDepth=near?depth+1:visibleQuarter?depth-.7:depth-1;
    // Draw the farther thigh first in both rear three-quarter views.
    const behind=elephant&&!front&&side<0&&facing&&hip.depth<p.pelvis.depth;
-   add(id,names,behind?depth+.5:legDepth,()=>{
+   add(id,names,behind?depth+.5:!elephant&&!front&&side<0?depth-.6:legDepth,()=>{
 
     if(elephant){
      const ankle=shift(foot,0,-3);
@@ -91,10 +91,12 @@ export function herdPainter(c,model,pose,d){
      stroke([[hip,front?3.5:4.5],[knee,1.8],[foot,1.2]],coat);
      if(near&&facing){
       spot(shift(hip,0,-2),front?3.7:4.8,4,coat);
-      for(const dx of [-2,1])line(shift(hip,dx,-5),shift(hip,dx+facing*2,0),1.6,pal.shade);
+      // A leg's stripes wrap across the limb, never along its length.
+      const wd=front?3.3:4.1,dx=knee.x-hip.x,dy=knee.y-hip.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+      for(const t of [.17,.46]){const v=mix(hip,knee,t);line(shift(v,nx*wd*(1-t*.45),ny*wd*(1-t*.45)),shift(v,-nx*wd*(1-t*.45),-ny*wd*(1-t*.45)),1.2,pal.shade);}
      }
      for(const [a,b] of [[hip,knee],[knee,foot]]){
-      for(const t of [.25,.59])line(mix(a,b,t),mix(a,b,t+.08),a===hip?4:3,pal.shade);
+      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;for(const t of [.27,.63]){const v=mix(a,b,t),w=a===hip?(front?3.1:3.8)*(1-t*.48):1.55;line(shift(v,nx*w,ny*w),shift(v,-nx*w,-ny*w),1.3,pal.shade);}
      }
      spot(shift(foot,facing,0),2.7,1.9,ink);
      line(shift(foot,-1,-1),shift(foot,1,-1),1,pal.face);
@@ -145,7 +147,7 @@ export function drawZebraPixels(c,model,pose,d){
     let color;
     if(r<1.2){
      const light=(y+x*.33)/ry;
-     const band=u*(facing?3.65:2.4)+v*v*u*1.35+.27*Math.sin(v*3+u*2);
+     const band=u*3.65+v*v*u*1.10+.21*Math.sin(v*3+u*2);
      const dark=Math.abs(band-Math.round(band))<.25-.09*light;
      color=r>1?ink:dark?(light<-.36?pal.shade:stripe):light>.4?cool:light<-.3?pal.light:pal.body;
     }
@@ -166,7 +168,8 @@ export function drawZebraPixels(c,model,pose,d){
   }
  });
  add('Neck',['neck','chest'],n.depth,()=>{
-  stroke([[base,5],[n,5],[h,3]],pal.body);
+  stroke([[base,5],[n,5],[h,3]],pal.body,0);
+  // Outer neck edges remain on the silhouette; no outlined socket across the torso.
   for(const [a,b] of [[base,n],[n,h]]){
    if(Math.hypot(a.x-b.x,a.y-b.y)<4)continue;
    for(const t of [.24,.78]){

@@ -9,7 +9,8 @@ import {bansheeHood,bansheeCuirass} from './banshee-gear-art.mjs';
 import {drawSuccubusHorns} from './succubus-attachments.mjs';
 import {drawGhostHood} from './ghost-art.mjs';
 import {detailedProcedural,materialIndex} from './humanoid-hd.mjs';
-import {drawAlanTurtleHelmet} from './alan-gear-art.mjs';
+import {drawAlanTurtleHelmet,drawAlanTunicDetails} from './alan-gear-art.mjs';
+import {drawModernNpcBodice} from './modern-npc-garment-art.mjs';
 import {drawResolvedHeadwear,headwearStyle} from './resolved-headwear.mjs';
 import {drawDeathEaterMask} from './death-eater-masks.mjs';
 import {drawArenaCostumeTrim} from './diagon-arena-wardrobe.mjs';
@@ -39,7 +40,9 @@ export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
     // The torso raster already supplies the clean outer contour and broad
     // light/shadow planes. Add only one identifying construction detail per
     // garment family instead of outlining every row of cloth.
-    if(ITEMS[gear.chest]?.wardrobeJacket){
+    if(ITEMS[gear.chest]?.modernNpcCut){
+      drawModernNpcBodice(c,p,d,ITEMS[gear.chest].modernNpcCut,material);
+    }else if(ITEMS[gear.chest]?.wardrobeJacket){
       drawWardrobeJacketDetails(c,p,d,gear.chest,material);
     }else if(gear.chest==='rainwright_vestment'){
       drawRainwrightBodice(c,p,d);
@@ -77,14 +80,7 @@ export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
       }
       if(!back){rect(chest.x-1,chest.y+2,3,4,'#baa780');rect(chest.x,chest.y+3,1,2,'#d8cfaa');}
     }
-    if(gear.chest==='alan_tunic'){
-      const hem=p.pelvis;
-      for(const [offset,fall] of [[-4,3],[-2,5],[1,4],[3,6]]){
-        rect(hem.x+offset,hem.y+1,2,fall,'#4c3824');
-        rect(hem.x+offset+1,hem.y+1,1,fall-1,offset<0?'#b79357':'#8e6d42');
-      }
-      if(!back){rect(chest.x-3,chest.y+3,1,7,'#6a4a2b');rect(chest.x+2,chest.y+2,1,8,'#725132');}
-    }
+    if(gear.chest==='alan_tunic')drawAlanTunicDetails(c,p,d);
   }
   if (gear.pants)
     for (const side of ["L", "R"]) {
@@ -99,7 +95,7 @@ export function wearableDetails(c, p, gear, look, d, time, cosmetics = {}) {
         rect(k.x-1,k.y,1,1,material.light);rect(k.x+1,k.y+1,1,1,material.dark);
       }
       if(style==='striped')rect(k.x-2,k.y-2,1,4,material.light);
-      if(style==='wilderness')rect(k.x-2,k.y-2,2,1,'#bb9357');
+      if(gear.pants==='alan_trousers'){rect(k.x-2,k.y-2,3,3,'#69583c');rect(k.x-2,k.y-2,1,2,'#be9d68');rect(k.x,k.y,1,1,'#a58b58');}else if(style==='wilderness')rect(k.x-2,k.y-2,2,1,'#bb9357');
     }
   // Alan's mantle is painted once at the shoulder pivots by fittedGear.
   if (look?.face === "freckles" && !back) {

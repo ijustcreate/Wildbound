@@ -85,7 +85,7 @@ export function drawWizardMouse(c,actor,time,model=wizardMouseMotion,supplied=nu
  // Tail has five explicit donor-driven hinges; tapered skin with restrained rings.
  const tail=['tailBase','tailA','tailMid','tailB','tailTip'],squirrel=model.type==='squirrel'&&model.squirrelMouseRevision===1;
  if(squirrel){
-  l('Squirrel curled feathered tail','tailBase',tail,()=>drawSquirrelTail(c,p,pal,s),(p.tailBase.depth+p.tailMid.depth+p.tailTip.depth)/3);
+  l('Squirrel curled feathered tail','tailBase',tail,()=>drawSquirrelTail(c,p,pal,s,d),(p.tailBase.depth+p.tailMid.depth+p.tailTip.depth)/3);
  }else for(let i=0;i<tail.length-1;i++){
   const a=tail[i],b=tail[i+1];
   l('Mouse tail '+i,a,[a,b],()=>{
@@ -96,7 +96,23 @@ export function drawWizardMouse(c,actor,time,model=wizardMouseMotion,supplied=nu
  }
  for(const side of ['L','R'])for(const [upper,lower,paw,foot] of [['shoulder','elbow','frontPaw','forefoot'],['hip','knee','rearPaw','hock']]){
   const a=upper+side,b=lower+side,k=paw+side,f=foot+side;
-  l('Mouse '+paw+' '+side,k,[a,b,f,k],()=>{
+  if(squirrel&&paw==='frontPaw'){
+   const other=upper+(side==='L'?'R':'L'),near=p[a].depth>=p[other].depth-.05;
+   const torso=(p.pelvis.depth+p.neck.depth)/2+.16,front=d<3||d>5;
+   // Near forearm is connected to its shoulder, with a stable layer in
+   // front of the chest. Only legitimately raised near paws overlap the
+   // lower skull; the eye and muzzle remain the foreground facial parts.
+   const depth=near&&front?Math.max(torso+.3,p[k].depth-.12,Math.min(p.head.depth+.8,p[b].depth+.35)):p[k].depth-.12;
+   l('Squirrel shoulder '+side,a,[a,b],()=>{
+    pixelLine(c,p[a],p[b],pal.outline,3);
+    pixelLine(c,p[a],p[b],pal.body,2);
+   },near&&front?torso+.23:Math.min(torso-.15,p[a].depth));
+   l('Mouse '+paw+' '+side,k,[b,f,k],()=>{
+    pixelLine(c,p[b],p[f],pal.outline,2.6);pixelLine(c,p[b],p[f],pal.body,1.8);
+    pixelLine(c,p[f],p[k],pal.skin,2);pixelVolume(c,pose[k],1.35,1.6,.7,d,skin);
+    if(front)pixel(c,p[k].x,p[k].y,pal.skinLight);
+   },depth);
+  }else l('Mouse '+paw+' '+side,k,[a,b,f,k],()=>{
    pixelLine(c,p[a],p[b],pal.shade,2);pixelLine(c,p[b],p[f],pal.shade,1);pixelLine(c,p[f],p[k],pal.skin,1);
    pixelVolume(c,pose[k],1.25,1.55,.65,d,skin);
    if(d<3||d>5)pixel(c,p[k].x,p[k].y,pal.skinLight);

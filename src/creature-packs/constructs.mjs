@@ -1,3 +1,11 @@
+import {drawJimothy} from '../jimothy-art.mjs';
+import {drawVoodooDollNative} from '../voodoo-doll-native-art.mjs';
+import {drawStoneGargoyle} from '../gargoyle-stone-art.mjs';
+import {drawEnchantedBook} from '../enchanted-book-art.mjs';
+import {REMADE_CREATURE_SUBJECTS} from '../original-creature-remakes.mjs';
+import {useCrystalGolemArt,crystalGolemRenderPose,drawCrystalGolem} from '../crystal-golem-pixel-art.mjs';
+import {drawEarthenGolem,useEarthenGolemArt,earthenConstructPose} from '../earthen-golem-pixel-art.mjs';
+import {drawOgreNative,ogreArtPose} from '../ogre-native-art.mjs';
 import {applyTimedStatus} from '../timed-status.mjs';
 import {hostileDamageScene} from '../twilight-enemy-damage.mjs';
 import {navigateCreature as navigateEnemy,creatureClearShot as clearShot} from '../creature-navigation.mjs';
@@ -14,7 +22,7 @@ import { poseAt, projectPoint, facingIndex, ellipse } from '../player-motion.mjs
 import { pixelLine, pixelPolygon, pixelVolume } from '../pixel-shapes.mjs';
 import { paintLayers } from '../render-order.mjs';
 import { spawnParticleEffect } from '../particles.mjs';
-import {drawWreckPirateHat} from '../pirate-wreck-hat.mjs';
+import {drawDeckhandVariant} from '../deckhand-variants.mjs';
 
 const HUMANOID_JOINTS = [
   'pelvis','chest','neck','head','jaw','eyeL','eyeR','shoulderL','elbowL','handL',
@@ -27,6 +35,7 @@ const palettes = {
   voodoo_doll: {body:'#4d8585',shade:'#2e4e5b',light:'#8eb8ad',face:'#c9d1ae',detail:'#e0bd68',eye:'#d87967',outline:'#302b37',energy:'#c69a54'},
   enchanted_book: {body:'#754638',shade:'#3b2a33',light:'#b67b49',face:'#e8c27a',detail:'#8ed8cd',eye:'#d5fff6',outline:'#302633',energy:'#87cfc5'},
   gargoyle: {body:'#818c89',shade:'#4c5354',light:'#c1baa6',face:'#d5ccb5',detail:'#b97559',eye:'#ffbd70',outline:'#343a40',energy:'#d79863'},
+  mud_golem: {body:'#a97548',shade:'#815739',light:'#c89a62',face:'#e3bc83',detail:'#654330',eye:'#9de1cb',outline:'#49362b',energy:'#9de1cb'},
   crystal_golem: {body:'#5789a7',shade:'#294a67',light:'#91d3e1',face:'#c1eeea',detail:'#74b9dc',eye:'#f5fbce',outline:'#233b55',energy:'#72e5df'},
   skeleton_deckhand: {body:'#d2c8a6',shade:'#837e69',light:'#eee4c0',face:'#f0dfae',detail:'#70423a',eye:'#f3b45c',outline:'#34333a',energy:'#83c8c1'},
   ogre: {body:'#b8744d',shade:'#754637',light:'#df9a64',face:'#edbd84',detail:'#513b36',eye:'#f5d36d',outline:'#3b292b',energy:'#e4a14f'},
@@ -46,6 +55,7 @@ const specList = [
   ['voodoo_doll','Voodoo doll / pinbound haunt','golem','humanoid',{hp:86,speed:48,damage:12,attackRange:58,windup:.8,recovery:1.1},{melee:true,curse:true},'A stitch in the dark',3],
   ['enchanted_book','Enchanted book / page storm','golem','book',{hp:72,speed:45,damage:11,attackRange:185,windup:.78,recovery:1.2},{ranged:true,pageVolley:true},'The book opens itself',3],
   ['gargoyle','Gargoyle / roof sentinel','golem','winged',{hp:128,speed:58,damage:17,attackRange:64,windup:.9,recovery:1.35},{melee:true,glide:true,dive:true},'Stone wings at dusk',3],
+  ['mud_golem','Mud golem / living quicksand','golem','heavy',{hp:78,speed:34,damage:12,attackRange:45,windup:.82,recovery:1.1},{melee:true},'The mud wakes',1],
   ['crystal_golem','Crystal golem / shardbound','golem','heavy',{hp:248,speed:35,damage:24,attackRange:68,windup:1.05,recovery:1.45},{melee:true,shardBurst:true},'The heart of the geode',2],
   ['skeleton_deckhand','Dead deckhand / tideworn skeleton','skeleton','humanoid',{hp:92,speed:61,damage:13,attackRange:56,windup:.62,recovery:.9},{melee:true,cutlass:true},'The drowned crew returns',3],
   ['ogre','Ogre / club bruiser','golem','heavy',{hp:236,speed:39,damage:23,attackRange:74,windup:1.08,recovery:1.4},{melee:true,clubSlam:true},'Garrlok’s toll',2],
@@ -220,6 +230,8 @@ function buildMotion(kind,legacy=false){
     if(joints.coverR)joints.coverR[0]=-8*t;
     if(joints.handleTip)joints.handleTip[2]=-6*t;
   });
+  if(kind==='gargoyle'||kind==='jimothy')model.artRevision=2;
+  if(kind==='enchanted_book'){model.clips.snap={...clone(model.clips.attack||model.clips.windup),loop:false};model.artRevision=2;}
   return kind==='blaise'&&!legacy?elementalSpiritDefaults(model,kind):model;
 }
 
@@ -230,6 +242,27 @@ function drawConstruct(c,actor,time,model,providedPose=null){
   const kind=model?.type||actor.kind||actor.sprite,s=specs[kind];if(!s)return null;
   const d=facingIndex(actor.faceX,actor.faceY),clip=actor.animationAction||((actor.attack||0)>0?'attack':actor.moving?'walk':'idle');
   const frame=actor.poseFrame??actor.playerFrame??time*(model.clips[clip]?.fps||10),pose=providedPose||poseAt(model,clip,frame);
+  if(kind==='voodoo_doll'&&!actor.rigOverride&&!Object.keys(model.boneSprites||{}).length){
+    let action=actor.hp<=0?'death':clip,progress=Number.isFinite(actor.poseTime)?actor.poseTime:null;const ai=actor.constructAI;
+    if(progress===null&&ai&&['windup','specialWindup','recover'].includes(ai.phase)){action=ai.phase==='specialWindup'?'special':ai.phase;progress=Math.max(0,Math.min(1,1-ai.timer/Math.max(.01,ai.phase==='recover'?s.stats.recovery:ai.aim?.duration||s.stats.windup)));}
+    const nativeClip=model.clips[action]||model.clips.idle,at=actor.poseFrame??actor.playerFrame??(progress!==null?progress*(nativeClip.length-1):actor.moving?(actor.step||0)*.65:time*nativeClip.fps);
+    return drawVoodooDollNative(c,model,providedPose||poseAt(model,action,at),d,action,at);
+  }
+  if(kind==='jimothy')return drawJimothy(c,actor,time,model,d,clip,frame);
+  if(kind==='gargoyle')return drawStoneGargoyle(c,actor,time,model,d,clip,frame,providedPose);
+  if(kind==='ogre'&&!actor.rigOverride&&!Object.keys(model.boneSprites||{}).length){
+    const ai=actor.constructAI;let action=actor.hp<=0?'death':clip,progress=Number.isFinite(actor.poseTime)?actor.poseTime:null;
+    if(progress===null&&ai&&['windup','specialWindup','recover'].includes(ai.phase)){
+     action=ai.phase==='specialWindup'?'special':ai.phase;progress=Math.max(0,Math.min(1,1-ai.timer/(ai.phase==='recover'?s.stats.recovery:ai.aim?.duration||s.stats.windup)));
+    }
+    if(actor.hp>0&&actor.controlledBy!=null&&actor.ogreHeldCharge>0&&!actor.controlledAttack){action='club_hold';progress=actor.ogreHeldCharge;}
+    const nativeClip=action==='club_hold'?'windup':action==='club_slam'||action==='club_swipe'?'attack':action;
+    const selected=model.clips[nativeClip]||model.clips.idle;
+    const at=actor.poseFrame??actor.playerFrame??(progress!==null?progress*(selected.length-1):actor.moving?(actor.step||0)*.65:time*selected.fps);
+    const t=progress??(selected.loop?((at%selected.length+selected.length)%selected.length)/Math.max(1,selected.length-1):Math.max(0,Math.min(1,at/(selected.length-1))));
+    const nativePose=providedPose||poseAt(model,nativeClip,at);
+    return drawOgreNative(c,model,providedPose?nativePose:ogreArtPose(nativePose,action,t),d,action,t);
+  }
   if(kind==='blaise'&&model.elementalSpiritRevision){
     // Align pose to existing construct combat clocks: anticipation before
     // damage, immediate forward reach on recovery, then drifting neutral.
@@ -244,6 +277,8 @@ function drawConstruct(c,actor,time,model,providedPose=null){
     frameAt??=Number.isFinite(actor.poseTime)?actor.poseTime*(actionClip.length-1):time*actionClip.fps;
     return drawElementalSpirit(c,actor,time,model,providedPose||poseAt(model,action,frameAt),d);
   }
+  if(kind==='crystal_golem'&&useCrystalGolemArt(model))return drawCrystalGolem(c,actor,time,model,crystalGolemRenderPose(model,actor,time,providedPose,s.stats),d);
+  if((kind==='forest_golem'||kind==='mud_golem')&&useEarthenGolemArt(model))return drawEarthenGolem(c,actor,time,model,earthenConstructPose(model,actor,time,providedPose,s.stats),d,kind==='forest_golem'?'wood':'mud');
   const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=model.palette,form=s.form,q=[];
   const add=(id,bone,fn,depth=p[bone]?.depth??0,bones=[bone])=>{if(p[bone]&&model.visibility[bone]?.[d]!==false)q.push({id,bone,bones,depth,fn});};
   const line=(a,b,w,color)=>{if(p[a]&&p[b])pixelLine(c,p[a],p[b],color,w);};
@@ -251,54 +286,33 @@ function drawConstruct(c,actor,time,model,providedPose=null){
   const shape=(points,color)=>pixelPolygon(c,points.map(v=>projectPoint(v,d)),color);
   const screenShape=(points,color)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
   if(form==='book'){
-    add('Book lower shadow','root',()=>{ellipse(c,p.root.x,p.root.y+20,15,4,'#1d2b2b');});
-    add('Enchanted book silhouette','root',()=>{
-      // Keep all cover, page and rune marks in one coherent 2D drawing pass.
-      // The old independently depth-sorted X/Z planes broke into floating
-      // fragments at side and diagonal facings. This keeps the book readable
-      // at native scale while preserving an open, fluttering form from front.
-      const a=p.root,x=Math.round(a.x),y=Math.round(a.y)+4;
-      const front=d===0||d===1||d===7,side=d===2||d===6,rear=d===3||d===4||d===5;
-      if(side){
-        // Page block between a curved leather spine and a raised cover edge.
-        screenShape([[x-6,y-13],[x+2,y-16],[x+6,y-12],[x+6,y+10],[x+2,y+14],[x-6,y+11]],pal.outline);
-        screenShape([[x-3,y-11],[x+2,y-13],[x+3,y+10],[x-3,y+11]],'#f0dca4');
-        screenShape([[x-6,y-13],[x-2,y-15],[x-1,y+11],[x-6,y+11]],pal.body);
-        pixelLine(c,{x:x+3,y:y-9},{x:x+3,y:y+8},pal.light,1);
-        c.fillStyle=pal.energy;c.fillRect(x-2,y-2,2,3);
-      }else if(rear){
-        // Closed rear cover: dark leather rectangle with an unmistakable
-        // central clasp and a raised border.
-        screenShape([[x-12,y-11],[x+10,y-13],[x+13,y-9],[x+12,y+9],[x-10,y+12],[x-13,y+8]],pal.outline);
-        screenShape([[x-9,y-9],[x+8,y-11],[x+10,y-8],[x+9,y+6],[x-8,y+9],[x-10,y+6]],pal.body);
-        pixelLine(c,{x:x-7,y:y-5},{x:x+7,y:y-6},pal.light,1);
-        pixelLine(c,{x:x-7,y:y+5},{x:x+7,y:y+4},pal.shade,1);
-        screenShape([[x-2,y-3],[x+2,y-4],[x+3,y+3],[x-1,y+4]],pal.detail);
-        c.fillStyle=pal.energy;c.fillRect(x,y-1,2,2);
-      }else{
-        // Two broad parchment leaves, a heavy leather cover and a raised
-        // center spine form a readable open-book silhouette from every
-        // front diagonal. Sparse marks suggest enchanted writing at game scale.
-        const flap=Math.round(Math.sin(time*4)*1);
-        screenShape([[x-15,y-7],[x-3,y-12-flap],[x,y-9],[x+3,y-12+flap],[x+15,y-6],[x+14,y+9],[x+2,y+6],[x,y+9],[x-3,y+6],[x-14,y+10]],pal.outline);
-        screenShape([[x-12,y-6],[x-3,y-10-flap],[x-1,y-7],[x-1,y+4],[x-12,y+7]],'#f0dca4');
-        screenShape([[x+2,y-7],[x+4,y-10+flap],[x+12,y-5],[x+11,y+6],[x+2,y+4]],'#e8d59c');
-        screenShape([[x-2,y-9],[x,y-10],[x+2,y-8],[x+2,y+7],[x,y+9],[x-2,y+7]],pal.body);
-        pixelLine(c,{x:x-10,y:y-3},{x:x-4,y:y-5},pal.shade,1);
-        pixelLine(c,{x:x-10,y:y+1},{x:x-4,y:y-1},pal.shade,1);
-        pixelLine(c,{x:x+5,y:y-3},{x:x+10,y:y-1},pal.shade,1);
-        pixelLine(c,{x:x+5,y:y+1},{x:x+10,y:y+3},pal.shade,1);
-        // A single arcane eye/rune on the page gutter is the focal point.
-        c.fillStyle=pal.outline;c.fillRect(x-1,y-3,3,5);
-        c.fillStyle=pal.eye;c.fillRect(x,y-2,1,3);
-        c.fillStyle=pal.energy;c.fillRect(x,y-1,1,1);
-      }
-    },p.root.depth+2,['root','coverL','coverR','pages','eyeL','eyeR']);
+    drawEnchantedBook(c,actor,time,model,d,clip,frame);
+    return p;
   } else if(form==='broom'){
+    // Sweep around the existing shaft anchor. The complete bristle cluster,
+    // eyes, binding and shadow follow the local lateral oscillation.
+    if(actor.moving){
+      const swing=projectPoint([Math.sin(time*7)*3.1,0,0],d);
+      for(const k of ['bristles','ribbon','eyeL','eyeR']){p[k]={...p[k],x:p[k].x+swing.x,y:p[k].y+swing.y};}
+      p.handleBase={...p.handleBase,x:p.handleBase.x-swing.x*.18,y:p.handleBase.y-swing.y*.18};
+    }
     add('Broom bristle shadow','bristles',()=>{ellipse(c,p.bristles.x,p.bristles.y+7,10,3,'#1d2b2b');});
-    add('Broom shaft','bristles',()=>{line('handleBase','bristles',6,pal.outline);line('handleBase','bristles',3,pal.body);const a=p.handleBase,b=p.bristles;pixelLine(c,{x:a.x-1,y:a.y-4},{x:b.x-1,y:b.y-2},1,pal.light);},p.bristles.depth-1,['handleBase','handleTip','bristles']);
-    add('Broom bristle bundle','bristles',()=>{const b=p.bristles,x=Math.round(b.x),y=Math.round(b.y);screenShape([[x-2,y-1],[x+2,y-1],[x+10,y+10],[x-10,y+10]],pal.outline);c.fillStyle=pal.body;c.fillRect(x-2,y-2,4,3);for(let i=-7;i<=7;i+=2)c.fillRect(x+i,y+2+Math.abs(i%3),2,9-Math.abs(i)/2);c.fillStyle=pal.light;c.fillRect(x-3,y+2,2,5);});
-    add('Broom binding ribbon','ribbon',()=>{line('handleBase','ribbon',4,pal.detail);c.fillStyle=pal.energy;c.fillRect(Math.round(p.ribbon.x)-2,Math.round(p.ribbon.y),4,2);});
+    add('Broom shaft','bristles',()=>{line('handleBase','bristles',5,pal.outline);line('handleBase','bristles',2,pal.body);const a=p.handleBase,b=p.bristles;pixelLine(c,{x:a.x-1,y:a.y-4},{x:b.x-1,y:b.y-2},1,pal.light);},p.bristles.depth-1,['handleBase','handleTip','bristles']);
+    add('Broom bristle bundle','bristles',()=>{
+      const b=p.bristles,x=Math.round(b.x),y=Math.round(b.y),motion=actor.moving?2.2:.6,active=['attack','special','windup'].includes(clip);
+      const bend=Math.sin(time*(active?10:5))*motion+(active?Math.sin((actor.poseTime??.5)*Math.PI)*4:0),tipX=x+bend;
+      // The bound straw fans out, curves, and returns to the shaft. No
+      // disconnected ribbon or bright blue ornament on the wooden handle.
+      screenShape([[x-3,y-1],[x+3,y-1],[x+6+bend*.35,y+4],[tipX+10,y+10],[tipX+5,y+12],[tipX-9,y+10],[x-5+bend*.35,y+4]],pal.outline);
+      screenShape([[x-2,y],[x+2,y],[x+5+bend*.35,y+5],[tipX+8,y+10],[tipX+2,y+11],[tipX-8,y+9],[x-4+bend*.35,y+4]],pal.body);
+      for(let i=-7;i<=7;i+=2){const a={x:x+i*.24,y:y+1},m={x:x+i*.56+bend*.35,y:y+5},z={x:tipX+i,y:y+10-Math.abs(i)*.12+Math.sin(time*6+i)*.6};pixelLine(c,a,m,i%4===0?pal.light:pal.face,1);pixelLine(c,m,z,i%4===0?pal.light:pal.face,1);}
+      c.fillStyle=pal.shade;c.fillRect(x-3,y-1,6,2);c.fillStyle=pal.light;c.fillRect(x-2,y-1,4,1);
+      // Three small drifting gold motes are distinct from the straw, not a
+      // solid colored object fixed atop the handle.
+      for(let i=0;i<3;i++){const u=(time*.7+i*.33)%1,a=time*2+i*2.4,xx=x+Math.cos(a)*(6+u*8),yy=y+5+Math.sin(a)*5-u*13;c.save();c.globalAlpha*=.4+.6*Math.sin(u*Math.PI);c.fillStyle=i===0?'#fff0b0':'#e3c777';c.fillRect(Math.round(xx),Math.round(yy),1+(i===0?1:0),1);c.restore();}
+    });
+    add('Broom binding ribbon','ribbon',()=>{const a=p.bristles;pixelLine(c,{x:a.x-2,y:a.y-.5},{x:a.x+2,y:a.y-.5},pal.shade,2);},p.bristles.depth+.1,['bristles','ribbon']);
+
     for(const side of ['L','R'])add('Broom spirit eye '+side,'eye'+side,()=>{const e=p['eye'+side];c.fillStyle=pal.outline;c.fillRect(Math.round(e.x)-1,Math.round(e.y)-1,3,3);c.fillStyle=pal.eye;c.fillRect(Math.round(e.x),Math.round(e.y),1,1);});
   } else {
     // Low, coherent pixel volumes share joint anchors while each creature gets
@@ -616,8 +630,7 @@ function drawConstruct(c,actor,time,model,providedPose=null){
         break;
       case 'skeleton_deckhand':
         add('Deckhand ribcage','chest',()=>{for(let i=-4;i<=4;i+=2){pixelLine(c,{x:p.chest.x-6,y:p.chest.y+i},{x:p.chest.x+6,y:p.chest.y+i},pal.outline,2);pixelLine(c,{x:p.chest.x-4,y:p.chest.y+i},{x:p.chest.x+4,y:p.chest.y+i},pal.face,1);}},p.chest.depth+1);
-        add('Deckhand bandana','bandana',()=>{const a=p.bandana,x=Math.round(a.x),y=Math.round(a.y);c.fillStyle=pal.detail;c.fillRect(x-7,y-5,14,4);c.fillRect(x+4,y-2,5,2);c.fillStyle=pal.light;c.fillRect(x-5,y-4,7,1);},p.head.depth+3);
-        if(actor.pirateWreckHat)add('Wreck tricorn','head',()=>drawWreckPirateHat(c,p.head,d,actor.pirateWreckHat),p.head.depth+4);
+        add('Deckhand headwear','head',()=>drawDeckhandVariant(c,p.head,d,actor),p.head.depth+4);
         add('Deckhand cutlass','cutlassTip',()=>{line('handR','cutlassTip',4,pal.outline);line('handR','cutlassTip',2,pal.light);c.fillStyle=pal.detail;c.fillRect(Math.round(p.handR.x)-3,Math.round(p.handR.y)-1,6,2);},p.cutlassTip.depth+2);
         break;
       case 'ogre':
@@ -726,9 +739,9 @@ function drawConstruct(c,actor,time,model,providedPose=null){
 
 function finiteActorTarget(_g,target,actor){return target&&target.hp>0&&(target.room||null)===(actor.room||null)&&!target.dead;}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function deal(g,target,actor,amount){
+function deal(g,target,actor,amount,damageEnemy){
   if(!finiteActorTarget(g,target,actor)||target.invuln>0||g.shieldBlocks?.(target,actor))return false;
-  const hp=target.hp;if(typeof g.hurt==='function')g.hurt(target,amount,actor,{shieldChecked:true});else target.hp=Math.max(0,target.hp-amount);
+  const hp=target.hp;if(actor.kind==='voodoo_doll'&&actor.controlledBy!=null&&actor.constructControlledMove&&typeof damageEnemy==='function'&&g.enemies?.includes(target)){const owner=g.players?.find(p=>p.id===actor.controlledBy);target.killedBy=owner?.id;damageEnemy(target,amount,actor.constructAI?.phase==='specialWindup'?'magic':'physical',{g,p:owner,secondary:true});}else if(typeof g.hurt==='function')g.hurt(target,amount,actor,{shieldChecked:true});else target.hp=Math.max(0,target.hp-amount);
   return target.hp<hp;
 }
 function clearConstructShot(g,a,b){if(!g.projectileBlocked)return true;const n=Math.max(1,Math.ceil(distance(a,b)/4));for(let i=1;i<n;i++)if(g.projectileBlocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,2))return false;return true;}
@@ -753,11 +766,11 @@ function constructFirePatch(g,x,y,life,damage){
   if(!patch){patch={x:tx,y:ty,life,damage,tick:0};g.firePatches.push(patch);}else patch.life=Math.max(patch.life,life);
   return patch;
 }
-function shot(g,actor,target,kind,damage,index=0,count=1){
+function shot(g,actor,target,kind,damage,index=0,count=1,controlled=false){
   const tx=(actor.constructAI?.aim?.x??target.x)+(index-(count-1)/2)*13,ty=(actor.constructAI?.aim?.y??target.y)+(index-(count-1)/2)*8,dx=tx-actor.x,dy=ty-actor.y,d=Math.hypot(dx,dy)||1;
   g.fireballs||=[];
   const ice=kind==='shardBurst';
-  g.fireballs.push({x:actor.x,y:actor.y-10,vx:dx/d*205,vy:dy/d*205,life:2.4,trail:.02,damage,burnDamage:kind==='fireball'?5:0,ice,friendly:false,controllerOwner:actor.id,enemyDamageScene:hostileDamageScene(g,actor),room:actor.room||null,constructKind:kind});
+  g.fireballs.push({x:actor.x,y:actor.y-10,vx:dx/d*205,vy:dy/d*205,life:2.4,trail:.02,damage,burnDamage:kind==='fireball'?5:0,ice,friendly:controlled,owner:controlled?actor.id:undefined,controllerOwner:controlled?actor.controlledBy:actor.id,enemyDamageScene:controlled?undefined:hostileDamageScene(g,actor),room:actor.room||null,constructKind:kind});
   if(!ice&&kind!=='fireball'&&kind!=='pageVolley')cue(g,actor.x,actor.y-8,attackColor(kind),9,.22);
 }
 function shove(g,actor,target,amount){const dx=target.x-actor.x,dy=target.y-actor.y,d=Math.hypot(dx,dy)||1;g.moveActor?.(target,dx/d*amount,dy/d*amount);}
@@ -768,7 +781,7 @@ function damageArea(g,actor,targets,radius,amount,{root=0,knockback=0,kind='club
   }
   pulse(g,kind,actor.x,actor.y,Math.round(actor.x+actor.y));return hits;
 }
-function resolveSpecial(g,actor,target,targets,s,n){
+function resolveSpecial(g,actor,target,targets,s,n,damageEnemy){
   const b=s.behaviors,d=target?distance(actor,target):Infinity;
   const projectile=rangedKind(s);
   if(projectile){
@@ -779,14 +792,14 @@ function resolveSpecial(g,actor,target,targets,s,n){
       for(let i=0;i<3;i++)shot(g,actor,target,projectile,Math.max(4,s.stats.damage-2),i,3);
       pulse(g,projectile,actor.x,actor.y,actor.id||0);
     } else {
-      shot(g,actor,target,projectile,s.stats.damage);
+      shot(g,actor,target,projectile,s.stats.damage,0,1,actor.controlledBy!=null&&!!actor.constructControlledMove);
       pulse(g,projectile,actor.x,actor.y,actor.id||0);
     }
     n.specialCooldown=b.arcBolt?4.5:b.heartBolt?4.1:b.psionicPulse?5:b.shardBurst?5.2:4.4;
     return;
   }
   if(b.curse){
-    if(d<=122&&deal(g,target,actor,Math.max(5,s.stats.damage*.62))){applyTimedStatus(target,'rooted',1.35);}
+    if(d<=122&&deal(g,target,actor,Math.max(5,s.stats.damage*.62),damageEnemy)){applyTimedStatus(target,'rooted',1.35);}
     pulse(g,'curse',target.x,target.y,actor.id||0);n.specialCooldown=4.4;return;
   }
   if(b.dive){
@@ -800,13 +813,13 @@ function resolveSpecial(g,actor,target,targets,s,n){
   if(d<=s.stats.attackRange+24)deal(g,target,actor,s.stats.damage);
   n.specialCooldown=3.6;
 }
-export function tickConstructActor(game,actor,dt,livingTargets=[]){
+export function tickConstructActor(game,actor,dt,livingTargets=[],damageEnemy){
   const s=specs[actor?.kind];if(!s)return false;
   if(!Number.isFinite(dt)||dt<=0||game.paused||(game.phase&&game.phase!=='play'))return true;
   const n=actor.constructAI??={phase:'idle',timer:0,cooldown:.6,specialCooldown:2,attacks:0};
   if(actor.hp<=0){actor.animationAction='death';n.phase='dead';return true;}
   const candidates=livingTargets.filter(p=>finiteActorTarget(game,p,actor));
-  const committed=['windup','specialWindup'].includes(n.phase);
+  const committed=['windup','specialWindup','bookSnap'].includes(n.phase);
   const target=(committed&&n.aim?.targetId!=null?candidates.filter(p=>p.id===n.aim.targetId):candidates).sort((a,b)=>distance(actor,a)-distance(actor,b))[0];
   n.cooldown=Math.max(0,n.cooldown-dt);n.specialCooldown=Math.max(0,n.specialCooldown-dt);
   if(!target){actor.animationAction=committed?'recover':'idle';n.phase=committed?'recover':'idle';n.timer=committed?s.stats.recovery:0;return true;}
@@ -829,6 +842,16 @@ export function tickConstructActor(game,actor,dt,livingTargets=[]){
     if(n.timer<=0){if(victim&&distance(actor,victim)<=s.stats.attackRange+36){deal(game,victim,actor,s.stats.damage+4);shove(game,actor,victim,10);}n.phase='recover';n.timer=s.stats.recovery*.65;n.attacks++;}
     return true;
   }
+  if(actor.kind==='enchanted_book'&&n.phase==='bookSnap'){
+    n.timer=Math.max(0,n.timer-dt);actor.animationAction='snap';actor.moving=false;
+    const progress=1-n.timer/.22;
+    if(!n.snapHit&&progress>=.56){n.snapHit=true;
+      if(target&&distance(actor,target)<=56&&((target.x-actor.x)*actor.faceX+(target.y-actor.y)*actor.faceY)/Math.max(1,distance(actor,target))>.2&&clearConstructShot(game,actor,target))deal(game,target,actor,s.stats.damage);
+      spawnParticleEffect(game,'purple-aura',actor.x+actor.faceX*12,actor.y+actor.faceY*12,actor.id||0);
+    }
+    if(n.timer<=0){n.phase='recover';n.timer=s.stats.recovery;n.cooldown=.55;n.attacks++;actor.animationAction='recover';}
+    return true;
+  }
   const meleeRange=actor.kind==='enchanted_book'?48:s.stats.attackRange;
   const range=canSpecial&&d<specialRange?specialRange:meleeRange;
   if(n.phase==='windup'||n.phase==='specialWindup'){
@@ -839,7 +862,8 @@ export function tickConstructActor(game,actor,dt,livingTargets=[]){
     if(n.phase==='specialWindup'&&n.timer>0&&n.timer<.16&&n.lastCueTimer<=0){n.lastCueTimer=.18;}
     n.lastCueTimer=Math.max(0,(n.lastCueTimer||0)-dt);
     if(n.timer<=0){
-      if(n.phase==='specialWindup')resolveSpecial(game,actor,target,livingTargets,s,n);else if(distance(actor,target)<=meleeRange+8&&((target.x-actor.x)*actor.faceX+(target.y-actor.y)*actor.faceY)/Math.max(1,distance(actor,target))>.2)deal(game,target,actor,s.stats.damage);
+      if(actor.kind==='enchanted_book'&&n.phase==='windup'){n.phase='bookSnap';n.timer=.22;n.snapHit=false;actor.animationAction='snap';return true;}
+      if(n.phase==='specialWindup')resolveSpecial(game,actor,target,livingTargets,s,n,damageEnemy);else if(distance(actor,target)<=meleeRange+8&&((target.x-actor.x)*actor.faceX+(target.y-actor.y)*actor.faceY)/Math.max(1,distance(actor,target))>.2)deal(game,target,actor,s.stats.damage,damageEnemy);
       if(n.phase!=='dive'&&n.phase!=='feint'){n.phase='recover';n.timer=s.stats.recovery;}
       n.cooldown=Math.max(0.35,s.stats.windup*.7);n.attacks++;
     }
@@ -850,7 +874,7 @@ export function tickConstructActor(game,actor,dt,livingTargets=[]){
     if(n.timer<=0){n.phase='idle';actor.animationAction='idle';}
     return true;
   }
-  if(canSpecial&&n.specialCooldown<=0&&d<=specialRange&&(!rangedKind(s)||!game.projectileBlocked||clearConstructShot(game,actor,target))&&requestEnemyGroupTurn(game,actor,target,{rush:!!s.behaviors.dive,flightSpeed:rangedKind(s)?220:0})){
+  if(canSpecial&&n.specialCooldown<=0&&d<=specialRange&&!(actor.kind==='enchanted_book'&&d<=meleeRange)&&(!rangedKind(s)||!game.projectileBlocked||clearConstructShot(game,actor,target))&&requestEnemyGroupTurn(game,actor,target,{rush:!!s.behaviors.dive,flightSpeed:rangedKind(s)?220:0})){
     actor.faceX=(target.x-actor.x)/(d||1);actor.faceY=(target.y-actor.y)/(d||1);
     n.phase='specialWindup';n.timer=s.stats.windup*1.18;n.lastCueTimer=0;actor.animationAction='special';n.aim={targetId:target.id,x:target.x,y:target.y,dx:actor.faceX,dy:actor.faceY,duration:n.timer};return true;
   }
@@ -861,7 +885,8 @@ export function tickConstructActor(game,actor,dt,livingTargets=[]){
   return true;
 }
 
-const events=specList.map(([kind,name,baseKind,form,stats,behaviors,eventName,eventCount])=>({
+// Retired redundant Ashwing variant: keep the legacy actor definition/rig for saves, but no new stock encounter.
+const events=specList.filter(([kind])=>!['succubus_2','mana_golem'].includes(kind)).map(([kind,name,baseKind,form,stats,behaviors,eventName,eventCount])=>({
   name:eventName,kind,type:'enemy',count:eventCount,hp:stats.hp,speed:stats.speed,damage:stats.damage,weight:0,
   verse:`${eventName}.\n${name} steps into view.`,tip:`Watch for its ${Object.keys(behaviors).filter(k=>!['melee','hunt','health'].includes(k)).join(', ')||'heavy attacks'} tell; dodge the windup and strike during recovery.`,
   pack:'constructs',devOnly:true,
@@ -876,7 +901,7 @@ const stockDeckhandRig=JSON.stringify(models.skeleton_deckhand);
 const legacyBlaise=buildMotion('blaise',true),stockBlaise=clone(models.blaise);
 let authoredDeckhandRig=false;
 const subjects=Object.fromEntries(Object.keys(specs).map(kind=>{
-  const data=models[kind],s=specs[kind],selected={blaise:'core',voodoo_doll:'needle',enchanted_book:'pages',gargoyle:'wingTipL',crystal_golem:'crystalCore',skeleton_deckhand:'cutlassTip',ogre:'clubTip',jimothy:'nose',mindflayer:'eyeThird',succubus_2:'wingTipL',mana_golem:'core',enchanted_broom:'bristles',forest_golem:'mossCore'}[kind];
+  const data=models[kind],s=specs[kind],selected={mud_golem:'head',blaise:'core',voodoo_doll:'needle',enchanted_book:'pages',gargoyle:'wingTipL',crystal_golem:'crystalCore',skeleton_deckhand:'cutlassTip',ogre:'clubTip',jimothy:'nose',mindflayer:'eyeThird',succubus_2:'wingTipL',mana_golem:'core',enchanted_broom:'bristles',forest_golem:'mossCore'}[kind];
   return [kind,{name:s.name,data,defaults:()=>clone(models[kind]),replace:m=>{
     if(kind==='skeleton_deckhand')authoredDeckhandRig=JSON.stringify(m)!==stockDeckhandRig;
     Object.assign(models[kind],kind==='blaise'?upgradeElementalSpiritRig(m,legacyBlaise,stockBlaise):clone(m));
@@ -885,10 +910,54 @@ const subjects=Object.fromEntries(Object.keys(specs).map(kind=>{
 }));
 
 export const CREATURE_PACK=Object.freeze({
-  subjects:Object.freeze(subjects),defaults:Object.freeze(defaults),events:Object.freeze(events),
+  subjects:Object.freeze({...subjects,mindflayer:REMADE_CREATURE_SUBJECTS.mindflayer}),defaults:Object.freeze(defaults),events:Object.freeze(events),
   tickActor:tickConstructActor,
   onSpawn(_game,event,groupActors){if(event?.pack!=='constructs')return false;for(const actor of groupActors||[])if(specs[actor.kind])actor.constructAI={phase:'idle',timer:0,cooldown:.5,specialCooldown:1.6,attacks:0};return true;},
   motionNotes:Object.freeze(Object.fromEntries(Object.keys(specs).map(kind=>[kind,models[kind].motionNotes]))),
 });
 
 
+
+export function beginControlledBlaiseCast(g,e,target){
+ if(!['blaise','fire_elemental'].includes(e?.kind)||e.controlledBy==null||e.hp<=0||e.cooldown>0||e.controlledBlaiseCast||!target||target.hp<=0)return false;
+ const s=specs.blaise,d=distance(e,target)||1;
+ if(d>(e.rangedRange||e.stats?.rangedRange||180)||!clearConstructShot(g,e,target))return false;
+ const duration=s.stats.windup*1.18,dx=(target.x-e.x)/d,dy=(target.y-e.y)/d;
+ e.controlledBlaiseCast=true;e.constructAI={phase:'specialWindup',timer:duration,aim:{targetId:target.id,x:target.x,y:target.y,dx,dy,duration}};
+ e.faceX=dx;e.faceY=dy;e.moving=false;e.animationAction='windup';e.state='windup';e.poseTime=null;e.cooldown=4.4+duration;g.onSound?.('castRise',e);return true;
+}
+export function tickControlledBlaiseCast(g,e,dt,targets=[]){
+ if(!['blaise','fire_elemental'].includes(e?.kind)||e.controlledBy==null)return false;
+ e.cooldown=Math.max(0,(e.cooldown||0)-dt);
+ if(e.hp<=0){delete e.controlledBlaiseCast;return false;}
+ if(!e.controlledBlaiseCast)return false;
+ const n=e.constructAI,s=specs.blaise;e.moving=false;n.timer=Math.max(0,n.timer-dt);
+ if(n.phase==='specialWindup'){
+  e.poseTime=1-n.timer/n.aim.duration;e.animationAction='windup';
+  if(n.timer===0){const a=n.aim;shot(g,e,a,'fireball',e.damage||s.stats.damage,0,1,true);pulse(g,'fireball',e.x,e.y,e.id||0);g.onSound?.('endCastRise',e);n.phase='recover';n.timer=s.stats.recovery;e.state='attack';e.animationAction='cast';e.poseTime=0;}
+ }else{
+  e.poseTime=1-n.timer/s.stats.recovery;e.animationAction=e.poseTime<.38?'cast':'recover';
+  if(n.timer===0){delete e.controlledBlaiseCast;delete e.constructAI;e.animationAction='idle';e.state='idle';e.poseTime=null;}
+ }
+ return true;
+}
+
+// Explicit controlled entry for these four native construct families. The
+// same windup, special resolution, dive movement and recovery tick applies.
+export function beginControlledGolemMove(g,a,target,move='melee'){
+ const s=specs[a?.kind];if(!['crystal_golem','forest_golem','mud_golem','gargoyle','voodoo_doll'].includes(a?.kind)||!s||a.controlledBy==null||a.hp<=0||!finiteActorTarget(g,target,a)||a.constructControlledMove||!['melee','special'].includes(move))return false;
+ const n=a.constructAI??={phase:'idle',timer:0,cooldown:0,specialCooldown:0,attacks:0};
+ if(n.phase!=='idle'||n.cooldown>0||move==='special'&&(n.specialCooldown>0||!['crystal_golem','forest_golem','gargoyle','voodoo_doll'].includes(a.kind)))return false;
+ const d=distance(a,target);if(d>s.stats.attackRange||!clearConstructShot(g,a,target))return false;
+ a.faceX=(target.x-a.x)/(d||1);a.faceY=(target.y-a.y)/(d||1);a.moving=false;
+ n.phase=move==='special'?'specialWindup':'windup';n.timer=s.stats.windup*(move==='special'?1.18:1);n.aim={targetId:target.id,x:target.x,y:target.y,dx:a.faceX,dy:a.faceY,duration:n.timer};n.lastCueTimer=0;
+ a.animationAction=move==='special'?'special':'windup';a.constructControlledMove=true;return true;
+}
+export function tickControlledGolemMove(g,a,dt,targets=[],damageEnemy){
+ const n=a.constructAI;if(!n)return false;
+ if(!a.constructControlledMove){n.cooldown=Math.max(0,(n.cooldown||0)-dt);n.specialCooldown=Math.max(0,(n.specialCooldown||0)-dt);return false;}
+ if(a.hp<=0||a.rooted>0||a.stun>0||a.frozen>0||a.sleeping>0){delete a.constructControlledMove;n.phase='idle';a.animationAction='idle';a.moving=false;return false;}
+ tickConstructActor(g,a,dt,targets,damageEnemy);
+ if(n.phase==='idle'||n.phase==='dead'){delete a.constructControlledMove;a.moving=false;return false;}
+ return true;
+}

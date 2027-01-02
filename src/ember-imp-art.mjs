@@ -9,6 +9,9 @@ export function paintImp(c,a,time,m,pose){
  const dead=a.hp<=0,phase=a.frozen>0||dead||a.gargoylePhase==='perched'?0:(a.attachmentTime??time)*10;
  const beat=Math.sin(phase),rear=cs<-.1;
  const raw=pose||playerPose(a,time,m);
+ // A continuous flight pose, with both knees folded back and relaxed wrists.
+ // Keep genuine cast/hurt/death pose channels unchanged.
+ if(!a.castleGargoyle&&!dead&&a.animationAction==='fly'&&!pose){for(const id of ['L','R']){const k=raw['knee'+id],f=raw['foot'+id],h=raw['hip'+id];k[1]=h[1]-1.8;k[2]=h[2]-5;f[1]=h[1]-5.1;f[2]=h[2]-7.1;}}
  const p={};
  for(const [key,[x,y,z]] of Object.entries(raw)){
   const v=dead?[x,y,z]:[x*.92,y*.95,4+z*.8+beat*.75];
@@ -61,7 +64,7 @@ export function paintImp(c,a,time,m,pose){
    const q=p[key+id],r=blend(root,q,dead?.44:fold);
    return at(r,dead?0:sn*trail,dead?0:lift);
   };
-  const wrist=wing('wingMid',1,6,-beat*2),end=wing('wingTip',1.04,13,2-3*beat);
+  const wrist=wing('wingMid',a.castleGargoyle?1:.87+beat*.10,6,-beat*4),end=wing('wingTip',a.castleGargoyle?1.04:.82+beat*.20,13,2-7*beat);
   add(chest.depth-6*cs+near*6,()=>{
    const lower=at(root,0,dead?2:6),spar=blend(wrist,end,.49);
    const tooth=at(blend(lower,end,.55),0,dead?2:4);
@@ -75,10 +78,10 @@ export function paintImp(c,a,time,m,pose){
   });
   for(const arm of [false,true]){
    const base=p[(arm?'shoulder':'hip')+id],mid=p[(arm?'elbow':'knee')+id],end=p[(arm?'hand':'foot')+id];
-   add((mid.depth+base.depth)*.5+near*2,()=>{
+   add(a.castleGargoyle?(mid.depth+base.depth)*.5+near*2:chest.depth+(near>.1?2:-2)+(arm?.35:-1),()=>{
     const anchor=arm?chest:pelvis;
     for(const [r,k] of [[2.1,ink],[1.45,arm?rust:red]]){
-     line(anchor,base,r,k);line(base,mid,r,k);line(mid,end,r,k);
+     line(anchor,base,r,k);line(base,mid,r,k);line(mid,end,r,k);if(!a.castleGargoyle){oval(base,r,r,k);oval(mid,r*.85,r*.85,k);}
     }
     line(mid,blend(mid,end,.62),1.6,coal);
     line(mid,blend(mid,end,.14),1,honey);
@@ -105,7 +108,7 @@ export function paintImp(c,a,time,m,pose){
    dot(q.x-1.5,q.y-1,1,.5,gold);
   }
  });
- add(head.depth+3,()=>{
+ add(a.castleGargoyle?head.depth+3:Math.max(head.depth,chest.depth)+5,()=>{
   c.save();c.translate(head.x,head.y);
   if(dead)c.rotate(Math.atan2(head.x-chest.x,chest.y-head.y));
   const o={x:0,y:0};

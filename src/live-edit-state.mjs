@@ -1,5 +1,6 @@
+import {validSoftStroke} from './live-edit-soft-brush.mjs';
 const storageKey = 'wildbound-live-edits-v1';
-const kinds = ['placement', 'terrain', 'collision', 'spawn', 'headwear', 'route'];
+const kinds = ['placement', 'terrain', 'collision', 'spawn', 'headwear', 'route', 'blend', 'foliage'];
 const historyLimit = 80;
 const empty = () => ({version: 1, scenes: Object.create(null)});
 
@@ -17,6 +18,7 @@ export function normalizeLiveEdits(data) {
         if (kind === 'route') return Array.isArray(value.nodes) && value.nodes.length>0 && value.nodes.length<=256 && value.nodes.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
         if (kind === 'collision') return value==='pass'||value==='block';
         if (kind === 'terrain') return typeof value === 'string';
+        if(kind==='blend'||kind==='foliage')return validSoftStroke(value,kind);
         return typeof value === 'object' && Number.isFinite(value.x) && Number.isFinite(value.y);
       });
       if (valid.length) records[kind] = Object.assign(Object.create(null),Object.fromEntries(valid));

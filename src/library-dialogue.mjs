@@ -1,3 +1,4 @@
+import {flyingLibraryDialogueView,flyingLibraryDialogueAction} from './flying-library-books.mjs';
 import {READING_PAGE_MAP} from './portable-reading-map.mjs';
 import {PORTABLE_LIBRARY_BOOKS,portableLibraryBook} from './portable-library-catalog.mjs';
 import {libraryDialogueIdentity,libraryLibrarianReading} from './hogwarts-library.mjs';
@@ -22,6 +23,7 @@ export function libraryReadingInvitation(p,b){
 
 export function libraryDialogueView(g,p){
  const u=p.ui;
+ if(u?.libraryFlyingBook)return flyingLibraryDialogueView(g,p);
  if(u?.libraryVisitor)return libraryVisitorDialogueView(g,p);
  const identity=libraryDialogueIdentity(g,p),s=libraryState(p);let text,choices=[];
  if(!identity)return {npc:null,title:'Library',text:'The librarian is elsewhere.',choices:[choice('Leave','close')]};
@@ -46,9 +48,9 @@ export function libraryDialogueView(g,p){
   choices=[...PORTABLE_LIBRARY_BOOKS.filter(b=>b.shelf===u.libraryShelf).map(b=>choice(b.title,'library:book:'+b.id,b.author+(s.loans.includes(b.id)?' · '+bookmark(p,b):''),b.itemId)),...(u.libraryShelfOnly?[choice('Leave this shelf','close')]:[choice('Browse another shelf','library:browse'),back()])];
  }else if(u.node==='book'){
   const b=portableLibraryBook(u.librarySelected);if(!b){u.node='browse';return libraryDialogueView(g,p);}
-  const borrowed=s.loans.includes(b.id);
+  const borrowed=s.loans.includes(b.id),owned=s.ownedBooks.includes(b.id);
   text=b.author+' · '+b.description+' '+(borrowed?bookmark(p,b)+'. ':'')+suffix(p)+'.';
-  choices=[...(borrowed?[choice('Open book','library:read:'+b.id,bookmark(p,b)),choice('Return to library','library:return:'+b.id)]:[choice('Check out this book','library:borrow:'+b.id,s.card?(loanCount(p)<2?'Free · borrow for as long as you like':'Return one of your two books first'):'Library card required',b.itemId)]),choice('Back to shelf','library:shelf:'+b.shelf),...(u.libraryShelfOnly?[choice('Leave this shelf','close')]:[back()])];
+  choices=[...((borrowed||owned)?[choice('Open book','library:read:'+b.id,bookmark(p,b)),choice(owned?'Donate your copy':'Return to library','library:return:'+b.id)]:[choice('Check out this book','library:borrow:'+b.id,s.card?(loanCount(p)<2?'Free · borrow for as long as you like':'Return one of your two books first'):'Library card required',b.itemId)]),choice('Back to shelf','library:shelf:'+b.shelf),...(u.libraryShelfOnly?[choice('Leave this shelf','close')]:[back()])];
  }else if(u.node==='loans'){
   text=suffix(p)+'. Take the books with you and open them from your inventory. '+(!loanCount(p)?'There are no books on your account.':'Choose a book to open or return.');
   choices=[...currentLibraryLoans(p).map(b=>choice(b.title,'library:book:'+b.id,b.author+' · '+bookmark(p,b),b.itemId)),back()];
@@ -60,6 +62,7 @@ export function libraryDialogueView(g,p){
 export function libraryDialogueAction(g,p,action){
  const u=p.ui;if(!u?.librarySite)return false;
  if(u.ownerDevice!==p.device)return false;
+ if(u.libraryFlyingBook)return flyingLibraryDialogueAction(g,p,action);
  if(u.libraryVisitor)return libraryVisitorDialogueAction(g,p,action);
  const v=libraryDialogueView(g,p);if(['next','down','prev','up'].includes(action)){u.index=((u.index||0)+(['next','down'].includes(action)?1:-1)+v.choices.length)%v.choices.length;return true;}
  if(action==='use')action=v.choices[u.index||0]?.action;

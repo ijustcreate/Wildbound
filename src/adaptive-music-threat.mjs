@@ -45,7 +45,7 @@ export class CombatMusicThreat {
           // 'hunt' is also the spawn default. It needs actual pursuit, not mere presence.
           const pursuing=e.moving&&['hunt','chase','stalk','prowl'].includes(e.state)&&!resting.has(e.state);
           const tvHunt=tv&&players.some(p=>alive(p)&&audioDistance(e,p)<(platformer?35:210)
-            &&(platformer&&!!e.vx||['lion','tiger'].includes(e.kind)||e.kind==='archer'&&e.cooldown>1.6));
+            &&(platformer&&!!e.vx||['lion','tiger'].includes(e.kind)||['archer','skeleton_armored_archer'].includes(e.kind)&&e.cooldown>1.6));
           const hit=hurt||nearbyPlayers.some(p=>hurtPlayers.has(p));
           if(hit)this.combat=true; // A sampled damage edge lasts one scan; don't debounce it away.
           if(attacking||hit||tvHunt||!resting.has(e.state)&&(e.aggro||pursuing))this.threat=true;

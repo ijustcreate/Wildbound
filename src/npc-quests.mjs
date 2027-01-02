@@ -1,3 +1,6 @@
+import {mapleChessDialogueView,mapleChessDialogueAction,validMapleChessTalk} from './maple-park-chess.mjs';
+import {lemonadeDialogueView,lemonadeDialogueAction,validLemonadeTalk,mapleResidentDialogueView,mapleResidentDialogueAction,validMapleResidentTalk} from './maple-court-people.mjs';
+import {BOARD_DISPLACEMENT_TEXT,dismissBoardDisplacementTutorial} from './board-displacement-tutorial.mjs';
 import {arcadeFelixDialogueView,arcadeFelixDialogueAction} from './felix-arcade-resident.mjs';
 import {cemeteryDialogueView,cemeteryDialogueAction,validCemeteryDialogue} from './cemetery-dialogue.mjs';
 import {charonFerryView,charonFerryAction} from './charon-ferry.mjs';
@@ -26,7 +29,7 @@ import {nocturneSpiderAction,nocturneSpiderView,validNocturneSpiderTalk} from '.
 import {nocturneDarkWizardAction,nocturneDarkWizardView,validNocturneDarkWizardTalk} from './nocturne-dark-wizards.mjs';
 import {quidditchDialogueAction,quidditchDialogueView} from './quidditch-dialogue.mjs';
 import {trainTicketDialogueAction,trainTicketDialogueView} from './train-ticket-dialogue.mjs';
-import {hogsmeadeDialogueAction,hogsmeadeDialogueView} from './hogsmeade.mjs';
+import {hogsmeadeDialogueAction,hogsmeadeDialogueView,validHogsmeadeDialogue} from './hogsmeade.mjs';
 import {arenaBarAction,arenaBarView} from './diagon-arena.mjs';
 import {ashenMenuAction,ashenMenuView} from './ashen-duel.mjs';
 import {hogwartsDuelingMenuAction,hogwartsDuelingMenuView} from './hogwarts-duelling-club.mjs';
@@ -156,6 +159,10 @@ import {partyTravelView,partyTravelAction} from "./party-travel.mjs";
 import {libraryDialogueView,libraryDialogueAction} from './library-dialogue.mjs';
 import {iriDreamDialogueView,iriDreamDialogueAction} from './iri-dream.mjs';
 export function npcDialogueView(g,p){
+  if(p.ui?.boardDisplacementTutorial)return {title:'Away from the board',text:BOARD_DISPLACEMENT_TEXT,choices:[{label:'Continue',action:'board-displacement:continue'}]};
+  if(p.ui?.mapleChess)return mapleChessDialogueView(g,p);
+  if(p.ui?.mapleLemonade)return lemonadeDialogueView(g,p);
+  if(p.ui?.mapleResident)return mapleResidentDialogueView(g,p);
   if(p.ui?.arcadeFelix)return arcadeFelixDialogueView(g,p);
   if(p.ui?.iriDream)return withExpeditionPlayer(g,p,()=>iriDreamDialogueView(g,p));
   if(p.ui?.arcadePrizeBooth)return {title:'Prize Booth',text:'Coming Soon',choices:[{label:'Close',action:'close'}]};
@@ -259,6 +266,10 @@ function ordinaryDialogueView(g,p){
 function validTalk(g,p){const u=p.ui,npc=u?.npcId==='alan'?alanActor(g):(g.questNpcs||[]).find(n=>n.npcId===u?.npcId);return u?.shop==='npc-dialogue'&&u.ownerDevice===p.device&&g.players.filter(q=>q.device===p.device).length===1&&npc&&!npc.imperio&&!(npc.kind==='alan'&&npc.dialogueResolved)&&!npc.fled&&!p.room&&p.hp>0&&distance(npc,p)<=110;}
 import {dialogueChoice} from './dialogue-mouth.mjs';
 export function npcDialogueAction(g,p,action){
+  if(p.ui?.boardDisplacementTutorial)return dismissBoardDisplacementTutorial(g,p,action);
+  if(p.ui?.mapleChess)return mapleChessDialogueAction(g,p,action);
+  if(p.ui?.mapleLemonade)return lemonadeDialogueAction(g,p,action);
+  if(p.ui?.mapleResident)return mapleResidentDialogueAction(g,p,action);
   if(p.ui?.arcadeFelix){dialogueChoice(p,action);return arcadeFelixDialogueAction(g,p,action);}
   if(p.ui?.iriDream)return withExpeditionPlayer(g,p,()=>iriDreamDialogueAction(g,p,action));
   if(p.ui?.arcadePrizeBooth){if(['close','use','choice:0'].includes(action)){p.ui=null;p.consumeInput=true;}return true;}
@@ -412,7 +423,7 @@ export function tickNpcQuests(g,dt){
   }
   g.questNpcs=(g.questNpcs||[]).filter(n=>!n.fled);
   for(const p of g.players){if(p.ui?.shop==='npc-dialogue'&&!p.ui.villagerId&&!p.ui.partyTravel){
-    const u=p.ui,valid=u.cemeteryResident?validCemeteryDialogue:(u.shrineVisitor||['bartok','rasputin'].includes(u.npcId))?validShrineVisitorDialogue:u.shadowTracker?validShadowTrackerDialogue:u.borginHeart?validBorginDialogue:u.lupin?lupinDialogueNpc:u.nocturneDarkWizard?validNocturneDarkWizardTalk:u.nocturneSpiderMerchant?validNocturneSpiderTalk:validTalk;
+    const u=p.ui,valid=u.hogsmeadeNpc?validHogsmeadeDialogue:u.mapleChess?validMapleChessTalk:u.mapleLemonade?validLemonadeTalk:u.mapleResident?validMapleResidentTalk:u.cemeteryResident?validCemeteryDialogue:(u.shrineVisitor||['bartok','rasputin'].includes(u.npcId))?validShrineVisitorDialogue:u.shadowTracker?validShadowTrackerDialogue:u.borginHeart?validBorginDialogue:u.lupin?lupinDialogueNpc:u.nocturneDarkWizard?validNocturneDarkWizardTalk:u.nocturneSpiderMerchant?validNocturneSpiderTalk:validTalk;
     if(!valid(g,p))p.ui=null;
   }
     for(const state of Object.values(p.npcQuests||{})){

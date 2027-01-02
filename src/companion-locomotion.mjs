@@ -1,3 +1,4 @@
+import {advanceNightStalkerGait} from './night-stalker-gait.mjs';
 // Drive companion feet from real displacement, not a hostile phase/countdown.
 export function companionMovement(actor,dt){
   const local=actor.room&&Number.isFinite(actor.roomX)&&Number.isFinite(actor.roomY),x=local?actor.roomX:actor.x,y=local?actor.roomY:actor.y,step=actor.step||0;
@@ -10,10 +11,15 @@ export function companionMovement(actor,dt){
     if(actor.moving){
       if((actor.step||0)===step)actor.step=step+d*.13;
       actor.faceX=dx/d;actor.faceY=dy/d;
+      if(actor.kind==='night_stalker'){
+        if(actor.controlledAttack?.phase==='pounce'||actor.jumpHeight>0)actor.nightStalkerGaitStep=actor.step||0;
+        else advanceNightStalkerGait(actor,d,actor.locomotionSpeed);
+      }
     }
   };
 }
 export function companionVisualActor(actor,model){
+  if(actor.kind==='dragon'||actor.kind==='night_stalker')return actor; // native flight/ground phase controls the rig
   if(actor.hunterPet===true&&actor.hp>0&&actor.attack>0&&!(actor.hit>0||actor.flash>0||actor.frozen>0)){
     const action=actor.kind==='bat'?'dive':'bite',clip=model?.clips?.[action];
     if(clip)return {...actor,animationAction:action,playerFrame:Math.max(0,1-actor.attack/.34)*(clip.length-1),poseTime:undefined,animationProgress:undefined};

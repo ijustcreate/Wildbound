@@ -96,7 +96,7 @@ export function courtShadows(c,bounds,g,grove,flowers,plants,grassAt=()=>true){
    box(f.x+f.w/2,f.y+f.h-2,f.w,4,38);
    return;
   }
-  const z=({wall:38,window:36,porch_post:45,plant:22,bed:14,chair:21,table:18})[f.kind]||20;
+  const z=f.awningPostHeight||({wall:38,window:36,porch_post:45,plant:22,bed:14,chair:21,table:18})[f.kind]||20;
   box(f.x+f.w/2,f.y+f.h/2,f.w,f.h,z);
  }
  const home=wildHomestead(g.trainTest.design);

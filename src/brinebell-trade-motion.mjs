@@ -4,7 +4,7 @@ const actions={
  rowan:['watch_tide',[-7,0,14],[7,0,14]],
  fenna:['carry_basket',[-4,4,20],[4,4,20]],siv:['carry_basket',[-4,4,20],[4,4,20]],
  pell:['balance_tray',[-5,5,20],[5,5,20]],iri:['sort_lavender',[-3,5,21],[3,5,23]],
- orra:['walk_with_cane',[-5,0,17],[6,4,18]],jory:['cradle_violin',[-3,5,25],[5,3,20]],
+ orra:['walk_with_cane',[-5,0,17],[6,4,18]],jory:['cradle_violin',[-4,6,22],[5,4,19]],
  dessa:['turn_barrel_hoop',[-4,1,17],[5,3,19]],nella:['mend_net',[-3,5,22],[4,5,23]],
  bram:['shoulder_hammer',[-5,0,17],[6,2,25]],ada:['plane_timber',[-3,6,18],[3,6,19]],
  veska:['string_catch',[-5,1,17],[5,4,20]],tavin:['read_tide_book',[-4,4,22],[4,4,22]],
@@ -30,12 +30,25 @@ export function fitTradeClips(model,key){
    }return {frame,joints};
   })};
  }
+ // Rebuild only the exact original stock violin pose, including older
+ // saved rigs. User-authored grip keys are never replaced.
+ if(key==='jory'&&model.clips[name]){
+  const previous=model.clips[name];delete model.clips[name];
+  clip(name,[[-3,5,25],[5,3,20]]);
+  const stock=JSON.stringify(model.clips[name])===JSON.stringify(previous);
+  if(!stock)model.clips[name]=previous;else delete model.clips[name];
+ }
  clip(name,[left,right]);
  if(key==='tam')clip('scull_oar',[[-3,6,21],[5,2,24]],1);
  return model;
 }
 export function tradePose(actor,key,time,model,pose,poseAt,frameAt){
  const action=actor.animationAction||'idle';
+ if(key==='jory'&&action==='play_violin'){
+  const fit={...pose};
+  for(const n of ['handL','handR','elbowL','elbowR'])fit[n]=pose[n].map((v,i)=>v+(i===2?(n.startsWith('hand')?-3.0:-1.5):i===1?.8:0));
+  return fit;
+ }
  if(!['walk','run','idle'].includes(action))return pose;
  const hold=tradeAction(key),grip=poseAt(model,hold,frameAt(actor,time,model,hold));
  const fitted={...pose},rest=model.joints.chest.position;

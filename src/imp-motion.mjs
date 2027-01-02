@@ -1,6 +1,7 @@
 import {paintImp} from './ember-imp-art.mjs';
 import {defaultSuccubusMotion} from './succubus-motion.mjs';
-import {drawPlayer,validateMotion,upgradePlayerMotion} from './player-motion.mjs';
+import {drawPlayer,validateMotion,upgradePlayerMotion,playerPose,projectPoint,facingIndex} from './player-motion.mjs';
+import {actorRenderSize} from './render-settings.mjs';
 import {drawImpWindupEmber} from './imp-fire-art.mjs';
 export function defaultImpMotion(){
  const m=defaultSuccubusMotion();m.type='imp';m.name='Ember imp / small winged demon';
@@ -28,7 +29,17 @@ export function impVisualActor(actor){
   else if(actor.impWindup>0){a.animationAction='lob';a.poseTime=.1+.45*(1-actor.impWindup/(actor.impWindupDuration||.9));}
   else if(actor.attack>0){a.animationAction='lob';a.poseTime=.55+.45*(1-actor.attack/.4);}
   else a.animationAction='fly';
- }return a;
+ }
+ // Airborne movement never requests a grounded walk/run cycle.
+ if(a.hp>0&&['walk','run','idle','sprint','strafe_left','strafe_right','walk_backwards'].includes(a.animationAction)) {a.animationAction='fly';a.playerFrame=undefined;a.poseTime=undefined;}
+ return a;
+}
+// Same native hand projection as paintImp; presentation-only offset retains
+// ground-space projectile path, collision and all authored damage timing.
+export function impLobOrigin(actor,time=0){
+ const a=impVisualActor({...actor,animationAction:'lob',poseTime:.55}),raw=playerPose(a,time,impMotion).handR,beat=Math.sin((a.attachmentTime??time)*10),p=projectPoint([raw[0]*.92,raw[1]*.95,4+raw[2]*.8+beat*.75],facingIndex(a.faceX,a.faceY));
+ const scale=actorRenderSize(actor)*.7/48;
+ return {visualOriginX:p.x*scale,visualOriginY:p.y*scale-(actor.impFlightHeight??20)+32-2*scale};
 }
 export function drawImp(c,actor,time,model=impMotion,pose=null){
  if(actor.castleGargoyle)return paintImp(c,impVisualActor(actor),time,model,pose);

@@ -151,6 +151,14 @@ function settle(a,s){
 export function atHome(g,n,a,w,t,dt,arrive=false){
  const kind=activity(n,t),plan=layout(n.home);
  if(arrive)Object.assign(a,{x:plan.door.x,y:plan.door.y,indoors:true,step:0});
+ // A real woken resident stays standing beside the assigned bed during a brief
+ // conversation. Keep its native schedule and return to that same bed afterward.
+ if(a.residentWake){
+  if(kind==='sleep'&&g.time<a.residentWake.until&&!a.residentWake.bed.destroyed){
+   a.homeUse=null;a.moving=a.walking=false;return;
+  }
+  delete a.residentWake;
+ }
  const target=station(g,n,kind,w);
  if(!dt){
   Object.assign(a,{x:target.goal.x,y:target.goal.y});settle(a,target);

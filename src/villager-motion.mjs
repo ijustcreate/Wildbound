@@ -1,3 +1,5 @@
+import {drawPlayer,playerMotion} from './player-motion.mjs';
+import {hasModernVillageResident,modernResidentVisualActor} from './modern-npc-looks.mjs';
 import {equippedSword} from './sword-art.mjs';
 import captain from "./oathless-captain-data.mjs";
 import {
@@ -263,6 +265,10 @@ export function replaceVillagerMotion(m) {
 export const villagerAction = (a) =>
   (a.controlledBy!=null&&a.controlledAttack&&a.animationAction?a.animationAction:a.pickupTime>0?"pickup":a.animationAction) || (a.swimming ? (a.moving ? "swim" : "swim_idle") : a.sitting ? "sit" : a.moving ? (a.walking ? "walk" : "run") : "idle");
 export function drawVillager(c, a, t, m = villagerMotion, suppliedPose = null) {
+  // The actual authored and recruited residents now share the approved
+  // regular player render rig; the archived editable old villager is only
+  // retained for explicit legacy Studio supplied-pose previews.
+  if(!suppliedPose&&hasModernVillageResident(a.villagerId))return drawPlayer(c,modernResidentVisualActor(a,playerMotion.clips),t,playerMotion);
   const original = villagerById(a.villagerId || "april"),
     spec =
       original.id === "april"

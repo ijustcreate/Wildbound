@@ -1,3 +1,4 @@
+import {mergeBoardDisplacementSeen} from './board-displacement-tutorial.mjs';
 import {ensureOutfits} from './outfit-keeper.mjs';
 import {mergeStableAccess} from './greyhaven-stable-access.mjs';
 import {captureClassicVictory} from './classic-victory-lobby.mjs';
@@ -134,6 +135,7 @@ export class Profiles {
     return h;
   }
   assign(p, h, { preserveStarterChest = false } = {}) {
+    if(p.profileId!==h.id){delete p.boardDisplacementPending;if(p.ui?.boardDisplacementTutorial)p.ui=null;}
     if (!preserveStarterChest) migrateSavedStarterChest(h);
     p.ready = false;
     p.wildboundWon = h.wildboundWon === true;
@@ -204,6 +206,7 @@ export class Profiles {
     for (const player of g.players) {
       const hero = this.data.heroes.find(record => record.id === player.profileId);
       if (!hero) continue;
+      if(mergeBoardDisplacementSeen(player,hero))changed=true;
       // Personal interface preferences belong to the profile, not an old world checkpoint.
       const radarEnabled=hero.radarMinimapEnabled!==false;
       if(player.radarMinimapEnabled!==radarEnabled){player.radarMinimapEnabled=radarEnabled;changed=true;}
@@ -298,6 +301,7 @@ export class Profiles {
     for (const p of g.players) {
       let h = this.data.heroes.find((h) => h.id === p.profileId);
       if (!h) continue; // New local heroes must pass the name dialog first.
+      mergeBoardDisplacementSeen(p,h);
       // Older expedition checkpoints can predate discoveries in the profile.
       mergeStableAccess(p,h);
       mergeFlooKnowledge(p,h);

@@ -1,3 +1,5 @@
+import {registerMapleYardMushrooms,mapleYardMushroomPicked} from './maple-yard-mushrooms.mjs';
+import {drawMushroomPickPrompt} from './wild-plant-harvest.mjs';
 import {WILDS_OVERLOOK} from './overlook-maze-layout.mjs';
 import {drawCarTireTracks} from './car-tire-tracks.mjs';
 import {drawBurningTracks} from './car-time-art.mjs';
@@ -155,13 +157,14 @@ function wires(c,g,bounds,frame){
 let pavement,grassAt;
 const mapLayers=new Map();
 const cover=[],plants=[];
+function drawCourtPlant(c,p,g){if(mapleYardMushroomPicked(g,p))return;drawForestAsset(c,p,g.time,g);if(p.mapleYardMushroom)drawMushroomPickPrompt(c,g,p);}
 function meadow(c,bounds,g){
  const visible=p=>p.x>=bounds.left-24&&p.x<=bounds.right+24&&p.y>=bounds.top-24&&p.y<=bounds.bottom+24;
  drawLandscapeCover(c,{forestLandscape:{cover,seed:533},bloom:3,time:g.time,weather:g.weather},visible);
  for(const p of plants){
   if(!visible(p))continue;
   if(p.kind==='short_grass')drawGrassProp(c,p,g.time,'forest',g);
-  else drawForestAsset(c,p,g.time,g);
+  else drawCourtPlant(c,p,g);
  }
 }
 
@@ -175,6 +178,18 @@ function drawTerrain(c,western){
   ground(pen);
   const im=pen.getImageData(0,0,pavement.width,pavement.height),pixels=im.data;
   const lawn=new Uint8Array(im.width*im.height);
+  // Rasterize stock house/porch footprints once, with a short root
+  // clearance. This masks only outdoor vegetation, not the lawn color
+  // under a closed roof or intentionally furnished potted plants.
+  // Use a temporary sentinel in the existing lawn mask, not another full raster.
+  for(const b of cottages){
+   const regions=[{x:b.left,y:b.top,w:b.right-b.left,h:b.front-b.top},b.porch].filter(Boolean);
+   for(const f of regions){
+    const x0=Math.max(0,Math.floor((f.x-10-court.left)/2)),x1=Math.min(im.width,Math.ceil((f.x+f.w+10-court.left)/2));
+    const y0=Math.max(0,Math.floor((f.y-10-court.top)/2)),y1=Math.min(im.height,Math.ceil((f.y+f.h+10-court.top)/2));
+    for(let v=y0;v<y1;v++)lawn.fill(2,v*im.width+x0,v*im.width+x1);
+   }
+  }
   let seed=533;
   // Use the original lawn fill as an exclusion mask for the native meadow.
   for(let y=0;y<im.height;y+=4)for(let x=0;x<im.width;x+=4){
@@ -188,9 +203,10 @@ function drawTerrain(c,western){
     const noise=((seed>>>28)-7)*.55+(pixels[i]===72?(tone-.5)*18:0);
     const fleck=(seed&63)===0?-12:(seed&63)===1?10:0;
     const grain=sand?(detail-.5)*14+fleck:0;
-    if(grass){lawn[i/4]=1;pixels[i]=82;pixels[i+1]=115;pixels[i+2]=54;}
+    const inside=lawn[i/4]===2;lawn[i/4]=0;
+    if(grass){lawn[i/4]=inside?0:1;pixels[i]=82;pixels[i+1]=115;pixels[i+2]=54;}
     else for(let k=0;k<3;k++)pixels[i+k]+=grain+noise;
-    if(!grass)continue;
+    if(!grass||inside)continue;
     if((seed>>>23)<=8&&court.left+u*2>X(130)&&court.top+v*2>Y(155)&&
        creekDistance(court.left+u*2,court.top+v*2)<unit*7+8)continue;
     if((seed>>>23)<(detail>.57?6:2)){
@@ -209,6 +225,7 @@ function drawTerrain(c,western){
 
    }
   }
+  registerMapleYardMushrooms(plants);
   pen.putImageData(im,0,0);
   const allowed=(_,x,y)=>{
    const u=Math.floor((x-court.left)/2),v=Math.floor((y-court.top)/2);
@@ -266,12 +283,12 @@ function drawParkChess(c,objects){
 function streetVehicle(c,v,g){
  if(sameCarEra(g,null,v))drawHouseCar(c,v,g);
 }
-export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},animator,blades){
+export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},animator,blades,dynamicCastShadows=false){
  const western=g.trainTest?.finalGame?.western;
  drawTerrain(c,western);
  if(!mini){
   if(!western&&!blades?.(grassAt))meadow(c,bounds,g);
-  else if(!western)for(const plant of plants)if(plant.kind!=='short_grass'&&plant.x>bounds.left-40&&plant.x<bounds.right+40&&plant.y>bounds.top-40&&plant.y<bounds.bottom+40)drawForestAsset(c,plant,g.time,g);
+  else if(!western)for(const plant of plants)if(plant.kind!=='short_grass'&&plant.x>bounds.left-40&&plant.x<bounds.right+40&&plant.y>bounds.top-40&&plant.y<bounds.bottom+40)drawCourtPlant(c,plant,g);
   for(const v of g.trainTest?.finalGame?.courtCars||[])if(sameCarEra(g,null,v))objects.push({depth:v.y,courtPaint:pen=>streetVehicle(pen,v,g)});
  }
  if(!mini)drawWoodlandRim(c,bounds,g,objects,ground);
@@ -299,7 +316,9 @@ export function drawCourt(c,bounds,objects,mini=false,g={time:0,players:[]},anim
    if(type==='house'&&!mini&&openCottage(c,item,g,objects))continue;
    if(type==='tree'&&!mini)shadeTree(c,item,g);
    if(type==='sign')disc(c,'#24361755',X(x)+2,depth,10,4);
-   else if(type!=='pole')disc(c,'#24361755',X(x)+4,depth+2,type==='tree'?62:type==='house'?w*unit*.49:type==='play'?w*unit*.42:w*.46,type==='play'?6:15);
+   // Swing frames/seats and Maple grove trees already cast true projected shadows.
+   // Keep their legacy blobs only in the Simple style and static map preview.
+   else if(type!=='pole'&&!(dynamicCastShadows&&!mini&&(type==='tree'||type==='play'&&w>7)))disc(c,'#24361755',X(x)+4,depth+2,type==='tree'?62:type==='house'?w*unit*.49:type==='play'?w*unit*.42:w*.46,type==='play'?6:15);
    objects.push({depth,courtPaint:pen=>{pen.save();draw(pen,item,type,mini,g);pen.restore();}});
   }
  }

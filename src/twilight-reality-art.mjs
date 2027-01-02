@@ -95,7 +95,7 @@ export function paintTwilightGroundPool(animator,c,actor,time,size){
   const view=animator.twilightReality;
   if(!actor||actor.hp<=0||actor.swimming||actor.carriedBy||actor.groundHeight>0||actor.jumpHeight>0||
      actor.enemySand||actor.sandLost||actor.wildSlimeRole==='boss'||actor.tickTockCrocodile||actor.rainwright||
-     actor.hunterPet||actor.reedwatchFighter||actor.kind==='imp'||actor.kind==='bat'||actor.kind==='succubus'||
+     actor.hunterPet||actor.reedwatchFighter||actor.kind==='imp'||actor.kind==='bat'||['succubus','succubus_humanoid'].includes(actor.kind)||
      twilightActorRole(view,c,actor)!=='monster'||view.prepaintedFootLights.has(actor.id))return;
   paintTwilightFootGlow(animator,c,actor,time,size,true);
   view.prepaintedFootLights.add(actor.id);

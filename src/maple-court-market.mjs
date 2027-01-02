@@ -1,4 +1,4 @@
-import {yardPose,yardAction,paintYardScooter} from './maple-yard-art.mjs';
+import {yardPose,yardAction,paintYardScooter,paintYardBicycleShadow} from './maple-yard-art.mjs';
 import {pioneerDress} from './maple-trade-art.mjs';
 import {breadSign,lemonSign,bakeryMat} from './maple-court-trim.mjs';
 import {drawVisits} from './maple-visit-art.mjs';
@@ -9,7 +9,7 @@ import {speechMouth} from './dialogue-mouth.mjs';
 import {courtSeatPose} from './maple-court-life.mjs';
 import {X,Y,seats,inCottage,earlyBird} from './maple-court.mjs';
 import {drawEarlyBirdFacade,paintCafeTable,paintCafeChair,paintCafePlanter,paintCafeUmbrella,paintCafeStage,paintCafeLamp,paintCafeBorder} from './early-bird-art.mjs';
-import {neighbors,residents,standOpen} from './maple-court-people.mjs';
+import {neighbors,residents,lemonadeServer,lemonadeHours} from './maple-court-people.mjs';
 import {drawShopShell} from './diagon-shop-architecture.mjs';
 import {SHOP_FRONTAGES} from './diagon-shop-frontages.mjs';
 import {drawBrinebellFixture} from './brinebell-fixture-art.mjs';
@@ -75,9 +75,11 @@ export function drawMarket(bounds,g,objects,mini,animator){
    anchorX:actor.x-(truck?26:0),anchorY:actor.y-(truck?97:55),bounds,maxWidth:200}));
  }
  const x=X(76),y=Y(101);
- if(!t.finalGame.western&&standOpen(g)&&visible(x,y,130)){
+ if(!t.finalGame.western&&visible(x,y,130)){
   queue(y-23,c=>{fixture(c,g,'awning',x,y-10,105,90);lemonSign(c,x,y-80);});
-  queue(y+7,c=>counter(c,g,x,y));
+  queue(y+7,c=>{counter(c,g,x,y);
+   if(!lemonadeServer(g)){const label=lemonadeHours.replace('–','-');c.fillStyle='#e2ca92';c.fillRect(x-36,y+13,72,10);drawPixelChatText(c,label,x-Math.floor(pixelChatTextWidth(label)/2),y+15,'#513926');}
+  });
  }
  if(!animator)return;
  const actors=residents(g);
@@ -89,7 +91,7 @@ export function drawMarket(bounds,g,objects,mini,animator){
   const speech=lines[a.id]?.until>=t.time||a.job?null:a.speech||homeSpeech(neighbors[i],a,actors,(g.sky?.elapsed||0)%480);
   queue(home?.depth??(seat?.swing?seat.base+7:a.y),c=>{
    const speaker=speech?{...pose,speechMouth:speechMouth(speech,g.time%3)}:pose;
-   c.save();if(a.yardUse?.action==='scoot')paintYardScooter(c,a,speaker);paintResident(c,speaker,g.time,animator);
+   c.save();if(a.yardUse?.action==='scoot')paintYardScooter(c,a,speaker);else if(a.yardUse?.action==='ride')paintYardBicycleShadow(c,a,speaker);paintResident(c,speaker,g.time,animator);
    if(a.job)pioneerDress(c,a);else yardAction(c,a,g.time);
    c.restore();
   });

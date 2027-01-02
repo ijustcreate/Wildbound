@@ -1,6 +1,7 @@
 // Solid equipment and its work positions share one definition, in street units.
 // The last four fields give the footprint and the height for cast shadows.
 import {PARK_SHIFT} from './maple-park-layout.mjs';
+export const LEFT_NEIGHBOR_BALL_KEY='yard:0:4';
 const plans=[
  [['grill',49,-4,44,26,36],['picnic',55,-4,52,30,19],['chair',55,-1.6,21,21,22,2],
   ['bike',67,-3,0,0,0],['ball',61,-3,0,0,0],['sand',89,-3,96,59,6],['scooter',84,-7,30,12,27]],
@@ -16,7 +17,7 @@ const plans=[
 ];
 // [station, activity, standing offset X/Y in pixels, facing X/Y]
 const roles=[
- [[0,'grill',0,26,0,-1],[2,'picnic',0,22,0,-1],[3,'ride',0,0,1,0],[4,'bounce',0,0,0,1]],
+ [[0,'grill',0,26,0,-1],[2,'picnic',0,22,0,-1],[3,'ride',0,0,1,0],[4,'watch',0,24,0,-1]],
  [[0,'rally',-69,0,1,0],[0,'rally',69,0,-1,0]],
  [[0,'repair',0,25,0,-1]],
  [[1,'read',0,23,0,1]],

@@ -195,6 +195,19 @@ export function tickCaptain(g, e, targets, dt, stats = {}, beh = {}) {
   e.faceX = (target.x - e.x) / d;
   e.faceY = (target.y - e.y) / d;
   const visible = clearShot(g, e, target);
+  // Native startJump/tickJump is already owned by Game. During its physical
+  // airborne approach, keep the authored jump through landing and do not
+  // begin an incompatible grounded bash/charge animation mid-leap.
+  if(e.jumpHeight>0){
+    e.state="hunt";e.animationAction="jump";e.poseTime=null;
+    if(beh.hunt!==false&&d>52){
+      const step=Math.min(d-52,e.speed*dt*(e.rooted>0?.45:1));
+      e.moving=visible?g.moveActor(e,e.faceX*step,e.faceY*step)>0:false;
+      if(!visible)navigateEnemy(g,e,target,dt);
+    }
+    return;
+  }
+  if(e.landTime>0){e.animationAction="land";e.poseTime=null;e.state="hunt";return;}
   if (
     visible &&
     beh.melee !== false &&

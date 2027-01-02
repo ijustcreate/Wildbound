@@ -1,3 +1,4 @@
+import {spawnBlackHole,tickBlackHoles,blackHoleCapturesXP} from './black-hole-wand.mjs';
 import {dropOlthoiForgeMaterial} from './olthoi-forge-items.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {dispatchDialogueInput} from './dialogue-input.mjs';
@@ -66,7 +67,7 @@ import {activeLevelUp,startLevelUp} from './level-up.mjs';
 import {pickWildMushroom} from './wild-plant-harvest.mjs';
 import {carvePumpkin,pickPumpkin} from './pumpkins.mjs';
 import {useChristmasItem,interactToyTrain,hitToyTrain} from './christmas.mjs';
-import {ensureSkeletonEquipment} from './skeleton-equipment.mjs';
+import {ensureSkeletonEquipment,isSkeletalArcherKind,chooseArmoredArcherVariant} from './skeleton-equipment.mjs';
 import {hitSilkfallEggProjectile} from './silkfall-floor-eggs.mjs';
 import {damageStructureProjectile} from './structure-destruction.mjs';
 import {damageOverlookProjectile} from './overlook-maze.mjs';
@@ -311,6 +312,11 @@ export function canSee(g, a) {
 }
 export const adventureMethods = {
   configureCreature(e, refresh = true) {
+    // Retire the old copper fox visual on fresh stock spawns without changing its saved identity, temperament, stats, encounter or population.
+    if(!refresh&&e.kind==='fox'&&!e.rigOverride&&(!e.sprite||e.sprite==='fox'))e.sprite='forest_fox';
+    // Retarget only fresh stock panthers; named actors, saved and custom rigs remain compatible.
+    if(!refresh&&e.kind==='panther'&&!e.rigOverride&&!creatures.panther?.edited&&(!e.sprite||e.sprite==='panther'))e.sprite='night_stalker';
+    if(!refresh&&(e.wildSpawnKey||e.boundlessThreat))chooseArmoredArcherVariant(e,e.wildSpawnKey??`${e.group}:${e.id}`);
     ensureSkeletonEquipment(e);
     const c = creatures[e.kind];
     if (!c) return;
@@ -542,7 +548,7 @@ export const adventureMethods = {
     if (
       p.hp <= 0 ||
       p.room ||
-      !this.xpOrbs.includes(orb) ||
+      !this.xpOrbs.includes(orb) || blackHoleCapturesXP(this,orb) ||
       dist(p, orb) > 24 ||
       this.time < orb.readyAt
     )
@@ -1434,7 +1440,9 @@ export const adventureMethods = {
       }
       if (edge("portal") && !p.ui) this.portal(p);
       if (edge("inventory")) {
-        if (p.ui) p.ui = null;
+        // Tarot abandonment is a dialogue decision, not direct UI disposal.
+        if(p.ui?.hogsmeadeNpc==='tavern-tarot-witch')this.inventoryAction(p,'close');
+        else if (p.ui) p.ui = null;
         else this.openInventory(p);
       }
       if(!p.ui)tickSalvage(this,p,false,dt);
@@ -1486,7 +1494,7 @@ export const adventureMethods = {
           p.previousInput={...i};continue;
         }
         const aimFollower=controlledFollower(this,p);
-        if(this.openingBoard)faceOpeningBoard(p);else if (!p.sleeping) updateAimFacing(p,i,aimFollower?(['golem','imp','fire_elemental','water_elemental'].includes(aimFollower.kind)||FELINE_CONTROL_KINDS.has(aimFollower.kind)||aimFollower.kind==='archer'&&itemKind(p.equipment?.hand1)==='bow'):undefined);
+        if(this.openingBoard)faceOpeningBoard(p);else if (!p.sleeping) updateAimFacing(p,i,aimFollower?(['golem','imp','fire_elemental','water_elemental'].includes(aimFollower.kind)||FELINE_CONTROL_KINDS.has(aimFollower.kind)||isSkeletalArcherKind(aimFollower.kind)&&itemKind(p.equipment?.hand1)==='bow'):undefined);
         p.bowAiming = !!(i.block && (hasAimWeapon(p)||['golem','imp','fire_elemental','water_elemental'].includes(aimFollower?.kind)||FELINE_CONTROL_KINDS.has(aimFollower?.kind)) && !p.swimming && !p.sleeping && !this.openingBoard);
         updateBowAimBlend(p,this.openingBoard?{}:i,dt);
         if (edge("interact"))p.interactAnimation=.35;
@@ -1642,7 +1650,7 @@ export const adventureMethods = {
           return;
         }
         if(p.heldChickenId||p.chickenThrowTime>0){if(i.attack&&!old.attack)throwHeldChicken(this,p);p.charge=0;p.pounceAimActive=false;p.pounceAim=null;return;}
-        const controlled=controlledFollower(this,p);const swordReady=swordLoadout(p)&&!controlled&&!p.ui&&!p.room&&p.hp>0&&!p.stun&&!p.frozen&&!p.sleeping&&!p.consumeInput&&!p.swimming&&!p.heldChickenId;
+        const controlled=controlledFollower(this,p);if(controlled?.kind==='ogre'&&(!i.attack||p.ui||p.swimming||p.stun||p.frozen))delete controlled.ogreHeldCharge;const swordReady=swordLoadout(p)&&!controlled&&!p.ui&&!p.room&&p.hp>0&&!p.stun&&!p.frozen&&!p.sleeping&&!p.consumeInput&&!p.swimming&&!p.heldChickenId;
         p.swordChargeAim=!!(swordReady&&!p.attack&&i.attack&&(i.block||i.holdPosition)&&!this.openingBoard);
         if(p.swordChargeAim||p.swordDash||p.swordFacing&&p.attack>0)p.blocking=false;
         // A controlled sword-bearing companion uses its own native attack, not the hero sword gate.
@@ -1658,6 +1666,7 @@ export const adventureMethods = {
             const n=Math.hypot(p.faceX||0,p.faceY||0)||1,range=55+Math.min(1,p.charge/1.2)*125;
             p.pounceAim={x:p.x+(p.faceX||0)/n*range,y:p.y+(p.faceY||0)/n*range,range};
           }else p.pounceAim=null;
+          if(controlled?.kind==='ogre'&&!controlled.controlledAttack&&controlled.cooldown<=0&&p.charge>=.18){controlled.ogreHeldCharge=Math.min(1,p.charge/.72);controlled.moving=false;}
           if(controlled?.kind==='golem'&&p.charge>=.52){
             controlled.state='rocklift';controlled.animationAction=null;controlled.moving=false;
             controlled.rockGrabCharge=Math.max(0,Math.min(1,(p.charge-.52)/.68));
@@ -1692,6 +1701,11 @@ export const adventureMethods = {
       else if(damageEnemy(target,impact.damage,'magic',{g:this,p:caster,shot:impact})>0){
         target.killedBy=caster.id;
         target.ritualKill=false;
+      }
+    });
+    tickBlackHoles(this,dt,playerCombatTargets,(target,amount,caster,shot)=>{
+      if(damageEnemy(target,amount,'magic',{g:this,p:caster,shot,secondary:true})>0){
+        target.killedBy=caster.id;target.ritualKill=false;
       }
     });
     this.spells ||= [];
@@ -1836,10 +1850,10 @@ export const adventureMethods = {
         if(a.z<38&&damageDebug[a.hostile?'enemy':'player'])traceCircle(this,a.hostile?'enemy':'player',a.x,a.y,a.hostile?16:19,'Arrow • standard center probe, z < 38',a,'sample');
         const target = a.hostile
           ? [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(p=>p.pet)].find((p) => !p.room && p.hp > 0 && !isCharmed(p) && !trainOutsideCombatBlocked(this,a,p) && samePirateCombatFloor(a,p) && hogwartsDuelTargetRule(this,a,p)!==false && dist(p, a) < 16 && (sustainedFlight(p)?hostileArrowCanHitFlight(a,p):a.z<38) && clearShot(this,a,p))
-          : playerCombatTargets(this,a,nearShot(a,19)).find((e) => e.kind==='anaconda'?anacondaProjectileHit(this,e,a,1,a.z):e.hp > 0 &&
+          : playerCombatTargets(this,a,nearShot(a,19)).find((e) => e.id!==a.sourceFollowerId&&(e.kind==='anaconda'?anacondaProjectileHit(this,e,a,1,a.z):e.hp > 0 &&
             (e.kind==='bee_hive'&&e.lavenderHiveKey ? lavenderHiveArrowHit(e,a) : e.smokeMonsterRole ? a.z>0&&smokeMonsterProjectileHit(e,a,a.z,1) : e.practiceTarget
               ? a.z>0 && Math.hypot(a.x-e.x,(a.y-a.z)-(e.y-(e.practiceHitHeight??18)))<(e.practiceHitHeight===undefined?23:e.hitRadius)
-              : dist(e,a)<(e.tickTockCrocodile?57:e.wildSlimeRole==='boss'||e.kind==='xeno_queen'?e.hitRadius:19) && a.z<38) && clearShot(this,a,e));
+              : dist(e,a)<(e.tickTockCrocodile?57:e.wildSlimeRole==='boss'||e.kind==='xeno_queen'?e.hitRadius:19) && a.z<38) && clearShot(this,a,e)));
         if (target && (target.practiceTarget || target.smokeMonsterRole || target.kind==='bee_hive'&&target.lavenderHiveKey || a.z < 38 || a.hostile&&sustainedFlight(target)&&hostileArrowCanHitFlight(a,target))) {
           if(damageDebug[a.hostile?'enemy':'player']&&!target.smokeMonsterRole&&target.kind!=='anaconda'){
             if(!a.hostile&&target.practiceTarget)traceCircle(this,'player',a.x,a.y-a.z+(target.practiceHitHeight??18),target.practiceHitHeight===undefined?23:target.hitRadius,'Arrow • projected practice probe',a,'sample');
@@ -1990,6 +2004,8 @@ export const adventureMethods = {
     const aim = aimedDirection(this, p, origin, 0.18);
     const spellScale=phylacteryBonus(p);
     const damage=Math.round((def.damage+stat(p,'damageBonus')+stat(p,'spellDamage'))*(1+strength)*Math.max(.1,comboDamage||1)*spellScale*giantDamageScale(p));
+    if(def.eventideWand&&charge>=.62&&(p.bowAiming||p.imperioAimOnRelease)&&!origin.deckShot&&
+       spawnBlackHole(this,p,origin,aim,damage,charge))return true;
     if(def.telequaryBatWand){
       const count=strength>.28?Math.min(15,2+Math.floor(strength*13)):1;
       const center={x:origin.x+aim.x*180,y:origin.y+aim.y*180};
@@ -2022,6 +2038,7 @@ export const adventureMethods = {
       visualScale:spellScale,
       structureCharge: strength,
       ...(def.stormglass?{stormglass:true,stormCharge:Math.max(0,Math.min(1.2,charge))}:{}),
+      ...(def.eventideWand?{eventideBolt:true}:{}),
       damage,
       color: magicBoltColor(def),
       glow: magicBoltGlow(def),
@@ -2071,7 +2088,7 @@ export const adventureMethods = {
       angleJitter,
       damage:
         shrinkingScale(p)*giantDamageScale(p)*((ITEMS[p.equipment.hand1]?.damage || 18)+stat(p,'damageBonus')) * (2 / 3 + (strength * 4) / 3)*(1+stat(p,'bowDamage')),
-      owner: p.id,
+      owner: p.id,sourceFollowerId:p.directArcherSourceId??p.controlledFollowerId,
     });
     }
     this.persist();
@@ -2223,7 +2240,7 @@ export const adventureMethods = {
       this.dropLoot(e.x,e.y+8,'anaconda_fang',1,'Anaconda remains');
     if (e.lanternBearer)
       this.dropLoot(e.x, e.y - 18, "lantern", 1, "Skeleton lantern", true);
-    if (!gearDropped&&e.kind==='archer'&&this.random()<.025) {
+    if (!gearDropped&&isSkeletalArcherKind(e.kind)&&this.random()<.025) {
       this.dropLoot(e.x, e.y, "bow", 1, "Archer drop");
     }
     if(cfg?.behaviors?.ranged&&(cfg.aiKind||e.kind)!=='skeleton_wizard'){

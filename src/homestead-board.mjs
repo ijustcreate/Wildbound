@@ -1,3 +1,4 @@
+import {beginBoardDisplacementTutorial} from './board-displacement-tutorial.mjs';
 import {applyTimedStatus} from './timed-status.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
 import {BOARD_FINALE_EVENT,boardFinaleHoldLabel} from './board-finale-art.mjs';
@@ -321,7 +322,7 @@ function resolveLanding(g,s,view){
  const final=g.trainTest.finalGame;
  const travel=wildBoardPortal.travelTotals.includes(r.total);
  const openingLion=final&&!final.lionDrawn;
- const lionCard=openingLion&&{id:'piano-lion',site:'home',name:'The Lion on the Keys',mode:'defeat',actors:['lion'],
+ const lionCard=openingLion&&{id:'piano-lion',site:'home',name:'The Lion',mode:'defeat',actors:['lion'],
   verse:'A golden mane stirs on the keys.\nBring the lion to its knees.',steps:['Defeat the lion.']};
  let card=openingLion&&!travel?lionCard:travel&&s.forecast&&boardSites[s.forecast.site]?s.forecast:drawWildBoardCard(g,s,travel);
  if(travel&&final&&!final.opened)card=structuredClone(firstHunt);
@@ -515,6 +516,7 @@ export function tickHomesteadBoard(g,dt,inputs={}){
    if(landing){
     moveBoardTraveler(g,p,{...landing,room:quest.room});
     if(g.trainTest.finalGame)markWildboundPorted(p);
+    beginBoardDisplacementTutorial(g,p);
     quest.travelers.push(p.id);
    }else g.message?.('No clear landing. The portal remains open.');
    return false;
@@ -570,7 +572,7 @@ function resolveHomesteadPortal(g,s,portal,p,dismissedPlayerId,party){
     final.opened=true;final.boardArrival={x:spot.x,y:spot.y};revealFinalGround(final,spot.x,spot.y);
     g.message?.('The garden mist breaks. The path home is yours to find.');
    }
-   party.forEach((hero,i)=>{moveBoardTraveler(g,hero,{...landings[i],room:portal.room});if(final)markWildboundPorted(hero);});
+   party.forEach((hero,i)=>{moveBoardTraveler(g,hero,{...landings[i],room:portal.room});if(final)markWildboundPorted(hero);beginBoardDisplacementTutorial(g,hero);});
    const q=inBoardRoom(g,portal.room,()=>beginBoardEncounter(g,s,portal.card,spot,p.id,portal.home));
    q.travelers=[...new Set([...q.travelers,...party.map(hero=>hero.id)])];
    if(portal.card.id===firstHunt.id)inBoardRoom(g,null,()=>{
@@ -592,6 +594,7 @@ function resolveHomesteadPortal(g,s,portal,p,dismissedPlayerId,party){
   for(const [i,q] of party.entries())Object.assign(q,{x:positions[i].x,y:positions[i].y,room:null,swimming:false,underBridge:false,trainDeck:false,trainGround:0,trainVisualLift:0,
    jumpHeight:0,jumpVelocity:0,groundHeight:0,moving:false,walking:false,moveSpeed:0,diveDepth:0,ui:null});
   spellTransition(g,party,{effect:'portkey'});
+  for(const hero of party)beginBoardDisplacementTutorial(g,hero);
   const encounter=portal.encounter&&spawnHomesteadBoardEncounter(g,p.id);
   g.message?.(`${p.name} landed near ${spot.name}. Return to the Homestead board for your next roll.${encounter?` A ${encounter.kind} was drawn to the Homestead trail.`:''}`);
  }else if(p)g.message?.('The portal closed without finding a clear landing.');

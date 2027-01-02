@@ -6,6 +6,24 @@ import {sketchBiome} from './wild-lands-geography.mjs';
 import {WILD_LANDS_SITES} from './wild-lands-content.mjs';
 
 // Diagnostic DOM updates are throttled; no profiling state enters saved games.
+// Existing renderer's detail profiler is opt-in. Scope the flag exactly to
+// the measured draw (including split children); no save/profile field writes
+// and no per-subject timestamps while the diagnostic overlay is off.
+export function withPerformanceTravelDetail(game,draw){
+ const t=game.trainTest;
+ if(!t)return draw();
+ const had=Object.hasOwn(t,'profileTravel'),prior=t.profileTravel;
+ t.profileTravel=true;
+ try{return draw();}finally{if(had)t.profileTravel=prior;else delete t.profileTravel;}
+}
+const coarseStages=new Set(['setup','props','terrain','ground-stations-track','subjects','effects-hud']);
+export function travelDrawDetailLines(costs,views=1){
+ const top=Object.entries(costs||{}).filter(([name,time])=>name.endsWith('Ms')&&Number.isFinite(time)&&time>0)
+  .sort((a,b)=>b[1]-a[1]).slice(0,4).map(([name,time])=>name.slice(0,-2).replace(/([A-Z])/g,' $1').toLowerCase()+' '+time.toFixed(1)+' ms');
+ if(!top.length)return [];
+ const title='Draw detail'+(views>1?' (last pane)':'');
+ return [title+' · '+top.slice(0,2).join(' · '),...(top.length>2?['  '+top.slice(2).join(' · ')]:[])];
+}
 const heaviest = costs => Object.entries(costs||{}).filter(([,time])=>Number.isFinite(time))
   .sort(([,a],[,b])=>b-a).slice(0,2).map(([name,time])=>`${name} ${time.toFixed(1)} ms`).join(' · ');
 
@@ -73,9 +91,10 @@ export function performanceLines(metrics,{game={},screen='',paused=false,canvas,
     lines.push(`Train ${Math.round(train.speed||0)} px/s · ${views} ${views===1?'view':'views'}`);
     const stream=train.streamCoverage;
     if(stream)lines.push(`Chunk work queued · ground ${stream.groundPending||0} · props ${stream.propPending||0} · grass ${stream.grassPending||0}`);
-    const update=heaviest(train.updateCosts),draw=heaviest(train.drawCosts);
+    const update=heaviest(train.updateCosts),draw=heaviest(Object.fromEntries(Object.entries(train.drawCosts||{}).filter(([name])=>coarseStages.has(name))));
     if(update)lines.push(`Last train update · ${update}`);
     if(draw)lines.push(`Last train draw · ${draw}`);
+    lines.push(...travelDrawDetailLines(train.drawCosts,views));
   }
   if(canvas)lines.push(`Canvas ${canvas.width}×${canvas.height} · backing pixels`);
   if(memory?.usedJSHeapSize)lines.push(`JS heap ${fmt(memory.usedJSHeapSize/1048576)} / ${fmt(memory.jsHeapSizeLimit/1048576)} MiB`);

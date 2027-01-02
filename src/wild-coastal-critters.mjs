@@ -2,7 +2,8 @@ import {TWILIGHT_LIGHTHOUSE} from './wildbound-twilight-edge.mjs';
 import {lighthouseShoreRadius,twilightLighthouseSurface} from './wildbound-twilight-lighthouse.mjs';
 import {sandpiperHomes,tickSandpiper,drawSandpiper} from './sandpiper-coast.mjs';
 import {MAPLE_NORTH_RIVER} from './maple-north-river.mjs';
-import {onCourt,courtWater,X,Y} from './maple-court.mjs';
+import {onCourt,courtWater,X,Y,offCourt,onCourtBridge,courtBlocked,creek} from './maple-court.mjs';
+import {courtMaterial} from './maple-ground.mjs';
 import {drawBeachGull} from './beach-art.mjs';
 import {tickPelicanFlight,pelicanShadow} from './pelican-flight.mjs';
 import {drawCoastalCritter,tickCoastalCritter} from './coastal-critters.mjs';
@@ -25,7 +26,34 @@ export function mapleFishHabitat(x,y){
  const north=MAPLE_NORTH_RIVER,inNorth=x>=north.left+margin&&x<=X(245)-margin&&y>=north.top+margin&&y<=north.bottom-margin; if(!inNorth&&(x<X(129)+margin||x>X(320)-margin||y<Y(110)+margin||y>Y(400)-margin))return false;
  return [-margin,0,margin].every(dx=>[-margin,0,margin].every(dy=>courtWater(x+dx,y+dy)==='water'));
 }
+// The town overlays unrelated Wild Lands geography. Ground crabs may
+// inhabit only the visible creek or ornamental pond's grass/shallow banks.
+const BANK_PROBES=[[24,0],[-24,0],[0,24],[0,-24],[17,17],[-17,17],[17,-17],[-17,-17]];
+export function mapleCrabHabitat(x,y){
+ if(offCourt(x,y,10)||onCourtBridge(x,y,4))return false;
+ const surface=courtWater(x,y);
+ if(surface==='water'||surface==='grass'&&courtMaterial(x,y)!=='grass'||courtBlocked(x,y,4))return false;
+ const other=surface==='grass'?'shallow':'grass';
+ return BANK_PROBES.some(([dx,dy])=>courtWater(x+dx,y+dy)===other);
+}
+function mapleCrabHomes(){
+ const homes=[];
+ const centers=[[X(168.5),Y(43.5)],...[2,4,7,10,13].map(i=>[X(creek[i][0]),Y(creek[i][1])])];
+ for(const [i,[cx,cy]] of centers.entries()){
+  let spot=null,best=Infinity;
+  for(let dy=-144;dy<=144;dy+=16)for(let dx=-144;dx<=144;dx+=16){
+   const x=cx+dx,y=cy+dy,d=Math.hypot(dx,dy);
+   if(d>=best||homes.some(a=>Math.hypot(a.x-x,a.y-y)<60)||!mapleCrabHabitat(x,y))continue;
+   spot={x,y};best=d;
+  }
+  if(spot)homes.push({...animal('crab','maple-bank-crab:'+i,spot.x,spot.y,wildHash(i+191,47)),mapleCrab:true});
+ }
+ return homes;
+}
 const activeFish=(t,a)=>a.kind!=='fish'||(onCourt(t)?a.mapleFish===true&&mapleFishHabitat(a.x,a.y):!a.mapleFish);
+const activeCrab=(t,a)=>a.kind!=='crab'||(onCourt(t)?a.mapleCrab===true&&mapleCrabHabitat(a.x,a.y):!a.mapleCrab);
+const activeCoastal=(t,a)=>activeFish(t,a)&&activeCrab(t,a);
+const crabDestination=(t,a,x,y)=>onCourt(t)?a.mapleCrab===true&&mapleCrabHabitat(x,y):!a.mapleCrab&&wildCoastalHabitat(t.design,'crab',x,y);
 const fishDestination=(t,a,x,y)=>onCourt(t)?a.mapleFish===true&&mapleFishHabitat(x,y):
  !a.mapleFish&&wildCoastalHabitat(t.design,'fish',x,y);
 
@@ -159,7 +187,11 @@ function refresh(t,field,players){
    if(distance<WAKE_RADIUS)candidates.push({home,distance});
   }
  }
- const sorted=candidates.sort((a,b)=>a.distance-b.distance),regular=sorted.filter(({home})=>home.kind!=='sandpiper').slice(0,MAX_ACTIVE),pipers=onCourt(t)?[]:sorted.filter(({home})=>home.kind==='sandpiper').slice(0,MAX_SHOREBIRDS);
+ if(onCourt(t)){
+  if(!field.homeCache.has('maple-crabs'))field.homeCache.set('maple-crabs',mapleCrabHomes());
+  for(const home of field.homeCache.get('maple-crabs'))if(!(caught[home.id]>t.time)&&near(home)<WAKE_RADIUS)candidates.push({home,distance:near(home)});
+ }
+ const sorted=candidates.filter(({home})=>activeCoastal(t,home)).sort((a,b)=>a.distance-b.distance),regular=sorted.filter(({home})=>home.kind!=='sandpiper').slice(0,MAX_ACTIVE),pipers=onCourt(t)?[]:sorted.filter(({home})=>home.kind==='sandpiper').slice(0,MAX_SHOREBIRDS);
  field.animals=[...regular,...pipers].filter(({home})=>!onCourt(t)||home.kind!=='fish').map(({home})=>old.get(home.id)||{...home});
 }
 
@@ -203,10 +235,11 @@ export function tickWildCoastalCritters(g,dt){
  const step=Math.min(.1,field.elapsed);
  field.elapsed=0;
  for(const a of [...field.animals,...field.releases]){
-  if(!activeFish(t,a)){
+  if(!activeCoastal(t,a)){
    // Keep a release scoped to its original scene. Recover from a stale
    // position only if its original home is genuinely submerged.
    if(a.mapleFish&&onCourt(t)&&mapleFishHabitat(a.homeX,a.homeY))Object.assign(a,{x:a.homeX,y:a.homeY,moving:false});
+   else if(a.mapleCrab&&onCourt(t)&&mapleCrabHabitat(a.homeX,a.homeY))Object.assign(a,{x:a.homeX,y:a.homeY,moving:false});
    else continue;
   }
   if(a.kind==='pelican')continue;
@@ -215,13 +248,13 @@ export function tickWildCoastalCritters(g,dt){
   const owner=a.releasedOwner==null?null:g.players.find(p=>p.id===a.releasedOwner&&!p.room&&p.hp>0);
   const target=owner&&Math.hypot(owner.x-a.x,owner.y-a.y)>25?owner:null;
   tickCoastalCritter(g,a,step,t.time,target,(_,kind,x,y)=>
-   (a.releasedOwner!=null||Math.hypot(x-a.homeX,y-a.homeY)<84)&&(kind==='fish'?fishDestination(t,a,x,y):wildCoastalHabitat(t.design,kind,x,y)));
+   (a.releasedOwner!=null||Math.hypot(x-a.homeX,y-a.homeY)<84)&&(kind==='fish'?fishDestination(t,a,x,y):kind==='crab'?crabDestination(t,a,x,y):wildCoastalHabitat(t.design,kind,x,y)));
  }
 }
 
 export function wildCoastalAnimals(g){
  const field=active(g)&&runtime.get(g.trainTest);
- return field?[...field.animals,...field.releases].filter(a=>activeFish(g.trainTest,a)):[];
+ return field?[...field.animals,...field.releases].filter(a=>activeCoastal(g.trainTest,a)):[];
 }
 
 export function drawWildCoastalCritters(c,g,visible,animator=null){
@@ -262,7 +295,7 @@ export function wildCoastalReleaseSpot(g,p,kind){
  let best=81,spot=null;
  for(let dy=-80;dy<=80;dy+=16)for(let dx=-80;dx<=80;dx+=16){
   const distance=Math.hypot(dx,dy),x=p.x+dx,y=p.y+dy;
-  if(distance>=best||!(kind==='fish'&&onCourt(g.trainTest)?mapleFishHabitat(x,y):wildCoastalHabitat(d,kind,x,y)))continue;
+  if(distance>=best||!(onCourt(g.trainTest)&&kind==='fish'?mapleFishHabitat(x,y):onCourt(g.trainTest)&&kind==='crab'?mapleCrabHabitat(x,y):wildCoastalHabitat(d,kind,x,y)))continue;
   best=distance;spot={x,y};
  }
  return spot;
@@ -270,7 +303,7 @@ export function wildCoastalReleaseSpot(g,p,kind){
 
 export function releaseWildCoastalCritter(g,p,kind,{x,y}){
  const id=`released-coastal-${g.nextId++}`;
- fieldFor(g.trainTest).releases.push({...animal(kind,id,x,y,wildHash(x,y)),releasedOwner:p.id,...(kind==='fish'&&onCourt(g.trainTest)?{mapleFish:true}:{})});
+ fieldFor(g.trainTest).releases.push({...animal(kind,id,x,y,wildHash(x,y)),releasedOwner:p.id,...(onCourt(g.trainTest)?kind==='fish'?{mapleFish:true}:kind==='crab'?{mapleCrab:true}:{}:{})});
 }
 
 

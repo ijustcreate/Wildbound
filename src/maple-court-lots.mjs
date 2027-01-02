@@ -17,8 +17,15 @@ export function makeLots(X,Y,unit,cottages){
   const piece=(x,y,w,h,kind='fence')=>({x,y,w,h,kind});
   if(garage){
    const {x:a,y:d,w,h,west,walls}=garage;
-   walls.push(piece(a,d,w,10,'wall'),piece(a+w-10,d+10,10,h-10,'wall'),
-    west?piece(a,d+h-10,w-10,10,'wall'):piece(a,d+10,10,h-10,'wall'));
+   walls.push(piece(a,d,w,10,'wall'));
+   if(index===2&&west){
+    // Opposite the DeLorean's west vehicle entrance: a pedestrian
+    // door opens east directly into the repair family's own yard.
+    const start=d+(h-44)/2,end=start+44;
+    walls.push(piece(a+w-10,d+10,10,start-d-10,'wall'),piece(a+w-10,end,10,d+h-end,'wall'));
+    garage.yardDoor={...piece(a+w-10,start,10,44,'door'),open:true};
+   }else walls.push(piece(a+w-10,d+10,10,h-10,'wall'));
+   walls.push(west?piece(a,d+h-10,w-10,10,'wall'):piece(a,d+10,10,h-10,'wall'));
   }
   function rail(vertical,fixed,start,end,openings){
    let cursor=start;
@@ -59,8 +66,10 @@ export function makeLots(X,Y,unit,cottages){
  });
 }
 export const contains=(r,x,y,pad=0)=>x>=r.x-pad&&x<=r.x+r.w+pad&&y>=r.y-pad&&y<=r.y+r.h+pad;
-export function lotBlocked(lot,x,y,r,west=false){
+// Native yard prop geometry projects the tabletop 10–12px above its ground footprint.
+export const yardRaisedHeight=f=>({chair:11,picnic:10,tea:10,desk:10,pingpong:12}[f?.kind]||0);
+export function lotBlocked(lot,x,y,r,west=false,elevation=0,clearsFence=false){
  if(x<lot.left-r-5||x>lot.right+r+5||y<lot.top-r-5||y>lot.bottom+r+5)return false;
  const hits=f=>contains(f,x,y,r);
- return lot.fences.some(f=>sectionBlocked(f,x,y,Math.max(.001,r)))||lot.garage?.walls.some(hits)||(lot.fixtures||lot.props).some(f=>!f.destroyed&&(!west||!['bike','bicycle','ball','chalk','scooter','practice_ball'].includes(f.kind))&&(f.prop||f).w>0&&f.kind!=='scooter'&&hits(f));
+ return (!clearsFence&&lot.fences.some(f=>sectionBlocked(f,x,y,Math.max(.001,r))))||lot.garage?.walls.some(hits)||(lot.fixtures||lot.props).some(f=>!f.destroyed&&(!west||!['bike','bicycle','ball','chalk','scooter','practice_ball'].includes(f.kind))&&(f.prop||f).w>0&&f.kind!=='scooter'&&(!yardRaisedHeight(f)||elevation<yardRaisedHeight(f))&&hits(f));
 }

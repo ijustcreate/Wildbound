@@ -1,3 +1,5 @@
+import {neighborBackyardBall} from './backyard-ball.mjs';
+import {mapleChessGuest,mapleChessSeat,openMapleChessTalk} from './maple-park-chess.mjs';
 import {currentTruck} from './maple-visits.mjs';
 import {islandTarget,useIsland} from './maple-bellwood.mjs';
 import {activity,yardTarget,beginYard,transferYardRides} from './maple-yard-play.mjs';
@@ -36,7 +38,7 @@ function reconcileTimeCar(g,state,fleet){
    for(const [seat,id] of Object.entries(v.seats||{}))if(id===p.id)delete v.seats[seat];
    if(v.occupiedBy===p.id)v.occupiedBy=null;
   }
-  if(p.rvCabin||p.rvClimb){delete p.rvCabin;delete p.rvClimb;delete p.rvRest;p.groundHeight=0;}
+  if(p.rvCabin||p.rvClimb||p.rvLoftClimb){delete p.rvCabin;delete p.rvClimb;delete p.rvRest;delete p.rvLoftClimb;p.groundHeight=0;}
  }
  car.seats??={};
  for(const [seat,id] of Object.entries(car.seats)){
@@ -120,6 +122,7 @@ export function syncCourtCars(g){
  if(!house?.vehicles)return;
  const state=t.finalGame;
  if(onCourt(t)){
+  if(state.yardParkingTransferred)state.yardParkingTransferred=false;
   const hadFleet=!!state.courtCars,fleet=state.courtCars??=makeCourtCars();
   if(state.earlyBirdExteriorLayout!==2){
    for(const p of g.players||[])recoverEarlyBirdFooting(earlyBird,g,p,(x,y)=>g.blocked(x,y,8,false,true,false,0,0,false,p));
@@ -147,14 +150,14 @@ export function syncCourtCars(g){
   }
 
  }else if(state&&!t.design.activeRoom&&(!state.neighborhood||state.opened)){
+  const inside=v=>onHomesteadProperty(t.design,v);
   if(state.courtCars){
-   const inside=v=>onHomesteadProperty(t.design,v);
    state.homeCars=state.courtCars.filter(inside);
    if(state.playerTruck&&inside(state.playerTruck))state.homeCars.push(state.playerTruck);
    delete state.playerTruck;
    delete state.courtCars;
-   transferYardRides(g,inside);
   }
+  if(!state.yardParkingTransferred){state.yardParkingTransferred=true;transferYardRides(g,inside);}
   // The renderer uses the landmark's list, while driving uses g.house.
   // Reattach saved cars once, without filtering by position after departure.
   if(state.homeCars){
@@ -171,6 +174,8 @@ export function courtTarget(g,p){
  if(team)return team;
  if(p.ui||p.room||p.vehicleId||p.broomMount||p.wingHover||p.hp<=0||p.jumpHeight>0)return null;
  if(!p.mapleWest&&activity(g,p))return yardTarget(g,p,[]);
+ const ball=!p.swimming&&!p.mapleWest&&neighborBackyardBall(g);
+ if(ball?.canKick(p))return {ball,label:'KICK BALL'};
  const island=islandTarget(g,p);if(island)return island;
  const door=cottages.find(b=>doorNear(b,p));
  if(door){
@@ -187,6 +192,8 @@ export function courtTarget(g,p){
  if(p.courtSeat?.startsWith('early-bird:'))return earlyBirdCanOrder(g,p)?{service:'bread',label:'ORDER HONEY ROLL · 1 COIN'}:null;
  const cafeSeat=earlyBirdSeatAt(earlyBird,g,p);
  if(cafeSeat)return {seat:cafeSeat,label:'SIT AT CAFÉ'};
+ const chess=mapleChessSeat(g,p);
+ if(chess&&Math.hypot(p.x-chess.x,p.y-chess.y)<=30)return {seat:chess,label:'PLAY CHESS'};
  const neighbor=neighborTarget(g,p);
  if(neighbor){
   if(neighbor.person?.indoors&&houseLivingTarget(g,p))return null;
@@ -213,6 +220,7 @@ export function interactCourt(g,p){
  }
  if(target.history||target.harvest||target.shop)return useHeritage(g,p,target);
  if(target.island!=null)return useIsland(g,p,target.island);
+ if(target.ball){if(target.ball.kick(p))g.onSound?.('lobbyKick',target.ball);return true;}
  if(target.yard)return beginYard(g,p,target.yard,residents(g));
  if(target.visit)return useVisit(g,p,target);
  if(target.service||target.person)return visitNeighbor(g,p,target);
@@ -224,8 +232,11 @@ export function interactCourt(g,p){
   Object.assign(p,{x,y,faceX:dir*entry.nx,faceY:dir*entry.ny});
   g.onSound?.('doorOpen',p);
  }else{
-  if(seat.chess&&!useChessTable(g,p,'maple-park'))return false;
+  const rival=seat.chess&&mapleChessGuest(g);
+  if(seat.chess&&!rival&&!useChessTable(g,p,'maple-park'))return false;
+  if(rival&&seat.id!==mapleChessSeat(g,p)?.id)return false;
   Object.assign(p,{courtSeat:seat.id,x:seat.x,y:seat.y,faceX:seat.cafe?seat.faceX:seat.chess?-seat.side:0,faceY:seat.cafe?0:seat.chess?0:1,charge:0,blocking:false,bowAiming:false});
+  if(rival)openMapleChessTalk(g,p);
  }
  Object.assign(p,{moving:false,walking:false,moveSpeed:0,dashTime:0});
  return true;
@@ -238,6 +249,7 @@ export function tickCourtSeat(g,p,input,use,jump){
  if(!s||!onCourt(g.trainTest)||p.hp<=0||p.vehicleId||Math.hypot(s.x-p.x,s.y-p.y)>6){
   delete p.courtSeat;return false;
  }
+ if(s.chess&&use&&mapleChessSeat(g,p)?.id===s.id&&openMapleChessTalk(g,p))return true;
  if(s.cafe&&use&&earlyBirdCanOrder(g,p)){visitNeighbor(g,p,{service:'bread'});return true;}
  if(use||jump||Math.hypot(input.x||0,input.y||0)>.2){
   if(s.cafe){

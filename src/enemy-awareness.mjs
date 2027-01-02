@@ -1,3 +1,4 @@
+import {boardDisplacementProtected} from './board-displacement-tutorial.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {crowdGrid} from './crowd-grid.mjs';
 // Awareness is transient, not an actor reference in a saved or streamed world.
@@ -10,7 +11,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const sameLayer=(a,b)=>(a.room??null)===(b.room??null)&&(a.redwoodTier||0)===(b.redwoodTier||0)&&Math.abs((a.groundHeight||a.trainGround||0)-(b.groundHeight||b.trainGround||0))<24;
 const alliedKind=(a,b)=>a.kind===b.kind||(['shore_goblin','bullywug'].includes(a.kind)&&['shore_goblin','bullywug'].includes(b.kind));
 function sameGroup(a,b){if(!alliedKind(a,b))return false;if(a.merlockCamp||b.merlockCamp)return !!a.merlockCamp&&a.merlockCamp===b.merlockCamp;return a.group!=null&&a.group===b.group;}
-function livePlayer(g,p){return p&&g.players?.includes(p)&&p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator&&!p.unavailable&&p.fate!=='ghost'&&!p.underBridge&&!p.underWildIce&&!p.quicksandUnder&&!(p.swimming&&p.diveDepth>.12);}
+function livePlayer(g,p){return p&&!boardDisplacementProtected(p)&&g.players?.includes(p)&&p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator&&!p.unavailable&&p.fate!=='ghost'&&!p.underBridge&&!p.underWildIce&&!p.quicksandUnder&&!(p.swimming&&p.diveDepth>.12);}
 // Simultaneous independent detection by dumb groups need not plaster the
 // screen with identical icons. This gate suppresses visuals ONLY; it never
 // shares threat, extends a target or wakes a group member.

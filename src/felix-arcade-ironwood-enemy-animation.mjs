@@ -126,7 +126,8 @@ export function drawIronwoodEnemyAction(ctx,atlas,{actor,def,x,y,direction,scale
   }
   ctx.translate(Math.round(x+pose.dx),Math.round(y+pose.dy));
   ctx.scale(pose.sx,pose.sy);
-  if(actor.type==='tree_ent'&&atlas)paintEntRoots(ctx,dir,scale,pose,flash);
+  // The legacy tree_ent arcade slot now contains the Rootbound Guardian.
+  // Do not overlay the retired Walking Elder's root silhouette.
   const ok=drawArcadeSprite(ctx,atlas,{id:actor.type,x:0,y:0,direction,scale,flash,action:pose.action,frame:pose.frame});
   // Tiny light held in the casting hand/eye, never a lane indicator or target
   // circle. Real bolt release remains at the simulation's existing strike.

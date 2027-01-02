@@ -16,7 +16,7 @@ export const BOUNDLESS_SCENERY_MARGIN = 1;
 const species = {
  swamp:['crocodile'],caverns:['bat'],shadow:['murk_wolf'],
  forest:['panther','tiger','lion'],desert:['lion','scorpion'],
- ice:['snow_leopard','white_lion'],temple:['tiger','gorilla','monkey'],
+ ice:['snow_leopard','white_lion'],temple:['tiger','gorilla_modern','monkey'],
  graveyard:['zombie','skeleton','spider','bat'],beach:['scorpion'],house:['panther','lion'],
 };
 const keyOf=(x,y)=>`${x},${y}`,chunkOf=n=>Math.floor(n/BOUNDLESS_CHUNK_SIZE);

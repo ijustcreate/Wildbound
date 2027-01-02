@@ -1,3 +1,4 @@
+import {fitRhinoNative,drawRhinoNative} from './rhino-native-art.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import { paintLayers } from "./render-order.mjs";
 import { defaultLionMotion } from "./lion-motion.mjs";
@@ -10,7 +11,7 @@ import {
   limb,
   validateMotion,
 } from "./player-motion.mjs";
-export function defaultRhinoMotion() {
+export function defaultRhinoMotion({legacy=false}={}) {
   const m = defaultLionMotion();
   delete m.clips.sit;
   m.type = "rhino";
@@ -70,7 +71,7 @@ export function defaultRhinoMotion() {
         v[2] *= 0.5;
         if (name.startsWith("tail")) v[0] *= 0.25;
       }
-  return m;
+  return legacy?m:fitRhinoNative(m);
 }
 export const rhinoMotion = defaultRhinoMotion();
 export let rhinoMotionRevision = 0;
@@ -80,8 +81,8 @@ export function invalidateRhinoFrames() {
 export function validateRhinoMotion(m) {
   return (
     m?.type === "rhino" &&
-    validateMotion(m, defaultRhinoMotion()) &&
-    Object.keys(defaultRhinoMotion().visibility).every(
+    validateMotion(m, defaultRhinoMotion({legacy:!m?.nativeRhinoRevision})) &&
+    Object.keys(defaultRhinoMotion({legacy:!m?.nativeRhinoRevision}).visibility).every(
       (n) =>
         Array.isArray(m.visibility?.[n]) &&
         m.visibility[n].length === 8 &&
@@ -92,28 +93,30 @@ export function validateRhinoMotion(m) {
 export function replaceRhinoMotion(m) {
   if (!validateRhinoMotion(m))
     throw Error("Invalid rhino rig or animation. Nothing imported.");
-  Object.assign(rhinoMotion, structuredClone(m));
+  Object.assign(rhinoMotion, m.nativeRhinoRevision?structuredClone(m):defaultRhinoMotion());
   invalidateRhinoFrames();
 }
 export function rhinoAction(a) {
+  if(a.kind==='rhino'&&a.hp<=0)return 'death';
   if (a.animationAction) return a.animationAction;
   if (a.flash > 0 || a.hit > 0) return "hurt";
   if (a.state === "snared") return "snared";
   if (a.state === "windup") return "windup";
   if (a.state === "stampede" || a.state === "charge") return "charge";
   if (a.state === "recover") return "recover";
-  return a.moving ? "run" : "idle";
+  if(a.kind==="rhino"&&a.attack>0)return "attack";
+  return a.moving ? a.kind==="rhino"&&a.walking?"walk":"run" : "idle";
 }
 export function rhinoFrame(a, time, model = rhinoMotion) {
   const action = rhinoAction(a),
     clip = model.clips[action] || model.clips.idle;
   if (Number.isFinite(a.playerFrame)) return a.playerFrame;
   if (Number.isFinite(a.poseTime)) return a.poseTime * (clip.length - 1);
-  if(action==='death'&&model.type==='boar')return Math.min(clip.length-1,Math.max(0,a.deathTimer??a.deathTime??0)*clip.fps);
+  if(action==='death'&&(model.type==='boar'||model.type==='rhino'))return Math.min(clip.length-1,Math.max(0,a.deathTimer??a.deathTime??0)*clip.fps);
   if (["run", "walk", "charge"].includes(action))
     return a.step === undefined
       ? time * clip.fps
-      : (a.step / (0.13 * 105)) * clip.length;
+      : (a.step / (0.13 * (model.nativeRhinoRevision&&model.type==='rhino'?(action==='walk'?12/.68:22/.57):105))) * clip.length;
   if (["windup", "recover"].includes(action))
     return (
       Math.max(
@@ -122,6 +125,7 @@ export function rhinoFrame(a, time, model = rhinoMotion) {
       ) *
       (clip.length - 1)
     );
+  if(action==="attack"&&model.type==="rhino")return Math.max(0,Math.min(1,1-(a.attack||0)/(a.attackDuration||.45)))*(clip.length-1);
   if (action === "hurt")
     return Math.max(0, 1 - (a.flash || a.hit || 0) / 0.2) * (clip.length - 1);
   return time * clip.fps;
@@ -136,6 +140,7 @@ export function drawRhino(
   const d = facingIndex(a.faceX, a.faceY),
     pose =
       suppliedPose || poseAt(model, rhinoAction(a), rhinoFrame(a, time, model));
+  if(model.nativeRhinoRevision&&model.type==='rhino')return drawRhinoNative(c,a,model,pose,d);
   const p = Object.fromEntries(
       Object.entries(pose).map(([n, v]) => [n, projectPoint(v, d)]),
     ),
@@ -161,7 +166,8 @@ export function drawRhino(
       ["hip" + side, "knee" + side, "hock" + side, "rearPaw" + side],
     ]) {
       const depth = names.reduce((v, n) => v + p[n].depth, 0) / names.length;
-      add(depth, () => {
+      const farRear=model.type==='boar'&&names[0].startsWith('hip')&&((side==='L'?-1:1)*Math.sin(d*Math.PI/4)<-.1);
+      add(farRear?Math.min(depth,(p.chest.depth+p.pelvis.depth)/2-.5):depth, () => {
         for (let i = 1; i < names.length; i++)
           limb(
             c,
@@ -182,6 +188,7 @@ export function drawRhino(
         for (let x = -2; x <= 2; x += 2)
           c.fillRect(Math.round(foot.x + x), Math.round(foot.y), 1, 2);
       }, (names[0].startsWith("shoulder") ? "Front leg " : "Rear leg ") + side, names[0], names);
+      if(farRear)q.at(-1).finalOccluders=['Boar body'];
     }
   add((p.chest.depth + p.pelvis.depth) / 2, () => {
     limb(c, p.pelvis, p.chest, s.bodyWidth, pal.shade);
@@ -201,8 +208,9 @@ export function drawRhino(
       pal.body,
     );
     limb(c, p.chest, p.neck, s.bodyWidth * 0.72, pal.shade);
-    const skin={...pal,outline:pal.shade};
+    const skin={...pal,outline:model.type==='boar'?pal.body:pal.shade};
     for(const n of ['pelvis','chest'])pixelVolume(c,pose[n],s.bodyWidth*.52,12,s.bodyWidth*.53,d,skin);
+    if(model.type==='boar'){const center=pose.chest.map((v,i)=>(v+pose.pelvis[i])*.5);pixelVolume(c,center,s.bodyWidth*.50,12,s.bodyWidth*.51,d,skin);}
     pixelVolume(c,pose.neck,s.bodyWidth*.44,7,8,d,skin);
     // A boar has a coarse raised mane; keep the plate folds for the rhino.
     if(model.type==='boar')for(let i=0;i<11;i++){
@@ -215,7 +223,7 @@ export function drawRhino(
       pixelLine(c,points[0],points[1],pal.shade);pixelLine(c,points[1],points[2],pal.shade);
       pixelLine(c,{x:points[0].x,y:points[0].y-1},{x:points[1].x,y:points[1].y-1},pal.light);
     }
-  });
+  },model.type==='boar'?'Boar body':undefined);
   add(p.head.depth, () => {
     limb(c, p.neck, p.head, s.headRadius * 1.7, pal.body);
     ellipse(c, p.head.x, p.head.y, s.headRadius, s.headRadius * 0.8, pal.body);

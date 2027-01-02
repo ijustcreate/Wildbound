@@ -117,7 +117,7 @@ export function enterOrExitHouseVehicle(g,p){
   current.occupiedBy=occupiedSeats(current).driver||null;
   if(rvDriver){
    // Restore ordinary ground movement even for an older restored cab occupant.
-   delete p.rvCabin;delete p.rvRest;delete p.rvClimb;
+   delete p.rvCabin;delete p.rvRest;delete p.rvClimb;delete p.rvLoftClimb;
    Object.assign(p,{groundHeight:0,jumpHeight:0,jumpVelocity:0,jumpHeld:false,walking:false});
   }
   if(current.kind==='rv'&&!rvDriver)enterCabin(current,p,true);else g.message('You got out of the car.');return true;
@@ -136,9 +136,9 @@ export function enterOrExitHouseVehicle(g,p){
   return true;
  }
  // The first explorer can take the wheel from either sidewalk.
- const seat=vehicle.courtCar&&seats.driver==null&&vehicle.occupiedBy==null?'driver':entry.seat.id;
+ const seat=vehicle.courtCar&&vehicle.kind!=='rv'&&seats.driver==null&&vehicle.occupiedBy==null?'driver':entry.seat.id;
  if(vehicle.iceCream)g.trainTest.finalGame.playerTruck=vehicle;
- if(entry.cab)delete p.rvCabin;
+ if(entry.cab){delete p.rvCabin;delete p.rvLoftClimb;delete p.rvRest;}
  seats[seat]=p.id;p.vehicleId=vehicle.id;p.vehicleSeat=seat;p.x=vehicle.x;p.y=vehicle.y;p.moving=false;vehicle.occupiedBy=seats.driver||null;if(seat==='driver'){vehicle.hoodOpen=false;vehicle.engineOn=true;vehicle.engineWarning=false;vehicle.keyWarning=false;vehicle.engineStart=.35;g.onSound?.('engineStart',vehicle);}p.groundHeight=0;p.jumpHeight=0;p.jumpVelocity=0;p.jumpHeld=false;p.dashTime=0;p.dashRecovery=0;p.charge=0;p.bowAiming=false;p.swimming=false;delete p.queuedAttack;g.message(seat==='driver'?'You are driving. Stick left/right: steer. Bottom face: gas. Left face: reverse gas. Opposite pedal brakes before changing direction. Keyboard: W/S gas and brake/reverse; A/D steer.':'Passenger seat occupied. Aim and fire through the window.');return true;
 }
 export function toggleGarageDoor(g,p){if(mapleWestActive(g,p))return false;const b=(g.house?.furniture||[]).find(f=>f.kind==='garage_button'&&distance(p,{x:f.x+f.w/2,y:f.y+f.h/2})<58);if(!b)return false;const d=(g.house?.doors||[]).find(d=>d.kind==='garage'&&!d.destroyed);if(!d)return false;setHouseDoorOpen(d,!d.open,g.time||0);g.message(d.open?'Garage door opened.':'Garage door closed.');g.onSound?.(d.open?'doorOpen':'doorClose',p);return true;}
@@ -351,7 +351,11 @@ function settleRoadMotion(g,p,v,oldX,oldY,dt,requested){
   // distance actually traveled on that contact frame.
   v.wheelRotation=frame.oldWheel+(v.wheelRotation-frame.oldWheel)*fraction;
  }
- recordRoadGroundSpeed(v,solid||clear||fraction>.9999?v.speed:v.speed*fraction);v.reverse=v.speed<-.1;v.moving=Math.abs(v.speed)>5;
+ // The drive request includes the bicycle-model center shift and wheel
+ // angle; movement can additionally be shortened by terrain or collisions.
+ // Read the actual accepted world-space displacement, not engine momentum.
+ const signedSpeed=moved>.00001?Math.sign(frame.intendedSpeed||frame.oldSpeed)*moved/dt:0;
+ recordRoadGroundSpeed(v,signedSpeed,dt);v.reverse=v.speed<-.1;v.moving=Math.abs(v.speed)>5;
  // Generic interior/classic-world callers formerly crossed before movement
  // was accepted. Wilds retains its own post-contact crossing call.
  if(v.kind==='time-machine'&&!frame.deferTravel&&fraction>=.8&&requested>.00001)crossTimeSpeed(g,p,v,frame.oldSpeed);

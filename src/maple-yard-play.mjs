@@ -1,41 +1,78 @@
+import {LEFT_NEIGHBOR_BALL_KEY} from './maple-yard-layout.mjs';
 import {mapleWestActive} from './car-time.mjs';
 import {yardBroken} from './maple-court.mjs';
 import {give} from './items.mjs';
 import {lots,onCourt} from './maple-court.mjs';
-import {onHomesteadProperty} from './wild-homestead-layout.mjs';
+import {expeditionRoom,expeditionReality} from './expedition-player-layers.mjs';
+import {initializeYardParking,rememberYardRide,updateYardRidePosition,rideTransferred,transferRememberedRides} from './yard-ride-parking.mjs';
+import {scooterRiderGeometry} from './scooter-rider-pose.mjs';
 import {startJump,releaseJump,tickJump} from './jumping.mjs';
+import {bicycleRiderGeometry,bicycleWheelContact} from './bicycle-rider-pose.mjs';
+import {playerModelFor,playerProjector,facingIndex} from './player-motion.mjs';
+import {championPower} from './arena-drink-state.mjs';
+import {shrinkingScale} from './shrinking-candy.mjs';
+import {growthScale} from './strange-mushroom.mjs';
+import {tickYardTireTracks} from './car-tire-tracks.mjs';
 
-// Equipment belongs to the current expedition, never to a saved character.
+// Ride ownership is transient; parking is durable per expedition scene.
 const sessions=new WeakMap();
+const stateOf=g=>g.trainTest?.finalGame??g;
+const authored=()=>lots.flatMap(l=>l.props);
+function rideScene(g,p=null){
+ const t=g.trainTest;
+ if(!t?.finalGame||expeditionRoom(g,p)||expeditionReality(g,p))return null;
+ if(t.finalGame.neighborhood&&!t.finalGame.opened)return (p?.mapleWest??t.finalGame.western)?null:'court';
+ return 'wild';
+}
 function session(g){
- const key=g.trainTest?.finalGame??g;
- if(!sessions.has(key))sessions.set(key,{users:new Map(),parked:new Map(key.homeRides?.map(f=>[f,f])),used:new Map()});
+ const key=stateOf(g);
+ if(!sessions.has(key)){
+  const source=authored(),records=initializeYardParking(key,source),byId=new Map(source.map(f=>[f.yardKey,f]));
+  sessions.set(key,{users:new Map(),courtParked:new Map(records.court.map(r=>[byId.get(r.rideId),r])),
+   wildParked:new Map(records.wild.map(r=>[r,r])),used:new Map()});
+ }
  return sessions.get(key);
 }
-export const activity=(g,p)=>session(g).users.get(p);
+const parkMap=(s,scene)=>scene==='court'?s.courtParked:scene==='wild'?s.wildParked:null;
+const emptyParking=new Map();
+export const activity=(g,p)=>sessions.get(stateOf(g))?.users.get(p);
+export const hasYardActivity=(g,p)=>!!activity(g,p);
+export function visibleYardActivity(g,p){const job=activity(g,p);return job&&(!mobile(job)||rideScene(g,p)===job.scene)?job:null;}
+export const ridingBicycle=(g,p)=>activity(g,p)?.action==='ride';
+export const ridingWheeledYard=(g,p)=>['ride','scoot'].includes(activity(g,p)?.action);
+// Expose only genuine active radios; no background music outside a live
+// interaction or across the alternate western era.
+export function yardRadioSources(g){
+ if(!onCourt(g.trainTest))return [];
+ const live=sessions.get(g.trainTest.finalGame);if(!live)return [];
+ const rows=[];
+ for(const [p,s] of live.users)if(s.action==='radio'&&g.players.includes(p)&&p.hp>0&&!p.room&&!p.wildLandsRoom&&!p.nothingDesktop&&!p.vehicleId&&!p.broomMount&&!p.stun&&!p.frozen&&!mapleWestActive(g,p)&&!yardBroken(g,s.f)){
+  rows.push({activity:s,x:s.f.cx,y:s.f.cy});
+ }
+ return rows;
+}
 export function borrower(g,f){
- for(const [p,s] of session(g).users)if(s.f===f&&p.hp>0&&g.players.includes(p))return s;
+ for(const [p,s] of sessions.get(stateOf(g))?.users||[])if(s.f===f&&p.hp>0&&g.players.includes(p))return s;
 }
 export function parking(g){
- const {parked}=session(g);
- for(const [f,d] of parked)if(yardBroken(g,f))parked.delete(f);else if(g.time>=d.until){
-  if(onHomesteadProperty(g.trainTest?.design,d))delete d.until;
-  else parked.delete(f);
- }
- return parked;
+ const map=parkMap(session(g),rideScene(g));
+ if(!map)return emptyParking;
+ for(const [f] of map)if(yardBroken(g,f))map.delete(f);
+ return map;
 }
+export const yardRideAway=(g,f)=>rideTransferred(stateOf(g),f)||parking(g).has(f)||!!borrower(g,f);
 export function transferYardRides(g,inside){
- const parked=parking(g),rides=[];
- for(const [f,d] of parked)if(inside(d)){
-  const {x,y,faceX,faceY}=d;
-  rides.push({kind:f.kind,x,y,faceX,faceY});
- }
- g.trainTest.finalGame.homeRides=rides;
- sessions.delete(g.trainTest.finalGame);
+ const state=stateOf(g),s=session(g),changed=!!state.courtRides?.length||[...s.users.values()].some(mobile);
+ // Active riders park at the last legal point before the physical map
+ // changes. Only bikes actually inside the homestead travel with it.
+ // Rides left elsewhere stay in Maple's saved scene, not duplicated here.
+ for(const [p,job] of [...s.users])if(mobile(job))stop(g,p,{persist:false});
+ transferRememberedRides(state,inside);sessions.delete(state);
+ if(changed)g.persist?.();
 }
 export function wildRideTarget(g,p){
  const t=g.trainTest;
- if(mapleWestActive(g,p)||!t.finalGame?.homeRides?.length||t.design.activeRoom||p.ui||p.room||p.hp<=0||p.vehicleId||p.broomMount||p.trainRide||p.pirateRide||p.swimming||p.jumpHeight>0)return;
+ if(rideScene(g,p)!=='wild'||!t.finalGame?.homeRides?.length||p.ui||p.room||p.hp<=0||p.vehicleId||p.broomMount||p.trainRide||p.pirateRide||p.swimming||p.jumpHeight>0)return;
  if(activity(g,p))return {label:'DISMOUNT'};
  let best=32,target;
  for(const [yard,d] of parking(g)){
@@ -46,9 +83,9 @@ export function wildRideTarget(g,p){
 }
 const actions={
  bike:['ride','RIDE BIKE'],repair:['ride','BORROW BIKE'],scooter:['scoot','RIDE SCOOTER'],
- pingpong:['rally','PLAY PING PONG'],grill:['grill','LIGHT BBQ'],oven:['bake','BAKE BREAD'],
+ pingpong:['rally','PLAY PING PONG'],grill:['grill','LIGHT BARBECUE'],oven:['bake','BAKE BREAD'],
  picnic:['picnic','HAVE A PICNIC','Strawberry sandwiches!'],ball:['bounce','BOUNCE BALL'],
- sand:['dig','BUILD CASTLE','Your sandcastle has a moat.'],cooler:['picnic','GET A DRINK','Ice-cold lemonade!'],
+ sand:['dig','BUILD SANDCASTLE'],cooler:['picnic','GET A DRINK','Ice-cold lemonade!'],
  tools:['repair','TUNE BIKE','The chain runs smoothly.'],radio:['radio','PLAY RADIO'],
  roses:['water','WATER ROSES'],tea:['picnic','DRINK TEA','A cup of rose tea.'],
  mint:['water','WATER MINT'],herbs:['water','WATER HERBS'],lilies:['water','WATER LILIES'],
@@ -61,19 +98,69 @@ const actions={
 const dist=(p,x,y)=>Math.hypot(p.x-x,p.y-y);
 const mobile=s=>s.action==='ride'||s.action==='scoot';
 const cooking=s=>s.action==='grill'||s.action==='bake';
+const GRILL_TIME=1.5,GRILL_COUNT=3;
+const SAND_WORK_TIME=2.4;
+export function sandcastleStage(g,f){
+ const n=g.trainTest?.finalGame?.sandcastles?.[f?.yardKey];
+ return f?.kind==='sand'&&!yardBroken(g,f)&&Number.isInteger(n)&&n>=1&&n<=3?n:0;
+}
+function sandcastleLabel(g,f){return ['BUILD SANDCASTLE','MAKE IT BETTER','MAKE IT BETTER','DESTROY SANDCASTLE'][sandcastleStage(g,f)];}
+function sandWorkLabel(s){return s.sandFrom===3?'DESTROYING…':s.sandFrom===0?'BUILDING…':'IMPROVING…';}
+function completeSandcastle(g,p,s){
+ const st=g.trainTest.finalGame,from=sandcastleStage(g,s.f);
+ if(from!==s.sandFrom||yardBroken(g,s.f))return stop(g,p);
+ const to=from===3?0:from+1;
+ if(to)(st.sandcastles??={})[s.f.yardKey]=to;
+ else if(st.sandcastles)delete st.sandcastles[s.f.yardKey];
+ g.message(['The sandbox is bare again.','A little sandcastle!','Your sandcastle has more towers.','Your sandcastle has a keep, flag and moat!'][to]);
+ g.onSound?.('dig',{x:s.f.cx,y:s.f.cy});
+ stop(g,p);g.persist?.();
+}
+// An actual grill owns its batch, not the current player session. finalGame
+// is already checkpointed as part of the expedition; no profile reward ledger.
+function grillRecord(g,f,create=false){
+ const st=g.trainTest?.finalGame;
+ if(!st||f?.kind!=='grill'||!f.yardKey||yardBroken(g,f))return null;
+ const b=st.grillBatches?.[f.yardKey];
+ if(b&&Number.isInteger(b.remaining)&&b.remaining>0&&b.remaining<=GRILL_COUNT&&Number.isFinite(b.age)&&b.age>=0&&typeof b.flipped==='boolean')return b;
+ if(!create)return null;
+ return (st.grillBatches??={})[f.yardKey]={remaining:GRILL_COUNT,age:0,flipped:false};
+}
+export function grillPresentation(g,f){
+ const b=grillRecord(g,f);
+ return b?{remaining:b.remaining,age:b.age,flipped:b.flipped,ready:b.flipped&&b.age>=GRILL_TIME}:null;
+}
+function grillLabel(g,f,active){
+ const b=grillPresentation(g,f);
+ if(!b)return 'LIGHT BARBECUE';
+ if(b.ready)return 'TAKE HAMBURGER · '+b.remaining+' LEFT';
+ if(!b.flipped&&b.age>=GRILL_TIME)return 'FLIP BURGERS';
+ return active?'COOKING…':'TEND BARBECUE';
+}
+function syncGrillSession(s,b){s.age=b.age;s.flipped=b.flipped;s.remaining=b.remaining;}
+function takeGrillBurger(g,p,s,b){
+ if(!b.flipped||b.age<GRILL_TIME||b.remaining<=0)return false;
+ if(!give(p.inventory,'maple_hamburger')){g.message('Make space in your backpack, then take the burger.');return false;}
+ b.remaining--;syncGrillSession(s,b);
+ g.message('Smoky backyard hamburger added to your backpack!'+(b.remaining?' '+b.remaining+' left.':''));
+ if(!b.remaining){delete g.trainTest.finalGame.grillBatches[s.f.yardKey];stop(g,p);}
+ g.persist?.();return true;
+}
 export function yardTarget(g,p,actors){
  const s=activity(g,p);
  if(s){
   let label='STOP';
   if(mobile(s))label='DISMOUNT';
   if(s.action==='rally')label=(s.dir===1&&s.phase>.6?'HIT! ':'SWING ')+s.you+'–'+s.them;
-  if(cooking(s))label=s.age<1.5?'COOKING…':s.action==='grill'&&!s.flipped?'FLIP BURGER':s.action==='grill'?'TAKE HAMBURGER':'EAT';
+  if(s.action==='dig')label=sandWorkLabel(s);
+  if(s.action==='grill')label=grillLabel(g,s.f,true);
+  else if(cooking(s))label=s.age<1.5?'COOKING…':'EAT';
   return {yard:s.f,label};
  }
  const parked=parking(g);
  let best=32,target;
  for(const l of lots)for(const f of l.props){
-  if(yardBroken(g,f)||!actions[f.kind]||borrower(g,f))continue;
+  if(f.yardKey===LEFT_NEIGHBOR_BALL_KEY||yardBroken(g,f)||!actions[f.kind]||borrower(g,f)||rideTransferred(stateOf(g),f))continue;
   const dock=parked.get(f);
   const child=f.kind==='bike'&&actors.find(a=>a.yardUse?.f===f);
   const x=dock?.x??(child?child.x:f.cx),y=dock?.y??(child?child.y:f.cy);
@@ -83,13 +170,34 @@ export function yardTarget(g,p,actors){
   if(d>=best)continue;
   if(f.kind==='pingpong'&&Math.abs(p.x-x)<50)continue;
   if(!dock&&(p.x<l.left||p.x>l.right||p.y<l.top||p.y>l.bottom))continue;
-  best=d;target={yard:f,label:actions[f.kind][1]};
+  best=d;target={yard:f,label:f.kind==='grill'?grillLabel(g,f,false):f.kind==='sand'?sandcastleLabel(g,f):actions[f.kind][1]};
  }
  return target;
 }
-function stop(g,p){
- session(g).users.delete(p);
+function resetRideTracks(g,p){delete p.trackImpulse;p.trackPosition={x:p.x,y:p.y,wildSnow:!!g.trainTest?.design.wildLands};}
+function stop(g,p,{persist=true}={}){
+ const s=session(g),job=s.users.get(p);
+ if(job&&mobile(job)){
+  // Last valid ground position is recorded continuously. A room/realm
+  // jump, KO, or disconnect must not carry the bike to a different map.
+  const map=parkMap(s,job.scene);
+  if(job.record&&map)map.set(job.f,job.record);
+  resetRideTracks(g,p);
+ }
+ s.users.delete(p);
  Object.assign(p,{moving:false,walking:false,moveSpeed:0});
+ if(job&&mobile(job)&&persist)g.persist?.();
+}
+function invalidRide(g,p,s){
+ return p.hp<=0||!g.players.includes(p)||p.room||p.vehicleId||p.broomMount||p.wingHover||p.trainRide||p.pirateRide||p.swimming||p.stun>0||p.frozen>0||rideScene(g,p)!==s.scene;
+}
+// Called outside per-player/tile partition updates, so a portal, KO or
+// disconnected owner is recovered even if their normal movement tick skips.
+export function reconcileYardRides(g){
+ const s=sessions.get(stateOf(g));if(!s?.users.size)return;
+ let parked=false;
+ for(const [p,job] of [...s.users])if(mobile(job)&&invalidRide(g,p,job)){stop(g,p,{persist:false});parked=true;}
+ if(parked)g.persist?.();
 }
 function snack(g,p,s,text){
  const used=session(g).used;
@@ -100,9 +208,15 @@ function snack(g,p,s,text){
  g.message(text+(heal>0?'  +'+heal+' HP':''));
 }
 export function beginYard(g,p,f,actors){
- if(yardBroken(g,f)||borrower(g,f)||activity(g,p))return false;
+ if(f.yardKey===LEFT_NEIGHBOR_BALL_KEY||yardBroken(g,f)||borrower(g,f)||activity(g,p))return false;
+ if(onCourt(g.trainTest)&&rideTransferred(stateOf(g),f))return false;
  const [action]=actions[f.kind];
  const s={action,f,age:0,spin:0};
+ const newGrill=action==='grill'&&!grillRecord(g,f);
+ const grill=action==='grill'?grillRecord(g,f,true):null;
+ if(action==='grill'&&!grill)return false;
+ if(grill)syncGrillSession(s,grill);
+ if(action==='dig')s.sandFrom=sandcastleStage(g,f);
  if(action==='rally'){
   const side=p.x<f.cx?-1:1;
   const x=f.cx+side*72;
@@ -116,16 +230,30 @@ export function beginYard(g,p,f,actors){
   if(Math.abs(p.x-f.cx)>20||Math.abs(p.y-f.cy-30)>32){g.message('Step onto the chalk squares first.');return true;}
   p.faceX=0;p.faceY=s.direction;
  }else if(mobile(s)){
-  parking(g).delete(f);
+  s.scene=rideScene(g,p);
+  if(!s.scene)return false;
+  // Resolve the existing canonical record before removing the parked view.
+  // A save while mounted records this exact vehicle as parked on reload.
+  session(g);s.record=rememberYardRide(stateOf(g),s.scene,f,p);
+  if(!s.record)return false;
+  parkMap(session(g),s.scene)?.delete(f);
+  resetRideTracks(g,p);
   if(action==='scoot')Object.assign(s,{vx:0,vy:0,speed:0,throttle:0,kickBlend:0,safeX:p.x,safeY:p.y});
-  g.message((action==='scoot'?'Steer and coast with movement. Jump to hop aboard. Interact to park.':'Steer with movement. Interact to park.')+(onCourt(g.trainTest)?' Park at your house to keep it. Elsewhere it returns in 30 seconds.':''));
+  if(action==='ride')s.distance=0;
+  g.message((action==='scoot'?'Steer and coast with movement. Jump to hop aboard. Interact to park.':'Steer with movement. Interact to park.')+(onCourt(g.trainTest)?' Park anywhere; your ride stays where you leave it.':''));
  }else{
   const dx=f.cx-p.x,dy=f.cy-p.y,len=Math.hypot(dx,dy)||1;
   Object.assign(p,{faceX:dx/len,faceY:dy/len});
   if(cooking(s))g.message(action==='grill'?'Wait for the prompt, then flip and serve.':'Wait for the loaf to brown, then take it out.');
+  if(action==='dig'){g.message(sandWorkLabel(s));g.onSound?.('dig',{x:f.cx,y:f.cy});}
  }
  Object.assign(p,{moving:false,walking:false,moveSpeed:0,dashTime:0,charge:0,blocking:false,bowAiming:false});
  session(g).users.set(p,s);
+ if(newGrill)g.persist?.();
+ // A ready batch remains collectible after leaving/rejoining. The Take
+ // prompt actually grants one burger on that interaction, not a second click.
+ if(grill?.flipped&&grill.age>=GRILL_TIME)takeGrillBurger(g,p,s,grill);
+ if(mobile(s))g.persist?.();
  return true;
 }
 function drive(g,p,s,input,dt,blocked){
@@ -143,6 +271,15 @@ function drive(g,p,s,input,dt,blocked){
  }
  const moved=dist(p,startX,startY);
  s.spin+=moved/10;p.moving=moved>.01;p.moveSpeed=moved/(dt||1);
+ if(s.action==='ride'){
+  s.distance=(s.distance||0)+moved;p.walking=false;
+  if(moved>.01){p.faceX=(p.x-startX)/moved;p.faceY=(p.y-startY)/moved;}
+  if(!(moved>.01)){tickYardTireTracks(g,p,s,null,0);return;}
+  const model=playerModelFor(p),size=(p.shackBoggart?(p.boggartSize??p.size):p.size)||(p.trainPuppy?36:p.trainStudent?52:43);
+  const scale=size*championPower(p)*shrinkingScale(p)*growthScale(p)/48*(model.gameplayScale??1);
+  const geometry=bicycleRiderGeometry(model,p,s,facingIndex(p.faceX,p.faceY),scale);
+  if(geometry)tickYardTireTracks(g,p,s,bicycleWheelContact(p,geometry,playerProjector(model)),moved);
+ }
  p.step=(p.step||0)+moved/8;
 }
 // Scooter motion is session-local: no saved ride schema or shared rider state.
@@ -184,6 +321,13 @@ function driveScooter(g,p,s,input,jump,dt,blocked){
  else if(throttle){p.faceX=x/n;p.faceY=y/n;}
  const moved=Math.hypot(p.x-sx,p.y-sy);
  s.spin+=moved/10;p.moving=moved>.01;p.walking=false;p.moveSpeed=moved/(dt||1);p.step=(p.step||0)+moved/8;
+ if(!air&&moved>.01){
+  const model=playerModelFor(p),size=(p.shackBoggart?(p.boggartSize??p.size):p.size)||(p.trainPuppy?36:p.trainStudent?52:43);
+  const scale=size*championPower(p)*shrinkingScale(p)*growthScale(p)/48*(model.gameplayScale??1);
+  const geometry=scooterRiderGeometry(model,p,s,facingIndex(p.faceX,p.faceY));
+  if(geometry)tickYardTireTracks(g,p,s,bicycleWheelContact(p,{...geometry,scale},playerProjector(model)),moved);
+ }else tickYardTireTracks(g,p,s,null,0);
+
 }
 export function pongBall(s){
  const k=Math.min(1,s.phase);
@@ -214,46 +358,44 @@ export function tickYard(g,p,input,use,jump,dt,blocked){
  const s=activity(g,p);
  if(!s)return false;
  if(yardBroken(g,s.f)){stop(g,p);return false;}
- const retained=g.trainTest.finalGame?.homeRides?.includes(s.f);
- if((!onCourt(g.trainTest)&&!retained)||p.hp<=0||p.room||p.vehicleId||p.broomMount||p.stun>0||p.frozen>0){
-  if(retained)parking(g).set(s.f,s.f);
-  stop(g,p);return false;
- }
+ if(mobile(s)?invalidRide(g,p,s):!onCourt(g.trainTest)||p.hp<=0||p.room||p.vehicleId||p.broomMount||p.stun>0||p.frozen>0){stop(g,p);return false;}
  s.age+=dt;
  const {f,action}=s;
  if(mobile(s)){
   if(action==='scoot'&&use&&p.jumpHeight>0)s.parkOnLanding=true;
   if((action==='ride'&&(use||jump))||(action==='scoot'&&!p.jumpHeight&&(use||s.parkOnLanding))){
-   const pose={x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY};
-   parking(g).set(f,retained?Object.assign(f,pose):{...pose,until:g.time+30});
+   if(!p.jumpHeight&&!blocked(p.x,p.y,0))updateYardRidePosition(s.record,p);
    stop(g,p);
   }else{
    if(action==='scoot')driveScooter(g,p,s,input,jump,dt,blocked);
    else drive(g,p,s,input,dt,blocked);
-   if(retained&&(action!=='scoot'||(!p.jumpHeight&&!blocked(p.x,p.y,0))))Object.assign(f,{x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY});
+   if(!p.jumpHeight&&!blocked(p.x,p.y,0))updateYardRidePosition(s.record,p);
   }
  }else if(jump){stop(g,p);}
  else if(action==='rally')rally(g,p,s,input,use,dt,blocked);
  else if(Math.hypot(input.x||0,input.y||0)>.2){stop(g,p);}
  else if(cooking(s)){
-  if(use&&s.age>=1.5){
-   if(action==='grill'&&!s.flipped){s.flipped=true;s.age=0;g.message('Flipped! Let the other side brown.');}
-   else if(action==='grill'){
-     if(!give(p.inventory,'maple_hamburger'))g.message('Make space in your backpack, then take the burger.');
-     else{g.message('Smoky backyard hamburger added to your backpack!');stop(g,p);g.persist?.();}
-    }else{snack(g,p,s,'Freshly baked bread!');stop(g,p);}
-  }
+  if(action==='grill'){
+   const b=grillRecord(g,f);if(!b){stop(g,p);return true;}
+   const wasReady=b.flipped&&b.age>=GRILL_TIME;
+   b.age=Math.min(GRILL_TIME,b.age+Math.max(0,dt));syncGrillSession(s,b);
+   if(!wasReady&&b.flipped&&b.age>=GRILL_TIME)g.persist?.();
+   if(use&&b.age>=GRILL_TIME){
+    if(!b.flipped){b.flipped=true;b.age=0;syncGrillSession(s,b);g.message('Flipped! Let the other side brown.');g.persist?.();}
+    else takeGrillBurger(g,p,s,b);
+   }
+  }else if(use&&s.age>=1.5){snack(g,p,s,'Freshly baked bread!');stop(g,p);}
+ }else if(action==='dig'){
+  if(use)stop(g,p);
+  else if(s.age>=SAND_WORK_TIME)completeSandcastle(g,p,s);
  }else if(use)stop(g,p);
  else if(action==='hop'){
   const y=p.y+dt*43*s.direction;
   if(Math.abs(y-f.cy-30)>31||blocked(p.x,y))stop(g,p);
   else p.y=y;
  }else if(action==='radio'){
-  const note=Math.floor(s.age*4);
-  if(note!==s.note){
-   s.note=note;
-   g.onSound?.({synthesis:'lobby-bell',key:'yard-radio',gain:.16,rate:2**([0,4,7,12,9,7,4,2][note%8]/12)},p);
-  }
+  // Audio owns the continuous spatial loop; the ordinary activity keeps
+  // its original Interact/jump/move-to-stop behavior.
  }else if(s.age>=2.4&&action!=='bounce'&&action!=='read'&&action!=='feed'){
   const text=actions[f.kind][2];
   if(action==='picnic'||action==='pick')snack(g,p,s,text);
@@ -269,7 +411,7 @@ export function sharedGoal(g,goal){
  if(!job)return goal;
  const {f}=job,s=borrower(g,f);
  if(yardBroken(g,f))return {...goal,yardUse:null};
- if(!s&&!parking(g).has(f))return goal;
+ if(!s&&!parking(g).has(f)&&!rideTransferred(stateOf(g),f))return goal;
  if(job.action==='rally'&&job.faceX===s.side){
   return {...goal,y:f.cy+(s.dir===-1?s.to*Math.min(1,s.phase):s.from*(1-Math.min(1,s.phase)))};
  }

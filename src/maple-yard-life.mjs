@@ -8,6 +8,17 @@ export const returnSpeed=108;
 const ends=[232,218,234,227,254,229,251,212];
 const cache=new WeakMap();
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+// The resident already follows this fixed ellipse. Integrate its exact
+// authored positional route once into a tiny arc-length lookup so native
+// pedal phase follows traveled distance, including the return leg.
+const bikeArc=(()=>{const n=96,step=Math.PI*2/n,a=[0];for(let i=0;i<n;i++){
+ const t=(i+.5)*step;a.push(a[i]+Math.hypot(93*Math.sin(t),34*Math.cos(t))*step);
+}return a;})();
+function residentBikeDistance(angle){
+ const turn=Math.floor(Math.max(0,angle)/(Math.PI*2)),p=(Math.max(0,angle)%(Math.PI*2))/(Math.PI*2)*96,k=Math.floor(p);
+ return turn*bikeArc[96]+bikeArc[k]+(bikeArc[k+1]-bikeArc[k])*(p-k);
+}
+
 // Find a route down a real side passage, keeping the cottage and fenced
 // equipment solid. Search once per resident and reuse the route in reverse.
 function trip(n){
@@ -55,16 +66,19 @@ export function yardAt(n,t){
  }
  const age=t-enter-length/105,remaining=end-t-length/105;
  const time=Math.min(age,remaining);
- let {x,y,faceX,faceY}=job;
+ let {x,y,faceX,faceY}=job;let yardUse=job;
  if(job.action==='ride'){
   const angle=time*.82;
   x+=93*(1-Math.cos(angle));y+=34*Math.sin(angle);
-  faceX=Math.sin(angle)*(age<remaining?1:-1)>=0?1:-1;faceY=0;
+  const sign=age<remaining?1:-1,dx=sign*93*Math.sin(angle),dy=sign*34*Math.cos(angle),speed=Math.hypot(dx,dy)||1;
+  faceX=dx/speed;faceY=dy/speed;
+  const traveled=residentBikeDistance(angle),peak=residentBikeDistance((age+remaining)*.41);
+  yardUse={...job,distance:sign>0?traveled:2*peak-traveled};
  }
  if(job.action==='hop'){
   y+=Math.min(6,Math.floor(time*2))*10;
  }
- return {x,y,faceX,faceY,moving:false,walking:false,yardUse:job};
+ return {x,y,faceX,faceY,moving:false,walking:false,yardUse};
 }
 export function playerInSeat(g,job){
  return job?.f.kind==='chair'&&g.players?.some(p=>activeHouseSeat(g,p)===job.f);

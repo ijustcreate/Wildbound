@@ -49,7 +49,7 @@ function shoreSleepPose(m,a,t){
 // Bullywugs retain every authored donor clip. Morph only the presented
 // upper arm, carrying elbow, hand, grip and weapon tip together so the
 // forearm, gripping pose and local weapon alignment stay exactly connected.
-export function bullywugArtPose(source){
+export function bullywugArtPose(source,carrying=false){
  const pose={...source};for(const side of ['L','R']){
   const shoulder=source['shoulder'+side],elbow=source['elbow'+side];
   if(!shoulder||!elbow)continue;
@@ -57,6 +57,12 @@ export function bullywugArtPose(source){
   for(const name of ['elbow','hand','grip','weaponTip'].map(n=>n+side)){
    if(source[name])pose[name]=source[name].map((v,i)=>v+delta[i]);
   }
+ }
+ if(carrying){
+  // Carry the unarmed wrist from the actual elbow, bent toward the chin.
+  const e=pose.elbowL,h=pose.handL,delta=h.map((v,i)=>[0,2.4,3.3][i]);
+  pose.elbowL=e.map((v,i)=>v+delta[i]*.35);
+  for(const key of ['handL','gripL','weaponTipL'])if(pose[key])pose[key]=pose[key].map((v,i)=>v+delta[i]);
  }
  return pose;
 }
@@ -79,9 +85,10 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  const d=facingIndex(a.faceX,a.faceY),action=shoreGoblinAction(a),clip=m.clips[action]||m.clips.idle;
  const frame=Number.isFinite(a.playerFrame)?a.playerFrame:a.hp<=0?Math.min(clip.length-1,(a.deathTimer??a.deathTime??0)*clip.fps):Number.isFinite(a.poseTime)?a.poseTime*(clip.length-1):t*clip.fps;
  const paddle=a.swimming&&a.hp>0&&['idle','run','walk','guard','spell_prepare'].includes(action);
- const frog=!!m.frogBody;
+ const frog=!!m.frogBody,murloc=!frog&&!a.drownedReef&&a.kind==='shore_goblin';
  const rawPose=suppliedPose||(a.merlockSleeping?(frog?bullywugSleepPose(m,a,t):shoreSleepPose(m,a,t)):paddle?shoreSwimPose(m,a,t):poseAt(m,action,frame));
- const pose=frog?bullywugArtPose(rawPose):rawPose,p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
+ const carry=['idle','walk','run','guard','ready'].includes(action)&&!paddle&&!a.merlockSleeping;
+ const pose=frog?bullywugArtPose(rawPose,carry):rawPose,p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)]));
  const pal={...m.palette,...(frog||a.shoreColor===undefined?{}:SHORE_COLORS[((a.shoreColor%3)+3)%3])},q=[],role=a.shoreRole||'spear';
  const add=(bone,id,bones,fn,depth=p[bone].depth,attachmentOrder)=>{if(m.visibility?.[bone]?.[d]!==false)q.push({bone,id,bones,depth,fn,attachmentOrder});};
  const normalize=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],subtract=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -97,7 +104,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  const limb=(segments,edge)=>{
   for(const [a,b,r1,r2,color] of segments){
    const dx=b.x-a.x,dy=b.y-a.y,n=Math.hypot(dx,dy)||1,nx=-dy/n,ny=dx/n;
-   const x=r1+(edge ? .65 : 0),y=r2+(edge ? .65 : 0),ink=edge?pal.shade:color;
+   const x=r1+(edge ? (frog||murloc?.2:.65) : 0),y=r2+(edge ? (frog||murloc?.2:.65) : 0),ink=edge?(frog?pal.body:murloc?pal.body:pal.shade):color;
    polygon([{x:a.x+nx*x,y:a.y+ny*x},{x:b.x+nx*y,y:b.y+ny*y},
     {x:b.x-nx*y,y:b.y-ny*y},{x:a.x-nx*x,y:a.y-ny*x}],ink);
    ellipse(c,a.x,a.y,x,x,ink);ellipse(c,b.x,b.y,y,y,ink);
@@ -111,18 +118,19 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
    skin([[p['hip'+s],p['knee'+s],m.shape.legWidth*.72,m.shape.legWidth*.5,pal.body],
     [p['knee'+s],p['ankle'+s],m.shape.legWidth*.5,m.shape.legWidth*.33,pal.body],
     [p['ankle'+s],p['foot'+s],1.4,1.7,pal.body]]);
-   const foot=pose['foot'+s],fwd=normalize(subtract(foot,pose['ankle'+s])),lateral=normalize(cross(fwd,bodyUp));
+   const foot=pose['foot'+s],ankle=pose['ankle'+s],baseFwd=normalize(subtract(foot,ankle)),fwd=frog?normalize([baseFwd[0]*.27,Math.max(.65,baseFwd[1]),baseFwd[2]*.35]):baseFwd,lateral=normalize(cross(fwd,bodyUp));
    const toe=(x,y)=>projectPoint(foot.map((v,i)=>v+lateral[i]*x+fwd[i]*y),d);
-   const outline=[[-3,-2],[3,-2],[4.5,4],[2,3],[1.5,5],[0,3.5],[-2,5],[-2.5,3],[-5,4]].map(([x,y])=>toe(x*(frog?1.15:1),y));polygon(outline,pal.outline);
-   polygon([[-2,-1],[2,-1],[3.5,3],[1,3],[0,4],[-2,3],[-3.5,3]].map(([x,y])=>toe(x*(frog?1.15:1),y)),pal.fin);
+   const outline=[[-3,-2],[3,-2],[4.5,4],[2,3],[1.5,5],[0,3.5],[-2,5],[-2.5,3],[-5,4]].map(([x,y])=>toe(x*(frog?1.45:1),y*(frog?1.22:1)));polygon(outline,pal.outline);
+   polygon([[-2,-1],[2,-1],[3.5,3],[1,3],[0,4],[-2,3],[-3.5,3]].map(([x,y])=>toe(x*(frog?1.45:1),y*(frog?1.22:1))),pal.fin);
    if(frog)for(const x of [-3,0,3]){const k=toe(x,3.3);ellipse(c,k.x,k.y,1,1,pal.finLight);}
   },(p['hip'+s].depth+p['foot'+s].depth)/2);
   add('shoulder'+s,'Shore arm '+s,['shoulder'+s,'elbow'+s,'hand'+s],()=>{
-   const arm=[[p['shoulder'+s],p['elbow'+s],m.shape.armWidth*.9,m.shape.armWidth*.58,pal.body],
+   const shoulder=p['shoulder'+s],root=murloc?{x:shoulder.x*.8+p.chest.x*.2,y:shoulder.y*.8+p.chest.y*.2}:shoulder;
+   const arm=[[root,p['elbow'+s],m.shape.armWidth*(murloc?.93:.9),m.shape.armWidth*.58,pal.body],
     [p['elbow'+s],p['hand'+s],m.shape.armWidth*.6,m.shape.armWidth*.38,pal.body]];
    if(s==='R')arm.push([p.handR,p.gripR,1.3,1.6,pal.body]);
    skin(arm);
-   if(s==='R')return;
+   if(s==='R'&&!a.drownedReef)return;
    const h=p['hand'+s],elbow=p['elbow'+s],span=Math.hypot(h.x-elbow.x,h.y-elbow.y)||1;
    const tip={x:h.x+(h.x-elbow.x)*2.6/span,y:h.y+(h.y-elbow.y)*2.6/span};
    paintExplorerPart(c,'palm',{k:pal.outline,s:pal.shade,b:pal.fin,l:pal.finLight},h,tip,4.7,d>=5);
@@ -152,6 +160,11 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
   for(const s of ['L','R'])capsule(p.pelvis,p['hip'+s],3.3,2.8,pal.body);
   // Cream throat is an anatomical volume, not a diagonal paper wedge.
   if(!rear&&!frog){volume(body,0,5,-1,w*.63,2.6,5,pal.cream);}
+  if(a.drownedReef){
+   // Three reef-worn rib plates visible through the cool belly tone.
+   if(!rear)for(let i=0;i<3;i++){const v=body(0,6.4,-2+i*2),q=body(2.8-i*.3,6.5,-2+i*2);pixelLine(c,v,q,pal.shade,1);pixelLine(c,{x:v.x,y:v.y-1},{x:q.x,y:q.y-1},pal.bone,1);}
+   if(!rear){const a=body(-2.4,6.8,bodyLength*.55),b=body(1.5,6.8,bodyLength*.35);pixelLine(c,a,b,'#554858',2);pixelLine(c,a,{x:a.x+2,y:a.y+1},'#b2b6a0',1);} const b=body(-5.4,0,bodyLength*.62);ellipse(c,b.x,b.y,2.3,2.1,pal.outline);ellipse(c,b.x,b.y-.3,1.65,1.6,pal.bone);c.fillStyle=pal.shade;c.fillRect(Math.round(b.x),Math.round(b.y),1,1);
+  }
  },(p.pelvis.depth+p.chest.depth)/2);
  add('pelvis','Shore kelp belt',['pelvis'],()=>{
   volume(body,0,0,0,6.5,4.7,1,pal.wood);
@@ -168,7 +181,8 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
    volume(head,0,2,-.5,w*1.17,7.6,h*.66,pal.outline);
    volume(head,0,2,-.15,w*1.17-.9,6.9,h*.66-.6,pal.body);
    volume(head,-.5,1.6,1.25,w*.89,5.4,h*.46,pal.light);
-   volume(head,0,6.4,-2.4,w*.85,3.5,2.7,pal.body);
+   volume(head,0,6.2,-2.1,w*.90,3.8,2.7,pal.body);
+   if(!rear){volume(head,0,7.0,-1.4,w*.64,2.6,1.5,pal.light);}
    if(rear)for(const sign of [-1,1]){const e=head(sign*m.shape.headWidth*.64,1.7,4.0);ellipse(c,e.x,e.y,4.0,3.3,pal.shade);ellipse(c,e.x,e.y-.15,3.35,2.7,pal.body);ellipse(c,e.x-.3,e.y-1.3,1.9,1.1,pal.light);}
    if(!rear){const n1=head(-1.8,8.4,-.9),n2=head(1.8,8.4,-.9);for(const n of [n1,n2]){c.fillStyle=pal.shade;c.fillRect(Math.round(n.x),Math.round(n.y),1,1);}}
    return;
@@ -191,7 +205,11 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
   const expected=head(0,-3.2,6),offset={x:p.crest.x-expected.x,y:p.crest.y-expected.y},fan=points=>points.map(v=>{const p=head(...v);return {x:p.x+offset.x,y:p.y+offset.y};});
   // Three joined longitudinal spines plus small lateral spines retain thickness
   // and a recognizable silhouette from behind; no single triangular sail.
-  const fins=[[[-2,-1,5],[0,-5,13],[2,-7,6]], [[-2,-5,6],[0,-11,14],[2,-12,3]], [[-2,-10,4],[0,-16,10],[2,-14,-1]], [[-2,-3,5],[-8,-7,11],[-5,-5,3]],[[2,-3,5],[8,-7,11],[5,-5,3]]];
+  const fins=murloc?[
+   [[-.8,-1,5],[-2.7,-5,11],[0,-5,13],[2.7,-5,11],[.8,-3,4]],
+   [[-.8,-6,4],[-3,-10,10],[0,-11,12],[3,-10,10],[.8,-7,3]],
+   [[-.75,-10,2],[-2.6,-14,7],[0,-15,9],[2.6,-14,7],[.75,-11,1]]
+   ]:[[[-2,-1,5],[0,-5,13],[2,-7,6]], [[-2,-5,6],[0,-11,14],[2,-12,3]], [[-2,-10,4],[0,-16,10],[2,-14,-1]], [[-2,-3,5],[-8,-7,11],[-5,-5,3]],[[2,-3,5],[8,-7,11],[5,-5,3]]];
   for(const points of fins){const projected=fan(points);polygon(hull(projected.flatMap(p=>[{x:p.x-1,y:p.y},{x:p.x+1,y:p.y}])),pal.outline);polygon(projected,pal.fin);pixelLine(c,projected[0],projected[1],pal.finLight,1);}
  },p.head.depth+(rear?3:-2));
  for(const s of ['L','R']){
@@ -212,7 +230,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
     else ellipse(c,eyeCenter.x-.5,eyeCenter.y-1.2,w*.52,w*.35,pal.light);
     return;
    }
-   const e=p[eye];if(a.merlockSleeping){pixelLine(c,{x:e.x-2,y:e.y},{x:e.x+2,y:e.y},pal.shade,1.5);return;}
+   const e=p[eye];if(a.drownedReef){const far=(d===2&&s==='R')||(d===6&&s==='L');if(far||rear)return;ellipse(c,e.x,e.y,3.6,4.2,pal.outline);ellipse(c,e.x,e.y,2.7,3.1,'#b7d3ba');ellipse(c,e.x+.4,e.y+.2,1.15,1.45,'#dce6cf');return;}if(a.merlockSleeping){pixelLine(c,{x:e.x-2,y:e.y},{x:e.x+2,y:e.y},pal.shade,1.5);return;}
    const visibleFar=(d===1&&s==='R')||(d===7&&s==='L'),width=visibleFar?2.2:3.2;
    ellipse(c,e.x,e.y,width+1,4.6,pal.shade);ellipse(c,e.x,e.y,width,3.7,pal.eye);
    pixelLine(c,{x:e.x+.5,y:e.y-2},{x:e.x+.5,y:e.y+1.8},pal.outline,1.5);
@@ -224,7 +242,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
   volume(jaw,0,2,-.2,frog?7.2:6.3,4,2.5,pal.outline);volume(jaw,0,2,0,frog?6.5:5.7,3.5,1.9,pal.cream);
  },p.jaw.depth+1);
  add('mouth','Shore mouth',['mouth'],()=>{
-  const j=p.mouth,profile=d===2||d===6,diagonal=d===1||d===7,rx=profile?3.8:diagonal?5.2:6.3,ry=2.8;
+  const j=frog?head(0,8.7,-3.15):murloc?head(0,8.0,-2.6):p.mouth,profile=d===2||d===6,diagonal=d===1||d===7,rx=profile?3.8:diagonal?5.2:6.3,ry=2.8;
   const u=normalize([head(0,0,1).x-head(0,0,0).x,head(0,0,1).y-head(0,0,0).y,0]),right={x:-u[1],y:u[0]};
   const mouth=(x,y)=>({x:j.x+right.x*x+u[0]*y,y:j.y+right.y*x+u[1]*y});
   const ring=(x,y,color)=>{const points=[];for(let i=0;i<12;i++){const a=i*Math.PI/6;points.push(mouth(Math.cos(a)*x,Math.sin(a)*y));}polygon(points,color);};
@@ -234,6 +252,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
    else{pixelLine(c,mouth(-width,0),mouth(-width*.48,-.7),pal.shade,1.5);pixelLine(c,mouth(-width*.48,-.7),mouth(width*.5,-.7),pal.shade,1.5);pixelLine(c,mouth(width*.5,-.7),mouth(width,0),pal.shade,1.5);}
    return;
   }
+  if(murloc&&!/attack|unarmed|spear|club|bite|cast|spell|cry/.test(action)){pixelLine(c,mouth(-rx*.85,0),mouth(rx*.85,0),pal.mouth,1.2);return;}
   ring(rx+1,ry+1,pal.outline);ring(rx,ry,pal.mouth);
   for(const x of profile?[-1,1]:[-rx*.65,0,rx*.65])polygon([mouth(x-.7,ry-.5),mouth(x+.7,ry-.5),mouth(x,ry-2)],pal.bone);
   pixelLine(c,mouth(-rx*.5,-ry+.5),mouth(rx*.5,-ry+.5),pal.fin,1);
@@ -244,8 +263,8 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  },p.head.depth+2.5);
  // The native grip remains the pivot. Carried weapons lean outward from the
  // face; actual attack and cast clips keep the source attachment direction.
- const h=p.gripR,carried=['idle','walk','run','guard','spell_prepare','ready'].includes(action),tipWorld=pose.weaponTipR.map((v,i)=>v+(carried?-side[i]*5-forward[i]*4:0)),tip=projectPoint(tipWorld,d),dx=tip.x-h.x,dy=tip.y-h.y,n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n;
- if(!a.merlockSleeping)add('gripR','Shore weapon',['handR','gripR','weaponTipR'],()=>{
+ const h=p.gripR,carried=['idle','walk','run','guard','spell_prepare','ready'].includes(action),tipWorld=(frog||murloc)&&carry&&role==='spear'?pose.gripR.map((v,i)=>v+(i===0?4:i===1?(murloc?19:13):(murloc?13:19))):pose.weaponTipR.map((v,i)=>v+(carried?-side[i]*5-forward[i]*4:0)),tip=projectPoint(tipWorld,d),dx=tip.x-h.x,dy=tip.y-h.y,n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n;
+ if(!a.merlockSleeping&&!a.drownedReef)add('gripR','Shore weapon',['handR','gripR','weaponTipR'],()=>{
   const length=role==='melee'?.48:role==='healer'?.76:.92,end={x:h.x+dx*length,y:h.y+dy*length},base={x:h.x-dx*.22,y:h.y-dy*.22};
   pixelLine(c,base,end,pal.outline,3);pixelLine(c,base,end,pal.wood,1.7);
   const at=(x,y)=>({x:end.x-uy*x+ux*y,y:end.y+ux*x+uy*y});
@@ -263,14 +282,35 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
    for(const side of [-1,1])polygon([at(side*3,4),at(side*6,7),at(side*5,1),at(side*2,1)],pal.leaf);
   }
  },(p.gripR.depth+p.weaponTipR.depth)/2+.8);
- if(!a.merlockSleeping)add('gripR','Shore grip R',['handR','gripR'],()=>{
+ if(!a.merlockSleeping&&!a.drownedReef)add('gripR','Shore grip R',['handR','gripR'],()=>{
   ellipse(c,h.x,h.y,3,2.8,pal.outline);ellipse(c,h.x,h.y,2.5,2.2,pal.fin);
   // The shaft passes between the thumb and curled fingers, rather than next
   // to a hanging open hand. Knuckles cross it in all projected views.
   for(const k of [-1,0,1])pixelLine(c,{x:h.x-uy*1.5+ux*k,y:h.y+ux*1.5+uy*k},{x:h.x+uy*1.7+ux*k,y:h.y-ux*1.7+uy*k},pal.finLight,1);
   ellipse(c,h.x+uy*2,h.y-ux*2,1.2,1.4,pal.fin);
  },p.gripR.depth+3,{anchors:['Shore weapon'],behind:false});
- paintLayers(q,m,d,c,p);
+ if(frog||a.drownedReef||murloc){
+  // Static camera-side anatomy, not per-frame hand/pelvis depth crossings.
+  // The whole belt stays attached to pelvis in every walking frame.
+  const sn=Math.sin(d*Math.PI/4),near=side=>Math.abs(sn)<.1?false:(side==='R'?1:-1)*sn>0;
+  for(const part of q){const id=part.id,side=id.slice(-1);
+   if(id.startsWith('Shore leg '))part.depth=near(side)?1:-8;
+   else if(id==='Shore body')part.depth=0;
+   else if(id==='Shore kelp belt')part.depth=3;
+   else if(id==='Shore neck')part.depth=2;
+   else if(id==='Shore dorsal crest')part.depth=rear?10:3.5;
+   else if(id.startsWith('Shore cheek fin '))part.depth=near(side)?7:3.7;
+   else if(id.startsWith('Shore arm '))part.depth=near(side)||Math.abs(sn)<.1&&!rear?5:-7;
+   else if(id==='Shore skull')part.depth=6;
+   else if(id==='Shore throat')part.depth=7;
+   else if(id==='Shore jaw')part.depth=rear?4:8;
+   else if(id==='Shore mouth')part.depth=rear?4.1:9;
+   else if(id.startsWith('Shore eye '))part.depth=11;
+   else if(id==='Shore weapon')part.depth=near('R')||Math.abs(sn)<.1&&!rear?5.2:-6.8;
+   else if(id==='Shore grip R')part.depth=near('R')||Math.abs(sn)<.1&&!rear?5.4:-6.6;
+  }
+  paintLayers(q,m,d,c,p,true);
+ }else paintLayers(q,m,d,c,p);
  if(a.merlockSleeping&&a.hp>0){
   const z=(x,y,w)=>{c.fillRect(x,y,w,1);for(let i=1;i<w-1;i++)c.fillRect(x+w-1-i,y+i,1,1);c.fillRect(x,y+w-1,w,1);};
   if(frog){

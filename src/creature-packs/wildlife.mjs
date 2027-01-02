@@ -1,15 +1,23 @@
+import {defaultTriceratopsNative,defaultBabyTriceratopsNative,drawTriceratopsNative} from '../triceratops-native.mjs';
+import {clearShot} from '../navigation.mjs';
+import {drawNativeTurkey} from '../turkey-native-art.mjs';
+import {drawNativePenguin} from '../penguin-native-art.mjs';
+import {drawNativeSheep} from '../sheep-native-art.mjs';
 import {paintWildEye} from '../night-wildlife.mjs';
 import {requestEnemyGroupTurn} from '../enemy-group-combat.mjs';
 import {chooseEnemyTarget} from '../enemy-systems.mjs';
 import {otterMotion,defaultOtterMotion,replaceOtterMotion,drawOtterRig} from '../otter-motion.mjs';
 import {defaultSquirrelMouseMotion,drawSquirrelMouse} from '../squirrel-mouse-motion.mjs';
 import {isNaturalSquirrel,moveNaturalSquirrelGround,squirrelGroundPointOpen} from '../squirrel-canopy.mjs';
+import {llamaRestJoints,drawNativeLlama} from '../llama-native-art.mjs';
+import {canineGaitPose} from '../native-canine-gait.mjs';
 import {defaultCatSkunk,drawCatSkunk} from '../skunk-cat-rig.mjs';
 // Native, editable wildlife additions. Most clips are authored Wildbound
 // motion; selected species use mapped donor M2 tracks on editable parts. The
 // turkey uses donor Stand and retains its native grounded strut/actions.
 import { poseAt, projectPoint, facingIndex } from '../player-motion.mjs';
 import {crabPalette,crabPincerRanges} from '../crab-variants.mjs';
+import {useFreshwaterPincerArt,drawFreshwaterPincer} from '../freshwater-pincer-art.mjs';
 import {armoredCrabForm,crabShellPhase} from '../crab-shell-defense.mjs';
 import {crabShellAnchor,drawArmoredCrabShell,tuckArmoredCrabPose} from '../crab-shell-art.mjs';
 import {CRAB_PINCER_PHASES,stopCrabPincer} from '../crab-pincer.mjs';
@@ -281,22 +289,30 @@ function clipFor(model,action){
   })};
 }
 function makeRig(kind,spec){
-  const joints=kind==='squirrel'?squirrelJoints(spec):kind==='sheep'?sheepJoints(spec):kind==='skunk'?skunkJoints(spec):spec.form==='crab'?crabJoints():spec.form==='penguin'||spec.form==='turkey'?bipedJoints(spec.form):quadrupedJoints(spec);
+  const joints=kind==='squirrel'?squirrelJoints(spec):kind==='sheep'?sheepJoints(spec):kind==='skunk'?skunkJoints(spec):kind==='llama'?llamaRestJoints(quadrupedJoints(spec)):spec.form==='crab'?crabJoints():spec.form==='penguin'||spec.form==='turkey'?bipedJoints(spec.form):quadrupedJoints(spec);
   const model={version:1,artGeneration:1,type:kind,name:spec.name,palette:clone(spec.palette),shape:clone(spec.shape),joints:Object.fromEntries(Object.entries(joints).map(([name,joint])=>[name,{parent:joint.parent,position:[...joint.position]}])),visibility:Object.fromEntries(Object.keys(joints).map(name=>[name,Array.from({length:VIEWS},(_,d)=>!name.startsWith('eye')||(![3,4,5].includes(d)&&!(name==='eyeL'&&d===6)&&!(name==='eyeR'&&d===2)))])),clips:{}};
   const actions=new Set(['idle','walk','run','attack','hurt','death',...spec.clips]);if(kind==='sheep'||kind==='skunk')actions.add('freeze');if(kind==='skunk')actions.add('scurry');for(const action of actions)model.clips[action]=clipFor(model,action);
   return model;
 }
 
+// Side-to-side mantle motion is tied to actual accepted world travel. The shell remains a rigid carried mass.
+export function snailCrawlPose(raw,a){const t=(a.step||0)/.13*Math.PI/5,w=Math.sin(t),u=Math.cos(t);return Object.fromEntries(Object.entries(raw).map(([k,v])=>{const [x,y,z]=v;return [k,k==='shell'?[x+w*.55,y+u*.35,z]:[x*(1+.10*u)+w*.85,y*(1-.09*u),z*(1+.05*u)]];}));}
 function paintWildlife(c,actor,time,model,suppliedPose){
   const kind=model.type,s=specs[kind];if(!s)return null;
+  if(kind==='triceratops'||kind==='baby_triceratops')return drawTriceratopsNative(c,actor,time,model,suppliedPose);
   if(kind==='squirrel'&&model.squirrelMouseRevision===1)return drawSquirrelMouse(c,actor,time,model,suppliedPose);
   if(kind==='skunk'&&model.catRigRevision===1)return drawCatSkunk(c,actor,time,model,suppliedPose);
   if(kind==='sheep'&&actor.woolGrowth!=null)actor={...actor,woolGrowth:Math.round(Math.max(0,Math.min(1,actor.woolGrowth))*24)/24};
+  if(kind==='sheep')return drawNativeSheep(c,actor,time,model,suppliedPose);
   if(kind==='jumping_spider')return drawSpider(c,{...actor,kind:'spider'},time,model,suppliedPose);
   if(kind==='fox_kit')return drawNightRig(c,{...actor,kind:'fox',sprite:'fox'},time,{...model,type:'fox'},suppliedPose);
-  const action=actor.animationAction||actor.state,clip=model.clips[action]||model.clips[actor.moving?'run':'idle']||model.clips.idle;
-  const frame=Number.isFinite(actor.playerFrame)?actor.playerFrame:Number.isFinite(actor.poseTime)?actor.poseTime*(clip.length-1):actor.moving?(actor.step||0)/14*clip.length:time*clip.fps;
-  const rawPose=suppliedPose||poseAt(model,model.clips[action]?action:actor.moving?'run':'idle',frame),pose=kind==='crab'?tuckArmoredCrabPose(rawPose,actor):rawPose,d=facingIndex(actor.faceX,actor.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=kind==='sheep'&&actor.blackWool?{...model.palette,body:'#55545a',shade:'#35373b',light:'#85818a',wool:'#65616a'}:kind==='crab'?crabPalette(actor,model.palette):model.palette,shape=model.shape,layers=[];
+  const gait=kind==='penguin'&&actor.moving&&!actor.swimming&&actor.state==='graze'&&(!actor.animationAction||['idle','walk','run','slide'].includes(actor.animationAction))?'waddle':null;
+  const action=gait||actor.animationAction||actor.state,clip=model.clips[action]||model.clips[actor.moving?'run':'idle']||model.clips.idle;
+  const frame=Number.isFinite(actor.playerFrame)?actor.playerFrame:Number.isFinite(actor.poseTime)?actor.poseTime*(clip.length-1):actor.moving?(actor.step||0)/(kind==='penguin'&&['walk','waddle','run'].includes(action)?14*.13:kind==='turkey'&&['walk','run','strut','flap-run'].includes(action)?20*.13:14)*clip.length:time*clip.fps;
+  const rawPose=suppliedPose||poseAt(model,model.clips[action]?action:actor.moving?'run':'idle',frame),pose=kind==='crab'?tuckArmoredCrabPose(rawPose,actor):kind==='snail'&&actor.moving&&!suppliedPose?snailCrawlPose(rawPose,actor):kind==='golden_retriever'&&actor.moving&&!suppliedPose&&['walk','run','trot','follow','hunt','roam','idle'].includes(action??'idle')?canineGaitPose(model,rawPose,actor,{run:action==='run'||action==='trot'&&actor.locomotionSpeed>80}):rawPose,d=facingIndex(actor.faceX,actor.faceY),p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=kind==='sheep'&&actor.blackWool?{...model.palette,body:'#55545a',shade:'#35373b',light:'#85818a',wool:'#65616a'}:kind==='crab'?crabPalette(actor,model.palette):model.palette,shape=model.shape,layers=[];
+  if(kind==='penguin')return drawNativePenguin(c,model,pose,d,frame,clip,model.clips[action]?action:actor.moving?'run':'idle');
+  if(kind==='turkey')return drawNativeTurkey(c,model,pose,d,frame,clip,model.clips[action]?action:actor.moving?'strut':'idle');
+  if(kind==='llama')return drawNativeLlama(c,actor,time,model,rawPose,!!suppliedPose);
   const volume=(id,bone,rx,ry,rz,colors=pal,markings)=>layers.push({id,bone,bones:[bone],depth:p[bone]?.depth||0,fn:()=>pixelVolume(c,pose[bone],rx,ry,rz,d,colors,markings)});
   const line=(id,bones,points,color,width)=>layers.push({id,bone:bones[0],bones,depth:points[0].depth,fn:()=>pixelLine(c,points[0],points[1],color,width)});
   if(kind==='golden_retriever'){
@@ -390,8 +406,10 @@ function paintWildlife(c,actor,time,model,suppliedPose){
   }else if(kind==='snail'){
     // Build the shell, living mantle and face as overlapping rounded masses
     // on the real eight-way rig, rather than a flat shell stamp over a plate.
-    volume('grounded soft foot','pelvis',8,13,3,{...pal,body:pal.body,shade:pal.shade,light:pal.light,outline:pal.outline});
-    if(p.shell)volume('amethyst shell','shell',12,11,9,{...pal,body:pal.shell,light:pal.shellLight,shade:pal.shellShade,outline:pal.outline});
+    // Foot is an underlayer, never sorted on top of its carried shell.
+    const u=actor.moving?Math.cos((actor.step||0)/.13*Math.PI/5):0;
+    layers.push({id:'grounded soft foot',bone:'pelvis',bones:['pelvis'],depth:-100,finalOccluders:['amethyst shell'],fn:()=>pixelVolume(c,pose.pelvis,8*(1+.10*u),13*(1-.09*u),3*(1-.08*u),d,pal)});
+    if(p.shell)layers.push({id:'amethyst shell',bone:'shell',bones:['shell'],depth:p.shell.depth,fn:()=>pixelVolume(c,pose.shell,12,11,9,d,{...pal,body:pal.shell,light:pal.shellLight,shade:pal.shellShade,outline:pal.outline})});
     if(p.head)volume('raised snail head','head',5.5,5,5,{...pal,body:pal.face,light:pal.light,shade:pal.body,outline:pal.outline});
     for(const side of ['L','R'])if(p['eyestalk'+side]){
       const eye=p['eyestalk'+side];
@@ -410,6 +428,7 @@ function paintWildlife(c,actor,time,model,suppliedPose){
       layers.push({id:'carried hermit shell',bone:'pelvis',bones:['pelvis'],depth:anchor.depth+.3,fn:()=>drawArmoredCrabShell(c,actor,rawPose,d)});
     }
     const opening=crabJawOpening(action,frame,clip);
+    if(useFreshwaterPincerArt(actor,model))return drawFreshwaterPincer(c,actor,time,model,pose,d,pal,action,frame,clip,opening);
     for(const side of ['L','R'])for(let i=0;i<3;i++){
       const root=`leg${i}${side}`,knee=`knee${i}${side}`,foot=`foot${i}${side}`;
       for(const [a,b] of [[root,knee],[knee,foot]])if(p[a]&&p[b]){
@@ -447,95 +466,6 @@ function paintWildlife(c,actor,time,model,suppliedPose){
     volume('carapace','chest',shape.bodyWidth,shape.bodyLength,shape.bodyHeight);
     volume('front shell sheen','chest',shape.bodyWidth*.58,shape.bodyLength*.7,shape.bodyHeight*.6,{...pal,body:pal.light,shade:pal.body,outline:pal.body});
     volume('face','head',shape.headRadius,3,3,{...pal,body:pal.face,light:pal.light});
-  }else if(s.form==='penguin'||s.form==='turkey'){
-    if(kind==='penguin'){
-      // Flipper reads as an upright, plump bird: a navy egg, connected dark
-      // crown and one broad ivory bib. The previous squat stack read as a seal.
-      volume('upright penguin egg','pelvis',shape.bodyWidth*.9,6.8,shape.bodyHeight+3,{...pal,body:pal.body,light:pal.light,shade:pal.shade,outline:pal.outline});
-      volume('connected dark crown','head',shape.headRadius+1.5,4.2,4.8,{...pal,body:pal.body,light:pal.light,shade:pal.shade,outline:pal.outline});
-      if(d===0||d===1||d===7){
-        volume('single broad ivory bib','chest',shape.bodyWidth*.67,4.8,shape.bodyHeight*.72,{...pal,body:pal.belly,light:'#fff4dc',shade:pal.belly,outline:pal.belly});
-        volume('soft cheek mask','head',shape.headRadius*.82,3.3,2.8,{...pal,body:pal.belly,light:'#fff6e0',shade:pal.belly,outline:pal.belly});
-      }else if(d===2||d===6){
-        volume('side bib wedge','chest',2.8,4.1,shape.bodyHeight*.62,{...pal,body:pal.belly,light:'#fff4dc',shade:pal.belly,outline:pal.belly});
-        volume('side cheek flash','head',2,2.6,2.5,{...pal,body:pal.belly,light:pal.belly,shade:pal.belly,outline:pal.belly});
-      }
-      for(const side of ['L','R']){
-        const start=p['wing'+side];
-        const tip=projectPoint([pose['wing'+side][0]*1.32,pose['wing'+side][1]+(side==='L'?-shape.flipperLength-1:shape.flipperLength+1),pose['wing'+side][2]-5],d);
-        if(start){
-          const shoulder={x:start.x,y:start.y+1},wrist={x:tip.x,y:tip.y-2};
-          pixelLine(c,shoulder,wrist,pal.outline,6);
-          pixelLine(c,{x:shoulder.x+(side==='L'?1:-1),y:shoulder.y},{x:wrist.x+(side==='L'?1:-1),y:wrist.y},pal.body,3.5);
-          pixelPolygon(c,[{x:wrist.x-2,y:wrist.y-1},{x:wrist.x+2,y:wrist.y-2},{x:wrist.x+3,y:wrist.y+1},{x:wrist.x,y:wrist.y+3},{x:wrist.x-2,y:wrist.y+1}],pal.outline);
-          pixelPolygon(c,[{x:wrist.x-1,y:wrist.y},{x:wrist.x+1,y:wrist.y-1},{x:wrist.x+2,y:wrist.y+1},{x:wrist.x,y:wrist.y+2}],pal.light);
-        }
-      }
-      const beak=p.beak;if(beak){const x=Math.round(beak.x),y=Math.round(beak.y);pixelPolygon(c,[{x:x-3,y:y-1},{x:x+3,y:y-1},{x:x+2,y:y+2},{x,y:y+5},{x:x-2,y:y+2}],pal.outline);pixelPolygon(c,[{x:x-2,y:y},{x:x+2,y:y},{x:x+1,y:y+2},{x,y:y+3},{x:x-1,y:y+2}],pal.beak);c.fillStyle=pal.light;c.fillRect(x-1,y,2,1);}
-      const head=p.head;if(head&&(d===0||d===1||d===7)){const x=Math.round(head.x),y=Math.round(head.y);c.fillStyle=pal.outline;c.fillRect(x-3,y-1,2,3);c.fillRect(x+2,y-1,2,3);c.fillStyle=pal.eye;c.fillRect(x-2,y,1,1);c.fillRect(x+3,y,1,1);c.fillStyle='#fff6df';c.fillRect(x-2,y-1,1,1);c.fillRect(x+3,y-1,1,1);}
-      for(const side of ['L','R'])if(p['foot'+side]){const f=p['foot'+side],x=Math.round(f.x),y=Math.round(f.y)+2;pixelPolygon(c,[{x:x-3,y:y-1},{x:x+3,y:y-1},{x:x+4,y:y+1},{x:x+6,y:y+2},{x:x-5,y:y+2}],pal.outline);pixelPolygon(c,[{x:x-2,y:y},{x:x+2,y:y},{x:x+4,y:y+1},{x:x-4,y:y+1}],pal.feet);}
-    }else{
-      volume('rounded body','pelvis',shape.bodyWidth+1,8,shape.bodyHeight+1);
-      volume('broad breast','chest',shape.bodyWidth*.72,4.5,shape.bodyHeight*.72,{...pal,body:pal.body,light:pal.light,shade:pal.shade,outline:pal.outline});
-      volume('head','head',shape.headRadius,4,4,{...pal,body:pal.face,light:pal.faceLight,shade:pal.faceShade});
-    }
-    if(kind==='turkey'){
-      volume('raised neck','neck',2.3,2.8,4.2,{...pal,body:pal.face,light:pal.faceLight,shade:pal.faceShade,outline:pal.outline});
-      volume('red wattle','wattle',2,2,3.6,{...pal,body:pal.wattle,light:pal.wattle,shade:pal.wattle,outline:pal.outline});
-      const wattle=p.wattle;if(wattle)layers.push({id:'wattle highlight',bone:'wattle',bones:['wattle'],depth:wattle.depth+.1,fn:()=>{c.fillStyle=pal.wattle;c.fillRect(Math.round(wattle.x),Math.round(wattle.y),2,3);}});
-    }
-    if(kind==='turkey')for(const side of ['L','R']){
-      const start=p['wing'+side],end=kind==='turkey'&&p['wingTip'+side]?p['wingTip'+side]:projectPoint([pose['wing'+side][0]*1.35,pose['wing'+side][1]+(side==='L'?-shape.wingLength:shape.wingLength),pose['wing'+side][2]-1],d);
-      if(kind==='turkey'&&start&&end){
-        layers.push({id:'broad hinged turkey wing '+side,bone:'wing'+side,bones:['wing'+side,'wingTip'+side],depth:Math.max(p.chest?.depth||0,start.depth,end.depth)+34,fn:()=>{
-          const dx=end.x-start.x,dy=end.y-start.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,px=dx/len,py=dy/len,sign=side==='L'?1:-1;
-          const at=(t,n=0,k=0)=>({x:Math.round(start.x+dx*t+nx*n+px*k),y:Math.round(start.y+dy*t+ny*n+py*k)});
-          const outer=[at(0,-2),at(.35,-3.5),at(.58,-5),at(.78,-4.5),at(.9,-3),at(1,0),at(.92,2),at(.75,3.5),at(.58,4),at(.4,3),at(.2,2),at(0,2)];
-          pixelPolygon(c,outer,pal.outline);
-          const inner=outer.map((point,i)=>({x:Math.round(point.x+(start.x-point.x)*.22),y:Math.round(point.y+(start.y-point.y)*.22)}));pixelPolygon(c,inner,pal.wing);
-          pixelLine(c,at(.22,0),at(.84,-1),pal.light,1.5);
-          for(const f of [.48,.62,.76])pixelLine(c,at(f,0),at(Math.min(.98,f+.19),sign*2),pal.tailLight,1.15);
-        }});
-      }else{
-        if(start)line('flipper '+side,['wing'+side],[start,end],pal.outline,5);
-        volume('flipper '+side,'wing'+side,2.4,3.5,4,{...pal,body:pal.light,light:pal.light,shade:pal.shade,outline:pal.outline});
-      }
-    }
-    if(kind==='turkey')volume('beak','beak',2,3,2,{...pal,body:pal.beak,light:pal.beak,shade:pal.beak,outline:pal.outline});
-    if(kind==='turkey')for(const side of ['L','R'])if(p['hip'+side]&&p['knee'+side]&&p['foot'+side]){
-      const hip=p['hip'+side],knee=p['knee'+side],foot=p['foot'+side];
-      layers.push({id:'visible turkey shank and toes '+side,bone:'hip'+side,bones:['hip'+side,'knee'+side,'foot'+side],depth:Math.max(hip.depth,knee.depth,foot.depth)+40,fn:()=>{
-        pixelLine(c,hip,knee,pal.outline,3.2);pixelLine(c,knee,foot,pal.outline,3.2);
-        pixelLine(c,hip,knee,pal.leg,1.8);pixelLine(c,knee,foot,pal.leg,1.8);
-        const x=Math.round(foot.x),y=Math.round(foot.y)+2;
-        pixelPolygon(c,[{x:x-3,y:y-1},{x:x+2,y:y-1},{x:x+4,y:y+1},{x:x+2,y:y+2},{x:x-4,y:y+1}],pal.outline);
-        pixelPolygon(c,[{x:x-2,y:y},{x:x+2,y:y},{x:x+3,y:y+1},{x:x-3,y:y+1}],pal.legLight);
-        for(const toe of [-2,0,2])pixelLine(c,{x:x+toe,y:y+1},{x:x+toe+1,y:y+2},pal.beak,1.2);
-      }});
-    }
-    if(kind==='turkey'){
-      const half=d===2||d===6?4.5:d===1||d===3||d===5||d===7?8.5:11.5;
-      const root=p.tailFan;
-      // The fan is set behind the torso in every projection, so its broad
-      // silhouette frames the bird instead of covering its head and breast.
-      layers.push({id:'raised turkey tail fan',bone:'tailFan',bones:['tailFan','pelvis'],depth:root.depth-100,fn:()=>{
-        const x=Math.round(root.x),y=Math.round(root.y),point=(dx,dy)=>({x:x+Math.round(dx),y:y+Math.round(dy)});
-        const silhouette=[point(-half,4),point(-half*1.04,-4),point(-half*.94,-10),point(-half*.72,-15),point(-half*.4,-19),point(0,-21),point(half*.4,-19),point(half*.72,-15),point(half*.94,-10),point(half*1.04,-4),point(half,4),point(half*.45,5),point(0,5),point(-half*.45,5)];
-        pixelPolygon(c,silhouette,pal.outline);
-        const inner=[point(-half*.88,2),point(-half*.93,-4),point(-half*.82,-9),point(-half*.62,-14),point(-half*.35,-17),point(0,-19),point(half*.35,-17),point(half*.62,-14),point(half*.82,-9),point(half*.93,-4),point(half*.88,2),point(half*.4,3),point(0,3),point(-half*.4,3)];
-        pixelPolygon(c,inner,pal.wing);
-        // A broad warm outer rim frames the fan; sparse radial shafts preserve
-        // the feather read without reducing the silhouette to a striped disk.
-        pixelLine(c,point(-half*.72,-15),point(-half*.36,-18),pal.tailLight,1.5);
-        pixelLine(c,point(-half*.36,-18),point(0,-20),pal.tailLight,1.5);
-        pixelLine(c,point(0,-20),point(half*.36,-18),pal.tailLight,1.5);
-        pixelLine(c,point(half*.36,-18),point(half*.72,-15),pal.tailLight,1.5);
-        for(let feather=-3;feather<=3;feather++){
-          const end=point(feather*half/3,-8-Math.max(0,2-Math.abs(feather)));
-          pixelLine(c,point(0,2),end,Math.abs(feather)%2?pal.shade:pal.tailLight,1);
-        }
-      }});
-    }
   }else{
     for(const side of ['L','R'])for(const pair of [['shoulder','elbow'],['elbow','frontPaw'],['hip','knee'],['knee','rearPaw']]){const a=pair[0]+side,b=pair[1]+side;if(p[a]&&p[b])line(a,[a,b],[p[a],p[b]],pal.outline,shape.legWidth+1);}
     if(p.pelvis){const trim=kind==='sheep'?.68+.32*(actor.woolGrowth??shape.woolGrowth??1):1;volume(kind==='sheep'?'woolly oval body':'body','pelvis',shape.bodyWidth*trim,shape.bodyLength*trim,shape.bodyHeight*trim);}
@@ -699,7 +629,7 @@ existingFox.renderOrder=Array.from({length:8},()=>['Fox bushy tail','Fox rear le
 const spider=clone(defaultSpiderMotion('jumping_spider'));spider.type='jumping_spider';spider.name='Bouncer / native pounce over Bouncer Wowhead locomotion';spider.palette={...spider.palette,body:'#6b5141',face:'#86634b',light:'#bd9777',eye:'#e9dca7',band:'#a88061'};
 spider.clips.pounce=clipFor(spider,'pounce');
 const models=Object.fromEntries(Object.entries(specs).map(([kind,s])=>[
-  kind,kind==='river_otter'?otterMotion:kind==='fox_kit'?existingFox:kind==='jumping_spider'?spider:kind==='squirrel'?defaultSquirrelMouseMotion():kind==='skunk'?defaultCatSkunk():makeRig(kind,s),
+  kind,kind==='river_otter'?otterMotion:kind==='fox_kit'?existingFox:kind==='jumping_spider'?spider:kind==='squirrel'?defaultSquirrelMouseMotion():kind==='skunk'?defaultCatSkunk():kind==='triceratops'?defaultTriceratopsNative():kind==='baby_triceratops'?defaultBabyTriceratopsNative():makeRig(kind,s),
 ]));
 const editedMotion = new Set();
 function applyDonor(model, getClip, aliases = {}) {
@@ -736,14 +666,7 @@ export const wildlifeMotionLoading = creatureMotionLoader({
     clips.idle = turkeyWowClip('stand') || clips.idle;
     clips['wowhead-walk'] = turkeyWowClip('walk') || clips.walk;
   },
-  async triceratops() {
-    const { TRICERATOPS_WOW_MOTION } = await import('../triceratops-wow-motion-data.mjs');
-    if (editedMotion.has('triceratops')) return;
-    const model = models.triceratops;
-    for (const [action, clip] of Object.entries(TRICERATOPS_WOW_MOTION.clips)) model.clips[`wowhead-${action}`] = clone(clip);
-    model.motionDonorRevision = 1;
-    model.provenance = clone(TRICERATOPS_WOW_MOTION.provenance);
-  },
+
 });
 // Direct library imports (scripts and tests) keep their synchronous rig API.
 if (typeof WILDBOUND_WEB_BUNDLE === 'undefined' && !globalThis.window?.wildboundBoot) {
@@ -752,6 +675,7 @@ if (typeof WILDBOUND_WEB_BUNDLE === 'undefined' && !globalThis.window?.wildbound
 function validateModel(kind,m){const baseline=kind==='squirrel'?(m?.squirrelMouseRevision===1?defaultSquirrelMouseMotion():makeRig(kind,specs[kind])):kind==='skunk'?(m?.catRigRevision?defaultCatSkunk():makeRig(kind,specs[kind])):models[kind];if(!baseline||m?.type!==kind||!m.joints||!m.palette||!m.shape||!m.clips)return false;for(const [name,j]of Object.entries(baseline.joints))if(!m.joints[name]||!Array.isArray(m.joints[name].position)||m.joints[name].position.length!==3||m.joints[name].position.some(v=>!Number.isFinite(v)))return false;return Object.values(m.visibility||{}).every(v=>Array.isArray(v)&&v.length===8&&v.every(x=>typeof x==='boolean'));}
 function defaultFor(kind){return()=>kind==='skunk'?defaultCatSkunk():clone(models[kind]);}
 function replaceFor(kind){return model=>{
+  if(['triceratops','baby_triceratops'].includes(kind)&&!model?.nativeTriceratops)return; // archived donor clips cannot replace the new original rig
   if(!validateModel(kind,model))throw Error('Invalid wildlife rig: '+kind);
   const authored = clone(model), current = models[kind];
   if(kind==='crab')upgradeCrabGait(authored);
@@ -797,8 +721,9 @@ function moveActor(game,actor,dx,dy,dt,speedScale=1){
   if(isNaturalSquirrel(actor))moveNaturalSquirrelGround(game,actor,mx,my,dt,actor.wildlifeBehaviorPhase==='flee'?'flee':'roam',actor.wildlifeBehaviorPhase==='flee');
   else if(game.moveActor)game.moveActor(actor,mx,my);else {actor.x+=mx;actor.y+=my;}
   const moved=Math.hypot(actor.x-ox,actor.y-oy);
-  actor.moving=moved>0.1;
-  if(moved>0.1){actor.faceX=(actor.x-ox)/moved;actor.faceY=(actor.y-oy)/moved;if(actor.kind==='crab'){const f=crabBodyFacing(actor);actor.crabBodyFaceX=f.faceX;actor.crabBodyFaceY=f.faceY;}}
+  const movedThreshold=actor.kind==='sheep'?.01:.1;
+  actor.moving=moved>movedThreshold;
+  if(moved>movedThreshold){actor.faceX=(actor.x-ox)/moved;actor.faceY=(actor.y-oy)/moved;if(actor.kind==='crab'){const f=crabBodyFacing(actor);actor.crabBodyFaceX=f.faceX;actor.crabBodyFaceY=f.faceY;}}
   return moved;
 }
 const checkedWanderTargets=new WeakMap();
@@ -862,6 +787,7 @@ function tickPincher(game,actor,target,dt){
 function tickCharge(game,actor,target,dt){
   const d=Math.hypot(target.x-actor.x,target.y-actor.y)||1,dx=target.x-actor.x,dy=target.y-actor.y;
   actor.wildlifeCooldown=Math.max(0,(actor.wildlifeCooldown||0)-dt);
+  const recover=()=>{actor.wildlifeBehaviorPhase='recover';actor.wildlifeBehaviorTime=.9;actor.wildlifeCooldown=2.8;actor.state='recover';actor.moving=false;};
   if(actor.wildlifeBehaviorPhase==='windup'){
     actor.wildlifeBehaviorTime-=dt;actor.animationAction='warn';actor.state='windup';actor.moving=false;
     if(actor.wildlifeBehaviorTime<=0){actor.wildlifeBehaviorPhase='charge';actor.wildlifeBehaviorTime=.62;actor.wildlifeChargeX=actor.faceX;actor.wildlifeChargeY=actor.faceY;}
@@ -869,22 +795,29 @@ function tickCharge(game,actor,target,dt){
   }
   if(actor.wildlifeBehaviorPhase==='charge'){
     actor.wildlifeBehaviorTime-=dt;actor.animationAction='charge';actor.state='charge';
-    moveActor(game,actor,actor.wildlifeChargeX,actor.wildlifeChargeY,dt,2.7);
-    if(Math.hypot(target.x-actor.x,target.y-actor.y)<40){game.hurt?.(target,actor.damage||20,actor);actor.wildlifeBehaviorPhase='recover';actor.wildlifeBehaviorTime=.9;actor.wildlifeCooldown=2.8;}
-    else if(actor.wildlifeBehaviorTime<=0){actor.wildlifeBehaviorPhase='recover';actor.wildlifeBehaviorTime=.9;actor.wildlifeCooldown=2.8;}
+    const ux=actor.wildlifeChargeX,uy=actor.wildlifeChargeY,step=(actor.speed||44)*2.7*dt,n=Math.max(1,Math.ceil(step/4));let travel=0;
+    for(let i=0;i<n;i++){const moved=game.moveActor(actor,ux*step/n,uy*step/n);travel+=moved||0;if(moved<step/n*.3){recover();break;}
+     if(Math.hypot(target.x-actor.x,target.y-actor.y)<40&&clearShot(game,actor,target)){game.hurt?.(target,actor.damage||20,actor);actor.wildlifeBehaviorPhase='impact';actor.wildlifeBehaviorTime=.25;actor.animationAction='impact';actor.state='attack';actor.moving=false;return true;}
+    }
+    actor.faceX=ux;actor.faceY=uy;actor.moving=travel>.01&&actor.wildlifeBehaviorPhase==='charge';
+    if(actor.wildlifeBehaviorPhase==='charge'&&actor.wildlifeBehaviorTime<=0)recover();
     return true;
+  }
+  if(actor.wildlifeBehaviorPhase==='impact'){
+    actor.wildlifeBehaviorTime-=dt;actor.animationAction='impact';actor.state='attack';actor.moving=false;if(actor.wildlifeBehaviorTime<=0)recover();return true;
   }
   if(actor.wildlifeBehaviorPhase==='recover'){
     actor.wildlifeBehaviorTime-=dt;actor.animationAction='recover';actor.moving=false;
-    if(actor.wildlifeBehaviorTime<=0)actor.wildlifeBehaviorPhase='';
+    if(actor.wildlifeBehaviorTime<=0){actor.wildlifeBehaviorPhase='';actor.state='hunt';}
     return true;
   }
   actor.faceX=dx/d;actor.faceY=dy/d;
   if(d>145){moveActor(game,actor,dx,dy,dt,.82);actor.animationAction='walk';}
-  else if(actor.wildlifeCooldown<=0&&requestEnemyGroupTurn(game,actor,target,{rush:true})){actor.wildlifeBehaviorPhase='windup';actor.wildlifeBehaviorTime=.72;actor.animationAction='warn';actor.state='windup';}
+  else if(actor.wildlifeCooldown<=0&&clearShot(game,actor,target)&&requestEnemyGroupTurn(game,actor,target,{rush:true})){actor.wildlifeBehaviorPhase='windup';actor.wildlifeBehaviorTime=.72;actor.animationAction='warn';actor.state='windup';}
   else {actor.moving=false;actor.animationAction='idle';}
   return true;
 }
+
 export function tickWildlifeActor(game,actor,dt,livingTargets=[]){
   const kind=actor.wildlifePackKind||(actor.kind==='crab'&&actor.wildSpawnKey?'crab':null);if(!specs[kind])return false;
   actor.wildlifeMoodTime=Math.max(0,(actor.wildlifeMoodTime||0)-dt);
@@ -932,7 +865,7 @@ export function tickWildlifeActor(game,actor,dt,livingTargets=[]){
 export function interactWildlifeActor(game,actor,player){
   if(actor?.wildlifePackKind!=='golden_retriever'||actor.hp<=0||actor.allyOwner!=null||!player?.inventory)return false;
   if(charmSlotOccupied(game,player))return {ok:false,message:'Your charm or ritual companion slot is already occupied.'};
-  if(!take(player.inventory,'bone',1))return {ok:false,message:'The retriever sniffs your hand. Bring it a bone.'};
+  if(!take(player.inventory,'bone',1)&&!take(player.inventory,'bone_shard',1))return {ok:false,message:'The retriever sniffs your hand. Bring it a bone.'};
   actor.faction='ally';actor.allyOwner=player.id;actor.petCharmSource='regular';actor.state='follow';actor.wildlifeMoodTime=0;actor.moving=false;actor.attack=0;actor.animationAction='sit';
   game.message?.(`${player.name}'s new friend pads close at their heel.`);game.persist?.();return {ok:true,message:'The retriever accepts the bone and becomes your follower.'};
 }

@@ -21,7 +21,7 @@ function drawPath(c,e,path,age=0,seed=0,scale=1,dead=false,visible=()=>true,owne
  if(path.length<2)return;
  let scratch=vineCurves.get(owner);
  if(!scratch){scratch={curve:curveScratch(),deformed:curveScratch(),radii:[],shown:[],ribbon:ribbonScratch()};vineCurves.set(owner,scratch);}
- const geometry=roundedVinePolyline(path,scratch.curve),shape=deformVineCurve(path,geometry,scratch.deformed,age,seed,dead),coords=shape.points,count=shape.count,colors=dead?vineFragmentPalette(age):liveColors,radii=scratch.radii,shown=scratch.shown;
+ const geometry=roundedVinePolyline(path,scratch.curve,{trimLimit:6.4,fraction:.49,cornerDot:.995,asymmetric:true,detail:6}),shape=deformVineCurve(path,geometry,scratch.deformed,age,seed,dead,scale>1?.40:1.0),coords=shape.points,count=shape.count,colors=dead?vineFragmentPalette(age):liveColors,radii=scratch.radii,shown=scratch.shown;
  c.save();if(dead)c.globalAlpha*=Math.max(0,1-age/1.25);
  for(let i=0;i<count;i++){radii[i]=tendrilRadius(e,coords[i].u,path.length)*scale;shown[i]=visible(coords[i],24);}
  // Pass-wide bands and small rounded corner joins: no dark caps or seams
@@ -74,4 +74,10 @@ export function drawPlantAnkleWrap(c,g,p){
   c.fillStyle=bright;c.fillRect(cx-5,z+1,3,1);
  }
  c.restore();return true;
+}
+
+/** Native rounded world-coordinate tendril for the directly controlled flower. */
+export function drawControlledFlowerVine(c,e,time=0,visible=()=>true){
+ const v=e?.controlledFlowerVine;
+ if(e.hp>0&&v?.path?.length>1)drawPath(c,e,v.path,time,e.id||0,1,false,visible,v);
 }

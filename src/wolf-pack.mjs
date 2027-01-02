@@ -1,3 +1,4 @@
+import {startWolfHowl,tickWolfHowl} from './wolf-howl-state.mjs';
 import {applyTimedStatus} from './timed-status.mjs';
 import {damageDebug,traceCone} from './damage-range-debug.mjs';
 import {enemyPursuitGoal} from './enemy-systems.mjs';
@@ -14,11 +15,13 @@ export function wolfPack(g,e) {
   return {pack,alpha};
 }
 export function tickWolf(g,e,alive,dt) {
+  if(e.fernGladeOpeningHold){tickWolfHowl(e,dt);e.moving=false;return;}
   const {pack,alpha}=wolfPack(g,e);
   const target=alive.find(p=>p.id===alpha.packTargetId)||alive.reduce((a,p)=>!a||Math.hypot(alpha.x-p.x,alpha.y-p.y)<Math.hypot(alpha.x-a.x,alpha.y-a.y)?p:a,null);
   if(!target)return;
   alpha.packTargetId=target.id;e.packTargetId=target.id;
-  if(e===alpha){e.howlCooldown=(e.howlCooldown??0)-dt;if(e.howlCooldown<=0){g.onSound(creatureCue('wolf','spawn'),e);e.howlCooldown=12;}}
+  if(tickWolfHowl(e,dt))return;
+  if(e===alpha){e.howlCooldown=(e.howlCooldown??0)-dt;if(e.howlCooldown<=0){g.onSound(creatureCue('wolf','spawn'),e);e.howlCooldown=12;if(startWolfHowl(e))return;}}
   if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return;}
   const trap=g.traps.find(t=>t.life>0&&Math.hypot(t.x-e.x,t.y-e.y)<30);
   if(trap){if(trap.variant==='slow')applyTimedStatus(e,'rooted',.5);else {triggerEnemyTrap(g,e,trap,2);return;}}

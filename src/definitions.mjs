@@ -1,3 +1,4 @@
+import {migrateTreeEntEvent} from './retired-tree-ent.mjs';
 import {OLTHOI_FIELDS,isRetiredOlthoiKind} from './olthoi-island-layout.mjs';
 import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
 import {brinebellConfig,replaceBrinebellConfig,validateBrinebellConfig} from './brinebell-data.mjs';
@@ -326,6 +327,10 @@ for (const name of [
 for(const [kind,base] of [['tiger','lion'],['gorilla','golem'],['white_lion','lion'],['snow_leopard','panther'],['spider','beetle'],['tarantula','beetle'],['baby_spider','beetle'],['spider_egg','beetle']]){
   creatures[kind]=creatureDefaults(base);creatures[kind].name=kind;creatures[kind].aiKind=base;
 }
+creatures.skeleton_armored_archer={...creatureDefaults('archer'),name:'Armored Skeleton Archer',aiKind:'archer',testOnly:true,stats:{...creatures.archer.stats}};
+creatures.gorilla_modern={...creatureDefaults('golem'),name:'Gorilla',aiKind:'golem'};
+creatures.gorilla.testOnly=true;
+creatures.frost_lion={...creatureDefaults('lion'),name:'Frost Lion',aiKind:'lion',startArea:'ice',testOnly:true};
 for(const kind of ['lion','wolf','bat','panther','tiger'])creatures[kind].tamable=true;
 creatures.grim_reaper={...creatureDefaults('skeleton'),name:'Grim Reaper',aiKind:'grim_reaper'};
 Object.assign(creatures.grim_reaper.stats,{hp:220,speed:54,damage:22,attackRange:88,detection:600,drainRange:240});
@@ -415,6 +420,7 @@ creatures.succubus=creatureDefaults('succubus');
 Object.assign(creatures.succubus.stats,{hp:180,speed:56,damage:18,detection:520,attackRange:112,windup:.75,recovery:1.6});
 Object.assign(creatures.succubus.behaviors,{ranged:true,melee:true,loot:true,dash:false,jump:false});
 creatures.succubus.gearRewardPool={items:SUCCUBUS_DROPS,source:'Succubus gear'};
+creatures.succubus_humanoid={...creatureDefaults('succubus'),name:'Velvet Succubus',aiKind:'succubus',stats:{...creatures.succubus.stats},behaviors:{...creatures.succubus.behaviors},gearRewardPool:{...creatures.succubus.gearRewardPool}};
 creatures.imp=creatureDefaults('imp');
 Object.assign(creatures.imp.stats,{hp:60,speed:70,damage:14,detection:500,windup:.9,rangedRange:330,rangedCooldown:3});
 Object.assign(creatures.imp.behaviors,{ranged:true,melee:false,loot:true,dash:false,jump:false});
@@ -423,12 +429,14 @@ creatures.ghost={...creatureDefaults('zombie'),name:'Restless ghost',aiKind:'gho
 Object.assign(creatures.ghost.stats,{hp:76,speed:54,damage:12,detection:380,attackRange:56,windup:.6,recovery:1.2});
 Object.assign(creatures.ghost.behaviors,{ranged:false,melee:true,loot:true,dash:false,jump:false,hunt:true});
 creatures.ghost.gearRewardPool={items:GHOST_DROPS,chance:.47,source:'Spectral ghost gear'};
+creatures.restless_wraith={...structuredClone(creatures.ghost),name:'Restless Wraith',aiKind:'ghost'};
 creatures.flame_skull=creatureDefaults('ghost');
 Object.assign(creatures.flame_skull,{name:'Flame skull',aiKind:'flame_skull'});
 Object.assign(creatures.flame_skull.stats,{hp:420,speed:54,damage:22,detection:500});
 Object.assign(creatures.flame_skull.behaviors,{ranged:false,melee:false,dash:false,jump:false});
 Object.assign(creatures.zombie.stats,{hp:80,speed:32,damage:14,detection:360,attackRange:54,windup:.65,recovery:1.25});
 Object.assign(creatures.zombie.behaviors,{ranged:false,melee:true,loot:true,dash:false,jump:false});
+creatures.crawling_zombie={...creatureDefaults('zombie'),name:'Crawling Zombie',aiKind:'zombie',stats:{...creatures.zombie.stats,speed:40},behaviors:{...creatures.zombie.behaviors}};
 for(const [kind,settings]of Object.entries(WILD_FAUNA_DEFAULTS)){
  creatures[kind]=creatureDefaults(kind);const cfg=creatures[kind];cfg.name=settings.name;cfg.faction=settings.faction;
  Object.assign(cfg.stats,{hp:settings.hp,speed:settings.speed,damage:settings.damage,detection:kind==='scorpion'?150:240,attackRange:kind==='scorpion'?44:40});
@@ -506,7 +514,7 @@ for (const [name, c] of Object.entries(creatures)) {
         p.views.right.x = p.name.endsWith("L") ? -3 : 2;
       }
     }
-  } else if (["skeleton", "skeleton_caster", "necromancer", "archer", "skeleton_wizard", "krampus"].includes(name)) {
+  } else if (["skeleton", "skeleton_caster", "necromancer", "archer", "skeleton_armored_archer", "skeleton_wizard", "krampus"].includes(name)) {
     for (const p of c.rig.parts)
       p.color = p.name.includes("foot") ? "#8c8871" : "#ddd7af";
     if (name === "skeleton_wizard")
@@ -812,6 +820,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
       stats: { ...creatureDefaults(k).stats, ...c.stats },
     };
   }
+  if(!d.creatures?.skeleton_armored_archer?.edited){creatures.skeleton_armored_archer.stats={...creatures.archer.stats};creatures.skeleton_armored_archer.behaviors={...creatures.archer.behaviors};}
   if (!d.creatures?.panther?.edited) {
     creatures.panther.stats.dashDistance = 80;
     creatures.panther.stats.dashCooldown = 0.65;
@@ -904,7 +913,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
   if (Array.isArray(d.events) && d.events.length) {
     const stampedeSquad = events.find(e => e.type === 'stampede' && Array.isArray(e.squad))?.squad
       || ['rhino', 'elephant', 'zebra', 'zebra', 'pelican'];
-    const importedEvents = d.events.map(source => {
+    const importedEvents = d.events.filter(source=>!['succubus_2','cave_monster','mana_golem'].includes(source?.kind)).map(source => {
       const event = source.type==='stampede'&&source.squad==null ? {...source,squad:structuredClone(stampedeSquad)} : source;
       if(!Object.hasOwn(event,'comboLayout')||hasEncounterLayout(event.comboLayout))return event;
       const {comboLayout,...knownFields}=event;
@@ -927,6 +936,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
           "imp",
           "zombie",
           "gorilla",
+          "gorilla_modern",
           "blizzard",
           "sandstorm",
           "thunderstorm",
@@ -958,9 +968,9 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
     // from the original roster rather than as a separate trailing block.
     const additions = events.filter(event =>
       added.some(item => item.name === event.name) || missingPackNames.has(event.name));
-    events.splice(0, events.length, ...importedEvents, ...additions);
+    events.splice(0, events.length, ...importedEvents.map(migrateTreeEntEvent), ...additions.map(migrateTreeEntEvent));
   }
-  for(const event of events)if(event.kind==="monkey"||event.kind==="gorilla")event.environment="temple";
+  for(const event of events){if(event.kind==="gorilla")event.kind="gorilla_modern";if(Array.isArray(event.squad))event.squad=event.squad.map(k=>k==="gorilla"?"gorilla_modern":k);if(event.kind==="monkey"||event.kind==="gorilla_modern")event.environment="temple";}
   for (const [k, v] of Object.entries(d.items || {}))
     if (v?.name && /^#[0-9a-f]{6}$/i.test(v.color || ""))
       items[k] = {

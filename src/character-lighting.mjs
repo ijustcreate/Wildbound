@@ -1,3 +1,4 @@
+import {blackHoleLightSources} from './black-hole-wand.mjs';
 import {sampleTransportProbe,transportFrame} from './pixel-light-transport.mjs';
 import {pixelLightQuality} from './pixel-light-quality.mjs';
 import {daylight,lightSources} from './night-cycle.mjs';
@@ -5,7 +6,7 @@ import {worldLightField} from './world-lighting.mjs';
 import {pointLightVisibility} from './realtime-shadows.mjs';
 
 export function characterLightingFrame(game,room=null,{occluded=true}={}){
- const sources=lightSources(game,room);
+ const sources=room?lightSources(game,room):lightSources(game,room).concat(blackHoleLightSources(game));
  const quality=pixelLightQuality(game),field=occluded?worldLightField(game,sources,room):null,probe=transportFrame(game,game,{scenery:game.scenery||[],sources,field,groundAt:()=>room?'caverns':game.generatedEnvironment,sun:daylight(game),ambient:daylight(game),quality});
  return {probe,sun:game.generatedEnvironment==='forest'?daylight(game)*(!game.weather?1:.45):0,ambient:daylight(game),sources,field,room,time:game.time||0,quality};
 }

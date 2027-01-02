@@ -202,7 +202,7 @@ export function drawRig(c, assets, actor, time, rig) {
       c.fillRect(x, y, p.w, p.h);
       c.globalAlpha = 1;
     }
-    if (["skeleton", "archer", "skeleton_wizard"].includes(actor.kind)) {
+    if (["skeleton", "archer", "skeleton_armored_archer", "skeleton_wizard"].includes(actor.kind)) {
       c.fillStyle = "#29382e";
       if (p.name === "body")
         for (let n = 2; n < 13; n += 4) c.fillRect(-6, n, 12, 2);

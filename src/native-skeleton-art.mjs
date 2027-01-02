@@ -1,5 +1,5 @@
 import {limb,ellipse} from './player-motion.mjs';
-import {drawWreckPirateHat} from './pirate-wreck-hat.mjs';
+import {drawDeckhandVariant} from './deckhand-variants.mjs';
 import {drawTurnaroundSkull} from './explorer-turnaround-art.mjs';
 import {drawWitchHat} from './witch-hat-art.mjs';
 
@@ -53,16 +53,8 @@ export function drawSkeletonSkull(c,p,d,pal,visible,scale=1){
  try{return paintSkeletonSkull(c,points,d,pal,visible);}finally{c.restore();}
 }
 
-export function drawDeckhandHeadwear(c,head,d,tricorn){
- if(tricorn){drawWreckPirateHat(c,head,d,tricorn);return;}
- const x=Math.round(head.x),y=Math.round(head.y),side=d===2||d===6;
- const l=x-(side?4:5),w=side?9:11;
- c.fillStyle='#493234';c.fillRect(l,y-5,w,4);
- c.fillStyle='#805052';c.fillRect(l+1,y-5,w-2,2);
- c.fillStyle='#ae7c62';c.fillRect(l+2,y-5,Math.max(3,w-5),1);
- const knot=d>=5?l+w-2:l+1;
- c.fillStyle='#5d3c42';c.fillRect(knot,y-3,3,4);
- c.fillStyle='#99705b';c.fillRect(knot,y-3,2,1);
+export function drawDeckhandHeadwear(c,head,d,actor){
+ return drawDeckhandVariant(c,head,d,typeof actor==='string'?{pirateWreckHat:actor}:actor||{deckhandVariant:'bandana'});
 }
 function paintSkeletonSkull(c,p,d,pal,visible){
  const h=p.head,profile=d===2||d===6,back=d>=3&&d<=5;
@@ -95,4 +87,39 @@ function paintSkeletonSkull(c,p,d,pal,visible){
 export function drawSkeletonWizardHat(c,h,d,motion){
  const lift=[3,3,3,5,6,5,3,3][d]??3;
  return drawWitchHat(c,{x:h.x,y:h.y-lift},d,'witch_hat_plum',motion);
+}
+
+// Low open-faced helmet, native half-pixel grid: exposed bone sockets and
+// jaw, metal cap and a short plated nape, no closed human face mask.
+export function drawArmoredArcherCap(c,h,d){
+ const x=Math.round(h.x*2)/2,y=Math.round(h.y*2)/2,side=d===2||d===6,back=d>=3&&d<=5,w=side?3.5:4.5;
+ const rect=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};
+ for(const [dy,q] of [[-6,1.5],[-5.5,2.5],[-5,3.5],[-4.5,w],[-4,w],[-3.5,w],[-3,w]])rect(-q,dy,q*2,.5,'#252b30');
+ for(const [dy,q] of [[-5.5,1.5],[-5,2.5],[-4.5,w-.5],[-4,w-.5],[-3.5,w-.5]])rect(-q,dy,q*2,.5,dy<-4.5?'#a2a7a5':'#737c81');
+ rect(-w+.5,-3,w*2-1,.5,'#b6bdb9');rect(-w,-2.5,w*2,.5,'#31383e');
+ if(back){for(const [dy,q] of [[-2,w-.5],[-1.5,w-.5],[-1,w-1]])rect(-q,dy,q*2,.5,'#535d62');rect(-w+1,-.5,w*2-2,.5,'#343b41');}
+ else if(side){const s=d===2?1:-1;rect(s*(w-1.25)-.5,-2.5,1,3,'#424b51');rect(s*(w-1.25)-.5,-2.5,.5,1.5,'#8c9698');}
+ else for(const s of [-1,1])rect(s*(w-1)-.5,-2.5,1,1.5,'#535d62');
+}
+
+export function drawArmoredArcherPauldron(c,p,d,side){
+ const x=Math.round(p.x*2)/2,y=Math.round(p.y*2)/2,profile=d===2||d===6,back=d>=3&&d<=5,w=profile?2.5:3.5;
+ const rect=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};
+ for(const [dy,q] of [[-3,1.4],[-2.5,2.1],[-2,w],[-1.5,w],[-1,w],[-.5,w],[0,w],[.5,w-.5],[1,w-.5],[1.5,w-1],[2,w-1]])rect(-q,dy,q*2,.5,'#242a2e');
+ for(const [dy,q] of [[-2.5,1.4],[-2,2],[-1.5,w-.5],[-1,w-.5],[-.5,w-.5],[0,w-.5],[.5,w-1]])rect(-q,dy,q*2,.5,dy<-.8?'#a2aaa9':back?'#5b666c':'#69767c');
+ rect(-w+.5,.5,w*2-1,.5,'#a6b0b0');rect(-w+1,1,w*2-2,.5,'#475259');rect(-w+1,-1,.5,.5,'#e0e1d6');
+ if(!profile)rect(w-1.5,0,.7,.7,'#a3a9a3');
+}
+
+// Deckhands use a direct integer-raster skull instead of the scaled
+// turnaround mask. Stable socket/jaw spans keep the pirate head crisp.
+export function drawDeckhandSkull(c,h,d){
+ const x=Math.round(h.x),y=Math.round(h.y),profile=d===2||d===6,back=d>=3&&d<=5,sign=d===2?-1:d===6?1:0;
+ const rect=(dx,dy,w,h,col)=>{c.fillStyle=col;c.fillRect(x+dx,y+dy,w,h);};
+ const ink='#302b29',shade='#aaa38e',cream='#f5ebd1',light='#fff4d9';
+ const rows=profile?[[-5,2],[-4,4],[-3,5],[-2,5],[-1,5],[0,5],[1,4],[2,4],[3,3],[4,2]]:[[-5,3],[-4,5],[-3,6],[-2,6],[-1,6],[0,6],[1,5],[2,4],[3,4],[4,3]];
+ for(const [dy,w]of rows){const q=profile?sign:0;rect(-w+q,dy,w*2,1,ink);if(dy>-5&&w>2)rect(-w+q+1,dy,w*2-2,1,dy<-2?light:cream);}
+ if(back){rect(-3,0,6,1,shade);rect(-2,2,4,2,shade);return;}
+ if(profile){rect(sign*2-1,-1,3,2,ink);rect(sign*4,1,1,1,ink);rect(sign*2-2,3,4,1,shade);rect(sign*2-1,4,1,1,cream);}
+ else{for(const k of [-3,2]){rect(k,-1,3,2,ink);rect(k+1,1,1,1,shade);}rect(-1,1,2,1,ink);rect(-3,3,6,1,shade);for(const k of [-2,0,2])rect(k,3,1,2,cream);}
 }

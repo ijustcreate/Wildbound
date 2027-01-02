@@ -1,3 +1,9 @@
+import {isFelineCoat,felineCoatVisual} from './feline-coats.mjs';
+import {isBasicLion,basicLionAction,basicLionClip,basicLionFrame} from './basic-lion-retarget.mjs';
+import {drawWasp} from './wasp-art.mjs';
+import {drawBuckbeakNative} from './buckbeak-rig.mjs';
+import {deckhandVariant,deckhandHatColor} from './deckhand-variants.mjs';
+import {RainActorRim} from './rain-actor-rim.mjs';
 import {drawMoonblossomStalker} from './moonblossom-stalker-art.mjs';
 import {drawClassicOlthoi} from './olthoi-classic-art.mjs';
 import {isClassicOlthoiKind} from './olthoi-classic-rig.mjs';
@@ -28,6 +34,7 @@ import {drawTacticalTell} from './combat-tactics-state.mjs';
 import {paintTwilightActor,paintTwilightConsumption,twilightActorRole} from './twilight-reality-art.mjs';
 import {visualActorId} from './animation-id.mjs';
 import {drawGorilla} from './temple.mjs';
+import {drawGorillaNative} from './gorilla-native-art.mjs';
 import {CapeInertia} from './cape-inertia.mjs';
 import {witchHatFrame,WitchHatInertia} from './witch-hat-motion.mjs';
 import {merlinBeardFrame} from './merlin-outfit-art.mjs';
@@ -88,6 +95,7 @@ import {
   tigerRevision,
 } from "./lion-motion.mjs";
 import { rigSubject } from "./rig-subjects.mjs";
+import {drawLupinTransformation} from './lupin-transformation-art.mjs';
 import { animationFrame } from "./frame-playback.mjs";
 import { spriteToRgba } from "./pixels.mjs";
 import {paintActorAO} from './ambient-occlusion.mjs';
@@ -107,7 +115,6 @@ import {drawHeldTorchFlame,hasHeldTorch} from './torch-flame.mjs';
 const fallbackSkeletonGear={
   skeleton_deckhand:{hand1:'sword'},
   skeleton_caster:{hand1:'staff',chest:'warlock_robe',cape:'warlock_cape'},
-  necromancer:{hand1:'staff',head:'warlock_hood',chest:'warlock_robe',cape:'warlock_cape',pants:'warlock_trousers'},
 };
 
 function fallbackSkeletonKind(actor){
@@ -128,6 +135,7 @@ function renderFallbackSkeleton(actor){
   const legacyAction=['attack','special','strike'].includes(action);
   const deckhand=kind==='skeleton_deckhand';
   return {...actor,sprite:'skeleton',nativeDeckhand:deckhand,nativeSkeletalHead:kind==='necromancer',
+    ...(deckhand?{deckhandVariant:deckhandVariant(actor),deckhandHatColor:deckhandHatColor(actor)}:{}),
     animationAction:legacyAction?(deckhand?'slash':'cast'):action,
     equipment:{...fallbackSkeletonGear[kind],...actor.equipment}};
 }
@@ -320,6 +328,27 @@ export class Animator {
     ctx.drawImage(mask,-half,-half-lift);
     ctx.restore();
   }
+  paintRainActor(ctx,actor,size,paint,pose=actor){
+    if(!this.rainHaloFrame||ctx.__rainHaloCapture||ctx.__rainHaloExcluded||ctx.__shadowSilhouette)return paint(ctx);
+    return (this.rainActorRim??=new RainActorRim()).draw(ctx,this.rainHaloFrame,actor,size,paint,pose);
+  }
+  paintRainRasterActor(ctx,actor,size,paint){
+    if(!this.rainHaloFrame||ctx.__rainHaloCapture||ctx.__rainHaloExcluded||ctx.__shadowSilhouette)return paint(ctx);
+    const prev=this.rainImageScope;this.rainImageScope={ctx,actor,size};
+    try{return paint(ctx);}finally{this.rainImageScope=prev;}
+  }
+  paintRainCachedImage(ctx,actor,size,mask,token,image,...args){
+    if(!this.rainHaloFrame||ctx.__rainHaloCapture||ctx.__rainHaloExcluded||ctx.__shadowSilhouette)return ctx.drawImage(image,...args);
+    return (this.rainActorRim??=new RainActorRim()).image(ctx,this.rainHaloFrame,actor,size,image,args,mask,token);
+  }
+  rainImage(ctx,image,...args){
+    const s=this.rainImageScope;
+    return s?.ctx===ctx?this.paintRainCachedImage(ctx,s.actor,s.size,image,null,image,...args):ctx.drawImage(image,...args);
+  }
+  rainCachedImage(ctx,mask,token,image,...args){
+    const s=this.rainImageScope;
+    return s?.ctx===ctx?this.paintRainCachedImage(ctx,s.actor,s.size,mask,token,image,...args):ctx.drawImage(image,...args);
+  }
   draw(ctx, actor, time, size = 48, shadow=false, collectTorch) {
     if(!shadow&&babblefishObserving(ctx))observeBabblefishCritter(ctx,actor,{offset:size*.6,generic:true});
     if(!actor.nightWildEyes&&nightWildAnimal(this.liveHeadwearGame,actor))actor={...actor,nightWildEyes:true};
@@ -369,8 +398,10 @@ export class Animator {
       }};
     }
     size=(actor.shackBoggart?actor.boggartSize??size:size)*championPower(actor)*shrinkingScale(actor)*growthScale(actor);
+    if(actor.kind==='scorpion_boss')actor={...actor,scorpionRenderScale:size/48};
     if(actor.kind==='moonblossom_stalker'&&actor.shackBoggart==='demogorgon'){if(!shadow)drawMoonblossomStalker(ctx,actor,time,size);return;}
     if(actor.kind==='baby_spider'&&!actor.sprite)actor={...actor,sprite:'spider'};
+    if(Number.isFinite(actor.lupinTransformProgress)){drawLupinTransformation(ctx,actor,time,size);return;}
     actor=renderFallbackSkeleton(actor);
     actor=enemyCombatAnimation(actor,rigSubject(actor.sprite||actor.kind)?.data);
     const rig=rigSubject(actor.sprite||actor.kind);
@@ -421,7 +452,7 @@ export class Animator {
       const airborne=actor.hp>0?1:actor.ragdollPose?Math.max(0,1-((actor.deathTimer||0)/.34)**2):0;
       actor={...actor,y:actor.y-(actor.impFlightHeight??20)*airborne};
     }
-    if(actor.kind==='succubus'&&actor.hp>0&&actor.succubusFlightHeight>0)actor={...actor,y:actor.y-actor.succubusFlightHeight};
+    if(['succubus','succubus_humanoid'].includes(actor.kind)&&actor.hp>0&&actor.succubusFlightHeight>0)actor={...actor,y:actor.y-actor.succubusFlightHeight};
     if(actor.kind==='bat'&&actor.roostHeight>0)actor={...actor,y:actor.y-actor.roostHeight};
     if(actor.jumpHeight>0||actor.groundHeight>0)actor={...actor,y:actor.y-(actor.jumpHeight||0)-(actor.groundHeight||0)};
     // Queen leap is visual only; the groundActor and collision remain at the original ground contact.
@@ -440,8 +471,9 @@ export class Animator {
       if(consumed)paintTwilightConsumption(ctx,actor,time,size,false);
       const captureTorch=collectTorch?torch=>collectTorch({...torch,scale:size/48,motion:actor.torchMotion}):undefined;
       if(captureTorch)captureTorch.keepActorTint=true;
-      const draw=pen=>celShadingEnabled()&&character&&pen===ctx?this.drawCutoutCharacter(pen,actor,time,size,lighting,captureTorch):this.drawActor(pen,actor,time,size,lighting,captureTorch);
-      const result=twilightRole?paintTwilightActor(this,ctx,actor,time,size,twilightRole,draw):draw(ctx);
+      const draw=pen=>celShadingEnabled()&&character&&(pen===ctx||pen.__rainHaloCapture)?this.drawCutoutCharacter(pen,actor,time,size,lighting,captureTorch):this.drawActor(pen,actor,time,size,lighting,captureTorch);
+      const direct=celShadingEnabled()&&character||isClassicOlthoiKind(actor.kind)||isRetiredOlthoiKind(actor.kind)||isBroodArtKind(actor.kind)||isHiveAlienKind(actor.kind)||actor.hunterPet&&actor.owlVariant||usesLegacyWildFaunaArt(actor)||['tiki_crab_witch_doctor','drowned_reef','flame_skull','scooby_doo','river_otter','raven','crow','anaconda','bee','tsetse','bee_hive','gorilla','spider_egg'].includes(actor.kind);
+      const result=twilightRole?paintTwilightActor(this,ctx,actor,time,size,twilightRole,draw):direct?this.paintRainActor(ctx,groundActor,size,draw,actor):this.paintRainRasterActor(ctx,groundActor,size,draw);
       if(consumed)paintTwilightConsumption(ctx,actor,time,size,true);
       drawTacticalTell(ctx,actor,time,size);
       return result;
@@ -542,8 +574,8 @@ export class Animator {
       const stamp=this.zombieStamp(actor,time,size);
       if(stamp){
         ctx.imageSmoothingEnabled=false;
-        if(stamp.sx!==undefined)ctx.drawImage(stamp.image,stamp.sx,stamp.sy,128,160,stamp.x,stamp.y,stamp.w,stamp.h);
-        else ctx.drawImage(stamp.image,stamp.x,stamp.y,stamp.w,stamp.h);
+        if(stamp.sx!==undefined)this.rainCachedImage(ctx,stamp.image,"siege",stamp.image,stamp.sx,stamp.sy,128,160,stamp.x,stamp.y,stamp.w,stamp.h);
+        else this.rainCachedImage(ctx,stamp.image,"siege",stamp.image,stamp.x,stamp.y,stamp.w,stamp.h);
         return;
       }
     }
@@ -562,13 +594,16 @@ export class Animator {
       if(actor.kind==='scorpion'&&lighting?.lights.length){
         const span=Math.ceil(size*2),surface=this.scorpionLitBase=healthyActorRaster(this.scorpionLitBase,span,span,'scorpion-light'),c=surface.getContext('2d');
         c.clearRect(0,0,span,span);drawWildFauna(c,{...actor,x:span/2,y:span/2},time,size);
-        ctx.imageSmoothingEnabled=false;ctx.drawImage(this.litFrame(surface,lighting,span,actor),Math.round(actor.x-span/2),Math.round(actor.y-span/2));
+        ctx.imageSmoothingEnabled=false;this.rainImage(ctx,this.litFrame(surface,lighting,span,actor),Math.round(actor.x-span/2),Math.round(actor.y-span/2));
       }else drawWildFauna(ctx,actor,time,size);
       return;
     }
     if(actor.kind==='bee'){drawBee(ctx,actor,time,size);return;}
+    if(actor.kind==='wasp'){drawWasp(ctx,actor,time,size);return;}
+    if(actor.kind==='buckbeak'||actor.sprite==='buckbeak'){ctx.save();ctx.translate(actor.x,actor.y);ctx.scale(size/48,size/48);drawBuckbeakNative(ctx,{...actor,x:0,y:0},time);ctx.restore();return;}
     if(actor.kind==='tsetse'){drawTsetse(ctx,actor,time,size);return;}
     if(actor.kind==='bee_hive'){drawBeeHive(ctx,actor,time,size);return;}
+    if(actor.kind==='gorilla_modern'){drawGorillaNative(ctx,actor,time);return;}
     if(actor.kind==='gorilla'){drawGorilla(ctx,actor,time);return;}
     if(actor.kind==='spider_egg'){
       drawSpiderEgg(ctx,actor);ctx.fillStyle='#fff4ca';ctx.font='9px sans-serif';ctx.textAlign='center';ctx.fillText(Math.max(0,Math.ceil(actor.hatchIn))+'s',actor.x,actor.y-23);return;
@@ -617,7 +652,7 @@ export class Animator {
         this.seatedFrames.set(key,seat);
         ctx.imageSmoothingEnabled=false;
         if(this.cutoutSource&&ctx.canvas===this.cutoutSource)this.cutoutPose=seat;
-        ctx.drawImage(this.litFrame(seat,lighting,drawSize),Math.round(actor.x-drawSize/2),Math.round(actor.y-drawSize/2),drawSize,drawSize);
+        this.rainImage(ctx,this.litFrame(seat,lighting,drawSize),Math.round(actor.x-drawSize/2),Math.round(actor.y-drawSize/2),drawSize,drawSize);
         return;
       }
       if(['spider','tarantula'].includes(nameKey)&&(!explicitPose||actor.enemyCombatFrame)&&!actor.rigOverride){
@@ -630,7 +665,7 @@ export class Animator {
           [density,nameKey,beastMotionRevisions[nameKey],facingIndex(actor.faceX,actor.faceY),action,poseFrame,actor.kind==='baby_spider',!!(actor.denQueen||actor.forestGiant),!!actor.nightWildEyes,tarantulaForm(actor).key,actor.forestBossSkin||'',forestSpiderBristlePhase(actor,time,poseFrame)].join(':');
         let surface=this.spiderFrames.get(key);
         if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:poseFrame,forestBristlePhase:forestSpiderBristlePhase(actor,time,poseFrame)},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
-        ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
+        ctx.imageSmoothingEnabled=false;this.rainCachedImage(ctx,surface,key,surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
       }
       if(nameKey==='beetle'&&(!explicitPose||actor.enemyCombatFrame)&&!actor.rigOverride){
         if(this.beetleRevision!==beastMotionRevisions.beetle){this.beetleFrames.clear();this.beetleRevision=beastMotionRevisions.beetle;}
@@ -639,7 +674,7 @@ export class Animator {
         const poseFrame=this.reduceGaits&&clip.loop&&this.crowdIds.has(actor.id)?Math.floor(frame):frame;
         const key=[density,facingIndex(actor.faceX,actor.faceY),action,poseFrame,!!actor.nightWildEyes].join(':');let surface=this.beetleFrames.get(key);
         if(!surface){surface=rigFrameSurface(48,density);const c=surface.getContext('2d');rigSubject(nameKey).draw(c,{...actor,playerFrame:poseFrame},time,model);rememberRigFrame(this.beetleFrames,key,surface,128*96*96);}
-        ctx.imageSmoothingEnabled=false;ctx.drawImage(surface,Math.round(actor.x-size),Math.round(actor.y-size),size*2,size*2);return;
+        ctx.imageSmoothingEnabled=false;this.rainCachedImage(ctx,surface,key,surface,Math.round(actor.x-size),Math.round(actor.y-size),size*2,size*2);return;
       }
       if (STAMPEDE_KINDS.includes(nameKey) && actor.state === 'stampede' && !actor.aggro &&
           !(actor.flash > 0) && !(actor.hit > 0) && !(actor.hp <= 0) && !actor.dead &&
@@ -660,7 +695,7 @@ export class Animator {
           rememberRigFrame(this.nightStampedeFrames,key,surface,192*256*256);
         }
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(surface, Math.round(actor.x - size * 8 / 3), Math.round(actor.y - size * 8 / 3), size * 16 / 3, size * 16 / 3);
+        this.rainCachedImage(ctx,surface,key,surface, Math.round(actor.x - size * 8 / 3), Math.round(actor.y - size * 8 / 3), size * 16 / 3, size * 16 / 3);
         return;
       }
       // Reuse the existing unlit explorer cache for repeating straight
@@ -794,7 +829,7 @@ export class Animator {
           this.cutoutPose=ids.get(surface);
         }
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(
+        this.rainCachedImage(ctx,surface,key,
           this.litFrame(surface,lighting,drawSize,collectTorch&&!collectTorch.keepActorTint?null:actor),
           Math.round(actor.x - drawSize/2),
           Math.round(actor.y - drawSize/2),
@@ -804,7 +839,7 @@ export class Animator {
         return;
       }
       if (
-        ["lion", "tiger"].includes(nameKey) &&
+        ["lion", "tiger"].includes(nameKey) && !isFelineCoat(nameKey) &&
         !actor.wildDrinkPose && !actor.habitatForageLean && !actor.animationAction &&
         !Number.isFinite(actor.playerFrame) &&
         !Number.isFinite(actor.poseTime) &&
@@ -819,11 +854,11 @@ export class Animator {
           this.catFrames.clear();
           this.catRevisions[nameKey] = revision;
         }
-        const action = lionAction(actor),
-          clip = motion.clips[action],
+        const basic = isBasicLion(actor,motion), action = basic?basicLionAction(actor):lionAction(actor),
+          clip = basic?basicLionClip(actor):motion.clips[action],
           frame =
             Math.floor(
-              (((lionFrame(actor, time, motion) % clip.length) + clip.length) %
+              ((((basic?basicLionFrame(actor,time,action):lionFrame(actor, time, motion)) % clip.length) + clip.length) %
                 clip.length) *
                 2,
             ) / 2;
@@ -841,7 +876,7 @@ export class Animator {
           rigSubject(nameKey).draw(cc, { ...actor, playerFrame: frame }, time, motion);
           rememberRigFrame(this.catFrames,key,surface,96*256*256);
         }
-        ctx.drawImage(
+        this.rainCachedImage(ctx,surface,key,
           surface,
           Math.round(actor.x - (size * 8) / 3),
           Math.round(actor.y - (size * 8) / 3),
@@ -882,7 +917,7 @@ export class Animator {
           rememberRigFrame(this.stampedeFrames,key,surface,64*256*256);
         } else {this.stampedeFrames.delete(key);this.stampedeFrames.set(key,surface);}
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(
+        this.rainCachedImage(ctx,surface,key,
           surface,
           Math.round(actor.x - (size * 8) / 3),
           Math.round(actor.y - (size * 8) / 3),
@@ -895,7 +930,8 @@ export class Animator {
       // Native articulated pixel parts use a bounded surface at detail resolution.
       const detailed=humanoid||['murk_wolf','dreadmane_lion','slime','forest_fox','reed_shark_field'].includes(nameKey);
       let surface=detailed?(this.humanoidSurface=healthyActorRaster(this.humanoidSurface,512,512,'actor-humanoid')):(this.rigSurface=healthyActorRaster(this.rigSurface,256,256,'actor-rig'));
-      if(detailed&&tallHat)surface=this.tallHumanoidSurface=healthyActorRaster(this.tallHumanoidSurface,576,576,'actor-tall');
+      if(detailed&&['golem','forest_golem','mud_golem','gargoyle'].includes(nameKey))surface=this.largeGolemSurface=healthyActorRaster(this.largeGolemSurface,704,704,'actor-large-golem');
+      else if(detailed&&(tallHat||nameKey==='crystal_golem'))surface=this.tallHumanoidSurface=healthyActorRaster(this.tallHumanoidSurface,576,576,'actor-tall');
       const halfSpan=surface.width/(detailed?8:2),drawSize=size*halfSpan/24;
       if(!detailed&&density>1){
         this.largeRigSurfaces??=new Map();
@@ -923,7 +959,7 @@ export class Animator {
           const raw=playerFrame(nameKey==='ghost'?{...actor,animationAction:action}:actor,time,subject.data,action);
           const frame=Math.floor((raw%clip.length+clip.length)%clip.length);
           const key=JSON.stringify([nameKey,action,frame,facingIndex(actor.faceX,actor.faceY),
-            actor.skin,actor.kind,actor.equipment,Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),
+            actor.skin,actor.kind,actor.deckhandVariant,actor.deckhandHatColor,actor.pirateWreckHat,actor.frostMageRole,actor.equipment,Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),
             halfSpan,density,outlineWidth(),humanoidArtStatus().revision]);
           const cache=this.trailPoses??=new Map();
           let image=cache.get(key);
@@ -934,7 +970,7 @@ export class Animator {
             rememberRigFrame(cache,key,image,8*1024*1024);
           }else this.poseHits++;
           ctx.imageSmoothingEnabled=false;
-          ctx.drawImage(this.litFrame(image,lighting,drawSize),x,y,drawSize,drawSize);
+          this.rainCachedImage(ctx,image,key,this.litFrame(image,lighting,drawSize),x,y,drawSize,drawSize);
           return;
         }
       }
@@ -957,38 +993,39 @@ export class Animator {
         const skeleton=subject.data?.skeleton;
         const cat=nameKey==='wolf'||['panther','white_lion','snow_leopard'].includes(nameKey);
         const beast=beastMotions[nameKey]&&nameKey!=='boar';
-        const action=skeleton?playerAction(actor):cat?lionAction(actor):beast?(actor.moving?'run':'idle'):null;
+        const feline=isFelineCoat(nameKey)?felineCoatVisual(actor):null;
+        const action=feline?feline.animationAction:skeleton?playerAction(actor):cat?lionAction(actor):beast?(actor.moving?'run':'idle'):null;
         const clip=subject.data?.clips?.[action];
         if(clip?.loop&&['idle','walk','run'].includes(action)){
-          const raw=skeleton?playerFrame(actor,time,subject.data,action):cat?lionFrame(actor,time,subject.data):actor.moving?(actor.step||0)*8/13:time*clip.fps;
+          const raw=feline?(feline.playerFrame??time*clip.fps):skeleton?playerFrame(actor,time,subject.data,action):cat?lionFrame(actor,time,subject.data):actor.moving?(actor.step||0)*8/13:time*clip.fps;
           const stride=this.reduceGaits&&action==='idle'&&clip.length>=6?2:1;
           const frame=Math.floor(((raw%clip.length+clip.length)%clip.length)/stride)*stride;
           const key=[nameKey,actor.skin,actor.alpha,actor.wildAlphaWolf,actor.wildWolfPackSize,!!actor.fernGladeAlpha,action,!!actor.nightWildEyes,
-            skeleton&&JSON.stringify(actor.equipment),skeleton&&Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),
+            actor.deckhandVariant,actor.deckhandHatColor,actor.pirateWreckHat,actor.frostMageRole,skeleton&&JSON.stringify(actor.equipment),skeleton&&Object.values(actor.equipment||{}).map(id=>ITEMS[id]?.artRevision||0),
             frame,facingIndex(actor.faceX,actor.faceY),density,outlineWidth(),humanoidArtStatus().revision].join('/');
           const cache=this.sharedGaits??=new Map();
           let image=cache.get(key);
           if(!image||image.motion!==clip){
             image=rigFrameSurface(halfSpan,density);
             image.motion=clip;
-            subject.draw(image.getContext('2d'),{...actor,playerFrame:frame},time);
+            subject.draw(image.getContext('2d'),{...(feline||actor),playerFrame:frame},time);
             rememberRigFrame(cache,key,image,12*1024*1024);
           }else this.poseHits=(this.poseHits||0)+1;
           ctx.imageSmoothingEnabled=false;
-          ctx.drawImage(this.litFrame(image,lighting,drawSize),x,y,drawSize,drawSize);
+          this.rainCachedImage(ctx,image,key,this.litFrame(image,lighting,drawSize),x,y,drawSize,drawSize);
           return;
         }
       }
       if(crowd){
         const key=JSON.stringify([nameKey,actor.state,actor.moving,actor.animationAction,actor.tactics?.phase,
-          actor.speciesCombat?.phase,actor.equipment,actor.zombieVariant,actor.skin,actor.slimeVariant,!!actor.nightWildEyes,nameKey==='crab'?[crabForm(actor).key,actor.crabArmor,actor.crabShellElapsed==null?'':Math.floor(actor.crabShellElapsed*12)]:'',nameKey==='bullywug'?bullywugVariantIndex(actor):-1,
+          actor.speciesCombat?.phase,actor.deckhandVariant,actor.deckhandHatColor,actor.pirateWreckHat,actor.frostMageRole,actor.equipment,actor.zombieVariant,actor.skin,actor.slimeVariant,!!actor.nightWildEyes,nameKey==='crab'?[crabForm(actor).key,actor.crabArmor,actor.crabShellElapsed==null?'':Math.floor(actor.crabShellElapsed*12)]:'',nameKey==='bullywug'?bullywugVariantIndex(actor):-1,
           facingIndex(actor.faceX,actor.faceY),surface.width,outlineWidth()]);
         slot=this.crowdPoses.get(actor.id);
         if(slot?.key===key&&slot.model===subject.data&&time>=slot.time&&time-slot.time<1/12){
           const alpha=ctx.globalAlpha;
           if(nameKey==='slime')ctx.globalAlpha*=.74;
           ctx.imageSmoothingEnabled=false;
-          ctx.drawImage(this.litFrame(slot.canvas,lighting,drawSize),x,y,drawSize,drawSize);
+          this.rainCachedImage(ctx,slot.canvas,slot.key+":"+slot.time,this.litFrame(slot.canvas,lighting,drawSize),x,y,drawSize,drawSize);
           ctx.globalAlpha=alpha;
           this.poseHits=(this.poseHits||0)+1;
           return;
@@ -1031,7 +1068,7 @@ export class Animator {
         if(poses){poses.delete(actor.id);poses.set(actor.id,prev);}
         this.poseHits++;
         ctx.imageSmoothingEnabled=false;
-        ctx.drawImage(this.litFrame(surface,lighting,drawSize,collectTorch&&!collectTorch.keepActorTint?null:actor),x,y,drawSize,drawSize);
+        this.rainImage(ctx,this.litFrame(surface,lighting,drawSize,collectTorch&&!collectTorch.keepActorTint?null:actor),x,y,drawSize,drawSize);
         return;
       }
       if(detailed&&!poses)this.localPose=null;
@@ -1078,7 +1115,7 @@ export class Animator {
       else drawTorchLayer(ctx,torches,actor,time,size,true);
       const opacity=ctx.globalAlpha;
       if(nameKey==='slime')ctx.globalAlpha*=.74;
-      ctx.drawImage(
+      this.rainImage(ctx,
         this.litFrame(surface,lighting,drawSize,collectTorch&&!collectTorch.keepActorTint?null:actor),
         x,y,
         drawSize,
@@ -1103,7 +1140,7 @@ export class Animator {
         : actor;
       drawRig(c, this.assets, posed, time, rig);
       c.restore();
-      ctx.drawImage(
+      this.rainImage(ctx,
         this.rigSurface,
         Math.round(actor.x - (size * 8) / 3),
         Math.round(actor.y - (size * 8) / 3),
@@ -1126,7 +1163,7 @@ export class Animator {
           .putImageData(new ImageData(spriteToRgba(frame), 64, 64), 0, 0);
         this.frameCache.set(frame, canvas);
       }
-      ctx.drawImage(
+      this.rainCachedImage(ctx,canvas,"sheet",
         canvas,
         Math.round(actor.x - (size * 2) / 3),
         Math.round(actor.y - (size * 2) / 3),
@@ -1184,7 +1221,7 @@ export class Animator {
       c.drawImage(source, -width / 2, -height / 2, width, height);
     }
     c.restore();
-    ctx.drawImage(
+    this.rainImage(ctx,
       this.surface,
       Math.round(actor.x - (size * 2) / 3),
       Math.round(actor.y - (size * 2) / 3),

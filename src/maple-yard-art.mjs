@@ -1,11 +1,17 @@
+import {LEFT_NEIGHBOR_BALL_KEY} from './maple-yard-layout.mjs';
+import {neighborBackyardBall} from './backyard-ball.mjs';
+import {drawLobbyPlayBall} from './lobby-prop-art.mjs';
+import {waterPlantActor} from './water-plant-action.mjs';
+import {drawWaterPlantTarget} from './watering-can-art.mjs';
 import {yardBroken} from './maple-court.mjs';
 import {facingIndex,directionVector,playerModelFor,playerProjector} from './player-motion.mjs';
 import {scooterRiderGeometry} from './scooter-rider-pose.mjs';
+import {bicycleRiderGeometry} from './bicycle-rider-pose.mjs';
 import {pixelPolygon} from './pixel-shapes.mjs';
 import {championPower} from './arena-drink-state.mjs';
 import {shrinkingScale} from './shrinking-candy.mjs';
 import {growthScale} from './strange-mushroom.mjs';
-import {borrower,parking,activity,pongBall} from './maple-yard-play.mjs';
+import {borrower,parking,visibleYardActivity,pongBall,yardRideAway,grillPresentation,sandcastleStage} from './maple-yard-play.mjs';
 import {drawFurniture} from './house-render.mjs';
 import {residents} from './maple-court-people.mjs';
 import {houseSeatPose,houseSeatDepth} from './house-chair-seating.mjs';
@@ -93,12 +99,8 @@ function rollingRide(c,a,s,color,rider){
  }
  tire(y>=0?axle:-axle);
  put(project(axle,0,r+4),3,2,'#ffe3a4');put(project(-axle,0,r+3),3,2,'#df604e');
- if(!rider||scoot)return;
- const leg=(hip,knee,foot)=>{stroke(hip,knee,ink,4);stroke(knee,foot,ink,4);stroke(hip,knee,steel,2);stroke(knee,foot,steel,2);put(project(...foot),4,2,wood);};
-  for(const side of [-1,1].sort((a,b)=>(a-b)*x)){
-   const phase=cycle+(side>0?Math.PI:0),pedal=[1+4*Math.cos(phase),side*3,9+4*Math.sin(phase)];
-   leg([-6,side*3,22],[(pedal[0]+1)/2+1,side*4,17],pedal);
-  }
+ // Parked prop only. Mounted bicycle art is now inside the native rig.
+ return;
 }
 function surface(b,w,h){
  const {plank,box}=b;
@@ -130,7 +132,7 @@ function sprig(b,x,y,seed,bloom){
  }
 }
 function plant(b,x,y,color){sprig(b,Math.round(x),Math.round(y),Math.abs(Math.round(x+y)),color);}
-function prop(c,f,t,active,user,away){
+function prop(c,f,t,active,user,away,grill=null,sand=0){
  const b=brush(c),{box,line,oval,plank}=b;
  switch(f.kind){
  case 'bike': if(!active&&!away)bike(c,0,red);break;
@@ -142,18 +144,30 @@ function prop(c,f,t,active,user,away){
  case 'sand':
   plank(-48,-30,96,59,wood);plank(-45,-29,90,53,'#e5b367');box(-40,-24,80,43,'#efcb88');
   for(let i=1;i<=53;i++)box(-39+i*29%77,-23+i*31%40,3,2,i%3?light:cream);
-  if(user){
-   for(let i=0;i<Math.floor(40*Math.min(1,user.age/2));i++){
-    const angle=i*Math.PI/20;
-    box(-9+28*Math.cos(angle),4+12*Math.sin(angle),5,3,'#b58754');
-    box(-9+28*Math.cos(angle),5+12*Math.sin(angle),5,2,'#8eb9af');
-   }
+  // Complete stages are owned by the actual shared sandbox; transient shovel marks
+  // never create a finished tower or moat before the native use action completes.
+  if(user)for(let i=0;i<Math.floor(8*Math.min(1,user.age/2.4));i++){
+   box(-24+i*5,12-i%3*3,3,2,i%2?'#d8a869':'#e5b87a');
   }
-  for(const x of [-21,-9,3]){
-   oval(x,6,10,5,'#bd864c');box(x-6,-8,12,14,'#d39950');box(x-6,-8,7,14,light);oval(x,-8,6,3,cream);
+  if(sand===3)for(let i=0;i<40;i++){
+   const angle=i*Math.PI/20;
+   box(-8+29*Math.cos(angle),4+13*Math.sin(angle),5,3,'#b58754');
+   box(-8+29*Math.cos(angle),5+13*Math.sin(angle),5,2,'#8eb9af');
   }
-  for(let i=-25;i<7;i+=5){box(i,-13,3,5,'#b57a46');box(i,-14,3,3,cream);}
-  box(-10,-25,2,16,wood);box(-8,-25,10,6,red);
+  const tower=(x,y,height,width)=>{
+   oval(x,y+1,width/2+3,4,'#bd864c');box(x-width/2,y-height,width,height,'#d39950');
+   box(x-width/2,y-height,Math.floor(width*.56),height,light);
+   oval(x,y-height,width/2,3,'#f2d39b');
+   for(let k=-width/2;k<width/2;k+=5){box(x+k,y-height-3,2,3,'#c88c4a');box(x+k,y-height-4,2,1,'#f1cf91');}
+  };
+  if(sand===1)tower(-9,6,11,13);
+  if(sand>=2){
+   tower(-21,6,13,12);tower(3,6,13,12);
+   box(-16,-1,15,8,'#b98749');box(-16,-3,15,7,'#e3ad64');
+   for(let i=-15;i<-1;i+=5){box(i,-5,3,3,'#c88c4a');box(i,-6,3,1,'#f1cf91');}
+   if(sand===2)tower(-9,0,18,12);
+  }
+  if(sand===3){tower(-9,0,27,15);box(-10,-33,2,9,wood);box(-8,-33,9,5,red);box(-9,0,5,6,'#ad743d');}
   plank(19,-5,14,14,teal,silver);oval(26,-5,8,4,ink);oval(26,-5,6,2,teal);
   line(11,14,19,6,wood);box(8,12,7,5,red);break;
  case 'grill':
@@ -168,12 +182,12 @@ function prop(c,f,t,active,user,away){
   for(let i=-15;i<=15;i+=3){
    const h=Math.round(Math.sqrt(361-i*i)*.39);
    box(i,-16-h,1,h*2,steel);
-   if(active)box(i+1,-13-h,2,h,'#d85b2b');
+   if(active||grill)box(i+1,-13-h,2,h,'#d85b2b');
   }
-  if(active)for(let j=-1;j<=1;j++){
-   oval(j*10,-15,5,4,'#532832');oval(j*10,-16,4,3,user&&!user.flipped?'#c56449':oak);
+  if(grill)for(const j of [-1,0,1].slice(0,grill.remaining)){
+   oval(j*10,-15,5,4,'#532832');oval(j*10,-16,4,3,grill.flipped?oak:'#c56449');
    for(let i=-2;i<=2;i+=2)box(j*10+i,-18,1,4,wood);
-   if(!user||user.flipped)box(j*10-3,-18,6,3,gold);
+   if(grill.ready)box(j*10-3,-18,6,3,gold);
    const k=(t*16+j*11+33)%32;c.save();c.globalAlpha*=.6-k/60;oval(j*9+3*Math.sin(k*.2),-23-k,4,4,cream);c.restore();
   }break;
  case 'pingpong':
@@ -326,7 +340,26 @@ export function drawYard(c,l,g,queue,mini){
  const actors=mini?[]:residents(g);
  for(const f of l.props)hardscape(c,f);
  for(const f of l.props){
+  if(f.yardKey===LEFT_NEIGHBOR_BALL_KEY){
+   if(!west){const live=neighborBackyardBall(g),ball=live||(mini?{x:f.cx,y:f.cy,roll:0,goalTime:0,flash:0,floating:false}:null);
+    if(ball){if(mini)drawLobbyPlayBall(c,ball);else queue(ball.y+4,pen=>drawLobbyPlayBall(pen,ball));}}
+   continue;
+  }
   if(yardBroken(g,f)){
+   if(f.kind==='pingpong'){
+    // Three collapsed pieces of the actual painted tabletop and separate bent legs/net, all ground-plane.
+    c.save();c.translate(f.cx,f.cy);
+    for(const [dx,dy,w,h,angle] of [[-31,-8,31,20,-.18],[6,-5,29,22,.11],[31,13,28,18,-.22]]){
+     c.save();c.translate(dx,dy);c.rotate(angle);
+     c.fillStyle='#20353a';c.fillRect(-w/2-1,-h/2+2,w+2,h);
+     c.fillStyle='#386964';c.fillRect(-w/2,-h/2,w,h-2);
+     c.fillStyle='#e9dfb7';c.fillRect(-w/2+2,-h/2+1,w-4,1);
+     c.fillStyle='#23414c';c.fillRect(-w/2,-h/2+2,1,h-4);c.restore();
+    }
+    c.fillStyle='#7f9593';c.fillRect(-18,17,18,3);c.fillRect(14,-16,3,12);
+    c.fillStyle='#2a3436';c.fillRect(-4,-21,18,2);c.fillRect(-3,-19,1,5);
+    c.restore();continue;
+   }
    for(const [dx,dy,w] of [[-9,1,6],[3,-4,4],[6,3,7],[-5,-3,3]]){
     c.fillStyle='#503b32';c.fillRect(f.cx+dx,f.cy+dy,w,3);
     c.fillStyle='#c49359';c.fillRect(f.cx+dx,f.cy+dy,w-1,1);
@@ -339,14 +372,22 @@ export function drawYard(c,l,g,queue,mini){
    continue;
   }
   const user=!mini&&borrower(g,f);
-  const away=!mini&&(user||parking(g).has(f));
+  const away=!mini&&yardRideAway(g,f);
   const active=user||actors.some(a=>a.yardUse?.f===f);
   if(away&&(f.kind==='bike'||f.kind==='scooter'))continue;
   const paint=pen=>{
    if(f.kind==='chair')return drawFurniture(pen,f,g);
    pen.save();pen.translate(Math.round(f.cx),Math.round(f.cy));
    if(f.kind!=='chalk'&&(!active||f.w))brush(pen).oval(0,f.h*.35,Math.max(9,Math.floor(f.w*.55)),6,'#25253844');
-   prop(pen,f,g.time||0,active,user,away);pen.restore();
+   prop(pen,f,g.time||0,active,user,away,grillPresentation(g,f),sandcastleStage(g,f));
+   if(f.kind==='pingpong'){
+    const damage=g.trainTest?.finalGame?.courtDamage?.[f.yardKey]?.sectionDamage?.[0]?.damage||0;
+    // Non-destructive crack progression; rally and collision remain intact until the final hit.
+    if(damage>=20){const p=brush(pen);p.line(-35,-21,-21,-11,'#1f3439',2);p.line(-21,-11,-25,-2,'#1f3439',1);}
+    if(damage>=40){const p=brush(pen);p.line(33,-32,24,-20,'#1f3439',2);p.line(24,-20,35,-11,'#1f3439',1);}
+    if(damage>=60){const p=brush(pen);p.line(-49,-6,-17,-8,'#1f3439',2);p.line(-17,-8,-7,5,'#1f3439',2);p.line(3,-28,12,7,'#1f3439',2);}
+   }
+   pen.restore();
   };
   if(mini||f.kind==='chalk'||f.kind==='sand')paint(c);
   else queue(f.y+f.h,paint);
@@ -395,10 +436,17 @@ export function paintYardScooter(c,a,posed){
  q([0,ax,r*1.6],3,2,'#ffe3a4');q([0,-ax,r*1.5],3,2,'#df604e');
  c.restore();return true;
 }
+export function paintYardBicycleShadow(c,a,posed){
+ const g=posed?.bicycleRidePose;if(!g)return false;
+ const model=playerModelFor(posed),end=playerProjector(model)([0,g.axle,0],g.direction);
+ c.save();c.translate(Math.round(a.x),Math.round(a.y-(a.groundHeight||0)));
+ brush(c).oval(0,1,Math.max(4,Math.round(Math.abs(end.x*g.scale)+4)),Math.max(2,Math.round(Math.abs(end.y*g.scale)+2)),'#24222b55');c.restore();return true;
+}
 export function yardPose(a,t){
  const job=a.yardUse;
  if(!job)return;
  if(job.f.kind==='chair')return {actor:houseSeatPose(a,job.f,a.size),depth:houseSeatDepth(job.f)};
+ if(job.action==='water')return {actor:waterPlantActor(a,job.age??t%2.4,{x:job.f.cx,y:job.f.cy}),depth:a.y};
  if(job.action==='scoot'){
   const [faceX,faceY]=rideView(a),direction=facingIndex(faceX,faceY);
   const equipment={...a.equipment,hand1:null,hand2:null};
@@ -409,23 +457,25 @@ export function yardPose(a,t){
   return {actor:{...rider,scooterRidePose},depth:a.y};
  }
  if(job.action==='ride'){
-  const [faceX,faceY]=rideView(a);
-  const seated=job.action==='ride',lift=seated?18:5;
-  const bob=a.moving?Math.sin((job.spin||0)*(seated?2:1.7))*(seated?1:2):0;
-  return {actor:{...a,faceX,faceY,moving:false,walking:false,
-   animationAction:seated?'train_sit':'idle',y:a.y-lift+Math.round(bob)},depth:a.y};
+  const [faceX,faceY]=rideView(a),direction=facingIndex(faceX,faceY),equipment={...a.equipment,hand1:null,hand2:null};
+  const rider={...a,equipment,faceX,faceY,moving:false,walking:false,animationAction:'idle',playerFrame:0,
+   charge:0,attack:0,blocking:false,bowAiming:false,carryingItem:null,heldChickenId:null,shoulderBroom:null,
+   locomotionTransition:null,locomotionTurning:false,locomotionVisualDirection:direction,locomotionHeadDirection:direction};
+  const model=playerModelFor(rider),size=(a.shackBoggart?(a.boggartSize??a.size):a.size)||43;
+  const scale=size*championPower(a)*shrinkingScale(a)*growthScale(a)/48*(model.gameplayScale??1);
+  const bicycleRidePose=bicycleRiderGeometry(model,rider,job,direction,scale);
+  return {actor:{...rider,bicycleRidePose},depth:a.y};
  }
  const dy=job.action==='hop'?-9*Math.abs(Math.sin(t*6)):2*Math.sin(t*4);
  return {actor:{...a,y:a.y+Math.round(dy)},depth:a.y};
 }
 export function yardAction(c,a,t){
  if(!a.yardUse)return;
- const {action,f}=a.yardUse;if(action==='scoot')return;
+ const {action,f}=a.yardUse;if(action==='water'){drawWaterPlantTarget(c,{x:f.cx,y:f.cy},a.yardUse.age??t%2.4);return;}if(action==='scoot'||action==='ride')return;
  const b=brush(c),{box,line,oval,plank}=b;
  const sway=action==='rally'&&a.yardUse.swing?-6:Math.round(4*Math.sin(t*4));
  const anchor=f.kind==='chair'?houseSeatPose(a,f,a.size):a;
  c.translate(Math.round(anchor.x),Math.round(anchor.y));
- if(action==='ride'||action==='scoot'){rollingRide(c,a,a.yardUse,f.kind==='repair'?teal:red,true);return;}
  if(a.faceX<0)c.scale(-1,1);
  switch(action){
  case 'dig':case 'knead':case 'fill':
@@ -433,9 +483,6 @@ export function yardAction(c,a,t){
  case 'bounce':oval(14,0,6,2,'#30233155');ball(b,14,-6-Math.abs(Math.sin(t*4))*15);break;
  case 'rally':
   line(5,-15,10,-21+sway,oak,3);oval(11,-22+sway,5,6,ink);oval(11,-23+sway,4,5,a.faceX>0?red:teal);box(9,-26+sway,4,1,light);break;
- case 'water':
-  plank(6,-24,15,12,teal,silver);line(18,-18,29,-26,teal,3);
-  for(let i=0;i<6;i++)box(29+i%3*3,-27-(i*7+t*30)%16,2,3,'#a6eeff');break;
  case 'pick':line(6,-17,16,-26+sway,wood,4);oval(17,-28+sway,4,5,gold);break;
  case 'read':for(const x of [-10,0])plank(x,-19,11,9,cream,wood);break;
  case 'write':line(8,-26,14+sway,-43,ink);box(12+sway,-44,5,7,cream);break;
@@ -453,10 +500,10 @@ export function yardAction(c,a,t){
 }
 
 export function drawYardPlayer(c,g,p,animator,size){
- const yardUse=activity(g,g.players.find(q=>q.id===p.id)??p);
+ const yardUse=visibleYardActivity(g,g.players.find(q=>q.id===p.id)??p);
  if(!yardUse)return false;
  const a={...p,size,yardUse},pose=yardPose(a,g.time).actor;
- c.save();if(yardUse.action==='scoot')paintYardScooter(c,a,pose);animator.draw(c,pose,g.time,size);yardAction(c,a,g.time);c.restore();
+ c.save();if(yardUse.action==='scoot')paintYardScooter(c,a,pose);else if(yardUse.action==='ride')paintYardBicycleShadow(c,a,pose);animator.draw(c,pose,g.time,size);yardAction(c,a,g.time);c.restore();
  return true;
 }
 export function drawParked(c,g,objects){

@@ -1,3 +1,4 @@
+import {blackHoleCapturesXP} from './black-hole-wand.mjs';
 export function xpBurst(g,position,amount){
   const total=Math.max(0,Math.round(Number(amount)||0));
   const count=Math.min(32,Math.ceil(total/2));
@@ -13,6 +14,7 @@ export function xpBurst(g,position,amount){
 export function tickXPOrbs(g,dt){
   const heroes=g.players.filter(p=>p.hp>0&&!p.room);
   for(const orb of [...g.xpOrbs]){
+    if(blackHoleCapturesXP(g,orb))continue;
     const age=Math.max(0,g.time-(orb.bornAt??g.time));
     orb.z=Math.max(0,(orb.z||0)+(orb.vz||0)*dt);
     orb.vz=orb.z>0?(orb.vz||0)-230*dt:0;

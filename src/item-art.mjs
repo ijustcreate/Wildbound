@@ -90,7 +90,9 @@ export function clearItemArtCache() { cache.clear(); }
 for (const id of Object.keys(ITEMS))
   if (!ITEM_ART_TYPES.includes(id)) ITEM_ART_TYPES.push(id);
 import {drawCountIcon} from './dracula-art.mjs';
+import {paintWateringCanIcon} from './watering-can-art.mjs';
 export function paintItem(c, type) {
+  if(type==='watering_can')return paintWateringCanIcon(c);
   if(type==='anaconda_fang')return paintAnacondaFang(c,24);
   if(paintGreyAlienItem(c,type,24))return;
   if(paintBuriedTreasure(c,type,24)||paintWardrobeItem(c,type,24))return;
@@ -249,7 +251,7 @@ export function paintItem(c, type) {
   if(paintPumpkinItem(c,type))return;
   if(paintKeeperItem(c,type))return;
   if(paintSuccubusItem(c,type))return;
-  if(['foraged_mushroom','red_mushroom','cave_fungus'].includes(type)){const cap=type==='red_mushroom'?'#c75b43':type==='cave_fungus'?'#aa86c7':'#a27c4e';c.fillStyle='#332d32';c.fillRect(7,13,10,9);c.fillRect(2,8,20,8);c.fillRect(5,4,14,6);c.fillStyle='#d9c7a0';c.fillRect(9,14,6,6);c.fillStyle=cap;c.fillRect(3,9,18,5);c.fillRect(6,5,12,6);c.fillStyle='#eedcc0';c.fillRect(7,6,3,2);if(type!=='foraged_mushroom')c.fillRect(15,9,3,2);return;}
+  if(['yard_mushroom','foraged_mushroom','red_mushroom','cave_fungus'].includes(type)){const cap=type==='red_mushroom'?'#c75b43':type==='cave_fungus'?'#aa86c7':'#a27c4e';c.fillStyle='#332d32';c.fillRect(7,13,10,9);c.fillRect(2,8,20,8);c.fillRect(5,4,14,6);c.fillStyle='#d9c7a0';c.fillRect(9,14,6,6);c.fillStyle=cap;c.fillRect(3,9,18,5);c.fillRect(6,5,12,6);c.fillStyle='#eedcc0';c.fillRect(7,6,3,2);if(type!=='foraged_mushroom'&&type!=='yard_mushroom')c.fillRect(15,9,3,2);return;}
   if(type==='unknown_mushroom'){c.fillStyle='#30253e';c.fillRect(7,13,11,9);c.fillRect(2,7,20,9);c.fillRect(6,3,12,7);c.fillStyle='#d9c5a0';c.fillRect(9,14,7,6);c.fillStyle='#9653bc';c.fillRect(3,8,18,6);c.fillRect(7,4,10,6);c.fillStyle='#e5c9ff';c.fillRect(7,6,3,3);c.fillRect(15,9,3,3);c.fillRect(3,10,2,2);return;}
   if(type==='dark_essence'){c.fillStyle='#2d173e';c.fillRect(8,5,8,15);c.fillRect(5,9,14,7);c.fillStyle='#8c4dcc';c.fillRect(9,6,5,12);c.fillRect(6,10,11,4);c.fillStyle='#e1b4ff';c.fillRect(10,7,2,5);c.fillRect(7,10,2,2);return;}
   if(ITEMS[type]?.boomerang){c.fillStyle='#352b21';for(let i=0;i<9;i++){c.fillRect(3+i,15-i,4,5);c.fillRect(12+i,7+i,4,5);}c.fillStyle=ITEMS[type].artColor;for(let i=0;i<9;i++){c.fillRect(4+i,15-i,2,3);c.fillRect(13+i,7+i,2,3);}return;}
@@ -384,7 +386,7 @@ function paintItemBase(c, type) {
     return;
   }
   if(type==='nimbus_2000'){iconPart(c,p=>drawBroom(p,{pelvis:{x:0,y:0}},6,type),.32,.9,14,10);return;}
-  if(type==='standard_book_of_spells'){c.fillStyle='#352e37';c.fillRect(4,3,16,19);c.fillStyle='#9c5345';c.fillRect(5,3,14,17);c.fillStyle='#633b39';c.fillRect(5,3,3,17);c.fillStyle='#e9d6ac';c.fillRect(8,20,11,2);c.fillStyle='#d9b66b';c.fillRect(10,6,6,1);c.fillRect(11,10,1,6);c.fillRect(9,12,5,1);c.fillRect(14,14,2,1);return;}
+
   if(type==='gravemysts_idol'){
     c.fillStyle='#342b3c';c.fillRect(6,7,12,13);c.fillRect(5,4,5,6);c.fillRect(14,4,5,6);c.fillStyle='#837496';c.fillRect(7,8,10,10);c.fillStyle='#c7bad2';c.fillRect(7,5,2,3);c.fillRect(15,5,2,3);c.fillRect(9,11,2,2);c.fillRect(14,11,2,2);c.fillStyle='#e5c4bc';c.fillRect(11,14,2,1);c.fillRect(9,17,6,2);c.fillStyle='#cba766';c.fillRect(3,20,18,2);c.fillRect(5,22,14,1);return;
   }

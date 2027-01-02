@@ -6,7 +6,7 @@ import {ADOPTABLE_SPIDER_KINDS} from './hunter-pets.mjs';
 import {drawMysteryDog,MYSTERY_DOG_SCALE} from './mystery-inc-art.mjs';
 export const hunterPetRenderScale=kind=>kind==='beholder' ? .5 : ADOPTABLE_SPIDER_KINDS.includes(kind) ? .7 : 1;
 
-export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflection=false,dynamicShadow=false}={}){
+export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflection=false,dynamicShadow=false,rainHalo=null}={}){
  if(!pet||!Number.isFinite(pet.x))return;
  const scooby=pet.kind==='scooby_doo';
  const swimming=scooby&&pet.swimming&&!portrait&&!pet.trainRide&&!(pet.jumpHeight>0);
@@ -18,7 +18,9 @@ export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflectio
  if(!portrait&&!reflection&&!swimming){c.strokeStyle=owner.color||'#79c79c';c.lineWidth=1.5;c.beginPath();c.ellipse(pet.x,pet.y+2,markerSize*.34,markerSize*.14,0,0,Math.PI*2);c.stroke();}
  const height=pet.owlVariant?(pet.owlHeight||0):(pet.roostHeight||0)+(pet.jumpHeight||0)+(pet.groundHeight||0);
  if(!portrait&&!reflection&&!pet.owlVariant)observeBabblefishCritter(c,pet,{offset:size*.6+height});
- if(pet.owlVariant)drawSnowyOwl(c,pet,time,size,{reflection:reflection||dynamicShadow});
+ c.restore();
+ const body=c=>{c.save();
+ if(pet.owlVariant)drawSnowyOwl(c,pet,time,size,{reflection:reflection||dynamicShadow,rainHalo:portrait?null:rainHalo});
  else if(scooby){
   c.translate(pet.x,pet.y-height);
   if(pet.hp<=0)c.globalAlpha=.6;
@@ -38,7 +40,8 @@ export function drawHunterPet(c,pet,owner,time,size=43,{portrait=false,reflectio
  c.strokeStyle=pet.collar||owner.color;c.lineWidth=1.5;c.beginPath();c.ellipse(neck.x,neck.y,pet.kind==='bat'?3:5,1.3,0,0,Math.PI*2);c.stroke();
  }
  }
- c.restore();
+ c.restore();};
+ if(rainHalo&&!portrait&&!pet.owlVariant)rainHalo.paintRainActor(c,pet,size,body);else body(c);
  if(portrait||reflection)return;
  c.save();c.font='6px sans-serif';c.textAlign='center';c.fillStyle=owner.color||'#daedba';
  c.fillText(pet.hp<=0?`${pet.name} · REVIVE ${Math.ceil(pet.downedRemaining??60)}s`:pet.name,pet.x,pet.y+15);

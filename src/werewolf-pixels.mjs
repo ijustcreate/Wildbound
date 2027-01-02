@@ -23,6 +23,38 @@ function proximal(x,y,a,b,width){const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,d
 function upperStroke(c,a,b,wide,narrow,pal){pixelLine(c,a,b,pal.outline,wide);pixelLine(c,a,b,pal.body,narrow);}
 function torsoFur(c,p,pose,d,pal,fur,spots){pixelLine(c,p.pelvis,p.chest,pal.outline,13);pixelLine(c,p.pelvis,p.chest,pal.body,11);pixelVolume(c,pose.chest,8,5,6,d,fur,spots);pixelLine(c,p.chest,p.neck,pal.body,8);}
 function jointWeld(c,part,other,pal,root){if(!part||!other)return;for(const [k,[x,y,color]] of part){if(color!==pal.outline||!other.has(k)||!proximal(x,y,root.a,root.b,root.width)||!enclosed(x,y,part,other))continue;const target=other.get(k)[2];c.fillStyle=target===pal.light||target===pal.body?pal.body:pal.shade;c.fillRect(x,y,1,1);}}
+function roundJoint(c,q,r,pal){
+ const x=Math.round(q.x),y=Math.round(q.y);
+ // A soft fur cap, not an outlined mechanical kneepad. Merge the neighboring
+ // shade/body colors with a single curved top glint.
+ c.fillStyle=pal.shade;c.fillRect(x-r,y-r+1,r*2,2*r-2);c.fillRect(x-r+1,y-r,2*r-2,2*r);
+ c.fillStyle=pal.body;c.fillRect(x-r+1,y-r+1,2*r-2,2*r-2);c.fillRect(x-r,y-r+2,2*r,Math.max(1,r-1));
+ c.fillStyle=pal.light;c.fillRect(x-r+1,y-r+1,1,1);
+}
+function clawDigits(c,world,d,pal,hand=false){
+ const [x,y,z]=world,parts=[];
+ // Separate digits are projected from world-local paw anatomy. On donor
+ // run contacts they reach forward and remain no lower than ground.
+ for(let i=-1;i<=1;i++){
+  const a=projectPoint([x+i*1.7,y+1,z-.3],d);
+  const b=projectPoint([x+i*2.0,y+(hand?3.5:3.1),Math.max(.4,z-(hand?2.8:1))],d);
+  const t=projectPoint([x+i*2.5,y+(hand?5.1:4.4),Math.max(.25,z-(hand?4.4:1.4))],d);
+  parts.push({a,b,t,depth:t.depth});
+ }
+ parts.sort((a,b)=>a.depth-b.depth);
+ for(const {a,b,t} of parts){pixelLine(c,a,b,pal.outline,2);pixelLine(c,b,t,pal.outline,2);pixelLine(c,a,b,pal.body,1);pixelLine(c,b,t,pal.face,1);}
+}
+function wolfUpperFur(c,p,pose,d,pal){
+ const back=d>=3&&d<=5,near=p.shoulderL.depth>p.shoulderR.depth?'L':'R';
+ const names=back?['chest','shoulderL','shoulderR']:['chest','shoulder'+near];
+ for(const name of names){
+  const a=p[name],direction=name==='shoulderL'?-1:name==='shoulderR'?1:0;
+  for(let i=0;i<4;i++){
+   const x=Math.round(a.x+(i-1.5)*2+direction*.5),y=Math.round(a.y-3+(i%2)),end={x:x+(direction||-1),y:y+2+(i%2)};
+   pixelLine(c,{x,y},end,i%3===0?pal.shade:pal.light,1);
+  }
+ }
+}
 export function drawWerewolfPixels(c,model,pose,d,skin){
  const coat=jaguarCoats[skin];
  if(coat){
@@ -49,13 +81,15 @@ export function drawWerewolfPixels(c,model,pose,d,skin){
   },p.tailTip.depth);
  }
  for(const side of['L','R']){
-  add('Werewolf leg '+side,'foot'+side,()=>{upperStroke(c,p['hip'+side],p['knee'+side],7,5,pal);const join=joints.get('leg'+side);if(join)jointWeld(c,join.pixels,torsoMask,pal,join);pixelLine(c,p['knee'+side],p['foot'+side],pal.shade,4);pixelVolume(c,pose['foot'+side],3,4,2,d,fur);const foot=p['foot'+side];for(let i=-1;i<=1;i++){c.fillStyle=pal.face;c.fillRect(Math.round(foot.x+i*2),Math.round(foot.y)+1,1,2);}});
-  add('Werewolf arm '+side,'hand'+side,()=>{upperStroke(c,p['shoulder'+side],p['elbow'+side],8,6,pal);const join=joints.get('arm'+side);if(join)jointWeld(c,join.pixels,torsoMask,pal,join);pixelLine(c,p['elbow'+side],p['hand'+side],pal.shade,5);pixelVolume(c,pose['hand'+side],3.3,3,3.5,d,fur);const h=pose['hand'+side];for(let i=-1;i<=1;i++){const end=projectPoint([h[0]+i*2,h[1]+3,h[2]-5],d);pixelLine(c,p['hand'+side],end,pal.outline,2);pixelLine(c,{x:end.x,y:end.y-1},end,pal.face,1);}});
+  add('Werewolf leg '+side,'foot'+side,()=>{upperStroke(c,p['hip'+side],p['knee'+side],7,5,pal);const join=joints.get('leg'+side);if(join)jointWeld(c,join.pixels,torsoMask,pal,join);pixelLine(c,p['knee'+side],p['foot'+side],pal.shade,4);if(!coat)roundJoint(c,p['knee'+side],3,pal);pixelVolume(c,pose['foot'+side],3,4,2,d,fur);const foot=p['foot'+side];if(coat)for(let i=-1;i<=1;i++){c.fillStyle=pal.face;c.fillRect(Math.round(foot.x+i*2),Math.round(foot.y)+1,1,2);}else clawDigits(c,pose['foot'+side],d,pal,false);});
+  add('Werewolf arm '+side,'hand'+side,()=>{upperStroke(c,p['shoulder'+side],p['elbow'+side],8,6,pal);const join=joints.get('arm'+side);if(join)jointWeld(c,join.pixels,torsoMask,pal,join);pixelLine(c,p['elbow'+side],p['hand'+side],pal.shade,5);if(!coat){roundJoint(c,p['elbow'+side],3,pal);const sh=p['shoulder'+side];if(sh.depth>=p.chest.depth){for(let t=0;t<3;t++)pixelLine(c,{x:sh.x-2+t*2,y:sh.y-2+t%2},{x:sh.x-3+t*2,y:sh.y+t%2},t===1?pal.body:pal.light,1);}}pixelVolume(c,pose['hand'+side],3.3,3,3.5,d,fur);const h=pose['hand'+side];if(coat)for(let i=-1;i<=1;i++){const end=projectPoint([h[0]+i*2,h[1]+3,h[2]-5],d);pixelLine(c,p['hand'+side],end,pal.outline,2);pixelLine(c,{x:end.x,y:end.y-1},end,pal.face,1);}else clawDigits(c,h,d,pal,true);});
  }
- add('Werewolf torso','chest',()=>{torsoFur(c,p,pose,d,pal,fur,coat?coatSpots(coat,skin):undefined);if(torsoMask)for(const join of joints.values())jointWeld(c,torsoMask,join.pixels,pal,join);const h=p.pelvis;pixelPolygon(c,[{x:h.x-6,y:h.y-2},{x:h.x+6,y:h.y-2},{x:h.x+3,y:h.y+8},{x:h.x-2,y:h.y+6}], '#886846');pixelLine(c,{x:h.x-6,y:h.y-2},{x:h.x+6,y:h.y-2},'#b7995f',2);});
+ add('Werewolf torso','chest',()=>{torsoFur(c,p,pose,d,pal,fur,coat?coatSpots(coat,skin):undefined);if(torsoMask)for(const join of joints.values())jointWeld(c,torsoMask,join.pixels,pal,join);if(!coat)wolfUpperFur(c,p,pose,d,pal);const h=p.pelvis;pixelPolygon(c,[{x:h.x-6,y:h.y-2},{x:h.x+6,y:h.y-2},{x:h.x+3,y:h.y+8},{x:h.x-2,y:h.y+6}], '#886846');pixelLine(c,{x:h.x-6,y:h.y-2},{x:h.x+6,y:h.y-2},'#b7995f',2);});
  add('Werewolf head','head',()=>{pixelLine(c,p.neck,p.head,pal.body,7);pixelVolume(c,pose.head,5,5,5,d,fur);});
  for(const side of['L','R'])add('Werewolf ear '+side,'ear'+side,()=>{const e=pose['ear'+side],v=v=>projectPoint(v,d);if(coat){pixelVolume(c,e,2.7,2,2.5,d,fur);return;}pixelPolygon(c,[[e[0]-3,e[1],e[2]-4],[e[0],e[1]-1,e[2]+3],[e[0]+2,e[1],e[2]-4]].map(v),pal.outline);pixelPolygon(c,[[e[0]-2,e[1],e[2]-3],[e[0],e[1],e[2]+1],[e[0]+1,e[1],e[2]-3]].map(v),pal.light);});
- if(![3,4,5].includes(d))add('Werewolf muzzle and fangs','jaw',()=>{pixelLine(c,p.head,p.muzzle,pal.shade,5);pixelVolume(c,pose.muzzle,coat?4.6:3.5,3,2,d,{...fur,body:pal.face,light:'#d7c6a1'});pixelLine(c,p.head,p.jaw,pal.outline,2);const j=p.jaw;c.fillStyle='#efe0bb';c.fillRect(Math.round(j.x)-2,Math.round(j.y),1,3);c.fillRect(Math.round(j.x)+2,Math.round(j.y),1,3);const m=p.muzzle;c.fillStyle=pal.outline;c.fillRect(Math.round(m.x)-1,Math.round(m.y)-1,3,1);},p.head.depth+.2);
+ if(![3,4,5].includes(d))add('Werewolf muzzle and fangs','jaw',()=>{pixelLine(c,p.head,p.muzzle,pal.shade,5);pixelVolume(c,pose.muzzle,coat?4.6:3.5,3,2,d,{...fur,body:pal.face,light:'#d7c6a1'});pixelLine(c,p.head,p.jaw,pal.outline,2);const j=p.jaw;c.fillStyle='#efe0bb';if(coat){c.fillRect(Math.round(j.x)-2,Math.round(j.y),1,3);c.fillRect(Math.round(j.x)+2,Math.round(j.y),1,3);}else{
+   const jaw=pose.jaw;for(const side of [-1,1]){if((d===2&&side===1)||(d===6&&side===-1))continue;const tooth=projectPoint([jaw[0]+side*2.2,jaw[1]+.8,jaw[2]+.9],d);c.fillRect(Math.round(tooth.x),Math.round(tooth.y)-1,1,2);}
+ }const m=p.muzzle;c.fillStyle=pal.outline;c.fillRect(Math.round(m.x)-1,Math.round(m.y)-1,3,1);},p.head.depth+.2);
  for(const side of['L','R'])if(model.visibility['eye'+side]?.[d]!==false)add('Werewolf eye '+side,'eye'+side,()=>{const e=p['eye'+side];c.fillStyle=pal.outline;c.fillRect(Math.round(e.x)-1,Math.round(e.y)-1,3,2);c.fillStyle=pal.detail;c.fillRect(Math.round(e.x),Math.round(e.y),1,1);},p.head.depth+.8);
  paintLayers(q,model,d,c,p);return p;
 }

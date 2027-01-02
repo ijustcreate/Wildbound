@@ -107,7 +107,11 @@ function bitmap(radius,direction,head,mouth,red=false,pattern=0){
 export function anacondaVisualPose(e,index){
  const body=anacondaBody(e),points=body.segments,p=points[index];if(!p)return null;
  const prev=points[Math.max(0,index-1)],next=points[Math.min(points.length-1,index+1)];
- const angle=index===0?Math.atan2(e.faceY??0,e.faceX??1):Math.atan2(prev.y-next.y,prev.x-next.x);
+ const desired=Math.atan2(e.faceY??0,e.faceX??1);
+ const tangent=Math.atan2(p.y-next.y,p.x-next.x),delta=Math.atan2(Math.sin(desired-tangent),Math.cos(desired-tangent));
+ // At the articulated neck, a 30° per-joint bound retains a minimum visual bend radius of ~20px.
+ // A rapid reversal follows the actual history rather than tearing the head off its first segment.
+ const angle=index===0?tangent+clamp(delta,-Math.PI/6,Math.PI/6):Math.atan2(prev.y-next.y,prev.x-next.x);
  const alongX=Math.cos(angle),alongY=Math.sin(angle),normalX=-alongY,normalY=alongX;
  const fade=e.hp<=0?Math.max(0,1-(e.deathTimer||0)/1.15):0;
  let sideways=0,back=0,lift=0;
@@ -220,7 +224,16 @@ export function drawAnacondaSegment(ctx,e,index,time=0){
     for(let d=16;d<=144;d+=8)for(const side of [-1,1])ctx.fillRect(Math.round(p.x+dx*d-dy*24*side)-2,Math.round(p.y+dy*d+dx*24*side)-2,4,4);
     ctx.fillRect(Math.round(p.x+dx*144)-3,Math.round(p.y+dy*144)-3,6,6);
   }
-  if(head)ctx.drawImage(bitmap(16,direction,true,mouth,e.nightWildEyes,0),Math.round(p.x-SIZE/2),Math.round(p.y-SIZE/2-rise));
+  if(head){
+   const f=sectionFrame(e),joint=f.bounds[0],center=f.poses[0];
+   if(joint&&center){const n=sectionNormal(center,joint,p.angle),neck={x:center.x,y:center.y,n,r:6.8};
+    // Shared cross-section overlaps the bitmap from below, not the rest of the snake.
+    const outer=[cross(neck,-1),cross(joint,-1),cross(joint,1),cross(neck,1)];poly(ctx,outer,palette.ink);
+    poly(ctx,[cross(neck,-.84),cross(joint,-.84),cross(joint,.84),cross(neck,.84)],palette.olive);
+    poly(ctx,[cross(neck,-.25),cross(joint,-.25),cross(joint,.25),cross(neck,.25)],palette.light);
+   }
+   ctx.drawImage(bitmap(16,direction,true,mouth,e.nightWildEyes,0),Math.round(p.x-SIZE/2),Math.round(p.y-SIZE/2-rise));
+  }
   else drawBodyRibbon(ctx,e,index);
   if(head&&e.hp>0&&e.state==='windup'){
     ctx.fillStyle='#ffcf77';ctx.fillRect(Math.round(p.x-2),Math.round(p.y-32),4,7);ctx.fillRect(Math.round(p.x-2),Math.round(p.y-23),4,3);

@@ -7,6 +7,7 @@ import {pixelPolygon} from './pixel-shapes.mjs';
 import {paintLayers} from './render-order.mjs';
 import {elementalVariant,ELEMENTAL_SPIRIT_PALETTES} from './elemental-spirit-motion.mjs';
 const point=(x,y)=>({x,y});
+const onWater=(p,x,y)=>({x:p.x+x,y:p.y+y});
 function poly(c,pts,color){pixelPolygon(c,pts.map(([x,y])=>point(x,y)),color)}
 function box(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))}
 const mix=(a,b,t)=>point(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
@@ -16,6 +17,24 @@ function segment(c,a,b,ra,rb,color){
 }
 function jewel(c,p,rx,ry,color){poly(c,[[p.x,p.y-ry],[p.x+rx,p.y],[p.x,p.y+ry],[p.x-rx,p.y]],color)}
 function glowPoint(c,x,y,color){box(c,x-1,y,3,1,color);box(c,x,y-1,1,3,color)}
+// A single shared native-pixel light texture: two broad warm lobes blend
+// behind the actual fire sprite, rather than filtering or tinting its face.
+let flameBloomRaster;
+function flameBloom(c,phase,charging){
+ if(!flameBloomRaster&&globalThis.document){
+  const tile=document.createElement('canvas');tile.width=72;tile.height=72;
+  const k=tile.getContext('2d');
+  for(let y=0;y<72;y++)for(let x=0;x<72;x++){
+   const xx=x-36,yy=y-54;
+   const ground=Math.max(0,1-Math.hypot(xx/26,yy/11));
+   const body=Math.max(0,1-Math.hypot(xx/24,(yy+24)/30));
+   const alpha=Math.max(ground*ground*.37,body*body*.23);
+   if(alpha<.008)continue;
+   k.fillStyle=ground>body?'rgba(246,76,36,'+alpha+')':'rgba(237,55,42,'+alpha+')';k.fillRect(x,y,1,1);
+  }flameBloomRaster=tile;
+ }
+ if(flameBloomRaster){c.save();c.globalAlpha*=.84+.09*Math.sin(phase*.65)+(charging?.12:0);c.imageSmoothingEnabled=false;c.drawImage(flameBloomRaster,-36,-54);c.restore();}
+}
 function fist(c,p,pal,variant,live){
  const x=p.x,y=p.y;
  poly(c,[[x-3,y-3],[x+2,y-3],[x+4,y-1],[x+3,y+2],[x+1,y+4],[x-3,y+2],[x-4,y]],pal.outline);
@@ -86,7 +105,14 @@ function head(c,p,model,d,pal,variant,phase){
   poly(c,[[x-r-1,y-3],[x-r,y-9],[x-4,y-8],[x-3+sway,top-1],[x,y-8],[x+4+sway,top+2],[x+4,y-7],[x+r+1,y-9],[x+r,y-3]],pal.outline);
   poly(c,[[x-r,y-4],[x-r+1,y-8],[x-3,y-6],[x-3+sway,top+1],[x,y-7],[x+4+sway,top+4],[x+4,y-6],[x+r,y-7],[x+r-1,y-4]],pal.body);
   poly(c,[[x-3,y-4],[x-2+sway,top+3],[x,y-6],[x+2+sway,top+5],[x+3,y-4]],pal.light);
-  box(c,x-1,y-7,2,2,pal.detail);
+  // The flame is the head itself: irregular hot tongues overlap into the
+  // forehead and cheeks, rather than a horizontal dark cap seam.
+  poly(c,[[x-r+1,y-5],[x-3,y-4],[x-2,y-1],[x,y-3],[x+1,y-1],[x+3,y-4],[x+r-1,y-5],[x+r-2,y-7],[x-2+sway,top+4]],pal.light);
+  poly(c,[[x-r+1,y-3],[x-r+2,y+1],[x-r+3,y-1],[x-r+3,y-5]],pal.body);
+  poly(c,[[x+r-1,y-3],[x+r-2,y+1],[x+r-3,y-1],[x+r-3,y-5]],pal.body);
+  box(c,x-1,y-6,2,2,pal.detail);
+  if(front)for(const k of ['L','R'])if(p['eye'+k]&&model.visibility?.['eye'+k]?.[d]!==false){const e=p['eye'+k];box(c,e.x-1,e.y-1,3,2,pal.outline);box(c,e.x,e.y-1,1,1,pal.eye);}
+
  }
 }
 export function drawElementalSpirit(c,actor,time,model,pose,d){
@@ -95,8 +121,14 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
  const phase=time*5+(Number(actor.id)||0)*.27;
  const enlargement=kind==='blaise'?1:1.3;c.save();c.scale(enlargement,enlargement);
  const alive=!(actor.hp<=0||actor.dead),charging=alive&&(actor.fireballsAttack>0||['cast','attack','special','windup'].includes(actor.animationAction)||actor.constructAI?.phase==='windup'||['windup','active'].includes(actor.speciesCombat?.phase));
+ // Soft ground-bound ember light, bounded by the existing sprite footprint.
+ if(alive&&(variant==='blaise'||variant==='fire_elemental')){
+  flameBloom(c,phase,charging);c.save();const alpha=.15+.025*Math.sin(phase*.65);
+  for(let i=4;i>=1;i--){c.globalAlpha=alpha*(5-i)*.27; c.fillStyle=i>2?'#9d2532':'#ed5034';c.beginPath();c.ellipse(0,1,6+i*3.1,2+i*1.25,0,0,Math.PI*2);c.fill();}
+  c.restore();
+ }
  const add=(id,bone,bones,fn,depth=p[bone]?.depth||0,attachmentOrder)=>{if(model.visibility?.[bone]?.[d]!==false)q.push({id,bone,bones,depth,fn,attachmentOrder})};
- const base=p.trailBase||p.pelvis,mid=p.trailMid||{x:base.x+Math.sin(phase)*2,y:base.y+9},tip=p.trailTip||{x:base.x+Math.sin(phase-.7)*4,y:base.y+16};
+ const base=variant==='water_elemental'?mix(p.pelvis,p.trailBase||p.pelvis,.3):(p.trailBase||p.pelvis),mid=p.trailMid||{x:base.x+Math.sin(phase)*2,y:base.y+9},tip=p.trailTip||{x:base.x+Math.sin(phase-.7)*4,y:base.y+16};
  add('Elemental spirit floating trail','trailBase',['pelvis','trailBase','trailMid','trailTip'],()=>{
   // One continuous tapered ribbon, rooted at the waist. Different materials
   // create distinct edges while the same authored trail joints do the motion.
@@ -123,7 +155,7 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
  },p.pelvis.depth-.15);
  for(const side of ['L','R']){
   const a=p['shoulder'+side],b=p['elbow'+side],h=p['hand'+side];if(!a||!b||!h)continue;
-  const r=model.shape?.limbWidth||3.8,root=variant==='water_elemental'?mix(a,p.chest,.45):a;
+  const r=model.shape?.limbWidth||3.8,fiery=variant==='blaise'||variant==='fire_elemental',root=variant==='water_elemental'||fiery?mix(a,p.chest,.45):a;
   add('Elemental spirit articulated arm '+side,'hand'+side,['shoulder'+side,'elbow'+side,'hand'+side],()=>{
    segment(c,root,b,r+.7,r*.57+.8,pal.outline);segment(c,b,h,r*.57+.8,r*.62+.8,pal.outline);
    segment(c,root,b,r,r*.55,pal.shade);segment(c,b,h,r*.52,r*.59,pal.body);
@@ -143,6 +175,17 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
     box(c,pt.x+dx,pt.y+dy,i===0?2:1,variant==='water_elemental'?2:1,i===0?pal.face:pal.light);
    }
   },(a.depth+b.depth+h.depth)/3);
+  if(fiery&&(!(d===2||d===6)||a.depth>=p['shoulder'+(side==='L'?'R':'L')].depth)){
+   add('Molten shoulder mantle '+side,'shoulder'+side,['chest','shoulder'+side,'elbow'+side],()=>{
+    const start=mix(a,p.chest,.67),end=mix(a,b,.50),flick=Math.sin(phase+(side==='L'?2:0))*1.5;
+    segment(c,start,a,r*.7,r*.82,pal.shade);segment(c,a,end,r*.82,r*.46,pal.shade);
+    segment(c,start,a,r*.48,r*.71,pal.body);segment(c,a,end,r*.71,r*.33,pal.body);
+    poly(c,[[start.x,start.y],[a.x-2,a.y-3],[a.x+flick,a.y-8],[a.x+3,a.y-3],[end.x+1,end.y],[a.x-1,a.y+2]],pal.body);
+    segment(c,{x:start.x,y:start.y-1},{x:a.x,y:a.y-2},r*.28,r*.36,pal.light);
+    poly(c,[[a.x-2,a.y-2],[a.x+flick,a.y-6],[a.x+1,a.y+1],[end.x,end.y-1],[a.x-1,a.y+2]],pal.light);
+    box(c,a.x,a.y-3,1,2,pal.face);
+   },a.depth,{anchors:['Elemental spirit torso','Elemental spirit articulated arm '+side],behind:false});
+  }
   // Liquid shoulder merges into the torso rather than ending in a dark
   // transverse sleeve seam. The short bridge follows the posed shoulder,
   // above both art layers but underneath the face/crown.
@@ -160,6 +203,13 @@ export function drawElementalSpirit(c,actor,time,model,pose,d){
   }
  }
  add('Elemental spirit torso','chest',['chest','pelvis','shoulderL','shoulderR','core'],()=>torso(c,p,model,d,pal,variant),p.chest.depth);
+ if(variant==='water_elemental')add('Water waist current','pelvis',['pelvis','trailBase','trailMid'],()=>{
+  // Overlapping water ribbons connect torso into its carried plume; the
+  // waist no longer has a horizontal black cap facing the camera.
+  const a=mix(p.chest,p.pelvis,.80),b=mix(base,mid,.32);
+  segment(c,a,base,3.4,4.0,pal.body);segment(c,base,b,4.0,2.1,pal.body);
+  segment(c,onWater(a,-1.3,-.3),onWater(b,-.8,0),1.25,.65,pal.light);
+ },p.pelvis.depth+.09,{anchors:['Elemental spirit torso','Elemental spirit floating trail'],behind:false});
  add('Elemental spirit face and crown','head',['head','eyeL','eyeR','flameCrown','crest'],()=>head(c,p,model,d,pal,variant,phase),p.head.depth+1);
  paintLayers(q,model,d,c,p);
  if(alive&&variant!=='water_elemental'){

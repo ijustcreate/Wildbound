@@ -5,7 +5,7 @@ const palette=Object.freeze({
  anaconda:'#94d96a',banshee_queen:'#a8c9ff',dragon:'#ff8a4d',
  grim_reaper:'#88c8ee',skeleton_boss:'#c2a2ff',necromancer:'#bd8aff',
  succubus:'#ff8abb',beholder:'#d28aff',krampus:'#ff7658',
- gorilla:'#e6bd72',dreadmane_lion:'#e6bd72',hunter:'#d3a56f',
+ gorilla:'#e6bd72',gorilla_modern:'#e6bd72',dreadmane_lion:'#e6bd72',hunter:'#d3a56f',
 });
 const validColor=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value);
 

@@ -1,3 +1,4 @@
+import {drawSoftTerrain,SOFT_TILE} from './live-edit-soft-brush.mjs';
 import {drawBiomeTile} from './biome-art.mjs';
 import {wildLandsBridgeDeck} from './wild-lands-geography.mjs';
 import {inWildLandmark} from './wild-landmark-buildings.mjs';
@@ -209,6 +210,13 @@ function paintCell(ctx,cell,seed,design){
  }
 }
 
+export function drawLiveSoftTerrain(ctx,game,bounds){
+ drawSoftTerrain(ctx,game,bounds,(pen,x,y,brush,design)=>{
+  for(let yy=y;yy<y+SOFT_TILE;yy+=cellSize)for(let xx=x;xx<x+SOFT_TILE;xx+=cellSize){
+   const cell={x:xx,y:yy,size:cellSize,brush};if(dryCell(design,cell,false))paintCell(pen,cell,game.seed||42,design);
+  }
+ });
+}
 // Paint atop the streamed ground and grass. The brushes change material only.
 // Travel queries use the same shoreline cells through railwaySurface.
 export function drawLiveTerrain(ctx,game,bounds){
@@ -231,8 +239,9 @@ export function drawLiveTerrain(ctx,game,bounds){
 // cost one blit, with no terrain queries. Deleted chunks release their cache.
 export function drawAtlasTerrain(ctx,game,camera,w,h,drawRails){
  const design=wildSurface(game)?.design,grid=worldGrid(design),chunks=grid?.chunks;
- if(!chunks?.size)return;
  const z=camera.zoom,left=w/2-camera.x*z,top=h/2-camera.y*z;
+ ctx.save();ctx.translate(left,top);ctx.scale(z,z);drawLiveSoftTerrain(ctx,game,{left:-left/z,top:-top/z,right:(w-left)/z,bottom:(h-top)/z});ctx.restore();
+ if(!chunks?.size)return;
  for(const [key,chunk] of chunks){
   const [x,y]=key.split(',').map(n=>Number(n)*chunkSize);
   const a=left+x*z,b=top+y*z,span=chunkSize*z;

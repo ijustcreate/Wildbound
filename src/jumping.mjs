@@ -13,8 +13,9 @@ import {boardTableSupport} from './board-table.mjs';
 import {terrainSupport} from './terrain-support.mjs';
 import {playgroundSupport} from './playground-geometry.mjs';
 import {trainSupportHeight} from './train-surfaces.mjs';
-import {houseSofaSupport} from './house-furniture-collision.mjs';
-import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
+import {houseSofaSupport,houseChairSupport} from './house-furniture-collision.mjs';
+import {courtYardSupport} from './maple-court.mjs';
+import {wildHomestead,wildHomesteadAt,wildHomesteadYardAt} from './wild-homestead-layout.mjs';
 import {floatingSupport,syncFloatingPlatform,landOnFloatingPlatform} from './floating-platforms.mjs';
 import {lagoonShelfSupport} from './lagoon-traversal.mjs';
 export const CHICKEN_GLIDE_FALL_SPEED=32;
@@ -24,7 +25,7 @@ function houseFurnitureSupport(house,x,y){
  for(const f of house?.furniture||[]){
   if(f.wallMounted||f.solid===false||!contains(f,x,y)||!sectionBlocked(f,x,y,.1))continue;
   const height=furnitureHeight(f);
-  const top=height&&f.kind==='sofa'&&!f.lobbySurface?houseSofaSupport(f,x,y):height;
+  const top=height&&!f.lobbySurface?(f.kind==='sofa'?houseSofaSupport(f,x,y):f.kind==='chair'?houseChairSupport(f,x,y):height):height;
   support=Math.max(support,top);
  }
  return support;
@@ -33,8 +34,8 @@ export function supportHeight(g,a,offset=0){
  if(a.room)return 0;
  if(g?.trainTest){
   if(g.trainTest.design?.activeRoom===DIAGON_ARENA_ROOM)return arenaFloorHeight(a.x,a.y);
-  const rail=Math.max(trainSupportHeight(g,a),carSupport(g,a),miniSupport(g,a),floatingSupport(g,a)?.height||0,lagoonShelfSupport(g.trainTest,a));
-  if(a.trainRide||!wildHomesteadAt(g.trainTest.design,a.x,a.y))return rail;
+  const rail=Math.max(trainSupportHeight(g,a),carSupport(g,a),miniSupport(g,a),floatingSupport(g,a)?.height||0,lagoonShelfSupport(g.trainTest,a),courtYardSupport(g,a.x,a.y+offset));
+  if(a.trainRide||!(wildHomesteadAt(g.trainTest.design,a.x,a.y)||wildHomesteadYardAt(g.trainTest.design,a.x,a.y)))return rail;
   return Math.max(rail,boardTableSupport(g,a.x,a.y),houseFurnitureSupport(wildHomestead(g.trainTest.design),a.x,a.y+offset));
  }
  return Math.max(miniSupport(g,a),carSupport(g,a),playgroundSupport(g,a,offset),boardTableSupport(g,a.x,a.y),terrainSupport(g,a,offset),houseFurnitureSupport(g?.house,a.x,a.y+offset));
@@ -95,6 +96,7 @@ export function tickJump(a,dt,g=null,offset=0){
  }
  const landed=a.jumpVelocity<=0&&previous>=support&&a.jumpHeight<=support;
  if(landed||!a.jumpHeight){
+  if(a.bouncerHopActive){if(a.bouncerPreviousGravity==null)delete a.jumpGravity;else a.jumpGravity=a.bouncerPreviousGravity;delete a.bouncerPreviousGravity;a.bouncerHopActive=false;}
   if(a.iceSpinJump)finishIceSpinJump(a,landed&&support===0&&g&&!a.swimming&&(g.trainTest?nativeIceAt(g.trainTest,a.x,a.y):classicIceAt(g,a.x,a.y)));
   const landedFloat=landed&&g?.trainTest&&landOnFloatingPlatform(g,a,support);
   // Normalize impact speed across authored gravity settings. The native short

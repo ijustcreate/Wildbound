@@ -1,3 +1,4 @@
+import {drawMaplePorchAwning,drawMapleAwningPost} from './maple-porch-awning.mjs';
 import {roomTextiles,furnishings} from './maple-court-trim.mjs';
 import {dormers} from './maple-court-details.mjs';
 import {frontierFront} from './maple-frontier.mjs';
@@ -54,6 +55,7 @@ const cottages=new Map(homes.map(([x,y,w,h,style],i)=>{
 }));
 
 function cottageFurniture(c,f,g){
+ if(f.kind==='porch_post'&&f.awningPostHeight){drawMapleAwningPost(c,f);return;}
  drawFurniture(c,f,g);
  const x=f.x+f.w/2,y=f.y+f.h/2;
  if(!furnitureArtSupportedAt(f,x,y))return;
@@ -103,7 +105,7 @@ export function openCottage(c,item,g,objects){
   for(const prop of b.furniture)if(prop.y>=b.front)queueFurniture(objects,g,prop);
   const underCover=g.players.some(p=>!p.room&&p.x>b.left&&p.x<b.right&&p.y>=b.front&&p.y<b.front+b.porch.h+55);
   if(!g.trainTest?.finalGame?.western&&!open&&!underCover&&!damaged&&!b.furniture.some(f=>f.y>=b.front&&f.sectionDamage))
-   objects.push({depth:b.front+b.porch.h+1,courtPaint:pen=>drawHouseRoof(pen,{house:house.deck,players:[]},undefined,false)});
+   objects.push({depth:b.front+b.porch.h+1,courtPaint:pen=>drawMaplePorchAwning(pen,b.porch)});
  }
  if(!open&&!damaged)return false;
  if(western){

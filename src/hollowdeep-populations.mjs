@@ -7,9 +7,9 @@ const habitats={
  moonstone:[['arcane_eye',.18,-.36]],
  survey:[['crystal_golem',-.45,.05]],
  'west-pocket':[['bat',-.36,.17],['bat',.34,-.28]],
- 'echo-west':[['cave_monster',-.15,.08]],
+ 'echo-west':[['evil_hand',-.15,.08]],
  'echo-east':[['eye_tentacle',.36,-.02]],
- mushroom:[['bat',.34,.12],['cave_monster',-.20,.42]],
+ mushroom:[['bat',.34,.12],['evil_hand',-.20,.42]],
  pilgrim:[['crystal_golem',.04,.26]],
 };
 export const HOLLOWDEEP_POPULATIONS=Object.freeze(HOLLOWDEEP_CHAMBERS.flatMap(chamber=>{

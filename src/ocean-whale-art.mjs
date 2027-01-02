@@ -105,7 +105,7 @@ export function drawOceanWhale(c,g,{layer='all'}={}){
   const canvas=surface(c),pen=canvas.getContext('2d');pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,320,320);pen.translate(160,150);
   c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);
   if(!surfaced){
-   drawWhaleRig(pen,{faceX:Math.cos(angle),faceY:Math.sin(angle),moving:true,submerged:true,reveal:near*.26},age);
+   drawWhaleRig(pen,{faceX:Math.cos(angle),faceY:Math.sin(angle),moving:true,submerged:true,reveal:near*.26,speed:hunt.speed??49},age);
    c.save();c.filter='blur('+(2.1-near*1.1+depth*2.8).toFixed(2)+'px)';
    c.globalAlpha=(.48+near*.25)*opacity;c.drawImage(canvas,-160,-150);c.restore();
    pursuitWake(c,angle,age,opacity,hunt.speed);

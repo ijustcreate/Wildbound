@@ -1,3 +1,4 @@
+import {poolFloatUnderwaterCeiling} from './floating-platforms.mjs';
 import {UNDER_ICE_CEILING_DEPTH} from './wild-ice-depth.mjs';
 import {emitGameplayFx} from './gameplay-fx.mjs';
 import {beachShore} from './beach-world.mjs';
@@ -49,7 +50,7 @@ export function tickSwimBreath(g,p,input,dt){
  if(p.swimming){
   p.groundHeight=0;p.charge=0;
   const dive=!!input.attack&&!p.ui&&!p.consumeInput;
-  p.diveDepth=Math.max(p.underWildIce?UNDER_ICE_CEILING_DEPTH:0,Math.min(1,(p.diveDepth||0)+(dive?.6:-.85)*dt));
+  p.diveDepth=Math.max(p.underWildIce?UNDER_ICE_CEILING_DEPTH:poolFloatUnderwaterCeiling(g.trainTest,p)?.16:0,Math.min(1,(p.diveDepth||0)+(dive?.6:-.85)*dt));
   if(p.diveDepth>.12){
    p.attack=0;delete p.queuedAttack;delete p.swordStrike;delete p.swordFacing;
    p.divedOnHold=true;

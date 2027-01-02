@@ -1,3 +1,4 @@
+import {reedSharkVisibleScale} from './reed-shark-data.mjs';
 import {applyTimedStatus} from './timed-status.mjs';
 import {nightWildAggro} from './night-wildlife.mjs';
 import {damageDebug,traceDiskIntersection,traceHalfDisk} from './damage-range-debug.mjs';
@@ -221,5 +222,5 @@ export function tickReedShark(g,e,targets,dt){
 }
 
 export function reedSharkScale(e){
- return (reedShark(e.kind)?.size||43)*(e.reedSharkLeader?1.15:1);
+ return (reedShark(e.kind)?.size||43)*(e.reedSharkLeader?1.15:1)*reedSharkVisibleScale(e.kind);
 }

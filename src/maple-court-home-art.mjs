@@ -57,6 +57,40 @@ function plate(c,s,t){
   pixel(c,x+7,y-7,4,1,'#fff4c9');
  }
 }
+// Rear and side views use the same upright cabinet footprint as the
+// front CRT. No rotated flat TV face or picture on an opaque rear panel.
+export function drawCottageTV(c,f,on,channel,time){
+ const x=f.x+f.w/2,y=f.y+f.h/2-22,turn=f.artTurn||0;
+ c.save();c.translate(x,y);c.scale(.32,.32);
+ if(turn===0){
+  drawLobbyTelevision(c,{started:on,draw:(pen,x,y,w,h)=>broadcast(pen,x,y,w,h,channel,time)},{x:0,y:0});
+ }else{
+  const rect=(u,v,w,h,color)=>pixel(c,u,v,w,h,color);
+  // CRT cabinet volume, warm veneered upper cap and charcoal rear shell.
+  c.save();c.translate(0,22);c.scale(.8,.8);c.translate(0,-22);
+  if(turn===2){
+   rect(-73,16,146,12,'#17251e55');rect(-80,-94,160,116,'#382a23');
+   rect(-77,-92,154,20,'#d0aa70');rect(-75,-91,150,3,'#e4c48a');
+   rect(-73,-72,146,90,'#785638');rect(-65,-69,130,82,'#302d29');
+   rect(-59,-66,118,74,'#4a4940');rect(-53,-63,106,2,'#676454');
+   for(let j=0;j<7;j++)for(let i=0;i<2;i++)rect(-48+i*51,-55+j*4,43,2,'#252824');
+   rect(-13,-16,26,14,'#beb39a');rect(-8,-12,16,2,'#706b5e');rect(-8,-8,11,2,'#706b5e');
+   rect(35,2,14,5,'#242623');rect(42,6,3,15,'#242623');
+   rect(-69,17,138,5,'#4a372a');
+  }else{
+   const d=turn===3?1:-1;c.scale(d,1);
+   rect(-37,16,75,10,'#17251e55');rect(-36,-94,72,116,'#382a23');
+   rect(-31,-92,61,20,'#d0aa70');rect(-29,-91,57,3,'#e4c48a');
+   rect(-32,-72,62,90,'#a17a4d');rect(-26,-69,50,81,'#785638');
+   rect(24,-69,7,85,'#282d30');rect(27,-63,2,65,on?'#6294a1':'#415354');
+   for(let j=0;j<7;j++)rect(-23,-55+j*4,17,2,'#4b3e2d');
+   rect(-31,17,62,5,'#4a372a');
+  }
+  c.restore();
+  rect(-24,23,48,12,'#655242');rect(-21,21,42,10,'#b3a795');rect(-16,25,11,3,'#473e36');
+ }
+ c.restore();
+}
 export function homeEffects(c,f,g){
  let on=false;
  if(f.television||f.dining||f.kind==='stove'||f.kind==='sink'){
@@ -69,9 +103,7 @@ export function homeEffects(c,f,g){
  }
  if(f.television&&!f.destroyed){
   const channel=Number(f.courtKey?.split(':')[1]||0);
-  c.save();c.translate(f.x+f.w/2,f.y+f.h/2-22);c.scale(.32,.32);
-  drawLobbyTelevision(c,{started:on,draw:(pen,x,y,w,h)=>broadcast(pen,x,y,w,h,channel,g.time)},{x:0,y:0});
-  c.restore();
+  drawCottageTV(c,f,on,channel,g.time);
  }
  drawHouseApplianceEffect(c,on?{...f,applianceOn:true}:f,g.time);
  if(on&&f.kind==='stove'){

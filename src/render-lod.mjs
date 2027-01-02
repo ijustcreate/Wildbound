@@ -50,11 +50,11 @@ export class DecorationCache {
 }
 export class ActorPoseCache {
   constructor(){this.entries=new Map();}
-  draw(ctx,actor,tier,time,size,paint){
+  draw(ctx,actor,tier,time,size,paint,rainHalo=null){
     if(!tier||actor.isPlayer||actor.attack>0||actor.flash>0||actor.jumpHeight>0||actor.sink>0)return paint(ctx,actor,time);
     const key=actor.id??actor,frame=Math.floor(time*(tier===1?12:5)),signature=[frame,tier,size,actor.kind,actor.sprite,actor.faceX,actor.faceY,actor.moving,actor.state].join(':');
     let e=this.entries.get(key);
-    if(e?.signature!==signature){const pixels=tier===1?128:64,canvas=e?.canvas||document.createElement('canvas');if(canvas.width!==pixels||canvas.height!==pixels){canvas.width=pixels;canvas.height=pixels;}const c=canvas.getContext('2d'),radius=size*1.6;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,pixels,pixels);c.save();c.scale(pixels/(radius*2),pixels/(radius*2));c.translate(radius,radius);paint(c,{...actor,x:0,y:0},frame/(tier===1?12:5));c.restore();e={signature,canvas,radius};}
-    this.entries.delete(key);if(this.entries.size>=128)this.entries.delete(this.entries.keys().next().value);this.entries.set(key,e);ctx.drawImage(e.canvas,actor.x-e.radius,actor.y-e.radius,e.radius*2,e.radius*2);
+    if(e?.signature!==signature){const pixels=tier===1?128:64,canvas=e?.canvas||document.createElement('canvas');if(canvas.width!==pixels||canvas.height!==pixels){canvas.width=pixels;canvas.height=pixels;}const c=canvas.getContext('2d'),radius=size*1.6;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,pixels,pixels);c.save();c.scale(pixels/(radius*2),pixels/(radius*2));c.translate(radius,radius);c.__rainHaloExcluded=true;try{paint(c,{...actor,x:0,y:0},frame/(tier===1?12:5));}finally{c.__rainHaloExcluded=false;c.restore();}e={signature,canvas,radius};}
+    this.entries.delete(key);if(this.entries.size>=128)this.entries.delete(this.entries.keys().next().value);this.entries.set(key,e);if(rainHalo)rainHalo.paintRainCachedImage(ctx,actor,size,e.canvas,e.signature,e.canvas,actor.x-e.radius,actor.y-e.radius,e.radius*2,e.radius*2);else ctx.drawImage(e.canvas,actor.x-e.radius,actor.y-e.radius,e.radius*2,e.radius*2);
   }
 }

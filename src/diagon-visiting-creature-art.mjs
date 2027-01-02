@@ -1,3 +1,4 @@
+import {drawBuckbeakVisitor} from './buckbeak-rig.mjs';
 export const DIAGON_VISITING_CREATURE_BOUNDS = Object.freeze({
   'newts-niffler': {halfWidth: 19, height: 21, below: 4, radius: 7},
   fawkes: {halfWidth: 23, height: 50, below: 4, radius: 7},
@@ -267,6 +268,7 @@ function creatureFrame(id, heading, stride, idle) {
 
 export function drawDiagonVisitingCreature(c, actor, time = 0) {
   const id = actor.residentId;
+  if(id==='buckbeak'){return drawBuckbeakVisitor(c,actor,time);}
   if (!Object.hasOwn(art,id)) return false;
   const direction = Math.round(Math.atan2(actor.faceX || 0, actor.faceY ?? 1)/(Math.PI/4));
   const heading = Math.abs(direction);

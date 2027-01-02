@@ -33,6 +33,22 @@ function furMaterial(x,y,z){
  const band=Math.sin(x*12+y*3+z*2);
  return speck>1.23?{...umber,body:'#9A7049',light:'#BE9360'}:band<-.55?{...umber,body:'#694530',light:'#9A6D43'}:umber;
 }
+// The fur raster uses quarter-scale 4x pixels. Filling each shaded span
+// separately leaves partial-alpha seams at native scale, even inside the
+// abdomen. Underpaint the exact same ellipsoid raster as one opaque path.
+// Its projected covariance gives each contiguous row without a readback.
+const abdomenContours=new Map();
+function solidAbdomen(c,center,rx,ry,rz,d,palette=umber){
+ const key=[rx,ry,rz,d].join(':');let rows=abdomenContours.get(key);
+ if(!rows){
+  rows=[];const a=d*Math.PI/4,co=Math.cos(a),si=Math.sin(a),xx=rx*rx*co*co+ry*ry*si*si,yy=.25*(rx*rx*si*si+ry*ry*co*co)+rz*rz,xy=.5*co*si*(rx*rx-ry*ry),variance=xx-xy*xy/yy;
+  const lim=Math.floor(Math.sqrt(yy));for(let y=-lim;y<=lim;y++){const mid=xy/yy*y,r=Math.sqrt(Math.max(0,variance*(1-y*y/yy))),left=Math.ceil(mid-r),right=Math.floor(mid+r);if(right>=left)rows.push([left,y,right-left+1]);}
+  if(abdomenContours.size>=32)abdomenContours.delete(abdomenContours.keys().next().value);abdomenContours.set(key,rows);
+ }
+ const p=projectPoint(center,d),x=Math.round(p.x),y=Math.round(p.y);
+ c.beginPath();for(const [dx,dy,w] of rows)c.rect(x+dx,y+dy,w,1);
+ c.fillStyle=palette.body;c.fill();
+}
 const brushed={key:'ancient-tarantula-brown-hair',material:furMaterial};
 const widowGloss={key:'widow-obsidian-shell',material(x,y,z){
  if(z>.3&&Math.abs(x-.23)<.09&&y<.4)return {...obsidian,body:'#45545c',light:'#73858d'};
@@ -43,9 +59,9 @@ export function dressForestSpiderBoss(c,layers,pose,d,shape,visible,a,time){
  const hairy=a.forestBossSkin==='ancient-tarantula',pal=hairy?umber:charcoal,phase=a.forestBristlePhase??forestSpiderBristlePhase(a,time);
  const at=(name,x=0,y=0,z=0)=>{const v=pose[name];return [(v[0]+x)*4,(v[1]+y)*4,(v[2]+z)*4];};
  const pt=(...args)=>projectPoint(at(...args),d);
- const abdomenW=hairy?shape.bodyWidth*1.13:shape.bodyWidth*1.32,
-       abdomenL=hairy?shape.abdomenLength*1.10:shape.abdomenLength*1.40,
-       abdomenH=hairy?shape.abdomenHeight*1.11:shape.abdomenHeight*1.74;
+ const abdomenW=hairy?shape.bodyWidth*1.13:shape.bodyWidth*.99,
+       abdomenL=hairy?shape.abdomenLength*1.10:shape.abdomenLength*1.06,
+       abdomenH=hairy?shape.abdomenHeight*1.11:shape.abdomenHeight*1.52;
  const headR=hairy?shape.headRadius*1.13:shape.headRadius*.78;
  function bodyHair(name,w,l,h,seed){
   if(!hairy)return;
@@ -78,12 +94,15 @@ export function dressForestSpiderBoss(c,layers,pose,d,shape,visible,a,time){
   }else if(part.id==='Body'){
    // Hairy broad squat abdomen vs distinct swollen teardrop widow abdomen,
    // with unmarked charcoal sheen (no red hourglass or red eyes).
-   pixelVolume(c,at('pelvis'),abdomenW*4,abdomenL*4,abdomenH*4,d,hairy?umber:obsidian,hairy?brushed:widowGloss);
+   if(hairy)solidAbdomen(c,at('pelvis'),abdomenW*4,abdomenL*4,abdomenH*4,d);
+   pixelVolume(c,at('pelvis',0,0,hairy?0:2.5),abdomenW*4,abdomenL*4,abdomenH*4,d,hairy?umber:obsidian,hairy?brushed:widowGloss);
    bodyHair('pelvis',abdomenW,abdomenL,abdomenH,1);
   }else if(part.id==='Thorax'){
+   if(!hairy)solidAbdomen(c,at('chest'),shape.headRadius*.84*4,19,15,d,charcoal);
    pixelVolume(c,at('chest'),(hairy?shape.headRadius+3:shape.headRadius*.84)*4,hairy?32:19,hairy?23:15,d,hairy?tawny:charcoal,hairy?brushed:null);
    bodyHair('chest',shape.headRadius+2,7,5,9);
   }else if(part.id==='Head'){
+   if(!hairy)solidAbdomen(c,at('head'),headR*4,13,11,d,charcoal);
    pixelVolume(c,at('head'),headR*4,hairy?21:13,hairy?17:11,d,hairy?umber:charcoal);
    for(const sign of [-1,1])for(const [x,y,z,r] of [[1.1,3.2,1.2,3],[2.75,2.3,1.8,2],[2.1,1.35,2.6,2]]){
     const eye=at('head',x*sign,y,z),q=projectPoint(eye,d);if(q.depth<pt('head').depth-1)continue;

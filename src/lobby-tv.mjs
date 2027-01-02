@@ -410,7 +410,18 @@ export function drawLobbyTelevision(c,tv,o){
   c.fillStyle='#785638';c.fillRect(x+66,y-72,10,89);
   c.fillStyle='#4a372a';c.fillRect(x-73,y+17,149,5);
   c.fillStyle='#282d30';c.fillRect(x-72,y-69,138,85);
-  if(tv.started)tv.draw(c,x-67,y-64,128,72);
+  if(tv.started){
+    // Emission belongs to the powered bezel, below the live screen draw.
+    // Thus the game pixels remain byte-identical, including all HUD text.
+    c.save();c.globalCompositeOperation='screen';
+    c.translate(x-3,y-28);c.scale(1,.64);
+    const bloom=c.createRadialGradient(0,0,36,0,0,102);
+    bloom.addColorStop(0,'rgba(149,215,255,.44)');
+    bloom.addColorStop(.62,'rgba(121,194,246,.31)');
+    bloom.addColorStop(1,'rgba(96,170,241,0)');
+    c.fillStyle=bloom;c.fillRect(-102,-102,204,204);c.restore();
+    tv.draw(c,x-67,y-64,128,72);
+  }
   else {c.fillStyle='#142638';c.fillRect(x-67,y-64,128,72);c.fillStyle='#456b6c';c.fillRect(x-63,y-59,120,2);c.fillRect(x-63,y+2,120,2);}
   c.fillStyle='#352e28';c.fillRect(x+68,y-57,7,42);c.fillStyle='#d9b96f';c.fillRect(x+70,y-50,3,4);c.fillRect(x+70,y-40,3,4);
   c.restore();

@@ -6,18 +6,21 @@ import {castlePropsAvailable,placementValue,placementTargets,getPlacement,placem
 import {collisionSize,terrainSize} from './live-world-grid.mjs';
 import {drawCollisionTiles,paintTerrainPoint,terrainBrushes,terrainCellAt} from './live-edit-terrain.mjs';
 import {spawnTargets,getSpawn} from './live-edit-spawns.mjs';
+import {spawnHit,inspectTarget,refreshInspection,spawnResizeHandle,drawSpawnMarkers,inspectionText} from './live-edit-spawn-inspect.mjs';
 import {headwearTargets,headwearFor,applyHeadwear,setHeadwearPicking,setHeadwearPreview,DEFAULT_HEADWEAR_FIT} from './live-edit-headwear.mjs';
 
-const categories = [['props','Props'],['buildings','Buildings'],['trees','Trees'],['ground','Ground'],['collision','Collision'],['spawns','Spawns'],['characters','Characters']];
+const categories = [['inspect','Inspect'],['props','Props'],['buildings','Buildings'],['trees','Trees'],['ground','Ground'],['foliage','Foliage'],['collision','Collision'],['spawns','Spawns'],['characters','Characters']];
 const headwearScene = 'characters';
 const compass = {N:'North',NE:'Northeast',E:'East',SE:'Southeast',S:'South',SW:'Southwest',W:'West',NW:'Northwest'};
 const headwearFields = [['x','Offset X',-30,30,.5],['y','Offset Y',-30,30,.5],['scale','Scale',.25,3,.05],['rotation','Angle',-180,180,1]];
 const isDefaultFit = fit => Object.entries(DEFAULT_HEADWEAR_FIT).every(([key,value]) => fit[key] === value);
 const guides = {
+  inspect:'Click a live unit, spawn marker, object or terrain to inspect native information.',
   props:'Select a prop, then drag it or enter coordinates.',
   buildings:'Select a highlighted building to move its linked layout.',
   trees:'Select a trunk or its canopy, then drag to move it.',
-  ground:'Choose a surface, then drag across the ground to paint.',
+  ground:'Choose square physical/material paint or a soft visual blend.',
+  foliage:'Paint native reactive meadow blade density; leave authored crops and collisions untouched.',
   spawns:'Select a spawn marker or area to adjust future spawns.',
   characters:'Select an explorer to adjust equipped headwear.',
 };
@@ -187,6 +190,10 @@ export class LiveEditor {
       if (this.active) this.refresh();
     }
     if (!this.active) return;
+    if(this.category==='inspect'&&this.inspectOutput&&this.selected&&performance.now()>(this.inspectAt||0)){
+      this.inspectAt=performance.now()+250;
+      this.inspectOutput.textContent=inspectionText(this.currentTarget());
+    }
     if(this.gesture?.jobs?.length)this.runPaint();
     if (this.pending && this.gesture) {
       const position = this.pending;
@@ -251,11 +258,12 @@ export class LiveEditor {
     const position = pointFromEvent(event), point = renderer.screenToWorld(position.x,position.y);
     this.cursor = position;
     this.message = '';
-    if(this.workbench.overview&&(!this.painting||event.altKey)){
+    if(this.workbench.overview&&this.category==='spawns'&&!event.altKey&&!this.targets(point).length){this.workbench.openMapPoint(point);return true;}
+    if(this.workbench.overview&&(!this.painting||event.altKey)&&(!['spawns','inspect'].includes(this.category)||event.altKey)){
       this.workbench.openMapPoint(point);
       return true;
     }
-    if(this.painting&&event.shiftKey){
+    if(this.painting&&!this.softPainting&&event.shiftKey){
       const collision=this.category==='collision';
       const value=terrainCellAt(this.game,point,'original',collision)?.brush;
       if(value){
@@ -269,7 +277,17 @@ export class LiveEditor {
     this.canvas.setPointerCapture(event.pointerId);
     this.gesture = {pointer:event.pointerId,scene:this.scene,position,point,last:point,changes:new Map()};
     if(this.workbench.down(event,point,position)){this.refresh();return true;}
-    if (this.painting) {
+    if(this.category==='spawns'){
+      const selected=this.currentTarget(),handle=spawnResizeHandle(selected,p=>renderer.worldToClient(p,position));
+      if(handle&&Math.hypot(position.x-handle.x,position.y-handle.y)<=9){
+        this.gesture.target=selected;this.gesture.spawnResize=true;this.refresh();return true;
+      }
+    }
+    if(this.softPainting){
+      const kind=this.category==='foliage'?'foliage':'blend';
+      Object.assign(this.gesture,{soft:{kind,id:'stroke-'+crypto.randomUUID(),value:{x:Math.round(point.x),y:Math.round(point.y),points:[],radius:this.softRadius,softness:this.softness,opacity:this.softOpacity,...(kind==='foliage'?{density:this.foliageDensity}:{material:this.softMaterial})}}});
+      this.applyGesture(position);
+    }else if (this.painting) {
       Object.assign(this.gesture,{jobs:[],shape:this.shape,brush:this.paintTool,radius:this.brushRadius,seen:new Set()});
       this.applyGesture(position);
     } else {
@@ -306,6 +324,7 @@ export class LiveEditor {
   pointerEnd(event,cancel = false) {
     if (this.panelMove?.pointer === event.pointerId) this.panelMove = null;
     if (this.gesture?.pointer !== event.pointerId) return;
+    if(this.gesture.soft){if(!cancel)this.applyGesture(pointFromEvent(event));this.finishGesture(cancel);return;}
     if(!cancel&&this.gesture.jobs){
       this.gesture.released=true;
       this.pending=null;
@@ -316,7 +335,9 @@ export class LiveEditor {
     this.finishGesture(cancel);
   }
 
-  get painting() { return this.category==='ground'||this.category==='collision'; }
+  get painting() { return this.category==='ground'||this.category==='collision'||this.category==='foliage'; }
+  get softPainting(){return this.category==='foliage'||this.category==='ground'&&this.groundShape==='soft';}
+  softRadius=64;softness=.65;softOpacity=1;softMaterial='grass';foliageDensity=1;
   get paintTool() { return this.category==='collision' ? this.collisionBrush : this.brush; }
   brushRadius = 0;
   groundShape='free';
@@ -359,7 +380,7 @@ export class LiveEditor {
     const collision=this.category==='collision', size=collision?collisionSize:terrainSize;
     const r=this.brushRadius;
     for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
-      if(i*i+j*j>(r+.35)**2)continue;
+      if(this.shape!=='square'&&i*i+j*j>(r+.35)**2)continue;
       const cell=terrainCellAt(this.game,{x:point.x+i*size,y:point.y+j*size},this.paintTool,collision);
       if(cell)yield cell;
     }
@@ -367,7 +388,13 @@ export class LiveEditor {
 
   targets(point) {
     if (this.category === 'characters') return headwearTargets(this.game,point);
-    if (this.category === 'spawns') return spawnTargets(this.game,point);
+    if(this.category==='spawns'||this.category==='inspect'){
+      const r=this.getContext().renderer,screen=this.cursor;
+      const nearby=screen&&r.screenToWorld(screen.x+10,screen.y);
+      const tolerance=nearby?Math.max(4,Math.abs(nearby.x-point.x)):12;
+      const hit=this.category==='spawns'?spawnHit(this.game,point,Math.min(260,tolerance)):inspectTarget(this.game,point,tolerance);
+      return hit?[hit]:[];
+    }
     if (this.painting) return [];
     const screen=this.cursor,renderer=this.getContext().renderer;
     const origin=screen&&renderer.screenToWorld(screen.x,screen.y),near=screen&&renderer.screenToWorld(screen.x+4,screen.y);
@@ -377,8 +404,10 @@ export class LiveEditor {
 
   currentTarget() {
     if (!this.selected) return null;
+    if(this.category==='inspect'||this.selected.inspection==='actor')return refreshInspection(this.game,this.selected);
     if (this.category === 'characters') return headwearTargets(this.game).find(target => target.id === this.selected.id) || null;
-    return this.category === 'spawns' ? getSpawn(this.game,this.selected.id) : getPlacement(this.game,this.selected.id);
+    if(this.category==='spawns'){const origin=getSpawn(this.game,this.selected.id);return origin&&this.selected.selectedActor?{...origin,selectedActor:refreshInspection(this.game,this.selected.selectedActor)}:origin;}
+    return getPlacement(this.game,this.selected.id);
   }
 
   applyGesture(position) {
@@ -386,9 +415,16 @@ export class LiveEditor {
     if (!gesture || gesture.scene !== this.scene) return;
     const renderer = this.getContext().renderer, point = renderer.screenToWorld(position.x,position.y);
     if(this.workbench.drag(position,point))return;
+    if(gesture.soft){
+      const {kind,id,value}=gesture.soft,last=value.points.at(-1),p={x:Math.round(point.x),y:Math.round(point.y)};
+      if(last&&Math.hypot(last.x-p.x,last.y-p.y)<Math.max(2,value.radius*.12)||value.points.length>=256)return;
+      const next={...value,points:[...value.points,p]};
+      if(applyEdit[kind](this.game,id,next)){value.points=next.points;gesture.changes.set(id,{kind,id,before:null,after:structuredClone(next)});}
+      return;
+    }
     if (this.painting) {
       if(!gesture.jobs)return;
-      const free=gesture.shape==='free';
+      const free=gesture.shape==='free'||gesture.shape==='square';
       if(free||gesture.released){
         const size=this.cellSize;
         const start=free?gesture.last:gesture.point;
@@ -403,6 +439,9 @@ export class LiveEditor {
         gesture.last=point;
         this.runPaint();
       }
+    } else if(gesture.spawnResize){
+      const {id,x,y,radius}=gesture.target;
+      this.preview('spawn',id,{x,y,radius},{x,y,radius:Math.max(42,Math.min(240,Math.round(Math.hypot(point.x-x,point.y-y))))});
     } else if (gesture.target && !gesture.target.readOnly && this.category !== 'characters' && Math.hypot(position.x-gesture.position.x,position.y-gesture.position.y) > 3) {
       const {id,x,y,radius} = gesture.target;
       const before = radius == null ? {x,y} : {x,y,radius};
@@ -547,7 +586,27 @@ export class LiveEditor {
     this.hatKey = null;
     const target = this.currentTarget();
     if (target) this.inspector.append(element('h3',target.label));
-    if (this.painting) {
+    this.inspectOutput=null;
+    if(this.category==='inspect'||target?.inspection==='actor'){
+      const details=element('details');details.open=true;details.append(element('summary','Native inspection'));
+      this.inspectOutput=element('output',inspectionText(target));this.inspectOutput.style.whiteSpace='pre-line';this.inspectOutput.style.overflowWrap='anywhere';details.append(this.inspectOutput);this.inspector.append(details);
+      const origin=target?.originId&&getSpawn(this.game,target.originId);
+      if(origin&&!origin.readOnly)this.inspector.append(this.button('Edit exact spawn origin',()=>{this.choose('spawns');this.selected=origin;this.workbench.setCamera(origin,1);this.refresh();}));
+      else if(target?.inspection==='spawn'&&!target.readOnly)this.inspector.append(this.button('Edit spawn marker',()=>{this.choose('spawns');this.selected=target;this.refresh();}));
+    } else if(this.softPainting){
+      if(!terrainBrushes(this.game).length){this.inspector.append(element('p','Paint outdoors in the Wild Lands.'));return;}
+      const layer=this.category==='foliage'?'Native reactive grass density':'Soft visual terrain · no collision changes';
+      this.inspector.append(element('h3',layer));
+      if(this.category==='ground'){
+        const mode=element('select','',{'aria-label':'Paint shape'});for(const [v,l] of [['soft','Soft round brush'],['square','Square cell brush'],['free','Discrete freehand'],['box','Filled rectangle']])mode.append(element('option',l,{value:v}));mode.value='soft';mode.onchange=()=>{this.groundShape=mode.value;this.refresh();};this.inspector.append(mode);
+        const mat=element('select','',{'aria-label':'Visual ground texture'});for(const k of ['grass','earth','sand','stone','snow','original'])mat.append(element('option',k==='original'?'Erase visual paint':k,{value:k}));mat.value=this.softMaterial;mat.onchange=()=>{this.softMaterial=mat.value;};this.inspector.append(mat);
+      }
+      const range=(key,label,min,max,step)=>{const row=element('label',label),input=element('input','',{type:'range',min,max,step,'aria-label':label}),out=element('output',String(this[key]));input.value=this[key];input.oninput=()=>{this[key]=Number(input.value);out.textContent=input.value;};row.append(input,out);this.inspector.append(row);};
+      range('softRadius','Brush radius (world px)',8,320,8);range('softness','Edge softness',0,1,.05);range('softOpacity','Opacity',.05,1,.05);
+      if(this.category==='foliage'){range('foliageDensity','Grass density (0 erase · .5 natural · 1 dense)',0,1,.05);}
+      this.inspector.append(element('p',this.category==='foliage'?'Paint native meadow, not the ground texture; living blade motion is retained. 0 removes meadow blades.':'Visual blend only. Use discrete ground brushes for shoreline and physical changes.'));
+      this.readout=element('small');this.inspector.append(this.readout);
+    }else if (this.painting) {
       const collision=this.category==='collision';
       const brushes=terrainBrushes(this.game);
       if(brushes.length){
@@ -564,14 +623,15 @@ export class LiveEditor {
         size.value=this.brushRadius;
         size.onchange=()=>{this.brushRadius=Number(size.value);};
         const shape=element('select','',{'aria-label':'Paint shape'});
-        for(const [id,label] of [['free','Freehand'],['line','Straight line'],['box','Filled rectangle'],['oval','Filled ellipse'],['lake','Lake with beach']]){
-          if(!collision||id!=='lake')shape.append(element('option',label,{value:id}));
+        for(const [id,label] of [['free','Freehand'],['square','Square cell brush'],['soft','Soft round visual brush'],['line','Straight line'],['box','Filled rectangle'],['oval','Filled ellipse'],['lake','Lake with beach']]){
+          if(!collision||!['lake','soft'].includes(id))shape.append(element('option',label,{value:id}));
         }
         shape.value=this.shape;
         const hint=element('p');
         shape.onchange=()=>{
           this[collision?'collisionShape':'groundShape']=shape.value;
-          size.hidden=!['free','line'].includes(shape.value);
+          if(shape.value==='soft'){this.refresh();return;}
+          size.hidden=!['free','square','line'].includes(shape.value);
           select.hidden=shape.value==='lake';
           hint.textContent=shape.value==='lake'?'Drag an oval to create a sandy bank, shallows and deep center.':
             collision?'Red blocks movement. Green clears ordinary obstacles. Restore removes overrides.':
@@ -606,6 +666,11 @@ export class LiveEditor {
         }));
       }
       this.inspector.append(fields);
+      if(kind==='spawn'){
+        const facts=element('output',inspectionText(target));facts.style.whiteSpace='pre-line';facts.style.overflowWrap='anywhere';this.inspector.append(facts);
+        this.inspector.append(element('p','Drag the square center to move. Drag the outer square to resize circular camps. Count, type and shape are authored; only supported coordinates and radius are editable.'));
+        if(target.parentId)this.inspector.append(this.button('Select parent region',()=>{const camp=getSpawn(this.game,target.parentId);if(camp){this.selected=camp;this.refresh();}}));
+      }
     }
     this.workbench.refresh(target);
     if(this.category==='characters'&&this.workbench.view.paths)this.inspector.append(element('p',this.workbench.routeId?'Drag a route node. Shift-click to insert after the selected node.':'Select a pirate crew member, Greyhaven castle resident, or Diagon Alley resident to inspect their route.'));
@@ -644,9 +709,9 @@ export class LiveEditor {
         if(key!==this.fitKey)this.workbench.fullMap();
         this.fitKey=key;
       }
-      if(!this.painting)return;
+      if(!this.painting&&!['spawns','inspect'].includes(this.category))return;
     }
-    if (!this.cursor && this.category !== 'spawns') return;
+    if (!this.cursor && !['spawns','inspect'].includes(this.category)) return;
     const screen = this.cursor || {x:width/2,y:height/2}, point = renderer.screenToWorld(screen.x,screen.y);
     const project = world => renderer.worldToClient(world,screen);
 
@@ -655,20 +720,11 @@ export class LiveEditor {
       const key = headwearFor(this.game,selected.id,this.hatDirection ?? undefined)?.key ?? null;
       if (key !== this.hatKey) this.refresh();
     }
-    const target = selected || (!this.painting ? this.targets(point)[0] : null);
-    if (this.category === 'spawns') {
-      ctx.strokeStyle = '#d7e89f';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3,3]);
-      for (const spawn of spawnTargets(this.game)) {
-        if (spawn.id === target?.id) continue;
-        const center = project(spawn);
-        const size = spawn.radius ? Math.abs(project({x:spawn.x+spawn.radius,y:spawn.y}).x-center.x) : 5;
-        if (center.x+size < 0 || center.x-size > width || center.y+size < 0 || center.y-size > height) continue;
-        ctx.beginPath();
-        ctx.arc(center.x,center.y,size,0,Math.PI*2);
-        ctx.stroke();
-      }
+    const target = selected || (!this.painting&&this.category!=='inspect' ? this.targets(point)[0] : null);
+    if(this.category==='spawns'||this.category==='inspect'&&(target?.inspection==='actor'||target?.inspection==='spawn')){
+      const unit=target?.inspection==='actor'?target:target?.selectedActor;
+      const origin=unit?.originId?getSpawn(this.game,unit.originId):null;
+      drawSpawnMarkers(ctx,this.game,project,width,height,origin||target,unit);
     }
     ctx.strokeStyle = target && this.selected ? '#ffe09b' : '#a9edc7';
     ctx.lineWidth = 2;
@@ -677,6 +733,7 @@ export class LiveEditor {
       if(!this.workbench.overview)this.workbench.drawCollision(ctx,project,point);
       drawCollisionTiles(ctx,this.design,project);
     }
+    if(this.softPainting){const p=project(point),q=project({x:point.x+this.softRadius,y:point.y}),radius=Math.abs(q.x-p.x);ctx.setLineDash([]);ctx.strokeStyle='#fff4b6';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(p.x,p.y,radius*(1-this.softness),0,Math.PI*2);ctx.stroke();if(this.readout)this.readout.textContent='X '+Math.round(point.x)+' · Y '+Math.round(point.y);return;}
     if(this.painting){
       const size=this.cellSize,snap=n=>Math.floor(n/size)*size;
       const from=this.gesture?.point||point;

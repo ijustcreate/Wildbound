@@ -35,7 +35,7 @@ function choosePhase(actor,phase){
 export function tikiCrabWitchPose({actor={},phase,progress,t=0,time=t}={}){
  phase=choosePhase(actor,phase);
  const u=clamp(progress??actor.tikiProgress??actor.tikiPhaseProgress??actor.animationProgress??actor.poseTime??0);
- const loop=Number.isFinite(time)?time:0,cycle=loop*TAU*2.9;
+ const loop=Number.isFinite(time)?time:0,cycle=actor.moving&&Number.isFinite(actor.step)?actor.step/.13*TAU/13:loop*TAU*2.9;
  let bob=Math.sin(loop*TAU*.72)*.32,raise=0,clawOpen=.6,brace=0,lean=0,collapse=0;
  switch(phase){
   case 'scuttle':bob=Math.abs(Math.sin(cycle))*.75;clawOpen=.58+Math.sin(cycle)*.14;break;
@@ -52,7 +52,7 @@ const screen=p=>({x:p.x,y:p.y});
 /** Draw directly inside the wildlife rig renderer at its current local origin.
  * opts also allows translation and uniform scale for a simple gallery fixture.
  * Actor-facing convention: 0 S, 1 SW, 2 W, 3 NW, 4 N, 5 NE, 6 E, 7 SE. */
-export function drawTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phase,progress,x=0,y=0,scale=1}={}){
+function paintTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phase,progress,x=0,y=0,scale=1}={}){
  const d=Number.isFinite(direction)?((Math.round(direction)%8)+8)%8:facingIndex(actor.faceX,actor.faceY);
  const pose=tikiCrabWitchPose({actor,phase,progress,time:t});
  const {bob,raise,clawOpen,brace,lean,collapse,cycle}=pose;
@@ -63,13 +63,13 @@ export function drawTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phas
  function volume(center,rx,ry,rz,pal){pixelVolume(c,center,rx,ry,rz,d,pal);}
  function layer(center,fn,bias=0){layers.push({depth:P(center).depth+bias,fn});}
  function limb(a,b,width,pal=limbPal){
-  line(a,b,pal.outline,width+1.5);line(a,b,pal.shade,width);
+  line(a,b,pal.outline,width+.85);line(a,b,pal.shade,width);
   const aa=P(a),bb=P(b);
   pixelLine(c,{x:aa.x-.3,y:aa.y-.7},{x:bb.x-.3,y:bb.y-.7},pal.body,Math.max(1,width-1.15));
   if(width>=2.7)pixelLine(c,{x:aa.x-.8,y:aa.y-1.05},{x:bb.x-.8,y:bb.y-1.05},pal.light,1);
  }
  function bone(a,b,width=1.4){
-  line(a,b,PAL.deep,width+1.6);line(a,b,PAL.boneShade,width+.5);line(a,b,PAL.boneLight,width);
+  line(a,b,PAL.deep,width+1);line(a,b,PAL.boneShade,width+.5);line(a,b,PAL.boneLight,width);
   volume(a,width*.86,width*.7,width*.82,bonePal);volume(b,width*.86,width*.7,width*.82,bonePal);
  }
  const zBody=8.2+bob,body=v(lean*.25,0,zBody),maskCenter=v(lean*.55,9.2,zBody+4);
@@ -79,13 +79,13 @@ export function drawTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phas
   const swing=pose.phase==='scuttle'?Math.sin(cycle+(i%2)*Math.PI+(s===1?Math.PI:0)):0;
   const lift=pose.phase==='scuttle'?Math.max(0,swing)*1.5:0;
   const spread=1+brace*.12-collapse*.25;
-  const root=v(s*(7.6- Math.abs(i-1.4)*.64),4.3-i*3.4,zBody-2.25);
-  const knee=v(s*(12+i*1.05)*spread,6.8-i*4.9+swing*.9,3.5+lift+bob*.2);
+  const root=v(s*(6.0- Math.abs(i-1.4)*.5),4.3-i*3.4,zBody-4.2);
+  const knee=v(s*(12+i*1.05)*spread,6.8-i*4.9+swing*.9,7.2+lift+bob*.2);
   const foot=v(s*(13.7+i*2.8)*spread,13.4-i*7.9+swing*2.3,Math.max(0,lift*.8));
   layer(v((root[0]+foot[0])/2,(root[1]+foot[1])/2,2),()=>{
    limb(root,knee,2.8-i*.13);
    volume(knee,1.6,1.5,1.4,limbPal);
-   limb(knee,foot,1.9);const tip=P(foot);c.fillStyle=PAL.ink;c.fillRect(Math.round(tip.x),Math.round(tip.y),1,1);
+   const taper=v(mix(knee[0],foot[0],.76),mix(knee[1],foot[1],.76),mix(knee[2],foot[2],.76));limb(knee,taper,1.65);line(taper,foot,PAL.limbShade,1);const tip=P(foot);c.fillStyle=PAL.ink;c.fillRect(Math.round(tip.x),Math.round(tip.y),1,1);
   });
  }
  // Massive faceted coral carapace; shoulder serrations are actual 3D masses.
@@ -108,9 +108,9 @@ export function drawTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phas
  });
  // Claws articulate in world coordinates: oversized LEFT is not mirrored.
  for(const s of [-1,1]){
-  const big=s===-1,armLift=big?raise*7.0:raise*2.2;
-  const root=v(s*9.5,4.3,zBody+.1),elbow=v(s*(14.3+(big?1:0)),6.4,zBody+(big?2.3:.4)+armLift*.42);
-  const wrist=v(s*(big?18.4:17.7),8.1,zBody+(big?7.2:-.5)+armLift-collapse*1.1);
+  const big=s===-1,armLift=big?raise*7.0:raise*2.2,scuttle=pose.phase==='scuttle'?Math.sin(cycle+s*Math.PI*.5):0;
+  const root=v(s*9.5,4.3,zBody+.1),elbow=v(s*(14.3+(big?1:0)),6.4+scuttle*.9,zBody+(big?2.3:.4)+armLift*.42);
+  const wrist=v(s*(big?18.4:17.7),8.1+(big?7.5:1.1)+scuttle*2.0,zBody+(big?7.2:-.5)+armLift-collapse*1.1+scuttle*.85);
   const w=big?5.2:3.2;
   layer(v(s*15,6.9,zBody),()=>{
    limb(root,elbow,big?4.8:3.4);volume(elbow,big?3.0:2.3,2.4,2.35,limbPal);limb(elbow,wrist,w);
@@ -168,7 +168,7 @@ export function drawTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phas
   const whole=[[-5.8,20.2],[-6.8,15.3],[-6.4,6.4],[-3.8,2.2],[0,1],[3.8,2.2],[6.4,6.4],[6.8,15.3],[5.8,20.2],[2,22],[-2,22]];
   const pts=whole.map(([u,z])=>mask(u,z));
   // dark back plate and inset colored panels are separated by the central seam.
-  for(let i=0;i<2;i++)poly(pts.map(q=>[q[0]+i*.1,q[1]-1.4+i*.5,q[2]-.1]),PAL.ink);
+  for(let i=0;i<1;i++)poly(pts.map(q=>[q[0]+i*.1,q[1]-1.4+i*.5,q[2]-.1]),PAL.ink);
   poly(pts,PAL.ink);
   poly([[-5.0,19.8],[-5.75,15],[-5.5,6.5],[-3.2,3.0],[-.6,2.3],[-.6,21],[-2,21]].map(([u,z])=>mask(u,z,.3)),PAL.teal);
   poly([[.6,2.3],[3.2,3],[5.5,6.5],[5.75,15],[5,19.8],[2,21],[.6,21]].map(([u,z])=>mask(u,z,.3)),PAL.cobalt);
@@ -183,7 +183,7 @@ export function drawTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phas
    poly([[s*2.7,13.7],[s*3.1,9.8],[s*4.2,12.2],[s*3.75,7.5],[s*2.4,5.4],[s*2.0,8.8]].map(([u,z])=>mask(u,z,.86)),PAL.shellLight);
    line(mask(s*3.4,4.75,.82),mask(s*2.2,3.7,.82),PAL.boneLight,1);
   }
-  line(mask(0,2.4,1.05),mask(0,21.2,1.05),PAL.deep,2.2);
+  line(mask(0,2.4,1.05),mask(0,21.2,1.05),PAL.deep,1.4);
   line(mask(0,3,1.15),mask(0,21,1.15),PAL.shellLight,1);
   for(const z of [6.1,11.7,17.9])line(mask(-.3,z,1.2),mask(.4,z,1.2),PAL.shellShade,1);
  },.65);
@@ -235,8 +235,21 @@ export function drawTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phas
  c.save();
  try{
   c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);c.imageSmoothingEnabled=false;
+  const detail=c.__humanoidDetail;c.__humanoidDetail=false;try{
   layers.sort((a,b)=>a.depth-b.depth);
   for(const e of layers)e.fn();
+  }finally{c.__humanoidDetail=detail;}
  }finally{c.restore();}
  return pose;
+}
+
+// The complete character is rasterized at its authored native grid, then scaled by nearest neighbor.
+// A single reusable scratch surface avoids fractional-edge antialiasing and per-draw allocation.
+let tikiNativeSurface;
+export function drawTikiCrabWitchDoctor(c,opts={}){
+ const {x=0,y=0,scale=1}=opts;if(scale===1)return paintTikiCrabWitchDoctor(c,opts);
+ const size=112,ox=56,oy=72;
+ if(!tikiNativeSurface){tikiNativeSurface=typeof OffscreenCanvas==='function'?new OffscreenCanvas(size,size):document.createElement('canvas');tikiNativeSurface.width=tikiNativeSurface.height=size;}
+ const pen=tikiNativeSurface.getContext('2d');pen.clearRect(0,0,size,size);const pose=paintTikiCrabWitchDoctor(pen,{...opts,x:ox,y:oy,scale:1});
+ c.save();c.imageSmoothingEnabled=false;c.drawImage(tikiNativeSurface,Math.round(x-ox*scale),Math.round(y-oy*scale),Math.round(size*scale),Math.round(size*scale));c.restore();return pose;
 }

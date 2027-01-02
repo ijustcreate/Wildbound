@@ -38,7 +38,7 @@ export class GrassWake{
   for(const a of actors){
    const id=a.id??a;alive.add(id);
    if(a.room||a.hp<=0||a.swimming||a.jumpHeight>6){this.previous.delete(id);continue;}
-   const reed=!!a.reedSharkField,x=a.x,y=a.y+(reed?0:a.kind?14:1),old=this.previous.get(id);
+   const reed=!!a.reedSharkField,x=a.x,y=a.y+(a.grassBodyContact?0:reed?0:a.kind?14:1),old=this.previous.get(id);
    if(a.moving){
     const d=old?Math.hypot(x-old.x,y-old.y):0,steps=old&&d<100?Math.min(16,Math.max(1,Math.ceil(d/5))):1;
     if(!old||d>=4||time-old.time>.1){
@@ -46,7 +46,7 @@ export class GrassWake{
      const length=Math.hypot(vx,vy)||1,side=reed?[-vy/length,vx/length]:null;
      for(let i=1;i<=steps;i++){
       const t=i/steps;
-      this.points.push({x:steps>1?old.x+(x-old.x)*t:x,y:steps>1?old.y+(y-old.y)*t:y,time,radius:reed?17:a.kind?15:21,side});
+      this.points.push({x:steps>1?old.x+(x-old.x)*t:x,y:steps>1?old.y+(y-old.y)*t:y,time,radius:a.grassBodyContact?Math.max(10,a.grassRadius*.66):reed?17:a.kind?15:21,side});
      }
      this.previous.set(id,{x,y,time});
     }

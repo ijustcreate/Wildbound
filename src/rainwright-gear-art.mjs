@@ -19,7 +19,8 @@ export function drawRainwrightMask(c,h,d){
  const face=(points,color)=>poly(c,points.map(at),color);
  const stroke=(a,b,color,width=1)=>line(c,at(a),at(b),color,width);
  // Rear fan has its own exposed tips; profiles keep a swept plume behind the mask.
- for(const s of [-1,1]){
+ const plumeSides=[-1,1].sort((a,b)=>projectPoint([a*9,-3,6],d).depth-projectPoint([b*9,-3,6],d).depth);
+ for(const s of plumeSides){
   face([[s*3,-2,2],[s*6,-3,9],[s*15,-3,13],[s*12,-3,8],[s*7,-2,3]],M.ink);
   face([[s*4,-3,3],[s*7,-4,8],[s*14,-4,12],[s*10,-4,7]],s===-1?M.jade:M.light);
   face([[s*3,-3,4],[s*3,-4,12],[s*9,-4,17],[s*10,-4,12],[s*6,-3,5]],M.ink);
@@ -39,9 +40,11 @@ export function drawRainwrightMask(c,h,d){
   return true;
  }
  // Mask is a volume: cheek planes turn away, ridge projects forward.
+ if(!profile){
  face([[-6,2,6],[6,2,6],[6,4,-1],[3,5,-4],[2,5,-8],[-2,5,-8],[-3,5,-4],[-6,4,-1]],M.goldDark);
  face([[-5,3,5],[0,5,6],[0,6,-6],[-2,5,-5],[-3,5,-1],[-5,4,0]],M.goldLight);
  face([[0,5,6],[5,3,5],[5,4,0],[3,5,-2],[1,6,-7],[0,6,-6]],M.gold);
+ }
  if(!profile){
   face([[-5,6,2],[-1,7,1],[-1,7,-2],[-4,6,-1]],M.ink);
   face([[1,7,1],[5,6,2],[4,6,-1],[1,7,-2]],M.ink);
@@ -98,17 +101,22 @@ export function drawRainwrightLimb(c,id,a,d,side){
 
 export function drawRainwrightBodice(c,p,d){
  const rear=d>=3&&d<=5,side=d===2||d===6,ch=p.chest,hip=p.pelvis;
- const at=(t,x)=>[ch.x+(hip.x-ch.x)*t+x,ch.y+(hip.y-ch.y)*t],w=side?2.5:4.2;
+ const at=(t,x)=>[ch.x+(hip.x-ch.x)*t+x,ch.y+(hip.y-ch.y)*t],w=side?3.3:5.4;
  const panel=(pts,color)=>poly(c,pts.map(([t,x])=>at(t,x)),color);
- panel([[.1,-w],[.25,0],[.1,w],[.32,w],[.5,0],[.32,-w]],M.shade);
+ // True continuous torso through the waist, visible above both leg panels.
+ // Full native torso silhouette sits beneath neck mask and pauldrons.
+ panel([[.06,-w*.72],[.10,-w],[.36,-w],[.78,-w*.75],[1.13,-w*.84],[1.13,w*.84],[.78,w*.75],[.36,w],[.10,w],[.06,w*.72]],M.ink);
+ panel([[.12,-w*.72],[.20,-w*.83],[.39,-w*.85],[.80,-w*.61],[1.06,-w*.65],[1.06,w*.65],[.80,w*.61],[.39,w*.85],[.20,w*.83],[.12,w*.72]],M.cloth);
+ panel([[.18,-w*.72],[.23,-w*.25],[.7,-w*.13],[.84,-w*.63],[.40,-w*.77]],rear?M.shade:M.light);
+ panel([[.2,w*.35],[.3,w*.75],[.76,w*.61],[1.02,w*.64],[.86,w*.15]],M.shade);
+ panel([[.18,-w*.75],[.35,0],[.18,w*.75],[.30,w*.74],[.51,0],[.30,-w*.74]],rear?M.shade:M.goldDark);
  if(!rear){
-  panel([[.2,-w],[.37,0],[.2,w],[.3,w],[.48,0],[.3,-w]],M.gold);
-  const bead=at(.52,side?(d===2?-1:1):0);line(c,bead,bead,M.goldDark,3);line(c,bead,bead,M.goldLight,1.5);
- }
- panel([[.85,-w],[.85,w],[1,w],[1,-w]],M.goldDark);
- line(c,at(.88,-w),at(.88,w),M.gold,1);
+  panel([[.20,-w*.71],[.38,0],[.20,w*.71],[.27,w*.68],[.48,0],[.27,-w*.68]],M.gold);
+  const bead=at(.57,side?(d===2?-1:1):0);line(c,bead,bead,M.goldDark,3);line(c,bead,bead,M.goldLight,1.5);
+ }else line(c,at(.19,0),at(.72,0),M.jade,1);
+ panel([[.87,-w*.83],[.87,w*.83],[1.06,w*.78],[1.06,-w*.78]],M.goldDark);
+ line(c,at(.92,-w*.7),at(.92,w*.7),M.gold,1);
 }
-
 export function drawRainwrightWrap(c,p,d){
  const side=d===2||d===6,rear=d>=3&&d<=5,a=p.pelvis;
  const width=side?3.6:5.3,hem=(p.kneeL.y+p.kneeR.y)/2+3;
@@ -120,6 +128,12 @@ export function drawRainwrightWrap(c,p,d){
 }
 
 export function drawRainwrightStaff(c,hand,butt,tip,d){
+ // R hand grip exact; stable direction-specific outward rake. The moving
+ // hand still carries the staff through every channel and locomotion pose.
+ const sign=d===2?1:d===6?-1:Math.cos(d*Math.PI/4)>=0?1:-1;
+ const lenTop=Math.hypot(tip.x-hand.x,tip.y-hand.y)||23,lenBottom=Math.hypot(butt.x-hand.x,butt.y-hand.y)||7;
+ const angle=.18*sign,ux=Math.sin(angle),uy=-Math.cos(angle);
+ tip={x:hand.x+ux*lenTop,y:hand.y+uy*lenTop};butt={x:hand.x-ux*lenBottom,y:hand.y-uy*lenBottom};
  const dx=tip.x-butt.x,dy=tip.y-butt.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
  const along=(u,v)=>[tip.x+nx*u+dx/len*v,tip.y+ny*u+dy/len*v];
  line(c,[butt.x,butt.y],[tip.x,tip.y],M.ink,3);

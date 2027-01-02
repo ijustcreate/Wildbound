@@ -343,7 +343,7 @@ export function installDebugTools(ctx) {
    return 'Draft recovery, Use saves visible edits, current and next expedition application, progress preservation and invalid-save feedback passed';
   };
   window.templePreview=async(stage)=>{
-    const {ensureTemple,TEMPLE_STAIRS}=await import('./temple.mjs');ctx.game=new ctx.Game();ctx.wireGame();ctx.game.environment='temple';const p=ctx.game.addPlayer('keyboard','Ember');ctx.game.start();ctx.game.openingBoard=false;ensureTemple(ctx.game);ctx.game.bloom=3;ctx.game.explored=new Set(Array.from({length:2500},(_,i)=>i));ctx.game.spawnEvent(ctx.EVENTS.findIndex(e=>e.kind==='gorilla'));ctx.game.eventTime=0;ctx.game.reveal=null;ctx.show('play');ctx.paused=true;ctx.renderer=new ctx.Renderer(ctx.$('game-canvas'),ctx.assets);ctx.renderer.camera={x:800,y:800,zoom:.7};
+    const {ensureTemple,TEMPLE_STAIRS}=await import('./temple.mjs');ctx.game=new ctx.Game();ctx.wireGame();ctx.game.environment='temple';const p=ctx.game.addPlayer('keyboard','Ember');ctx.game.start();ctx.game.openingBoard=false;ensureTemple(ctx.game);ctx.game.bloom=3;ctx.game.explored=new Set(Array.from({length:2500},(_,i)=>i));ctx.game.spawnEvent(ctx.EVENTS.findIndex(e=>e.kind==='gorilla_modern'));ctx.game.eventTime=0;ctx.game.reveal=null;ctx.show('play');ctx.paused=true;ctx.renderer=new ctx.Renderer(ctx.$('game-canvas'),ctx.assets);ctx.renderer.camera={x:800,y:800,zoom:.7};
     if(stage==='upper'||stage==='chest'){Object.assign(p,TEMPLE_STAIRS);ctx.game.enterRoom(p,ctx.game.portals.find(d=>d.temple));if(stage==='chest')ctx.game.openInventory(p,'temple');}
     ctx.renderer.draw(ctx.game,0);ctx.heroUI.draw(ctx.game,ctx.renderer);return true;
   };

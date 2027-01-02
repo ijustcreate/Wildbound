@@ -1,5 +1,5 @@
 import {hogwartsWorldPoint} from './hogwarts-coordinates.mjs';
-import {ARTHUR_CROWN,ASTRAL_BRIDLE,HOVER_BRIEFCASE} from './museum-relic-items.mjs';
+import {ARTHUR_CROWN,ASTRAL_BRIDLE,HOVER_BRIEFCASE,EVENTIDE_WAND} from './museum-relic-items.mjs';
 
 import {activateHunterCompanion,restoreHunterPet} from './hunter-pets.mjs';
 
@@ -15,10 +15,11 @@ export const MUSEUM_EXHIBITS=[
     text:'A star-set bridle kept by the old skyward riders. Mara Vell offers you a matched bridle to keep. Use it outside to call a Celestial Steed.'},
   {type:EYE_JEWEL,label:'Jewel of Many Eyes',...location(494,1005),
     text:'A tiny eye blinks inside the amethyst. Touch the jewel to welcome a Beholder. Your current companion will wait in reserve.'},
+  {type:EVENTIDE_WAND,label:'Eventide Wand',...location(530,1005),
+    text:'An ember-black wand from a starless night. Borrow the relic: tap to fire; aim and hold to open a black hole. Experience swallowed by the aperture cannot be recovered.'},
 ];
 // Display-only stands: do not append these to the saved relic inventory.
 export const MUSEUM_EMPTY_PEDESTALS=[
-  {empty:true,label:'Empty pedestal',...location(530,1005),text:'Reserved for a future relic.'},
   {empty:true,label:'Empty pedestal',...location(566,1005),text:'Reserved for a future relic.'},
 ];
 const galleryDisplays=[...MUSEUM_EXHIBITS,...MUSEUM_EMPTY_PEDESTALS];

@@ -3,6 +3,8 @@ import {groundVehicleSurface} from './vehicle-water.mjs';
 import {onCourt} from './maple-court.mjs';
 import {courtMaterial} from './maple-ground.mjs';
 import {nativeWildTile} from './wild-native-biomes.mjs';
+import {wildLandsPathAt} from './wild-lands-geography.mjs';
+import {stationHardscapeHeightAt} from './railway-station.mjs';
 
 const trails=new WeakMap(),anchors=new WeakMap();
 export const CAR_TIRE_TRACK_LIFE=7,MAX_CAR_TIRE_SEGMENTS=640;
@@ -55,6 +57,35 @@ export function tickCarTireTracks(g,v){
  }
  if(list.length>MAX_CAR_TIRE_SEGMENTS)list.splice(0,list.length-MAX_CAR_TIRE_SEGMENTS);
 }
+// A bicycle or scooter has one narrow trailing tire path, not car tracks.
+// Its contact point is the actual projected rear wheel supplied by the
+// fitted bicycle rig. Same scene/fade/culling/batch pipeline as car tires.
+function bicycleMaterial(g,p){
+ const surface=ground(g,p);
+ if(wet.has(surface)||surface==='bridge')return null;
+ const t=g.trainTest;
+ const material=onCourt(t)?courtMaterial(p.x,p.y):t?.design?.wildLands?nativeWildTile(t,p.x,p.y):surface;
+ if(t?.design?.wildLands&&!onCourt(t)&&stationHardscapeHeightAt(t.design,p.x,p.y))return null;
+ if(material==='mud'||material==='marsh_grass'||surface==='mud')return '#765637';
+ if(material==='sand')return '#98764e';
+ if(material==='dirt'||t?.design?.wildLands&&!onCourt(t)&&material==='grass'&&wildLandsPathAt(p.x,p.y))return '#8a6845';
+ return null;
+}
+export function tickYardTireTracks(g,p,ride,contact,moved){
+ const id=scene(g,p),now=g.time||0;
+ if(!id||p.jumpHeight>0||p.groundHeight>0||p.swimming||!(moved>.01)||!contact){anchors.delete(ride);return;}
+ const world=key(g),prior=anchors.get(ride),face=[p.faceX||0,p.faceY||0];
+ const next={world,scene:id,time:now,contact:{...contact},face};
+ if(!prior||prior.world!==world||prior.scene!==id||now<prior.time||now-prior.time>.30||prior.face[0]*face[0]+prior.face[1]*face[1]<.05){anchors.set(ride,next);return;}
+ const from=prior.contact,to=contact,distance=Math.hypot(to.x-from.x,to.y-from.y);
+ if(distance<2.5)return;anchors.set(ride,next);if(distance>28)return;
+ const mid={x:(from.x+to.x)*.5,y:(from.y+to.y)*.5},color=bicycleMaterial(g,mid);
+ if(!color||bicycleMaterial(g,from)!==color||bicycleMaterial(g,to)!==color)return;
+ let list=trails.get(world);if(!list){list=[];trails.set(world,list);}else active(g);
+ list.push({x:from.x,y:from.y,x2:to.x,y2:to.y,scene:id,time:now,color,vehicle:ride,lane:0,width:1,skid:false,yardRide:true,bicycle:ride.action==='ride',scooter:ride.action==='scoot'});
+ if(list.length>MAX_CAR_TIRE_SEGMENTS)list.splice(0,list.length-MAX_CAR_TIRE_SEGMENTS);
+}
+export const tickBicycleTireTracks=tickYardTireTracks;
 export function drawCarTireTracks(c,g,visible=()=>true){
  const list=trails.get(key(g));if(!list?.length)return;
  const id=scene(g),now=g.time||0,groups=new Map();

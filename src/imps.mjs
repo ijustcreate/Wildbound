@@ -2,6 +2,7 @@ import {hostileDamageScene} from './twilight-enemy-damage.mjs';
 import {heatGround} from './terrain-fire.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {drawImpLob,drawImpScorch,drawImpWarning,IMP_LANDING_SECONDS} from './imp-fire-art.mjs';
+import {impLobOrigin} from './imp-motion.mjs';
 import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 import {waterAt} from './environment.mjs';
@@ -23,7 +24,7 @@ export function tickImp(g,e,targets,dt,stats={},behaviors={}){
   e.impWindup=Math.max(0,e.impWindup-dt);e.moving=false;if(e.impWindup>0)return;
   const aim=e.impAim;cancel(e);e.cooldown=stats.rangedCooldown||3;e.attack=.4;
   if(aim&&behaviors.ranged!==false&&clearShot(g,e,aim)){
-   const bombs=(g.impBombs||=[]);if(bombs.length<IMP_BOMB_LIMIT){const d=distance(e,aim),duration=Math.max(.65,Math.min(1.25,d/220));bombs.push({id:g.nextId++,owner:e.id,enemyDamageScene:hostileDamageScene(g,e),x:e.x,y:e.y,originX:e.x,originY:e.y,targetX:aim.x,targetY:aim.y,age:0,duration,z:32,damage:e.damage,flightClock:true});}
+   const bombs=(g.impBombs||=[]);if(bombs.length<IMP_BOMB_LIMIT){const d=distance(e,aim),duration=Math.max(.65,Math.min(1.25,d/220));bombs.push({id:g.nextId++,owner:e.id,enemyDamageScene:hostileDamageScene(g,e),x:e.x,y:e.y,originX:e.x,originY:e.y,targetX:aim.x,targetY:aim.y,age:0,duration,z:32,...impLobOrigin(e,g.time),damage:e.damage,flightClock:true});}
   }return;
  }
  const d=distance(e,p)||1,visible=clearShot(g,e,p);e.faceX=(p.x-e.x)/d;e.faceY=(p.y-e.y)/d;

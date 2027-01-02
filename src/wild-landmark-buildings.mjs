@@ -27,7 +27,7 @@ import {drawHomesteadStockings} from './homestead-stockings-art.mjs';
 import {wildHomestead,wildHomesteadAt} from './wild-homestead-layout.mjs';
 import {frontierHome} from './wild-homestead-layout.mjs';
 import {frontierYard,tradeProp} from './maple-trade-art.mjs';
-import {wildHomesteadDivingBoard} from './wild-homestead-pool-board.mjs';
+import {wildHomesteadDivingBoard,poolSpringboardActorDepth} from './wild-homestead-pool-board.mjs';
 import {drawDivingBoard,drawDivingBoardShadow} from './wild-homestead-pool-art.mjs';
 import {inHogsmeade} from './hogsmeade-layout.mjs';
 import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
@@ -165,7 +165,7 @@ export function wildBuildingSubjects(d,bounds=null,revision=0){
   const bench=!frontierHome(d)&&h.id==='homestead'&&garageBench(h);
   if(bench)subjects.push({...bench,wildBuildingAsset:{kind:'garage-bench'},depth:bench.y+4});
   const ball=!frontierHome(d)&&backyardBall(h);
-  if(ball)subjects.push({wildBuildingAsset:ball,x:ball.x,y:ball.y,depth:ball.y+4});
+  if(ball)subjects.push({wildBuildingAsset:ball,x:ball.x,y:ball.y,depth:poolSpringboardActorDepth(wildHomesteadDivingBoard(d),ball,ball.y+4)});
   if(h.hearth&&!h.hearth.destroyed){const {x,y}=h.hearth;subjects.push({wildBuildingAsset:{kind:'floo-hearth'},x,y,depth:y-16});}
  }
  const board=wildHomesteadDivingBoard(d);

@@ -1,3 +1,7 @@
+import {courtVisualSurface,courtWaterVisualPaths} from './maple-water-visual.mjs';
+import {drawMapleRoadWetness} from './maple-road-weather.mjs';
+import {blackHoleTreeTransform,blackHoleConsumedActor,blackHoleLightSources} from './black-hole-wand.mjs';
+import {rainActorFrame,actorRainIntensity} from './rain-actor-rim.mjs';
 import {GUILD_ENDLESS_ROOM,GUILD_ENDLESS_BOUNDS,GUILD_ENDLESS_VIEW} from './guild-challenge-layout.mjs';
 import {drawGuildEndlessScene} from './guild-challenge-art.mjs';
 import {guardedFirstPersonProjection,releaseFirstPersonProjection} from './first-person-projection.mjs';
@@ -33,7 +37,7 @@ import {activeRodStrike,drawLightningRodStrike} from './homestead-lightning-rod.
 import {paintSceneryAO,paintActorAO,aoMaterial,ambientOcclusionStrength} from './ambient-occlusion.mjs';
 import {drawHockeyRinkGround,drawHockeyAim,hockeyDrawables,drawHockeyNet,drawHockeyPuck} from './hockey-rink.mjs';
 import {forestNightActive,forestNightField,prepareForestNightWisps} from './night-forest-atmosphere.mjs';
-import {carProject as projectRvBed} from './car-projection.mjs';
+import {drawRvSleepingActor} from './rv-loft-art.mjs';
 import {broomTrailParticles,drawBroomTrailParticle} from './broom-trail.mjs';
 import {WARDROBE_ROOM,WARDROBE_ROOM_BOUNDS} from './wardrobe-room-layout.mjs';
 import {FELIX_ARCADE_ROOM,FELIX_ARCADE_BOUNDS} from './felix-arcade-layout.mjs';
@@ -115,7 +119,7 @@ import {drawScoobyCaseStatus,scoobyCaseActors} from './scooby-tunnel-cases.mjs';
 import {visibleTrainArrivalNotice,visibleTrainNotice} from './train-arrival-notice.mjs';
 import {drawTrainToast} from './train-toast.mjs';
 import {boardActorDepth,boardTableDepth} from './board-table.mjs';
-import {wildHomesteadBoardTable} from './wild-homestead-layout.mjs';
+import {wildHomesteadBoardTable,wildHomestead,wildHomesteadAt,wildHomesteadYardAt} from './wild-homestead-layout.mjs';
 import {fallenBoardRoller,homesteadBoardSuction,homesteadBoardView} from './homestead-board.mjs';
 import {drawBoardDirection,drawBoardObjective,drawHomesteadBoardPortal,drawHomesteadSuctionActor} from './homestead-board-art.mjs';
 import {drawTickTockCrocodile} from './tick-tock-crocodile-art.mjs';
@@ -200,7 +204,9 @@ import {courtSeatPose} from './maple-court-life.mjs';
 import {court,onCourt} from './maple-court.mjs';
 import {drawCourt,paintCourtMap,shadeCourt} from './maple-court-art.mjs';
 import {wildBuildingSubjects,drawWildBuildingGround,drawWildBuildingSubject,drawWildHomesteadDetails,wildHomesteadRoofSubjects} from './wild-landmark-buildings.mjs';
-import {floatingPlatforms} from './floating-platforms.mjs';
+import {floatingPlatforms,poolFloatSwimmerDepth} from './floating-platforms.mjs';
+import {mapleBridgeSwimmerDepth} from './maple-court.mjs';
+import {wildHomesteadDivingBoard,poolSpringboardActorDepth} from './wild-homestead-pool-board.mjs';
 import {drawFloatingPlatform} from './floating-platform-art.mjs';
 import {drawHogsmeadeGround,hogsmeadeSubjects} from './hogsmeade-art.mjs';
 import {pirateCrewActors,pirateCrewSpeech} from './pirate-crew.mjs';
@@ -209,6 +215,7 @@ import {activePatronuses} from './patronus.mjs';
 import {drawBedSleeper} from './house-living.mjs';
 import {activeHouseSeat,houseSeatDepth,houseSeatPose} from './house-chair-seating.mjs';
 import {houseSofaActorDepth} from './house-furniture-collision.mjs';
+import {courtRaisedActorDepth} from './maple-court.mjs';
 import {drawRiverCattails,drawRiverShallows,riverBankVegetation} from './wild-river-vegetation.mjs';
 import {drawBoardBananas} from './kitchen-monkey-projectiles.mjs';
 import {drawWildCoastalCritters} from './wild-coastal-critters.mjs';
@@ -245,11 +252,11 @@ import {inTwilightReality} from './twilight-reality.mjs';
 import {withTwilightSpeech} from './pixel-chat.mjs';
 import {WILD_NORTH_TOP,wildLandsTop} from './wild-north-geography.mjs';
 import {drawHogwartsGround,drawHogwartsLights,hogwartsExteriorSubjects} from './wild-north-art.mjs';
-import {drawLiveTerrain} from './live-edit-terrain.mjs';
+import {drawLiveTerrain,drawLiveSoftTerrain} from './live-edit-terrain.mjs';
 import {worldGrid,railTileSize as TRACK_TILE_SIZE} from './live-world-grid.mjs';
 import {isTallCrop} from './wheat-grass.mjs';
 import {drawEnemyTelegraph} from './enemy-telegraphs.mjs';
-import {drawPuddles,drawWetDrips} from './wet-weather.mjs';
+import {drawPuddles,drawElementalPuddles,drawWetDrips} from './wet-weather.mjs';
 import {drawFirePatches,drawElementalFireballs} from './hazards.mjs';
 import {drawNightEnemyEffects} from './night-enemies.mjs';
 import {drawWildWheatSoil,wildTallCropFieldAt} from './wild-wheat-fields.mjs';
@@ -784,7 +791,7 @@ function drawRailPlayerContact(ctx,d,actor,size,renderer,g,shadows=true){
  const wet=actor.swimming||(!onCourt(g?.trainTest)&&!actor.trainRide&&!actor.trainDeck&&!actor.pirateRide&&railwayTravelSurface(d,actor.x,actor.y+(actor.characterSurfaceLift||0))==='water');
  const waterPaths=renderer?.waterShadowPaths;
  if(wet&&(!renderer||!waterPaths))return;
- const contact=actorContact(null,actor,size,true,0);contact.quality=g?pixelLightQuality(g):undefined;contact.material=aoMaterial(d.activeRoom?'stone':actor._biome||(d.wildLands&&g?wildLandsGround(d,actor.x,actor.y):'forest'));
+ const contact=actorContact(null,actor,size,true,0);if(renderer)contact.dynamicShadowEnabled=renderer.dynamicShadows;contact.quality=g?pixelLightQuality(g):undefined;contact.material=aoMaterial(d.activeRoom?'stone':actor._biome||(d.wildLands&&g?wildLandsGround(d,actor.x,actor.y):'forest'));
  if(waterPaths&&!actor.trainRide&&!actor.trainDeck&&!actor.pirateRide){contact.waterShadow=wet;contact.projectShadow=shadowWaterContact(waterPaths,actor.x,actor.y,g?.time,size);}
  if(d.activeRoom===DEN&&renderer?.dynamicShadows)contact.overhead=true;
  if(renderer&&!groundLight(actor)){
@@ -798,7 +805,7 @@ function drawRailPlayerContact(ctx,d,actor,size,renderer,g,shadows=true){
 function railCharacterLighting(renderer,g,party,cars,props,visible,extra){
  const d=g.trainTest.design,sun=d.activeRoom?0:daylight(g)*(!g.weather?1:.45);
  const surfaces=new Map(party.map(p=>['actor:'+p.id,railActorSurface(d,p,cars)]));
- const sources=lightSources(g).concat(extra).map(source=>{
+ const sources=lightSources(g).concat(extra,blackHoleLightSources(g)).map(source=>{
   const groundLift=surfaces.get(source.owner);
   return groundLift&&!source.groundLift?{...source,groundLift,height:(source.height??36)+groundLift}:source;
  }).filter(source=>visible({x:source.x,y:source.y-(source.groundLift||0)},source.radius));
@@ -985,7 +992,7 @@ export function drawTrainTest(renderer,g,dt){
  const shadows=renderer.dynamicShadows;
  if(reduceEffects(g))renderer.dynamicShadows=false;
  if(animator){
-  animator.scenePass=true;animator.poseHits=0;animator.residentsVisible=false;
+  animator.scenePass=true;animator.poseHits=0;animator.residentsVisible=false;animator.rainHaloFrame=null;
   animator.aboardScene=!!g.players?.some(p=>p.trainRide);
  }
  // Residents on the same clock can share clip indexes and base joint samples.
@@ -998,7 +1005,7 @@ export function drawTrainTest(renderer,g,dt){
  finally{
   renderer.dynamicShadows=shadows;
   if(animator){
-   animator.scenePass=false;animator.aboardScene=false;animator.localPose=null;animator.scenePoses?.clear();
+   animator.scenePass=false;animator.aboardScene=false;animator.localPose=null;animator.rainHaloFrame=null;animator.scenePoses?.clear();
    if(!animator.residentsVisible)animator.residentFrames?.clear();
   }
  }
@@ -1156,6 +1163,8 @@ function drawTrainScene(renderer,g,dt){
   const hit=ashenDuelState(g)?.impact;if(hit&&['slam','ring','cross','sweep'].includes(hit.kind)&&hit.age<.22){const k=3.5*(1-hit.age/.22)**2;camera={...camera,x:camera.x+k*Math.sin(hit.age*74),y:camera.y+k*Math.cos(hit.age*58)};}
  }
  const bounds={left:camera.x-w/2/camera.zoom,top:camera.y-h/2/camera.zoom,right:camera.x+w/2/camera.zoom,bottom:camera.y+h/2/camera.zoom},visible=(q,r=150)=>q.x>bounds.left-r&&q.x<bounds.right+r&&q.y>bounds.top-r&&q.y<bounds.bottom+r;
+ const rainFrame=editView?.weather!==false&&d.wildLands&&!d.activeRoom&&!t.wildLandsOverview?prepareWildWeather(g,renderer,camera,dt):null;
+ if(renderer.animator)renderer.animator.rainHaloFrame=rainActorFrame(g,bounds,rainFrame?.value.rain);
  if(!d.activeRoom&&!t.wildLandsOverview)
   withRailService(t,viewService,()=>observeRailwayTicketView(t,bounds,renderer.cameraOwnerIds));
  const showShip=ship&&!t.wildLandsOverview&&visible(ship,490);
@@ -1197,6 +1206,7 @@ function drawTrainScene(renderer,g,dt){
  const siegeView=!starting&&!editView&&!d.activeRoom&&!t.wildLandsOverview&&(renderer.animator.crowdIds?.size>=40||renderer.hordeCamera||t.homesteadBoard?.quests?.some(q=>q.horde&&!q.done&&visible(q.home,750)));
  const showCoastalSites=!onCourt(t)&&d.wildLands&&!d.activeRoom&&!t.wildLandsOverview;
  const neighborhood=onCourt(t),courtObjects=neighborhood?[]:null;
+ const localWaterSurface=(x,y)=>neighborhood?courtVisualSurface(g,x,y):railwayTravelSurface(d,x,y);
  const {x:homeLeft,y:homeTop,w:homeWidth,h:homeHeight}=villaGround;
  const homeVisible=neighborhood&&bounds.left<homeLeft+homeWidth&&bounds.right>homeLeft&&bounds.top<homeTop+homeHeight&&bounds.bottom>homeTop;
  let forest;
@@ -1217,8 +1227,8 @@ function drawTrainScene(renderer,g,dt){
     mapMode:'boundless',scenery:[],bloom:3};
    Object.assign(lawn,{players:g.players,house:g.house,time:g.time,weather:g.weather});
    renderer.courtBlades??=new GrassFieldRenderer();
-   return renderer.courtBlades.draw(ctx,lawn,camera,w,h,false,renderer.canvas);
-  });
+   return renderer.courtBlades.draw(ctx,lawn,camera,w,h,false,renderer.canvas,[],g);
+  },renderer.dynamicShadows&&editView?.shadows!==false);
   if(editView?.shadows!==false)shadeCourt(ctx,bounds,g);
   t.streamCoverage.groundReady=true;
   if(homeVisible){
@@ -1243,6 +1253,7 @@ function drawTrainScene(renderer,g,dt){
   if(!d.activeRoom&&!t.wildLandsOverview)drawWildWheatSoil(ctx,bounds);
   if(!t.wildLandsOverview||d.activeRoom)drawWildLandsLandmarks(ctx,t,bounds,g);
   timing?.switchTo(null);
+  if(!d.activeRoom&&!t.wildLandsOverview)drawLiveSoftTerrain(ctx,g,bounds);
   // Ground silk belongs between the earth and actual grass blades. This uses
   // the normal grass mask, not fake opaque grass painted over the web.
   for(const web of nests)drawGroundWeb(ctx,web,t.time,g);
@@ -1306,7 +1317,7 @@ function drawTrainScene(renderer,g,dt){
  }
  else if(!neighborhood){
  drawRailwayForestFloor(ctx,t,bounds,t.time);
- if(!starting){const world=t.forestWorld??={};Object.assign(world,{...g,environment:'forest',generatedEnvironment:'forest',mapMode:'railway',bloom:3,seed:42,scenery:forest,house:null,forestLandscape:t.forestPlan??={seed:42,routes:[],landmarks:[],cover:[],routeField:new Float32Array(10000).fill(200),paving:{cells:Array(576).fill(0)}}});renderer.railwayGrass??=new GrassFieldRenderer();t.shaderGrass=renderer.railwayGrass.draw(ctx,world,camera,w,h,false,renderer.canvas);preserveDiagnosticLighting(ctx,()=>drawForestSunlight(ctx,world,bounds,daylight(g)));
+ if(!starting){const world=t.forestWorld??={};Object.assign(world,{...g,environment:'forest',generatedEnvironment:'forest',mapMode:'railway',bloom:3,seed:42,scenery:forest,house:null,forestLandscape:t.forestPlan??={seed:42,routes:[],landmarks:[],cover:[],routeField:new Float32Array(10000).fill(200),paving:{cells:Array(576).fill(0)}}});renderer.railwayGrass??=new GrassFieldRenderer();t.shaderGrass=renderer.railwayGrass.draw(ctx,world,camera,w,h,false,renderer.canvas,[],g);preserveDiagnosticLighting(ctx,()=>drawForestSunlight(ctx,world,bounds,daylight(g)));
   drawRailwayWater(ctx,g,d,bounds);
 
  }
@@ -1331,7 +1342,9 @@ function drawTrainScene(renderer,g,dt){
  const pets=hunterPets(g),cutawayRiders=trainCutawaysForView(renderer,t,party,pets,railGroups);
  const roofForCar=(car,state=carState(car))=>trainRoofForView(renderer,car,state);
  const stationFigures=showRailway?stationSubjects(d,t.time,t.stationCats,bounds):[];
- const paintWaterDonors=!hollow&&!d.activeRoom&&!t.wildLandsOverview&&!starting?
+ const courtWaterPaths=neighborhood&&!t.wildLandsOverview&&camera.zoom>=.4&&(renderer.dynamicShadows||pixelLightQuality(g).water||party.some(p=>p.swimming))?courtWaterVisualPaths(g,bounds):null;
+ if(neighborhood&&editView?.weather!==false&&!starting&&!t.wildLandsOverview&&camera.zoom>=.4)drawMapleRoadWetness(ctx,g,bounds,renderer.animator);
+ const paintWaterDonors=!neighborhood&&!hollow&&!d.activeRoom&&!t.wildLandsOverview&&!starting?
   (pen,view,mirror)=>{
    pen.save();clipPearlwaterTrain(pen,t,view);
    const counts=paintRailReflections(pen,t,exteriorCars,view,carState,roofForCar);
@@ -1349,7 +1362,7 @@ function drawTrainScene(renderer,g,dt){
  // rail traces remain map annotations rather than physical surfaces.
  const deferPlantTendrils=showRailway&&!t.wildLandsOverview;
  renderer.drawCombatGround(g,w,h,{omitTelegraphs:true,paintWaterDonors,deferPlantTendrils,
-  skipReflections:!camera.zoom<.75&&!party.some(p=>p.swimming)&&!(pixelLightQuality(g).water&&camera.zoom>=.75&&!d.activeRoom&&!t.wildLandsOverview&&transportWaterVisible(renderer,g,bounds,(x,y)=>railwayTravelSurface(d,x,y)))});
+  skipReflections:neighborhood?(!party.some(p=>p.swimming)&&!(pixelLightQuality(g).water&&camera.zoom>=.75&&courtWaterPaths?.wet)):!camera.zoom<.75&&!party.some(p=>p.swimming)&&!(pixelLightQuality(g).water&&camera.zoom>=.75&&!d.activeRoom&&!t.wildLandsOverview&&transportWaterVisible(renderer,g,bounds,(x,y)=>railwayTravelSurface(d,x,y)))});
  if(!t.wildLandsOverview)drawReindeerFrost(ctx,t,bounds);
  const showTideglass=d.wildLands&&!d.activeRoom&&!t.wildLandsOverview&&detailZoom>=.35;
  if(showTideglass)drawTideglassGround(ctx,t,bounds);
@@ -1437,19 +1450,19 @@ function drawTrainScene(renderer,g,dt){
   playerLighting&&(cemeteryView||residents.length)?cemeterySky(g,playerLighting):null;
  if(cemeteryView&&editView?.shadows!==false)preserveDiagnosticLighting(ctx,()=>drawCemeteryContacts(ctx,lightProps,bounds));
  const priorLighting=renderer.animator.lighting;
- renderer.waterShadowPaths=d.wildLands&&!d.activeRoom&&!t.wildLandsOverview?cachedWildWaterShadowPaths(renderer,d,bounds):null;
+ renderer.waterShadowPaths=neighborhood?courtWaterPaths:d.wildLands&&!d.activeRoom&&!t.wildLandsOverview?cachedWildWaterShadowPaths(renderer,d,bounds):null;
  renderer.animator.lighting=playerLighting;
  for(const prop of canopies)preserveDiagnosticLighting(ctx,()=>drawCanopyShadow(ctx,prop,t.time,!outdoorSunShadows||!renderer.dynamicShadows&&['bush','frost_shrub'].includes(prop.kind)));
  if(outdoorSunShadows){
   const casters=renderer.dynamicShadows?[...party,...(renderedEnemyActors(g))].filter(a=>visible(a,80)&&!a.hunterPet&&a.kind!=='forest_fox'):[];
   timing?.switchTo('sunShadowsMs');
   preserveDiagnosticLighting(ctx,()=>drawOutdoorSunShadows(ctx,g,castProps,casters,{strength:playerLighting.sun,bounds,view:renderer,moonlight:true,treesOnly:!renderer.dynamicShadows,
-   underCover:a=>railwayTravelSurface(d,a.x,a.y)==='water',waterPaths:renderer.waterShadowPaths}));
+   underCover:a=>localWaterSurface(a.x,a.y)==='water',waterPaths:renderer.waterShadowPaths}));
   timing?.switchTo(null);
  }
  if(ambientOcclusionStrength()&&canopyShadows&&!t.wildLandsOverview&&!starting){
   paintSceneryAO(ctx,renderer,forest,{bounds,baseFor:propBase,visible,cacheKey:'rail:'+String(d.activeRoom||'world')+':'+String(t.activeTwilightReality||''),reduced:siegeView,
-   materialFor:(p,b)=>{const surface=railwayTravelSurface(d,b.x,b.y);return surface==='water'||surface==='shallow'?'water':aoMaterial(d.activeRoom?'stone':p._biome||(d.wildLands?wildLandsGround(d,b.x,b.y):'forest'));}});
+   materialFor:(p,b)=>{const surface=localWaterSurface(b.x,b.y);return surface==='water'||surface==='shallow'?'water':aoMaterial(d.activeRoom?'stone':p._biome||(d.wildLands?wildLandsGround(d,b.x,b.y):'forest'));}});
  }
  if(editView?.shadows!==false&&playerLighting){if(playerLighting.probe)preserveDiagnosticLighting(ctx,()=>paintTransportBounce(ctx,playerLighting.probe,camera));preserveDiagnosticLighting(ctx,()=>renderer.worldLights.drawGround(ctx,playerLighting,s=>!s.redwoodTier));}
  drawCemeteryMist(ctx,cemeteryMist);drawCemeteryMist(ctx,forbiddenForestMist);
@@ -1507,7 +1520,7 @@ function drawTrainScene(renderer,g,dt){
  if(showCoastalSites){drawBrinebellStoneBridge(ctx,g,bounds);drawBrinebellWoodPiers(ctx,g,bounds);}
  const belowBridgeDogs=pets.filter(p=>p.kind==='scooby_doo'&&p.swimming&&p.underBridge&&!p.controlledBy);
  for(const dog of belowBridgeDogs)if(visible(dog,90))drawMountainForegroundActor(ctx,mountainForeground,dog,0,
-  pen=>drawHunterPet(pen,dog,g.players.find(p=>p.id===dog.owner)||{},g.time));
+  pen=>drawHunterPet(pen,dog,g.players.find(p=>p.id===dog.owner)||{},g.time,43,{rainHalo:renderer.animator}));
  if(!neighborhood&&!t.wildLandsOverview&&d.wildLands&&!d.activeRoom)drawBridgeReveal(ctx,bounds,below,area=>drawWildLandsCrossings(ctx,d,area));
  const coachLoot=new Map(),gangwayLoot=[],shipLoot=[];
  const trainLootPose=motion&&(item=>trainLootPosition(grouped?.[railServiceOfRide(t,item.railwaySurface)]||cs,item.railwaySurface));
@@ -1577,7 +1590,7 @@ function drawTrainScene(renderer,g,dt){
  if(mireheart)drawWildSlimeTell(ctx,mireheart,visible);
  if(showCoastalSites&&!t.activeTwilightReality)drawDesktopWorldRips(ctx,t,bounds);
  if(d.wildLands&&!d.activeRoom&&!t.wildLandsOverview){drawPuddles(ctx,g);if(!firePatchesPainted)drawFirePatches(ctx,g);}
- const rainFrame=editView?.weather!==false&&d.wildLands&&!d.activeRoom&&!t.wildLandsOverview?prepareWildWeather(g,renderer,camera,dt):null;
+ else if(d.wildLands&&d.activeRoom&&!t.wildLandsOverview)drawElementalPuddles(ctx,g);
  if(rainFrame)drawWildGroundRain(ctx,g,camera,w,h,rainFrame);
  mark('ground-stations-track');
  timing?.switchTo('subjectSetupMs');
@@ -1651,7 +1664,7 @@ function drawTrainScene(renderer,g,dt){
  const enemies=[];
  if(!d.activeRoom)visitDiagonCritters(g,a=>{if(visible(a,40))enemies.push({gardenCritter:a,depth:a.departure?Infinity:a.y});},visible);
  for(const actor of [...(renderedEnemyActors(g)),...(g.ghosts||[]),...(g.villageFollowers||[]),...pets,...activePatronuses(g)]){
-  if(actor.northernSquid||actor.skiffCaptain||actor.skiffAboard||actor.controlledBy||actor.pirateRole||belowBridgeDogs.includes(actor)||corpseCleanupProgress(actor)>=1)continue;
+  if(blackHoleConsumedActor(actor)||actor.northernSquid||actor.skiffCaptain||actor.skiffAboard||actor.controlledBy||actor.pirateRole||belowBridgeDogs.includes(actor)||corpseCleanupProgress(actor)>=1)continue;
   if(actor.hunterPet&&flooCompanionPose(g,actor))continue;
   const actorCars=carsFor(actor);
   if(actor.hunterPet&&(actorCars[actor.trainRide?.car]||actorCars[actor.trainPetHop?.car])){
@@ -1679,7 +1692,8 @@ function drawTrainScene(renderer,g,dt){
   .map(companion=>({flooCompanion:companion,depth:companion.depth}));
  const nearbyCars=trainCarsInView(exteriorCars,bounds,d.art);
  const parkedRides=[];
- if(!d.activeRoom&&!t.finalGame?.western&&t.finalGame?.homeRides?.length)drawParked(ctx,g,parkedRides);
+ if(!neighborhood&&!d.activeRoom&&!t.finalGame?.western&&t.finalGame?.homeRides?.length)drawParked(ctx,g,parkedRides);
+ const poolSpringboard=wildHomesteadDivingBoard(d);
  const objects=[
   ...storyMomentSubjects(localStoryMoments),
   ...lootScavengerSubjects(g,visible,renderer.cameraOwnerIds).map(rat=>({lootScavengerRat:rat,depth:rat.y})),
@@ -1717,8 +1731,8 @@ function drawTrainScene(renderer,g,dt){
    .map(player=>{
     const chair=houseSeats.get(player.id)?.chair,toilet=usingToilet(g,g.players.find(p=>p.id===player.id)||player);
     const overRail=showShip&&player.pirateRide?.level==='deck'&&player.jumpHeight>=PIRATE_RAIL_HEIGHT;
-    const depth=overRail?Math.max(railDepth+.1,player.y):chair?houseSeatDepth(chair):houseSofaActorDepth(g.house,player,lagoonShelfDepth(t,player,trainActorDepth(player,player.trainRide?carsFor(player):exteriorCars)));
-    return {toilet,depth:toilet?toilet.y+toilet.h+.1:player.courtSeat?player.y-32:player.bedRest?player.bedRest.y+player.bedRest.h+.1:campLogDepth(g,player)??wagonActorDepth(g,player,carActorDepth(g.house?.vehicles,player,eastwoodActorDepth(d,player,depth),g)),player:campLogActor(g,player),houseSeat:chair};
+    const depth=overRail?Math.max(railDepth+.1,player.y):chair?houseSeatDepth(chair):houseSofaActorDepth((wildHomesteadAt(d,player.x,player.y)||wildHomesteadYardAt(d,player.x,player.y))?wildHomestead(d):g.house,player,lagoonShelfDepth(t,player,trainActorDepth(player,player.trainRide?carsFor(player):exteriorCars)));
+    return {toilet,depth:toilet?toilet.y+toilet.h+.1:player.courtSeat?player.y-32:player.bedRest?player.bedRest.y+player.bedRest.h+.1:poolSpringboardActorDepth(poolSpringboard,player,campLogDepth(g,player)??wagonActorDepth(g,player,carActorDepth(g.house?.vehicles,player,eastwoodActorDepth(d,player,courtRaisedActorDepth(g,player,depth)),g))),player:campLogActor(g,player),houseSeat:chair};
    }),
  ].sort((a,b)=>a.depth-b.depth);
  const visitors=detailZoom>=.3?mysteryVisitors(g).filter(npc=>visible(npc,60)):[];
@@ -1797,12 +1811,12 @@ if(d.activeRoom==='shadow'){
    const o=objects[i];
    const a=o.enemy||o.owl;
    const ownCompanion=!!a&&g.players.some(p=>(o.owl||a.hunterPet)&&a.owner===p.id||a.faction==='ally'&&a.allyOwner===p.id||a.pet&&a.owner===p.id);
-   if(o.wildBuildingVehicle&&o.wildBuildingAsset.courtCar||!o.player&&!ownCompanion&&!o.gardenCritter&&!o.homeBoard&&!o.testBoard&&!o.homePrize&&!o.wildBuildingAsset&&!o.tree&&!o.overlookSubject&&!o.hovercar&&!o.northMist)objects.splice(i,1);
+   if(o.wildBuildingVehicle&&o.wildBuildingAsset.courtCar||!o.player&&!ownCompanion&&!o.gardenCritter&&!o.homeBoard&&!o.testBoard&&!o.homePrize&&!o.wildBuildingAsset&&!o.tree&&!o.overlookSubject&&!o.hovercar&&!o.northMist&&!o.waterEntrySplash)objects.splice(i,1);
   }
   objects.push(...courtObjects,...parkedHorseSubjects(g).filter(h=>visible(h,120)).map(h=>({depth:h.depth,courtPaint:h.paint})));
   // The court replaces the railway water layer. Sort swimmers with the
   // neighborhood props so they stay visible above the creek and pool.
-  for(const p of party)if(p.swimming&&!p.trainRide)objects.push({depth:p.y,courtPaint:pen=>{
+  for(const p of party)if(p.swimming&&!p.trainRide)objects.push({depth:mapleBridgeSwimmerDepth(p,poolFloatSwimmerDepth(t,p,poolSpringboardActorDepth(poolSpringboard,p,p.y))),courtPaint:pen=>{
    drawSwimmer(pen,p,g.time,actor=>renderer.animator.draw(pen,actor,g.time,expeditionPartyRenderSize(p)));
    drawActorLevelUp(pen,g,p,p.x,p.y);
   }});
@@ -1866,7 +1880,7 @@ if(d.activeRoom==='shadow'){
  }
  const z=o.enemy;
  if(o.broomTrail){flushHorde(ctx,stamps,g.crowdStats);drawBroomTrailParticle(ctx,o.broomTrail);continue;}
- if(canBatch&&z?.houseSiege&&z.zombieVariant!=='gravebell'&&z.hp===z.maxHp&&z.hp>0&&!o.lift&&!z.groundHeight&&!z.jumpHeight&&!z.swimming&&
+ if(canBatch&&z?.houseSiege&&actorRainIntensity(renderer.animator.rainHaloFrame,z)<.015&&z.zombieVariant!=='gravebell'&&z.hp===z.maxHp&&z.hp>0&&!o.lift&&!z.groundHeight&&!z.jumpHeight&&!z.swimming&&
    !z.attack&&!z.zombieWindup&&!z.flash&&!z.animationAction&&!z.corpseCleanup&&!z.frozen&&!groundLight(z)&&
    !actorGameplayStatuses(z,g.time).length&&!actorWaterDepth(g,z,{footOffset:1})&&
    !hordeLighting(playerLighting,z,{bodyHeight:22*43/48})?.lights.length){
@@ -1954,35 +1968,35 @@ if(d.activeRoom==='shadow'){
  const band=o.sceneryBatch,blur=canopyFocus&&inRedwood(REDWOOD_SITE,band.left+band.w/2,band.top+band.h/2,100);
  ctx.save();if(blur)ctx.filter='blur('+(1+canopyFocus*.55)+'px)';drawSceneryBatch(ctx,band);ctx.restore();continue;
 }if(o.owl){
-  const wet=['water','shallow'].includes(railwayTravelSurface(d,o.owl.x,o.owl.y));
+  const wet=['water','shallow'].includes(localWaterSurface(o.owl.x,o.owl.y));
   if(!wet&&renderer.dynamicShadows&&editView?.shadows!==false)drawRailPlayerContact(ctx,d,{...o.owl,stationOwl:true},38,renderer,g);
-  drawSnowyOwl(ctx,o.owl,g.time,38,{reflection:wet||renderer.dynamicShadows||editView?.shadows===false});continue;
+  drawSnowyOwl(ctx,o.owl,g.time,38,{reflection:wet||renderer.dynamicShadows||editView?.shadows===false,rainHalo:renderer.animator});continue;
  }if(o.frog){const a=o.frog,lift=a.trainRide?20+(cs[a.trainRide.car]?.z||0):0;drawChocolateFrog(ctx,{...a,y:a.y-lift},g.time);continue;}if(o.wildBuildingAsset){drawWildBuildingSubject(ctx,g,o);continue;}
- if(o.flooCompanion){drawExpeditionCompanion(ctx,o.flooCompanion,g.time);continue;}
+ if(o.flooCompanion){drawExpeditionCompanion(ctx,o.flooCompanion,g.time,43,renderer.animator);continue;}
  if(o.lootScavengerRat){drawLootScavengerRat(ctx,o.lootScavengerRat,g.time);continue;}
  if(o.gardenCritter){drawCritter(ctx,o.gardenCritter,g.time);continue;}
  if(o.smokeMonster){drawSmokeMonsterSubject(ctx,o.smokeMonster,g.time);continue;}
  if(o.enemy){
-  const enemy=o.enemy;
+  const enemy=o.enemy;if(blackHoleConsumedActor(enemy))continue;
   const options={elevated:o.lift>0,footOffset:!enemy.kind||enemy.kind==='scooby_doo'||enemy.kind==='tiki_crab_witch_doctor'||enemy.kind==='drowned_reef'||rigSubject(enemy.sprite||enemy.kind)?1:14};
   const gap=canopyFocus-(enemy.redwoodTier||0),soften=gap>0&&!o.lift&&inRedwood(REDWOOD_SITE,enemy.x,enemy.y,65);
   drawMountainForegroundActor(ctx,mountainForeground,enemy,o.lift,layer=>drawRedwoodMovingSubject(layer,enemy,soften?gap:0,hostPen=>paintSquirrelHostGroup(hostPen,g,enemy,tree=>worldParty.some(p=>isOccluded(tree,g.spriteLibrary?.[tree.kind],p))?.4:1,pen=>{
    const slimeBoss=enemy.wildSlimeRole==='boss',size=expeditionCreatureRenderSize(enemy);
-   const wetPet=enemy.hunterPet&&!enemy.trainDeck&&!enemy.trainRide&&['water','shallow'].includes(railwayTravelSurface(d,enemy.x,enemy.y));
+   const wetPet=enemy.hunterPet&&!enemy.trainDeck&&!enemy.trainRide&&['water','shallow'].includes(localWaterSurface(enemy.x,enemy.y));
    if(enemy.enemySand||enemy.sandLost){drawEnemySand(pen,enemy,size,g.time,pose=>renderer.animator.draw(pen,pose,g.time,size),options.footOffset);return;}
    if(enemy.kind==='elephant')drawRailPlayerContact(pen,d,enemy,size,renderer,g,editView?.shadows!==false);
    else if(!wetPet&&editView?.shadows!==false&&enemy.hp!==0&&!(enemy.kind==='squirrel'&&enemy.squirrelTree&&enemy.groundHeight>0)){
     if(renderer.dynamicShadows&&(enemy.kind==='forest_fox'||enemy.hunterPet||den&&enemy.denSpider))drawRailPlayerContact(pen,d,enemy,size,renderer,g);
     else if(!(enemy.hunterPet&&enemy.owlVariant)&&(!renderer.dynamicShadows||!outdoorSunShadows||groundLight(enemy)))drawRailPlayerContact(pen,d,enemy,size);
-    else if(!groundLight(enemy)&&!['water','shallow'].includes(railwayTravelSurface(d,enemy.x,enemy.y)))paintActorAO(pen,enemy,size,{...actorContact(null,enemy,size,true,0),dynamicCast:true,quality:playerLighting?.quality},aoMaterial(enemy._biome));
+    else if(!groundLight(enemy)&&!['water','shallow'].includes(localWaterSurface(enemy.x,enemy.y)))paintActorAO(pen,enemy,size,{...actorContact(null,enemy,size,true,0),dynamicCast:true,quality:playerLighting?.quality},aoMaterial(enemy._biome));
    }
    drawActorGameplayFx(pen,g,enemy,size,'back');
    if(enemy.hunterPet&&(enemy.owlVariant||enemy.kind==='scooby_doo'&&enemy.swimming))
-    drawHunterPet(pen,enemy,g.players.find(p=>p.id===enemy.owner)||{},g.time,size,{dynamicShadow:renderer.dynamicShadows,reflection:wetPet});
+    drawHunterPet(pen,enemy,g.players.find(p=>p.id===enemy.owner)||{},g.time,size,{dynamicShadow:renderer.dynamicShadows,reflection:wetPet,rainHalo:renderer.animator});
    else if(enemy.reedwatchFighter){
     if(!drawReedwatchActor(pen,enemy,g.time,enemy,renderer.animator))paintWaterActor(pen,enemy,size,options);
    }
-   else if(enemy.rainwright)drawRainwright(pen,enemy,g.time,enemy.x,enemy.y);
+   else if(enemy.rainwright)renderer.animator.paintRainActor(pen,enemy,size,c=>drawRainwright(c,enemy,g.time,enemy.x,enemy.y));
    else if(enemy.tickTockCrocodile)drawTickTockCrocodile(pen,renderer.animator,enemy,g.time,43);
    else if(slimeBoss){
     const captives=mireheartCaptives(g,enemy);
@@ -2022,7 +2036,7 @@ if(d.activeRoom==='shadow'){
  }
  if(o.wisp){drawWisp(ctx,o.wisp);continue;}
  if(o.insect){drawGraveyardCritter(ctx,o.insect,t.time);continue;}
- if(o.subject){if(o.subject.stationCat&&editView?.shadows!==false)drawRailPlayerContact(ctx,d,o.subject,34);drawStationSubject(ctx,d,o.subject,t.time,renderer,party,g);continue;}if(o.tree){ctx.save();if(canopyFocus&&inRedwood(REDWOOD_SITE,o.tree.x,o.tree.y,65))ctx.filter="blur("+(1+canopyFocus*.55)+"px)";if(o.tree.eastwoodPart)ctx.globalAlpha*=eastwoodFadeForView(renderer,d,o.tree,canopyViewers,dt);else if(!isNativeForestCanopy(o.tree)&&canopyViewers.some(p=>isOccluded(o.tree,g.spriteLibrary?.[o.tree.kind],p)))ctx.globalAlpha=.4;const biome=o.tree._biome||(d.wildLands?wildLandsGround(d,o.tree.x,o.tree.y):'forest');paintCemeteryProp(ctx,o.tree,playerLighting,graveSky,cemeteryMist,pen=>{
+ if(o.subject){if(o.subject.stationCat&&editView?.shadows!==false)drawRailPlayerContact(ctx,d,o.subject,34);drawStationSubject(ctx,d,o.subject,t.time,renderer,party,g);continue;}if(o.tree){ctx.save();if(/tree|palm/.test(o.tree.kind)&&!o.tree.falling&&!o.tree.fallen)blackHoleTreeTransform(ctx,g,o.tree);if(canopyFocus&&inRedwood(REDWOOD_SITE,o.tree.x,o.tree.y,65))ctx.filter="blur("+(1+canopyFocus*.55)+"px)";if(o.tree.eastwoodPart)ctx.globalAlpha*=eastwoodFadeForView(renderer,d,o.tree,canopyViewers,dt);else if(!isNativeForestCanopy(o.tree)&&canopyViewers.some(p=>isOccluded(o.tree,g.spriteLibrary?.[o.tree.kind],p)))ctx.globalAlpha=.4;const biome=o.tree._biome||(d.wildLands?wildLandsGround(d,o.tree.x,o.tree.y):'forest');paintCemeteryProp(ctx,o.tree,playerLighting,graveSky,cemeteryMist,pen=>{
   if(o.tree.kind===COTTAGE)return drawLodge(pen,t.time,dark);
   if(o.canopyFade){drawNativeForestFade(pen,o.tree,t.time,propWorld(biome),o.canopyFade);if(o.tree.harvest&&detailZoom>=.3)drawTreeHarvestProgress(pen,o.tree,t.time);return;}
   if(o.tree.kind!=='grave_briar'&&!(o.tree.kind==='pumpkin_crop'&&t.time-o.tree.pickWiggleAt>=0&&t.time-o.tree.pickWiggleAt<.52)&&(detailZoom<.3||detailZoom<.6&&!['tree','snow_tree','palm','leafless_tree','grave_forest_tree','rock','ice_rock','forest_ruin'].includes(o.tree.kind)))drawDistantProp(pen,t,o.tree,g,biome);else drawNativePropCached(pen,t,o.tree,g,biome,false,propWorld,opticalFar(o.tree));
@@ -2086,7 +2100,7 @@ if(d.activeRoom==='shadow'){
  const beatAge=t.time-departed;
  const recoil=r&&beatAge>=0&&beatAge<.4?Math.sin(beatAge*25)*Math.exp(-beatAge*8)*2.5:0;
  const shownPlayer=presentedActor(g,p);
- const actor={...p,x:shownPlayer.x,y:shownPlayer.y-lift-recoil,animationAction:seat||p.rvRest&&p.rvRest!=='bed'?'train_sit':p.animationAction};
+ const actor={...p,x:shownPlayer.x,y:shownPlayer.y-lift-recoil,animationAction:p.rvLoftClimb?'walk':seat||p.rvRest&&p.rvRest!=='bed'?'train_sit':p.animationAction};
  ctx.save();clipPearlwaterTrain(ctx,t,bounds,actor);
  if(r)paintSwordCharge(ctx,p,g.time);for(const fx of g.effects||[])if(fx.owner===p.id&&fx.trainCar!=null&&fx.swordPolish&&fx.swordPolish!=='impact'){const car=ownCars[fx.trainCar];if(car){const q=trainWorld(car,fx.trainX,fx.trainY);drawSwordCombatEffect(ctx,{...fx,x:q.x,y:q.y-20-(car.z||0)});}}paintSwordAfterimages(ctx,actor,g.time,studentSize,(c,a,time,size)=>renderer.animator.draw(c,a,time,size),lift);
  const foreground=detailZoom<.18?[]:(r?ownCars:nearbyCars).filter(car=>paintedCars.has(car)&&Math.abs(maskPoint.x-car.x)<Math.abs(Math.cos(car.a))*car.length/2+Math.abs(Math.sin(car.a))*car.width/2+100&&Math.abs(maskPoint.y-car.y)<Math.abs(Math.sin(car.a))*car.length/2+Math.abs(Math.cos(car.a))*car.width/2+150).sort((a,b)=>trainCarDepth(a)-trainCarDepth(b)).map(car=>({car,rider:{...trainLocal(car,maskPoint),height:p.jumpHeight||p.groundHeight||0,floor:r?20:(p.trainGround||0)-car.z,seatCushionId:r?.car===car.index&&seat?.startsWith(car.id+':')?seat.slice(car.id.length+1):null},options:{...carOptions(car),design:d}}));
@@ -2100,32 +2114,15 @@ if(d.activeRoom==='shadow'){
    const owner=g.players.find(q=>q.id===p.owner)||{};
    const pose=actor.owlVariant&&actor.jumpHeight?{...actor,owlHeight:(actor.owlHeight||0)+actor.jumpHeight}:actor;
    if(renderer.dynamicShadows&&editView?.shadows!==false)drawRailPlayerContact(pen,d,pose,studentSize,renderer,g);
-   drawHunterPet(pen,pose,owner,g.time,studentSize,{dynamicShadow:renderer.dynamicShadows});
+   drawHunterPet(pen,pose,owner,g.time,studentSize,{dynamicShadow:renderer.dynamicShadows,rainHalo:renderer.animator});
   }else if(p.trainPuppy)drawNorthernTrainPuppy(pen,actor,g.time,studentSize);
   else if(p.sink>0)drawSinking(pen,actor,pose=>renderer.animator.draw(pen,pose,g.time,studentSize));
   else{
    const fade=mistOpacity(cemeteryMist,p);
    if(fade){pen.save();pen.globalAlpha*=1-fade*.92;}
    if(p.rvRest==='bed'){
-    const rv=g.house.vehicles.find(v=>v.id===p.rvCabin),a=rv?.heading||0;
-    pen.save();pen.translate(actor.x-4*Math.sin(a),actor.y+2.88*Math.cos(a)-71);
-    // The sleep rig lies horizontally with its head at the left. Align it
-    // with the loft's length in the same projected plane as the mattress.
-    pen.rotate(Math.atan2(-.72*Math.cos(a),Math.sin(a)));
-    renderer.animator.draw(pen,{...actor,x:0,y:0,faceX:0,faceY:1,
-      groundHeight:0,animationAction:'sleep',sleeping:1},g.time,studentSize);
-    pen.restore();
-    if(rv){
-     const patch=(color,x,y,X,Y,z)=>{
-      const points=[[x,y,z],[X,y,z],[X,Y,z],[x,Y,z]].map(q=>projectRvBed(rv,...q));
-      pen.fillStyle=color;pen.beginPath();points.forEach((q,i)=>i?pen.lineTo(q.x,q.y):pen.moveTo(q.x,q.y));pen.closePath();pen.fill();
-     };
-     patch('#375c53',-30,-55,30,-28,74);
-     patch('#648b77',-28,-54,28,-30,74.2);
-     patch('#a1b79a',-28,-54,28,-51,74.4);
-     for(let y=-47;y<-31;y+=6)patch('#82a48a',-25,y,25,y+1,74.4);
-    }
-
+    const rv=g.house.vehicles.find(v=>v.id===p.rvCabin);
+    drawRvSleepingActor(pen,rv,actor,g.time,studentSize,renderer.animator);
    }else{
     if(p.rvRest){
      const rv=g.house.vehicles.find(v=>v.id===p.rvCabin),a=rv?.heading||0;
@@ -2178,7 +2175,7 @@ if(d.activeRoom==='shadow'){
  timing?.switchTo(null);
  if(editView?.enemies!==false)drawNightEnemyEffects(ctx,g);
  if(editView?.enemies!==false)for(const enemy of g.enemies){
-  if((enemy.reedPounce||enemy.speciesCombat?.channel)&&enemy.state==='windup'&&visible(enemy,300))drawEnemyTelegraph(ctx,enemy,g,renderer.cameraOwnerIds);
+  if((enemy.reedPounce||enemy.speciesCombat?.channel||enemy.kind==='dragon'&&enemy.dragonAttack)&&enemy.state==='windup'&&visible(enemy,300))drawEnemyTelegraph(ctx,enemy,g,renderer.cameraOwnerIds);
  }
 
  drawKnownHearthRunes(ctx,g,RUNE_SHOP,renderer.cameraOwnerIds);
@@ -2202,7 +2199,7 @@ if(d.activeRoom==='shadow'){
  }finally{dreamTreeGuard?.finish();}
  if(showCoastalSites&&detailZoom>=.26)preserveDiagnosticLighting(ctx,()=>drawRedwoodLight(ctx,bounds,g.time,1-dark));
  timing?.switchTo('environmentMs');
- if(editView?.weather!==false&&editView?.shadows!==false&&!starting&&detailZoom>=.42)drawWildCloudShadows(ctx,g,bounds,(x,y)=>!neighborhood&&railwayTravelSurface(d,x,y)==='water');
+ if(editView?.weather!==false&&editView?.shadows!==false&&!starting&&detailZoom>=.42)drawWildCloudShadows(ctx,g,bounds,(x,y)=>localWaterSurface(x,y)==='water');
  if(showRailway)for(const [service] of railGroups)for(const p of railStateFor(t,service).particles||[]){
   const cloud=p.kind==='smoke'||p.kind==='steam',x=Math.round(p.x/2)*2,y=Math.round(p.y/2)*2;
   if(!trainExhaustInView(bounds,x,y,p.size,cloud?trainCloudExtent(p):0))continue;

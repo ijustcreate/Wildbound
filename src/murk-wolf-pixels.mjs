@@ -73,6 +73,33 @@ function volume(c, origin, basis, radii, d, palette, step=1) {
           const light =
             (-0.45 * normal[0] - 0.3 * normal[1] + 0.82 * normal[2]) /
             (Math.hypot(...normal) || 1);
+          let marking=false,belly=false;
+          if(palette.felinePattern){
+           const u=b[0]+t*a[0],v=b[1]+t*a[1],w=b[2]+t*a[2];
+           if(palette.felinePattern==='tiger'){
+            // Wrap tapered stripes around the true ray-hit surface. A pale
+            // chest and underside occupy the same oriented surface, never
+            // a decal; facial stripes bend around cheeks and forehead.
+            const face=palette.tigerRegion==='head',chest=palette.tigerRegion==='chest',paw=palette.tigerRegion==='paw';
+            if(paw){belly=v>-.27||w<-.28;}
+            else if(face){
+              belly=(Math.abs(u)>.58&&w<.40)||(w<-.42&&v>.08)||(w>.29&&v>.27&&Math.abs(u)>.26&&Math.abs(u)<.75);
+              const stripe=(w*2.2+v*.55)+.32*Math.abs(u)+.12*Math.sin(u*5+v*3);
+              const brow=(w>.23&&v>.08&&Math.abs(u)<.31&&Math.abs(u-.04*Math.sin(v*7))<.12);
+              marking=(!belly&&Math.abs(stripe-Math.round(stripe))<.12&&Math.abs(u)>.22)||brow||
+                (belly&&Math.abs(u)>.70&&w<.02&&Math.abs(stripe-Math.round(stripe))<.095);
+            }else{
+              belly=w<-.34||chest&&v>.14&&w<.24;
+              const stripe=v*2.10+.31*Math.sin(u*4.8+v*2+w*2)+.20*Math.abs(u)+.13*u;
+              const thickness=(.105+.085*Math.max(0,w+.5))*(.86+.16*Math.sin(v*7+u*3));
+              marking=!belly&&Math.abs(stripe-Math.round(stripe))<thickness;
+            }
+          }else if(palette.felinePattern==='rosette'){
+            const xx=u*1.52+.13*Math.sin(v*5),yy=v*1.88+.40*Math.floor(xx+.5)+.18*Math.sin(w*7);
+            const gx=xx-Math.round(xx),gy=yy-Math.round(yy),rr=Math.hypot(gx*1.08,gy);
+            marking=(rr>.14&&rr<.33&&!(gx>.20&&gy<-.04))||(w>.55&&rr<.075);
+          }
+          }
           color =
             root / A < 1.1
               ? palette.outline
@@ -81,6 +108,8 @@ function volume(c, origin, basis, radii, d, palette, step=1) {
                 : light > 0.03
                   ? palette.body
                   : palette.shade;
+          if(belly&&root/A>=1.1&&palette.patternCream)color=light>.25?palette.patternCream:palette.patternCreamShade;
+          if(marking&&root/A>=1.1)color=light>.25?palette.patternLight:palette.patternDark;
         }
       }
       if (color !== previous) {

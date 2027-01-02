@@ -36,6 +36,9 @@ export function drawStoragePortalSpell(ctx,time,color){
   else drawParticleEffect(ctx,effect,0,0,time,4);
 }
 export function drawPortal(ctx, d, time, label = 'PRIVATE STORAGE') {
+  // The player's summoned storage rift needs no overhead name; the
+  // safety countdown, return exit, and all other named portals stay readable.
+  const portalLabel=label==='PRIVATE STORAGE'||label==='STORAGE · WALK IN'?'':label;
   const storage=!d.forestTravel&&(d.owner!=null||d.lobby||label==='RETURN'||label==='PRIVATE STORAGE');
   if(storage&&typeof document!=='undefined'&&ctx.drawImage){
     const collapse=Number.isFinite(d.closing)?Math.max(.35,Math.min(1,d.closing/1.5)):1;
@@ -49,7 +52,7 @@ export function drawPortal(ctx, d, time, label = 'PRIVATE STORAGE') {
     drawStoragePortalSpell(ctx,t,color);
     drawPortalFloor(ctx,t,color,true);ctx.restore();
     ctx.font='6px monospace';ctx.textAlign='center';ctx.fillStyle=Number.isFinite(d.closing)?'#ffe2a1':portalPalette(color)[6];
-    ctx.fillText(Number.isFinite(d.closing)?Math.ceil(Math.max(0,d.closing))+'s TO COLLAPSE':label,0,-65);ctx.restore();return;
+    if(Number.isFinite(d.closing)||portalLabel)ctx.fillText(Number.isFinite(d.closing)?Math.ceil(Math.max(0,d.closing))+'s TO COLLAPSE':portalLabel,0,-65);ctx.restore();return;
   }
   const color = /^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '#aa65ff';
   const {rim, spiral, scale} = portalVisualSample(d, time);
@@ -90,6 +93,6 @@ export function drawPortal(ctx, d, time, label = 'PRIVATE STORAGE') {
   ctx.globalAlpha = 1;ctx.font = '6px monospace';ctx.textAlign = 'center';
   const closing = Number.isFinite(d.closing);
   ctx.fillStyle = closing ? '#ffe2a1' : '#ead4ff';
-  ctx.fillText(closing ? Math.ceil(Math.max(0, d.closing)) + 's TO COLLAPSE' : label, 0, -80);
+  if(closing||portalLabel)ctx.fillText(closing ? Math.ceil(Math.max(0, d.closing)) + 's TO COLLAPSE' : portalLabel, 0, -80);
   ctx.restore();
 }

@@ -2,13 +2,13 @@
 // vertical reach of the actual actor/weapon. Ordinary jumps are unchanged.
 export const sustainedFlight=p=>!!(p?.wingHover||p?.broomMount&&(p.broomMount.kind!=='astral-steed'||p.broomMount.longJump));
 const feet=a=>Math.max(0,(a?.jumpHeight||0)+(a?.groundHeight||0));
-const flyers=new Set(['bat','wasp','bee','tsetse','dragon','raven','crow','bird','dragonfly','fairy','grave_moth','butterfly']);
-const tall=new Set(['golem','gorilla','rhino','elephant','dragon','ogre','forest_golem','skeleton_boss','grim_reaper','anaconda']);
+const flyers=new Set(['bat','wasp','bee','tsetse','raven','crow','bird','dragonfly','fairy','grave_moth','butterfly']);
+const tall=new Set(['golem','gorilla','gorilla_modern','rhino','elephant','dragon','ogre','forest_golem','skeleton_boss','grim_reaper','anaconda']);
 const armed=new Set(['skeleton','skeleton_unarmed','archer','skeleton_caster','skeleton_wizard','necromancer','hunter','oathless_captain','shore_goblin','bullywug','zombie','succubus','imp']);
 export function enemyAirContactCanReach(enemy,target){
  if(!sustainedFlight(target))return true;
  const projectedLift=Math.max(enemy.impFlightHeight||0,enemy.succubusFlightHeight||0,enemy.flightHeight||0,enemy.roostHeight||0);
- const airborne=flyers.has(enemy.kind)||enemy.flying===true||projectedLift>0;
+ const airborne=flyers.has(enemy.kind)||enemy.kind==='dragon'&&feet(enemy)>2||enemy.kind!=='dragon'&&enemy.flying===true||projectedLift>0;
  const highReach=enemy.shoreRole==='spear'?49:tall.has(enemy.kind)?64:armed.has(enemy.kind)?44:30;
  // Flight-capable enemies can close ordinary hover altitude; the existing
  // horizontal hit test and wall geometry still own whether the swing lands.

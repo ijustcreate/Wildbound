@@ -1,6 +1,6 @@
 // Trials reward what the party resolves, never how often it strikes the board.
 export const TRIAL_LETTER = 'The dice may hurry, feet may flee;\nNo borrowed courage pays the tree.\nThe trials you leave, the gifts forego—\nBrave roots alone make treasure grow.';
-const bosses = new Set(['anaconda','banshee_queen','succubus','gorilla','dragon','skeleton_boss','necromancer','hunter','krampus','dreadmane_lion','grim_reaper']);
+const bosses = new Set(['anaconda','banshee_queen','succubus','gorilla','gorilla_modern','dragon','skeleton_boss','necromancer','hunter','krampus','dreadmane_lion','grim_reaper']);
 export function encounterRole(e) {
   if (e.role) return e.role;
   if (['santa','friendly_npc','villager_camp','merchant','breather','raven_flock','murder_of_crows'].includes(e.type) || ['elephant','zebra','pelican'].includes(e.kind)) return 'peaceful';

@@ -98,7 +98,7 @@ export function paintSkunkPlume(c,pose,d,pal,shape){
   return [dy/l,-dx/l];
  });
  const widths=tailWidths.map(w=>w*(shape.tailWidth/6.3));
- const sideView=d===2||d===6;
+ const sideView=d===2||d===6,rear=d>=3&&d<=5;
  const edge=(i,w)=>({x:centers[i].x+normals[i][0]*w,y:centers[i].y+normals[i][1]*w});
  const ribbon=(from,to,lo,hi,color)=>{
   const left=[],right=[];
@@ -110,11 +110,11 @@ export function paintSkunkPlume(c,pose,d,pal,shape){
  ribbon(2,n-2,w=>-w*.88,w=>-w*.62,pal.light);
  // Two flowing ribbons, with a continuous central strip of black fur.
  // They taper along the lifted plume but remain separated into its tip.
- ribbon(1,n-2,w=>-w*.52,w=>-w*.10,pal.stripeShade);
+ if(!rear){ribbon(1,n-2,w=>-w*.52,w=>-w*.10,pal.stripeShade);
  if(!sideView)ribbon(1,n-2,w=>w*.18,w=>w*.57,pal.stripeShade);
  ribbon(2,n-2,w=>-w*.48,w=>-w*.17,pal.stripe);
  if(!sideView)ribbon(2,n-2,w=>w*.22,w=>w*.53,pal.stripe);
- ribbon(3,n-4,w=>-w*.48,w=>-w*.34,pal.stripeLight);
+ ribbon(3,n-4,w=>-w*.48,w=>-w*.34,pal.stripeLight);}
  // Short tapering fur tips on the outer flank, not disconnected speckle.
  for(const i of [5,7,9,11]){
   const w=widths[i];pixelLine(c,edge(i,-w*.96),edge(i+1,-widths[i+1]*.88),pal.light,1);
@@ -163,7 +163,13 @@ export function drawCatSkunk(c,a,time=0,model=defaultCatSkunk(),supplied=null){
    }
   },p.head.depth+(near?.42:-.6));
  }
- if(![3,4,5].includes(d)){
+ if(d===2||d===6){
+  addPart('Skunk profile cheek and muzzle','jaw',()=>{
+   const a=projectPoint(mix(pose.head,pose.jaw,.35),d),b=projectPoint(add(pose.jaw,[0,.6,.15]),d);
+   pixelLine(c,a,b,pal.body,4);pixelVolume(c,add(pose.jaw,[0,.45,.10]),2.55,2.8,1.9,d,{...fur,body:'#403b41',outline:pal.shade});
+   const nose=projectPoint(add(pose.jaw,[0,2.4,.3]),d);c.fillStyle=pal.nose;c.fillRect(Math.round(nose.x)-1,Math.round(nose.y)-1,3,2);c.fillStyle=pal.light;c.fillRect(Math.round(nose.x),Math.round(nose.y)-1,1,1);
+  },p.head.depth+.7);
+ }else if(![3,4,5].includes(d)){
   addPart('Skunk short muzzle','jaw',()=>{
    pixelVolume(c,pose.jaw,2.55,2.05,1.75,d,{...fur,body:'#403b41'});
    const nose=projectPoint(add(pose.jaw,[0,1.4,.25]),d);
@@ -173,6 +179,7 @@ export function drawCatSkunk(c,a,time=0,model=defaultCatSkunk(),supplied=null){
  }
  for(const side of ['L','R']){
   const bone='eye'+side;
+  if((d===2||d===6)&&p[bone].depth<p['eye'+(side==='L'?'R':'L')].depth)continue;
   addPart('Skunk eye '+side,bone,()=>{
    const e=p[bone];c.fillStyle=pal.outline;c.fillRect(Math.round(e.x)-1,Math.round(e.y)-1,3,2);
    if(action!=='sleep'&&action!=='death'){

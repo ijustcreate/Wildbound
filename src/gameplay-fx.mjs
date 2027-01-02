@@ -1,5 +1,7 @@
+import {drawDirectionalFx} from './directional-fx.mjs';
+import {drawVerdantRitualCircle} from './verdant-ritual-circle.mjs';
 import {timedStatusActive} from './timed-status.mjs';
-import {drawParticleEffect,effects,particleFrameStats} from './particles.mjs';
+import {drawParticleEffect,effects,DEFAULT_EFFECTS,particleFrameStats,reserveDirectionalParticleFrame} from './particles.mjs';
 import {GAMEPLAY_FX} from './gameplay-fx-presets.mjs';
 import {ITEMS,RARITIES} from './items.mjs';
 import {magicBoltColor,magicChargePalette} from './magic-bolt-render.mjs';
@@ -9,6 +11,33 @@ import {drawReturnedHeartGlow} from './returned-heart-glow.mjs';
 import {activeLevelUp,drawLevelUp,drawResurrectionLight} from './level-up.mjs';
 import {iceSpinReadyCue} from './ice-skating.mjs';
 export {GAMEPLAY_FX};
+// Purposeful opt-in mappings. Existing editor values, authored palettes,
+ // terrain splashes, sword ribbons, loot glints and specialized effects win.
+const directionalContact={
+ hit:['light_hit',22],heavy:['heavy_hit',38],block:['block_spark',25],parry:['parry',31],
+ 'ice-break':['ice_shatter',44],magic:['arcane_explosion',38],coin:['coin_burst',30],
+ 'cut-impact':['slash_hit',29],'wall-impact':['rubble',35],'thermal-burst':['critical_hit',39],
+ muzzle:['muzzle_flash',25],bullet:['light_hit',21],travel:['teleport_blink',42],
+ debris:['rubble',30],heal:['heal',46],
+};
+const directionalStatuses={burning:'burning',poison:'poisoned',sleep:'sleep',charm:'charm',slow:'slow'};
+const stockCache=new WeakMap();
+function stockDirectional(slot,value){
+ if(!value||!DEFAULT_EFFECTS[slot])return false;
+ let known=stockCache.get(value);
+ if(!known||known.slot!==slot){known={slot,stock:JSON.stringify(value)===JSON.stringify(DEFAULT_EFFECTS[slot])};stockCache.set(value,known);}
+ return known.stock;
+}
+function drawDirectionalContact(c,fx,x,y,target){
+ const v=directionalContact[fx.gameplayFx],entry=GAMEPLAY_FX[fx.gameplayFx];
+ if(!v||!entry||fx.particle!==entry.slot||fx.pxOptions||!stockDirectional(entry.slot,effects[entry.slot]))return false;
+ const factor=Math.max(.35,Math.min(1.6,(fx.scale||entry.scale)/entry.scale));
+ const directional=Number.isFinite(fx.angle),size=v[1]*factor,age=Math.max(0,fx.duration-fx.life);
+ const feet=['coin','travel','heal'].includes(fx.gameplayFx);
+ return drawDirectionalFx(c,v[0],x,y,age,{size,duration:fx.duration,loop:false,anchor:feet?'feet':'contact',
+   faceX:directional?Math.cos(fx.angle):target?.faceX,faceY:directional?Math.sin(fx.angle):target?.faceY,
+   opacity:fx.opacity??1,permit:reserveDirectionalParticleFrame});
+}
 const limits=new WeakMap();
 export function emitGameplayFx(g,id,point,options={}){
  const entry=GAMEPLAY_FX[id];if(!g||!entry||!point)return false;
@@ -23,6 +52,10 @@ export function drawGameplayFx(c,id,x,y,time,seed=0,context,overrides){
  const slot=GAMEPLAY_FX[id]?.slot;if(!slot)return;
  // Leave the majority of the native raster allowance available for combat/status feedback.
  if(['loot','fog','fireflies','leaves','rain-splash','snow'].includes(id)&&particleFrameStats(c).pixelFxEmitters>=4)return;
+ const actor=context?.actor,mark=directionalStatuses[id];
+ if(mark&&actor&&!overrides&&stockDirectional(slot,effects[slot])&&drawDirectionalFx(c,mark,x,y,time,{
+   size:Math.max(24,Math.min(72,(context.size||43)*.96)),faceX:actor.faceX,faceY:actor.faceY,layer:context.layer||'front',seed,loop:true,opacity:.9,permit:reserveDirectionalParticleFrame,
+ }))return;
  const effect=overrides?{...effects[slot],...overrides}:slot;
  drawParticleEffect(c,effect,x,y,time,seed,context);
 }
@@ -120,12 +153,24 @@ export function drawGameplayTransient(c,g,fx){
   c.save();c.globalAlpha*=Math.min(1,(1-t)*8);c.fillStyle='#e6a447';
   c.fillRect(px-3,py,7,1);c.fillRect(px,py-3,1,7);c.fillStyle='#fff4c0';c.fillRect(px-1,py-1,3,3);c.restore();return;
  }
+ if(drawDirectionalContact(c,fx,x,y,target))return;
  c.save();c.globalAlpha*=fx.opacity??1;
  const slot=effects[fx.particle],overrides={loop:false,life:fx.duration,...(fx.angle!=null?{pxAngle:fx.angle*180/Math.PI}:{}),...(fx.scale?{pxScale:fx.scale}:{}),...(fx.pxOptions?{pxOptions:fx.pxOptions}:{})};
- if(fx.gameplayFx==='life-steal')overrides.pxOptions={...slot.pxOptions,target:[(fx.fromX-x)/slot.pxScale,(fx.fromY-y)/slot.pxScale]};
+ if(fx.gameplayFx==='life-steal'){
+  overrides.pxOptions={...slot.pxOptions,target:[(fx.fromX-x)/slot.pxScale,(fx.fromY-y)/slot.pxScale]};
+  // Dark Essence consumes the struck creature's vitality, not its position.
+  // This exact CC0 aperture is brief visual feedback at the struck point;
+  // the original travelling absorption stream and healing remain unchanged.
+  const age=Math.max(0,fx.duration-fx.life),span=Math.min(1.15,fx.duration);
+  if(age<span&&stockDirectional(fx.particle,slot)&&Number.isFinite(fx.fromX)&&Number.isFinite(fx.fromY)){
+   const fade=Math.min(1,(age+.035)/.12,(span-age)/.22);
+   drawDirectionalFx(c,'black_hole',fx.fromX,fx.fromY+18,age,{size:84,pixelScale:84/128,loop:true,opacity:fade,
+    faceX:x-fx.fromX,faceY:y-(fx.fromY+18),permit:reserveDirectionalParticleFrame});
+  }
+ }
  // Blink-in uses the same editable travel slot with the inverse module.
  if(fx.arrive)overrides.pixelfx='arcane/blink-in';
- drawParticleEffect(c,{...slot,...overrides},x,y,Math.max(0,fx.duration-fx.life),Number(fx.seed)||0,target?{actor:target,time:g.time,size:43}:undefined);c.restore();
+ drawParticleEffect(c,{...slot,...overrides},x,y,Math.max(0,fx.duration-fx.life),Number(fx.seed)||0,slot.directionalFx?{actor:target,time:g.time,size:43,fallbackSlot:fx.particle,...(Number.isFinite(fx.angle)?{directionalFaceX:Math.cos(fx.angle),directionalFaceY:Math.sin(fx.angle)}:{})}:target?{actor:target,time:g.time,size:43}:undefined);c.restore();
 }
 export function actorGameplayStatuses(a,time){
  if(a.hp<=0)return [];
@@ -161,6 +206,28 @@ export function drawIceSpinGlints(c,x,y,age,fade,scale=1){
 export function drawActorGameplayFx(c,g,a,size,layer='front'){
  const x=a.room?(a.roomX??a.x):a.x,y=(a.room?(a.roomY??a.y):a.y)-(a.jumpHeight||0)-(a.groundHeight||0),context={actor:a,time:g.time,size,layer};
  drawReturnedHeartGlow(c,a,g.time,x,y,size,layer);
+ // Real minion summons already set this finite pulse on the necromancer.
+ // Keep the circle on the ground/back pass, never over the actor.
+ if(layer==='back'&&a.kind==='necromancer'&&a.hp>0&&a.summonPulse>0)
+  drawVerdantRitualCircle(c,x,y+(a.jumpHeight||0)+(a.groundHeight||0),{radius:Math.max(20,size*.78),age:.8-a.summonPulse,opacity:Math.min(1,a.summonPulse/.24),reducedMotion:particleFrameStats(c).reducedMotion});
+
+ // Grounded status accents use finite native clocks, not new status mechanics.
+ if(layer==='back'&&a.hp>0){
+  if(timedStatusActive(a,'stun')&&Number.isFinite(a.stunMax)&&a.stunMax>0&&stockDirectional(GAMEPLAY_FX.stunned.slot,effects[GAMEPLAY_FX.stunned.slot])){
+   const span=a.stunMax,age=Math.max(0,span-a.stun);
+   drawDirectionalFx(c,'time_stop',x,y,age,{size:Math.max(30,Math.min(68,size*1.15)),duration:span,loop:false,opacity:Math.min(.9,a.stun/.18),faceX:a.faceX,faceY:a.faceY,permit:reserveDirectionalParticleFrame});
+  }
+  if((a.state==='snared'&&a.timer>0)||timedStatusActive(a,'rooted')){
+   const left=a.state==='snared'?a.timer:a.rooted;
+   drawDirectionalFx(c,'tar_trap',x,y,g.time,{size:Math.max(28,Math.min(60,size*.95)),loop:true,opacity:Math.min(.84,left/.18),seed:a.id,faceX:a.faceX,faceY:a.faceY,permit:reserveDirectionalParticleFrame});
+  }
+ }
+ if(layer==='front'&&a.hp>0&&a.attack>0&&a.energyBladeActive!==false&&['hand1','hand2'].some(slot=>a.equipment?.[slot]==='energy_blade_green')){
+  const span=a.attackDuration||.34,age=Math.max(0,span-a.attack);
+  // The native saber remains attached to the hand; this short pixel arc
+  // accents the real green energy blade swing only, not a new damage zone.
+  drawDirectionalFx(c,'laser_sweep',x,y,age,{size:Math.max(44,Math.min(86,size*1.42)),duration:span,loop:false,opacity:Math.min(.85,a.attack/.08),faceX:a.faceX,faceY:a.faceY,permit:reserveDirectionalParticleFrame});
+ }
  for(const id of actorGameplayStatuses(a,g.time))drawGameplayFx(c,id,x,y,g.time,Number(a.id)||0,context);
  if(layer==='front')drawManaWardSparkles(c,a,g.time,x,y);
  if(layer==='front'&&a.iceSpinSparkle>0&&a.hp>0)drawIceSpinGlints(c,x,y,2-a.iceSpinSparkle,Math.min(1,a.iceSpinSparkle/.4));

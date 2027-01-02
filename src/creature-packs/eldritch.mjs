@@ -1,3 +1,12 @@
+import {drawWatcherNative} from '../watcher-native-art.mjs';
+import {drawCrawlingHand} from '../crawling-hand-art.mjs';
+import {drawBlinkyMonarch} from '../blinky-monarch-art.mjs';
+import {REMADE_CREATURE_SUBJECTS} from '../original-creature-remakes.mjs';
+import {drawFlyingRaptorNative,raptorNativePose} from '../flying-raptor-native-art.mjs';
+import {drawCaveCrawlerNative,caveCrawlerPose} from '../scavenger-crawler-art.mjs';
+import {pixelLine} from '../pixel-shapes.mjs';
+import {roundedVinePolyline,curveScratch,ribbonScratch,prepareVineRibbon,paintVineRibbon} from '../rounded-vine-art.mjs';
+const jadeScratch=new WeakMap();
 import {tickEldritchAttack} from '../eldritch-attack-logic.mjs';
 import { ellipse, facingIndex, limb, poseAt, projectPoint } from '../player-motion.mjs';
 import { creatureMotionLoader } from './motion-loading.mjs';
@@ -120,7 +129,7 @@ const palette = {
   // pink remains a tiny spectral edge accent rather than the main material.
   evil_hand: { body: '#b7ad91', shade: '#777565', light: '#e0d6b5', accent: '#ce7892', face: '#c9c0a4', eye: '#f5b4c4', outline: '#35343a' },
   eye_tentacle: { body: '#934450', shade: '#542b3c', light: '#c66d66', accent: '#edaa74', face: '#e6c0a4', eye: '#ffe279', outline: '#30202f' },
-  jade_tentacle: { body: '#388f80', shade: '#20544d', light: '#7ac6a0', accent: '#b6d977', face: '#b8d79b', eye: '#efff9a', outline: '#183b39' },
+  jade_tentacle: { body: '#448d69', shade: '#285747', light: '#83b88a', accent: '#6fae82', face: '#74a98a', eye: '#83b88a', outline: '#214337' },
   flying_raptor: { body: '#545663', shade: '#303441', light: '#a3a5ad', accent: '#90764f', face: '#eee8df', eye: '#f4d66c', outline: '#262833', breast: '#c7c7c6' },
   archangel: { body: '#a78963', shade: '#554a4c', light: '#f0e6d1', accent: '#72cdd1', face: '#f2d8b0', eye: '#fff2bc', outline: '#38323a', wing: '#dbe9ed', wingShade: '#8bb8c2' },
   watcher: { body: '#586992', shade: '#303957', light: '#98acd1', accent: '#e16993', face: '#d8bb9c', eye: '#fff5b4', outline: '#23253e' },
@@ -157,6 +166,18 @@ function clipKeys(kind, action, jointNames) {
       if (kind === 'watcher') for (let i = 0; i < 4; i++) set(`stalk${i}`, wave * .7 * ((i % 2) ? -1 : 1), 0, bob);
       for (let i = 1; i <= 3; i++) set(`segment${i}`, wave * i * .3, 0, bob);
       set('tailTip', wave * 2, 0, bob);
+    }
+    // The donor's flight aliases Stand; the preserved native Great Owl
+    // glide formerly only moved its tips upward 3px. Use a complete wing
+    // beat around the existing shoulder pivots, with a gentle glide pause.
+    if(kind==='great_owl'&&action==='glide'){
+      const beat=Math.sin(phase),spread=.78+.22*Math.abs(beat);
+      for(const side of ['L','R']){
+        const sign=side==='L'?-1:1;
+        set('wingRoot'+side,0,0,beat*1.5);
+        set('wingFinger'+side,-sign*(1-spread)*8,beat*1.6,beat*8);
+        set('wingTip'+side,-sign*(1-spread)*15,beat*2.2,beat*14);
+      }
     }
     if (kind === 'butterfly_dragon' && ['fly', 'breath'].includes(action)) {
       // Blinky's flight needs a full shoulder-to-sail flap, not the near-static
@@ -199,6 +220,15 @@ function clipKeys(kind, action, jointNames) {
       if (kind === 'watcher') for (let i = 0; i < 4; i++) set(`stalk${i}Tip`, Math.sin(i + phase) * 2, hit * 3, hit * 2);
       for (let i = 1; i <= 3; i++) set(`segment${i}`, (i % 2 ? 1 : -1) * hit * i, hit * 2, hit * 2);
       for (const name of ['wingTipL', 'wingTipR', 'wingMidL', 'wingMidR']) set(name, 0, wave * 2, Math.abs(wave) * 3);
+    }
+    if(kind==='jade_tentacle'){
+      // Each upper joint gains more deformation; the planted root never
+      // leaves its anchor. The actual lash contact is near normalized .60.
+      const idle=['idle','sway','move'].includes(action),lash=action==='lash'||action==='windup',recover=action==='recover';
+      const w=idle?Math.sin(phase):0;
+      const extension=lash?(t<.38?-Math.sin(t/.38*Math.PI*.5):t<.61?-1+2.5*((t-.38)/.23):1.5*(1-(t-.61)/.39)):recover?-.25*Math.sin(t*Math.PI):0;
+      for(let i=1;i<=3;i++)set('segment'+i,w*i*.95+Math.sin(i*.9)*1.5,extension*i*3.5,-Math.abs(extension)*i*1.7+w*.45);
+      set('tip',w*4+Math.sin(3.6)*2,extension*17,-Math.abs(extension)*7+w*.65);
     }
     if (action === 'death') {
       for (const name of jointNames) set(name, 0, 0, -t * 9);
@@ -344,34 +374,31 @@ function owlWing(c, root, finger, tip, sign, pal) {
   pixelPolygon(c, [lower(tip, finger, .12, 3), lower(tip, finger, .50, 6), lower(tip, finger, .88, 4), offset(finger, sign, 1)], pal.shade);
 }
 
-function archangelWing(c, root, mid, tip, sign, pal) {
+function archangelWing(c, root, mid, tip, sign, pal, profile=false) {
   if (!root || !mid || !tip) return;
-  // Broad curved energy-feather silhouette attached at the rig shoulder.
-  // One large wing mass plus a few grouped feather lobes stays readable at
-  // native size; it avoids the previous two thin raised-arm strokes.
-  const edge = [
-    { x: root.x, y: root.y + 3 },
-    { x: root.x + sign * 8, y: root.y - 5 },
-    { x: mid.x + sign * 4, y: mid.y + 1 },
-    { x: tip.x + sign * 5, y: tip.y + 9 },
-    { x: tip.x + sign * 13, y: tip.y + 7 },
-    { x: tip.x + sign * 18, y: tip.y + 13 },
-    { x: tip.x + sign * 17, y: tip.y + 21 },
-    { x: mid.x + sign * 18, y: mid.y + 19 },
-    { x: mid.x + sign * 14, y: mid.y + 26 },
-    { x: root.x + sign * 12, y: root.y + 19 },
-    { x: root.x + sign * 6, y: root.y + 13 },
-  ];
-  pixelPolygon(c, edge, pal.outline);
-  pixelPolygon(c, edge.map(point => ({ x: Math.round(root.x + (point.x - root.x) * .86), y: Math.round(root.y + (point.y - root.y) * .86) })), pal.wing);
-  pixelPolygon(c, [edge[1], edge[2], edge[3], edge[5], edge[6], edge[7], { x: mid.x + sign * 8, y: mid.y + 9 }], pal.wingShade);
-  pixelPolygon(c, [edge[0], edge[1], edge[2], { x: mid.x + sign * 2, y: mid.y + 11 }, { x: root.x + sign * 4, y: root.y + 10 }], pal.light);
-  // Three broad primary feather tips, not individual etched feather lines.
-  for (const [x, y, w, h] of [[sign * 10, 15, 5, 5], [sign * 4, 20, 5, 4], [sign * -2, 23, 4, 4]])
-    pixel(c, { x: mid.x, y: mid.y }, x, y, w, h, pal.wing);
+  // A single articulated solid outline; wing tips are always projected from
+  // their actual joints. Profile uses the natural back sweep, not a second
+  // synthetic thin pair of luminous lines.
+  const at=(p,x,y)=>({x:p.x+x*sign,y:p.y+y}),edge=[
+   at(root,-3,3),at(root,5,-5),at(mid,3,-2),at(tip,3,4),at(tip,10,8),
+   at(tip,15,13),at(tip,12,20),at(mid,15,18),at(mid,10,25),
+   at(root,13,19),at(root,6,12)];
+  // Subtle one-native-pixel emissive halo, no full-sprite blur or allocations.
+  c.save();c.globalAlpha*=.16;
+  for(const [x,y] of [[-1,0],[1,0],[0,-1],[0,1]])pixelPolygon(c,edge.map(v=>({x:v.x+x,y:v.y+y})),pal.wingShade);
+  c.restore();
+  pixelPolygon(c,edge,pal.outline);
+  const center={x:(root.x+mid.x+tip.x)/3,y:(root.y+mid.y+tip.y)/3+7};
+  pixelPolygon(c,edge.map(v=>({x:center.x+(v.x-center.x)*.94,y:center.y+(v.y-center.y)*.94})),pal.wing);
+  pixelPolygon(c,[edge[1],edge[2],edge[3],edge[4],edge[5],edge[6],edge[7],at(mid,7,7)],pal.wingShade);
+  pixelPolygon(c,[edge[0],edge[1],edge[2],at(mid,0,11),at(root,4,10)],pal.light);
+  // Large inset feathers follow actual wing mass rather than isolated blue strokes.
+  for(const [a,b,e] of [[edge[2],edge[4],edge[7]],[edge[3],edge[5],edge[6]],[edge[1],at(mid,3,10),edge[8]]])
+   pixelPolygon(c,[a,b,e,{x:(a.x+b.x+e.x)/3,y:(a.y+b.y+e.y)/3}],pal.wing);
 }
 
-function drawGreatOwl(c, p, pal, d, seen, link) {
+
+function drawGreatOwl(c, p, pal, d, seen, link, action) {
   // Tail and feet sit behind the body, so the owl remains grounded instead of
   // reading as a humanoid with straight arms. In profile the layered tail
   // falls behind the body; the foreshortened rig tail alone looked like a bar.
@@ -395,17 +422,25 @@ function drawGreatOwl(c, p, pal, d, seen, link) {
     // around its real shoulder pivot rather than drawing two thin arm-like bars.
     const nearSide = p.wingRootL.depth > p.wingRootR.depth ? 'L' : 'R';
     const root = p[`wingRoot${nearSide}`], s = rearSign;
-    const fan = [
+    let fan = [
       { x: root.x - s * 2, y: root.y + 3 }, { x: root.x + s * 3, y: root.y - 5 },
       { x: root.x + s * 8, y: root.y - 17 }, { x: root.x + s * 11, y: root.y - 29 },
       { x: root.x + s * 16, y: root.y - 26 }, { x: root.x + s * 19, y: root.y - 19 },
       { x: root.x + s * 18, y: root.y - 11 }, { x: root.x + s * 15, y: root.y - 3 },
       { x: root.x + s * 12, y: root.y + 5 }, { x: root.x + s * 7, y: root.y + 8 },
     ];
+    let warp=q=>q;
+    if(action==='glide'||action==='swoop'){
+      const tip=p['wingTip'+nearSide],lift=Math.max(-1,Math.min(1,(root.y-tip.y-4)/18));
+      // A side-on wing unfolds and sweeps with the projected real tip:
+      // fixed fan geometry only remains in the idle/perch presentation.
+      const theta=(.52-lift*.64)*s,co=Math.cos(theta),si=Math.sin(theta);
+      warp=q=>{const x=q.x-root.x,y=q.y-root.y;return {x:root.x+x*co-y*si,y:root.y+x*si+y*co};};fan=fan.map(warp);
+    }
     pixelPolygon(c, fan, pal.outline);
     pixelPolygon(c, fan.map(q => ({ x: Math.round(root.x + (q.x - root.x) * .84), y: Math.round(root.y + (q.y - root.y) * .88) })), pal.body);
-    pixelPolygon(c, [fan[1], fan[2], fan[3], fan[4], { x: root.x + s * 12, y: root.y - 15 }, { x: root.x + s * 6, y: root.y - 5 }], pal.shade);
-    pixelPolygon(c, [fan[0], fan[1], { x: root.x + s * 8, y: root.y - 10 }, { x: root.x + s * 5, y: root.y + 2 }], pal.light);
+    pixelPolygon(c, [fan[1], fan[2], fan[3], fan[4], warp({ x: root.x + s * 12, y: root.y - 15 }), warp({ x: root.x + s * 6, y: root.y - 5 })], pal.shade);
+    pixelPolygon(c, [fan[0], fan[1], warp({ x: root.x + s * 8, y: root.y - 10 }), warp({ x: root.x + s * 5, y: root.y + 2 })], pal.light);
   } else for (const side of ['L', 'R']) {
     const root = p[`wingRoot${side}`], tip = p[`wingTip${side}`], finger = p[`wingFinger${side}`];
     const sign = side === 'L' ? -1 : 1, forward = [0, 1, 7].includes(d), rear = [3, 4, 5].includes(d);
@@ -471,8 +506,21 @@ function drawGreatOwl(c, p, pal, d, seen, link) {
 
 function drawEldritch(c, actor, time, model, suppliedPose) {
   const kind = model.type, d = facingIndex(actor.faceX, actor.faceY), action = actor.animationAction || actor.clip || (actor.state === 'windup' ? 'windup' : actor.state === 'recover' ? 'recover' : actor.state === 'dead' ? 'death' : actor.moving || (kind === 'evil_hand' && actor.state === 'crawl') ? (kind === 'evil_hand' ? 'crawl' : kind.includes('owl') || kind.includes('raptor') || kind.includes('dragon') || kind === 'archangel' ? 'fly' : 'move') : 'idle');
-  const pose = suppliedPose || poseAt(model, model.clips[action] ? action : 'idle', poseFrame(actor, time, model, action));
-  const p = Object.fromEntries(Object.entries(pose).map(([name, xyz]) => [name, projectPoint(xyz, d)]));
+  const resolved=['jade_tentacle','eye_tentacle'].includes(kind)&&actor.hp<=0?'death':kind==='cave_monster'?(actor.hp<=0?'death':action==='move'?'crawl':action):kind==='flying_raptor'?(actor.hp<=0?'death':actor.moving&&!actor.animationAction?'fly':action):kind==='archangel'?(actor.hp<=0?'death':action==='fly'?'hover':action):action;
+  const clip=model.clips[resolved]||model.clips.idle;
+  const rootedAction=['jade_tentacle','eye_tentacle'].includes(kind);
+  const frame=rootedAction&&resolved==='death'&&Number.isFinite(actor.deathTimer)?Math.min(clip.length-1,actor.deathTimer*clip.fps):['cave_monster','flying_raptor','archangel','jade_tentacle','eye_tentacle','watcher'].includes(kind)&&Number.isFinite(actor.poseTime)?Math.max(0,Math.min(1,actor.poseTime))*(clip.length-1):poseFrame(actor,time,model,resolved);
+  const pose = suppliedPose || poseAt(model, model.clips[resolved] ? resolved : 'idle',frame);
+  if(kind==='watcher'&&!actor.rigOverride&&!Object.keys(model.boneSprites||{}).length)return drawWatcherNative(c,pose,model,d,resolved);
+  if(kind==='flying_raptor'&&!actor.rigOverride&&!Object.keys(model.boneSprites||{}).length){
+    const nativePose=suppliedPose?pose:raptorNativePose(pose,actor,resolved,time);
+    c.save();if(resolved==='fly'||resolved==='dive')c.translate(0,-(resolved==='dive'?5:12));drawFlyingRaptorNative(c,model,nativePose,d,resolved);c.restore();return;
+  }
+  if(kind==='cave_monster'&&!actor.rigOverride&&!Object.keys(model.boneSprites||{}).length)return drawCaveCrawlerNative(c,model,suppliedPose?pose:caveCrawlerPose(pose,resolved,actor,time),d);
+  const planted=kind==='eye_tentacle'||kind==='jade_tentacle';
+ const root=planted?pose.base:null;
+ const collapse=kind==='jade_tentacle'&&resolved==='death'?Math.max(.015,1-Math.min(1,Number.isFinite(actor.deathTimer)?actor.deathTimer/.9:frame/Math.max(1,clip.length-1))):1;
+ const p = Object.fromEntries(Object.entries(pose).map(([name, xyz]) => [name, projectPoint(planted?[(xyz[0]-root[0])*collapse,(xyz[1]-root[1])*collapse,1+(xyz[2]-root[2])*collapse]:xyz, d)]));
   if (kind === 'eye_tentacle') {
     // The source creature is a tall stalk. Preserve the planted pivot while
     // extending its articulated height so its 8-view gameplay silhouette
@@ -548,7 +596,7 @@ function drawEldritch(c, actor, time, model, suppliedPose) {
   } else if (kind === 'great_owl' || kind === 'flying_raptor') {
     const owl = kind === 'great_owl';
     if (owl) {
-      drawGreatOwl(c, p, pal, d, seen, link);
+      drawGreatOwl(c, p, pal, d, seen, link, action);
       return p;
     }
     if (!owl) {
@@ -612,93 +660,15 @@ function drawEldritch(c, actor, time, model, suppliedPose) {
     link('pelvis', 'tailTip', owl ? 3 : 4, owl ? pal.shade : pal.body);
     if (!owl) { pixel(c, p.tailTip, -2, -1, 5, 2, pal.accent); pixel(c, p.tailTip, -1, 1, 3, 1, pal.light); }
   } else if (kind === 'butterfly_dragon') {
-    // Blinky's identifying read is a small four-legged dragon with a long
-    // neck, a curled tail and butterfly sails. The earlier build rendered a
-    // barrel-bodied insect: these connected body masses lengthen the animal
-    // through its facing axis, while the face and all limbs stay on the native
-    // editable rig anchors.
-    const localOffset = (origin, x, y, z = 0) => {
-      const q = projectPoint([x, y, z], d);
-      return { x: Math.round(origin.x + q.x), y: Math.round(origin.y + q.y) };
-    };
-    const dragonBody = [
-      [-7,-10,0],[-8,-4,1],[-6,4,1],[-4,10,0],[-3,17,1],[-1,22,0],
-      [2,22,0],[4,16,0],[7,8,-1],[8,0,0],[7,-7,0],[4,-11,0],
-    ].map(([x,y,z])=>localOffset(p.pelvis,x,y,z));
-    pixelPolygon(c,dragonBody,pal.outline);
-    pixelPolygon(c,dragonBody.map(q=>({x:Math.round(p.pelvis.x+(q.x-p.pelvis.x)*.82),y:Math.round(p.pelvis.y+(q.y-p.pelvis.y)*.82)})),pal.body);
-    // A single broad back light, one cool belly plate and a defined neck
-    // transition supply volume without adding insect-like body rings.
-    pixelPolygon(c,[[-5,-7,1],[4,-8,1],[6,1,0],[2,8,0],[-3,5,0]].map(([x,y,z])=>localOffset(p.pelvis,x,y,z)),pal.light);
-    pixelPolygon(c,[[-4,8,0],[3,8,0],[4,17,0],[1,20,0],[-2,17,0]].map(([x,y,z])=>localOffset(p.pelvis,x,y,z)),pal.shade);
-    // The raised neck and wedge muzzle make the species read as a dragon even
-    // from the side; the eye stays on the head joint for the complete turn.
-    link('chest','neck',8,pal.outline); link('chest','neck',5,pal.body);
-    blob(c,p.head,7,6,pal.outline); blob(c,p.head,5,4,pal.light);
-    link('head','snout',5,pal.outline); link('head','snout',3,pal.face);
-    link('head','jaw',4,pal.shade);
-    pixel(c,p.snout,-2,-1,4,1,pal.accent);
-    headEye('eyeL'); headEye('eyeR');
-    // Folded butterfly sails remain broad and attached; the spots are a pair
-    // of large wing eyespots, not little scales repeated over every panel.
-    for (const side of ['L', 'R']) {
-      const root = p[`wingRoot${side}`], tip = p[`wingTip${side}`], finger = p[`wingFinger${side}`];
-      if (!root || !tip || !finger) continue;
-      const sign = root.x <= p.chest.x ? -1 : 1;
-      const shoulder = { x: root.x + (tip.x - root.x) * .42, y: root.y + (tip.y - root.y) * .42 };
-      const crown = { x: tip.x + sign * 2, y: tip.y - 12 };
-      // Resolved sail silhouette: one upper wing and one tucked lower lobe.
-      const sail = [root, finger, tip, crown, shoulder];
-      pixelPolygon(c, sail, pal.outline);
-      pixelPolygon(c, sail.map(point => ({ x: root.x + (point.x - root.x) * .82, y: root.y + (point.y - root.y) * .82 })), pal.shade);
-      const lowerLobe = [root, finger, { x: finger.x - sign * 4, y: finger.y + 4 }, { x: root.x - sign * 2, y: root.y + 6 }];
-      pixelPolygon(c, lowerLobe, pal.body);
-      link(`wingRoot${side}`, `wingTip${side}`, 2.5, pal.light);
-      const spot = { x: root.x + (tip.x - root.x) * .48 + (finger.x - root.x) * .18, y: root.y + (tip.y - root.y) * .48 + (finger.y - root.y) * .18 };
-      blob(c, spot, 3.2, 3.5, pal.accent); blob(c, spot, 1.1, 1.5, pal.face);
-      pixel(c, tip, -1, -2, 2, 2, pal.light);
-      for (const [a, b, paw] of [[`shoulder${side}`, `elbow${side}`, `frontPaw${side}`], [`hip${side}`, `knee${side}`, `rearPaw${side}`]]) { link(a, b, 4.5, pal.outline); link(a, b, 3, pal.body); link(b, paw, 3, pal.shade); pixel(c,p[paw],-2,0,4,2,pal.accent); }
-    }
-    // The distal tail curls like the reference's banded lizard tail.
-    link('tailBase','tailTip',7,pal.outline); link('tailBase','tailTip',4,pal.body);
-    const tailBand=localOffset(p.tailTip,0,0,1); blob(c,tailBand,3,2,pal.accent); pixel(c,tailBand,-1,-1,2,1,pal.light);
+    const clipName=model.clips[action]?action:'idle';
+    const clip=model.clips[clipName];
+    const frame=Number.isFinite(actor.poseTime)?Math.max(0,Math.min(1,actor.poseTime))*(clip.length-1):poseFrame(actor,time,model,clipName);
+    const dragonPose=suppliedPose||poseAt(model,clipName,frame);
+    drawBlinkyMonarch(c,dragonPose,d,actor,model,clipName,frame);
   } else if (kind === 'evil_hand') {
-    // Lay the remains palm-down: short jagged wrist stump behind one broad
-    // palm, four distinct finger bones reaching forward, and a thumb hooked
-    // outward. This removes the round central mark that collapsed into an
-    // eye-on-a-stalk at native scale. All shapes turn in local facing space.
-    const handPoint=(origin,x,y,z=0)=>{const q=projectPoint([x,y*1.55,z],d);return{x:Math.round(origin.x+q.x),y:Math.round(origin.y+q.y)}};
-    const articulatedPoint = name => {
-      const current = pose[name];
-      if (!current) return null;
-      return handPoint(palm,current[0]-pose.palm[0],current[1]-pose.palm[1],current[2]-pose.palm[2]);
-    };
-    const palm=p.palm;
-    const wrist=p.wrist||palm;
-    const stump=[[-5,-2,0],[-3,-7,0],[3,-7,0],[5,-2,0],[5,4,0],[-5,4,0]].map(([x,y,z])=>handPoint(wrist,x,y,z));
-    pixelPolygon(c,stump,pal.outline);pixelPolygon(c,stump.map(q=>({x:Math.round(wrist.x+(q.x-wrist.x)*.68),y:Math.round(wrist.y+(q.y-wrist.y)*.68)})),pal.shade);
-    const palmShape=[[-12,-8,0],[-10,-12,0],[-5,-14,0],[5,-14,0],[11,-10,0],[13,-3,0],[10,5,0],[5,9,0],[-5,9,0],[-10,5,0],[-13,-2,0]].map(([x,y,z])=>handPoint(palm,x,y,z));
-    pixelPolygon(c,palmShape,pal.outline);
-    pixelPolygon(c,palmShape.map(q=>({x:Math.round(palm.x+(q.x-palm.x)*.78),y:Math.round(palm.y+(q.y-palm.y)*.78)})),pal.body);
-    pixelPolygon(c,[[-7,-8,1],[0,-10,1],[6,-6,1],[2,-2,1],[-6,-2,1]].map(([x,y,z])=>handPoint(palm,x,y,z)),pal.light);
-    // Four tapered fingers, gathered into the same broad palm instead of
-    // individually outlined capsules. Their uneven lengths sell a crawling
-    // planted hand rather than a floating eyeball.
-    for(let i=0;i<4;i++){
-      const base=articulatedPoint(`finger${i}`), mid=articulatedPoint(`finger${i}Mid`), tip=articulatedPoint(`finger${i}Tip`);
-      if(!base||!mid||!tip)continue;
-      const dx=tip.x-base.x,dy=tip.y-base.y,length=Math.max(1,Math.hypot(dx,dy)),nx=-dy/length,ny=dx/length;
-      const shape=[{x:base.x+nx*2,y:base.y+ny*2},{x:base.x-nx*2,y:base.y-ny*2},{x:mid.x-nx*1.6,y:mid.y-ny*1.6},{x:tip.x,y:tip.y},{x:mid.x+nx*1.4,y:mid.y+ny*1.4}];
-      pixelPolygon(c,shape,pal.outline);
-      const center=shape.reduce((sum,q)=>({x:sum.x+q.x/shape.length,y:sum.y+q.y/shape.length}),{x:0,y:0});
-      pixelPolygon(c,shape.map(q=>({x:Math.round(center.x+(q.x-center.x)*.64),y:Math.round(center.y+(q.y-center.y)*.64)})),pal.body);
-      pixel(c,mid,-1,0,2,1,pal.shade);
-    }
-    const thumbBase=articulatedPoint('thumbBase'),thumbTip=articulatedPoint('thumbTip');
-    const thumb=thumbBase&&thumbTip?[handPoint(palm,-9,-8,0),handPoint(palm,-14,-5,0),thumbBase,thumbTip,handPoint(palm,-12,0,0),handPoint(palm,-7,-2,0)]:[];
-    pixelPolygon(c,thumb,pal.outline);
-    if(thumb.length){const center=thumb.reduce((sum,q)=>({x:sum.x+q.x/thumb.length,y:sum.y+q.y/thumb.length}),{x:0,y:0});pixelPolygon(c,thumb.map(q=>({x:Math.round(center.x+(q.x-center.x)*.7),y:Math.round(center.y+(q.y-center.y)*.7)})),pal.body);}
-    pixel(c,handPoint(palm,-15,0,1),-1,-1,2,1,pal.light);
+    const clipName=model.clips[action]?action:'idle',clip=model.clips[clipName];
+    const frame=Number.isFinite(actor.poseTime)?Math.max(0,Math.min(1,actor.poseTime))*(clip.length-1):poseFrame(actor,time,model,clipName);
+    drawCrawlingHand(c,suppliedPose||poseAt(model,clipName,frame),d,model,clipName,frame,actor);
   } else if (kind === 'eye_tentacle') {
     // One tall fleshy stalk runs continuously from a grounded root collar into
     // the bulb. Leave the rig's side tendril joints available to animation,
@@ -706,12 +676,12 @@ function drawEldritch(c, actor, time, model, suppliedPose) {
     blob(c, p.base, 9, 4, pal.outline);
     blob(c, p.base, 7, 3, pal.shade);
     blob(c, p.base, 5, 2, pal.body);
-    link('base', 'stem1', 13, pal.outline); link('base', 'stem1', 10, pal.shade); link('base', 'stem1', 7, pal.body);
-    link('stem1', 'stem2', 11, pal.outline); link('stem1', 'stem2', 8, pal.body); link('stem1', 'stem2', 4, pal.shade);
-    link('stem2', 'stem3', 10, pal.outline); link('stem2', 'stem3', 7, pal.body); link('stem2', 'stem3', 3, pal.light);
-    link('stem3', 'eye', 9, pal.outline); link('stem3', 'eye', 6, pal.shade); link('stem3', 'eye', 4, pal.body);
-    blob(c, p.stem1, 5, 4, pal.shade); pixel(c, p.stem1, -3, -2, 5, 1, pal.light);
-    blob(c, p.stem2, 4, 3, pal.shade); pixel(c, p.stem2, -2, -2, 4, 1, pal.light);
+    const path=[p.base,p.stem1,p.stem2,p.stem3,p.eye];
+    let scratch=jadeScratch.get(model);if(!scratch){scratch={curve:curveScratch(),ribbon:ribbonScratch(),radii:[]};jadeScratch.set(model,scratch);}
+    const curve=roundedVinePolyline(path,scratch.curve,{trimLimit:8,fraction:.49,cornerDot:.999,asymmetric:true}),q=curve.points,n=curve.count,r=scratch.radii;
+    for(let i=0;i<n;i++)r[i]=6.5-2.1*q[i].u/(path.length-1);
+    const ribbon=prepareVineRibbon(q,n,scratch.ribbon);
+    paintVineRibbon(c,q,n,r,ribbon,pal.outline);paintVineRibbon(c,q,n,r,ribbon,pal.shade,{inset:1});paintVineRibbon(c,q,n,r,ribbon,pal.body,{inset:2,lift:-.55});paintVineRibbon(c,q,n,r,ribbon,pal.light,{highlight:true,lift:-1});
     // Large armored eye bulb with a warm vertical slit, echoing the linked
     // source model's dark lid and bright orange eye.
     blob(c, p.eye, 13, 12, pal.outline);
@@ -726,62 +696,77 @@ function drawEldritch(c, actor, time, model, suppliedPose) {
       pixel(c, p.eye, 2, -3, 1, 2, pal.light);
     }
   } else if (kind === 'jade_tentacle') {
-    // A single tapered stalk echoes the long jade tendril in the reference.
-    // Segment joints overlap into one silhouette; the old tiny side barbs
-    // looked like arms and made the creature read as a little humanoid.
-    // Keep the single rooted tendril, but give its anatomy a readable weight:
-    // a flared foot, broad lower stem, gradual taper, and a rounded crown that
-    // hooks down. Local-space bends rotate with the existing eight-view rig.
-    const bend1=projectPoint([pose.segment1[0]+5,pose.segment1[1],pose.segment1[2]],d);
-    const bend2=projectPoint([pose.segment2[0]+8,pose.segment2[1]+1,pose.segment2[2]],d);
-    const bend3=projectPoint([pose.segment3[0]+7,pose.segment3[1]+1,pose.segment3[2]],d);
-    const path=[p.base,bend1,p.segment1,bend2,p.segment2,bend3,p.segment3,p.tip];
-    for(let i=0;i<path.length-1;i++){
-      const t=i/(path.length-1),width=17-t*7,a=path[i],b=path[i+1];
-      paintLink(c,a,b,width,pal.outline);
-      paintLink(c,{x:a.x,y:a.y-1},{x:b.x,y:b.y-1},Math.max(6,width-5),t<.36?pal.shade:pal.body);
-      paintLink(c,{x:a.x-1,y:a.y-2},{x:b.x-1,y:b.y-2},Math.max(2,width-10),pal.light);
+    // A planted, organic tentacle: one unbroken curved, shaded ribbon
+    // tapers into a hooked tip. No column of disconnected disks or joints.
+    const swing=action==='lash'?0:Math.sin(time*2.8)*.8;
+    const t=pose.tip,toRoot=v=>[(v[0]-root[0])*collapse,(v[1]-root[1])*collapse,1+(v[2]-root[2])*collapse],hook=projectPoint(toRoot([t[0]+2+swing,t[1]+4,t[2]+1]),d),point=projectPoint(toRoot([t[0]+3+swing,t[1]+9,t[2]-4]),d);
+    const path=[p.base,p.segment1,p.segment2,p.segment3,p.tip,hook,point];
+    let scratch=jadeScratch.get(model);if(!scratch){scratch={curve:curveScratch(),ribbon:ribbonScratch(),radii:[]};jadeScratch.set(model,scratch);}
+    const curve=roundedVinePolyline(path,scratch.curve,{trimLimit:8,fraction:.49,cornerDot:.999,asymmetric:true}),q=curve.points,n=curve.count,r=scratch.radii;
+    for(let i=0;i<n;i++){const u=q[i].u/(path.length-1);r[i]=Math.max(.6,(1.1+7.4*(1-u)**.83)*Math.sqrt(collapse));}
+    const ribbon=prepareVineRibbon(q,n,scratch.ribbon);
+    blob(c,p.base,10,4,pal.outline);blob(c,p.base,8,3,pal.shade);blob(c,p.base,6,2.4,pal.body);
+    paintVineRibbon(c,q,n,r,ribbon,pal.outline);
+    paintVineRibbon(c,q,n,r,ribbon,pal.shade,{inset:1});
+    paintVineRibbon(c,q,n,r,ribbon,pal.body,{inset:2,lift:-.55});
+    paintVineRibbon(c,q,n,r,ribbon,pal.light,{highlight:true,lift:-1});
+    // Soft diagonal skin markings follow the actual local tangent, not
+    // dark transverse seams. An underside vent and a few jade speckles
+    // keep the texture grounded in the surface.
+    for(let i=1;i<=3;i++){const k=curve.original[i],a=q[k],b=q[Math.min(n-1,k+1)],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,rr=r[k];
+      pixelLine(c,{x:a.x+nx*rr*.43,y:a.y+ny*rr*.43},{x:a.x+dx/len*2+nx*rr*.73,y:a.y+dy/len*2+ny*rr*.73},pal.shade,1);
+      if(collapse>.4)pixel(c,a,Math.round(-nx*rr*.45),Math.round(-ny*rr*.45),1,1,pal.light);
     }
-    // Three short oblique color breaks suggest soft segmented flesh without
-    // dividing the stalk into separate stacked rings.
-    for(const [joint,offset] of [[p.segment1,-1],[p.segment2,1],[p.segment3,-1]]){
-      paintLink(c,{x:joint.x-3,y:joint.y+offset+1},{x:joint.x+2,y:joint.y+offset-1},2,pal.shade);
-      paintLink(c,{x:joint.x-2,y:joint.y+offset},{x:joint.x+1,y:joint.y+offset-2},1,pal.light);
-    }
-    // Crown mass is the broadest point. A small luminous eye/node remains
-    // tucked into its front while the narrow end bends down from the crown.
-    blob(c,p.tip,9,8,pal.outline);blob(c,p.tip,7,6,pal.body);
-    pixel(c,p.tip,-5,-4,7,2,pal.light);pixel(c,p.tip,-4,-2,5,2,pal.shade);
-    if(d!==4){
-      blob(c,p.tip,3,3,pal.outline);blob(c,p.tip,2,2,pal.accent);
-      pixel(c,p.tip,-1,-1,1,2,pal.eye);pixel(c,p.tip,1,-2,1,1,pal.light);
-    }
-    const curl=projectPoint([pose.tip[0]+6,pose.tip[1]+1,pose.tip[2]-2],d);
-    const point=projectPoint([pose.tip[0]+7,pose.tip[1]+2,pose.tip[2]-8],d);
-    paintLink(c,p.tip,curl,7,pal.outline);paintLink(c,p.tip,curl,5,pal.body);paintLink(c,{x:p.tip.x,y:p.tip.y-2},{x:curl.x,y:curl.y-2},2,pal.light);
-    paintLink(c,curl,point,5,pal.outline);paintLink(c,curl,point,3,pal.body);paintLink(c,{x:curl.x,y:curl.y-1},{x:point.x,y:point.y-1},1,pal.accent);
-    blob(c,p.base,8,4,pal.outline);blob(c,p.base,6,3,pal.shade);blob(c,p.base,4,2,pal.body);pixel(c,p.base,-2,-1,4,1,pal.light);
+    if(collapse>.15)blob(c,hook,2.3*Math.sqrt(collapse),2*Math.sqrt(collapse),pal.body);
   } else if (kind === 'archangel') {
-    const profile = d === 2 || d === 6;
-    if (profile) {
-      const side = p.wingRootL.depth > p.wingRootR.depth ? 'L' : 'R', sign = d === 2 ? 1 : -1;
-      archangelWing(c,p[`wingRoot${side}`],p[`wingMid${side}`],p[`wingTip${side}`],sign,pal);
-    } else for (const side of ['L','R']) {
-      const sign = p[`wingRoot${side}`].x <= p.chest.x ? -1 : 1;
-      archangelWing(c,p[`wingRoot${side}`],p[`wingMid${side}`],p[`wingTip${side}`],sign,pal);
-    }
-    for (const side of ['L', 'R']) {
-      link(`shoulder${side}`, `elbow${side}`, 6, pal.outline); link(`shoulder${side}`, `elbow${side}`, 4, pal.body);
-      link(`elbow${side}`, `hand${side}`, 4, pal.shade); pixel(c,p[`hand${side}`],-2,-1,4,2,pal.light);
-      link(`hip${side}`, `knee${side}`, 6, pal.outline); link(`hip${side}`, `knee${side}`, 4, pal.body);
-      link(`knee${side}`, `foot${side}`, 4, pal.shade);
-    }
-    bodyMass(c, p.pelvis, 8, 8, pal); pixel(c,p.pelvis,-5,2,10,8,pal.shade); pixel(c,p.pelvis,-3,2,6,9,pal.light);
-    bodyMass(c, p.chest, 9, 10, pal); blob(c,{x:p.chest.x,y:p.chest.y-1},7,7,pal.face);
-    pixel(c,p.chest,-8,-3,6,5,pal.accent);pixel(c,p.chest,3,-3,6,5,pal.accent);
-    link('chest', 'neck', 7, pal.outline); link('chest', 'neck', 5, pal.body); bodyMass(c, p.head, 6, 7, pal); headEye('eyeL'); headEye('eyeR');
-    if(profile){blob(c,p.halo,3,6,pal.outline);blob(c,p.halo,2,4,pal.accent);}else{blob(c, p.halo, 10, 2, pal.outline); blob(c,p.halo,8,1,pal.accent);blob(c, p.halo, 5, 1, pal.light);}
-    link('handR', 'swordTip', 4, pal.outline); link('handR','swordTip',2,pal.accent);
+    const profile=d===2||d===6,rear=d>=3&&d<=5;
+    const ordered=['L','R'].sort((a,b)=>p['shoulder'+a].depth-p['shoulder'+b].depth),far=ordered[0],near=ordered[1];
+    const wing=side=>{const root=p['wingRoot'+side],mid=p['wingMid'+side],tip=p['wingTip'+side];
+      // In profile, both wings trail behind the actual facing. In back
+      // views the projected x sign reverses naturally from the bone anchors.
+      const sign=profile?(d===2?1:-1):(root.x<=p.chest.x?-1:1);
+      if(profile){const shift=v=>({...v,x:v.x+sign*3});archangelWing(c,shift(root),shift(mid),shift(tip),sign,pal,true);}
+      else archangelWing(c,root,mid,tip,sign,pal,false);};
+    const limbSide=side=>{
+      link('shoulder'+side,'elbow'+side,7,pal.outline);link('shoulder'+side,'elbow'+side,5,pal.body);
+      link('elbow'+side,'hand'+side,5,pal.outline);link('elbow'+side,'hand'+side,3,pal.shade);
+      pixel(c,p['hand'+side],-2,-1,4,2,pal.light);
+      link('hip'+side,'knee'+side,7,pal.outline);link('hip'+side,'knee'+side,5,pal.body);
+      link('knee'+side,'foot'+side,5,pal.outline);link('knee'+side,'foot'+side,3,pal.shade);
+    };
+    const shoulder=side=>{const a=p['shoulder'+side],sign=profile?(side===near?(d===2?-1:1):(d===2?1:-1)):(a.x<=p.chest.x?-1:1);
+      const v=(x,y)=>({x:a.x+x*sign,y:a.y+y});
+      const edge=[v(-3,-4),v(1,-6),v(5,-4),v(7,-1),v(5,4),v(2,6),v(-3,3)];
+      pixelPolygon(c,edge,pal.outline);pixelPolygon(c,[v(-2,-3),v(1,-5),v(5,-3),v(6,-1),v(4,3),v(1,5),v(-2,2)],pal.body);
+      pixelPolygon(c,[v(-2,-3),v(1,-5),v(5,-3),v(3,-1),v(-1,0)],pal.light);
+      pixelPolygon(c,[v(1,0),v(5,-2),v(4,3),v(1,4)],pal.shade);
+    };
+    if(!rear){wing(far);if(!profile)wing(near);}
+    limbSide(far);
+    if(profile)shoulder(far);
+    bodyMass(c,p.pelvis,profile?8:8,8,pal);
+    pixel(c,p.pelvis,-5,2,10,8,pal.shade);pixel(c,p.pelvis,-3,2,6,9,pal.light);
+    // Keep a broad side breastplate, rather than slimming the profile to the
+    // elbow axes. The back wears the darker armor rather than a front stamp.
+    bodyMass(c,p.chest,profile?9.5:10,10,pal);
+    const x=p.chest.x,y=p.chest.y;
+    pixelPolygon(c,[{x:x-7,y:y-5},{x:x-4,y:y-8},{x:x+5,y:y-8},{x:x+8,y:y-4},{x:x+6,y:y+5},{x:x,y:y+9},{x:x-6,y:y+4}],pal.outline);
+    pixelPolygon(c,[{x:x-6,y:y-4},{x:x-3,y:y-7},{x:x+4,y:y-7},{x:x+7,y:y-4},{x:x+5,y:y+4},{x:x,y:y+7},{x:x-5,y:y+3}],rear?pal.body:pal.face);
+    pixelPolygon(c,[{x:x-5,y:y-4},{x:x-2,y:y-6},{x:x+3,y:y-6},{x:x+5,y:y-3},{x:x,y:y+1},{x:x-4,y:y-1}],rear?pal.shade:pal.light);
+    limbSide(near);
+    // Both pauldrons overlap the breastplate at front/back, with the near
+    // pauldron last at diagonals. Wings sit over the rear armor attachment.
+    if(!profile)shoulder(far);shoulder(near);
+    if(rear){wing(far);wing(near);}else if(profile){wing(near);shoulder(near);}
+    link('chest','neck',7,pal.outline);link('chest','neck',5,pal.body);
+    bodyMass(c,p.head,profile?6.4:6,7,pal);
+    if(!rear){headEye('eyeL');headEye('eyeR');}
+    // Horizontal luminous aureole is a world-horizontal circle, so rotating
+    // the body never converts it into a strange upright blue line.
+    const ring=Array.from({length:16},(_,i)=>({x:p.halo.x+8*Math.cos(i*Math.PI/8),y:p.halo.y+2.4*Math.sin(i*Math.PI/8)}));
+    for(let i=0;i<16;i++)paintLink(c,ring[i],ring[(i+1)%16],2,pal.outline);
+    for(let i=0;i<16;i++)paintLink(c,ring[i],ring[(i+1)%16],1,i<8?'#dbece7':pal.light);
+    link('handR','swordTip',4,pal.outline);link('handR','swordTip',2,pal.accent);
   } else if (kind === 'cave_monster') {
     // Six articulated, dark-sided amber legs and three armored body masses.
     // Ivory claw points and the broad jaw separate the front from the tapered rear.
@@ -822,24 +807,46 @@ function drawEldritch(c, actor, time, model, suppliedPose) {
     blob(c,p.head,7,5,pal.outline);blob(c,p.head,5,3,pal.body);pixel(c,p.head,-4,-1,8,1,pal.light);
     headEye('eyeL'); headEye('eyeR');
   } else if (kind === 'spore') {
-    // The linked model is one violet spore-ball with irregular quills. A
-    // single filled silhouette keeps the spikes rooted in its body instead
-    // of reading as eight outlined UI rays.
-    const center = p.core;
-    const radii = [22,11,19,11,24,11,19,11,22,11,20,11,24,11,19,11];
-    const outline = radii.map((radius,i)=>{const a=-Math.PI/2+i*Math.PI/8;return{x:Math.round(center.x+Math.cos(a)*radius),y:Math.round(center.y+Math.sin(a)*radius*.96)}});
-    pixelPolygon(c, outline, pal.outline);
-    pixelPolygon(c, outline.map(q=>({x:Math.round(center.x+(q.x-center.x)*.84),y:Math.round(center.y+(q.y-center.y)*.84)})), pal.shade);
-    // Read as a fungal fruiting body rather than another floating eye: a
-    // pale central pore, broad cap lobes and a few spore flecks replace the
-    // eye and facial highlights while keeping the established star rim.
-    blob(c, center, 12, 9, pal.outline); blob(c, center, 10, 7, pal.body);
-    // Asymmetric cap/gill marks and dispersed pores avoid a centered pupil
-    // shape, which made the original spore read like another eye creature.
-    blob(c, {x:center.x-3,y:center.y-4}, 6, 3, pal.sporeMid);
-    pixel(c, center, -6, -3, 4, 1, pal.sporeGlow); pixel(c, center, -4, -1, 4, 1, pal.light);
-    pixel(c, center, 2, 3, 4, 1, pal.shade);
-    for (const [x,y] of [[-9,1],[7,-5],[9,1],[-5,6],[1,7],[5,-2]]) pixel(c, center, x, y, 1, 1, pal.sporeGlow);
+    const center=p.core,phase=time*2.6+(Number(actor.id)||0)*.17;
+    const strike=actor.eldritchStrike>0,wind=actor.eldritchWindup>0,recover=actor.eldritchRecovery>0;
+    const squash=wind?1-.16*(1-actor.eldritchWindup/(actor.eldritchAim?.duration||.9)):strike?.78:recover?.78+.22*(1-actor.eldritchRecovery/(actor.eldritchRecoveryDuration||1.3)):1;
+    const pulse=(1+.105*Math.sin(phase))*squash;
+    const radii=[22,11,19,11,24,11,19,11,22,11,20,11,24,11,19,11];
+    const outline=radii.map((r,i)=>{const a=-Math.PI/2+i*Math.PI/8,wave=1+.11*Math.sin(phase*1.7+i*.8);return{x:Math.round(center.x+Math.cos(a)*r*pulse*wave),y:Math.round(center.y+Math.sin(a)*r*.96*pulse*(1+.035*Math.cos(phase*1.9-i)))}} );
+    c.save();c.translate(center.x,center.y);c.scale(pulse,pulse);c.translate(-center.x,-center.y);
+    const ring=(back)=>{for(let i=0;i<8;i++){const a=phase*.64+i*Math.PI/4,depth=Math.sin(a);if((depth<0)!==back)continue;const u=1+.17*Math.sin(phase*1.4+i),x=center.x+Math.cos(a)*(23+3*Math.sin(phase+i)),y=center.y+depth*15-3*Math.sin(phase+i*2);const r=u>1.06?2:1;
+      blob(c,{x,y},r,r, i%3===0?pal.sporeGlow:pal.accent);
+      if(i%3===0)pixel(c,{x,y},0,-1,1,1,pal.eye);
+    }};
+    ring(true);c.restore();
+    pixelPolygon(c,outline,pal.outline);
+    pixelPolygon(c,outline.map(q=>({x:Math.round(center.x+(q.x-center.x)*.84),y:Math.round(center.y+(q.y-center.y)*.84)})),pal.shade);
+    // Purple, tapered surface protrusions are genuine angular faces on
+    // the organic rim. Their independent phase pushes outward, no detached
+    // spikes or enlarged gameplay radius.
+    for(let i=0;i<16;i+=2){
+      const a=outline[(i+15)%16],b=outline[i],d=outline[(i+1)%16];
+      const inner=q=>({x:center.x+(q.x-center.x)*.6,y:center.y+(q.y-center.y)*.6});
+      const l=inner(a),r=inner(d),tip={x:center.x+(b.x-center.x)*.91,y:center.y+(b.y-center.y)*.91};
+      const ridge={x:(l.x+r.x)*.5,y:(l.y+r.y)*.5};
+      pixelPolygon(c,[l,tip,r,ridge],pal.sporeMid);
+      pixelPolygon(c,[l,tip,{x:ridge.x,y:ridge.y-1}],i%4===0?pal.sporeGlow:pal.light);
+    }
+    c.save();c.translate(center.x,center.y);c.scale(pulse,pulse);c.translate(-center.x,-center.y);
+    blob(c,center,12,9,pal.outline);blob(c,center,10,7,pal.body);
+    blob(c,{x:center.x-3,y:center.y-4},6,3,pal.sporeMid);
+    pixel(c,center,-6,-3,4,1,pal.sporeGlow);pixel(c,center,-4,-1,4,1,pal.light);pixel(c,center,2,3,4,1,pal.shade);
+    for(let i=0;i<7;i++){const a=i*2.4+phase*.16,r=5+(i%3)*2;pixel(c,center,Math.cos(a)*r,Math.sin(a)*r*.75,1,1,i%3===0?pal.accent:pal.sporeGlow);}
+    ring(false);c.restore();
+    // Actual burst contact blooms into a violet respiratory cloud. A
+    // deterministic 24-particle ring dissipates during native recovery.
+    const age=strike?Math.max(0,.24-actor.eldritchStrike):recover?.24+Math.max(0,(actor.eldritchRecoveryDuration||1.3)-actor.eldritchRecovery):Infinity;
+    if(actor.eldritchBurstCloud&&age<1.28){
+      const prog=Math.min(1,age/1.12),fade=(1-prog)*.54;
+      c.save();for(let i=0;i<24;i++){const a=i*2.39996,rr=(9+34*prog)*(0.63+(i%5)*.09),x=center.x+Math.cos(a)*rr,y=center.y+Math.sin(a)*rr*.64-6*prog;c.globalAlpha=fade*(.65+(i%4)*.10);blob(c,{x,y},3+5*prog,2+4*prog,i%3===0?pal.sporeGlow:pal.sporeMid);if(i%3===0){c.globalAlpha=fade;pixel(c,{x,y},-1,-1,1,1,pal.accent);}}
+      c.restore();
+    }
+
   }
   return p;
 }
@@ -881,7 +888,7 @@ const defaults = {
 };
 
 export const CREATURE_PACK = {
-  subjects: Object.fromEntries(Object.keys(MODELS).map(kind => [kind, subject(kind)])),
+  subjects: {...Object.fromEntries(Object.keys(MODELS).map(kind => [kind, subject(kind)])),archangel:REMADE_CREATURE_SUBJECTS.archangel},
   defaults,
   events: [
     { name: 'Corrupted Eye', audioCue: 'An eye in the violet dark', kind: 'arcane_eye', count: 1, hp: 170, speed: 43, damage: 17, weight: 7, devOnly: true, environment: 'caverns', verse: 'A lone eye drifts through the violet dark.\nIts bright pupil turns toward the light.', tip: 'Break line of sight during its ray windup.' },
@@ -893,8 +900,7 @@ export const CREATURE_PACK = {
     { name: 'Feathers above the ridge', kind: 'flying_raptor', count: 2, hp: 110, speed: 84, damage: 16, weight: 6, devOnly: true, verse: 'A sharp shadow banks overhead.\nTwin wings circle the ridge.', tip: 'The raptor circles once before its diving pass.' },
     { name: 'The fallen aureole', kind: 'archangel', count: 1, hp: 230, speed: 52, damage: 21, weight: 3, devOnly: true, environment: 'temple', verse: 'A pale halo dims as the wings open.\nSomething bright has fallen from above.', tip: 'Interrupt the slow radiant strike.' },
     { name: 'A smaller watcher', kind: 'watcher', count: 2, hp: 125, speed: 48, damage: 13, weight: 6, devOnly: true, environment: 'caverns', verse: 'Two sentry eyes drift through the dark.\nTheir violet light scans the cave.', tip: 'Their gaze needs a clear line and a full warning.' },
-    { name: 'Cave shell-breakers', kind: 'cave_monster', count: 2, hp: 155, speed: 59, damage: 19, weight: 6, devOnly: true, environment: 'caverns', verse: 'Rock plates grind against the floor.\nThe hulking pair turn toward your steps.', tip: 'The heavy pounce has a longer recovery.' },
-    { name: 'The old tree wakes', kind: 'tree_ent', count: 1, hp: 280, speed: 31, damage: 25, weight: 4, devOnly: true, environment: 'forest', verse: 'Roots pull free of the soil.\nAn elder stands beneath the canopy.', tip: 'Stay clear of its wide branch slam.' },
+    { name: 'The old tree wakes', kind: 'forest_golem', count: 1, hp: 206, speed: 37, damage: 19, weight: 4, devOnly: true, environment: 'forest', verse: 'Roots pull free of the soil.\nA guardian stands beneath the canopy.', tip: 'Dodge its warned heavy strike and spreading roots.' },
     { name: 'Brilliant spores at dusk', kind: 'spore', count: 4, hp: 80, speed: 0, damage: 8, weight: 7, devOnly: true, environment: 'swamp', verse: 'Soft lights gather over the marsh.\nA drifting bloom shakes out its dust.', tip: 'Move before the powder cloud bursts.' },
   ],
   onSpawn(game, event, groupActors) {
@@ -943,5 +949,5 @@ function act(game, actor, target, dt, livingTargets) {
 }
 
 export function validateEldritchRig(model) { return validate(model); }
-export function defaultEldritchRig(kind) { if (!MODELS[kind]) throw new Error(`Unknown eldritch creature: ${kind}`); return clone(MODELS[kind]); }
-export function renderEldritchPreview(c, kind, actor, time, model = MODELS[kind]) { return drawEldritch(c, actor, time, model); }
+export function defaultEldritchRig(kind) { if(kind==='archangel')return REMADE_CREATURE_SUBJECTS.archangel.defaults();if (!MODELS[kind]) throw new Error(`Unknown eldritch creature: ${kind}`); return clone(MODELS[kind]); }
+export function renderEldritchPreview(c, kind, actor, time, model) { if(kind==='archangel')return REMADE_CREATURE_SUBJECTS.archangel.draw(c,actor,time,model);return drawEldritch(c, actor, time, model||MODELS[kind]); }

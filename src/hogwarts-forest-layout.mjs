@@ -193,7 +193,7 @@ export const FOREST_GRAVE_POINTS=Object.freeze([[-75,-47],[-18,-61],[58,-46],[-6
 // Fixed native encounters re-use standard defeat/hibernate clocks and web
 // behavior. Clearings are home landmarks, not instant fight triggers.
 export const FOREST_ENCOUNTERS=Object.freeze([
- {id:'waystone',center:waystone,when:'dusk',notice:'The Lantern Waystone stirs. Something remembers the path.',members:[{kind:'ghost',at:[4700,-6030]},{kind:'ghost',at:[4810,-6040]},{kind:'ghost',at:[4730,-5980]}]},
+ {id:'waystone',center:waystone,when:'dusk',notice:'The Lantern Waystone stirs. Something remembers the path.',members:[{kind:'ghost',at:[4700,-6030]},{kind:'restless_wraith',at:[4810,-6040]},{kind:'ghost',at:[4730,-5980]}]},
  {id:'grave-rise',center:graves,when:'night',notice:'The Forgotten Graves creak. The dead are rising.',members:[{kind:'skeleton',at:[5170,-6320],rise:true},{kind:'skeleton_unarmed',at:[5295,-6335],rise:true},{kind:'zombie',at:[5310,-6220],rise:true},{kind:'zombie',at:[5170,-6250],rise:true},{kind:'skeleton_unarmed',at:[5240,-6380],rise:true}]},
  {id:'silkwood',center:silkwood,when:'all',notice:'Threads shiver overhead. The Silkwood spiders descend.',members:[{kind:'spider',at:[5668,-5900]},{kind:'baby_spider',at:[5690,-5790]},{kind:'spider',at:[5520,-5780]},{kind:'spider_egg',at:[5737,-5840]},{kind:'spider',at:[5640,-5730]},{kind:'baby_spider',at:[5540,-5925]}]},
  {id:'cold-hollow',center:hollow,when:'night',notice:'The Cold Hollow falls silent. A Dementor is near.',members:[{kind:'ghost',at:[5200,-5510],dementor:true},{kind:'ghost',at:[5330,-5630]},{kind:'ghost',at:[5310,-5520]}]},

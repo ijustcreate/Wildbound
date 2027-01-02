@@ -1,3 +1,4 @@
+import {retiredTreeEntKind} from './retired-tree-ent.mjs';
 import { StudioProjects } from './studio-projects.mjs';
 import {wildRoutines,routineByKind} from './wild-roaming.mjs';
 import {CameraEditor} from './camera-editor.mjs';
@@ -913,7 +914,7 @@ export class Designer {
         const m=event.mystery??=structuredClone(MYSTERY_EVENTS[0].mystery);
         const section=element('section');section.className='event-builder-section';section.append(element('h3','Two-stage mystery'),element('p','Stage 1 spawns a target at a safe point near these map coordinates. Stage 2 creates an investigation object near the game board. Rewards only unlock after investigation.'));
         this.field(section,'First objective',m,'goal',{options:['defeat','recover']});
-        this.field(section,'Target creature',m,'enemy',{options:Object.keys(creatures)});
+        this.field(section,'Target creature',m,'enemy',{options:Object.keys(creatures).filter(kind=>!retiredTreeEntKind(kind))});
         this.field(section,'Clue item appearance',m,'item',{options:Object.keys(this.items)});
         for(const key of ['targetName','location','stageOne','stageTwo','finalName'])this.field(section,key,m,key);
         for(const key of ['x','y'])this.field(section,key,m,key,{min:64,max:1536,step:16});
@@ -928,7 +929,7 @@ export class Designer {
       }
       if(event.type!=='villager_camp'){
       this.field(fields, "Creature", event, "kind", {
-        options: Object.keys(creatures),
+        options: Object.keys(creatures).filter(kind=>!retiredTreeEntKind(kind)),
       });
       for (const k of ["count", "hp", "speed", "damage"])
         this.field(fields, k, event, k, {
@@ -947,7 +948,7 @@ export class Designer {
         this.button(head, "Delete", () => { enemies.splice(i, 1); this.render(); }).className = "quiet-button";
         card.append(head);
         const picker = element("div"); picker.className = "event-creature-picker";
-        this.field(picker, "Unit", enemy, "kind", { options: Object.keys(creatures), change: (value) => { const next = creatures[value]; if (!enemy.manualOverride && next) { enemy.hp = next.stats.hp; enemy.speed = next.stats.speed; enemy.damage = next.stats.damage; } this.render(); return true; } });
+        this.field(picker, "Unit", enemy, "kind", { options: Object.keys(creatures).filter(kind=>!retiredTreeEntKind(kind)), change: (value) => { const next = creatures[value]; if (!enemy.manualOverride && next) { enemy.hp = next.stats.hp; enemy.speed = next.stats.speed; enemy.damage = next.stats.damage; } this.render(); return true; } });
         this.field(picker, "Count", enemy, "count", { min: 1, max: 100, step: 1 }); card.append(picker);
         const summary = element("div", `HP ${enemy.hp}  ·  Speed ${enemy.speed}  ·  Damage ${enemy.damage}`); summary.className = "event-creature-summary"; card.append(summary);
         const overrides = element("details"); overrides.open = !!enemy.manualOverride;
@@ -957,7 +958,7 @@ export class Designer {
         for (const k of ["hp", "speed", "damage"]) this.field(overrideGrid, k, enemy, k, { min: 0, max: 1000 });
         overrides.append(overrideGrid); card.append(overrides); enemyPanel.append(card);
       });
-      this.button(enemyPanel, "+  Add creature", () => { const kind = this.kind in creatures ? this.kind : "lion", cfg = creatures[kind]; enemies.push({ kind, count: 1, manualOverride: false, hp: cfg.stats.hp, speed: cfg.stats.speed, damage: cfg.stats.damage }); this.render(); }).className = "add-module-button";
+      this.button(enemyPanel, "+  Add creature", () => { const kind = retiredTreeEntKind(this.kind) ? "forest_golem" : this.kind in creatures ? this.kind : "lion", cfg = creatures[kind]; enemies.push({ kind, count: 1, manualOverride: false, hp: cfg.stats.hp, speed: cfg.stats.speed, damage: cfg.stats.damage }); this.render(); }).className = "add-module-button";
       this.dialog.append(enemyPanel);
       }else{const camp=element('section');camp.className='event-builder-section';camp.append(element('h3','Three campers'),element('p','Three randomly chosen campers gather around a fire. After their stories, April runs in and offers to follow the first player who invites her. Edit their pixel parts and colors in the Villager rig.'));this.dialog.append(camp);}
 

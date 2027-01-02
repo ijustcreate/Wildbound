@@ -1,3 +1,5 @@
+import {MAPLE_CHESS_NPC,MAPLE_CHESS_START,MAPLE_CHESS_END} from './maple-park-chess-config.mjs';
+import {openMapleChessTalk} from './maple-park-chess.mjs';
 import {pioneers} from './maple-heritage.mjs';
 import {give} from './items.mjs';
 import {courtSpeech} from './maple-visits.mjs';
@@ -9,7 +11,7 @@ import {queueSpots,currentTruck,truckAt} from './maple-visits.mjs';
 import {atHome,routines} from './maple-court-home.mjs';
 import {walkToward} from './maple-court-walk.mjs';
 import {tickEarlyBirdOwner} from './early-bird-service.mjs';
-import {X,Y,seats,cottages,lots,doorstep,inCottage,earlyBird} from './maple-court.mjs';
+import {X,Y,seats,cottages,lots,doorstep,inCottage,earlyBird,onCourt,parkChess} from './maple-court.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 const DAY_LENGTH=480; // Same cycle as the expedition clock.
 
@@ -32,7 +34,7 @@ const roster=[
  [4,'Tess Reed','bob','#e36753',true,[...reeds,[79,100],[77,100]],"First cup is on us. Sol thinks that means he can wear it.","I put one coin aside for a bigger jug. The rest goes to our treehouse."],
  [5,'Moe Lin','sidepart','#465e93',false,[[135,219],[133,195],[122,176],[123,169]],"Sylvie thinks I'm writing a love poem. It's a complaint about the bins.","I rhymed recycling with bicycling. The council deserves my best work."],
  [6,'Inez Moss','curls','#df9765',false,[[49,255],[49,287],[51,310],[29,310],[29,306]],"I run Early Bird, our little French bakery café. My sourdough starter Bert gets up earlier than I do.","Bert needs his supper before I can go to bed. He's mostly flour and opinions."],
- [7,'Otis Finch','sidepart','#708ba1',false,[[32,165],[56,162],[72,148],[74,132],[98,108]],"I've seen forty kinds of birds here. Forty-one if you count that dad quacking.","I keep a list of birds and a shorter list of people who borrow my binoculars."]
+ [7,'Otis Finch','sidepart','#708ba1',false,[[32,165],[56,162],[72,159],[90,159],[94.357142857,159.428571429]],"I've seen forty kinds of birds here. Forty-one if you count that dad quacking.","I keep a list of birds and a shorter list of people who borrow my binoculars."]
 ];
 const skin=['#c38861','#edb68a','#dda175','#cd9268','#945b44','#b87755','#804e39','#f0c3a4','#965c43','#ad7252','#ba7957','#ddaa7e','#ba7453','#e6b790'];
 const hairColors=['#533830','#a1492f','#7a4532','#9c553e','#292432','#523027','#342733','#cdc2ac','#38282e','#392b2b','#543338','#25222b','#64342c','#afa398'];
@@ -52,7 +54,7 @@ export const neighbors=roster.map(([lot,name,hair,shirt,kid,points,day,evening],
   lot===4?[[308,189],[45,131],[122,131]]:null;
  const indoor=familyRooms?{x:home.left+familyRooms[slot][0],y:home.top+familyRooms[slot][1]}:
   doorstep(home,lot===7?-36:-73,slot?24:-24);
- const departure=routines[lot][2]+slot*1.2,returnTime=routines[lot][3];
+ const departure=i===13?19:routines[lot][2]+slot*1.2,returnTime=i===13?MAPLE_CHESS_END:routines[lot][3];
  return {actor,home,walk,distance,lot,slot,day,evening,indoor,route,departure,returnTime};
 });
 export function standOpen(g){
@@ -60,7 +62,7 @@ export function standOpen(g){
  return t>=45&&t<207;
 }
 export function standBlocked(g,x,y,r){
- return standOpen(g)&&Math.abs(x-X(76))<43+r&&Math.abs(y-Y(101))<7+r;
+ return !g.trainTest?.finalGame?.western&&Math.abs(x-X(76))<43+r&&Math.abs(y-Y(101))<7+r;
 }
 export function residentAt(n,t){
  const {walk,distance,actor,slot,lot}=n;
@@ -98,6 +100,9 @@ function chat(actors,t){
  if(t%3<2.7)actors[beat%2].speech=conversation[beat%conversation.length];
 }
 function seatFor(g,i,t){
+ if(i===13&&t>=MAPLE_CHESS_START&&t<MAPLE_CHESS_END){
+  const seat=parkChess.chairs[0];return g.players?.some(p=>p.courtSeat===seat.id)?null:{...seat,approach:{x:seat.x,y:seat.y}};
+ }
  const seat=familySeats[i];
  if(!seat||!playTime(t)||g.players?.some(p=>p.courtSeat===seat.id))return;
  return seat;
@@ -214,9 +219,69 @@ function yardLine(a,n){
  if(a.yardUse.action==='rally')return n.slot?'That clipped the edge. My point!':'Best two out of three? Or five?';
  return yardLines[a.yardUse.action];
 }
+const sameBed=(a,b)=>a===b||!!(a?.courtKey&&a.courtKey===b?.courtKey);
+// Resolve only live, scheduled residents assigned to this exact cottage bed.
+// A recently woken resident reserves the bed until the native routine resumes.
+export function residentBedOccupants(g,p,bed){
+ const t=g.trainTest;
+ if(!bed||bed.destroyed||bed.kind!=='bed'||!t?.finalGame?.neighborhood||t.finalGame.opened||t.design.activeRoom||p.mapleWest)return [];
+ return residents(g,false).filter((a,i)=>a.indoors&&inCottage(neighbors[i].home,p)&&(
+  a.homeUse?.kind==='sleep'&&sameBed(a.homeUse.f,bed)||a.residentWake&&sameBed(a.residentWake.bed,bed)));
+}
+export function wakeResidentInBed(g,p,bed){
+ const occupants=residentBedOccupants(g,p,bed);
+ const a=occupants.filter(a=>a.homeUse?.kind==='sleep').sort((a,b)=>{
+  const ca=a.homeUse.anchor||a,cb=b.homeUse.anchor||b;
+  return Math.hypot(ca.x-p.x,ca.y-p.y)-Math.hypot(cb.x-p.x,cb.y-p.y);
+ })[0];
+ if(!a)return false;
+ // The actor already occupies the safe walkable bedside goal; only the sleep
+ // presentation is cleared. No teleport, no player bed-rest or forced ejection.
+ a.residentWake={bed:a.homeUse.f,until:g.time+8};a.homeUse=null;
+ a.moving=a.walking=false;a.step=0;
+ const dx=p.x-a.x,dy=p.y-a.y,dist=Math.hypot(dx,dy)||1;
+ a.faceX=dx/dist;a.faceY=dy/dist;
+ return courtSpeech(g,a,a.name+" — Why are you waking me up? Can you please get out of my house? I'm sleeping.");
+}
+export const lemonadeHours='08:15–16:21';
+export function lemonadeServer(g){
+ if(!onCourt(g.trainTest)||g.trainTest.finalGame.western||!standOpen(g))return null;
+ return residents(g).find(a=>['maple-9','maple-10'].includes(a.id)&&!a.indoors&&Math.hypot(a.x-X(76),a.y-Y(100))<48)||null;
+}
+const lemonadeAt=p=>Math.abs(p.x-X(76))<=55&&Math.abs(p.y-Y(103))<=30;
+export function validLemonadeTalk(g,p){
+ return !!(p.ui?.mapleLemonade&&p.ui.ownerDevice===p.device&&g.players.includes(p)&&g.players.filter(q=>q.device===p.device).length===1&&p.hp>0&&!p.room&&lemonadeAt(p)&&lemonadeServer(g));
+}
+function openLemonadeTalk(g,p){
+ if(!lemonadeServer(g)||!lemonadeAt(p)||p.ui||p.room||p.hp<=0)return false;
+ p.ui={shop:'npc-dialogue',ownerDevice:p.device,mapleLemonade:true,index:0};
+ p.consumeInput=true;p.charge=0;p.interactUsed=true;p.menuRepeat=0;g.onSound?.('ui',p);return true;
+}
+export function lemonadeDialogueView(g,p){
+ const npc=lemonadeServer(g),day=Math.floor(g.sky.elapsed/DAY_LENGTH),served=p.mapleLemonDay===day,tipped=p.mapleLemonTipDay===day;
+ return {npc,title:'Sol & Tess · Lemonade stand',text:p.ui?.notice||'Fresh mint lemonade! One free cup a day, tips are optional.',choices:[
+  {label:served?'Free cup already collected today':'Free lemonade · 0 gold',action:'lemonade:free',disabled:served},
+  {label:tipped?'Already gave a tip today':'Give a tip · 1 gold',action:'lemonade:tip',disabled:tipped||!(p.coins>=1)},
+  {label:'Goodbye',action:'close'}]};
+}
+export function lemonadeDialogueAction(g,p,action){
+ if(action==='close'){p.ui=null;p.consumeInput=true;return true;}
+ if(!validLemonadeTalk(g,p)){p.ui=null;return true;}
+ const day=Math.floor(g.sky.elapsed/DAY_LENGTH);
+ if(action==='lemonade:free'){
+  if(p.mapleLemonDay===day)p.ui.notice='You already had your free cup today.';
+  else if(!give(p.inventory,'maple_lemonade'))p.ui.notice='Make room in your backpack and we will pour you a cup.';
+  else{p.mapleLemonDay=day;p.ui.notice='Mint lemonade added to your backpack!';g.onSound?.('loot',p);g.persist?.();}
+ }else if(action==='lemonade:tip'){
+  if(p.mapleLemonTipDay===day)p.ui.notice='You already tipped us today. Thank you!';
+  else if(!(p.coins>=1))p.ui.notice='No tip needed! The lemonade is free.';
+  else{p.coins--;p.mapleLemonTipDay=day;p.ui.notice='Thank you! This will help us buy a bigger jug.';g.onSound?.('purchase',p);g.persist?.();}
+ }
+ return true;
+}
 export function neighborTarget(g,p){
  const at=(u,v,w,h)=>Math.abs(p.x-X(u))<=w&&Math.abs(p.y-Y(v))<=h;
- if(at(76,103,44,21)&&standOpen(g))return {service:'lemonade',label:'LEMONADE · FREE'};
+ if(!g.trainTest?.finalGame?.western&&at(76,103,44,21))return {service:'lemonade',label:lemonadeServer(g)?'LEMONADE · FREE':'LEMONADE · HOURS'};
  if(at(29,309,48,25))return {service:'bread',label:standOpen(g)?'FRESH BREAD · 1 COIN':'BAKERY HOURS'};
  let target=null,best=54;
  for(const [i,a] of residents(g).entries()){
@@ -227,18 +292,32 @@ export function neighborTarget(g,p){
  }
  return target;
 }
+function mapleTalkActor(g,p){
+ const u=p.ui;if(!u?.mapleResident||!onCourt(g.trainTest)||!!u.mapleWest!==!!g.trainTest.finalGame.western)return null;
+ return residents(g).find(a=>a.id===u.mapleResident)||null;
+}
+export function validMapleResidentTalk(g,p){
+ const a=mapleTalkActor(g,p),anchor=a?.homeUse?.anchor||a;
+ return !!(a&&p.ui?.ownerDevice===p.device&&g.players.includes(p)&&g.players.filter(q=>q.device===p.device).length===1&&p.hp>0&&!p.room&&Math.hypot(anchor.x-p.x,anchor.y-p.y)<=88&&a.homeUse?.kind!=='sleep');
+}
+function openMapleResidentTalk(g,p,target){
+ if(!onCourt(g.trainTest)||p.ui||p.room||p.hp<=0)return false;
+ p.ui={shop:'npc-dialogue',ownerDevice:p.device,mapleResident:target.person.id,mapleWest:!!g.trainTest.finalGame.western,line:target.line,index:0};
+ if(!validMapleResidentTalk(g,p)){p.ui=null;return false;}
+ p.consumeInput=true;p.charge=0;p.interactUsed=true;p.menuRepeat=0;g.onSound?.('ui',p);return true;
+}
+export function mapleResidentDialogueView(g,p){
+ const npc=mapleTalkActor(g,p);return {npc,title:npc?.name||'Maple Court',text:p.ui?.line||'Hello!',choices:[{label:'Goodbye',action:'close'}]};
+}
+export function mapleResidentDialogueAction(g,p,action){
+ if(action==='close'||!validMapleResidentTalk(g,p)){p.ui=null;p.consumeInput=true;}
+ return true;
+}
 export function visitNeighbor(g,p,target){
  const say=line=>courtSpeech(g,target.person||p,line);
- if(target.person)return say(target.person.name+' — '+target.line);
- const free=target.service==='lemonade',day=Math.floor(g.sky.elapsed/DAY_LENGTH);
+ if(target.person){if(target.person.id===MAPLE_CHESS_NPC&&target.person.courtSeat===parkChess.chairs[0].id)return openMapleChessTalk(g,p);return openMapleResidentTalk(g,p,target);}
+ if(target.service==='lemonade')return lemonadeServer(g)?openLemonadeTalk(g,p):say('Lemonade stand · '+lemonadeHours+' · Come back when Sol or Tess are here.');
  if(!standOpen(g))return say('Early Bird Bakery opens after sunrise and closes before dusk.');
- if(free&&p.mapleLemonDay===day)return say('Tess Reed — One free cup a day. Come back tomorrow!');
- if(free){
-  if(!give(p.inventory,'maple_lemonade'))return say('Tess Reed - Make room in your backpack and I will pour you a cup.');
-  p.mapleLemonDay=day;
-  g.persist?.();
-  return say('Sol & Tess - Mint lemonade added to your backpack!');
- }
  if(!(p.coins>=1))return say('Inez Moss - A warm roll costs one coin.');
  if(p.hp>=p.maxHp)return say('Inez Moss - Save that coin until you need a snack.');
  p.coins--;

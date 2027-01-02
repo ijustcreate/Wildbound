@@ -1,6 +1,7 @@
 import {houseFurnitureProjection} from './furniture-art.mjs';
 import {HOUSE_SOFA_CUSHION_HEIGHT,housePlantPotRadius,houseSofaBackAndArms} from './house-furniture-model.mjs';
 import {sectionBlocked} from './structure-destruction.mjs';
+import {furnitureHeight} from './house-design.mjs';
 
 const contains=(rect,x,y)=>x>=rect.x&&x<rect.x+rect.w&&y>=rect.y&&y<rect.y+rect.h;
 
@@ -21,13 +22,24 @@ export function houseSofaSupport(furniture,x,y){
  return houseSofaSurfaces(furniture).reduce((height,part)=>contains(part,x,y)?Math.max(height,part.height):height,0);
 }
 
+// The solid back cap is the raised rear 4px of the native chair model, rotated with its actual facing.
+export function houseChairBack(f){
+ const {turn,w,d,scaleX,scaleY}=houseFurnitureProjection(f);
+ const span=4*(turn%2?scaleX:scaleY);
+ const back=turn===0?{x:f.x,y:f.y,w:f.w,h:span}:turn===1?{x:f.x+f.w-span,y:f.y,w:span,h:f.h}:turn===2?{x:f.x,y:f.y+f.h-span,w:f.w,h:span}:{x:f.x,y:f.y,w:span,h:f.h};
+ return {...back,height:23*scaleY};
+}
+export function houseChairSupport(f,x,y){
+ return contains(houseChairBack(f),x,y)?houseChairBack(f).height:furnitureHeight(f);
+}
 export function houseSofaActorDepth(house,actor,depth=actor.y){
  const elevation=(actor.groundHeight||0)+(actor.jumpHeight||0);
  if(elevation<=0)return depth;
- for(const sofa of house?.furniture||[]){
-  if(sofa.kind!=='sofa'||sofa.lobbySurface||sofa.wallMounted||sofa.jumpable===false||
-   !contains(sofa,actor.x,actor.y)||!sectionBlocked(sofa,actor.x,actor.y,.1))continue;
-  if(elevation>=houseSofaSupport(sofa,actor.x,actor.y))depth=Math.max(depth,sofa.y+sofa.h+.01);
+ for(const f of house?.furniture||[]){
+  if(!['sofa','chair','table','bench'].includes(f.kind)||f.lobbySurface||f.wallMounted||!furnitureHeight(f)||
+   !contains(f,actor.x,actor.y)||!sectionBlocked(f,actor.x,actor.y,.1))continue;
+  const top=f.kind==='sofa'?houseSofaSupport(f,actor.x,actor.y):f.kind==='chair'?houseChairSupport(f,actor.x,actor.y):furnitureHeight(f);
+  if(elevation>=top)depth=Math.max(depth,f.y+f.h+.01);
  }
  return depth;
 }

@@ -1,3 +1,4 @@
+import {drawShelfBinding} from './book-bindings.mjs';
 import {paintTunnelBackWall,paintTunnelBridgeBanks,paintTunnelWaterContacts,drawTunnelFallImpactMotion,drawTunnelForegroundFall} from './tunnel-falls-art.mjs';
 import {TUNNEL_LIBRARY_SHELVES,tunnelShelfFront} from './tunnel-library-layout.mjs';
 import {dressTrail,trailFloor,trailMotion} from './tunnel-trail-art.mjs';
@@ -663,9 +664,7 @@ function bookshelf(c,x,y,w,h) {
         xx+=6;
         continue;
       }
-      rect(c,xx,ty+9-rh,rw,rh,['#846b52','#54716d','#714d59','#91754c','#828c77'][n%5]);
-      if (rh>5) rect(c,xx,ty+11-rh,rw,1,'#b6a183');
-      if (rw>2) rect(c,xx+rw-1,ty+9-rh,1,rh,'#30263180');
+      drawShelfBinding(c,xx,ty+9-rh,rw,rh,n%6);
       xx+=rw+1;
     }
     rect(c,x,ty+9,w-1,2,'#8b6348');

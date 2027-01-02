@@ -1,3 +1,4 @@
+import {forestBossProfile} from './forest-boss-profile.mjs';
 import {bossContact} from "./boss-hit-feedback.mjs";
 import {GIANT_BITE,giantBiteStart,giantBiteTick,cancelGiantBite} from "./boss-strike-profiles.mjs";
 import {webTouches} from './spider-colony-webs.mjs';
@@ -28,7 +29,7 @@ import {drawWaterSurface} from './water-surface.mjs';
 import {activeHouse, contains, furnitureHeight} from './house-design.mjs';
 import {fitGardenVilla} from './house-scale.mjs';
 import {alignOverlookGate,removeOverlookBorderTrees} from './overlook-maze-layout.mjs';
-import {houseSofaSurfaces,indoorPlantBlocked} from './house-furniture-collision.mjs';
+import {houseSofaSurfaces,houseChairBack,indoorPlantBlocked} from './house-furniture-collision.mjs';
 import {navigateEnemy,actorRadius} from './navigation.mjs';
 import {spiderInterceptGoal} from './wild-pursuit-variation.mjs';
 import {triggerEnemyTrap} from './enemy-traps.mjs';
@@ -127,7 +128,10 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
  y+=footOffset;
  if(!projectile&&elevation<16&&!(from?.mapleWest??g.trainTest?.finalGame?.western)&&garageBenchBlocked(house,x,y,r,from,footOffset))return true;
  if(overlookBlocked(g,x,y,r,elevation,projectile))return true;
- const clearsFence=!projectile&&(flying||from?.wingHover&&elevation>=32);
+ // Airborne jumping alone never clears a backyard fence. Actual wing or mounted flight must be above the rail.
+ const mount=from?.broomMount;
+ const mountedFlight=mount&&(mount.kind!=='astral-steed'||mount.longJump);
+ const clearsFence=!projectile&&(flying||elevation>=32&&(from?.wingHover||mountedFlight));
  if(!projectile&&mushroomActive(from)&&house?.doors?.length&&insideHouse(x,y,house)&&
     !insideHouse(from.x,from.y+footOffset,house))return true;
  const candidates=structureCandidates(g,x,y,r,house);
@@ -143,6 +147,11 @@ export function structureBlocked(g,x,y,r=8,canOpenDoors=false,footOffset=14,elev
   const height=furnitureHeight(f);
   if(height>0&&f.kind==='sofa'&&!f.lobbySurface)return houseSofaSurfaces(f).some(part=>
    elevation<part.height&&raisedSurfaceBlocked(part,x,y,r,projectile?null:from,footOffset));
+  if(height>0&&f.kind==='chair'&&!f.lobbySurface&&elevation>=height){
+   const back=houseChairBack(f);
+   // Elevated foot contact is narrower than the standing body footprint, so the real seat stays accessible.
+   return elevation<back.height&&raisedSurfaceBlocked(back,x,y,projectile?r:Math.min(r,3),projectile?null:from,footOffset);
+  }
   if(height>0&&elevation>=height)return false;
   return raisedSurfaceBlocked(f,x,y,r,height>0&&!projectile?from:null,footOffset);
  });
@@ -250,7 +259,8 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   const detection=creatures[e.kind]?.stats?.detection??600;
   const targets=rival?[rival]:spider?visiblePlayers.filter(p=>p.hp>0&&!p.room&&(!adultSpider(e)||Math.hypot(p.x-e.x,p.y-e.y)<=detection)):[];
   if(!spider&&!targets.length)return false;
-  const wasMoving=e.moving;
+  const wasMoving=e.moving,forestProfile=forestBossProfile(e);
+  if(forestProfile)e.forestBossLeapCooldown=Math.max(0,(e.forestBossLeapCooldown||0)-dt);
   e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);e.attack=Math.max(0,(e.attack||0)-dt);e.moving=false;
   if(e.state==='snared'){delete e.giantBite;e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}
   const trap=g.traps.find(t=>t.life>0&&Math.hypot(t.x-e.x,t.y-e.y)<30);
@@ -279,6 +289,7 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
   if(!target)return true;
   e.state='hunt';
   const d=Math.hypot(target.x-e.x,target.y-e.y)||1;e.faceX=(target.x-e.x)/d;e.faceY=(target.y-e.y)/d;
+  if(forestProfile&&d>forestProfile.range+18&&d<forestProfile.leapStart&&e.cooldown<=0&&e.forestBossLeapCooldown<=0&&lineClear(g,e,target)&&requestEnemyGroupTurn(g,e,target)){giantBiteStart(e,target,'leap');return true;}
   if(d>48){
     dt=approachDelta(g,e,dt);
     if(!dt){e.moving=wasMoving;return true;}
@@ -292,10 +303,12 @@ export function tickSpider(g,e,dt,visiblePlayers=g.players){
         const n=Math.hypot(goal.x-e.x,goal.y-e.y)||1;mx=(goal.x-e.x)/n;my=(goal.y-e.y)/n;e.faceX=mx;e.faceY=my;
       }
     }
-    const moved=g.moveActor(e,mx*e.speed*dt,my*e.speed*dt,insect&&e.kind!=='beetle');
-    if(moved<e.speed*dt*.2){if(spider)navigateEnemy(g,e,target,dt);else g.moveActor(e,-e.faceY*e.speed*dt,e.faceX*e.speed*dt);}
+    const speed=forestProfile?(d>forestProfile.range+35?forestProfile.run:forestProfile.walk):e.speed;
+    if(forestProfile){e.walking=speed===forestProfile.walk;e.locomotionSpeed=speed;}
+    const moved=g.moveActor(e,mx*speed*dt,my*speed*dt,insect&&e.kind!=='beetle');
+    if(moved<speed*dt*.2){if(spider){const old=e.speed;e.speed=speed;navigateEnemy(g,e,target,dt);e.speed=old;}else g.moveActor(e,-e.faceY*speed*dt,e.faceX*speed*dt);}
   }
-  if(d<(e.forestGiant?68:42)&&e.cooldown<=0&&lineClear(g,e,target)&&requestEnemyGroupTurn(g,e,target)){
+  if(d<(forestProfile?.range??(e.forestGiant?68:42))&&e.cooldown<=0&&lineClear(g,e,target)&&requestEnemyGroupTurn(g,e,target)){
     if(e.forestGiant){giantBiteStart(e,target);return true;}
     if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,42,'Creature attack',e);
     if(g.players.includes(target))g.hurt(target,e.damage,e);else {target.hp-=e.damage;target.flash=.2;}

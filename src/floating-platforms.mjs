@@ -76,3 +76,32 @@ export function landOnFloatingPlatform(g,a,support){
  }
  return false;
 }
+
+// Only the solid inflatable pool raft is a surface-water volume. Logs and
+// other platforms retain their original support behavior. Allow a body that
+// starts inside an enlarged ellipse to move out (old saves/edge contact).
+export function poolFloatContact(t,x,y,radius,from){
+ if(!t?.design?.wildLands||t.design.activeRoom||t.wildLandsOverview||t.activeTwilightReality||from?.mapleWest)return false;
+ const f=poolFloat(t.design);if(!f||!floatingFootprint(f,x,y,radius))return false;
+ if(!from)return true;
+ const measure=(px,py)=>((px-f.x)/(f.rx+radius))**2+((py-f.y)/(f.ry+radius))**2;
+ return !(floatingFootprint(f,from.x,from.y,radius)&&measure(x,y)>measure(from.x,from.y)+1e-7);
+}
+export function poolFloatSurfaceBlocked(t,x,y,radius,actor,height){
+ return !!actor?.swimming&&!actor.room&&!actor.vehicleId&&!actor.trainRide&&!actor.pirateRide&&!actor.wingHover&&!actor.broomMount&&
+  !(height>0)&&!(actor.diveDepth>.12)&&poolFloatContact(t,x,y,radius,actor);
+}
+// Releasing dive under the solid hull should not magically surface through
+// it. Keep underwater until the swimmer's center has cleared the footprint.
+export function poolFloatUnderwaterCeiling(t,actor){
+ if(!actor?.swimming||!(actor.diveDepth>.12)||!t?.design?.wildLands||t.design.activeRoom||t.wildLandsOverview||t.activeTwilightReality||actor.mapleWest)return false;
+ const f=poolFloat(t.design);
+ return !!f&&floatingFootprint(f,actor.x,actor.y,5);
+}
+
+// The underwater swimmer silhouette belongs beneath the raft's raised art.
+export function poolFloatSwimmerDepth(t,actor,depth){
+ if(!poolFloatUnderwaterCeiling(t,actor))return depth;
+ const f=poolFloat(t.design);
+ return Math.min(depth,f.y-f.ry-1-.01);
+}

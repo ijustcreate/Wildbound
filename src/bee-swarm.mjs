@@ -1,3 +1,4 @@
+import {launchBeeFromHive,tickHivePassage,tickBeeHiveLaunch} from './bee-hive-motion.mjs';
 import {tickLavenderHive,tickLavenderBee} from './lavender-hives.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {enemyCanSeeTarget} from './enemy-sight.mjs';
@@ -33,8 +34,9 @@ export function startBeeHive(g,group,bees){
  for(const bee of bees.slice(0,BEE_HIVE_CAP)){bee.kind='bee';delete bee.sprite;bee.hiveId=hive.id;bee.state='hunt';bee.attack=0;bee.timer=0;}
  g.enemies.push(hive);return hive;
 }
-export function tickBeeHive(g,hive,dt){
+export function tickBeeHive(g,hive,dt,{bounds={left:24,right:1576,top:24,bottom:1576}}={}){
  if(hive.lavenderHiveKey){tickLavenderHive(g,hive,dt);return;}
+ tickHivePassage(hive,dt,g);
  hive.broodRecovery=Math.max(0,(hive.broodRecovery||0)-dt);
  hive.flash=Math.max(0,(hive.flash||0)-dt);hive.moving=false;
  if(hive.hp<=0||g.phase!=='play'||g.openingBoard)return;
@@ -42,12 +44,13 @@ export function tickBeeHive(g,hive,dt){
  hive.spawnTimer=Math.max(0,(hive.spawnTimer??BEE_HIVE_INTERVAL)-Math.min(.2,dt));
  if(hive.spawnTimer>0||g.enemies.filter(e=>e.kind==='bee'&&e.hiveId===hive.id&&e.hp>0).length>=BEE_HIVE_CAP)return;
  const n=g.nextId,a=(n*.61803398875%1)*Math.PI*2,stats=hive.beeStats||{hp:27,speed:90,damage:7};
- const bee={id:g.nextId++,kind:'bee',group:hive.group,hiveId:hive.id,x:Math.max(24,Math.min(1576,hive.x+Math.cos(a)*24)),y:Math.max(24,Math.min(1576,hive.y+Math.sin(a)*16)),
+ const bee={id:g.nextId++,kind:'bee',group:hive.group,hiveId:hive.id,x:Math.max(bounds.left,Math.min(bounds.right,hive.x+Math.cos(a)*24)),y:Math.max(bounds.top,Math.min(bounds.bottom,hive.y+Math.sin(a)*16)),
   hp:stats.hp,maxHp:stats.hp,speed:stats.speed,damage:stats.damage,state:'hunt',step:0,faceX:Math.cos(a),faceY:Math.sin(a),cooldown:1,attack:0,flash:0,moving:false};
- g.enemies.push(bee);hive.spawnTimer=BEE_HIVE_INTERVAL;hive.broodRecovery=.8;
+ launchBeeFromHive(bee,hive);g.enemies.push(bee);hive.spawnTimer=BEE_HIVE_INTERVAL;hive.broodRecovery=.8;
 }
 export function tickBee(g,e,dt,targets){
  if(e.kind!=='bee')return false;
+ tickBeeHiveLaunch(e,dt);delete e.beeHiveVisibility;
  for(const n of ['flash','hit','attack','cooldown','frozen'])e[n]=Math.max(0,(e[n]||0)-dt);
  e.moving=false;
  if(e.state==='snared'){e.timer-=dt;if(e.timer<=0)e.hp=0;return true;}

@@ -31,6 +31,7 @@ import {synthesizeHolidayCarol} from './holiday-carol-audio.mjs';
 import {synthesizeLobbyBell} from './lobby-bell-sound.mjs';
 import {synthesizeChess} from './wildbound-chess-audio.mjs';
 import {synthesizePoolBoard} from './pool-board-audio.mjs';
+import {updateYardRadio,releaseYardRadio} from './yard-radio-audio.mjs';
 import {isAstralSteed,isAstralSteedFlying} from './broom-mount.mjs';
 import {audioDistance,audioPosition,sameAudioRoom} from './adaptive-music-threat.mjs';
 import {isUndergroundRoom,createUndergroundReverb} from './underground-audio.mjs';
@@ -201,10 +202,11 @@ export class GameAudio {
   for(const b of Object.keys(this.buses))this.buses[b].gain.setTargetAtTime(clamp(this.settings[b]),t,.03);
   this.compressor.threshold.value=this.settings.night?-28:-14;this.compressor.knee.value=18;this.compressor.ratio.value=this.settings.night?8:4;
   if(!this.enabled||!this.settings.master||!this.settings.ambience)releaseVoidPrismTone(this);
+  if(!this.enabled||!this.settings.master||!this.settings.sfx)releaseYardRadio(this,true);
   if(!this.enabled||!this.settings.master){this.cancelPending();for(const s of this.voices)this.stopVoice(s);this.ambient(null);}
  }
  suspend(){
-  this.pageActive=false;this.cancelPending();releaseVoidPrismTone(this,true);
+  this.pageActive=false;this.cancelPending();releaseVoidPrismTone(this,true);releaseYardRadio(this,true);
   for(const s of this.voices)this.stopVoice(s);
   this.ambient(null);
   if(this.weatherAmbient){try{this.weatherAmbient.s.stop();}catch{}this.weatherAmbient=null;}
@@ -496,6 +498,7 @@ export class GameAudio {
   const railwayRoom=game.trainTest?.design?.activeRoom,inHogwarts=isHogwartsAudioRoom(railwayRoom);
   this.alleyListeners=inAlley&&active&&game.phase==='play'?diagonStreetListeners(this.listeners):[];
   this.updateVehicleEngines(game,active&&game.phase==='play');
+  updateYardRadio(this,game,active&&game.phase==='play');
   for(const s of this.voices){const info=this.voiceInfo.get(s);if(info?.actor&&(info.key==='castRise'&&(!(info.actor.hp>0)||!(info.actor.eldritchWindup>0))||info.floor&&info.floor!==railwayRoom||this.spatial(info.cue,info.actor).attenuation<=.002))this.stopVoice(s);}
   const railwayBiome=railwayCaveAudio(railwayRoom)?'caverns':hogwartsMap(railwayRoom)?'house':'forest';
   const biome=inAlley?'diagon':game.trainTest?railwayBiome:game.generatedEnvironment||game.environment||'forest';
@@ -537,7 +540,7 @@ export class GameAudio {
   if(!active&&game.phase!=='lobby')return;
   for(const e of active&&!game.trainTest?game.enemies||[]:[]){
    const old=this.previous.get(e);
-   if(e.hp>0&&!e.practiceTarget){if(!old)this.play(creatureCue(e.kind,'spawn'),e);else{
+   if(e.hp>0&&!e.practiceTarget){if(!old){if(!(e.kind==='wolf'&&e.fernGladeQuietSpawn))this.play(creatureCue(e.kind,'spawn'),e);}else{
     if(old.kind!==e.kind)this.play('hatch',e);
     if(e.kind!=='panther'&&((e.attack||0)>old.attack+.03||e.state!==old.state&&['windup','breath','rocklift'].includes(e.state)))this.play(creatureCue(e.kind,'attack'),e);
     if(e.hp<old.hp)this.play(creatureCue(e.kind,'hurt'),e);

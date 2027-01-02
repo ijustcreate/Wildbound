@@ -99,8 +99,9 @@ export function drawMurkWolf(
     pose =
       suppliedPose ||
       poseAt(model, murkWolfAction(actor), murkWolfFrame(actor, time, model)),
+    posed=actor.hp>0&&!suppliedPose&&!actor.rigOverride?{...pose,tailMid:pose.tailMid.map((v,i)=>v+(i===2?3:0)),tailTip:pose.tailTip.map((v,i)=>v+(i===2?8:0))}:pose,
     p = Object.fromEntries(
-      Object.entries(pose).map(([n, v]) => [n, projectPoint(v, d)]),
+      Object.entries(posed).map(([n, v]) => [n, projectPoint(v, d)]),
     ),
     pal = model.palette,
     q = [];
@@ -120,9 +121,10 @@ export function drawMurkWolf(
     );
   };
   add("tailBase", "Murk tail", ["tailBase", "tailMid", "tailTip"], () => {
-    segment(p.tailBase, p.tailMid, model.shape.tailWidth, pal.shade);
-    segment(p.tailMid, p.tailTip, model.shape.tailWidth * 0.8, pal.tail);
-    ellipse(c, p.tailTip.x, p.tailTip.y, 1.9, 2.2, pal.cream);
+    const mid=p.tailMid,base=p.tailBase,tip=p.tailTip;
+    // Fur silhouette follows a single tapering curved chain; overlap joints.
+    for(let i=0;i<12;i++){const t=i/12,u=(i+1)/12,q=t=>({x:(1-t)**2*base.x+2*t*(1-t)*mid.x+t*t*tip.x,y:(1-t)**2*base.y+2*t*(1-t)*mid.y+t*t*tip.y});const w=model.shape.tailWidth*(1-.67*t);segment(q(t),q(u),w,pal.tail);}
+    ellipse(c, tip.x, tip.y, 1.25, 1.35, pal.cream);
   });
   for (const s of ["L", "R"])
     for (const front of [true, false]) {
@@ -135,7 +137,11 @@ export function drawMurkWolf(
         (front ? "Front" : "Rear") + " leg " + s,
         [a, b, h, end],
         () => {
-          segment(p[a], p[b], model.shape.legWidth + 1, pal.body);
+          // Shoulder/haunch volumes overlap the torso and first leg segment.
+          const root=front?p.chest:p.pelvis,fit={x:p[a].x*.72+root.x*.28,y:p[a].y*.72+root.y*.28};
+          limb(c,fit,p[b],model.shape.legWidth+2,pal.shade);
+          segment(fit,p[b],model.shape.legWidth+1,pal.body);
+          ellipse(c,p[a].x,p[a].y,model.shape.legWidth*.65,model.shape.legWidth*.80,pal.body);
           if (!front)
             segment(p[b], p[h], model.shape.legWidth * 0.8, pal.shade);
           segment(p[h], p[end], model.shape.legWidth * 0.7, pal.shade);
@@ -150,14 +156,14 @@ export function drawMurkWolf(
               1,
             );
         },
-        (p[a].depth + p[end].depth) * 0.5,
+        (p[a].depth + p[end].depth) * 0.5 + (s==='R'?1:-1)*Math.sin(d*Math.PI/4)*2.5,
       );
     }
   add(
     "spine",
     "Murk body",
     ["pelvis", "spine", "chest", "neck"],
-    () => drawMurkBody(c, pose, d, pal, model.shape.bodyWidth),
+    () => drawMurkBody(c, posed, d, pal, model.shape.bodyWidth),
     (p.pelvis.depth + p.chest.depth) * 0.5,
   );
   // Native skull and cheeks follow the head frame; facial pieces remain separate.

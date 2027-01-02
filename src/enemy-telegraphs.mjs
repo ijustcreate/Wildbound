@@ -1,3 +1,5 @@
+import {forestBossProfile} from './forest-boss-profile.mjs';
+import {dragonAttackTell} from './dragon-attack-profiles.mjs';
 import {GIANT_BITE,STALKER_STRIKE as strikeSpec,hiveStrikeProfile} from "./boss-strike-profiles.mjs";
 import {combatTuning} from "./combat-workshop-settings.mjs";
 import {waterVoid,waterDreamSources,paintWaterRealities} from './water-reality-visual.mjs';
@@ -13,6 +15,7 @@ export function enemyTelegraph(e){
  }
  const s=e.speciesCombat;
  if(s?.vigil)return null; // The crypt paints its locked ring or cross instead of a melee cone.
+ if(e.kind==='dragon'&&e.dragonAttack)return dragonAttackTell(e);
  if(e.kind==='dragon'&&e.fireAction&&e.fireActionTimer>0)return {shape:'cone',x:e.x,y:e.y,angle:Math.atan2(e.faceY,e.faceX)+(e.fireAction==='tail'?Math.PI:0),range:e.fireAction==='tail'?86:(e.flameRange||190),arc:e.fireAction==='tail'?Math.acos(-.8):Math.acos(.72)};
  if(s?.phase==='windup'&&s.channel)return {shape:'lane',x:e.x,y:e.y,angle:Math.atan2(s.dy,s.dx),range:s.reach??285,width:s.width??30,start:0};
  if(s?.phase==='windup'&&s.style!=='ranged')return {shape:s.style==='rush'?'lane':'cone',x:e.x,y:e.y,angle:Math.atan2(s.dy,s.dx),range:s.reach||60,width:s.width||26,arc:s.arc,start:s.style==='rush'?-(s.width||26)/2:0};
@@ -113,7 +116,7 @@ export function readableBossTell(e){
  if(!combatTuning.bossWindupFootprints||e.hp<=0||e.room||e.trainRide||e.stun>0||e.frozen>0||e.sleeping>0)return null;
  const base={x:e.x,y:e.y,shape:'cone',bossTell:true};
  const cone=(dx,dy,range,arc,progress)=>({...base,angle:Math.atan2(dy,dx),range,arc:Math.acos(arc),progress,imminent:progress>.7});
- if(e.forestGiant&&e.giantBite?.phase==='windup'){const a=e.giantBite;return cone(a.dx,a.dy,GIANT_BITE.range,GIANT_BITE.arc,1-a.remaining/GIANT_BITE.windup);}
+ if(e.forestGiant&&e.giantBite?.phase==='windup'){const a=e.giantBite,p=forestBossProfile(e)||GIANT_BITE,leap=a.move==='leap'&&p.leapWindup;return cone(a.dx,a.dy,leap?(a.travel||0)+p.leapReach:p.range,p.arc,1-a.remaining/(leap?p.leapWindup:p.windup));}
  if(e.stalkerPhase==='telegraph'&&e.stalkerAim){
   const a=e.stalkerAim,p=e.stalkerAge/Math.max(.01,e.stalkerDuration);
   if(e.stalkerMove==='lunge'){

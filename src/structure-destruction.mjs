@@ -23,9 +23,17 @@ export const DESTRUCTION_PARTICLE_LIMIT=64;
 const CELL=128, indices=new WeakMap(), visuals=new WeakMap(), rasters=new Map();
 const RASTER_PIXEL_LIMIT=4*1024*1024;let rasterPixels=0;
 export const wallBreakTimes=new WeakMap();
+const plantHits=new WeakMap();
+const pottedHouseplant=b=>b.kind==='plant'&&b.destructionGroup==='furniture'&&!b.fixture&&!b.wallMounted&&b.destructible!==false;
+const PLANT_WIGGLE_TIME=.36;
+export function houseplantHitWiggle(g,b){
+ const hit=plantHits.get(b),age=hit?(g.time||0)-hit.at:Infinity;
+ if(age<0||age>=PLANT_WIGGLE_TIME||b.destroyed)return 0;
+ return Math.round(3*Math.sin(age*Math.PI*18)*(1-age/PLANT_WIGGLE_TIME)*hit.sign);
+}
 const at=sectionRect;
 const material=(g,b)=>b.kind==='window'?'glass':b.kind==='fence'||b.destructionGroup==='doors'||b.destructionGroup==='furniture'?'wood':g.house?.temple?'stone':'plaster';
-const toughness=(g,b)=>b.fixture?(b.kind==='utilityPole'?60:20):b.kind==='fence'&&onCourt(g.trainTest)?40:({glass:1,wood:100,plaster:200,stone:200})[material(g,b)];
+const toughness=(g,b)=>b.fixture?(b.kind==='pingpong'?80:b.kind==='utilityPole'?60:20):b.kind==='fence'&&onCourt(g.trainTest)?40:({glass:1,wood:100,plaster:200,stone:200})[material(g,b)];
 const crackThreshold=(g,b)=>b.kind==='fence'&&onCourt(g.trainTest)?20:b.kind==='window'?Infinity:['fence','gate'].includes(b.kind)||['furniture','doors'].includes(b.destructionGroup)?40:60;
 const debrisPalette=b=>b.kind==='window'?['#95c8ca','#c9e4d8','#759da2']:b.kind==='bed'?['#527b60','#7d9b69','#895f3c','#6b4a31']:b.kind==='plant'?['#3f8752','#78a354','#895f3c','#65462f']:b.kind==='bookcase'?['#d6b874','#8e5143','#617d71','#895f3c']:b.kind==='chest'?['#895d38','#bc8b53','#d6b36d','#68472e']:['#895f3c','#6b4a31','#a77d4d'];
 function addDebris(b,r,n){b.debris||=[];const palette=debrisPalette(b);for(let i=0;i<5;i++){const seed=(Math.imul((n+1)*71+i*113,1103515245)+Math.round((b.x+b.y)*31))>>>0,a=(seed%628)/100,radius=4+(seed>>>8)%15;b.debris.push({x:r.x+r.w/2+Math.cos(a)*radius,y:r.y+r.h/2+Math.sin(a)*radius*.6,color:palette[(seed>>>16)%palette.length],w:1+seed%3,h:1+(seed>>>4)%2});}if(b.debris.length>80)b.debris.splice(0,b.debris.length-80);}
@@ -90,13 +98,13 @@ function query(g,x,y,r){
   return found;
 }
 function burst(g,r,b,dx,dy,broken){
-  const s=state(g),count=Math.min(broken?7:2,DESTRUCTION_PARTICLE_LIMIT-s.particles.length),m=material(g,b);
-  const colors=b.kind==='sofa'?sofaFragmentColors:
+  const s=state(g),leaves=pottedHouseplant(b)&&!broken,count=Math.min(broken?7:leaves?3:2,DESTRUCTION_PARTICLE_LIMIT-s.particles.length),m=material(g,b);
+  const colors=leaves?['#296044','#4f9051','#90bd5d']:b.kind==='sofa'?sofaFragmentColors:
     {stone:['#9b997e','#6b7067','#ccc7a7'],wood:['#9e7448','#d4af73','#604632'],glass:['#99d2d7','#d9f4e5','#6c969f'],plaster:['#d8c8a1','#97856b','#6d4d36']}[m];
   for(let n=0;n<count;n++){
     const seed=(Math.imul(Math.round(r.x+r.y*13),1103515245)+n*977)>>>0,a=(seed%628)/100,speed=12+seed%24;
-    s.particles.push({x:r.x+r.w/2,y:r.y+r.h/2,z:2+seed%7,vx:Math.cos(a)*speed+clamp(dx,-1,1)*12,vy:Math.sin(a)*speed*.6+clamp(dy,-1,1)*8,vz:30+seed%26,
-      age:0,life:.65+(seed%20)/100,size:1+seed%2,color:colors[n%3],dust:n%4===0});
+    s.particles.push({x:r.x+r.w/2,y:r.y+r.h/2,z:leaves?24+seed%8:2+seed%7,vx:Math.cos(a)*speed+clamp(dx,-1,1)*12,vy:Math.sin(a)*speed*.6+clamp(dy,-1,1)*8,vz:30+seed%26,
+      age:0,life:.65+(seed%20)/100,size:leaves?2:1+seed%2,color:colors[n%3],dust:!leaves&&n%4===0});
   }
   // Native fragments use independent ground x/y and height z. A screen-space
   // explosion here duplicates the debris and lands it on an invented flat line.
@@ -109,9 +117,14 @@ function damageCell(g,b,n,damage,dx=0,dy=0){
   const whole=b.fixture||b.kind==='floo-hearth'||b.destructionGroup==='doors'&&Math.max(b.w,b.h)<80;
   if(whole)n=0;
   b.sectionDamage||={};const old=b.sectionDamage[n];if(old?.broken)return false;
-  const max=toughness(g,b),value=Math.min(max,(old?.damage||0)+Math.max(0,damage));if(value===(old?.damage||0))return false;
+  const max=toughness(g,b),firstPlant=pottedHouseplant(b)&&!(old?.damage>0);
+  // Ordinary wood durability is unchanged. Even a strong first hit on the actual pot
+  // leaves a moment to react; the next real impact can break it.
+  const impactDamage=b.fixture&&b.kind==='pingpong'?Math.min(32,damage):firstPlant?Math.min(max-1,damage):damage;
+  const value=Math.min(max,(old?.damage||0)+Math.max(0,impactDamage));if(value===(old?.damage||0))return false;
   const broken=value>=max;b.sectionDamage[n]={damage:value,broken};b.destructionRevision=(b.destructionRevision||0)+1;
   state(g).dirty=true;
+  if(pottedHouseplant(b)&&!broken)plantHits.set(b,{at:g.time||0,sign:Math.sign(dx||dy||1)});
   if(broken){
     if(b.fixture)b.brokenAt=g.time;
     if(b.kind==='wall')wallBreakTimes.set(b.sectionDamage[n],g.time||0);
@@ -351,6 +364,14 @@ export function breakableInView(b,view){
           b.y+b.h+16<view.top-2||b.y-top>view.bottom+2);
 }
 export function drawBreakable(c,g,b,painter,style='default',{debris=true}={}){
+  const wiggle=houseplantHitWiggle(g,b);
+  if(wiggle&&pottedHouseplant(b)&&!Object.values(b.sectionDamage||{}).some(part=>part.broken)){
+    // Bypass only the short-lived static pot raster; the foliage variants are
+    // still cached in the native furniture art. Anchored pot pixels do not move.
+    painter(c,{...b,plantWiggle:wiggle});
+    for(const [n,record] of Object.entries(b.sectionDamage||{}))paintDamage(c,g,b,Number(n),record,debris);
+    if(debris)drawStructureDebris(c,g,b,{brokenCells:true});return;
+  }
   // Raised rails extend above the collision strip. Repaint surviving spans
   // as a unit so a broken post never floats over a clear opening.
   if(b.kind==='fence'&&b.courtKey&&b.sectionDamage){

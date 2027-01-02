@@ -1,3 +1,6 @@
+import {startBouncerHop,bouncerContactRadius} from './bouncer-locomotion.mjs';
+import {tagSkeletalWeaponProjectile} from './skeletal-weapon-muzzle.mjs';
+import {isSkeletalArcherKind} from './skeleton-equipment.mjs';
 import {bossContact} from "./boss-hit-feedback.mjs";
 import {applyTimedStatus} from './timed-status.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
@@ -16,6 +19,7 @@ import {nearbyEnemyTrap,triggerEnemyTrap} from './enemy-traps.mjs';
 import {navigateKitchenMonkey,tickKitchenDisposition} from './kitchen-monkeys.mjs';
 import {tickBananaAttack} from './enemy-banana.mjs';
 import {chargeContactRadius,chargeRecoveryTime,openChargeCounter} from './counterattack.mjs';
+import {scoutRushContactRadius} from './olthoi-scout-flight.mjs';
 import {forgetHiddenTarget} from './enemy-sight.mjs';
 import {patrolTickTock,TICK_TOCK_SCALE,tickTockTargets} from './tick-tock-crocodile.mjs';
 import {BATWOOD_EDGE} from './halloween-town-layout.mjs';
@@ -31,13 +35,14 @@ export const SPECIES_ATTACKS=Object.freeze({
  crocodile:{style:'rush',windup:.82,active:.28,recover:1.35,range:105,speed:260,width:31},
  snake:{style:'rush',windup:.88,active:.22,recover:.8,range:92,speed:300,width:19},
  bat:{style:'rush',windup:.46,active:.38,recover:.65,range:170,speed:290,width:22,fly:true},
- wasp:{style:'rush',windup:.52,active:.32,recover:.9,range:155,speed:345,width:20,fly:true},
- tsetse:{style:'rush',windup:.75,active:.24,recover:1.15,range:120,speed:330,width:19,fly:true},
+ wasp:{style:'rush',windup:.52,active:.32,recover:.9,range:155,speed:345,width:24,fly:true},
+ tsetse:{style:'rush',windup:.75,active:.24,recover:1.15,range:120,speed:330,width:24,fly:true},
  olthoi_classic_worker:{style:'melee',windup:.36,active:.176,recover:.688,range:38,arc:.48},
  olthoi_classic_soldier:{style:'melee',windup:.448,active:.20,recover:.72,range:47,arc:.4},
  olthoi_classic_guard:{style:'combo',windup:.592,active:.272,recover:.952,range:60,arc:.22},
  olthoi_classic_scout:{style:'rush',windup:.408,active:.288,recover:.76,range:120,speed:312.5,width:16},
  olthoi_classic_queen:{style:'combo',windup:.768,active:.272,recover:1.2,range:76,arc:.12},
+ jumping_spider:{style:'rush',windup:.46,active:.42,recover:.75,range:105,speed:230,width:26},
  beetle:{style:'melee',windup:.56,active:.18,recover:.95,range:41,arc:.55},
  monkey:{style:'melee',windup:.44,active:.16,recover:.65,range:44,arc:.35},
  skeleton:{style:'combo',windup:.56,active:.2,recover:.72,range:57,arc:.2},
@@ -45,6 +50,7 @@ export const SPECIES_ATTACKS=Object.freeze({
  skeleton_boss:{style:'combo',windup:.72,active:.26,recover:1.1,range:74,arc:.05},
  krampus:{style:'melee',windup:.78,active:.2,recover:1.05,range:100,arc:.7},
  archer:{style:'ranged',windup:.74,active:.12,recover:.75,range:350},
+ skeleton_armored_archer:{style:'ranged',windup:.74,active:.12,recover:.75,range:350},
  fire_elemental:{style:'spell',windup:.65,active:.12,recover:.8,range:320},
  water_elemental:{style:'spell',windup:.95,active:.12,recover:1.1,range:285},
  skeleton_caster:{style:'support',windup:.65,active:.2,recover:1,range:65,arc:.3},
@@ -154,7 +160,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
   if(Number.isFinite(faceX))initial.dx=faceX;if(Number.isFinite(faceY))initial.dy=faceY;
   initial.style=base.style;initial.reach=base.range;initial.width=(base.width||13)*2;
  }
- if(e.kind==='archer'&&base.style==='ranged'&&enemyQuiver(e)<=0){
+ if(isSkeletalArcherKind(e.kind)&&base.style==='ranged'&&enemyQuiver(e)<=0){
   const nearest=targets.filter(p=>p.hp>0&&!p.room).sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];
   if((!e.speciesCombat||e.speciesCombat.phase==='approach')&&nearest&&retrieveEnemyArrows(g,e,dt,{target:nearest}))return true;
   if(enemyQuiver(e)<=0)base={...base,style:'melee',windup:.55,active:.18,recover:.95,range:48,arc:.45};
@@ -210,7 +216,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
      }
     }else if(s.support==='summon'){g.summonNecromancerMinions?.(e);e.summonCooldown=Math.max(e.summonCooldown||0,4);}
     else if(s.support==='bolt'&&clearShot(g,e,{x:e.x+s.dx*d,y:e.y+s.dy*d})){
-     g.arrows.push({id:g.nextId++,x:e.x,y:e.y,z:20,vx:s.dx*210,vy:s.dy*210,vz:enemyArrowFlightVz(p,d,210,0,rules.arrowGravity),damage:Math.max(1,e.damage-4),hostile:true,enemyDamageScene:hostileDamageScene(g,e),ice:true,...(e.duellingClubMatch&&{owner:e.id})});e.cooldown=2.8;
+     g.arrows.push(tagSkeletalWeaponProjectile({id:g.nextId++,x:e.x,y:e.y,z:20,vx:s.dx*210,vy:s.dy*210,vz:enemyArrowFlightVz(p,d,210,0,rules.arrowGravity),damage:Math.max(1,e.damage-4),hostile:true,enemyDamageScene:hostileDamageScene(g,e),ice:true,...(e.duellingClubMatch&&{owner:e.id})},e,g.time,1));e.cooldown=2.8;
     }
     speciesPhase(e,'recover',base.recover);
    }else if(base.style==='spell'&&isWaterChannel(e)){
@@ -236,7 +242,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
      g.arrows.push({id:g.nextId++,ammoType:'arrow',shaftLength:24,x:e.x,y:e.y,z:20,vx:s.dx*270,vy:s.dy*270,vz:enemyArrowFlightVz(p,d,270,45,rules.arrowGravity),damage:e.damage,hostile:true,enemyDamageScene:hostileDamageScene(g,e)});e.arrowsLeft--;e.attack=.3;
     }
     speciesPhase(e,'recover',base.recover);
-   }else{const active=speciesPhase(e,'active',base.active);active.rushContact=false;if(e.kind==='boar')g.onSound?.('boarCharge',e);if(beh.jump&&base.style==='rush'&&!e.tickTockCrocodile)startJump(e);}
+   }else{const active=speciesPhase(e,'active',base.active);active.rushContact=false;if(e.kind==='boar')g.onSound?.('boarCharge',e);if(beh.jump&&base.style==='rush'&&!e.tickTockCrocodile){if(e.kind==='jumping_spider')startBouncerHop(e,true);else startJump(e);}}
   }return true;
  }
  if(s.phase==='active'){
@@ -249,7 +255,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
     const x=e.x,y=e.y;g.moveActor(e,s.dx*distance/steps,s.dy*distance/steps,base.fly);
     const stopped=Math.hypot(e.x-x,e.y-y)<distance/steps*.3;
     if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,e.kind==='snake'?Math.max(base.width,26):base.width,'Rush center • shield +8',e,'sample');
-    for(const q of targets)if(!s.hits.includes(q.id)&&Math.hypot(q.x-e.x,q.y-e.y)<chargeContactRadius(e,q,e.kind==='snake'?Math.max(base.width,26):base.width)&&clearShot(g,e,q)){
+    for(const q of targets)if(!s.hits.includes(q.id)&&Math.hypot(q.x-e.x,q.y-e.y)<chargeContactRadius(e,q,e.kind==='snake'?Math.max(base.width,26):e.kind==='olthoi_classic_scout'?scoutRushContactRadius(e,q,base.width):e.kind==='jumping_spider'?bouncerContactRadius(e,q,base.width):base.width)&&clearShot(g,e,q)){
      if(damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,chargeContactRadius(e,q,e.kind==='snake'?Math.max(base.width,26):base.width),'Rush • resolved contact radius',e,'sample');
      s.hits.push(q.id);const hp=q.hp,impact=g.hurt(q,e.damage,e,{charge:true});
      if(impact==='caught'){blocker=q;break;}
@@ -318,7 +324,7 @@ export function tickSpeciesCombat(g,e,dt,targets){
    e.groupWait?.mode==='attack'&&!e.groupTurn&&g.time<e.groupWaitingUntil;
  if(enabled&&!circling&&e.cooldown<=0&&d<(base.style==='support'?65:attack.range)&&
     (!waiting||!enemyGroupBusy(g,e,p))&&(targetVisible??=clearShot(g,e,p))&&requestEnemyGroupTurn(g,e,p,{rush:base.style==='rush',flightSpeed:base.style==='ranged'?270:base.style==='spell'?(e.kind==='water_elemental'?150:190):0})){
-  const next=speciesPhase(e,'windup',attack.windup);next.targetId=p.id;next.bowBash=e.kind==='archer'&&base.style==='melee';next.channel=isWaterChannel(e);next.style=base.style==='spell'?'ranged':base.style;next.reach=base.style==='rush'?base.speed*base.active+(base.width||0):attack.range;next.width=isWaterChannel(e)?WATER_CHANNEL.width:(base.width||13)*2;next.arc=Math.acos(base.arc??.3);return true;
+  const next=speciesPhase(e,'windup',attack.windup);next.targetId=p.id;next.bowBash=isSkeletalArcherKind(e.kind)&&base.style==='melee';next.channel=isWaterChannel(e);next.style=base.style==='spell'?'ranged':base.style;next.reach=base.style==='rush'?base.speed*base.active+(base.width||0):attack.range;next.width=isWaterChannel(e)?WATER_CHANNEL.width:(base.width||13)*2;next.arc=Math.acos(base.arc??.3);return true;
  }
  if(e.tickTockCrocodile){
   if(d>attack.range*.65&&!g.moveActor(e,dx*e.speed*dt,dy*e.speed*dt))patrolTickTock(g,e,dt);

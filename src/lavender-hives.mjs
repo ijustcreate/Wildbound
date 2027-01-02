@@ -1,3 +1,4 @@
+import {launchBeeFromHive,tickHivePassage,noteBeeAtHive} from './bee-hive-motion.mjs';
 import {REED_SHARK_HABITATS} from './reed-shark-data.mjs';
 export const LAVENDER_HIVE_FIELDS=Object.freeze(REED_SHARK_HABITATS.filter(f=>f.crop==='lavender'&&!f.room));
 export const LAVENDER_HIVE_COMMUTERS=4,LAVENDER_HIVE_MAX=6;
@@ -30,7 +31,7 @@ function makeBee(g,hive,field,i,guard=false){
  const a=i*2.399963;
  const e={id:g.nextId++,kind:'bee',faction:'enemy',group:hive.group,hiveId:hive.id,lavenderHiveKey:hive.lavenderHiveKey,lavenderField:field.id,lavenderSlot:i,lavenderGuard:guard,
   x:hive.x+Math.cos(a)*18,y:hive.y+Math.sin(a)*16,hp:27,maxHp:27,speed:90,damage:7,faceX:Math.cos(a),faceY:Math.sin(a),step:0,state:'hunt',attack:0,cooldown:1,flash:0,moving:true};
- g.enemies.push(e);return e;
+ launchBeeFromHive(e,hive);g.enemies.push(e);return e;
 }
 export function tickLavenderHives(g,t,anchors,nativeProps,ensure){
  if(t.design.activeRoom||t.activeTwilightReality)return;
@@ -45,11 +46,11 @@ export function tickLavenderHives(g,t,anchors,nativeProps,ensure){
    const {tree,...data}=spot;Object.assign(s,data,{hp:160});lookup.set(s,tree);
   }
   let h=hive;
-  if(!h){h={id:g.nextId++,kind:'bee_hive',faction:'enemy',group:key,lavenderHiveKey:key,lavenderField:field.id,x:s.x,y:s.y,hiveLift:s.lift||0,hp:s.hp??160,maxHp:160,speed:0,damage:0,state:'idle',faceX:0,faceY:1,step:0,flash:0,spawnTimer:0};g.enemies.push(h);}
+  if(!h){h={id:g.nextId++,kind:'bee_hive',faction:'enemy',group:key,lavenderHiveKey:key,lavenderField:field.id,x:s.x,y:s.y,hiveLift:s.lift||0,hiveTreeX:s.treeX,hiveTreeY:s.treeY,hp:s.hp??160,maxHp:160,speed:0,damage:0,state:'idle',faceX:0,faceY:1,step:0,flash:0,spawnTimer:0};g.enemies.push(h);}
   s.hp=h.hp;s.lift=h.hiveLift;
   // A loaded tree may disappear from the view list, but its indexed live record
   // remains available. Never interpret an unloaded region as a felled tree.
-  const tree=treeAt(t,s)||lookup.get(s);if(tree)lookup.set(s,tree);
+  const tree=treeAt(t,s)||lookup.get(s);if(tree){lookup.set(s,tree);h.hiveTreeX=tree.artSourceX??tree.x;h.hiveTreeY=tree.artSourceY??tree.y;}
   if(!tree&&s.lift>0&&ensure(t,s.treeX,s.treeY,4)){nativeProps(t,{left:s.treeX-50,right:s.treeX+50,top:s.treeY-50,bottom:s.treeY+50});const q=treeAt(t,s);if(q)lookup.set(s,q);}
   if(s.lift>0&&(tree?.falling||tree?.depleted||tree?.fallen)&&!h.hiveDropping){h.hiveDropping=true;h.hiveDropFrom=h.hiveLift;h.hiveDropTime=0;}
   const bees=g.enemies.filter(e=>e.kind==='bee'&&e.lavenderHiveKey===key&&e.hp>0);
@@ -69,7 +70,7 @@ export function tickLavenderHives(g,t,anchors,nativeProps,ensure){
  }
 }
 export function tickLavenderHive(g,h,dt){
- h.flash=Math.max(0,(h.flash||0)-dt);h.moving=false;
+ tickHivePassage(h,dt,g);h.flash=Math.max(0,(h.flash||0)-dt);h.moving=false;
  if(h.hiveDropping){h.hiveDropTime=(h.hiveDropTime||0)+dt;const u=Math.min(1,h.hiveDropTime/.48);h.hiveLift=Math.max(0,h.hiveDropFrom*(1-u*u));if(u===1){delete h.hiveDropping;delete h.hiveDropFrom;delete h.hiveDropTime;g.onSound?.('harvest',h);(g.environmentParticles||=[]).push({x:h.x,y:h.y,kind:'tree',life:.35});}const t=g.trainTest;if(t)stateFor(t,h.lavenderHiveKey).lift=h.hiveLift;}
 }
 export function tickLavenderBee(g,e,dt,targets){
@@ -84,7 +85,8 @@ export function tickLavenderBee(g,e,dt,targets){
  const px=h.x+(fx-h.x)*u+Math.sin(phase*6.283+a)*12*Math.sin(Math.PI*u),py=h.y+(fy-h.y)*u+Math.cos(phase*6.283+a)*9*Math.sin(Math.PI*u);
  const dx=px-e.x,dy=py-e.y,len=Math.hypot(dx,dy)||1,max=(e.speed||90)*dt;
  // Smooth first arrival and return; no teleporting when a saved bee wakes.
- const step=Math.min(max,len);e.x+=dx/len*step;e.y+=dy/len*step;e.faceX=dx/len;e.faceY=dy/len;e.moving=step>.05;e.beeLift=(h.hiveLift+10)*(1-u)+4*u;
+ const step=Math.min(max,len);e.x+=dx/len*step;e.y+=dy/len*step;e.faceX=dx/len;e.faceY=dy/len;e.moving=step>.05;e.beeLift=((h.hiveLift||0)+4)*(1-u)+4*u;
+ noteBeeAtHive(e,h);e.beeHiveVisibility=Math.max(0,Math.min(1,(dist(e,h)-1.5)/5));
  return true;
 }
 export function recordLavenderHiveDestroyed(g,h){if(h.lavenderHiveKey&&g.trainTest)stateFor(g.trainTest,h.lavenderHiveKey).destroyed=true;}

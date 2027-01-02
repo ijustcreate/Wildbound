@@ -1,3 +1,4 @@
+import {onCourt} from './maple-court.mjs';
 import {DAY_LENGTH} from './night-cycle.mjs';
 import {WILDS_OVERLOOK,overlookSnowCoverage} from './overlook-maze-layout.mjs';
 import {inBayouGoblinHut} from './bayou-goblin-hut-layout.mjs';
@@ -52,7 +53,7 @@ export function wildWeatherAt(g,p){
  const local=t.homesteadBoard?.quests?.find(q=>!q.done&&q.card.weather&&Math.hypot(p.x-q.x,p.y-q.y)<480);
  if(local)return local.card.weather==='snow'?{snow:.96,rain:0}:{snow:0,rain:.96};
  const cover=overlookSnowCoverage(WILDS_OVERLOOK,p.x,p.y);
- const biome=wildLandsGround(d,p.x,p.y);
+ const biome=onCourt(t)?'forest':wildLandsGround(d,p.x,p.y);
  if(cover>=.45||biome==='ice')return {rain:0,snow:biome==='ice' ? .68 : .39+cover*.27};
  return {rain:wildRainIntensity(g,biome),snow:0};
 }

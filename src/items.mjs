@@ -1,3 +1,4 @@
+import {modernNpcItems} from './modern-npc-looks.mjs';
 import {OLTHOI_FORGE_ITEMS} from './olthoi-forge-items.mjs';
 import {REGIONAL_ITEMS} from './regional-exploration-rewards.mjs';
 export const BACKPACK_SLOTS=32;
@@ -52,6 +53,7 @@ import {BABBLEFISH_ITEMS} from './babblefish-items.mjs';
 import {LIBRARY_ITEMS} from './library-items.mjs';
 import {FISH_ITEMS,fishingVendorValue} from './fishing-species.mjs';
 export const ITEMS = {
+  watering_can:{name:'Watering Can',stack:1,slot:'hand1',contextTool:true,unarmedHeld:true,supplyOnly:true,devOnly:true,sellPrice:0,color:'#548171',artColor:'#548171',description:'A reusable contextual garden tool borrowed while watering plants.'},
   geometers_compass:{name:'Geometer’s Compass',stack:1,rarity:'unique',supplyOnly:true,questReward:true,sellPrice:0,color:'#d4a96a',description:'A brass compass enchanted by Professor Septima Venn. Awarded to an explorer who completes the Geometry & Metaphysics exam. A keepsake of careful reasoning.'},
   ...Object.fromEntries(Object.entries(NEFF_BEANIE_ITEMS).map(([id,item])=>[id,{...item}])),
   ...LIBRARY_ITEMS,
@@ -111,6 +113,7 @@ export const ITEMS = {
   tick_tock_clock:{name:'Tick-Tock Clock',stack:1,rarity:'rare',color:'#d6ac55',description:'Wind this alarm clock for one minute of ticking and a bell at the end.'},
   christmas_train_ticket:{name:'Christmas Train Ticket',stack:1,rarity:'rare',color:'#daac67',description:'Use near a railway to call an empty train in five seconds.'},
   rose:{name:'Rose',stack:30,color:'#d83c55',material:true,sellPrice:1,description:'A fragrant red rose from the cemetery garden.'},
+  yard_mushroom:{name:'Garden Mushroom',base:'potion',food:true,heal:8,stack:24,color:'#b79265',supplyOnly:true,sellPrice:1,description:'A little edible mushroom picked in a Maple Court yard. Restores up to 8 health.'},
   foraged_mushroom:{name:'Woodland Mushroom',stack:24,color:'#b79265',material:true,sellPrice:1,description:'A Wildbound forest forage. A trade and material item.'},
   red_mushroom:{name:'Redcap Mushroom',stack:24,color:'#bc593d',material:true,sellPrice:1,description:'A bright red Wildbound mushroom. A trade and material item.'},
   cave_fungus:{name:'Cave Fungus',stack:24,color:'#a68dcc',material:true,sellPrice:2,description:'A luminous Wildbound cave forage. A trade and material item.'},
@@ -1135,6 +1138,7 @@ for (const [slot, id] of Object.entries(SAFARI_HUNTER_SET)) {
 }
 ITEMS.safari_cape={...ITEMS.safari_cape,style:'safari',lining:'#893f39',description:'Red-lined field cape · Safari hunter set.'};
 export const SAFARI_HUNTER_EQUIPMENT=SAFARI_HUNTER_SET;
+for(const [id,name,base,slot,color,style,modernNpcCut] of modernNpcItems)ITEMS[id]={name,base,slot,color,artColor:color,style,modernNpcCut,modernNpcGear:true,npcOnly:true,stack:1,armor:0,description:'Personal presentation gear for this named Wildbound resident; not a new shop or loot item.'};
 export const ALAN_EQUIPMENT=Object.freeze({head:'alan_turtle_helmet',shoulders:'alan_leaf_mantle',chest:'alan_tunic',cape:'alan_leaf_cape',gloves:'alan_wrappings',pants:'alan_trousers',feet:'alan_boots',neck:'alan_medallion',hand1:'alan_jungle_knife'});
 export const MARLOW_EQUIPMENT=Object.freeze({head:'marlow_hat',shoulders:'marlow_shoulders',chest:'marlow_vest',cape:'marlow_cape',gloves:'marlow_gloves',pants:'marlow_trousers',feet:'marlow_boots'});
 for(const [slot,id,name,base,color,style] of [
@@ -1149,10 +1153,10 @@ for(const [slot,id,name,base,color,style] of [
 for(const [slot,id,name,base,color,style,armor] of [
  ['head','alan_turtle_helmet','Alan’s turtle-shell helmet','hat','#56763d','turtle',2],
  ['shoulders','alan_leaf_mantle','Wilderness leaf mantle','shoulder_armor','#436b39','wilderness',2],
- ['chest','alan_tunic','Alan’s ragged tunic','armor','#b79357','wilderness',3],
+ ['chest','alan_tunic','Alan’s ragged tunic','armor','#bd8b48','wilderness',3],
  ['cape','alan_leaf_cape','Wilderness leaf cloak','cape','#3e6035','wilderness',1],
  ['gloves','alan_wrappings','Wilderness wrist wraps','gloves','#655039','wilderness',1],
- ['pants','alan_trousers','Alan’s trail trousers','pants','#9c7140','wilderness',2],
+ ['pants','alan_trousers','Alan’s trail trousers','pants','#777344','wilderness',2],
  ['feet','alan_boots','Alan’s trail boots','boots','#654527','wilderness',1],
  ['neck','alan_medallion','Jumanji relic medallion','charm','#a37b48','wilderness',0],
  ['hand1','alan_jungle_knife','Jumanji jungle knife','dagger','#d8d1a0','wilderness',0],
@@ -1252,6 +1256,10 @@ ITEMS.mender_focus={name:'Mender Focus',base:'wand',slot:'hand1',stack:1,rarity:
 ITEMS.groveheart_focus={name:'Groveheart Focus',base:'wand',slot:'hand1',stack:1,rarity:'unique',magic:true,healing:true,healingAmount:30,healingHot:true,healingHotAmount:5,healingSplashRadius:42,healingSplashAmount:16,damage:0,manaCost:18,sockets:1,maxHp:0,style:'groveheart',color:'#5aa783',artColor:'#61bd8a',description:'A charged leaf-crystal focus. Heals the struck ally for 30 (45 fully charged), allies within 42 units for 16, and grants each 5 healing/sec for 3 seconds.'};
 ITEMS.bogglass_charm={name:'Bogglass Charm',base:'charm',slot:'neck',stack:1,rarity:'rare',maxMana:10,manaRegen:.4,poisonResist:.25,style:'bogglass',color:'#4c9589',artColor:'#4d9c8d',description:'A green glass drop set in a reed-wrapped frame. +10 maximum mana, +0.4 mana/sec, and 25% poison resistance.'};
 ITEMS.wayfinder_quiver={name:'Wayfinder Quiver',base:'quiver',slot:'back',stack:1,rarity:'rare',bowDrawSpeed:.1,arrowSpeed:.2,style:'dunewind',color:'#b98b53',artColor:'#ae7946',description:'A narrow desert quiver for long shots. Arrows travel 20% faster; bows draw 10% faster.'};
+// Native frost mage costume layers, not drops or inventory grants.
+ITEMS.frost_mage_gloves={name:'Rime-bound gloves',base:'gloves',slot:'gloves',stack:1,supplyOnly:true,npcOnly:true,color:'#4281a4',artColor:'#6baad1',trimColor:'#a6eaff'};
+ITEMS.frost_archmage_robe={name:'Frost Archmage robe',base:'armor',slot:'chest',style:'robe',stack:1,supplyOnly:true,npcOnly:true,color:'#304d72',artColor:'#41678f',trimColor:'#b4dbe8'};
+ITEMS.frost_archmage_staff={name:'Frost Archmage staff',base:'staff',slot:'hand1',magic:true,spellType:'ice',damage:24,manaCost:14,stack:1,supplyOnly:true,npcOnly:true,color:'#9beaff',artColor:'#75c5eb',trimColor:'#d5f7ff'};
 export const ARCANIST_SET=Object.freeze(['arcanist_circlet','arcanist_robe','arcanist_gloves']);
 Object.assign(ITEMS,CHRISTMAS_ITEMS,SKELETON_ARMOR_ITEMS,DEATH_EATER_MASKS,PIRATE_CAPTAIN_GEAR,REDWOOD_ITEMS,HOLIDAY_ITEMS,NOTHING_ITEMS,MUSEUM_RELIC_ITEMS,MYSTERY_MACHINE_ITEMS,REEDWATCH_GEAR);
 Object.assign(ITEMS,moonsteelItems);

@@ -68,7 +68,7 @@ export function drawBrinebellTool(c,p,d,key,time,a){
  scaled(c,(l,f,dot)=>{
   const grip=(h)=>{dot(h.x,h.y,1.05,1.25,ink);dot(h.x-.1,h.y-.2,.8,.85,a.appearance?.skin||'#bc896b');};
   if(key==='tam'||key==='pip'||key==='orra'){
-   const scull=a.animationAction==='scull_oar',dx=scull?L.x-H.x:Math.sin(d*Math.PI/4)*1.5+.6,dy=scull?L.y-H.y:12,n=Math.max(1,Math.hypot(dx,dy));
+   const scull=a.animationAction==='scull_oar',dx=scull?L.x-H.x:key==='pip'?-Math.sign(H.x-p.head.x||-Math.sin(d*Math.PI/4)||1)*1.7:Math.sin(d*Math.PI/4)*1.5+.6,dy=scull?L.y-H.y:12,n=Math.max(1,Math.hypot(dx,dy));
    const u=dx/n,v=dy/n,tool=(along,side=0)=>[x+u*along-v*side,y+v*along+u*side];
    const low=key==='orra'?Math.max(5,p.footR.y-y):key==='pip'?16:20,high=key==='orra'?-2:-15;
    l(...tool(high),...tool(low),ink,1.65);l(...tool(high),...tool(low),wood,.78);
@@ -79,10 +79,10 @@ export function drawBrinebellTool(c,p,d,key,time,a){
    else dot(x,y-1,1.7,.9,gold);
    if(scull)grip(L);
   }else if(key==='jory'){
-   const neck=L,base={x:p.chest.x-1,y:p.chest.y-1.5};
+   const neck=L,base={x:p.chest.x-1.1,y:p.chest.y+1.8};
    l(base.x,base.y,neck.x,neck.y,ink,1.5);l(base.x,base.y,neck.x,neck.y,wood,.7);
    dot(base.x,base.y,2.6,3.2,'#673921');dot(base.x+.2,base.y+1.1,2.4,2,'#af6737');
-   l(base.x-.8,base.y,neck.x,neck.y,gold,.35);l(H.x-5,H.y+4,H.x+6,H.y-6,'#603e2f',.8);l(H.x-4.5,H.y+4.5,H.x+6.4,H.y-5.5,'#e8d9b5',.4);
+   l(base.x-.8,base.y,neck.x,neck.y,gold,.35);l(H.x-5,H.y+4,H.x+6,H.y-3.8,'#603e2f',.8);l(H.x-4.5,H.y+4.5,H.x+6.4,H.y-3.3,'#e8d9b5',.4);
   }else if(key==='fenna'||key==='siv'){
    dot(x,y+1.5,4.6,2.8,ink);dot(x,y+1,4.2,2.4,wood);
    for(let i=-3;i<=3;i++)l(x+i,y+.3,x+i*.75,y+2.9,gold,.35);
@@ -90,7 +90,7 @@ export function drawBrinebellTool(c,p,d,key,time,a){
   }else if(key==='pell'){dot(x,y+1,5.5,1.6,'#616862');for(const dx of [-2.9,0,2.8]){dot(x+dx,y-.25,1.85,1.25,'#ce944e');l(x+dx-.5,y-.8,x+dx+.25,y-.45,'#f3d49b',.4);}}
   else if(key==='iri'){for(let i=-2;i<=2;i++){l(x,y+2,x+i*1.75,y-5+Math.abs(i),'#627346',.55);for(let j=0;j<3;j++)dot(x+i*1.6,y-4+Math.abs(i)+j*.65,.65,.7,j===0?'#c394bc':'#956e9b');}}
   else if(key==='dessa'){for(let i=0;i<30;i++){const t=i*Math.PI/15,z=(i+1)*Math.PI/15;l(x+Math.sin(t)*3.6,y+5-Math.cos(t)*5,x+Math.sin(z)*3.6,y+5-Math.cos(z)*5,i<15?'#8f9995':'#514b49',.8);}}
-  else if(key==='bram'){const X=p.shoulderR.x+(x-p.shoulderR.x)*1.6,Y=Math.min(y-4,p.shoulderR.y-2);
+  else if(key==='bram'){let X=p.shoulderR.x+(x-p.shoulderR.x)*1.6;const away=Math.sign(Math.sin(d*Math.PI/4)||x-p.head.x||1);if(Math.abs(X-p.head.x)<5.5)X=p.head.x+away*5.5;const Y=Math.max(p.head.y+1,Math.min(y-4,p.shoulderR.y-2));
    l(x-1,y+2,X,Y,wood,1.4);f([[X-3,Y-1.7],[X+2.5,Y-2.3],[X+3.1,Y+.8],[X-2.4,Y+2]],'#55575f');l(X-2.7,Y-1.6,X+2.3,Y-2,silver,.75);}
   else if(key==='nella'){const a=L.x,b=H.x,lag=(p.kneeR.x-p.kneeL.x)*.12;
    for(let i=0;i<6;i++){const s=i/5,ax=a+(b-a)*s,ay=L.y+(H.y-L.y)*s;l(ax,ay,ax+lag+1,ay+7,'#c6ac84',.4);if(i<5)l(ax,ay+4,ax+(b-a)/5+lag+1,ay+6,'#e3cda7',.4);if(i%2===0)dot(ax+lag+1,ay+7,.85,1.15,'#c97c49');}}

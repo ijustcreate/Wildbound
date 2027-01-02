@@ -11,6 +11,7 @@ const V=(x=0,y=0,z=0)=>[x,y,z],add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map(
 const BODY={outline:'#211b2d',deep:'#433246',shadow:'#705866',base:'#a18b89',light:'#c6aca0',pale:'#e0c5ad'};
 const CALYX={outline:'#29192f',deep:'#56283f',shadow:'#92536e',base:'#c58395',light:'#e5aeb1',pale:'#ffe1c4'};
 const CLAW={outline:'#241e2d',deep:'#4b3d4a',shadow:'#736678',base:'#a19a9b',light:'#cbbdb7',pale:'#f0d8bd'};
+const REAR={outline:BODY.outline,deep:'#594747',shadow:'#826b60',base:'#ad927a',light:'#d4b69a',pale:'#e2c5a7'};
 const MOUTH=['#26132e','#492242','#76334f','#b15b74','#e5a1a1','#f6d7bb'];
 
 // Exact length-constrained, editable native rig. IK chooses bend direction in
@@ -27,7 +28,13 @@ function phaseFor(a){
  const phase=a.stalkerPhase||a.animationAction||a.state;
  if(a.hp<=0||phase==='death'||phase==='dead')return 'death';
  if(a.flash>0&&!['emerge','climb','retreat','hidden'].includes(phase))return 'hit';
- if(['run','stalk'].includes(phase)&&a.moving===false)return 'idle';
+ if(['run','stalk','idle'].includes(phase)&&a.moving===false)return 'idle';
+ // The lab and controlled movement supply an explicit gait. Autonomous
+ // stalking/retreat phases still select their native locomotion themselves.
+ if(a.moving&&['idle','stalk','run'].includes(phase)){
+  if(a.movementGait==='walk')return 'stalk';
+  if(a.movementGait==='run')return 'run';
+ }
  if(STALKER_ART_PHASES.includes(phase))return phase;
  if(a.moving)return a.stalkerFleeing?'run':'stalk';
  return 'idle';
@@ -40,7 +47,7 @@ function normalized(a,phase){
  const fallback={telegraph:.6,claw:.55,lunge:.65,hit:.28,death:1.1,emerge:.4,climb:.75,retreat:1.15}[phase]||1;
  return clamp(finite(a.stalkerAge,phase==='death'?fallback:0)/Math.max(.01,finite(a.stalkerDuration,fallback)));
 }
-function motion(phase,u,cycle,side=1){
+function motion(phase,u,cycle,side=1,move="claw"){
  let pelvis=29,lean=5.4,torso=16.9,bob=0,headPitch=1.2,maw=.2,armOut=0,armForward=0,armLift=0,
  stride=0,footLift=0,claw=0,lunge=0,fall=0,roll=0,climb=0,hit=0;
  const s=Math.sin(cycle),v=Math.cos(cycle);
@@ -49,18 +56,23 @@ function motion(phase,u,cycle,side=1){
   const running=phase==='run';stride=running?10:6.6;footLift=running?6.4:3.7;
   bob=(1-Math.cos(2*cycle))*(running?1.4:.8);pelvis-=running?2.1:1.4;lean+=running?6:2.2;
   armForward=running?3.2:1;maw=running?.48:.26;headPitch=running?2.7:1.4;
+  // Quadrupedal sprint: hips remain over hind paws, thorax tips into the
+  // run and front claws become weight-bearing instead of piston swings.
+  if(running){pelvis=23;lean=20.5;torso=-1.4;bob=(1-Math.cos(2*cycle))*.8;headPitch=4.2;maw=.32;}
  }
  if(phase==='telegraph'){
-  const v=smooth(u);pelvis-=3.5*v;lean-=5.6*v;armOut=11*v;armLift=28*v;armForward=-4*v;maw=.24+.76*v;headPitch=-2*v;claw=-.72*v;
+  const v=smooth(u);
+  if(move==='lunge'){pelvis-=7*v;lean-=7.8*v;armOut=5*v;armLift=9*v;armForward=-5*v;maw=.24+.76*v;headPitch=-8.5*v;}
+  else{pelvis-=2.5*v;lean-=3.8*v;armOut=7*v;armLift=19*v;armForward=-4*v;maw=.24+.22*v;headPitch=-1.5*v;claw=-.78*v;}
  }
  if(phase==='claw'){
   const strike=smooth(clamp(u/.42)),rel=smooth(clamp((u-.42)/.58));claw=mix(-.72,1,strike)*(1-rel);pelvis-=2*Math.sin(u*Math.PI);lean+=8*strike*(1-rel);
   armOut=8*(1-rel);armForward=5*strike*(1-rel);armLift=8*(1-rel);maw=.95-.43*rel;headPitch=2*strike;
  }
  if(phase==='lunge'){
-  const anticipation=1-smooth(clamp(u/.28)),leap=Math.sin(Math.PI*clamp((u-.18)/.76));
-  lunge=Math.max(0,leap);pelvis-=8*anticipation;lean+=8+6*lunge;armOut=3+7*lunge;
-  armForward=15*lunge;armLift=7*lunge;maw=.85;headPitch=3.5;bob=5*lunge;
+  const anticipation=1-smooth(clamp(u/.22)),thrust=smooth(clamp(u/.36)),release=smooth(clamp((u-.36)/.64)),leap=Math.sin(Math.PI*clamp((u-.12)/.86));
+  lunge=Math.max(0,leap);pelvis-=7*anticipation;lean+=13*thrust*(1-release);armOut=3+4*lunge;
+  armForward=5*lunge;armLift=5*lunge;maw=u<.36?1-.8*smooth(clamp((u-.25)/.11)):.2+.42*release;headPitch=-8*anticipation+11*thrust*(1-release);bob=3*lunge;
  }
  if(phase==='hit'){
   hit=Math.sin(u*Math.PI);pelvis-=4*hit;lean-=8*hit;armOut=4*hit;armForward=-5*hit;armLift=7*hit;maw=.35+.25*hit;roll=-.14*side*hit;
@@ -76,14 +88,20 @@ function motion(phase,u,cycle,side=1){
  }
  return {pelvis,lean,torso,bob,headPitch,maw:clamp(maw),armOut,armForward,armLift,stride,footLift,claw,lunge,fall,roll,climb,hit,phase,u,cycle,side};
 }
-function makePose(phase,u,cycle,side=1){
- const m=motion(phase,u,cycle,side),pelvis=V(0,0,m.pelvis+m.bob),waist=V(0,m.lean*.3,pelvis[2]+6.4);
- const chest=V(0,m.lean,pelvis[2]+m.torso),neck=V(0,m.lean+2,chest[2]+4);
- const head=V(0,m.lean+3.4+m.headPitch,neck[2]+5.9),legs=[],arms=[];
+function makePose(phase,u,cycle,side=1,move='claw'){
+ const m=motion(phase,u,cycle,side,move),pelvis=V(0,0,m.pelvis+m.bob),waist=V(0,m.lean*.3,pelvis[2]+6.4);
+ const sprint=phase==='run';
+ const chest=V(0,m.lean,pelvis[2]+m.torso),neck=V(0,m.lean+(sprint?4.2:2),chest[2]+(sprint?1.6:4));
+ const head=V(0,m.lean+3.4+m.headPitch,neck[2]+(sprint?2.2:5.9)),legs=[],arms=[];
+ if(sprint){waist[1]=m.lean*.43;waist[2]=pelvis[2]-1.1;}
  for(const s of [-1,1]){
-  const swing=Math.sin(cycle+(s>0?Math.PI:0)),lift=Math.max(0,swing)*m.footLift;
+  const ph=((cycle/TAU+(s>0?.5:0))%1+1)%1,walking=m.phase==='run'||m.phase==='stalk',stance=walking?(m.phase==='run'?.52:.62):.5;
+  const u=clamp((ph-stance)/(1-stance)),swing=walking?(ph<stance?0:Math.sin(Math.PI*u)):Math.sin(cycle+(s>0?Math.PI:0)),lift=Math.max(0,swing)*m.footLift;
   const hip=add(pelvis,V(s*4.7,0,-.7));
-  const footX=s*(6.3+m.fall*4+m.climb*1.6),footY=Math.cos(cycle+(s>0?Math.PI:0))*m.stride+m.lunge*(s>0?-7:2)+m.fall*4;
+  // During stance the planted foot travels backward relative to the root;
+  // only the lifted recovery travels forward. No reverse walking cycle.
+  const stridePos=walking?(ph<stance?1-2*ph/stance:-1+2*smooth(u)):Math.cos(cycle+(s>0?Math.PI:0));
+  const footX=s*(6.3+m.fall*4+m.climb*1.6),footY=stridePos*m.stride+m.lunge*(s>0?-7:2)+m.fall*4;
   const ankle=V(footX,footY,3.2+lift+(m.lunge?m.bob*.65:0));
   const leg=twoBone(hip,ankle,15.2,15.9,V(s*.28,1,-.13));
   leg.foot=add(leg.end,V(s*.6,4.3,-2.3));leg.side=s;legs.push(leg);
@@ -92,8 +110,15 @@ function makePose(phase,u,cycle,side=1){
   const climbingRaise=m.climb*(s>0?Math.sin(cycle):Math.cos(cycle))*5;
   const hand=V(s*(11.4+m.armOut+(isStrike?wind*5:0)-attack*3),m.lean+2.4+m.armForward+swingArm+attack*21-wind*7,
    chest[2]-27.8+m.armLift+attack*17+wind*9+climbingRaise);
+  if(sprint){
+   // Opposite hind/fore diagonal pairs: stance moves backward, only
+   // swing recovers forward. Keep wrist/toe above the same ground plane.
+   const p=(ph+.5)%1,t=clamp((p-.54)/.46);
+   hand[0]=s*9.0;hand[1]=m.lean+3+(p<.54?1-2*p/.54:-1+2*smooth(t))*10.5;
+   hand[2]=3.2+(p<.54?0:Math.sin(Math.PI*t)*6.1);
+  }
   const arm=twoBone(shoulder,hand,15.5,17.7,V(s*.5,-.9,.12));
-  const fingerDirection=unit(sub(arm.end,arm.mid)),reach=5.8+attack*2.3;
+  const fingerDirection=sprint?unit(V(s*.08,1,-.16)):unit(sub(arm.end,arm.mid)),reach=5.8+attack*2.3;
   arm.finger=add(arm.end,mul(fingerDirection,reach));arm.side=s;arm.handSpread=.8+Math.abs(m.claw)*.4;arms.push(arm);
  }
  // Collapse rotates the articulated whole around the pelvis with unchanged
@@ -110,11 +135,16 @@ function makePose(phase,u,cycle,side=1){
  ...arms.flatMap((z,i)=>[['shoulder'+i,z.root],['elbow'+i,z.mid],['hand'+i,z.end],['claw'+i,z.finger]])
  ].map(([id,p])=>[id,transform(p)]))};
 }
+// Root travel controls gait speed and keeps footing stationary on terrain.
+function stalkerCycle(actor,time,phase){
+ if((phase==='stalk'||phase==='run')&&Number.isFinite(actor.step))return actor.step/(.13*(phase==='run'?54:47))*TAU;
+ return finite(time)/cycles[phase]*TAU;
+}
 export function moonblossomStalkerPose(actor={},time=0){
  const phase=phaseFor(actor),u=normalized(actor,phase),side=attackSide(actor);
- const cycle=cycles[phase]?finite(time)/cycles[phase]*TAU:
+ const cycle=cycles[phase]?stalkerCycle(actor,time,phase):
   phase==='climb'||phase==='emerge'||phase==='retreat'?u*TAU*1.3:u*TAU;
- return makePose(phase,u,cycle,side);
+ return makePose(phase,u,cycle,side,actor.stalkerMove||'claw');
 }
 export function moonblossomStalkerVisual(actor={},time=0){
  const phase=phaseFor(actor),u=normalized(actor,phase);
@@ -139,8 +169,8 @@ function hull(points){
  for(const q of p){while(lower.length>=2&&cross(lower.at(-2),lower.at(-1),q)<=0)lower.pop();lower.push(q);}
  for(const q of [...p].reverse()){while(upper.length>=2&&cross(upper.at(-2),upper.at(-1),q)<=0)upper.pop();upper.push(q);}return [...lower.slice(0,-1),...upper.slice(0,-1)];
 }
-function meshRings(P,sections){
- const pts=[];for(const [center,rx,ry] of sections)for(let k=0;k<10;k++){const a=k*TAU/10;pts.push(P(add(center,V(Math.cos(a)*rx,Math.sin(a)*ry,0))));}return hull(pts);
+function meshRings(P,sections,tilt=0){
+ const pts=[];for(const [center,rx,ry] of sections)for(let k=0;k<10;k++){const a=k*TAU/10;pts.push(P(add(center,V(Math.cos(a)*rx,Math.sin(a)*ry*Math.cos(tilt),Math.sin(a)*ry*Math.sin(tilt)))));}return hull(pts);
 }
 function paintRig(c,pose,d){
  const {m,transform}=pose,proj=p=>projectPoint(transform(p),d),P=proj,entries=[],front=Math.cos(d*Math.PI/4);
@@ -153,9 +183,9 @@ function paintRig(c,pose,d){
   const [r0,r1,r2]=widths;
   // One continuous silhouette first; shared interior fills cover elbow/knee
   // seams, retaining strong contours only at outer edges.
-  cap(c,a,b,r0+1,r1+1,BODY.outline);cap(c,b,e,r1+1,r2+1,BODY.outline);
+  disk(c,a.x,a.y,r0+1,r0+1,BODY.outline);cap(c,a,b,r0+1,r1+1,BODY.outline);cap(c,b,e,r1+1,r2+1,BODY.outline);
   disk(c,b.x,b.y,r1+1,r1+1,BODY.outline);disk(c,e.x,e.y,r2+1,r2+1,BODY.outline);
-  cap(c,a,b,r0,r1,shade);cap(c,b,e,r1,r2,shade);disk(c,b.x,b.y,r1,r1,shade);
+  disk(c,a.x,a.y,r0,r0,shade);cap(c,a,b,r0,r1,shade);cap(c,b,e,r1,r2,shade);disk(c,b.x,b.y,r1,r1,shade);
   const offset=p=>({x:p.x-.72,y:p.y-.65});
   cap(c,offset(a),offset(b),Math.max(.8,r0*.53),Math.max(.7,r1*.48),light);
   cap(c,offset(b),offset(e),Math.max(.7,r1*.48),.55,light);
@@ -182,7 +212,7 @@ function paintRig(c,pose,d){
  for(const z of pose.arms)layer(mul(add(z.root,z.end),.5),()=>chain(z,false,nearSide(z.side)),.15);
  layer(pose.chest,()=>{
   const s=[ [add(pose.pelvis,V(0,0,-2)),5.9,4.0],[pose.pelvis,6.7,4.5],[pose.waist,5.7,3.4],[add(pose.chest,V(0,0,-4.7)),7.4,4.2],[pose.chest,9.1,4.5],[add(pose.chest,V(0,0,2.7)),7.9,3.8],[pose.neck,3.9,3.2] ];
-  const outer=meshRings(P,s.map(([q,a,b])=>[q,a+1,b+1]));pixelPolygon(c,outer,BODY.outline);pixelPolygon(c,meshRings(P,s),BODY.base);
+  const tilt=m.phase==='run'?Math.PI*.40:0;const outer=meshRings(P,s.map(([q,a,b])=>[q,a+1,b+1]),tilt);pixelPolygon(c,outer,BODY.outline);pixelPolygon(c,meshRings(P,s,tilt),BODY.base);
   // Broad shadow plane toward underside/back of ribcage; keep a single
   // continuous silhouette instead of outlining individual muscle shapes.
   const side=front<-.3?-1:1;
@@ -211,15 +241,22 @@ function paintRig(c,pose,d){
   // Back shell remains a coherent bud silhouette while the front mouth
   // opens into six asymmetric blades. No facial details painted through back.
   const radius=6.3+op*2.0,headCenter=P(basis(0,0,-1));
-  disk(c,headCenter.x,headCenter.y,radius+2,6.1+op*1.3,CALYX.outline);disk(c,headCenter.x-1,headCenter.y-1,radius+.6,5.5+op,CALYX.shadow);
+  const shell=front<.38?REAR:CALYX;disk(c,headCenter.x,headCenter.y,radius+2,6.1+op*1.3,shell.outline);disk(c,headCenter.x-1,headCenter.y-1,radius+.6,5.5+op,shell.shadow);
+  if(front<.38){
+   // Tan chitin extends from the neck around the rear and side of the
+   // skull. The flower's pink flesh starts at the forward petal roots.
+   const back=P(basis(0,0,-2.4)),glint=P(basis(-1.7,1.9,-2.8));
+   disk(c,back.x,back.y,radius*.84,4.6,REAR.base);
+   disk(c,glint.x,glint.y,radius*.49,2.3,REAR.light);
+  }
   if(rear){
    for(let i=0;i<6;i++){
     const a=i*TAU/6-Math.PI/2,rx=(8.8+op*[10.2,8.7,10.8,7.8,9.8,8.7][i])*Math.cos(a),rz=(8.7+op*[10.2,8.7,10.8,7.8,9.8,8.7][i])*Math.sin(a);
-    poly([basis(rx*.19,rz*.19,-2.5),basis(rx*.58-rz*.25,rz*.58+rx*.25,3+op*4),basis(rx,rz,7+op*7),basis(rx*.7+rz*.22,rz*.7-rx*.22,3+op*4)],CALYX.outline);
-    poly([basis(rx*.21,rz*.21,-2.5),basis(rx*.58-rz*.18,rz*.58+rx*.18,3+op*4),basis(rx*.94,rz*.94,7+op*7),basis(rx*.7+rz*.16,rz*.7-rx*.16,3+op*4)],i%2?CALYX.base:CALYX.shadow);
-    line(basis(rx*.3,rz*.3,-3),basis(rx*.77,rz*.77,4+op*5),CALYX.light,1);
+    poly([basis(rx*.19,rz*.19,-2.5),basis(rx*.58-rz*.25,rz*.58+rx*.25,3+op*4),basis(rx,rz,7+op*7),basis(rx*.7+rz*.22,rz*.7-rx*.22,3+op*4)],REAR.outline);
+    poly([basis(rx*.21,rz*.21,-2.5),basis(rx*.58-rz*.18,rz*.58+rx*.18,3+op*4),basis(rx*.94,rz*.94,7+op*7),basis(rx*.7+rz*.16,rz*.7-rx*.16,3+op*4)],i%2?REAR.base:REAR.shadow);
+    line(basis(rx*.3,rz*.3,-3),basis(rx*.77,rz*.77,4+op*5),REAR.light,1);
    }
-   const knot=P(basis(0,0,-3.5));disk(c,knot.x,knot.y,2.1,2.5,CALYX.base);return;
+   const knot=P(basis(0,0,-3.5));disk(c,knot.x,knot.y,2.1,2.5,REAR.base);return;
   }
   // Model-space blossom geometry; tips are separately rooted with broad
   // flesh planes and paired inner highlights, never a flat rotated sprite.
@@ -287,12 +324,12 @@ function cachedPose(actor,time,d){
  const phase=phaseFor(actor),side=attackSide(actor);
  const count=cycles[phase]?16:15;
  const u=normalized(actor,phase);
- const frame=cycles[phase]?((Math.floor(time/cycles[phase]*count)%count)+count)%count:Math.round(u*(count-1));
+ const frame=cycles[phase]?((Math.floor(stalkerCycle(actor,time,phase)/TAU*count)%count)+count)%count:Math.round(u*(count-1));
  const v=cycles[phase]?0:frame/(count-1),cycle=cycles[phase]?frame/count*TAU:
  ['climb','emerge','retreat'].includes(phase)?v*TAU*1.3:v*TAU;
- const key=[d,phase,side,frame].join('/');
+ const move=actor.stalkerMove||'claw',key=[d,phase,side,frame,phase==='telegraph'?move:''].join('/');
  let img=rasterCache.get(key);if(img){rasterCache.delete(key);rasterCache.set(key,img);return {img,pose:null};}
- const pose=makePose(phase,v,cycle,side);img=makeFrame(pose,d);
+ const pose=makePose(phase,v,cycle,side,move);img=makeFrame(pose,d);
  if(img){if(rasterCache.size>=CACHE_MAX)rasterCache.delete(rasterCache.keys().next().value);rasterCache.set(key,img);}
  return {img,pose};
 }

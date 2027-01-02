@@ -1,6 +1,7 @@
 import {tickDesertSnakeTrails,drawDesertSnakeTrails} from './desert-snake-trails.mjs';
 import {drawOlthoiIslandProp} from './olthoi-art.mjs';
 import {drawCarTireTracks} from './car-tire-tracks.mjs';
+import {ridingWheeledYard} from './maple-yard-play.mjs';
 import {damageDebug,traceSector,traceContact} from './damage-range-debug.mjs';
 import {onCourt,courtWater} from './maple-court.mjs';
 import {QUIDDITCH_ROOM} from './quidditch-layout.mjs';
@@ -232,6 +233,7 @@ export function tickTracks(g) {
   };
   for (const a of [...g.players, ...g.enemies,...hunterPets(g),...releasedCritters(g)]) {
     // A coasting player does not stamp walking prints; skates use the separate continuous blade tracks.
+    if(g.players.includes(a)&&ridingWheeledYard(g,a)){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y,wildSnow};continue;}
     if(a.iceSurface&&(a.iceGlide||isIceSkates(a.equipment?.feet))){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y,wildSnow};continue;}
     if(a.kind==='slime'||flies(a)){delete a.trackImpulse;a.trackPosition={x:a.x,y:a.y};continue;}
     if (

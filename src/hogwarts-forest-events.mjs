@@ -1,3 +1,4 @@
+import {wakeForestJimothy,forestJimothy} from './forest-jimothy.mjs';
 import {FOREST_ENCOUNTERS,FOREST_SPIDER_BOSSES,ancientTarantulaIslet,forestAt,forestMargin,forestMainAt,forestMainMargin,forestTrailAt,forestMainTrailAt,forestMainTrailDistance} from './hogwarts-forest-layout.mjs';
 import {daylight} from './night-cycle.mjs';
 import {GHOST_EQUIPMENT} from './items.mjs';
@@ -60,6 +61,7 @@ export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacemen
    }
   }
  }
+ if(count<2)count+=wakeForestJimothy(g,t,anchors,live,active,limits,fixedPlacement,spawn);
  if(count)g.persist?.();
  return count;
 }
@@ -70,7 +72,7 @@ export function wakeForbiddenForest(g,t,anchors,live,active,limits,fixedPlacemen
 // actually escape the clearing's bounded territory; no instant safe tile exploit.
 export function forestGuardCanTarget(g,enemy,p,{retaliating=false}={}){
  if(!forestEncounterKey(enemy.wildSpawnKey))return true;
- if(enemy.forestRaven)return false;
+ if(enemy.forestRaven||forestJimothy(enemy))return false;
  if(enemy.forestBossSkin==='ancient-tarantula'&&!ancientTarantulaIslet(p.x,p.y))return false;
  const event=FOREST_ENCOUNTERS.find(a=>PREFIX+a.id===enemy.group);if(!event)return false;
  const prior=enemy.wildAwareOf?.includes(p.id),pursuit=retaliating||prior;

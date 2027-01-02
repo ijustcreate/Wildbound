@@ -5,7 +5,7 @@ import {facingIndex,projectPoint} from './actor-projection.mjs';
 import {pixelLine,pixelPolygon,pixelVolume} from './pixel-shapes.mjs';
 import {isHiveAlienKind,hiveAlienRenderScale,hiveAlienPose,hiveAlienVisualPhase,hiveAlienProgress,hiveAlienCycle,hiveAlienFallVector} from './hive-alien-rig.mjs';
 export {isHiveAlienKind};
-const REV='hive-aliens-native-v8-queen-crown',clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*t;
+const REV='hive-aliens-native-v10-gaits-leap',clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*t;
 const DRONE=Object.freeze({ink:'#121724',deep:'#1c2735',chitin:'#3d525c',light:'#607c84',shine:'#9ab7b0',rib:'#435764',ribLight:'#6b8287',mouth:'#161c27',teeth:'#b3c2b2',teethDark:'#617f80',joint:'#283d45',blade:'#6f9093'});
 const QUEEN=Object.freeze({ink:'#17182b',deep:'#292a40',chitin:'#475365',light:'#778a93',shine:'#b3c6bc',rib:'#515665',ribLight:'#889296',mouth:'#1b1b2c',teeth:'#d2cbb8',teethDark:'#848d86',joint:'#2b3749',blade:'#8d9ea5'});
 const shell=pal=>({outline:pal.ink,shade:pal.deep,body:pal.chitin,light:pal.light});
@@ -179,7 +179,7 @@ export function hiveAlienCacheStats(){return {frames:frames.size,hits,misses,lim
 export function clearHiveAlienCache(){frames.clear();hits=misses=0;}
 function sourceFrame(actor,time,d){
  const phase=hiveAlienVisualPhase(actor),loop=['idle','stalk','run'].includes(phase),count=loop?(phase==='idle'?8:12):10;
- const cycle=hiveAlienCycle(actor,time,phase),u=hiveAlienProgress(actor,phase),frame=loop?Math.floor(cycle*count):Math.min(count-1,Math.round(u*(count-1))),key=[REV,actor.kind,d,phase,frame,actor.xenoAttack==='tail'?'tail':'claw'].join('/');
+ const cycle=hiveAlienCycle(actor,time,phase),u=hiveAlienProgress(actor,phase),frame=loop?Math.floor(cycle*count):Math.min(count-1,Math.round(u*(count-1))),key=[REV,actor.kind,d,phase,frame,loop?'':actor.xenoAttack||'claw',!loop?actor.xenoAttackSide||1:0].join('/');
  let cached=frames.get(key);if(cached){frames.delete(key);frames.set(key,cached);hits++;return cached;}
  if(typeof document==='undefined'||!document.createElement)return null;
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const c=canvas.getContext('2d');if(!c)return null;

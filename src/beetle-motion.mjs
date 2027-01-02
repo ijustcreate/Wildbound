@@ -17,8 +17,8 @@ export function defaultBeetleMotion(){
  for(const side of sides){const sign=side==='L'?-1:1;
   for(let i=0;i<3;i++){
    const root='leg'+i+side,knee='knee'+i+side,foot='foot'+i+side;
-   model.joints[root]={parent:'pelvis',position:[sign*7,[7,0,-7][i],7]};
-   model.joints[knee]={parent:root,position:[sign*[12,14,12][i],[11,0,-11][i],4]};
+   model.joints[root]={parent:'pelvis',position:[sign*5.6,[7,0,-7][i],5.7]};
+   model.joints[knee]={parent:root,position:[sign*[11,13,11][i],[12,4,-8][i],7.5]};
    model.joints[foot]={parent:knee,position:[sign*[17,19,17][i],[15,0,-15][i],1]};
   }
   model.joints['antenna'+side]={parent:'head',position:[sign*9,23,11]};
@@ -139,12 +139,21 @@ function segment(c,a,b,width,color){
 }
 export function drawBeetle(c,actor,time,model,suppliedPose=null){
  const d=facingIndex(actor.faceX,actor.faceY),pose=suppliedPose||poseAt(model,beetleAction(actor),beetleFrame(actor,time,model));
- const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=model.palette,s=model.shape,art=shellArt(model,d),layers=[];
+ const local={...pose};
+ // Stock v2 socket and knee heights are corrected at paint time too, so existing
+ // serialized stock rigs receive the anatomical correction without replacing custom clips.
+ if(model.artGeneration===2)for(const side of sides)for(let i=0;i<3;i++){
+  const r='leg'+i+side,k='knee'+i+side,sign=side==='L'?-1:1;
+  const rp=model.joints[r]?.position,kp=model.joints[k]?.position;
+  if(rp&&rp[0]===sign*7&&rp[2]===7)local[r]=[pose[r][0]-sign*1.4,pose[r][1],pose[r][2]-1.3];
+  if(kp&&kp[2]===4)local[k]=[pose[k][0]-sign,pose[k][1]+[1,4,3][i],pose[k][2]+3.5];
+ }
+ const p=Object.fromEntries(Object.entries(local).map(([n,v])=>[n,projectPoint(v,d)])),pal=model.palette,s=model.shape,art=shellArt(model,d),layers=[];
  const visible=n=>model.visibility[n]?.[d]!==false;
  for(const side of sides)for(let i=0;i<3;i++){
   const root='leg'+i+side,knee='knee'+i+side,foot='foot'+i+side;
   if(!visible(foot))continue;
-  layers.push({id:foot,bone:root,bones:[root,knee,foot],depth:p[root].depth+(p[foot].depth-p[root].depth)*.25,fn:()=>{
+  layers.push({id:foot,bone:root,bones:[root,knee,foot],depth:p[root].depth+(p[knee].depth-p[root].depth)*.5,fn:()=>{
    if(visible(root))segment(c,p[root],p[knee],s.legWidth+1,pal.outline);
    if(visible(knee))segment(c,p[knee],p[foot],s.legWidth,pal.outline);
    if(visible(root))segment(c,p[root],p[knee],s.legWidth,pal.shade);

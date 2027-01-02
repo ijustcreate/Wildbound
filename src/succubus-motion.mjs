@@ -2,6 +2,7 @@ import {defaultPlayerMotion,drawPlayer,validateMotion,upgradePlayerMotion} from 
 import {buildHeroGeneration} from './hero-generation.mjs';
 import {SUCCUBUS_JOINTS} from './succubus-attachments.mjs';
 import {SUCCUBUS_EQUIPMENT} from './items.mjs';
+import {drawOriginalSuccubus} from './succubus-original-art.mjs';
 
 export function defaultSuccubusMotion(){
  const m=buildHeroGeneration(defaultPlayerMotion());m.type='succubus';m.name='Succubus / winged humanoid';m.humanoidTail=true;
@@ -41,4 +42,9 @@ export function succubusVisualActor(actor,time=0,model=succubusMotion){
  if(actor.frozen>0||actor.hp<=0||actor.state==='snared')a.attachmentTime=0;
  return a;
 }
-export const drawSuccubus=(c,a,time,m=succubusMotion,pose=null)=>drawPlayer(c,succubusVisualActor(a,time,m),time,m,pose);
+export function drawSuccubus(c,a,time,m=succubusMotion,pose=null){
+ const visual=succubusVisualActor(a,time,m);
+ // Custom studio art remains editable; only the stock creature gets the new original costume.
+ const edited=Object.values(m.boneSprites||{}).some(v=>Object.values(v||{}).some(s=>s?.pixels?.some(Boolean)))||Object.keys(m.wearables||{}).length;
+ return edited?drawPlayer(c,visual,time,m,pose):drawOriginalSuccubus(c,visual,time,m,pose);
+}

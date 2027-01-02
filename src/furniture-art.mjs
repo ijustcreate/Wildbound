@@ -2,7 +2,15 @@ import {drawCastleStack,castleStackBounds} from './wild-castle-stack.mjs';
 import {houseFurnitureKinds,houseFurnitureModel} from './house-furniture-model.mjs';
 
 const directions=['south','west','north','east'];
-const models=new Map();
+const models=new Map(),plantWiggles=new WeakMap();
+function wiggledPlantLayers(layers,amount){
+ let variants=plantWiggles.get(layers);if(!variants){variants=new Map();plantWiggles.set(layers,variants);}
+ if(!variants.has(amount)){
+  // Native 14px soil/leaf root stays anchored; only taller green slices flex.
+  variants.set(amount,layers.map((row,z)=>z<14?row:row.map(([x,y,w,d,color])=>[x+Math.round(amount*Math.min(1,(z-14)/20)),y,w,d,color])));
+ }
+ return variants.get(amount);
+}
 const surfaceHeights={table:16,desk:16,counter:19,dresser:24,bookcase:33,stove:18};
 
 export function houseFurnitureTurn(f){
@@ -88,7 +96,9 @@ export function drawRefinedFurniture(c,f){
   if(!houseFurnitureKinds.has(f.kind))return false;
   const projection=houseFurnitureProjection(f),{turn,scaleX,scaleY}=projection;
   const model=furnitureModel(f,projection);
-  const layers=f.intactFurnitureSections?furnitureLayersInsideSections(model,f,projection):model;
+  const wiggle=f.kind==='plant'?Math.max(-3,Math.min(3,Math.round(f.plantWiggle||0))):0;
+  const source=wiggle?wiggledPlantLayers(model,wiggle):model;
+  const layers=f.intactFurnitureSections?furnitureLayersInsideSections(source,f,projection):source;
   c.save();
   c.translate(f.x+f.w/2,f.y+f.h/2);
   c.scale(scaleX,scaleY);

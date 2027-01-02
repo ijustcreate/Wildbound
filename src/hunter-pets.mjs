@@ -1,3 +1,4 @@
+import {pointCompanionOrder,clearPointCompanionOrder} from './point-click-companion-orders.mjs';
 import {trainCombatSheltered} from './train-combat-shelter.mjs';
 import {damageDebug,traceCircle} from './damage-range-debug.mjs';
 import {hasSetSkill,take} from './items.mjs';
@@ -213,7 +214,7 @@ function placeNearOwner(g,p,pet){
   if(!g.blocked(x,y,8,pet.kind==='bat'||pet.kind==='beholder'||!!pet.owlVariant,false,false,collisionOffset(g,pet))){pet.x=x;pet.y=y;return;}}
  pet.x=p.x;pet.y=p.y;
 }
-function tickOwlPose(g,p,pet,dt){
+export function tickOwlPose(g,p,pet,dt){
  const surface=waterAt(g,pet.x,pet.y);
  const overWater=['water','shallow','floodbridge'].includes(surface);
  const attacking=pet.hp>0&&pet.attack>0;
@@ -289,10 +290,13 @@ export function tickHunterPets(g,dt,inputs={},followTrain,updateWater=updateSwim
   const rival=g.players.find(q=>q.id===pet.pvpTarget);
   if(!g.pvp||!rival||rival.hp<=0||rival.room||distance(p,rival)>220||p.hp<=0)pet.pvpTarget=null;
   const hostile=g.enemies.filter(e=>e.hp>0&&!e.smokeMonsterRole&&(!scooby||!e.defeated&&samePirateCombatFloor(p,e)&&samePirateCombatFloor(pet,e))&&!e.practiceTarget&&e.faction!=='ally'&&e.faction!=='neutral'&&creatures[e.kind]?.faction!=='neutral'&&distance(p,e)<180);
-  const target=p.hp>0&&!trainCombatSheltered(g,p)?(pet.pvpTarget?rival:hostile.sort((a,b)=>distance(pet,a)-distance(pet,b))[0]):null;
+  const pointOrder=pointCompanionOrder(g,p,pet);
+  const target=p.hp>0&&!trainCombatSheltered(g,p)?(pointOrder?.kind==='attack'?hostile.find(a=>a===pointOrder.enemy):pet.pvpTarget?rival:hostile.sort((a,b)=>distance(pet,a)-distance(pet,b))[0]):null;
   pet.animationAction=null;pet.roostHeight=0;pet.moving=false;
   const order=scooby&&scoobyOrderTarget(g,p,pet,()=>!p.swimming&&!pet.swimming&&clearShot(g,pet,p));
-  if(order){
+  if(pointOrder?.kind==='move'){
+   const d=distance(pet,pointOrder.goal);if(d>9)navigateEnemy(g,pet,pointOrder.goal,dt*Math.min(1,d/18));else clearPointCompanionOrder(pet);
+  }else if(order){
    const d=distance(pet,order);
    if(d>7)navigateEnemy(g,pet,order,dt*Math.min(1,d/18));
    else{pet.faceX=p.x-pet.x;pet.faceY=p.y-pet.y;pet.animationAction=pet.snackChewUntil>g.time?'bite':'sit';}

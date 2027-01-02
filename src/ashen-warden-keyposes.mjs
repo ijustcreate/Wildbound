@@ -140,10 +140,19 @@ export function ashenWardenKeyPose(s,time=0){
  if(mode==='recovery')return blend(move[2],BASE,smooth(q));
  if(mode==='salute'&&!b.moving)return blend(BASE,READY[0],.65);
  if(b.moving&&['approach','return','salute'].includes(mode)){
-  const a=(b.step||0)*.9,k=Math.sin(a),v=Math.cos(a),left=V(-10,k*13,Math.max(0,v)*5),right=V(10,-k*13,Math.max(0,-v)*5);
-  return pose({hip:V(Math.sin(a)*1.6,2,24+Math.abs(v)),chest:V(Math.sin(a)*1.4,5,41+Math.abs(v)*1.5),head:V(0,8,56+Math.abs(v)),
-   lf:left,rf:right,lk:V(-9,k*8+4,13+Math.max(0,v)*2),rk:V(9,-k*8+4,13+Math.max(0,-v)*2),
-   left:arm(-17,-k*5,-7,-12,-k*8+8,-15),right:arm(18,k*4,-8,19,k*6+5,-16),cape:V(Math.sin(a)*2,-17,7),flare:2});
+  // Ground-travel locked stance: foot retreats exactly as the boss root
+  // moves forward; only the lifted foot recovers. Keep both knee chains
+  // length-constrained for every compass direction.
+  const scale=(s.config.size||105)/85,stride=62,cycle=((b.step||0)/(.13*stride)%1+1)%1;
+  const gait=off=>{const t=(cycle+off)%1,stance=.62,u=clamp((t-stance)/(1-stance)),extent=stride/scale*stance*.5;
+   return [t<stance?extent*(1-2*t/stance):-extent+2*extent*smooth(u),t<stance?0:Math.sin(Math.PI*u)*5.3];};
+  const l=gait(0),r=gait(.5),a=cycle*Math.PI*2,bob=(1-Math.cos(a*2))*.42,hip=V(Math.sin(a)*.7,0,24.1+bob);
+  const hinge=(root,foot)=>{const d=foot.map((v,i)=>v-root[i]),D=Math.hypot(...d)||.001,n=d.map(v=>v/D),L=Math.min(29.49,D),p=(14*14-15.5*15.5+L*L)/(2*L),h=Math.sqrt(Math.max(0,14*14-p*p)),bend=[-n[1]*n[0],1-n[1]*n[1],-n[1]*n[2]],len=Math.hypot(...bend)||1;
+   return root.map((v,i)=>v+n[i]*p+bend[i]/len*h);};
+  const lf=V(-10,l[0],l[1]),rf=V(10,r[0],r[1]),k=Math.sin(a);
+  return pose({hip,chest:V(hip[0]*.8,3,41+bob),head:V(hip[0]*.4,6,56+bob),
+   lf,rf,lk:hinge(V(hip[0]-6,hip[1],hip[2]-1),lf),rk:hinge(V(hip[0]+6,hip[1],hip[2]-1),rf),
+   left:arm(-17,-k*4,-7,-12,-k*6+6,-15),right:arm(18,k*3,-8,19,k*4+5,-16),cape:V(Math.sin(a)*1.1,-17,7),flare:2});
  }
  return pose({cape:V(Math.sin(time*2)*.8,-16,7)});
 }

@@ -1,3 +1,5 @@
+import {DIRECTIONAL_FX_PRESETS,drawDirectionalFx,directionalFxMeta,validDirectionalFx} from './directional-fx.mjs';
+export {DIRECTIONAL_FX_PRESETS};
 import {resetTwilightFireCoverage,noteTwilightFireCoverage,isOrdinaryFireParticle} from './twilight-fire-coverage.mjs';
 import {beats,beatTime} from './pixel-beats.mjs';
 import {CARTOON_EFFECTS,FX_STYLES} from './cartoon-fx-presets.mjs';
@@ -50,11 +52,11 @@ const baseEffects={
   knockout:{name:'Knocked-out stars',count:7,life:2,speedX:0,speedY:-12,spread:3,gravity:0,size:3,orbit:15,shape:'star',blend:'source-over',start:'#fff5ba',end:'#d6ad5b'},
 };
 const replacements={'torch':'torch','campfire-flame':'campfire','splash':'splash','jump-splash':'splash','swim-wake':'wake','bubbles':'bubbles','salvage-burst':'salvage'};
-export const DEFAULT_EFFECTS={...baseEffects,...GAMEPLAY_FX_PRESETS,...Object.fromEntries(Object.entries(replacements).map(([slot,id])=>[slot,{...GAMEPLAY_FX_PRESETS['game-'+id],...(slot==='jump-splash'?{pxScale:1.35}:{}),loop:['torch','campfire-flame','swim-wake'].includes(slot)}]))};
+export const DEFAULT_EFFECTS={...baseEffects,...GAMEPLAY_FX_PRESETS,...DIRECTIONAL_FX_PRESETS,...Object.fromEntries(Object.entries(replacements).map(([slot,id])=>[slot,{...GAMEPLAY_FX_PRESETS['game-'+id],...(slot==='jump-splash'?{pxScale:1.35}:{}),loop:['torch','campfire-flame','swim-wake'].includes(slot)}]))};
 // Older editor saves included every stock preset. Upgrade untouched stock copies, preserving authored changes.
 function oldStockCopy(id,value){const base=baseEffects[id];return !!replacements[id]&&base&&Object.keys(base).length===Object.keys(value).length&&Object.keys(base).every(k=>JSON.stringify(base[k])===JSON.stringify(value[k]));}
 export const LIMITS={count:[1,400,1],life:[.1,30,.1],speedX:[-300,300,1],speedY:[-300,300,1],spread:[0,600,1],gravity:[-150,150,1],size:[1,16,.5],orbit:[0,100,1],pxScale:[.1,4,.05],pxAngle:[-360,360,1]};
-export function validEffect(v){return !!v&&typeof v.name==='string'&&v.name.trim().length>0&&v.name.length<=60&&Object.entries(LIMITS).filter(([k])=>!k.startsWith('px')).every(([k,[a,b]])=>Number.isFinite(v[k])&&v[k]>=a&&v[k]<=b)&&(!v.pixelfx||validPixelEffect(v))&&(v.count%1===0)&&['square','star','streak','sprite'].includes(v.shape)&&(!v.fx||FX_STYLES.includes(v.fx))&&(v.shape!=='sprite'||FX_STYLES.includes(v.fx))&&(v.loop===undefined||typeof v.loop==='boolean')&&(!v.description||(typeof v.description==='string'&&v.description.length<=400))&&['source-over','lighter'].includes(v.blend)&&/^#[0-9a-f]{6}$/i.test(v.start)&&/^#[0-9a-f]{6}$/i.test(v.end);}
+export function validEffect(v){return !!v&&typeof v.name==='string'&&v.name.trim().length>0&&v.name.length<=60&&Object.entries(LIMITS).filter(([k])=>!k.startsWith('px')).every(([k,[a,b]])=>Number.isFinite(v[k])&&v[k]>=a&&v[k]<=b)&&(!v.pixelfx||validPixelEffect(v))&&(!v.directionalFx||validDirectionalFx(v))&&(v.count%1===0)&&['square','star','streak','sprite'].includes(v.shape)&&(!v.fx||FX_STYLES.includes(v.fx))&&(v.shape!=='sprite'||FX_STYLES.includes(v.fx))&&(v.loop===undefined||typeof v.loop==='boolean')&&(!v.description||(typeof v.description==='string'&&v.description.length<=400))&&['source-over','lighter'].includes(v.blend)&&/^#[0-9a-f]{6}$/i.test(v.start)&&/^#[0-9a-f]{6}$/i.test(v.end);}
 export const effects=structuredClone(DEFAULT_EFFECTS);
 try{const data=JSON.parse(globalThis.localStorage?.getItem(PARTICLE_KEY)||'{}');for(const [id,v]of Object.entries(data))if(/^[a-z0-9_-]{1,60}$/.test(id)&&validEffect(v)&&!oldStockCopy(id,v))effects[id]=v;for(const [alias,slot]of Object.entries(GAMEPLAY_FX_ALIASES)){if(data[slot]&&validEffect(data[slot]))effects[alias]=effects[slot];else if(data[alias]&&validEffect(data[alias])&&!oldStockCopy(alias,data[alias]))effects[slot]=effects[alias];}}catch{}
 export function saveEffect(id,value){if(!/^[a-z0-9_-]{1,60}$/.test(id)||!validEffect(value))throw Error('Invalid effect settings');const slot=GAMEPLAY_FX_ALIASES[id]||id,updates={[id]:structuredClone(value),[slot]:structuredClone(value)};for(const [alias,target]of Object.entries(GAMEPLAY_FX_ALIASES))if(target===slot)updates[alias]=structuredClone(value);const next={...effects,...updates};globalThis.localStorage?.setItem(PARTICLE_KEY,JSON.stringify(next));Object.assign(effects,updates);}
@@ -87,8 +89,26 @@ export function beginParticleFrame(c,{budget=768,maxEmitters=48,maxPixelFx=12,qu
  const state={budget:Math.max(0,Math.min(2000,budget|0)),maxEmitters:Math.max(0,Math.min(100,maxEmitters|0)),quality:Math.max(.2,Math.min(1,quality)),reducedMotion:!!reducedMotion,maxPixelFx:Math.max(0,Math.min(24,maxPixelFx|0)),pixelFxEmitters:0,draws:0,emitters:0,culled:0};frames.set(c,state);return state;
 }
 export const particleFrameStats=c=>({...frames.get(c)});
+// Sprite-sheet effects share the existing native particle raster allowance.
+export function reserveDirectionalParticleFrame(c,drawCount=1){
+ const frame=frames.get(c);if(!frame)return true;
+ if(frame.emitters>=frame.maxEmitters||frame.pixelFxEmitters>=frame.maxPixelFx||frame.draws+drawCount>frame.budget)return false;
+ frame.emitters++;frame.pixelFxEmitters++;frame.draws+=drawCount;return frame;
+}
 export function drawParticleEffect(c,id,x,y,time,seed=0,context){
- const effect=typeof id==='string'?effects[id]:id;if(!effect)return;
+ let effect=typeof id==='string'?effects[id]:id;if(!effect)return;
+ if(effect.directionalFx){
+  const m=directionalFxMeta(effect.directionalFx);if(!m)return;
+  if(!effect.loop&&time>effect.life)return;
+  const angle=(effect.pxAngle||0)*Math.PI/180;
+  const faceX=(context?.directionalFaceX??context?.actor?.faceX??Math.sin(angle))*(effect.pxFlip?-1:1),faceY=context?.directionalFaceY??context?.actor?.faceY??Math.cos(angle);
+  const sample=effect.loop?Math.max(0,time)%effect.life*(m.frames/m.fps)/effect.life:time;
+  if(drawDirectionalFx(c,effect.directionalFx,x,y,sample,{size:Math.min(384,m.cell*effect.pxScale),faceX,faceY,loop:effect.loop,duration:effect.life,seed,layer:context?.layer||'both',permit:reserveDirectionalParticleFrame}))return;
+  // Explicitly bound sheet is still loading: use the original slot effect,
+  // when it exists, rather than blocking gameplay on image decoding.
+  const fallback=context?.fallbackSlot||(typeof id==='string'?id:null);effect=DEFAULT_EFFECTS[fallback];if(!effect||effect.directionalFx)return;
+ }
+
  if(effect.loop&&(id==='torch'||id==='fire'||id==='campfire-flame'||id==='campfire-embers'||effect.pixelfx?.startsWith('fire/')))time=beatTime(time,beats.fire);
  if(effect.loop&&Number.isFinite(time)&&time>=0)time%=effect.life;
  const frame=context?.heldTorch?undefined:frames.get(c);if(frame&&(frame.emitters>=frame.maxEmitters||frame.draws>=frame.budget))return;

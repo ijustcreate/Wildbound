@@ -1,3 +1,4 @@
+import {MAPLE_CHESS_NAME,recordMapleChess} from './maple-park-chess.mjs';
 import {applyCelShading} from './cel-shading.mjs';
 import {drawMeadowBoard} from './wildbound-chess-meadow.mjs';
 import {chessTeacher} from './wildbound-chess-teacher-ui.mjs';
@@ -629,6 +630,7 @@ function lastPlayerSquare(game, side) {
 }
 
 function record(state) {
+  if(state.mapleMatch){recordMapleChess(state.world,state.hero,state.mapleMatch.id,state.game);return;}
   if (state.match) return;
   state.hero.field ??= {};
   state.hero.field.wildboundChess = state.game.save();
@@ -694,7 +696,7 @@ function showTurnColor(state) {
 
 function update(state) {
   const {game, canvas} = state;
-  const rivalry = CHESS_RIVALS[game.level];
+  const rivalry = state.mapleMatch?{...CHESS_RIVALS[game.level],name:MAPLE_CHESS_NAME,title:['Beginner','Intermediate','Expert'][game.level]}:CHESS_RIVALS[game.level];
   const result = game.status;
   const active = activeChessPlayer(state), local = !!state.match;
   const shared = twoPlayers(state), humanTurn = shared || game.position.turn === 'w';
@@ -715,8 +717,8 @@ function update(state) {
     }
     state.captureSources=state.captureCandidates;
   }else state.captureSources=null;
-  state.challenge.hidden = local || (!state.world.chessGuestControllers && localChessOpponents(state.world,state.hero).length !== 1);
-  state.twoPlayer.hidden = local;
+  state.challenge.hidden = !!state.mapleMatch || local || (!state.world.chessGuestControllers && localChessOpponents(state.world,state.hero).length !== 1);
+  state.twoPlayer.hidden = !!state.mapleMatch || local;
   state.separatePlay.hidden = !state.world.chessGuestControllers && localChessOpponents(state.world,state.hero).length !== 1;
   state.twoPlayer.disabled = !!state.promotionMoves;
   state.twoPlayer.setAttribute('aria-pressed',String(game.passAndPlay));
@@ -748,12 +750,12 @@ function update(state) {
   state.status.dataset.state = result.outcome ? 'finished' : result.check ? 'check' : reviewing ? 'review' : humanTurn ? 'player' : 'rival';
   state.rival.textContent = local ? 'Local match' : game.passAndPlay ? '2 players' : rivalry.name;
   state.rivalTitle.textContent = local ? `${localName('w')} · White / ${localName('b')} · Black` : game.passAndPlay ? 'Pass & play' : `${rivalry.title} AI`;
-  state.portrait.hidden = shared;
+  state.portrait.hidden = !!state.mapleMatch || shared;
   const portrait = portraitSource(game.level);
   if (state.portrait.src !== portrait) state.portrait.src = portrait;
   state.undo.disabled = !game.cursor && !game.draw;
   state.redo.disabled = game.cursor === game.moves.length;
-  state.undo.hidden = state.redo.hidden = state.restart.hidden = local;
+  state.undo.hidden = state.redo.hidden = state.restart.hidden = !!state.mapleMatch || local;
   state.captures[0].textContent = shared ? 'White captured' : 'You captured';
   state.captures[1].textContent = shared ? 'Black captured' : 'Rival captured';
   state.claim.hidden = !result.claim;
@@ -875,6 +877,7 @@ function stepFocus(state, across, down) {
 }
 
 function review(state, advance) {
+  if(state.mapleMatch)return;
   state.hover=null;
   cancelRival(state);
   state.selected = null;
@@ -927,6 +930,7 @@ function toggleOptions(state,open){
 }
 
 function chooseRival(state, open) {
+  if(state.mapleMatch&&open)return;
   if(open && !state.settings.hidden)toggleOptions(state,false);
   state.picker.hidden = !open;
   state.board.inert = open;
@@ -957,6 +961,7 @@ function setOffer(state, offer, recipient) {
 }
 
 function beginSeparateGame(state) {
+  if(state.mapleMatch)return;
   if (state.match || state.promotionMoves || !state.invite.hidden) return;
   chooseRival(state,false);
   toggleOptions(state,false);
@@ -972,6 +977,7 @@ function beginSeparateGame(state) {
 }
 
 function chessJoinGesture(state,pad,previous,mapping) {
+  if(state.mapleMatch)return false;
   // An unrelated controller cannot play the current player's turn. A fresh
   // confirm / interact from another pad may only claim a vacant lobby seat.
   return !!state.world.chessGuestControllers && !state.match && !state.endless && !state.confirming && !state.offer && !state.promotionMoves &&
@@ -1179,7 +1185,7 @@ export function chessWorldCanSleep(world, dialog) {
 
 export function chessTablePartner(world, dialog, device) {
   const state = activeChess;
-  return !!state?.table && !state.endless && state.world === world && state.dialog === dialog && dialog.open &&
+  return !!state?.table && !state.mapleMatch && !state.endless && state.world === world && state.dialog === dialog && dialog.open &&
     state.hero.device !== device && state.invite.hidden && !state.match &&
     world.players.some(p => p.device === device && p.hp > 0 && !p.spectator);
 }
@@ -1195,22 +1201,22 @@ export function useChessTable(world, hero, table) {
   return true;
 }
 
-export function openWildboundChess(world, hero, table=null) {
+export function openWildboundChess(world, hero, table=null,{mapleMatch=null}={}) {
   if (typeof document === 'undefined' || !hero || hero.device?.startsWith('net:') || document.querySelector('dialog[open]')) return false;
   const dialog = create('dialog', 'wildbound-chess wb-chess-popup');
   dialog.id = 'wildbound-chess';
   dialog.dataset.ownerDevice = hero.device;
   dialog.setAttribute('aria-labelledby', 'wildbound-chess-title');
-  const game = new WildboundChess(hero.field?.wildboundChess);
+  const game = new WildboundChess(mapleMatch?.save||hero.field?.wildboundChess);
   const flipTurns = hero.field?.wildboundChessFlipTurns !== false;
   const flipped = blackView(game,flipTurns);
   const detent = flipped ? CHESS_VIEW_COUNT/2 : 0;
-  const state = {dialog, game, world, hero, table, room:expeditionRoom(world,hero), focus: lastPlayerSquare(game, game.passAndPlay ? game.position.turn : 'w'), selected: null, hints: new Map(), request: 0,
+  const state = {dialog, game, world, hero, table,mapleMatch, room:expeditionRoom(world,hero), focus: lastPlayerSquare(game, game.passAndPlay ? game.position.turn : 'w'), selected: null, hints: new Map(), request: 0,
     arrivals:new Map(),spectators:chessSpectators(game),dynamicShadows:dynamicShadowsEnabled(),
     showThreats:hero.field?.wildboundChessShowThreats === true,
     angle:detent*CHESS_VIEW_STEP, detent, flipped, flipTurns,
     branched: game.cursor < game.moves.length, controller: hero.device?.startsWith('pad:')};
-  const label = create('h2', '', 'Canopy Chess');
+  const label = create('h2', '',mapleMatch?'Park Chess · '+MAPLE_CHESS_NAME:'Canopy Chess');
   label.id = 'wildbound-chess-title';
   const header = create('header', 'wb-chess-header');
   const board = state.board = create('div', 'wb-chess-board');
@@ -1281,6 +1287,7 @@ export function openWildboundChess(world, hero, table=null) {
   picker.setAttribute('aria-labelledby', pickerTitle.id);
   const choices = create('div', 'wb-chess-rival-choices');
   function newGame(options) {
+    if(state.mapleMatch)return;
     cancelRival(state);
     state.game = new WildboundChess(options);
     state.branched = false;

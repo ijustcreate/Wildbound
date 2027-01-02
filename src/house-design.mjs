@@ -63,7 +63,13 @@ export function faceHouseTableChairs(house){
 let defaultHouseUpgradePending=false;
 const legacyDefaultFingerprint=h=>{const json=JSON.stringify(h);let hash=2166136261;for(let i=0;i<json.length;i++){hash^=json.charCodeAt(i);hash=Math.imul(hash,16777619);}return json.length===4068&&(hash>>>0)===0xf0817f23;};
 export const LOW_FURNITURE={bed:16,table:16,desk:16,sofa:10,chair:8,bench:8,counter:16};
-export function furnitureHeight(f){return f.jumpable!==false&&LOW_FURNITURE[f.kind]?Math.max(6,Math.min(f.lobbySurface?100:18,Number(f.surfaceHeight)||LOW_FURNITURE[f.kind])):0;}
+export function furnitureHeight(f){
+ if(f.jumpable===false||!LOW_FURNITURE[f.kind])return 0;
+ const configured=Number(f.surfaceHeight)||LOW_FURNITURE[f.kind];
+ // Old authored seats store 8, but the actual native cushion and picnic tabletop rise to pixel 11.
+ const seat=!f.lobbySurface&&(f.kind==='chair'||f.kind==='bench'&&f.picnicTable)&&configured===8;
+ return Math.max(6,Math.min(f.lobbySurface?100:18,seat?11:configured));
+}
 export function upgradeHouseFeatures(h){
  // These two shipped garden layouts put the post on the south rail bed.
  for(const post of h.furniture||[])if(post.kind==='mailbox'&&post.y===1536&&[880,896].includes(post.x)){

@@ -1,4 +1,6 @@
-import {activeStatusActors,applyPoison,clearPoison} from './timed-status.mjs';
+import {projectileMuzzleVisualPoint} from './projectile-muzzle-visual.mjs';
+import {drawDirectionalFx} from './directional-fx.mjs';
+import {activeStatusActors,applyPoison,clearPoison,applyTimedStatus} from './timed-status.mjs';
 import {noteTwilightFireCoverage} from './twilight-fire-coverage.mjs';
 import {damageDebug,traceCircle,traceRect} from './damage-range-debug.mjs';
 import {tickSnow,drawBlizzard} from './ice-world.mjs';
@@ -177,7 +179,7 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
     if (b.trail <= 0) {
       if(!sparring&&!cold&&!b.friendly)firePatch(g, b.x, b.y, 2, b.burnDamage,true,b);
       b.trail = 0.14;
-      if(cold)g.effects.push({x:b.x,y:b.y,life:.35,radius:5,color:'#a7edff'});
+      if(cold){const v=b.visualMuzzle?projectileMuzzleVisualPoint(b):b;g.effects.push({x:v.x,y:v.y,life:.35,radius:5,color:'#a7edff'});}
       else if(sparring)g.effects.push({x:b.x,y:b.y,life:.18,radius:4,color:'#fb9749'});
       else g.fireParticles.push({ x: b.x, y: b.y, life: 0.5, smoke: false });
     }
@@ -185,7 +187,7 @@ export function tickElementalFireballs(g,dt,duelOnly=false) {
       if(damageDebug.player&&b.life>0)traceCircle(g,'player',b.x,b.y,20,'Friendly elemental bolt',b,'sample');
       const target=(g.enemies||[]).filter(e=>e.hp>0&&!e.defeated&&e.faction!=='ally'&&e.faction!=='neutral'&&
         Math.hypot(e.x-b.x,e.y-b.y)<20&&clearShot(g,b,e)).sort((a,c)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(c.x-b.x,c.y-b.y))[0];
-      if(target){const ice=!!(b.ice||b.water);damageEnemy(target,b.damage,ice?'ice':'fire',{g,p:g.players.find(p=>p.id===b.controllerOwner)});target.killedBy=b.controllerOwner;target.aggro=true;if(!ice)ignite(target,2,b.burnDamage||4);g.effects.push({x:b.x,y:b.y,life:.3,radius:14,color:ice?'#a7edff':'#ff8c36'});b.life=0;}
+      if(target){const ice=!!(b.ice||b.water);damageEnemy(target,b.damage,ice?'ice':'fire',{g,p:g.players.find(p=>p.id===b.controllerOwner)});target.killedBy=b.controllerOwner;target.aggro=true;if(!ice)ignite(target,2,b.burnDamage||4);else if(b.frostMageCast&&target.hp>0)applyTimedStatus(target,'frozen',b.frostMageCast);g.effects.push({x:b.x,y:b.y,life:.3,radius:14,color:ice?'#a7edff':'#ff8c36'});b.life=0;}
       if(b.life>0&&g.projectileBlocked(b.x,b.y,5,true))b.life=0;
       if(!cold&&!sparring&&b.life<=0)heatGround(g,b.x,b.y,{radius:20,room:b.room||null});
       continue;
@@ -429,9 +431,13 @@ export function drawWeather(ctx, g, w, h) {
   if(g.weather.type==='thunderstorm'&&(g.time%9<.08||(g.time%9>.2&&g.time%9<.25))){ctx.fillStyle='#e9f5ff30';ctx.fillRect(0,0,w,h);}
 }
 export function drawElementalFireballs(ctx,g) {
+  let directional=0;
   for (const b of g.fireballs || []) {
+    // Keep special construct projectile colors and mechanics intact. Plain
+    // fire and frost bolts use eight-direction looping nearest-pixel sheets.
+    if(directional<24&&(!b.constructKind||b.constructKind==='fireball')&&drawDirectionalFx(ctx,b.ice||b.water?'ice_lance':'fireball',b.x,b.y,g.time||0,{size:b.ice||b.water?26:24,faceX:b.vx,faceY:b.vy,seed:b.id||0,loop:true})){directional++;continue;}
     if(b.ice||b.water){
-      ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));
+      const v=b.visualMuzzle?projectileMuzzleVisualPoint(b):b;ctx.save();ctx.translate(v.x,v.y);ctx.rotate(Math.atan2(b.vy,b.vx));
       ctx.fillStyle='#6fcce9';ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-3,-5);ctx.lineTo(-8,0);ctx.lineTo(-3,5);ctx.closePath();ctx.fill();
       ctx.strokeStyle='#e4fcff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(7,0);ctx.stroke();ctx.restore();continue;
     }

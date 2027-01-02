@@ -24,7 +24,7 @@ export function defaultClassicOlthoiMotion(kind){
  joint(m,'neck','chest',scout?[0,11,17]:[0,9,34]);
  joint(m,'head','neck',scout?[0,17,15]:[0,17,32]);
  joint(m,'jaw','head',scout?[0,22,11]:[0,22,26]);
- joint(m,'crown','head',queen?[0,15,61]:[0,17,32]);if(!queen)m.visibility.crown=Array(8).fill(false);
+ joint(m,'crown','head',queen?[0,6,64]:[0,17,32]);if(!queen)m.visibility.crown=Array(8).fill(false);
  joint(m,'tailBase','pelvis',scout?[0,-9,15]:[0,-11,17]);
  joint(m,'tailMid','tailBase',scout?[0,-18,13]:[0,-19,16]);
  joint(m,'tailTip','tailMid',scout?[0,-30,8]:[0,-27,15]);
@@ -46,7 +46,7 @@ export function defaultClassicOlthoiMotion(kind){
   joint(m,'wingWrist'+side,'wingRoot'+side,scout?[s*19,-9,23]:[s*5,-3,30]);
   joint(m,'wingTip'+side,'wingWrist'+side,scout?[s*34,-24,24]:[s*5,-3,30]);
   if(queen){
-   for(const [n,offset]of Object.entries({hip:[s*2,0,5],knee:[s*3,-3,5],hock:[s*3,-1,2],foot:[s*3,0,0],toe:[s*3,0,0],shoulder:[s*5,0,7],elbow:[s*6,2,7],wrist:[s*6,3,6],clawTip:[s*8,3,0],foreRoot:[s*2,-1,4],foreElbow:[s*15,0,6],foreClaw:[s*24,-4,2]})){m.joints[n+side].position=m.joints[n+side].position.map((v,i)=>v+offset[i]);}
+   for(const [n,offset]of Object.entries({hip:[s*2,0,5],knee:[s*3,-3,5],hock:[s*3,-1,2],foot:[s*3,0,0],toe:[s*3,0,0],shoulder:[s*5,0,7],elbow:[s*6,2,7],wrist:[s*6,3,6],clawTip:[s*8,3,0],foreRoot:[s*2,-1,4],foreElbow:[s*6,0,6],foreClaw:[s*6,-5,24]})){m.joints[n+side].position=m.joints[n+side].position.map((v,i)=>v+offset[i]);}
   }
   if(!scout)for(const n of ['wingRoot','wingWrist','wingTip'])m.visibility[n+side]=Array(8).fill(false);
  }
@@ -84,6 +84,11 @@ export function defaultClassicOlthoiMotion(kind){
    p['foreClaw'+side]=[s*(wind*2-power*2),lean+power*4,cast*2];
    if(scout){p['wingRoot'+side]=[0,lean,low];p['wingWrist'+side]=[s*wind,0,5*wind];p['wingTip'+side]=[s*wind*2,0,12*wind];}
   }
+  if(scout){
+   // Winged hunter attacks forward rather than using the upright giant's
+   // downward scythe animation (which drove its tips below the terrain).
+   for(const side of ['L','R']){const sign=side==='L'?-1:1;p['elbow'+side]=[sign*wind*2,6*power-3*wind,2*wind+2*power];p['wrist'+side]=[sign*(wind*2-power*2),9*power-4*wind,3*wind+2*power];p['clawTip'+side]=[-sign*power*1.8,13*power-4*wind,Math.max(-2,-power*2)+wind*4];p['foreClaw'+side]=[-sign*power,7*power+lean*.4,wind*2];}
+  }
   return p;
  }
  // Actual independent digging/grooming joint tracks, no body slide.
@@ -91,12 +96,15 @@ export function defaultClassicOlthoiMotion(kind){
   for(const n of ['chest','neck','head','jaw','crown'])p[n]=[0,reach*2,-down*(.65+reach*.35)];
   for(const side of ['L','R']){const sign=side==='L'?-1:1,u=(1+Math.sin(a+sign*Math.PI/2))*.5;
    p['foreRoot'+side]=[0,2,-down*.7];p['foreElbow'+side]=[sign*(1+u*2),3+u*5,-down-u*3];p['foreClaw'+side]=[-sign*2,3+u*7,-down-u*5];
+   // The royal maintenance cycle deliberately unfolds the folded resting limbs.
+   if(queen){p['foreElbow'+side][0]+=sign*9;p['foreClaw'+side][0]+=sign*18;p['foreClaw'+side][1]+=1;p['foreClaw'+side][2]-=22;}
    p['elbow'+side]=[sign*2,3+u*3,-down*(dig?1.7:.5)];p['wrist'+side]=[sign*2,5+u*6,-down*(dig?2.4:.7)];p['clawTip'+side]=[-sign*1,3+u*8,-down*(dig?3:.85)];
   }return p;}
  m.clips.hiveDig=clip(m,10,12,true,Array.from({length:12},(_,i)=>[i,care(i,true)]));
  m.clips.hiveTend=clip(m,10,12,true,Array.from({length:12},(_,i)=>[i,care(i,false)]));
  m.clips.idle=clip(m,10,12,true,Array.from({length:12},(_,i)=>[i,idle(i)]));
- for(const [action,speed,fps]of [['walk',1,15],['run',1.3,22.5],['charge',1.5,27.5],['fly',1,28.75]])m.clips[action]=clip(m,fps,12,true,Array.from({length:12},(_,i)=>[i,gait(i,speed)]));
+ for(const [action,speed,fps]of [['walk',1,15],['run',1.3,22.5],['charge',1.5,27.5],['fly',1,28.75]])m.clips[action]=clip(m,queen?15:fps,12,true,Array.from({length:12},(_,i)=>[i,gait(i,queen?1:speed)]));
+ if(scout)m.clips.hover=clip(m,28.75,12,true,Array.from({length:12},(_,i)=>{const p=idle(i);for(const side of ['L','R']){const sign=side==='L'?-1:1;for(const n of ['knee','hock','foot','toe'])p[n+side]=[sign*-1.4,-1.7,3.6];}return [i,p];}));
  m.clips.windup=clip(m,15,10,false,[[0,{}],[3,strike(.45)],[9,strike(1)]]);
  m.clips.attack=clip(m,27.5,9,false,[[0,strike(1)],[2,strike(.25,.75,0,1)],[4,strike(0,1,0,1)],[6,strike(0,.7)],[8,strike(0,.25)]]);
  m.clips.recover=clip(m,15,10,false,[[0,strike(0,.55)],[4,strike(0,.2)],[9,{}]]);
@@ -112,7 +120,7 @@ const revisions=new Map();
 export const classicOlthoiRevision=kind=>revisions.get(kind)||0;
 export function replaceClassicOlthoiMotion(kind,m){if(!validateMotion(m,defaultClassicOlthoiMotion(kind)))throw Error('Invalid classic Olthoi motion');const current=classicOlthoiMotions[kind];for(const k of Object.keys(current))delete current[k];Object.assign(current,structuredClone(m));revisions.set(kind,(revisions.get(kind)||0)+1);}
 export function classicOlthoiAction(a){
- if(Number.isFinite(a.playerFrame)&&a.animationAction&&classicOlthoiMotions[a.kind]?.clips[a.animationAction])return a.animationAction;
+ if(Number.isFinite(a.playerFrame)&&a.animationAction&&classicOlthoiMotions[a.kind]?.clips[a.animationAction])return a.kind==='olthoi_classic_queen'&&['run','charge','fly'].includes(a.animationAction)?'walk':a.animationAction;
  if(a.hp<=0||a.dead)return 'death';
  if(a.flash>0)return 'hurt';
  const s=a.speciesCombat;
@@ -120,7 +128,8 @@ export function classicOlthoiAction(a){
  if(a.spitTime>0)return 'cast_release';
  if(s?.phase==='active')return 'attack';
  if(s?.phase==='recover')return 'recover';
- if(a.moving||a.state==='charge')return a.kind==='olthoi_classic_scout'?'fly':a.state==='charge'?'run':'walk';
+ if(a.kind==='olthoi_classic_scout'&&a.jumpHeight>2)return a.moving?'fly':'hover';
+ if(a.moving||a.state==='charge')return a.kind==='olthoi_classic_scout'?'fly':a.kind==='olthoi_classic_queen'?'walk':a.state==='charge'?'run':'walk';
  return 'idle';
 }
 export function classicOlthoiFrame(a,time,m=classicOlthoiMotions[a.kind],action=classicOlthoiAction(a)){const clip=m.clips[action]||m.clips.idle;if(Number.isFinite(a.playerFrame))return a.playerFrame;const s=a.speciesCombat;if(action==='death')return (a.deathTimer||0)*clip.fps;if(action==='hurt')return (1-Math.min(1,(a.flash||0)/.22))*(clip.length-1);if(action==='cast_release')return (1-Math.min(1,(a.spitTime||0)/.48))*(clip.length-1);if(['windup','cast','attack','recover'].includes(action)&&s)return (1-Math.max(0,s.remaining)/Math.max(.01,s.duration))*(clip.length-1);return time*clip.fps+(a.id||0)*.41;}

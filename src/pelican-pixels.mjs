@@ -17,7 +17,23 @@ export function drawPelicanPixels(c,model,pose,d){
  }
  add('Pelican body','chest',(points.chest.depth+points.pelvis.depth)/2,()=>pixelVolume(c,[0,-1,12],7,12,7,d,pal));
  add('Pelican tail','tailTip',points.tailTip.depth,()=>shape([[-4,-8,13],pose.tailTip,[4,-8,13]],pal.shade));
- add('Pelican neck','neck',points.neck.depth,()=>{pixelLine(c,points.chest,points.neck,pal.outline,7);pixelLine(c,points.chest,points.neck,pal.body,5);pixelLine(c,points.neck,points.head,pal.body,5);});
+ add('Pelican neck','neck',points.neck.depth,()=>{
+  // The neck rises out of the breast; its inner root must not have a dark
+  // cross-joint cap over the chest, particularly in left/low flight views.
+  const chest=points.chest,neck=points.neck,head=points.head;
+  const at=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+  const exposed=at(chest,neck,.49);
+  pixelLine(c,exposed,neck,pal.outline,7);
+  pixelLine(c,chest,exposed,pal.body,7);
+  pixelLine(c,chest,neck,pal.body,5);
+  pixelLine(c,neck,head,pal.body,5);
+  // A quiet feather-side shade replaces the former outline on the joint.
+  const dx=neck.x-chest.x,dy=neck.y-chest.y,len=Math.hypot(dx,dy)||1;
+  const n={x:-dy/len*1.9,y:dx/len*1.9};
+  const side=d>=1&&d<=3?-1:1;
+  const shade=v=>({x:v.x+n.x*side,y:v.y+n.y*side});
+  pixelLine(c,shade(at(chest,neck,.13)),shade(at(chest,neck,.51)),pal.shade,1);
+ });
  add('Pelican head','head',points.head.depth,()=>pixelVolume(c,pose.head,4.2,5,4,d,pal));
  add('Pelican bill and pouch','beak',points.beak.depth+.2,()=>{const h=pose.head,b=pose.beak,q=pose.pouch;shape([[h[0]-2,h[1]+3,h[2]-1],q,[b[0],b[1]-1,b[2]-2],[h[0]+2,h[1]+3,h[2]-1]],'#a9834d');shape([[h[0]-1,h[1]+3,h[2]-1],[q[0],q[1],q[2]+1],b,[h[0]+1,h[1]+3,h[2]-1]],bill);shape([[h[0]-2,h[1]+3,h[2]],b,[h[0]+2,h[1]+3,h[2]]],billLight);pixelLine(c,p([0,h[1]+3,h[2]-1]),points.beak,'#8c703d');});
  for(const side of['L','R'])add('Pelican eye '+side,'eye'+side,points.head.depth+.8,()=>{const q=points['eye'+side];c.fillStyle='#34474a';c.fillRect(Math.round(q.x)-1,Math.round(q.y)-1,2,2);c.fillStyle='#fff9e5';c.fillRect(Math.round(q.x)-1,Math.round(q.y)-1,1,1);});

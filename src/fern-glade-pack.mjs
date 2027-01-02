@@ -1,5 +1,8 @@
 import {spawnBoardCardActor} from './wild-biome-spawns.mjs';
 import {startNightEvent} from './night-enemies.mjs';
+import {startWolfHowl,WOLF_HOWL_SECONDS} from './wolf-howl-state.mjs';
+import {creatureCue} from './sound-bank.mjs';
+import {boardDisplacementProtected} from './board-displacement-tutorial.mjs';
 import {nearestTrainTrack} from './train-track.mjs';
 
 export const FERN_GLADE_HUNT='final-first-hunt';
@@ -19,7 +22,8 @@ function prepare(g,q,fresh){
    else Object.assign(slots[i],{legacyCleared:true,pending:false});
   }
  }
- const state=q.fernPack={version:1,slots,nextTry:0};
+ const state=q.fernPack={version:fresh?2:1,slots,nextTry:0};
+ if(fresh)state.opening={phase:"staging",elapsed:0,lastTime:q.time};
  if(!fresh){q.card.actors=Array(count).fill('wolf');q.card.steps[0]='Defeat three wolves and the Fern Glade Alpha';if(q.steps[0])q.steps[0].label=q.card.steps[0];}
  return state;
 }
@@ -30,8 +34,35 @@ export function fernGladePackReady(q){return q.fernPack?.slots?.length===count&&
 export function summonFernGladePack(g,q,landing,fresh=false){
  if(!isFernGladeHunt(q)||q.done)return 0;
  const pack=prepare(g,q,fresh);
- if(!pack.slots.some(slot=>slot.pending)||(!fresh&&q.time<pack.nextTry))return 0;
- if(!fresh&&!g.players.some(p=>p.hp>0&&q.travelers.includes(p.id)&&distance(p,q)<650))return 0;
+ const opening=pack.opening;
+ const near=g.players.filter(p=>p.hp>0&&q.travelers.includes(p.id)&&distance(p,q)<650);
+ const ready=near.some(p=>!boardDisplacementProtected(p));
+ let changed=0;
+ if(opening&&opening.phase!=='released'){
+  const elapsed=Math.max(0,Math.min(.25,q.time-opening.lastTime));opening.lastTime=q.time;
+  const present=fernGladeActors(g,q);
+  for(const wolf of present)wolf.fernGladeOpeningHold=true;
+  // A tutorial, absence, or reload does not consume the player's arrival grace.
+  if(ready&&present.length)opening.elapsed+=elapsed;
+  if(opening.phase==='staging'&&ready&&opening.elapsed>=1){
+   const caller=present.find(w=>startWolfHowl(w));
+   if(caller){
+    opening.phase='howl';opening.elapsed=0;opening.callerId=caller.id;
+    g.onSound?.(creatureCue('wolf','spawn'),caller);changed++;
+   }else if(present.length&&opening.elapsed>=3){
+    // If the player repeatedly interrupts or snares the scout, don't lock the hunt.
+    opening.phase='released';changed++;
+   }
+  }else if(opening.phase==='howl'&&ready&&opening.elapsed>=WOLF_HOWL_SECONDS){
+   opening.phase='released';changed++;
+  }
+  if(opening.phase==='released'){
+   pack.nextTry=q.time;
+   for(const wolf of present){wolf.fernGladeOpeningHold=false;wolf.howlCooldown=Math.max(wolf.howlCooldown||0,12);wolf.cooldown=Math.max(wolf.cooldown||0,1.65);}
+  }else if(present.length||opening.phase==='howl')return changed;
+ }
+ if(!pack.slots.some(slot=>slot.pending)||(!fresh&&q.time<pack.nextTry))return changed;
+ if(!fresh&&!near.length)return changed;
  pack.nextTry=q.time+.6;
  let spawned=0;
  for(const slot of pack.slots){
@@ -50,12 +81,14 @@ export function summonFernGladePack(g,q,landing,fresh=false){
   if(!actor)continue;
   Object.assign(actor,{fernGladeEvent:q.group,boardCardMember:slot.index,wildWolfPackSize:count,
    faceX:(q.x-point.x)/distance(q,point),faceY:(q.y-point.y)/distance(q,point),cooldown:1.65});
+  if(opening)Object.assign(actor,{fernGladeQuietSpawn:true,fernGladeOpeningHold:opening.phase!=='released',howlCooldown:12});
   if(alpha){
    actor.fernGladeAlpha=true;actor.wildAlphaWolf=true;actor.alpha=true;actor.name='Fern Glade Alpha';
    actor.hp=actor.maxHp=Math.round(actor.maxHp*2.4);actor.damage=Math.ceil(actor.damage*1.35);actor.speed*=.91;
   }
   Object.assign(slot,{id:actor.id,pending:false,x:point.x,y:point.y});
   startNightEvent(g,{kind:'wolf'},[actor]);spawned++;
+  if(opening&&opening.phase!=='released')break;
  }
- return spawned;
+ return spawned+changed;
 }

@@ -142,6 +142,23 @@ export function wildHomestead(design){
    const drive=house.paths.find(r=>r.x===dx+352&&r.y===dy+1360&&r.w===192&&r.h===224);
    if(drive){drive.x+=24;drive.w=144;}
   }
+  // Ground-only woven runner aligned to the actual interior garage door.
+  // No new furniture collision, saved object, or change to the doorway.
+  if(villa){
+   const bay=house.floors.find(f=>f.garageBay);
+   const main=house.floors.find(f=>f!==bay&&bay&&Math.abs(f.y+f.h-bay.y)<1);
+   const door=main&&house.doors.find(d=>d.kind==='door'&&Math.abs(d.y-bay.y)<1&&d.w>d.h&&d.x>=main.x&&d.x+d.w<=bay.x+bay.w);
+   if(door){
+    const w=Math.min(32,door.w-4),x=Math.round(door.x+(door.w-w)/2),end=door.y-3;
+    let start=Math.max(main.y+12,end-132);
+    // Respect authored or user-edited fixture footprints; never cover an appliance.
+    for(const b of [...house.walls,...house.furniture]){
+     if(b.kind==='rug'||b.kind==='fence'||b.destroyed||b.x>=x+w||b.x+b.w<=x||b.y>=end||b.y+b.h<=start)continue;
+     start=Math.max(start,b.y+b.h+5);
+    }
+    if(end-start>=40)house.garageRunner={kind:'rug',x,y:start,w,h:end-start,rugPattern:2};
+   }
+  }
   house.hearth=chooseHearth(house);
   const villaBoard=villa?chooseBoard(house,true):null;
   house.board=villaBoard||chooseBoard(house,false);

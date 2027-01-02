@@ -6,8 +6,12 @@ export const EXCALIBUR='excalibur';
 export const HOVER_BRIEFCASE='futuristic_briefcase';
 export const ASTRAL_BRIDLE='astral_bridle';
 
+export const EVENTIDE_WAND='eventide_wand';
 export const VOID_DEED='void_skiff_deed';
 export const MUSEUM_RELIC_ITEMS={
+  [EVENTIDE_WAND]:{name:'Eventide Wand',base:'wand',slot:'hand1',stack:1,rarity:'unique',supplyOnly:true,sellPrice:0,
+    magic:true,damage:24,manaCost:24,eventideWand:true,color:'#ba562d',artColor:'#c97536',spellColor:'#ee913e',
+    description:'A relic said to bend the world toward one point. Tap attack to launch a black-orange bolt; aim, hold attack, then release to summon a gravitational black hole. It pulls enemies and loose loot, damages enemies and swallows experience orbs.'},
   [VOID_DEED]:{name:'Deed to Charon',stack:1,rarity:'unique',sellPrice:0,supplyOnly:true,color:'#efc998',
     description:'The Ferryman’s bronze seal binds the skiff across both realities. Use it outdoors to recall distant Charon. Losing the deed returns her to the Ferryman.'},
   [ARTHUR_CROWN]:{name:'King Arthur’s Crown',base:'hat',slot:'head',stack:1,rarity:'unique',supplyOnly:true,
@@ -65,6 +69,10 @@ export function paintMuseumRelic(c,id,powered=false){
       pixel(c,9,12,6,5,'#457b9d');pixel(c,10,13,4,4,'#81d8f2');
       pixel(c,11,12,2,4,'#d8fdff');pixel(c,11,15,2,1,'#457b9d');
     }
+  }else if(id===EVENTIDE_WAND){
+    for(let i=0;i<15;i++){pixel(c,5+i,20-i,3,3,'#241c25');pixel(c,6+i,20-i,1,2,i%3?'#a85d33':'#df933f');}
+    pixel(c,4,21,4,2,'#68372b');pixel(c,16,4,5,4,'#6f4538');pixel(c,17,3,4,2,'#eb9a42');
+    pixel(c,18,5,3,3,'#0f0a16');pixel(c,20,4,2,2,'#ffc06a');pixel(c,19,8,3,1,'#d57c36');
   }else if(id===ASTRAL_BRIDLE){
     paintAstralBridle(c);
   }else return false;

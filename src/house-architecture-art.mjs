@@ -1,8 +1,9 @@
 import {houseFloorZones} from './house-surfaces.mjs';
+import {drawRefinedFurniture} from './furniture-art.mjs';
 import {paintInteriorMaterial} from './interior-materials.mjs';
 import {WALL_SECTION_SIZE} from './structure-destruction.mjs';
 const floors=new WeakMap();
-function floorKey(h){return JSON.stringify([h.floors,houseFloorZones(h)]);}
+function floorKey(h){return JSON.stringify([h.floors,houseFloorZones(h),h.garageRunner]);}
 function garageWear(c,r){
  c.save();c.translate(r.x,r.y);
  const mark=(x,y,w,h,alpha)=>{c.globalAlpha=alpha;c.fillStyle='#312e29';c.fillRect(Math.round(x),y,w,h);};
@@ -28,6 +29,7 @@ function paintFloor(c,h){
  c.restore();
  for(const r of h.floors||[])if(r.garageBay)garageWear(c,r);
  for(const r of h.floors||[]){c.strokeStyle='#66523c';c.lineWidth=3;c.strokeRect(r.x+2,r.y+2,r.w-4,r.h-4);}
+ if(h.garageRunner)drawRefinedFurniture(c,h.garageRunner);
 }
 export function drawHouseFloor(c,h){
  if(!h?.floors?.length)return;

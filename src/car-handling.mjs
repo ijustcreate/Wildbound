@@ -7,16 +7,26 @@ import {MYSTERY_MACHINE_KEY} from './mystery-machine-items.mjs';
 // World units/s and units/s². A light sedan launches briskly; loaded
 // commercial vehicles need longer to gather and shed momentum. All share
 // the same integration and rolling/air drag model, not per-frame multipliers.
-const coupe={top:TIME_CAR_MAX_SPEED,drive:132,brake:186,rolling:6.8,engineDrag:.13,air:.000092,linear:.036,grip:178,response:8.8,reverse:91,reverseDrive:55};
-const sedan={top:300,drive:94,brake:164,rolling:7.4,engineDrag:.14,air:.000108,linear:.052,grip:151,response:7.8,reverse:83,reverseDrive:49};
-const truck={top:268,drive:80,brake:147,rolling:8.3,engineDrag:.145,air:.000133,linear:.058,grip:131,response:6.8,reverse:78,reverseDrive:42};
-const van={top:250,drive:74,brake:139,rolling:8.6,engineDrag:.15,air:.00014,linear:.060,grip:120,response:6.2,reverse:71,reverseDrive:39};
+const coupe={top:TIME_CAR_MAX_SPEED,drive:132,brake:186,rolling:6.8,engineDrag:.13,air:.000092,linear:.036,grip:178,response:8.8,reverse:175,reverseDrive:55};
+const sedan={top:300,drive:94,brake:164,rolling:7.4,engineDrag:.14,air:.000108,linear:.052,grip:151,response:7.8,reverse:175,reverseDrive:49};
+const truck={top:268,drive:80,brake:147,rolling:8.3,engineDrag:.145,air:.000133,linear:.058,grip:131,response:6.8,reverse:175,reverseDrive:55};
+const van={top:250,drive:74,brake:139,rolling:8.6,engineDrag:.15,air:.00014,linear:.060,grip:120,response:6.2,reverse:165,reverseDrive:51};
 const coach={top:222,drive:60,brake:117,rolling:9.2,engineDrag:.16,air:.00015,linear:.064,grip:106,response:5.5,reverse:63,reverseDrive:32};
 // Hovercar remains its previous dynamics. Void skiff doesn't use this model.
 const hovercar={drive:78,brake:82,grip:156,response:7};
 export const roadVehicle=v=>!!v&&!v.hover&&!v.voidSkiff;
 const actualRoadTelemetry=new WeakMap();
-export function recordRoadGroundSpeed(v,speed){actualRoadTelemetry.set(v,{shaft:v.speed,actual:speed});}
+// The gauge follows committed world travel, never rejected drive-shaft motion.
+export function recordRoadGroundSpeed(v,speed,dt=1/60){
+ const actual=Number(speed)||0,prior=actualRoadTelemetry.get(v);
+ let display=actual;
+ // No stale momentum when blocked/stopped, changing direction, or just spawned.
+ // The DeLorean's special 88 crossing remains a precise unsmoothed instrument.
+ if(v.kind!=='time-machine'&&prior&&actual!==0&&Math.sign(prior.actual)===Math.sign(actual)){
+  display=actual+(prior.actual-actual)*Math.exp(-Math.max(0,dt)/.12);
+ }
+ actualRoadTelemetry.set(v,{shaft:v.speed,actual:display});
+}
 export function roadGaugeSpeed(v){const t=actualRoadTelemetry.get(v);return t&&t.shaft===v.speed?t.actual:Number(v.speed)||0;}
 export function handlingFor(v){
  if(v.kind==='time-machine')return coupe;
@@ -95,7 +105,11 @@ export function driveSpeed(v,profile,direction,pedal,brake,dt,wheelBase){
 }
 
 export function steerCar(v,profile,wheelBase,steer,dt){
- const lock=v.maxSteer??.58;
+ const baseLock=v.maxSteer??.58;
+ // More steering lock only in slow full-input parking maneuvers.
+ // Above 80 world units/s the existing high-speed steering curve is identical.
+ const low=roadVehicle(v)?Math.max(0,1-Math.abs(v.speed)/80):0;
+ const lock=baseLock*(1+.12*low*low*Math.abs(steer));
  const demand=v.speed*v.speed*Math.tan(lock)/(profile.grip*wheelBase);
  const limit=Math.atan(Math.tan(lock)/Math.hypot(1,demand));
  const rate=(v.steeringResponse||profile.response)*(steer===0?1.45:1);

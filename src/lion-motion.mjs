@@ -1,3 +1,4 @@
+import {isBasicLion,basicLionPose} from './basic-lion-retarget.mjs';
 import {wildDrinkPose} from './wild-drink-pose.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {withCompanionClips} from './companion-motion.mjs';
@@ -367,7 +368,7 @@ export function drawLion(
   const direction = facingIndex(actor.faceX, actor.faceY),
     basePose =
       suppliedPose ||
-      poseAt(model, lionAction(actor), lionFrame(actor, time, model));
+      (isBasicLion(actor,model)?basicLionPose(actor,time,model):poseAt(model, lionAction(actor), lionFrame(actor, time, model)));
   let pose=actor.combatRole==='charger'&&actor.tactics&&!actor.animationAction&&!suppliedPose?Object.fromEntries(Object.entries(basePose).map(([n,v])=>[n,[...v]])):basePose;
   if(actor.combatRole==='charger'&&actor.tactics?.phase==='recover'&&!actor.animationAction&&!suppliedPose){
     const t=Math.max(0,Math.min(1,1-actor.tactics.remaining/actor.tactics.duration)),wall=actor.roleMind?.lastRush==='wall';

@@ -8,6 +8,7 @@ import {interactChicken} from './chicken-carry.mjs';
 import {drawHouseApplianceEffect} from './house-appliance-art.mjs';
 import {houseApplianceUsable,teaReady,tickKettle,removeKettle} from './house-appliance-state.mjs';
 import {activeHouseSeat,houseChairApproachable,houseSeatPrompt,interactHouseSeat} from './house-chair-seating.mjs';
+import {residentBedOccupants,wakeResidentInBed} from './maple-court-people.mjs';
 const distanceTo=(p,f)=>Math.hypot(p.x-Math.max(f.x,Math.min(f.x+f.w,p.x)),p.y-Math.max(f.y,Math.min(f.y+f.h,p.y)));
 export function houseLivingTarget(g,p){
  if(p.room||p.ui||p.vehicleId||p.hp<=0)return null;
@@ -26,6 +27,12 @@ export function houseLivingTarget(g,p){
  if((g.house?.doors||[]).some(d=>!d.destroyed&&distanceTo(p,d)<distanceTo(p,target)))return null;
  return target;
 }
+export function houseBedPrompt(g,p,bed,empty='REST'){
+ const residents=residentBedOccupants(g,p,bed);
+ if(residents.some(a=>a.homeUse?.kind==='sleep'))return 'WAKE';
+ if(residents.length||(g.players||[]).some(q=>q!==p&&q.bedRest?.x===bed.x&&q.bedRest?.y===bed.y))return 'OCCUPIED';
+ return empty;
+}
 export function interactHouseLiving(g,p){
  const f=houseLivingTarget(g,p);if(!f)return false;
  if(f.kind==='shovel_mount'){
@@ -41,6 +48,8 @@ export function interactHouseLiving(g,p){
   removeKettle(f);g.message('Poured a cup of tea.');g.persist?.();return true;
  }
  if(f.kind==='bed'){
+  if(wakeResidentInBed(g,p,f))return true;
+  if(residentBedOccupants(g,p,f).length){g.message('This bed is occupied.');return true;}
   if(p.heldChickenId)interactChicken(g,p);
   if((g.players||[]).some(q=>q!==p&&q.bedRest?.x===f.x&&q.bedRest?.y===f.y)){g.message('This bed is occupied.');return true;}
   const exits=[{x:p.x,y:p.y},{x:f.x-18,y:f.y+f.h*.55},{x:f.x+f.w+18,y:f.y+f.h*.55},{x:f.x+f.w/2,y:f.y+f.h+25}];
@@ -87,7 +96,7 @@ export function drawHouseAppliances(c,g,showPrompt=true){
   else if(target.kind==='practice_ball')label='Kick ball';
   else if(target.kind==='shovel_mount')label='Take shovel';
   else if(target.kind==='piano')label='Play piano';
-  else if(target.kind==='bed')label='Sleep';
+  else if(target.kind==='bed')label=houseBedPrompt(g,p,target,'Sleep');
   else if(teaReady(target))label='Pour tea';
   else label=(target.kind==='sink'?'Tap':'Stove')+(target.applianceOn?' off':' on');
   c.save();c.font='8px sans-serif';c.textAlign='center';c.fillStyle='#f0dfb7';

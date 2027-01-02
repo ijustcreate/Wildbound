@@ -1,3 +1,16 @@
+import {skillWardBlocks,strikeSkillWard,tickPlayerSkills} from './player-skills.mjs';
+import {trackBouncerTravel} from './bouncer-locomotion.mjs';
+import {tagSkeletalWeaponProjectile} from './skeletal-weapon-muzzle.mjs';
+import {trackScorpionTravel} from './scorpion-ground-gait.mjs';
+import {isSkeletalArcherKind,chooseArmoredArcherVariant} from './skeleton-equipment.mjs';
+import {migrateTreeEntEvent} from './retired-tree-ent.mjs';
+import {recordMudGolemTravel} from './mud-golem-trail.mjs';
+import {recordElementalMovement} from './wet-weather.mjs';
+import {tickDragonNPC,cancelDragonAttack} from './dragon-combat.mjs';
+import {tickDragonFlight,tickDragonPilotFlight} from './dragon-flight.mjs';
+import {hitFlyingLibraryBooksMelee} from './flying-library-books.mjs';
+import {isClassicScout,tickClassicScoutPilotFlight} from './olthoi-scout-flight.mjs';
+import {boardDisplacementProtected} from './board-displacement-tutorial.mjs';
 import {arenaLeagueHurtPlayer,arenaLeagueAttackAllowed} from './diagon-arena-league.mjs';
 import {GUILD_ENDLESS_ROOM} from './guild-challenge-layout.mjs';
 import {guildEndlessKnockout,settleGuildEnemyDeath} from './guild-challenge-runtime.mjs';
@@ -569,7 +582,7 @@ EVENTS.push(
   },
 );
 EVENTS.push(
- {name:'Keeper of the jade stair',kind:'gorilla',environment:'temple',count:4,hp:550,speed:60,damage:26,weight:14,squad:['gorilla','monkey','monkey','monkey'],squadStats:{monkey:{hp:55,speed:90,damage:9}},verse:'Stone remembers. The canopy replies.\nThe ancient keeper opens his eyes.',tip:'Dodge the gorilla’s ground slam. Clear its monkey companions first.'},
+ {name:'Keeper of the jade stair',kind:'gorilla_modern',environment:'temple',count:4,hp:550,speed:60,damage:26,weight:14,squad:['gorilla_modern','monkey','monkey','monkey'],squadStats:{monkey:{hp:55,speed:90,damage:9}},verse:'Stone remembers. The canopy replies.\nThe ancient keeper opens his eyes.',tip:'Dodge the gorilla’s ground slam. Clear its monkey companions first.'},
  {name:'The ivory king',kind:'white_lion',environment:'ice',count:1,hp:145,speed:65,damage:18,weight:12,verse:'A pale mane stirs against the snow.\nThe frozen king will not let go.',tip:'Dodge the white lion’s pounce and strike from the side.'},
  {name:'Ghosts of the glacier',kind:'snow_leopard',environment:'ice',count:2,hp:85,speed:88,damage:13,weight:12,verse:'Spotted ghosts on silent feet.\nTwo cold shadows leave the sleet.',tip:'Keep both snow leopards in sight. Snare one to split the pair.'},
  {name:'Eight legs, three promises',kind:'spider',count:2,hp:70,speed:68,damage:11,weight:10,spiderNest:true,verse:'Two silk hunters start to creep.\nThree small promises wake from sleep.',tip:'Destroy three eggs before they hatch in 20 seconds. Webs slow everyone except spiders.'}
@@ -703,6 +716,7 @@ for (const event of EVENTS) {
     });
   }
 }
+Object.assign(creatures.skeleton_armored_archer.stats,creatures.archer.stats);
 import {enemyCanSeeTarget,forgetHiddenTarget} from './enemy-sight.mjs';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -788,6 +802,7 @@ export class Game {
     ensureNightCycle(this);
   }
   blocked(x, y, radius = 8, flying = false, ignoreWater = false, canOpenDoors = false, footOffset = 14, elevation = 0, projectile = false, from = null) {
+    if(!flying&&!projectile&&elevation<22&&skillWardBlocks(this,from,x,y,radius))return true;
     if(!flying&&!projectile&&!['ally','neutral'].includes(creatures.anaconda?.faction)&&anacondaBlocks(this,x,y,radius,elevation,from))return true;
     if(this.trainTest)return trainWorldBlocked(this,x,y,radius,flying,ignoreWater,elevation,projectile,from);
     if(!flying&&!projectile&&!from?.vehicleId&&(groundVehiclesBlocked(this,this.house?.vehicles,x,y,radius,elevation,from)||groundVehiclesBlocked(this,this.relicHovercars?.length?hovercarsFor(this):null,x,y,radius,elevation,from)))return true;
@@ -890,9 +905,9 @@ export class Game {
       dx *= 0.45;
       dy *= 0.45;
     }
-    const ground = actor.swimming&&(actor.underWildIce||actor.kind==='scooby_doo'&&actor.underBridge)?'water':waterAt(this, actor.x, actor.y + collisionOffset(this,collider));
+    const ground = actor.swimming&&(actor.underWildIce||actor.underBridge&&(actor.kind==='scooby_doo'||onCourt(this.trainTest)))?'water':waterAt(this, actor.x, actor.y + collisionOffset(this,collider));
     const canSwim=this.players.includes(actor)||actor.iceEnemyWater?.mode==='swim'||actor.heroFollower===true||!!reedShark(actor.kind)||['snake','anaconda','shore_goblin','bullywug','oathless_captain','river_otter','scooby_doo'].includes(actor.kind)||actor.villagerId==='april';
-    const crossesWater=canSwim||actor.holidayReindeer;
+    const crossesWater=canSwim||actor.holidayReindeer||collider.kind==='dragon'&&(actor.jumpHeight||0)>=14;
     if(groundedForTerrain&&this.webs?.length&&!this.players.includes(actor)){
       const radius=actorRadius(collider),offset=collisionOffset(this,collider);
       const steer=steerAroundCreatureWeb(this,actor,dx,dy,radius,(x,y)=>!this.blocked(x,y,radius,false,crossesWater,false,offset,0,false,actor));
@@ -939,21 +954,26 @@ export class Game {
       const outsideSanctuaryY = (actor.x - CENTER) ** 2 + (y - CENTER) ** 2 >= BOUNDLESS_SAFE_RADIUS ** 2;
       if (y!==actor.y && stepClear(actor.x,y) && (!hostile||outsideSanctuaryY) && !(actor.vehicleId?vehicleColliderBlocked(this,actor,actor.x,y):this.blocked(actor.x, y, actorRadius(collider), flying,crossesWater,false,collisionOffset(this,collider),(actor.groundHeight||0)+(actor.jumpHeight||0),false,actor))) actor.y = y;
     }
+    if(!flying&&groundedForTerrain&&Math.hypot(actor.x-oldX,actor.y-oldY)<Math.hypot(dx,dy)*.75)strikeSkillWard(this,actor,oldX+dx,oldY+dy,actorRadius(collider));
     const moved = Math.hypot(actor.x - oldX, actor.y - oldY);
+    if(collider.kind==='scorpion_boss')trackScorpionTravel(this,collider,actor,oldX,oldY);
 
     actor.moving = moved > 0.01;
     if(['snake','anaconda','shore_goblin','bullywug','oathless_captain','river_otter'].includes(actor.kind)||actor.villagerId==='april')actor.swimming=waterAt(this,actor.x,actor.y)==='water';
     actor.step = (actor.step || 0) + moved * 0.13;
-    if(actor.kind==='slime'&&groundedForTerrain&&moved>.01){
-      const spacing=7,prior=(actor.oozeTrailDistance||0)%spacing;
-      const trail=actor.oozeTrail??=[];
+    if(actor.kind==='jumping_spider'&&moved>.01)trackBouncerTravel(actor,moved);
+    if(moved>.01&&collider.kind==='water_elemental'&&groundedForTerrain)recordElementalMovement(this,collider,oldX,oldY,actor.x,actor.y);
+    if(['slime','snail'].includes(collider.kind)&&groundedForTerrain&&moved>.01){
+      const ooze=collider,spacing=collider.kind==='snail'?3:7,prior=(ooze.oozeTrailDistance||0)%spacing;
+      const trail=ooze.oozeTrail??=[];
       for(let offset=spacing-prior;offset<=moved;offset+=spacing){
         const t=offset/moved;
         trail.push({x:oldX+(actor.x-oldX)*t,y:oldY+(actor.y-oldY)*t,time:this.time});
       }
-      actor.oozeTrailDistance=(prior+moved)%spacing;
+      ooze.oozeTrailDistance=(prior+moved)%spacing;
       if(trail.length>24)trail.splice(0,trail.length-24);
     }
+    if(actor.kind==='mud_golem'&&groundedForTerrain&&ground!=='water'&&!isShallow(ground))recordMudGolemTravel(this,actor,oldX,oldY,moved);
     if (this.players.includes(actor)) movementNoise(this, actor, moved);
     if(actor.kind==='anaconda'&&moved)updateAnacondaBody(this,actor);
     movedInCrowd(this,actor);
@@ -1068,6 +1088,7 @@ export class Game {
     this.log = this.log.slice(0, 5);
   }
   hurt(p, amount, source, {charge = false,shieldChecked=false,reportBlock=false,unmitigated=false,damageOrigin} = {}) {
+    if(boardDisplacementProtected(p)&&source&&!this.players.includes(source))return;
     if(inDiagonArena(this)&&arenaLeagueHurtPlayer(this,p,amount,source)!==null)return charge?'hit':undefined;
     if(!ashenPlayerDamageAllowed(this,p,source))return;
     if(expeditionRoom(this,p)==='felix-arcade')return; // Safe practice room, even when PvP is enabled.
@@ -1138,7 +1159,7 @@ export class Game {
     // Double the ordinary resolved hit after flat armor/gear/difficulty.
     // Raw doubling before flat mitigation would exceed 2x with armor.
     amount*=realmDamage;
-    if(amount>0&&source?.kind==='zombie'&&!source.guildEndless)applyZombieBite(p,p.hardcore?'wild':this.difficulty);
+    if(amount>0&&['zombie','crawling_zombie'].includes(source?.kind)&&!source.guildEndless)applyZombieBite(p,p.hardcore?'wild':this.difficulty);
     const healthBefore=p.hp;
     p.hp=Math.max(0,p.hp-amount);
     const healthLost=healthBefore-p.hp;
@@ -1323,6 +1344,7 @@ export class Game {
     if (spin) p.spin = 0.38;
     const eggHit=canStrikeScenery&&!environmentOnly&&hitSilkfallEggsMelee(this,p,spin?{...melee,range:spinRange,arc:360}:melee);
     let stickHit=!!grassHit||!!puckHit||eggHit;
+    if(!environmentOnly&&!isCharmed(p)&&canStrikeScenery&&hitFlyingLibraryBooksMelee(this,p,spin?{...melee,range:spinRange,arc:360}:melee,point=>!this.projectileBlocked(point.x,point.y,.5,false,p)&&clearShot(this,p,point,.5)))stickHit=true;
     // Surprises released by this strike join combat on the next strike.
     const meleeTargets=environmentOnly?[]:playerCombatTargets(this,p);
     if(sceneryStrike){
@@ -1619,7 +1641,7 @@ export class Game {
     if(!test&&!force&&EVENTS[index].environments&&!EVENTS[index].environments.includes(encounterZone))return false;
     const encounterSite = findEncounterSite(this, EVENTS[index], {preview:test||force});
     if(!encounterSite&&hasEncounterLayout(EVENTS[index].comboLayout))return false;
-    this.event = migrateBeeEvent(EVENTS[index]);
+    this.event = migrateTreeEntEvent(migrateBeeEvent(EVENTS[index]));
     if(mixedPlan)this.event={...structuredClone(this.event),enemies:mixedPlan.members,count:mixedPlan.members.length,tip:mixedPlan.tip,encounterScale:{partySize:mixedPlan.partySize,early:mixedPlan.early,capacity:mixedPlan.capacity,existingPressure:mixedPlan.existingPressure,anchorId:mixedPlan.anchorId}};
     if(!this.event||!test&&!force&&(this.event.environment&&this.event.environment!==encounterZone))return false;
     if(!test)rememberEvent(this,this.event,index);
@@ -1911,7 +1933,8 @@ export class Game {
       p.dashHeld = !!input.dodge;
       p.rooted = Math.max(0, (p.rooted || 0) - dt);
       p.jumanjiVineCooldown=Math.max(0,(p.jumanjiVineCooldown||0)-dt);
-      const normalSpeed=p.vehicleId?0:p.broomMount?broomFlightSpeed(p):(p.rooted>0?55:controlled?Math.max(34,controlled.speed||133)*(p.field?.boon==="scout"?1.12:1)*(1+stat(p,'speedBonus')):133*(p.field?.boon==="scout"?1.12:1)*(1+stat(p,'speedBonus')));
+      const dragonGait=controlled?.kind==='dragon'?((controlled.jumpHeight||0)>2?1.75:p.walking?.74:1.22):1;
+      const normalSpeed=p.vehicleId?0:p.broomMount?broomFlightSpeed(p):(p.rooted>0?55:controlled?Math.max(34,controlled.speed||133)*dragonGait*(p.field?.boon==="scout"?1.12:1)*(1+stat(p,'speedBonus')):133*(p.field?.boon==="scout"?1.12:1)*(1+stat(p,'speedBonus')));
       const recoveryRatio=Math.max(0,Math.min(1,(p.dashRecovery||0)/(p.dashRecoveryDuration||.18)));
       const speed=p.dashTime>0?rules.dashSpeed:p.dashRecovery>0?normalSpeed+(rules.dashSpeed-normalSpeed)*recoveryRatio:normalSpeed*(p.walking&&!controlled?.72:1);
       if (p.dashTime > 0 || p.dashRecovery > 0) {
@@ -1921,6 +1944,7 @@ export class Game {
     return {x:mx,y:my,speed};
   }
   initializeEncounterEnemy(e,i,member,lanternAssigned,event={}){
+      chooseArmoredArcherVariant(e,`${event.name||event.kind||'archer'}:${e.group??''}:${i}:${e.id}`);
       const spawnedKind=e.kind;
       if(spawnedKind==='slime'){
         e.slimeBiome=event.environment||this.generatedEnvironment||this.environment||'forest';
@@ -1929,7 +1953,7 @@ export class Game {
       if(spawnedKind==='beholder'||spawnedKind==='lesser_beholder')e.beholderPalette=beholderPaletteFor(event.paletteVariant||(spawnedKind==='beholder'?'classic':'swamp'));
       if(spawnedKind==='ghost'&&event.happinessDevourer){e.happinessDevourer=true;e.appearance={skin:'#26394e',shirt:'#3e5975',pants:'#17283e',shoes:'#111b2d',hair:'none',eyeColor:'#b8efff',build:'slim'};}
       if(spawnedKind==='banshee_queen')initializeBansheeQueen(e);
-      if(spawnedKind==='succubus')initializeSuccubus(e);
+      if(['succubus','succubus_humanoid'].includes(spawnedKind))initializeSuccubus(e);
       if(spawnedKind==='imp')initializeImp(e);
       if(spawnedKind==='zombie')initializeZombie(e,member,this.random());
       if (spawnedKind === 'necromancer') {
@@ -1961,13 +1985,18 @@ export class Game {
   updateCombatActors(dt,grid){
     maintainEnemyGroupCombat(this);
     const lupin=lupinWolf(this);
-    const targets = [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(a=>a.pet),...(this.villageFollowers||[])].filter((p) => p.hp > 0 && !p.room);
+    const targets = [...this.players,...hunterPets(this),...(this.ghosts||[]).filter(a=>a.pet),...(this.villageFollowers||[])].filter((p) => p.hp > 0 && !p.room && !boardDisplacementProtected(p));
     tickSkunkClouds(this, dt, damageEnemy);
     const launched = tickWeaponKnockback(this, dt, damageEnemy);
     // Knockback and species-specific teleports may bypass moveActor.
     if(grid)for(const a of this.enemies)if(grid.order.has(a))grid.move(a);
     for (const e of this.enemies) {
       try{
+      // Restricted greenhouse specimens are peaceful until an actual
+      // player attack provokes that individual; all other plants retain AI.
+      if(e.hp>0&&e.hogwartsGreenhousePlant&&!e.hogwartsGreenhouseAngry&&e.faction!=='ally'){
+        e.aggro=false;e.attack=0;e.moving=false;e.state='idle';e.flash=Math.max(0,(e.flash||0)-dt);continue;
+      }
       if(e.kind==='moonblossom_stalker'){if(!launched?.has(e)||e.hp<=0)tickMoonblossomStalker(this,e,dt,targets);continue;}
       if(hiveBroodKind(e.kind)&&(!launched?.has(e)||e.hp<=0)&&tickHiveBrood(this,e,dt,targets))continue;
       if(e.castleGargoyle)continue; // The castle perimeter owns its flight and melee lifecycle.
@@ -2003,7 +2032,7 @@ export class Game {
       const lupinTarget=lupinTargetForEnemy(lupin,e);
       const eligible=e.duellingClubMatch?targets.filter(p=>hogwartsDuelTargetRule(this,e,p)===true):e.borginReflection?borginReflectionTargets(this,targets,BORGIN_MIRROR_STORE):
         e.shackBoggart?shackBoggartTargets(targets):lupinTarget?[...targets,lupinTarget]:targets;
-      let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p,this)&&(e.kind==='succubus'||!isCharmed(p))));
+      let alive = wildBiomeTargets(this,e,eligible.filter(p=>enemyCanSeeTarget(e,p,this)&&(['succubus','succubus_humanoid'].includes(e.kind)||!isCharmed(p))));
       alive=olthoiHiveTargets(this,e,alive);
       alive=overlookGhostTargets(this,e,alive);
       observeEnemyAggro(this,e,alive,creatures[e.kind]?.stats?.detection);
@@ -2026,7 +2055,7 @@ export class Game {
       if(e.hp>0&&e.kind==='bee_hive'){tickBeeHive(this,e,dt);continue;}
       if(e.hp>0&&e.kind==='bee'&&e.faction!=='ally'&&creatures[e.kind]?.faction!=='ally'){tickBee(this,e,dt,alive);continue;}
       if(e.hp>0&&WILD_FAUNA_KINDS.includes(e.kind)&&e.faction!=='ally'&&creatures[e.kind]?.faction!=='ally'){tickJump(e,dt,this,0);if(!foragePlayApple(this,e,dt))tickWildFauna(this,e,dt,alive);continue;}
-      if (!alive.length && e.kind!=='ghost' && e.kind!=='shore_goblin' && e.kind!=='bullywug' && e.kind!=='zombie' && e.kind!=='dreadmane_lion' && e.kind!=='oathless_captain' && e.kind!=='grim_reaper' && e.faction!=='ally' && creatures[e.kind]?.faction!=='ally') {
+      if (!alive.length && e.kind!=='ghost' && e.kind!=='shore_goblin' && e.kind!=='bullywug' && e.kind!=='zombie' && e.kind!=='crawling_zombie' && e.kind!=='dreadmane_lion' && e.kind!=='oathless_captain' && e.kind!=='grim_reaper' && e.kind!=='dragon' && e.faction!=='ally' && creatures[e.kind]?.faction!=='ally') {
         if(e.kind==='banshee_queen'){cancelBansheeSkill(e);e.bansheeSafeTime=0;}forgetHiddenTarget(e);
         if(e.kind==='snake'){e.state='hunt';e.timer=0;e.dx=e.dy=0;}
         e.cooldown=Math.max(0,(e.cooldown||0)-dt);continue;
@@ -2039,12 +2068,12 @@ export class Game {
       if(e.faction==='ally'||creatures[e.kind]?.faction==='ally'){
         if(e.controlledBy){
           e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.invuln=Math.max(0,(e.invuln||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);e.hit=Math.max(0,(e.hit||0)-dt);e.stun=Math.max(0,(e.stun||0)-dt);
-          tickJump(e,dt,this,collisionOffset(this,e));continue;
+          if(e.kind!=='dragon'&&!isClassicScout(e))tickJump(e,dt,this,collisionOffset(this,e));continue;
         }
-        tickJump(e,dt,this,collisionOffset(this,e));if(e.kind==='alan')tickAlan(this,e,dt);else tickFriendlyCreature(this,e,dt);if(e.kind==='anaconda')updateAnacondaBody(this,e);continue;
+        if(e.kind==='dragon')tickDragonFlight(this,e,false,dt);else tickJump(e,dt,this,collisionOffset(this,e));if(e.kind==='alan')tickAlan(this,e,dt);else tickFriendlyCreature(this,e,dt);if(e.kind==='anaconda')updateAnacondaBody(this,e);continue;
       }
       if(tickWildBatRoost(this,e,dt,alive))continue;
-      tickJump(e,dt,this,collisionOffset(this,e));
+      if(e.kind!=='dragon')tickJump(e,dt,this,collisionOffset(this,e));else if(e.hp<=0)tickDragonFlight(this,e,false,dt);
       if (e.hp <= 0 || ((e.stampeding || e.kind === "rhino") && !e.aggro)) continue;
       if(e.kind !== 'panther' && creatures[e.kind]?.behaviors.jump&&e.state==='hunt'&&!e.jumpHeight&&!e.rooted&&!e.stun){
         const target=alive.reduce((best,p)=>!best||distance(e,p)<distance(e,best)?p:best,null);
@@ -2062,7 +2091,8 @@ export class Game {
       e.frozen = Math.max(0, (e.frozen || 0) - dt);
       e.jumanjiVines=Math.max(0,(e.jumanjiVines||0)-dt);
       if (e.frozen > 0) {
-        interruptShoreGoblin(e);interruptReaper(e);if(e.kind==='ghost')interruptGhost(e);if(e.kind==='banshee_queen')cancelBansheeSkill(e);
+        if(e.kind==='dragon'){cancelDragonAttack(e);tickDragonFlight(this,e,false,dt);}
+        interruptShoreGoblin(e);interruptReaper(e);if((e.kind==='ghost'||e.kind==='restless_wraith'))interruptGhost(e);if(e.kind==='banshee_queen')cancelBansheeSkill(e);
         if(e.faunaCombat){e.faunaCombat.phase='recover';e.faunaCombat.timer=.7;e.attack=0;}
         e.moving = false; continue;
       }
@@ -2073,7 +2103,7 @@ export class Game {
       e.moving = false;
       // These custom humanoid routes return before the legacy trap block.
       // Keep capture/interrupt timing on the same ground plane as their feet.
-      if(['succubus','imp','zombie','ghost','banshee_queen'].includes(e.kind)){
+      if(['succubus','succubus_humanoid','imp','zombie','crawling_zombie','ghost','banshee_queen'].includes(e.kind)){
         e.rooted=Math.max(0,(e.rooted||0)-dt);
         if(e.humanoidTrapRecovery&&e.state==='recover'){
           e.timer-=dt;if(e.timer<=0){e.humanoidTrapRecovery=false;e.state='hunt';}continue;
@@ -2083,23 +2113,24 @@ export class Game {
         else if(trap){
           e.humanoidTrapRecovery=triggerEnemyTrap(this,e,trap);
           e.succubusAttack=null;e.succubusWindup=0;e.succubusAim=null;e.succubusFlightHeight=0;
-          if(e.kind==='banshee_queen')cancelBansheeSkill(e);if(e.kind==='ghost')interruptGhost(e);e.impWindup=0;e.impAim=null;e.zombieWindup=0;e.zombieAim=null;e.zombieTarget=null;
+          if(e.kind==='banshee_queen')cancelBansheeSkill(e);if((e.kind==='ghost'||e.kind==='restless_wraith'))interruptGhost(e);e.impWindup=0;e.impAim=null;e.zombieWindup=0;e.zombieAim=null;e.zombieTarget=null;
           continue;
         }
       }
-      if(e.kind==='succubus'){tickSuccubus(this,e,alive,dt,cfg?.stats,beh);continue;}
+      if(['succubus','succubus_humanoid'].includes(e.kind)){tickSuccubus(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(e.kind==='imp'){tickImp(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(e.kind==='banshee_queen'){tickBansheeQueen(this,e,alive.reduce((a,b)=>!a||distance(e,b)<distance(e,a)?b:a,null),dt,cfg?.stats,beh);continue;}
       if(e.kind==='grim_reaper'){tickReaper(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(e.kind==='oathless_captain'){tickCaptain(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(['shore_goblin','bullywug'].includes(e.kind)){tickShoreGoblin(this,e,alive,dt,cfg?.stats);continue;}
       if(e.kind==='dreadmane_lion'){tickDreadmaneLion(this,e,alive,dt,cfg?.stats,beh);continue;}
-      if(e.kind==='zombie'){tickZombie(this,e,alive,dt,cfg?.stats,beh);continue;}
+      if(e.kind==='zombie'||e.kind==='crawling_zombie'){tickZombie(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(unitStartingArea(e.kind)==='any'){const safe=realmSafeSpawn(this,e);if(!safe)continue;Object.assign(e,safe);}
-      if(e.kind==='ghost'){if(!alive.length&&tickOverlookGhostIdle(this,e,dt))continue;if(e.happinessDevourer){e.coldPulse=(e.coldPulse||0)+dt;if(e.coldPulse>=.4){e.coldPulse=0;for(const target of alive)if(distance(e,target)<92)target.slowUntil=Math.max(target.slowUntil||0,this.time+.55);this.effects.push({x:e.x,y:e.y-14,particle:'cold-mist',color:'#9ddfff',life:.5});}}tickGhost(this,e,alive,dt,cfg?.stats,beh);continue;}
+      if((e.kind==='ghost'||e.kind==='restless_wraith')){if(!alive.length&&tickOverlookGhostIdle(this,e,dt))continue;if(e.happinessDevourer){e.coldPulse=(e.coldPulse||0)+dt;if(e.coldPulse>=.4){e.coldPulse=0;for(const target of alive)if(distance(e,target)<92)target.slowUntil=Math.max(target.slowUntil||0,this.time+.55);this.effects.push({x:e.x,y:e.y-14,particle:'cold-mist',color:'#9ddfff',life:.5});}}tickGhost(this,e,alive,dt,cfg?.stats,beh);continue;}
       if(e.kind==='anaconda'){tickAnaconda(this,e,alive,dt,cfg?.stats,cfg?.behaviors);continue;}
       if(e.kind === "wolf"){tickWolf(this,e,alive,dt);continue;}
       const nearest = chooseEnemyTarget(this,e,alive);
+      if(e.kind==='dragon'){tickDragonNPC(this,e,nearest,dt,cfg?.stats,beh,alive);continue;}
       if(tickNightEnemy(this,e,nearest,dt))continue;
       let p = nearest;
       if (aiKind === "vine")
@@ -2315,7 +2346,7 @@ export class Game {
             text: "+",
           });
         } else if (e.cooldown <= 0 && rangeToTarget < 420) {
-          this.arrows.push({
+          this.arrows.push(tagSkeletalWeaponProjectile({
             id: this.nextId++,
             x: e.x,
             y: e.y,
@@ -2327,7 +2358,7 @@ export class Game {
             hostile: true,
             enemyDamageScene:hostileDamageScene(this,e),
             ice: true,
-          });
+          },e,this.time,.62));
           e.cooldown = 2.8;
           e.attack = 0.4;
         }
@@ -2739,6 +2770,7 @@ export class Game {
       if(dt<=0)return;
     }
     if(['play','won'].includes(this.phase)&&!this.paused&&!this.trainTest?.preparing&&!this.worldTravel)tickGardenManaWards(this,Math.max(0,Math.min(dt,.05)));
+    if(!this.paused&&!this.trainTest?.preparing&&!this.worldTravel)tickPlayerSkills(this);
     deliverStudentParcels(this);
     if(!this.trainTest&&!this.tvWorld&&!this.remoteAuthoritative)deliverTvRecovery(this);
     if(!this.trainTest&&['play','won'].includes(this.phase))tickChocolateFrogs(this,dt);
@@ -2815,7 +2847,7 @@ export class Game {
       if(this.openingBoard&&rawInput.jump)p.boardJumpRelease=true;
       if(p.boardJumpRelease){if(!rawInput.jump)delete p.boardJumpRelease;else rawInput={...rawInput,jump:false};}
       const input=p.broomMount?{...rawInput,jump:false,block:false,holdPosition:false,attack:false,trap:false,controlCycle:false}:activeVehicle?{...rawInput,jump:false,dodge:false,block:passenger&&rawInput.block,controlCycle:false,trap:false}:rawInput;
-      if (input.controlCycle && !p.ui && !p.room && p.hp > 0) cycleFollowerControl(this,p);
+      if (input.controlCycle && !p.ui && !p.room && p.hp > 0) cycleFollowerControl(this,p,input.controlCycleReverse?-1:1);
       const controlled = controlledFollower(this,p);
       const jumpActor=controlled||p;
       if(jumpActor.jumpHeld&&!input.jump)releaseJump(jumpActor);
@@ -2848,7 +2880,7 @@ export class Game {
         my = input.y || 0;
       const len = Math.hypot(mx, my);
       const controlledCat=controlled&&FELINE_CONTROL_KINDS.has(controlled.kind);
-      const activePounce=controlled?.controlledAttack?.phase==='pounce';
+      const activePounce=controlled?.controlledAttack?.phase==='pounce'||controlled?.controlledAttack?.nativeUnit==='olthoiScout'&&controlled.controlledAttack.phase==='active';
       if(len>0){
         const wasRunning=p.movementGait==='run';
         p.movementGait=len >= (controlledCat?(wasRunning ? .45 : .5):(wasRunning ? 0.68 : 0.75)) ? 'run' : 'walk';
@@ -2859,9 +2891,11 @@ export class Game {
         my /= len;
       }
       if(activePounce){mx=0;my=0;p.moving=false;p.walking=false;}
-      if(this.openingBoard)faceOpeningBoard(p);else updateAimFacing(p,input,controlled?(!!chargeAimFollower||controlled.kind==='archer'&&itemKind(p.equipment?.hand1)==='bow'):undefined);
+      if(this.openingBoard)faceOpeningBoard(p);else updateAimFacing(p,input,controlled?(!!chargeAimFollower||isSkeletalArcherKind(controlled.kind)&&itemKind(p.equipment?.hand1)==='bow'):undefined);
       if(p.swordFacing&&p.attack>0){p.faceX=p.swordFacing.x;p.faceY=p.swordFacing.y;}
-      const canJump=!controlled||(!stationaryCreature(controlled)&&!flies(controlled)&&!controlled.wingHover);
+      if(controlled?.kind==='dragon'){tickDragonPilotFlight(this,controlled,input,dt);for(const key of ['jumpHeight','groundHeight','jumpVelocity','jumpAge','landTime'])p[key]=controlled[key]||0;}
+      if(isClassicScout(controlled)){tickClassicScoutPilotFlight(this,controlled,input,dt);for(const key of ['jumpHeight','groundHeight','jumpVelocity','jumpAge','landTime'])p[key]=controlled[key]||0;}
+      const canJump=!controlled||controlled.kind!=='dragon'&&!isClassicScout(controlled)&&(!stationaryCreature(controlled)&&!flies(controlled)&&!controlled.wingHover);
       if(!this.openingBoard&&canJump&&input.jump&&!jumpActor.jumpHeld&&!jumpActor.wingHover)startJump(jumpActor);
       jumpActor.jumpHeld=!!input.jump;
       if(controlled)p.jumpHeld=false;
@@ -2891,7 +2925,7 @@ export class Game {
       tickEnergyMotionTail(this,p,dt);
       this.tickMeleeContact(p);
       syncControlledFollower(this,p,dt);
-      if(controlled){const pouncing=controlled.controlledAttack?.phase==='pounce';tickFollowerAttack(this,controlled,dt);if(pouncing){p.x=controlled.x;p.y=controlled.y;}}
+      if(controlled){const pouncing=controlled.controlledAttack?.phase==='pounce'||controlled.controlledAttack?.nativeUnit==='olthoiScout'&&controlled.controlledAttack.phase==='active';tickFollowerAttack(this,controlled,dt);if(pouncing){p.x=controlled.x;p.y=controlled.y;}}
       // Controlled companions outside `enemies` need their own jump tick.
       if(controlled?.kind==='scooby_doo'||controlled?.villagerId==='april'&&this.villageFollowers?.includes(controlled)){
         tickJump(controlled,dt,this,collisionOffset(this,controlled));

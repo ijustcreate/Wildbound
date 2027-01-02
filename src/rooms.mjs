@@ -121,6 +121,7 @@ export function cleanInput(input) {
         "offhand",
         "sockets",
         "controlCycle",
+        "controlCycleReverse",
         "salvage",
         "drop",
         "dropOne",

@@ -119,7 +119,7 @@ function sample(actor,time,model,supplied){
   if(actor.hp<=0)frame=(actor.deathTime||0)*clip.fps;
   else if(Number.isFinite(actor.poseTime))frame=actor.poseTime*(clip.length-1);
   else if(action==='hurt')frame=(1-Math.min(1,actor.flash/.2))*(clip.length-1);
-  else frame=(time+offset)*clip.fps;
+  else frame=(time+offset)*clip.fps*(actor.kind==='reed_shark_white'&&['walk','run','swim'].includes(action)?1.40:1);
  }
  return supplied||poseAt(model,action,frame);
 }
@@ -208,7 +208,12 @@ function paintVolume(c,rings,d,p,style){
 export function drawReedShark(c,a,t,model=reedSharkMotions[a.kind||a.sprite],supplied=null,kind=a.kind||a.sprite){
  const info=reedShark(kind);
  if(!info||!model)return;
- const {style}=info,p=model.palette,d=facingIndex(a.faceX,a.faceY),pose=sample(a,t,model,supplied);
+ const {style}=info,p=model.palette,d=facingIndex(a.faceX,a.faceY),raw=sample(a,t,model,supplied),refined=style!=='white';
+ // The single hind leg is centrally rooted under the pelvis. Preserve the
+ // authored gait as a narrower planted stroke rather than an off-axis third arm.
+ const pose=refined?{...raw,hip:[0,raw.pelvis[1]-2,raw.hip[2]-2],
+ knee:[0,raw.pelvis[1]+(raw.knee[1]-raw.pelvis[1])*.52,raw.knee[2]],
+ rearPaw:[0,raw.pelvis[1]+(raw.rearPaw[1]-raw.pelvis[1])*.56,raw.rearPaw[2]]}:raw;
  const q=[],screen=Object.fromEntries(Object.entries(pose).map(([key,v])=>[key,projectPoint(v,d)]));
  const part=(bone,id,fn,depth=screen[bone].depth,bones=[bone])=>{
   if(model.visibility?.[bone]?.[d]!==false)q.push({bone,id,fn,depth,bones});
@@ -216,14 +221,24 @@ export function drawReedShark(c,a,t,model=reedSharkMotions[a.kind||a.sprite],sup
  const w=model.shape.bodyWidth*(style==='white'?1.2:style==='streamer'?.81:1);
  for(const [side,names] of [['left',['shoulderL','elbowL','frontPawL']],['right',['shoulderR','elbowR','frontPawR']],['rear',['hip','knee','rearPaw']]]){
   const [root,mid,foot]=names,[rp,mp,fp]=names.map(k=>screen[k]);
-  const leg=model.shape.legWidth*(style==='white'?1.15:1);
+  const leg=model.shape.legWidth*(style==='white'?1.15:side==='rear'?.60:1);
   part(root,'Reed Shark '+side+' leg',()=>{
    limb(c,rp,mp,leg+2,p.outline);limb(c,mp,fp,leg+1,p.outline);
    limb(c,rp,mp,leg,p.body);limb(c,mp,fp,leg*.7,p.shade);
    limb(c,shift(rp,-1),shift(mp,-1),leg*.47,p.light);
-  },rp.depth-.6,names.slice(0,2));
+  },(refined?(rp.depth+mp.depth)*.5:rp.depth)-.6,names.slice(0,2));
   part(foot,'Reed Shark '+side+' claws',()=>{
    const z=model.shape.claws;
+   if(refined){
+    const rear=side==='rear',width=rear?3.3:6.3,length=z*(rear?.60:.92),heel=pose[foot];
+    const coords=[point(heel,-width*.55,-2),point(heel,width*.55,-2),point(heel,width*.62,1),point(heel,-width*.62,1)].map(v=>projectPoint(v,d));
+    pixelPolygon(c,coords,p.outline);limb(c,projectPoint(point(heel,-width*.4,-.5,.5),d),projectPoint(point(heel,width*.4,-.5,.5),d),2,p.shade);
+    for(const toe of rear?[-1,1]:[-2.9,0,2.9]){
+     const root=point(heel,toe,0,.7),hook=point(root,toe*.22,length*.63,.5),tip=point(hook,-toe*.13,length*.37,-1.8);
+     const P=v=>projectPoint(v,d);limb(c,P(root),P(hook),rear?2.0:2.8,p.outline);limb(c,P(hook),P(tip),rear?1.2:1.6,p.outline);
+     limb(c,P(point(root,0,0,.6)),P(point(hook,0,0,.6)),.9,p.light);limb(c,P(hook),P(tip),.7,p.accent);
+    }return;
+   }
    for(const toe of side==='rear'?[0]:[-2,2]){
     const heel=point(pose[foot],toe,-1,0),tip=point(heel,0,z+2,-1);
     const sole=[point(heel,-2.2,0),point(heel,2.2,0),point(tip,1,0),tip,point(heel,-1.6,2)].map(v=>projectPoint(v,d));
@@ -268,6 +283,6 @@ export function drawReedShark(c,a,t,model=reedSharkMotions[a.kind||a.sprite],sup
    },Math.max(screen.snout.depth,screen[eye].depth)+1);
   }
  }
- paintLayers(q,model,d,c,screen);
+ paintLayers(q,model,d,c,screen,refined);
  return screen;
 }

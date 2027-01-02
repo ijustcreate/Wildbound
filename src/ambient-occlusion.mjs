@@ -1,3 +1,4 @@
+import {dynamicShadowsEnabled} from './shadow-settings.mjs';
 import {transportEnabled,transportDrama} from './pixel-light-transport.mjs';
 import {preserveDiagnosticLighting} from './ao-lighting-view.mjs';
 // Independent, world-space ambient contact lighting. No screen readback,
@@ -85,7 +86,16 @@ export function paintAmbientContact(c,{x,y,rx,ry,material='grass',box=false,opac
  return preserveDiagnosticLighting(c,()=>{c.save();c.imageSmoothingEnabled=false;c.globalAlpha*=strength*clamp(opacity,0,1);
  drawStamp(c,x,y,rx,ry,material,box,height);c.restore();});
 }
+// Players have a native projected shadow when the dynamic setting is
+// active. Do not double-darken their feet with the broad ambient blob.
+// Explicit renderer state wins (including temporary low-detail fallback);
+// small room/lobby painters without a renderer use the saved toggle.
+export function playerAmbientContactSuppressed(actor,contact={}){
+ const player=actor?.isPlayer===true||actor?.device!=null;
+ return player&&(contact.dynamicShadowEnabled??(contact.dynamicCast===true||dynamicShadowsEnabled()));
+}
 export function paintActorAO(c,actor,size,contact={},material='grass'){
+ if(playerAmbientContactSuppressed(actor,contact))return;
  if(!ambientOcclusionStrength()||!actor||actor.hp===0||actor.carriedBy||actor.swimming||actor.underBridge||actor.wingHover||actor.bedRest||actor.intangible||actor.spectral||actor.patronus||actor.ghost||actor.fate==='ghost'||actor.spiritGhost||actor.isGhostActor||['ghost','dementor','fire_elemental','water_elemental'].includes(actor.kind)||contact.waterShadow)return;
  const separation=Math.max(0,contact.separation??actor.jumpHeight??0);if(separation>13||actor.roostHeight>0||actor.owlHeight>8)return;
  const sizeScale=clamp(size||43,10,100),rx=contact.rx??sizeScale*.25,ry=contact.ry??sizeScale*.1;

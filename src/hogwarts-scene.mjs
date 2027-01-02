@@ -1,3 +1,5 @@
+import {flyingLibraryActors} from './flying-library-books.mjs';
+import {greenhouseWaterPresentation} from './hogwarts-greenhouse-water.mjs';
 import {applyCinematicWorldBlur} from './cinematic-depth-blur.mjs';
 import {paintActorAO} from './ambient-occlusion.mjs';
 import {drawStarGlobeFloor,starGlobeSubjects} from './starglobe-art.mjs';
@@ -140,7 +142,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
  ctx.restore();
  renderer.drawWorldLoot(g,w,h);
  renderer.drawCombatGround(g,w,h);
- const actors=[...party,...followingHeroes,...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[]),...hogwartsCastActors(g),...hogwartsDuellingActors(g),...libraryWorldActors(g)];
+ const actors=[...party,...followingHeroes,...renderedEnemyActors(g),...(g.villageFollowers||[]),...(g.ghosts||[]),...hogwartsCastActors(g),...hogwartsDuellingActors(g),...libraryWorldActors(g),...flyingLibraryActors(g)];
  const geometryTeacher=geometryTeacherActor(g);if(geometryTeacher)actors.push(geometryTeacher);
  const museum=museumPresentation(g);
  if(museum)actors.push(museum.attendant);
@@ -154,7 +156,7 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   if(exit?.phase==='waiting'||(flight?.room??expeditionRoom(g,owner))!==room||!visible(actor))continue;
   pets.push({depth:actor.y-y,pet:actor,owner,emerging:Boolean(flight&&flight.phase!=='approach')});
  }
- const props=greenhouse?hogwartsGreenhouseSubjects(greenhouse,g.time):tunnel?hogwartsTunnelSubjects(g.time,view):divination?divinationTowerSubjects(map,g.time,view,
+ const props=greenhouse?hogwartsGreenhouseSubjects(greenhouse,g.time,g):tunnel?hogwartsTunnelSubjects(g.time,view):divination?divinationTowerSubjects(map,g.time,view,
   {...settings,crystalActive:id=>divinationCrystalActive(g,id)}):moving?movingGallerySubjects(moving,stairs,view):[
   ...hogwartsCastleSubjects(room,g.time,id=>flooFireTint(g,id),view,id=>hogwartsPropActive(g,id),g.trainTest.design,g.liveEditView?.shadows!==false),
   ...hogwartsCritterSubjects(g,view,renderer.animator),
@@ -191,7 +193,8 @@ export function drawHogwartsScene(renderer,g,w,h,bounds,party,promptFor,followin
   if(actual.visitorCreature){drawDiagonVisitingCreature(ctx,actual,g.time);continue;}
   const lift=(actual.jumpHeight||0)+(actual.groundHeight||0)+(actual.owlHeight||0);
   if(actual.hp>0&&!subject.seated&&!subject.overOpening){if(g.liveEditView?.shadows!==false&&!tunnel)paintActorAO(ctx,actual,actual.size||PLAYER_RENDER_SIZE,{},'stone');ctx.fillStyle='#16152275';ctx.fillRect(Math.round(actual.x-10),Math.round(actual.y-2),20,4);}
-  const actor=lift?{...actual,y:actual.y-lift}:actual;
+  let actor=lift?{...actual,y:actual.y-lift}:actual;
+  if(greenhouse)actor=greenhouseWaterPresentation(g,actor);
   const size=actor.size||PLAYER_RENDER_SIZE;
   drawActorGameplayFx(ctx,g,actor,size,'back');
   if(tunnel){

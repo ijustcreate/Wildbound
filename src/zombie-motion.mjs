@@ -17,8 +17,15 @@ export const zombieMotion=defaultZombieMotion();
 export const validateZombieMotion=m=>m?.type==='zombie'&&!m.skeleton&&!m.robot&&!m.humanoidTail&&validateMotion(m,defaultZombieMotion());
 export let zombieRevision=0;
 export function replaceZombieMotion(m){if(!validateZombieMotion(m))throw Error('Invalid zombie humanoid rig');Object.assign(zombieMotion,upgradePlayerMotion(m));zombieRevision++;}
+// Stable variation by persisted home/actor key; no random draw or save mutation.
+export function zombieHair(actor){
+ if(actor.zombieVariant==='broken_jaw'||actor.zombieVariant==='runner'||actor.zombieVariant==='gravebell')return 'none';
+ if(actor.houseSiege)return 'shag'; // keep existing pre-baked crowd atlas exact
+ const id=String(actor.wildSpawnKey??actor.id??'ordinary'),hash=[...id].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619),2166136261)>>>0;
+ return hash%3===0?'none':hash%3===1?'shag':'crop';
+}
 export function zombieVisualActor(actor,model=zombieMotion){
- const a={...actor,equipment:{...actor.equipment},appearance:{skin:'#8d9b7e',shirt:'#646071',pants:'#6d6554',shoes:'#4e453d',hair:actor.zombieVariant==='broken_jaw'?'none':'shag',hairColor:'#535348',eyeColor:'#d9dd88',build:'slim',...actor.appearance},missingArm:actor.zombieVariant==='one_arm'?'L':null};
+ const a={...actor,equipment:{...actor.equipment},appearance:{skin:'#8d9b7e',shirt:'#646071',pants:'#6d6554',shoes:'#4e453d',hair:zombieHair(actor),hairColor:'#535348',eyeColor:'#d9dd88',build:'slim',...actor.appearance},missingArm:actor.zombieVariant==='one_arm'?'L':null};
  if(!actor.appearance&&actor.zombieVariant==='runner')Object.assign(a.appearance,{skin:'#9aab82',shirt:'#5d474b',hair:'none'});
  if(!actor.appearance&&actor.zombieVariant==='gravebell')Object.assign(a.appearance,{skin:'#75948a',shirt:'#304751',pants:'#363640',hair:'none',build:'broad'});
  if(!actor.animationAction){

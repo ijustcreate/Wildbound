@@ -1,6 +1,8 @@
+import {isSkeletalArcherKind} from './skeleton-equipment.mjs';
 import {ENEMY_COMBAT_CATALOG,combatPhase} from './enemy-combat-catalog.mjs';
 const clamp=t=>Math.max(0,Math.min(1,t)),smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 export function enemyCombatAnimation(actor,model){
+ if(actor.kind==='frost_skeleton_mage'&&actor.hp>0&&actor.attack>0&&!actor.animationAction&&model?.clips?.cast){const t=.62+.38*clamp(1-actor.attack/.4);return {...actor,animationAction:'cast',playerFrame:t*(model.clips.cast.length-1),enemyCombatFrame:true};}
  if(actor.returningToWildSpawn){
   const gait=actor.moving?(model?.clips?.walk?'walk':'run'):'idle';
   return {...actor,animationAction:gait,poseTime:undefined,playerFrame:undefined,animationProgress:undefined};
@@ -15,7 +17,7 @@ export function enemyCombatAnimation(actor,model){
  const progress=s?clamp(1-s.remaining/Math.max(.01,duration)):clamp((read?.age||0)/Math.max(.01,duration));
  let names=[],frame=progress;
  if(phase==='windup'){
-  names=actor.kind==='archer'?(s?.bowBash?['punch_left','swipe_one']:['draw','windup']):profile.family==='caster'||['fire_elemental','water_elemental'].includes(actor.kind)?['cast','fireball','windup','attack']:profile.family==='serpent'?['coil','windup']:actor.kind==='skeleton_unarmed'?['punch_left','windup']:['windup','crouch','swipe_big','slash'];
+  names=isSkeletalArcherKind(actor.kind)?(s?.bowBash?['punch_left','swipe_one']:['draw','windup']):profile.family==='caster'||['fire_elemental','water_elemental'].includes(actor.kind)?['cast','fireball','windup','attack']:profile.family==='serpent'?['coil','windup']:actor.kind==='skeleton_unarmed'?['punch_left','windup']:['windup','crouch','swipe_big','slash'];
   frame=smooth(progress/.8);
  }else if(phase==='active'){
   names=s?.style==='rush'?['pounce','dive','charge','strike','bite']:actor.kind==='skeleton_unarmed'?['punch_left','punch_right','uppercut']:['swipe_one','swipe_two','swipe_big','slash','bite','attack'];

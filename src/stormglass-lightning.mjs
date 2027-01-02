@@ -1,3 +1,5 @@
+import {drawDirectionalFx} from './directional-fx.mjs';
+import {reserveDirectionalParticleFrame} from './particles.mjs';
 import {ITEMS,stat} from './items.mjs';
 import {starfallCircle} from './redwood-starfall.mjs';
 import {damageDebug,traceCircle,traceContact} from './damage-range-debug.mjs';
@@ -99,6 +101,14 @@ export function drawStormglass(c,g,visible,foreground=false){
  c.save();const alpha=c.globalAlpha;
  if(!foreground){
   for(const p of players){const site=stormglassCircle(p);if(visible(site,site.radius+15))aimCircle(c,site,alpha,p.charge>=STORM_CHANNEL_CHARGE,g.time);}
+  const paintedZones=new Set();
+  for(const event of list){
+   if(event.kind!=='beam'||!event.zone||paintedZones.has(event.zone)||!visible(event.zone,event.zone.radius+20))continue;
+   paintedZones.add(event.zone);
+   const age=Math.max(0,g.time-event.at),life=Math.max(.001,event.until-event.at);
+   c.globalAlpha=alpha;
+   drawDirectionalFx(c,'static_field',event.zone.x,event.zone.y,age,{size:event.zone.radius*1.68,loop:true,opacity:Math.min(.85,(1-age/life)*2.5),permit:reserveDirectionalParticleFrame});
+  }
   for(const event of list){if(event.kind!=='beam'||!event.zone||!visible(event.to,80))continue;const t=(g.time-event.at)/(event.until-event.at);c.globalAlpha=alpha*(1-t)*.28;c.strokeStyle='#89e6ff';c.lineWidth=2;c.beginPath();c.ellipse(event.to.x,event.to.y+14,8+t*18,4+t*9,0,0,Math.PI*2);c.stroke();}
  }else for(const event of list)if(visible(event.to,170)||visible(event.from,170))lightning(c,event,g.time,alpha);
  c.restore();

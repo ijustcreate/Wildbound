@@ -3,13 +3,13 @@ const cache=new Map();
 let masks=null,expressions=null;
 function source(){
  if(!masks&&typeof Image!=='undefined'){
-  masks=new Image();masks.src=new URL('../assets/brinebell/hair-masks.png',import.meta.url).href;
+  masks=new Image();const url=new URL('../assets/brinebell/hair-masks.png',import.meta.url);if(/^https?:$/.test(url.protocol)&&url.origin!==globalThis.location?.origin)masks.crossOrigin='anonymous';masks.src=url.href;
  }
  return masks;
 }
 function faces(){
  if(!expressions&&typeof Image!=='undefined'){
-  expressions=new Image();expressions.src=new URL('../assets/brinebell/face-planes.png',import.meta.url).href;
+  expressions=new Image();const url=new URL('../assets/brinebell/face-planes.png',import.meta.url);if(/^https?:$/.test(url.protocol)&&url.origin!==globalThis.location?.origin)expressions.crossOrigin='anonymous';expressions.src=url.href;
  }
  return expressions;
 }
@@ -22,8 +22,7 @@ export function drawHarborExpression(c,h,look,d,skin){
  if(!tile){
   tile=document.createElement('canvas');tile.width=96;tile.height=64;
   const pen=tile.getContext('2d',{willReadFrequently:true});
-  pen.drawImage(expressions,d*96,row*64,96,64,0,0,96,64);
-  const pixels=pen.getImageData(0,0,96,64),data=pixels.data;
+  let pixels;try{pen.drawImage(expressions,d*96,row*64,96,64,0,0,96,64);pixels=pen.getImageData(0,0,96,64);}catch{return false;}const data=pixels.data;
   const rgb=skin.slice(1).match(/../g).map(v=>parseInt(v,16));
   for(let i=0;i<data.length;i+=4){
    // The broad-jaw expression atlas has partially transparent fringe pixels.
@@ -44,8 +43,7 @@ function dyedHair(row,d,color){
  if(cache.has(key))return cache.get(key);
  const tile=document.createElement('canvas');tile.width=tile.height=96;
  const pen=tile.getContext('2d',{willReadFrequently:true});
- pen.drawImage(masks,d*96,row*96,96,96,0,0,96,96);
- const pixels=pen.getImageData(0,0,96,96),data=pixels.data;
+ let pixels;try{pen.drawImage(masks,d*96,row*96,96,96,0,0,96,96);pixels=pen.getImageData(0,0,96,96);}catch{return null;}const data=pixels.data;
  const rgb=color.slice(1).match(/../g).map(v=>parseInt(v,16));
  const ink=rgb.map((v,i)=>Math.round(v*.23+[19,15,18][i]));
  const light=rgb.map((v,i)=>Math.min(255,v*.78+[65,48,38][i]));
@@ -62,7 +60,7 @@ function dyedHair(row,d,color){
 export function drawHarborHair(c,head,look,d,pass){
  const row=cuts.indexOf(look?.hair);
  if(row<0||!source()?.naturalWidth)return false;
- const tile=dyedHair(row,d,look.hairColor||'#654333'),k=.25;
+ const tile=dyedHair(row,d,look.hairColor||'#654333'),k=.25;if(!tile)return false;
  const back=d>=3&&d<=5,split=back?96:51;
  const top=pass==='rear'?split:0,bottom=pass==='rear'?96:split;
  if(bottom>top){

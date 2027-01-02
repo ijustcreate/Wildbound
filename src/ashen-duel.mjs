@@ -20,6 +20,8 @@ export const ASHEN_DUEL_CONFIG=Object.freeze({
 export const ASHEN_ATTACK_SHAPES=Object.freeze({lungeRadius:34,lungeDuration:.52,comboRange:91,comboAngle:Math.acos(.28),slamRadius:83,slamDuration:.68,smokeRadius:39,sweepRadius:97,ringInner:42,ringOuter:108,crossRange:196,crossHalfWidth:21});
 const shape=ASHEN_ATTACK_SHAPES,phaseName=s=>s.config.phaseNames?.[s.phase-1]||('Stance '+s.phase),sound=(g,id,at)=>g.onSound?.(id,at);
 export const ASHEN_CHALLENGE_KEY='ashen-warden';
+export const ASHEN_DUEL_FORMS=Object.freeze(['original','human','captain']);
+export const ASHEN_DUEL_FORM_LABELS=Object.freeze({original:'Original Warden',human:'Human-rig Warden',captain:'Captain-rig Warden'});
 const SKILL_UNLOCKS=Object.freeze([
  {min:1,phase:0,add:['sweep']},{min:1,phase:1,add:['ring']},
  {min:2,phase:2,add:['cross']},{min:3,phase:3,add:['cross','lunge']}
@@ -40,13 +42,15 @@ const states=new WeakMap(),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const unit=(a,b)=>{const d=dist(a,b);return d>1e-6?{x:(b.x-a.x)/d,y:(b.y-a.y)/d}:{x:0,y:1};};
 const point=(x,y)=>({x:clamp(x,35,505),y:clamp(y,85,385)});
+const pointFor=(s,x,y)=>{const o=s.controlledOrigin;if(!o)return point(x,y);const q=point(x-o.x,y-o.y);return {x:q.x+o.x,y:q.y+o.y};};
+function moveBoss(g,s,b,next){if(s.controlled){g.moveActor(b,next.x-b.x,next.y-b.y);return;}Object.assign(b,next);}
 const inArena=p=>p&&p.x>=32&&p.x<=508&&p.y>=85&&p.y<=385;
 export const inAshenRoom=(g,p)=>!p?.room&&expeditionRoom(g,p)===ASHEN_ROOM;
 const roomActive=g=>g.trainTest?.design?.activeRoom===ASHEN_ROOM;
 export function ashenBlocked(x,y,r=7,from){
  return x<20+r||x>520-r||y<36+r||y>404-r||hearthBlocks(ASHEN_HEARTH,x,y,r,from);
 }
-function actor(config){return {...HOME,id:'ashen-warden-idle',name:config.name,kind:'golem',boss:true,ashenDuelBoss:true,hp:1,maxHp:1,unattackable:true,faceX:0,faceY:1,step:0,attack:0,flash:0,jumpHeight:0,state:'idle'};}
+function actor(config,form='original'){return {...HOME,ashenForm:form,id:'ashen-warden-idle',name:config.name,kind:'golem',boss:true,ashenDuelBoss:true,hp:1,maxHp:1,unattackable:true,faceX:0,faceY:1,step:0,attack:0,flash:0,jumpHeight:0,state:'idle'};}
 function state(g){
  const t=g.trainTest;if(!t)return null;
  if(!states.has(t))states.set(t,{mode:'idle',phase:1,tier:0,baseConfig:ASHEN_DUEL_CONFIG,config:ASHEN_DUEL_CONFIG,boss:actor(ASHEN_DUEL_CONFIG),participants:new Map(),feedback:new Map(),hazards:[],timer:0,pattern:0,turn:0});
@@ -71,7 +75,7 @@ export function configureAshenDuel(g,overrides={}){
 }
 const liveModes=new Set(['ready','windup','strike','recovery','approach','transition']);
 const eligible=(g,p)=>inAshenRoom(g,p)&&p.hp>0&&!p.spectator&&!p.lobbyDisconnected&&!p.broomMount&&!p.wingHover&&!p.controlledFollowerId&&inArena(p);
-const activePlayers=(g,s)=>expeditionPlayers(g).filter(p=>s.participants.has(p.id)&&eligible(g,p));
+const activePlayers=(g,s)=>s.controlled?s.controlledTargets.filter(p=>p&&p.hp>0&&!p.defeated):expeditionPlayers(g).filter(p=>s.participants.has(p.id)&&eligible(g,p));
 const hpFor=s=>Math.round(s.config.phaseHp[s.phase-1]*(1+s.config.partyHpScale*Math.max(0,s.participants.size-1)));
 export function ashenDuelParticipant(g,p){return !!g.trainTest&&states.get(g.trainTest)?.participants.has(p.id);}
 export function ashenDuelDown(g,p){return states.get(g.trainTest)?.down===p.id&&states.get(g.trainTest)?.mode==='salute';}
@@ -89,7 +93,7 @@ export function ashenPrompt(g,p){
  if(!inAshenRoom(g,p)||p.hp<=0||p.ui)return '';
  const s=ashenDuelState(g);if(!s)return '';
  if(dist(p,s.boss)>66)return '';
- if(s.mode==='idle')return 'TALK TO THE ASHEN WARDEN';
+ if(s.mode==='idle')return 'TALK TO THE ASHEN WARDEN · CHOOSE FORM';
  if(liveModes.has(s.mode)&&!s.participants.has(p.id))return 'ASK TO JOIN THE DUEL';
  return '';
 }
@@ -99,9 +103,9 @@ export function interactAshenDuel(g,p){
 }
 export function ashenMenuView(g,p){
  const s=ashenDuelState(g),idle=s?.mode==='idle',join=s&&liveModes.has(s.mode)&&!s.participants.has(p.id),tier=bossChallengeTier(p,ASHEN_CHALLENGE_KEY),profile=bossChallengeProfile(tier);
- const npc={name:s?.config.name||ASHEN_DUEL_CONFIG.name,title:ASHEN_NAME};
+ const npc={name:s?.config.name||ASHEN_DUEL_CONFIG.name,title:idle?ASHEN_NAME:(ASHEN_DUEL_FORM_LABELS[s?.boss?.ashenForm]||ASHEN_NAME)};
  if(p.ui?.ashenFeedback)return ashenFeedbackView(p.ui,state(g)?.feedback.get(p.id)||{tier,won:false,phase:1},npc,p,s?.config.phaseNames||ASHEN_DUEL_CONFIG.phaseNames);
- return {npc,text:idle?`I guard this ring, not your journey. Your next duel is ${bossChallengeLabel(tier)} (health ${Math.round(profile.health*100)}%, speed ${Math.round(profile.speed*100)}%, damage ${Math.round(profile.damage*100)}%). Read the gold warning, dodge the committed strike, then counter while my guard is open. My strikes scale with your vitality; armor still softens them. If any challenger falls, I will end the match and heal your party.`:join?`This match is ${bossChallengeLabel(s.tier||0)}, chosen by its host. Join only by your own choice. Spectators cannot be harmed.`:'The ring is resting. Return when I stand at my post.',choices:[...(idle||join?[{label:idle?'Ask to duel':'Join the duel',action:'ashen-challenge'}]:[]),{label:'Leave peacefully',action:'close'}]};
+ return {npc,text:idle?`I guard this ring, not your journey. Your next duel is ${bossChallengeLabel(tier)} (health ${Math.round(profile.health*100)}%, speed ${Math.round(profile.speed*100)}%, damage ${Math.round(profile.damage*100)}%). Read the gold warning, dodge the committed strike, then counter while my guard is open. My strikes scale with your vitality; armor still softens them. Choose one of my three forms. All share the same test and calibration. If any challenger falls, I will end the match and heal your party.`:join?`This match is ${bossChallengeLabel(s.tier||0)}, chosen by its host. Join only by your own choice. Spectators cannot be harmed.`:'The ring is resting. Return when I stand at my post.',choices:[...(idle?[{label:'Duel Original Warden',action:'ashen-challenge'},{label:'Duel Human-rig Warden',action:'ashen-challenge:human'},{label:'Duel Captain-rig Warden',action:'ashen-challenge:captain'}]:join?[{label:'Join the duel',action:'ashen-challenge'}]:[]),{label:'Leave peacefully',action:'close'}]};
 }
 export function ashenMenuAction(g,p,action){
  const ui=p.ui;if(!ui?.ashenDuelMenu||ui.ownerDevice!==p.device)return false;
@@ -117,18 +121,19 @@ export function ashenMenuAction(g,p,action){
   return true;
  }
  if(action==='close'){p.ui=null;p.consumeInput=true;return true;}
- if(action==='ashen-challenge'&&choices.some(c=>c.action===action)&&dist(p,state(g).boss)<=70&&startAshenDuel(g,p)){p.ui=null;p.consumeInput=true;}return true;
+ if(action?.startsWith('ashen-challenge')&&choices.some(c=>c.action===action)&&dist(p,state(g).boss)<=70&&startAshenDuel(g,p,action.split(':')[1]||'original')){p.ui=null;p.consumeInput=true;}return true;
 }
-export function startAshenDuel(g,p){
+export function startAshenDuel(g,p,form='original'){
+ if(!ASHEN_DUEL_FORMS.includes(form))return false;
  const s=state(g);if(!roomActive(g)||!s||!eligible(g,p)||s.participants.has(p.id)||dist(p,s.boss)>70)return false;
  const first=s.mode==='idle';
  if(!first&&!liveModes.has(s.mode))return false;
- if(first){const tier=bossChallengeTier(p,ASHEN_CHALLENGE_KEY),round=configFor(s,tier,p);s.feedback.clear();Object.assign(s,{mode:'ready',phase:1,tier,host:p.id,round,config:ashenPhaseConfig(round,1),telemetry:ashenTelemetry(),interludePhase:0,performance:null,timer:1.35,phaseDuration:1.35,pattern:0,turn:0,down:null,won:false,hazards:[],move:null,guardHit:null,impact:null});s.boss={...actor(s.config),id:g.nextId++,state:'hunt',faction:'enemy',unattackable:true};g.enemies.push(s.boss);startPerformance(g,s,'entrance',s.timer);}
+ if(first){const tier=bossChallengeTier(p,ASHEN_CHALLENGE_KEY),round=configFor(s,tier,p);s.feedback.clear();Object.assign(s,{mode:'ready',phase:1,tier,host:p.id,round,config:ashenPhaseConfig(round,1),telemetry:ashenTelemetry(),interludePhase:0,performance:null,timer:1.35,phaseDuration:1.35,pattern:0,turn:0,down:null,won:false,hazards:[],move:null,guardHit:null,impact:null});s.boss={...actor(s.config,form),id:g.nextId++,state:'hunt',faction:'enemy',unattackable:true};g.enemies.push(s.boss);startPerformance(g,s,'entrance',s.timer);}
  const oldMax=s.boss.maxHp,oldHp=s.boss.hp;
  s.participants.set(p.id,{x:p.x,y:p.y,hp:p.hp,mana:p.mana});
  s.boss.maxHp=hpFor(s);s.boss.hp=first?s.boss.maxHp:Math.max(1,Math.round(oldHp/oldMax*s.boss.maxHp));
  p.ui=null;p.consumeInput=true;
- g.message?.(first?'The Ashen Warden accepts. Prepare to duel.':'Another challenger has joined by choice.');
+ g.message?.(first?(ASHEN_DUEL_FORM_LABELS[s.boss.ashenForm]+' accepts. Prepare to duel.'):'Another challenger has joined by choice.');
  return true;
 }
 function clearShots(g,s){
@@ -205,18 +210,18 @@ function impact(g,s,kind,x,y,r,dir=null,life=.46,cue='arenaLandingHeavy'){
  s.impact={kind,x,y,r,dir,age:0,life};sound(g,cue,{x,y});
 }
 function beginMove(g,s,name,t){
- const b=s.boss,d=unit(b,t),goal=name==='retreat'?point(b.x-d.x*120,b.y-d.y*120):name==='lunge'?point(b.x+d.x*s.config.lungeSpeed*shape.lungeDuration,b.y+d.y*s.config.lungeSpeed*shape.lungeDuration):['sweep','ring','cross'].includes(name)?{x:b.x,y:b.y}:point(t.x,t.y);
+ const b=s.boss,d=unit(b,t),goal=name==='retreat'?pointFor(s,b.x-d.x*120,b.y-d.y*120):name==='lunge'?pointFor(s,b.x+d.x*s.config.lungeSpeed*shape.lungeDuration,b.y+d.y*s.config.lungeSpeed*shape.lungeDuration):['sweep','ring','cross'].includes(name)?{x:b.x,y:b.y}:pointFor(s,t.x,t.y);
  ashenObserve(s,'attempts',1,name);s.move={name,dir:d,goal,start:{x:b.x,y:b.y},swing:0,seen:new Set(),elapsed:0,committed:false,hitAt:0};
  Object.assign(b,{faceX:d.x,faceY:d.y,state:'windup',moving:false});s.mode='windup';s.timer=s.config.windup[name];s.phaseDuration=s.timer;s.lastMove=name;delete s.approachTarget;if(name!=='retreat'){sound(g,'castRise',b);if(['lunge','combo','sweep'].includes(name))sound(g,'energyBladeIgnite',b);}
  if(name==='rain'){
   const offset=s.turn%3;s.hazards=[];
   for(let row=0;row<5;row++)for(let col=0;col<7;col++){
-   const x=105+col*55,y=125+row*51;
+   const x=105+col*55+(s.controlledOrigin?.x||0),y=125+row*51+(s.controlledOrigin?.y||0);
    if((col+row+offset)%3===0)continue;
    s.hazards.push({kind:'blade',x,y,r:23,age:0,delay:s.config.windup.rain+.16+((col+row)%3)*.24,life:1.2,impacted:false,seen:new Set()});}
   // Up to two clearly warned target circles close stationary safe camping;
   // their positions are fixed at tell start, not homing.
-  for(const p of activePlayers(g,s).slice(0,2))if(!s.hazards.some(h=>dist(h,p)<28))s.hazards.push({kind:'blade',...point(p.x,p.y),r:25,age:0,delay:s.config.windup.rain+.38,life:1.2,impacted:false,seen:new Set()});
+  for(const p of activePlayers(g,s).slice(0,2))if(!s.hazards.some(h=>dist(h,p)<28))s.hazards.push({kind:'blade',...pointFor(s,p.x,p.y),r:25,age:0,delay:s.config.windup.rain+.38,life:1.2,impacted:false,seen:new Set()});
  }
 
 }
@@ -263,6 +268,11 @@ export function tickAshenDuel(g,dt){
   if(dist(b,t)>range){b.state='hunt';walk(b,t,dt,s.config.walkSpeed,range-8);return;}
   s.pattern++;beginMove(g,s,next,t);return;
  }
+ advanceAshenMove(g,s,dt);
+}
+
+function advanceAshenMove(g,s,dt){
+ const b=s.boss;
  const m=s.move;if(!m){s.mode='approach';return;}
  if(s.mode==='windup'&&s.timer<=0){
   s.mode='strike';m.elapsed=0;m.committed=false;b.state='attack';b.attack=.3;
@@ -278,18 +288,18 @@ export function tickAshenDuel(g,dt){
  m.elapsed+=dt;
  const progress=clamp(m.elapsed/Math.max(.001,s.phaseDuration),0,1);
  if(m.name==='lunge'){
-  const ease=progress<.20?progress*progress*2.5:.1+(progress-.2)*1.125;const next=point(m.start.x+(m.goal.x-m.start.x)*clamp(ease,0,1),m.start.y+(m.goal.y-m.start.y)*clamp(ease,0,1));b.step+=dist(b,next)*.13;Object.assign(b,next,{moving:true});
+  const ease=progress<.20?progress*progress*2.5:.1+(progress-.2)*1.125;const next=pointFor(s,m.start.x+(m.goal.x-m.start.x)*clamp(ease,0,1),m.start.y+(m.goal.y-m.start.y)*clamp(ease,0,1));if(!s.controlled)b.step+=dist(b,next)*.13;moveBoss(g,s,b,next);b.moving=true;
   if(m.elapsed>=m.hitAt){if(!m.committed){m.committed=true;impact(g,s,'lunge',b.x,b.y,shape.lungeRadius,m.dir,.30,'energyBladeSwing');}around(g,s,b.x,b.y,shape.lungeRadius,s.config.damage.lunge,m.seen,'lunge');}
  }else if(m.name==='slam'&&!m.committed){
-  const arc=1-(1-progress)**2;Object.assign(b,point(m.start.x+(m.goal.x-m.start.x)*arc,m.start.y+(m.goal.y-m.start.y)*arc),{jumpHeight:Math.sin(progress*Math.PI)*64});
+  const arc=1-(1-progress)**2;moveBoss(g,s,b,pointFor(s,m.start.x+(m.goal.x-m.start.x)*arc,m.start.y+(m.goal.y-m.start.y)*arc));b.jumpHeight=Math.sin(progress*Math.PI)*64;
  }else if(m.name==='retreat'){
-  const ease=1-(1-progress)**2;const next=point(m.start.x+(m.goal.x-m.start.x)*ease,m.start.y+(m.goal.y-m.start.y)*ease);b.step+=dist(b,next)*.13;Object.assign(b,next,{moving:true});
+  const ease=1-(1-progress)**2;const next=pointFor(s,m.start.x+(m.goal.x-m.start.x)*ease,m.start.y+(m.goal.y-m.start.y)*ease);if(!s.controlled)b.step+=dist(b,next)*.13;moveBoss(g,s,b,next);b.moving=true;
  }
  if(s.mode!=='strike')return;
  if(!m.committed&&m.elapsed>=m.hitAt){
   m.committed=true;
   if(m.name==='combo'){impact(g,s,'combo',b.x,b.y,shape.comboRange,m.dir,.34,'bladeOutbound');sector(g,s,m,shape.comboRange,s.config.damage.combo);}
-  else if(m.name==='slam'){Object.assign(b,m.goal,{jumpHeight:0});impact(g,s,'slam',b.x,b.y,shape.slamRadius,m.dir,.65);around(g,s,b.x,b.y,shape.slamRadius,s.config.damage.slam,m.seen,'slam');}
+  else if(m.name==='slam'){moveBoss(g,s,b,m.goal);b.jumpHeight=0;impact(g,s,'slam',b.x,b.y,shape.slamRadius,m.dir,.65);around(g,s,b.x,b.y,shape.slamRadius,s.config.damage.slam,m.seen,'slam');}
   else if(m.name==='smoke'){impact(g,s,'smoke',m.goal.x,m.goal.y,shape.smokeRadius,m.dir,.42,'magic');s.hazards.push({kind:'smoke',...m.goal,r:shape.smokeRadius,age:0,delay:.55,life:3.5,cooldowns:new Map()});if(s.hazards.filter(h=>h.kind==='smoke').length>2)s.hazards.splice(s.hazards.findIndex(h=>h.kind==='smoke'),1);}
   else if(m.name==='rain')sound(g,'magic',b);
   else if(m.name==='sweep'){impact(g,s,'sweep',b.x,b.y,shape.sweepRadius,m.dir,.52,'energyBladeSwing');around(g,s,b.x,b.y,shape.sweepRadius,s.config.damage.sweep,m.seen,'sweep');}
@@ -307,4 +317,28 @@ export function tickAshenDuel(g,dt){
   }else recovery(s,m.name);
  }
 
+}
+
+// Controlled presentation uses the very same authoritative windup, hit
+// geometry, hazards and recovery. It is deliberately detached from the
+// room state, rewards and per-character challenge calibration.
+const controlled=new WeakMap();
+export const ASHEN_CONTROLLED_MOVES=Object.freeze(Object.keys(ASHEN_DUEL_CONFIG.windup));
+export function controlledAshenPresentation(a){return controlled.get(a)||null;}
+export function beginControlledAshenAttack(g,a,target,move='combo'){
+ if(!a?.ashenForm||!ASHEN_DUEL_FORMS.includes(a.ashenForm)||a.controlledBy==null||a.hp<=0||!target||target.hp<=0||!ASHEN_CONTROLLED_MOVES.includes(move)||controlled.has(a))return false;
+ const s={controlled:true,controlledOrigin:{x:a.x-CENTER.x,y:a.y-CENTER.y},controlledTargets:[target],boss:a,config:ASHEN_DUEL_CONFIG,phase:1,tier:0,mode:'approach',timer:0,turn:0,participants:new Map([[target.id,{}]]),hazards:[],pattern:0,guardHit:null,impact:null};
+ controlled.set(a,s);beginMove(g,s,move,target);return true;
+}
+export function tickControlledAshenAttack(g,a,dt,targets=[]){
+ const s=controlled.get(a);if(!s)return false;
+ dt=clamp(dt,0,.05);s.controlledTargets=targets.filter(p=>p&&p.hp>0);s.participants=new Map(s.controlledTargets.map(p=>[p.id,{}]));
+ if(a.hp<=0||a.frozen>0||a.stun>0||a.sleeping>0){controlled.delete(a);a.jumpHeight=0;a.moving=false;a.attack=0;return false;}
+ if(s.impact){s.impact.age+=dt;if(s.impact.age>=s.impact.life)s.impact=null;}
+ tickHazards(g,s,dt);s.timer=Math.max(0,s.timer-dt);
+ if(s.mode==='recovery'){
+  if(s.timer>0||s.hazards.length)return true;
+  a.jumpHeight=0;a.moving=false;a.attack=0;a.state='idle';controlled.delete(a);return false;
+ }
+ advanceAshenMove(g,s,dt);return true;
 }

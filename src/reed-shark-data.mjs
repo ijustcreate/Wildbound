@@ -8,6 +8,8 @@ export const REED_SHARKS = Object.freeze({
 });
 
 export const reedShark = kind => Object.hasOwn(REED_SHARKS,kind) ? REED_SHARKS[kind] : null;
+// The original four reed shark rigs are half size. The replacement cat-rig field shark remains unchanged.
+export const reedSharkVisibleScale=kind=>['reed_shark_mako','reed_shark_leopard','reed_shark_streamer','reed_shark_white'].includes(kind)?.5:1;
 
 // The slot count defines the school. All slots share an authored field and travel direction.
 export const REED_SHARK_HABITATS = [

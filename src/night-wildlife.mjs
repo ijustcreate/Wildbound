@@ -1,5 +1,5 @@
 // Wilds wildlife gets a transient nocturnal edge, never stored in creature stats.
-const animals=new Set('wolf murk_wolf night_stalker forest_fox fox arctic_fox boar snake anaconda spider baby_spider jumping_spider tarantula beetle bat tiger lion white_lion snow_leopard panther dreadmane_lion crocodile alligator monkey gorilla rhino elephant scorpion scorpion_boss crab reed_shark_mako reed_shark_leopard reed_shark_white reed_shark_streamer redwood_bear wasp tsetse bee'.split(' '));
+const animals=new Set('wolf murk_wolf night_stalker forest_fox fox arctic_fox boar snake anaconda spider baby_spider jumping_spider tarantula beetle bat tiger lion white_lion snow_leopard panther dreadmane_lion crocodile alligator monkey gorilla gorilla_modern rhino elephant scorpion scorpion_boss crab reed_shark_mako reed_shark_leopard reed_shark_white reed_shark_streamer redwood_bear wasp tsetse bee'.split(' '));
 export const WILD_NIGHT_AGGRO=1.1;
 export const WILD_NIGHT_DAMAGE=1.15;
 // Match the existing 480-second cycle. Only the fully dark phase qualifies.

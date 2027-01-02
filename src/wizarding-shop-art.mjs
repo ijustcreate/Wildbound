@@ -1,3 +1,4 @@
+import {paintSpellbookBinding} from './book-bindings.mjs';
 import {compilePixelRecipe} from './pixel-recipe.mjs';
 import firebolt from '../assets/pixel-recipes/diagon-alley/firebolt-icon.pixel.json' with {type:'json'};
 import battle from '../assets/pixel-recipes/diagon-alley/battle-charms.pixel.json' with {type:'json'};
@@ -10,6 +11,7 @@ const recipes={firebolt,alley_battle_charms:battle,alley_efficient_casting:casti
 const icons=Object.fromEntries(Object.entries(recipes).map(([id,spec])=>[id,compilePixelRecipe(spec).sprite]));
 
 export function paintWizardingShopIcon(c,type,x=0,y=0){
+ if(paintSpellbookBinding(c,type,x,y))return true;
  const sprite=icons[type];
  if(!sprite)return false;
  const {width,height,palette,pixels}=sprite;

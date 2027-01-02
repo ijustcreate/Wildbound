@@ -2,13 +2,22 @@
 export const GRAPHICS_CAMERA_ZOOM_KEY='wildbound-graphics-camera-zoom';
 export const CAMERA_ZOOM_LEVELS=Object.freeze({closest:1.38,near:1.18,normal:1,wide:.78,wider:.64,far:.52,farther:.4,panorama:.26,first_person:1.18});
 let mode='normal';
+const boundControls=new Set();
+const shoulderLevels=Object.freeze(['panorama','farther','far','wider','wide','normal','near','closest']);
 const valid=v=>Object.hasOwn(CAMERA_ZOOM_LEVELS,v)?v:'normal';
 try{mode=valid(globalThis.localStorage?.getItem(GRAPHICS_CAMERA_ZOOM_KEY));}catch{}
 export const graphicsCameraZoomMode=()=>mode;
 export const cameraZoomMultiplier=()=>CAMERA_ZOOM_LEVELS[mode];
-export function setGraphicsCameraZoom(value){mode=valid(value);try{globalThis.localStorage?.setItem(GRAPHICS_CAMERA_ZOOM_KEY,mode);}catch{}return mode;}
+export function setGraphicsCameraZoom(value){mode=valid(value);try{globalThis.localStorage?.setItem(GRAPHICS_CAMERA_ZOOM_KEY,mode);}catch{}for(const c of boundControls)c.value=mode;return mode;}
+export function stepGraphicsCameraZoom(direction){
+ if(!direction)return mode;
+ // Experimental first person is an explicit settings choice, never entered by a bumper.
+ if(mode==='first_person')return direction<0?setGraphicsCameraZoom('closest'):mode;
+ const index=shoulderLevels.indexOf(mode),next=Math.max(0,Math.min(shoulderLevels.length-1,index+Math.sign(direction)));
+ return next===index?mode:setGraphicsCameraZoom(shoulderLevels[next]);
+}
 export function bindGraphicsCameraZoom(control){
- if(!control)return;control.value=mode;
+ if(!control)return;boundControls.add(control);control.value=mode;
  control.addEventListener('change',()=>setGraphicsCameraZoom(control.value));
  globalThis.addEventListener?.('storage',e=>{if(e.key===GRAPHICS_CAMERA_ZOOM_KEY||e.key===null){try{mode=valid(globalThis.localStorage?.getItem(GRAPHICS_CAMERA_ZOOM_KEY));}catch{mode='normal';}control.value=mode;}});
 }

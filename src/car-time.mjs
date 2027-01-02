@@ -54,7 +54,17 @@ export function sampleTires(g,v){
 export const carMph=v=>Math.floor(Math.abs(v.speed||0)/speedPerMph);
 // All road HUDs use the same display calibration. The special time car
 // now crosses precisely at displayed 88; ordinary mechanics stay unchanged.
-export const carDisplayMph=v=>Math.floor(Math.abs(roadVehicle(v)?roadGaugeSpeed(v):Number(v.speed)||0)/DISPLAY_SPEED_PER_MPH);
+// At low/mid forward speeds the previous scale overstated the perceived
+ // world travel. Interpolate the requested calibration, keeping 50+ and
+ // reverse linear; the special DeLorean's real 88 threshold is unchanged.
+export function roadDisplayCalibration(v,signed){
+ const mph=Math.abs(signed)/DISPLAY_SPEED_PER_MPH;
+ if(!roadVehicle(v)||signed<0||v.kind==='time-machine'||mph>=50)return mph;
+ if(mph<=25)return mph*.6;
+ if(mph<=40)return 15+(mph-25);
+ return 30+(mph-40)*2;
+}
+export const carDisplayMph=v=>Math.floor(roadDisplayCalibration(v,roadVehicle(v)?roadGaugeSpeed(v):Number(v.speed)||0)+1e-7);
 export function roadSpeedometerState(v){const signed=roadVehicle(v)?roadGaugeSpeed(v):Number(v.speed)||0,speed=carDisplayMph(v),reverse=signed<-.45;return {speed,reverse,stopped:Math.abs(signed)<.45,braking:!!v.braking,gear:reverse?'R':Math.abs(signed)<.45&&!v.throttle?'N':'D'};}
 
 import {togetherParty} from './party-travel.mjs';

@@ -1,3 +1,7 @@
+import {wakeIslandFauna,islandFaunaActor} from './island-fauna.mjs';
+import {MUD_GOLEM_PLANS} from './golem-habitats.mjs';
+import {tickForestJimothy} from './forest-jimothy.mjs';
+import {boardDisplacementProtected} from './board-displacement-tutorial.mjs';
 import {tickHabitatEcology,tickHabitatThreatRetreat,habitatDefenceTargets,restoreHabitatEcology,snapshotHabitatEcology,interruptHabitatEcology} from './wild-habitat-ecology.mjs';
 import {olthoiHibernationMarker} from './olthoi-save-migration.mjs';
 import {forestMainAt,forestMainMargin,forestMainTrailAt} from './hogwarts-forest-layout.mjs';
@@ -68,7 +72,7 @@ const biomeGroups={
  beach:[['crab','crab'],['shore_goblin','shore_goblin'],['skeleton_deckhand'],['water_elemental']],
  swamp:[['crocodile'],['spore','snake'],['zombie','water_elemental'],['tarantula']],
  tideglass:[['water_elemental'],['shore_goblin','shore_goblin'],['arcane_eye'],['crab','crab']],
- caverns:[['bat','bat'],['arcane_eye'],['cave_monster'],['crystal_golem','eye_tentacle']],
+ caverns:[['bat','bat'],['arcane_eye'],['evil_hand'],['crystal_golem','eye_tentacle']],
  shadow:[['watcher'],['evil_hand','enchanted_book'],['ghost','ghost'],['forest_golem']],
 };
 const slimeHabitats={forest:'forest',jungle:'forest',ice:'ice',graveyard:'graveyard',beach:'beach',swamp:'graveyard',tideglass:'beach',caverns:'temple'};
@@ -177,6 +181,13 @@ export function forestMawPlan(d,cx,cy,key,slot=0){
  const sorted=dens.map(point=>({point,rank:Number(nearPath(point))})).sort((a,b)=>b.rank-a.rank).map(a=>a.point);
  return {key,biome:'forest',pack:[{kind:'carnivorous_flower',key:key+':0',wildPlantRole:'giant',offset:{x:0,y:0}}],dens:sorted,members:[],plantColony:true,soloMaw:true};
 }
+export function forestGolemPlan(d,cx,cy,key){
+ if(d.activeRoom||wildLandsGround(d,cx*CELL+CELL/2,cy*CELL+CELL/2)!=='forest')return null;
+ const seed=Number(d.seed)||Number(d.forestSeed)||0,roll=i=>wildHash(cx*93+i*241+seed,cy*149-seed+i*197);
+ if(roll(631)>.17)return null;
+ const kind=roll(632)<.60?'golem':'forest_golem',positions=Array.from({length:12},(_,i)=>({x:Math.floor(cx*CELL+48+roll(i+640)*416),y:Math.floor(cy*CELL+48+roll(i+700)*416)}));
+ return {key,biome:'forest',members:[{kind,key:key+':0',positions,newArrival:true}]};
+}
 function groupPlan(d,cx,cy,key,slot=0){
  // Slot zero keeps every original seed and save identity. Three additional
  // copies of the same native group per existing 512px cell use separate
@@ -226,8 +237,11 @@ function groupPlan(d,cx,cy,key,slot=0){
   const occasional = biome === 'swamp' && kind === 'water_elemental';
   // A sleeping zombie keeps its role even if it wakes with a different actor ID.
   if(kind==='snake')return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:true,snakeVariant:wildSnakeVariantFor(biome,roll(248+index))};
-  if(kind==='zombie')return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:true,
-    zombieVariant:zombieRole(Math.floor(roll(231+index)*3),roll(237+index),biome==='graveyard'&&index===0)};
+  if(kind==='zombie'){
+   const variant=zombieRole(Math.floor(roll(231+index)*3),roll(237+index),biome==='graveyard'&&index===0);
+   return {kind,key:`${key}:${index}`,positions:positionsFor(index),newArrival:true,zombieVariant:variant,
+    crawler:biome==='graveyard'&&index===1&&variant!=='gravebell'&&variant!=='runner'&&roll(258+index)<.32};
+  }
   return {kind:kind==='vine'?'carnivorous_flower':kind,...(kind==='vine'?{wildPlantRole:'root'}:{}),key:`${key}:${index}`,positions:positionsFor(index),newArrival:!occasional||roll(181)<1/3,iceBankOnly:biome==='ice'&&kind==='water_elemental'};
  });
  const nightSpider=biome==='forest'&&kinds[0]!=='spider'&&roll(285)<.74?{kind:'spider',key:key+':night-spider',positions:positionsFor(15),newArrival:true,nocturnal:true}:null;
@@ -264,7 +278,7 @@ function fixedPlacement(g,t,plan,member,point,live,establishedHome=false){
 }
 
 function spawn(g,plan,member,point,record,healthScale=1){
- const {kind:requested,key}=member,{x,y}=point,kind=requested==='shore_goblin'&&northeasternContinentAt(x,y)&&wildLandsGround(g.trainTest.design,x,y)==='beach'?'bullywug':requested,stats=creatures[kind]?.stats;
+ const {kind:requested,key}=member,{x,y}=point,kind=requested==='zombie'&&(record?.crawler||!record?.home&&member.crawler)?'crawling_zombie':requested==='shore_goblin'&&northeasternContinentAt(x,y)&&wildLandsGround(g.trainTest.design,x,y)==='beach'?'bullywug':requested,stats=creatures[kind]?.stats;
  if(!stats)return null;
  const enemy={
   id:g.nextId++,kind,skin:kind,group:kind==='slime'||kind==='skunk'?key:plan.key,x,y,homeX:x,homeY:y,
@@ -284,8 +298,8 @@ function spawn(g,plan,member,point,record,healthScale=1){
  }
  if(kind==='imp')initializeImp(enemy);
  if(kind==='snake'){enemy.snakeVariant=record?.snakeVariant||member.snakeVariant||'green';if(record?.snakeProvoked)enemy.snakeProvoked=true;if(enemy.snakeVariant!=='green')enemy.displayName=enemy.snakeVariant==='kingsnake'?'Kingsnake':'Brown rattlesnake';}
- if(kind==='zombie'){
-  enemy.zombieVariant=member.zombieVariant;
+ if(kind==='zombie'||kind==='crawling_zombie'){
+  enemy.zombieVariant=kind==='crawling_zombie'?'crawler':member.zombieVariant;
   initializeZombie(enemy,enemy.id,member.zombieVariant?1:g.random());
  }
  if(kind==='slime'){enemy.slimeBiome=member.slimeBiome;enemy.slimeVariant=member.slimeVariant;}
@@ -337,6 +351,27 @@ export function wakeCemeterySkull(g,t,anchors,live,active){
   return true;
  }
  return false;
+}
+
+// One authored Oathless Captain patrol on the outskirts of Forgotten Burial Ground.
+// Uses exactly the same streamed home/defeat lifecycle as other fixed residents.
+export const OATHLESS_CAPTAIN_PATROL_KEY='forgotten-cemetery-oathless-captain';
+function wakeOathlessCaptain(g,t,anchors,live,active){
+ const d=t.design,site=WILD_CEMETERY_SITE,key=OATHLESS_CAPTAIN_PATROL_KEY;
+ if(!site||d.activeRoom||t.activeTwilightReality||live.length>=MAX_LIVE||active.has(key)||
+    g.enemies.some(e=>e.kind==='oathless_captain'&&e.hp>0&&e.faction==='enemy')||
+    !anchors.some(p=>distance(p,site)<760))return;
+ const saved=t.wildBiomeSpawns??={},record=saved[key];
+ if(record?.defeatedAt!=null&&t.time-record.defeatedAt<REGROW_TIME)return;
+ const plan={key,biome:'graveyard'},member={key,kind:'oathless_captain'};
+ const positions=record?.home?[record.home]:[320,365].flatMap(radius=>[0,1,-1,2,-2,3,-3,4].map(i=>({x:Math.round(site.x+Math.cos(i*Math.PI/4)*radius),y:Math.round(site.y+Math.sin(i*Math.PI/4)*radius)})));
+ for(const point of positions){
+  if(!anchors.some(p=>distance(p,point)<WAKE_FAR)||g.players.some(p=>p.hp>0&&distance(p,point)<WAKE_NEAR)||
+    live.filter(e=>distance(e,point)<WAKE_FAR).length>=MAX_LOCAL||!fixedPlacement(g,t,plan,member,point,live,Boolean(record?.home)))continue;
+  const enemy=spawn(g,plan,member,point,record);if(!enemy)continue;
+  // Native Captain AI initializes her sword/shield and attacks in place.
+  active.add(key);live.push(enemy);if(record?.defeatedAt!=null)delete saved[key];return;
+ }
 }
 
 function wakeSwampAnaconda(g,t,anchors,live,active){
@@ -462,7 +497,7 @@ function hibernate(g,t,anchors){
    progress[e.wildSpawnKey]={home:{x:e.homeX,y:e.homeY},...(e.hp<e.maxHp?{hp:e.hp}:{}),...olthoiHibernationMarker(e.wildSpawnKey),
     ...(spawnedAt==null?{}:{spawnedAt}),
     ...(e.kind==='spider_egg'?{hatchIn:e.hatchIn}:e.kind==='baby_spider'?{hatched:true}:{}),
-    ...(e.kind==='snake'?{snakeVariant:e.snakeVariant||'green',snakeProvoked:!!e.snakeProvoked}:{}),...(e.wildWolfPackSize?{wolfPackSize:e.wildWolfPackSize}:{}),...(e.wildSpawnLayout?{layout:e.wildSpawnLayout}:{}),...snapshotHabitatEcology(e)};
+    ...(e.kind==='crawling_zombie'?{crawler:true}:{}),...(e.kind==='snake'?{snakeVariant:e.snakeVariant||'green',snakeProvoked:!!e.snakeProvoked}:{}),...(e.wildWolfPackSize?{wolfPackSize:e.wildWolfPackSize}:{}),...(e.wildSpawnLayout?{layout:e.wildSpawnLayout}:{}),...snapshotHabitatEcology(e)};
   }else live.push(e);
  }
  if(far)g.enemies=g.enemies.filter(e=>!far.has(e));
@@ -583,7 +618,9 @@ export function tickWildBiomeSpawns(g){
   surfaceExplorer(p)&&!p.swimming&&(p.broomMount||p.wingHover)):groundAnchors;
  if(!d.activeRoom)tickLavenderHives(g,t,groundAnchors,nativeWildProps,streamRegion);
  if(d.activeRoom==='caverns')g.enemies=g.enemies.filter(e=>!legacyCavernSpawn(e));
- const live=hibernate(g,t,g.players.filter(p=>p.hp>0&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator));
+ const loaded=hibernate(g,t,g.players.filter(p=>p.hp>0&&!p.disconnected&&!p.lobbyDisconnected&&!p.spectator));
+ wakeIslandFauna(g,t,groundAnchors,loaded);
+ const live=loaded.filter(e=>!islandFaunaActor(e));
  if(!anchors.length||live.length>=limits.maxLive)return;
  const boardEncounter=!d.activeRoom&&t.homesteadBoard?.encounter;
  if(boardEncounter&&!live.some(e=>e.wildSpawnKey===BOARD_ENCOUNTER)&&groundAnchors.some(p=>distance(p,boardEncounter)<WAKE_FAR)){
@@ -599,6 +636,7 @@ export function tickWildBiomeSpawns(g){
   wakeTikiBeach(g,t,groundAnchors,live,active,limits,fixedPlacement);
   wakeFieldSharks(g,t,groundAnchors,live,active,spawn,limits.maxLive,FIELD_SHARK_WHEAT_HABITATS,wildLandsSurfaceAt,streamRegion);
   wakeCemeterySkull(g,t,groundAnchors,live,active);
+  wakeOathlessCaptain(g,t,groundAnchors,live,active);
   wakeSwampAnaconda(g,t,groundAnchors,live,active);
   wakeReedSharks(g,t,groundAnchors,live,active,spawn,limits.maxLive);
   if(!d.activeRoom){
@@ -632,6 +670,7 @@ export function tickWildBiomeSpawns(g){
  let placed=0,tries=0;
  const plans=!d.activeRoom&&groundAnchors.some(p=>distance(p,DEN_GATE)<WAKE_FAR)?[sentries]:[];
  if(!d.activeRoom&&!t.activeTwilightReality)plans.push(...FROSTMERE_ELEMENTAL_PLANS.filter(plan=>plan.members.some(member=>member.positions.some(at=>anchors.some(p=>distance(p,at)<WAKE_FAR)))));
+ if(!d.activeRoom&&!t.activeTwilightReality)plans.push(...MUD_GOLEM_PLANS.filter(plan=>plan.members.some(member=>member.positions.some(at=>groundAnchors.some(p=>distance(p,at)<WAKE_FAR)))));
  if(!d.activeRoom)plans.push(...GREYHAVEN_FOX_PLANS.filter(plan=>plan.members.some(member=>groundAnchors.some(p=>distance(p,member.positions[0])<WAKE_FAR))));
  // Preserve the originally authored homes in every plane. Only the
  // Void's ambient resident plans receive three extra group slots. The
@@ -656,6 +695,9 @@ export function tickWildBiomeSpawns(g){
    if(!runtime.plans.has(key))runtime.plans.set(key,groupPlan(d,cell.x,cell.y,key,slot));
    const plan=runtime.plans.get(key);
    if(plan)procedural.push(plan);
+   if(slot===0&&plan?.biome==='forest'&&!d.activeRoom){
+    const golemKey=key+':rare-golem';if(!runtime.plans.has(golemKey))runtime.plans.set(golemKey,forestGolemPlan(d,cell.x,cell.y,golemKey));const golem=runtime.plans.get(golemKey);if(golem)procedural.push(golem);
+   }
    if(plan?.biome==='forest'&&!d.activeRoom){
     const mawKey=key+':solo-maw';
     if(!runtime.plans.has(mawKey))runtime.plans.set(mawKey,forestMawPlan(d,cell.x,cell.y,mawKey,slot));
@@ -828,6 +870,7 @@ function nearbyRival(g,e,previous){
 }
 
 export function tickWildSkirmish(g,e,dt,targets,damageEnemy){
+ if(islandFaunaActor(e))return false;
  if(e.kind===FIELD_SHARK_KIND||isWildPlant(e))return false;
  let duel=duels.get(e);
  const opponent=!targets.length&&nearbyRival(g,e,duel?.target);
@@ -873,6 +916,9 @@ export function tickWildSkirmish(g,e,dt,targets,damageEnemy){
 }
 
 export function tickWildBiomeLeash(g,e,dt,targets){
+ // Ambient pigs and chickens use their established neutral fauna AI.
+ if(islandFaunaActor(e))return false;
+ if(tickForestJimothy(g,e,dt,(game,x,y)=>wildLandsSurfaceAt(game.trainTest.design,x,y)))return true;
  if(e.kind===FIELD_SHARK_KIND&&e.wildSpawnKey&&e.faction!=='ally'&&!e.controlledBy)return tickFieldShark(g,e,targets,dt,FIELD_SHARK_WHEAT_HABITATS,wildLandsSurfaceAt,clearShot);
  if(isWildPlant(e)&&e.hp>0&&e.faction==='enemy'&&!e.controlledBy){
   e.flash=Math.max(0,(e.flash||0)-dt);e.frozen=Math.max(0,(e.frozen||0)-dt);e.stun=Math.max(0,(e.stun||0)-dt);
@@ -880,7 +926,7 @@ export function tickWildBiomeLeash(g,e,dt,targets){
   // Root vibration senses nearby living explorers even behind obstacles; actual
   // vine pathfinding and final contact still enforce solid geometry.
   const held=new Set(e.houseVines?.filter(v=>v.phase==='holding').map(v=>v.targetId));
-  const sensed=(g.players||[]).filter(p=>p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&combatGround(g,p)&&(p.redwoodTier||0)===(e.redwoodTier||0)&&Math.hypot(p.x-e.x,p.y-e.y)<plantSenseRange(e)+(held.has(p.id)&&e.wildPlantRole==='giant'?88:0)&&(!wildBiomeSafe(g.trainTest,p.x,p.y,e.wildSpawnKey)||mawHomeOccupant(g,p)));
+  const sensed=(g.players||[]).filter(p=>!boardDisplacementProtected(p)&&p.hp>0&&!p.room&&!p.disconnected&&!p.lobbyDisconnected&&!p.unavailable&&!p.spectator&&combatGround(g,p)&&(p.redwoodTier||0)===(e.redwoodTier||0)&&Math.hypot(p.x-e.x,p.y-e.y)<plantSenseRange(e)+(held.has(p.id)&&e.wildPlantRole==='giant'?88:0)&&(!wildBiomeSafe(g.trainTest,p.x,p.y,e.wildSpawnKey)||mawHomeOccupant(g,p)));
   tickHousePlantTendrils(g,e,dt,sensed);return true;
  }
  if(!e.wildSpawnKey||e.hp<=0||e.stun>0||e.frozen>0||e.sleeping>0||e.state==='snared')return false;

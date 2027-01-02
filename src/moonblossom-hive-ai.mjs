@@ -1,7 +1,8 @@
 import {bossContact} from "./boss-hit-feedback.mjs";
-import {hiveStrikeProfile} from "./boss-strike-profiles.mjs";
+import {hiveStrikeProfile,hiveLeapProfile} from "./boss-strike-profiles.mjs";
 // Three rules: six fixed identities, bounded local aggression, locked telegraphs.
 // The original garden's actors and return hearth remain independent.
+import {damageEnemy} from './enemy-damage.mjs';
 import {creatures} from './definitions.mjs';
 import {clearShot,navigateEnemy,actorRadius,segmentOpen} from './navigation.mjs';
 import {contactCandidates} from './enemy-separation.mjs';
@@ -17,7 +18,7 @@ export const HIVE_SPAWNS=Object.freeze([
 const safePoint=MOONBLOSSOM_HEARTH.landing,SAFE_RADIUS=76;
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),home=e=>({x:e.homeX,y:e.homeY});
 const kindOf=e=>e?.kind===KIND||e?.kind===QUEEN;
-const attackPhase=e=>['windup','claw','tail'].includes(e.xenoPhase);
+const attackPhase=e=>['windup','claw','tail','leap'].includes(e.xenoPhase);
 const queueOffsets=[[0,0],[-18,0],[18,0],[0,-18],[0,18],[-20,-16],[20,-16],[-20,16],[20,16],[-34,0],[34,0],[0,-32],[0,32]];
 const profile=hiveStrikeProfile;
 function phase(e,name,duration=0){
@@ -25,11 +26,11 @@ function phase(e,name,duration=0){
  e.xenoPhase=name;e.xenoPhaseTime=0;e.xenoPhaseDuration=duration;
 }
 function idle(e){
- delete e.xenoStrikePending;
+ delete e.xenoStrikePending;delete e.xenoLeapRemaining;
  phase(e,'idle');e.state='hunt';e.moving=false;e.attack=0;e.animationAction='idle';delete e.xenoAttack;delete e.xenoTargetId;delete e.xenoAimX;delete e.xenoAimY;
 }
 function recover(e,duration=.72){
- delete e.xenoStrikePending;
+ delete e.xenoStrikePending;delete e.xenoLeapRemaining;
  phase(e,'recover',duration);e.state='recover';e.moving=false;e.attack=0;e.xenoCooldown=Math.max(e.xenoCooldown||0,duration+.25);
  delete e.xenoTargetId;delete e.xenoAimX;delete e.xenoAimY;
 }
@@ -184,6 +185,79 @@ export function spawnMoonblossomAlien(g,s,i=0){
 
  return e;
 }
+function beginHiveStrike(g,e,target,pick){
+ const spec=profile(e)[pick];if(!spec)return false;
+ const d=gap(e,target);
+ if(d>(pick==='leap'?hiveLeapProfile(e).start:spec[3])||!clearShot(g,e,target))return false;
+ facing(e,target);
+ phase(e,'windup',spec[0]);e.state='windup';e.xenoAttack=pick;e.xenoLastAttack=pick;e.xenoTargetId=target.id;
+ e.xenoAimX=e.faceX;e.xenoAimY=e.faceY;e.animationAction='attack';e.moving=false;
+ e.xenoAttackSide=e.xenoAttackSide===-1?1:-1;
+ if(pick==='leap')e.xenoLeapRemaining=Math.max(0,Math.min(hiveLeapProfile(e).travel,d-spec[3]+10));
+ g.effects?.push({x:e.x,y:e.y-(e.kind===QUEEN?46:31),text:pick==='tail'?'TAIL STRIKE':pick==='leap'?'POUNCE':'!',color:'#f9c46c',life:spec[0]});
+ return true;
+}
+function advanceHiveStrike(g,e,dt,valid,contact){
+ const attack=e.xenoAttack,details=profile(e)[attack];
+ if(e.xenoPhase==='windup'&&details){
+   const victim=valid.find(p=>p.id===e.xenoTargetId);
+   e.faceX=e.xenoAimX;e.faceY=e.xenoAimY;e.state='windup';e.animationAction='attack';
+   if(!victim){recover(e,details[2]);return true;}
+   if(e.xenoPhaseTime>=details[0]){
+     // Aim and attack choice lock at wind-up; damage is never re-aimed mid-swing.
+     phase(e,attack,details[1]);e.state='attack';e.attack=details[1];e.animationAction='attack';
+     e.xenoStrikePending=true;g.onSound?.('swing',e);
+   }
+   return true;
+ }
+ if(['claw','tail','leap'].includes(e.xenoPhase)&&details){
+   e.animationAction='attack';
+   if(attack==='leap'&&e.rooted>0)e.xenoLeapRemaining=0;
+   if(attack==='leap'&&e.xenoLeapRemaining>0){
+     // Collision-resolved charge on the regular ground plane. The arcing
+     // rig is visual elevation only: cannot fly through walls or bodies.
+     const length=Math.min(e.xenoLeapRemaining,hiveLeapProfile(e).travel*dt/(details[1]*.56));
+     const moved=g.moveActor(e,e.xenoAimX*length,e.xenoAimY*length)||0;
+     e.xenoLeapRemaining=moved<length*.2?0:Math.max(0,e.xenoLeapRemaining-length);
+     e.faceX=e.xenoAimX;e.faceY=e.xenoAimY;e.moving=false;
+   }
+   // A saved older active swing has no pending flag and cannot double-hit.
+   if(e.xenoStrikePending===true&&e.xenoPhaseTime>=details[1]*(attack==='leap'?.62:.38)){
+     e.xenoStrikePending=false;
+     const strike=valid.filter(p=>attack==='tail'||p.id===e.xenoTargetId).filter(p=>{
+       const d=gap(e,p)||1,dot=((p.x-e.x)*e.faceX+(p.y-e.y)*e.faceY)/d;
+       return d<=details[3]&&dot>=details[5]&&enemyAirContactCanReach(e,p)&&clearShot(g,e,p);
+     }).sort((a,b)=>gap(e,a)-gap(e,b)).slice(0,attack==='tail'?2:1);
+     for(const p of strike)contact(p,e.damage*details[4]);
+   }
+   if(e.xenoPhaseTime>=details[1])recover(e,details[2]);return true;
+ }
+ if(e.xenoPhase==='recover'){
+   e.animationAction='idle';if(e.xenoPhaseTime<(e.xenoPhaseDuration||.72))return true;
+   idle(e);
+ }
+ return false;
+}
+export function beginControlledHiveAlienAttack(g,e,target,move='claw'){
+ if(!kindOf(e)||e.controlledBy==null||e.hp<=0||e.xenoControlledAttack||e.cooldown>0||e.xenoCooldown>0||!target||target.hp<=0||e===target)return false;
+ if(!beginHiveStrike(g,e,target,move))return false;
+ e.xenoControlledAttack=true;return true;
+}
+export function tickControlledHiveAlienAttack(g,e,dt,targets=[]){
+ if(!kindOf(e)||e.controlledBy==null)return false;
+ e.xenoCooldown=Math.max(0,(e.xenoCooldown||0)-dt);
+ e.attack=Math.max(0,(e.attack||0)-dt);
+ if(!e.xenoControlledAttack)return false;
+ if(e.hp<=0){delete e.xenoControlledAttack;delete e.xenoLeapRemaining;delete e.xenoStrikePending;return false;}
+ if(e.frozen>0||e.stun>0||e.sleeping>0||e.rooted>0){if(attackPhase(e))recover(e);}
+ e.xenoPhaseTime=(e.xenoPhaseTime||0)+dt;e.moving=false;
+ const visible=targets.filter(p=>p&&p.hp>0&&!p.defeated&&!p.room&&p.fate!=='ghost');
+ const active=advanceHiveStrike(g,e,dt,visible,(p,power)=>{
+  if(g.players.includes(p))bossContact(g,e,p,power);
+  else damageEnemy(p,power,'physical',{g,p:g.players.find(q=>q.id===e.controlledBy),secondary:true});
+ });
+ if(!active){delete e.xenoControlledAttack;return false;}return true;
+}
 export function tickHiveAlien(g,e,dt,targets){
  if(!kindOf(e))return false;
  if(e.hp<=0){phase(e,'death',1.2);e.xenoPhaseTime=Math.min(1.2,(e.xenoPhaseTime||0)+dt);e.attack=0;e.moving=false;return true;}
@@ -201,35 +275,7 @@ export function tickHiveAlien(g,e,dt,targets){
  }
  const valid=targets.filter(p=>legalTarget(e,p));
  const chosen=valid.reduce((a,b)=>!a||gap(e,b)<gap(e,a)?b:a,null);
- const attack=e.xenoAttack,details=profile(e)[attack];
- if(e.xenoPhase==='windup'&&details){
-   const victim=valid.find(p=>p.id===e.xenoTargetId);
-   e.faceX=e.xenoAimX;e.faceY=e.xenoAimY;e.state='windup';e.animationAction='attack';
-   if(!victim){recover(e,details[2]);return true;}
-   if(e.xenoPhaseTime>=details[0]){
-     // Aim and attack choice lock at wind-up; damage is never re-aimed mid-swing.
-     phase(e,attack,details[1]);e.state='attack';e.attack=details[1];e.animationAction='attack';
-     e.xenoStrikePending=true;g.onSound?.('swing',e);
-   }
-   return true;
- }
- if((e.xenoPhase==='claw'||e.xenoPhase==='tail')&&details){
-   e.animationAction='attack';
-   // A saved older active swing has no pending flag and cannot double-hit.
-   if(e.xenoStrikePending===true&&e.xenoPhaseTime>=details[1]*.38){
-     e.xenoStrikePending=false;
-     const strike=valid.filter(p=>attack==='tail'||p.id===e.xenoTargetId).filter(p=>{
-       const d=gap(e,p)||1,dot=((p.x-e.x)*e.faceX+(p.y-e.y)*e.faceY)/d;
-       return d<=details[3]&&dot>=details[5]&&enemyAirContactCanReach(e,p)&&clearShot(g,e,p);
-     }).sort((a,b)=>gap(e,a)-gap(e,b)).slice(0,attack==='tail'?2:1);
-     for(const p of strike){if(e.kind===QUEEN)bossContact(g,e,p,e.damage*details[4]);else g.hurt(p,e.damage*details[4],e);}
-   }
-   if(e.xenoPhaseTime>=details[1])recover(e,details[2]);return true;
- }
- if(e.xenoPhase==='recover'){
-   e.animationAction='idle';if(e.xenoPhaseTime<(e.xenoPhaseDuration||.72))return true;
-   idle(e);
- }
+ if(advanceHiveStrike(g,e,dt,valid,(p,power)=>{if(e.kind===QUEEN)bossContact(g,e,p,power);else g.hurt(p,power,e);}))return true;
  if(!chosen){
    e.xenoEngaged=false;idle(e);if(gap(e,home(e))>16)move(g,e,home(e),dt,false);return true;
  }
@@ -237,14 +283,12 @@ export function tickHiveAlien(g,e,dt,targets){
  // First commit to one of two bounded attack lanes; five drones must not
  // all strike on the same frame. No target switching during wind-up.
  const active=(g.enemies||[]).filter(a=>a!==e&&kindOf(a)&&a.hp>0&&a.xenoTargetId===chosen.id&&attackPhase(a)).length;
- const p=profile(e);const pick=d>p.claw[3]?'tail':(e.xenoLastAttack==='claw'?'tail':'claw');
- const spec=p[pick];
- if(e.xenoCooldown<=0&&active<2&&d<=spec[3]&&clearShot(g,e,chosen)){
-   phase(e,'windup',spec[0]);e.state='windup';e.xenoAttack=pick;e.xenoLastAttack=pick;e.xenoTargetId=chosen.id;
-   e.xenoAimX=e.faceX;e.xenoAimY=e.faceY;e.animationAction='attack';
-   g.effects?.push({x:e.x,y:e.y-(e.kind===QUEEN?46:31),text:pick==='tail'?'TAIL SWEEP':'!',color:'#f9c46c',life:spec[0]});
-   return true;
- }
+ const p=profile(e);
+ // Alternate the existing claw/tail with a warned pounce. Keep the leap
+ // within the old tail initiation range, same claw damage/contact range.
+ let pick=e.xenoLastAttack==='tail'?'leap':e.xenoLastAttack==='claw'?'tail':'claw';
+ if(pick==='claw'&&d>p.claw[3])pick='tail';
+ if(e.xenoCooldown<=0&&active<2&&beginHiveStrike(g,e,chosen,pick))return true;
  // Even when a lane is busy, stay outside the victim's physical footprint.
  if(d>p.claw[3]-4)move(g,e,chosen,dt,d>70);else {phase(e,'idle');e.animationAction='idle';}
  return true;

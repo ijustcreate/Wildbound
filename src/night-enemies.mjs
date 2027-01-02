@@ -1,3 +1,7 @@
+import {advanceNightStalkerGait} from './night-stalker-gait.mjs';
+import {tickScorpionGaitIdle} from './scorpion-ground-gait.mjs';
+import {tickScorpionVenom,drawScorpionVenom} from './scorpion-venom-visual.mjs';
+import {drawBurrowerDirtTrail} from './burrower-ground-art.mjs';
 import {applyPoison,applyTimedStatus} from './timed-status.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
 import {hostileDamageScene} from './twilight-enemy-damage.mjs';
@@ -116,6 +120,84 @@ function windup(g,e,p,seconds,phase='windup') {
   const n=brain(e);face(e,p);n.phase=phase;n.timer=seconds;n.duration=seconds;n.aim={x:p.x,y:p.y,room:p.room||null};n.targetId=p.id;
   e.state='windup';e.attack=seconds;
 }
+// Native boss control entry used by AI and the rehearsal sandbox alike.
+export function scorpionBossStart(g,e,p,move='combo'){
+ if(e.kind!=='scorpion_boss'||e.hp<=0||!valid(g,e,p))return false;
+ const n=brain(e);if(!['idle','recover'].includes(n.phase)||n.phase==='recover'&&n.timer>0)return false;
+ const leap=move==='jump',sting=move==='sting';if(!['combo','jump','sting'].includes(move))return false;
+ windup(g,e,p,leap?.54:sting?(e.hp<e.maxHp*.5?.85:1.05):.48);if(n.phase!=='windup')return false;
+ n.strike=leap?'jump':sting?'sting':'pincer';n.chainStep=leap?0:sting?4:1;if(leap)n.leapCooldown=5;return true;
+}
+function scorpionRecover(e,duration){const n=brain(e);n.phase='recover';n.timer=n.duration=duration;e.state='recover';e.attack=0;e.moving=false;}
+function scorpionContact(g,e,n,damage,valid,visible,enraged){
+ const sting=n.strike==='sting',point=n.aim||e;
+ for(const q of g.players||[]){if(!valid(g,e,q)||(q.jumpHeight||0)>16||!visible(g,e,q))continue;
+  const d=distance(e,q)||1,inside=sting?distance(q,point)<34&&d<150:d<76&&((q.x-e.x)*e.faceX+(q.y-e.y)*e.faceY)/d>.35;
+  const amount=sting?(e.damage||24):Math.round((e.damage||24)*.72);
+  if(inside&&damage(g,q,e,amount)&&sting){const resist=Math.max(0,1-stat(q,'poisonResist'));applyPoison(q,(enraged?5:4)*resist,2,hostileDamageScene(g,e));}
+ }
+ g.effects?.push({x:point.x,y:point.y,radius:sting?32:20,color:sting?'#a4bc5c':'#d9b77c',life:.35});
+}
+// Controlled and AI burrowers share the same authoritative simulation.
+// Manual movement remains Game.moveActor's ordinary swept ground collision.
+const BURROWER_MOTION=Object.freeze({sink:.44,emerge:.68,biteWindup:.34,bite:.38,contact:.13,recover:.72,reach:53,arc:.18});
+function burrowerPhase(e,phase,duration){const n=brain(e);n.phase=phase;n.timer=n.duration=duration;n.struck=false;e.state=phase==='burrow'?'underground':phase==='emerge'||phase==='biteWindup'?'windup':phase==='bite'?'attack':phase==='recover'?'recover':'idle';e.underground=phase==='burrow';e.attack=phase==='bite'?duration:0;return n;}
+function burrowerAim(e,target){const n=brain(e);if(target){face(e,target);n.targetId=target.id;n.aim={x:target.x,y:target.y,room:target.room||null};}else{delete n.targetId;n.aim={x:e.x+(e.faceX||0)*BURROWER_MOTION.reach,y:e.y+(e.faceY??1)*BURROWER_MOTION.reach};}n.lockedX=Number.isFinite(e.faceX)?e.faceX:0;n.lockedY=Number.isFinite(e.faceY)?e.faceY:1;const len=Math.hypot(n.lockedX,n.lockedY)||1;n.lockedX/=len;n.lockedY/=len;}
+export function toggleBurrower(g,e){
+ if(e?.kind!=='burrower'||e.hp<=0||e.frozen>0||e.stun>0||e.rooted>0||e.sleeping>0||e.state==='snared')return false;
+ const n=brain(e);if(['burrowing','emerge','biteWindup','bite'].includes(n.phase))return false;
+ if(n.phase==='burrow'||e.underground){n.biteAfterEmerge=false;burrowerPhase(e,'emerge',BURROWER_MOTION.emerge);}
+ else{n.biteAfterEmerge=false;burrowerPhase(e,'burrowing',BURROWER_MOTION.sink);}
+ return true;
+}
+export function startBurrowerAttack(g,e,target){
+ if(e?.kind!=='burrower'||e.hp<=0||e.frozen>0||e.stun>0||e.rooted>0||e.sleeping>0||e.state==='snared')return false;
+ const n=brain(e);if(['burrowing','emerge','biteWindup','bite'].includes(n.phase)||n.phase==='recover'&&n.timer>0)return false;
+ if(target&&!valid(g,e,target))return false;
+ burrowerAim(e,target);
+ if(n.phase==='burrow'||e.underground){n.biteAfterEmerge=true;burrowerPhase(e,'emerge',BURROWER_MOTION.emerge);}
+ else burrowerPhase(e,'biteWindup',BURROWER_MOTION.biteWindup);
+ return true;
+}
+export function tickControlledBurrower(g,e,target,dt){
+ if(e?.kind!=='burrower')return false;
+ // The real sandbox possesses the creature via controlledBy. A direct
+ // manual tick also works for the isolated character rehearsal fixture.
+ const n=brain(e),moving=e.moving;n.manualTick=true;try{const handled=tickNightEnemy(g,e,target,dt);if(moving&&['burrow','exposed','idle'].includes(n.phase)){e.moving=true;if(n.phase!=='burrow')e.state='hunt';}return handled;}finally{delete n.manualTick;}
+}
+function tickBurrower(g,e,p,dt){
+ const n=brain(e),m=BURROWER_MOTION,manual=!!n.manualTick||e.controlledBy!=null;
+ if(n.phase==='idle'){if(manual){burrowerPhase(e,'exposed',0);return true;}burrowerPhase(e,'burrow',1.5);}
+ if(n.phase==='burrowing'){if(n.timer<=0)burrowerPhase(e,'burrow',manual?0:1.5);return true;}
+ if(n.phase==='burrow'){
+  if(!manual&&p)move(g,e,p,dt);
+  const moved=e.moving||Math.hypot(e.x-(n.lastBurrowX??e.x),e.y-(n.lastBurrowY??e.y))>.05;n.lastBurrowX=e.x;n.lastBurrowY=e.y;
+  if(moved)trail(e,dt);else n.trail=(n.trail||[]).filter(t=>(t.life-=dt)>0);
+  if(!manual&&enabled(e,'melee')&&n.timer<=0&&p&&distance(e,p)<80&&visible(g,e,p)&&requestEnemyGroupTurn(g,e,p))startBurrowerAttack(g,e,p);
+  return true;
+ }
+ n.trail=(n.trail||[]).filter(t=>(t.life-=dt)>0);
+ if(n.phase==='emerge'){
+  if(n.timer<=0){if(n.biteAfterEmerge){n.biteAfterEmerge=false;burrowerPhase(e,'biteWindup',m.biteWindup);}else burrowerPhase(e,'exposed',manual?0:1);}
+  return true;
+ }
+ if(n.phase==='biteWindup'){
+  e.faceX=n.lockedX;e.faceY=n.lockedY;
+  if(n.timer<=0){burrowerPhase(e,'bite',m.bite);g.onSound?.('swing',e);}return true;
+ }
+ if(n.phase==='bite'){
+  e.faceX=n.lockedX;e.faceY=n.lockedY;e.attack=Math.max(0,n.timer);
+  if(!n.struck&&n.timer<=m.bite-m.contact){n.struck=true;
+   if(damageDebug.enemy)traceCone(g,'enemy',e.x,e.y,m.reach,e.faceX,e.faceY,m.arc,'Burrower bite',e);
+   const target=(g.players||[]).find(q=>q.id===n.targetId)||p;
+   if(enabled(e,'melee')&&target&&valid(g,e,target)&&visible(g,e,target)&&(target.jumpHeight||0)<16){const dx=target.x-e.x,dy=target.y-e.y,d=Math.hypot(dx,dy)||1;if(d<=m.reach&&(dx*e.faceX+dy*e.faceY)/d>=m.arc)damage(g,target,e,e.damage||18);}
+  }
+  if(n.timer<=0)burrowerPhase(e,'recover',m.recover);return true;
+ }
+ if(n.phase==='recover'){if(n.timer<=0)burrowerPhase(e,'exposed',manual?0:.36);return true;}
+ if(n.phase==='exposed'&&!manual&&n.timer<=0)burrowerPhase(e,'burrowing',m.sink);
+ return true;
+}
 function melee(g,e,p,dt,{range=42,warning=.6,recovery=1,speed=e.speed||60}={}) {
   const n=brain(e);
   if(!enabled(e,'melee')){n.phase='idle';if(valid(g,e,p)&&distance(e,p)>range)move(g,e,p,dt,speed);return;}
@@ -228,6 +310,8 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
   n.fire=Math.max(0,(n.fire||0)-dt);
     if(e.hp>0&&(e.frozen>0||e.stun>0)){
       if(e.kind==='forest_fox'||e.kind==='fox'){n.phase='recover';n.timer=n.duration=1.05;n.struck=true;}
+      if(e.kind==='scorpion_boss')scorpionRecover(e,1.05);
+      if(e.kind==='burrower'&&['emerge','biteWindup','bite'].includes(n.phase)){n.biteAfterEmerge=false;burrowerPhase(e,'recover',.8);}
       return true;
     }
   if(n.interrupted>0){n.interrupted=Math.max(0,n.interrupted-dt);if(n.interrupted===0)n.phase='idle';return true;}
@@ -257,19 +341,33 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
   if(e.kind==='scorpion_boss'){
     e.boss=true;const enraged=e.hp<e.maxHp*.5;
     if(n.phase==='windup'){
-      if(!p||p.id!==n.targetId){n.phase='recover';n.timer=1;return true;}
+      if(!p||p.id!==n.targetId){scorpionRecover(e,1);return true;}
       if(n.timer<=0){
-        const sting=n.strike==='sting',point=n.aim||e;
-        for(const q of g.players||[]){if(!valid(g,e,q)||(q.jumpHeight||0)>16||!visible(g,e,q))continue;
-          const d=distance(e,q)||1,inside=sting?distance(q,point)<34&&d<150:d<76&&((q.x-e.x)*e.faceX+(q.y-e.y)*e.faceY)/d>.35;
-          if(inside&&damage(g,q,e,e.damage||24)&&sting){const resist=Math.max(0,1-stat(q,'poisonResist'));applyPoison(q,(enraged?5:4)*resist,2,hostileDamageScene(g,e));}
+        if(n.strike==='jump'){
+          n.phase='jump';n.timer=n.duration=.54;n.travel=Math.min(108,Math.max(0,distance(e,n.aim)-35));e.state='jump';e.attack=0;return true;
         }
-        g.effects?.push({x:point.x,y:point.y,radius:sting?32:20,color:sting?'#a4bc5c':'#d9b77c',life:.35});n.phase='recover';n.timer=n.duration=enraged?.9:1.4;e.attack=.28;
+        scorpionContact(g,e,n,damage,valid,visible,enraged);
+        n.phase='strike_hold';n.timer=n.duration=n.strike==='sting'?.42:.22;e.state='attack';e.attack=n.duration;
       }return true;
     }
-    if(n.phase==='recover'){if(n.timer<=0)n.phase='idle';return true;}
-    if(p&&enabled(e,'melee')&&distance(e,p)<125&&visible(g,e,p)){n.strike=(n.strikeCount=(n.strikeCount||0)+1)%2?'sting':'pincer';if(n.strike==='pincer'&&distance(e,p)>70)move(g,e,p,dt,enraged?64:46);else windup(g,e,p,n.strike==='sting'?(enraged?.7:1):.65);}
-    else if(p)move(g,e,p,dt,enraged?64:46);return true;
+    if(n.phase==='strike_hold'){
+      if(n.timer>0)return true;
+      if(n.strike==='sting'||!p||p.id!==n.targetId){scorpionRecover(e,enraged?.85:1.25);return true;}
+      n.chainStep=(n.chainStep||1)+1;n.strike=n.chainStep>=4?'sting':'pincer';face(e,p);n.aim={x:p.x,y:p.y,room:p.room||null};n.phase='windup';n.timer=n.duration=n.strike==='sting'?(enraged?.85:1.05):.43;e.state='windup';e.attack=n.duration;return true;
+    }
+    if(n.phase==='jump'){
+      let remain=Math.min(n.travel||0,200*dt);while(remain>0){const step=Math.min(6,remain),moved=g.moveActor(e,e.faceX*step,e.faceY*step);remain-=step;n.travel-=step;if(moved<step*.55){n.travel=0;break;}}
+      if(n.timer<=0){n.phase='land';n.timer=n.duration=.28;e.state='land';for(const q of g.players||[])if(valid(g,e,q)&&visible(g,e,q)&&(q.jumpHeight||0)<16&&distance(e,q)<56)damage(g,q,e,Math.round((e.damage||24)*.85));g.effects?.push({x:e.x,y:e.y,radius:29,color:'#cdb07c',life:.30});}return true;
+    }
+    if(n.phase==='land'){if(n.timer<=0)scorpionRecover(e,1);return true;}
+    if(n.phase==='recover'){if(n.timer<=0){n.phase='idle';e.state='hunt';}else return true;}
+    n.leapCooldown=Math.max(0,(n.leapCooldown||0)-dt);
+    if(p&&enabled(e,'melee')&&visible(g,e,p)){
+      const d=distance(e,p);
+      if(d>92&&d<166&&n.leapCooldown<=0){if(scorpionBossStart(g,e,p,'jump'))return true;}
+      if(d<74){if(scorpionBossStart(g,e,p,'combo'))return true;}
+    }
+    if(p){const speed=distance(e,p)>115?(enraged?76:65):(enraged?54:42);e.movementGait=speed>=65?'run':'walk';move(g,e,p,dt,speed);}return true;
   }
   if(e.kind==='carrion_pack') {
     p=(g.players||[]).filter(q=>!q.room&&!trainOutsideCombatBlocked(g,e,q)&&sameRoom(e,q)).sort((a,b)=>
@@ -310,21 +408,9 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
     }else if(p&&n.cooldown<=0&&distance(e,p)<=160&&visible(g,e,p))windup(g,e,p,.75,'barbs');
     return true;
   }
-  if(e.kind==='burrower') {
-    trail(e,dt);
-    if(n.phase==='idle'){n.phase='burrow';n.timer=1.5;}
-    if(n.phase==='burrow'){
-      // The timer is a minimum underground duration, never a movement deadline.
-      if(p)move(g,e,p,dt);
-      if(enabled(e,'melee')&&n.timer<=0&&p&&distance(e,p)<80&&visible(g,e,p))windup(g,e,p,.85,'emerge');
-    }else if(n.phase==='emerge'&&n.timer<=0){
-      if(enabled(e,'melee')&&damageDebug.enemy)traceCircle(g,'enemy',e.x,e.y,48,'Burrow emerge',e);
-      if(enabled(e,'melee')&&p&&distance(e,p)<48)damage(g,p,e,e.damage||18);
-      n.phase='exposed';n.timer=1;
-    }else if(n.phase==='exposed'&&n.timer<=0){n.phase='burrow';n.timer=1.5;}
-    e.state=n.phase;return true;
-  }
+  if(e.kind==='burrower')return tickBurrower(g,e,p,dt);
   if(e.kind==='night_stalker') {
+    const gaitX=e.x,gaitY=e.y,previousPhase=n.phase;
     if(!enabled(e,'melee')&&['windup','pounce'].includes(n.phase)){n.phase='recover';n.timer=1.5;}
     trail(e,dt);
     n.soundTimer=(n.soundTimer||0)-dt;
@@ -347,6 +433,11 @@ function stepNightEnemy(g,e,target,dt,werewolfStrike) {
     else if(enabled(e,'melee')&&p&&distance(e,p)<100&&visible(g,e,p)){windup(g,e,p,.7);g.onSound?.(creatureCue('lion','attack'),e);}
     else if(n.memory>0&&n.investigate)move(g,e,n.investigate,dt);
     else if(p&&distance(e,p)<220&&visible(g,e,p))move(g,e,p,dt,35);
+    const moved=Math.hypot(e.x-gaitX,e.y-gaitY);
+    e.moving=moved>.01;e.locomotionSpeed=e.moving?moved/Math.max(.001,dt):0;
+    e.walking=e.moving&&e.locomotionSpeed<=65;
+    if(e.moving&&previousPhase!=='pounce'&&n.phase!=='pounce')advanceNightStalkerGait(e,moved,e.locomotionSpeed);
+    else if(previousPhase==='pounce'||n.phase==='pounce')e.nightStalkerGaitStep=e.step||0;
     e.opacity=nightEnemyOpacity(g,e);return true;
   }
   if(e.kind==='fox'&&e.wildlife&&!e.aggro&&e.hp>=n.lastHp){
@@ -408,6 +499,7 @@ export function tickNightEnemy(g,e,target,dt,werewolfStrike) {
    if(!e.controlledBy&&!e.hunterPet){delete e.animationAction;delete e.animationProgress;delete e.poseTime;delete e.playerFrame;}
   }
   const handled=stepNightEnemy(g,e,target,dt,werewolfStrike);
+  if(e.kind==='scorpion_boss'&&handled){tickScorpionGaitIdle(g,e,dt);tickScorpionVenom(g,e,dt);}
   if(vixen&&handled){
    const n=e.night,travel=Math.hypot(e.x-oldX,e.y-oldY);
    // Ground collision and hit radius remain unchanged. This is an authored
@@ -426,6 +518,7 @@ export function tickNightEnemy(g,e,target,dt,werewolfStrike) {
   const n=e.night;
   if(e.kind==='night_stalker'&&e.moving){n.footTimer=(n.footTimer||0)-dt;if(n.footTimer<=0){g.onSound?.(g.house?'wood':'grass',e);n.footTimer=.42;}}
   e.underground=e.kind==='burrower'&&n.phase==='burrow';
+  if(e.kind==='burrower'){e.underground=n.phase==='burrow';e.state=n.phase==='burrow'?'underground':n.phase==='emerge'||n.phase==='biteWindup'?'windup':n.phase==='bite'?'attack':n.phase==='recover'?'recover':e.moving?'hunt':'idle';e.timer=n.timer;return handled;}
   e.state=n.fire>0?'fire':({aim:'windup',grab:'windup',barbs:'windup',emerge:'windup',
     holding:'swallow',pounce:'charge',burrow:'underground',exposed:'bite',
       windup:'windup',bite:'attack',swipe:'attack',recover:'recover'})[n.phase]||(e.moving?'hunt':'idle');
@@ -440,6 +533,7 @@ export function tickNightEnemyHazards(g,dt) {
   if(!active(g,dt))return;
   const s=state(g);
   for(const e of g.enemies||[]) {
+    if(e.kind==='scorpion_boss'){tickScorpionGaitIdle(g,e,dt);tickScorpionVenom(g,e,dt);}
     if(e.kind==='hunter'){
       const n=brain(e);n.objective??={elapsed:0,status:'active'};
       if(e.hp<=0)completeHunter(g,e,'killed');
@@ -505,7 +599,8 @@ export function hitNightEnemyVines(g,attacker,damageAmount,reach=60) {
 }
 export function nightEnemyOpacity(g,e) {
   if(e.kind==='mimic_vine'&&e.hp>0&&!(e.flash>0)&&!(e.hit>0)&&(!e.night||e.night.phase==='idle'))return .15;
-  if(e.kind==='burrower'&&e.night?.phase==='burrow')return .12;
+  // Only the native dirt mound is painted below ground; it must remain visible.
+  if(e.kind==='burrower')return 1;
   if(e.kind!=='night_stalker')return 1;
   const light=lightAt(g,e);
   return ['windup','pounce','recover'].includes(e.night?.phase)||e.flash>0?1:light<.35?.09:.8;
@@ -514,7 +609,7 @@ export function drawNightEnemyEffects(ctx,g) {
   drawProvokedFaunaTells(ctx,g);
   ctx.save();
   for(const e of g.enemies||[]){
-    if(e.hp<=0||e.room)continue;const n=e.night;if(!n)continue;
+    if(e.hp<=0||e.room)continue;if(e.kind==='scorpion_boss')drawScorpionVenom(ctx,e);const n=e.night;if(!n)continue;
     if(e.kind==='hunter'&&n.phase==='departing'&&n.departureTime<1.6){
       const text='Good sport.',y=e.y-51;
       ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;
@@ -528,8 +623,11 @@ export function drawNightEnemyEffects(ctx,g) {
       ctx.strokeStyle=e.kind==='scorpion_boss'&&n.strike==='sting'?'#c2d475':'#e9ad7e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(n.aim.x,n.aim.y);ctx.stroke();
       ctx.beginPath();ctx.arc(n.aim.x,n.aim.y,e.kind==='scorpion_boss'?34:22,0,Math.PI*2);ctx.stroke();
     }
-    for(const t of n.trail||[]){ctx.fillStyle=`rgba(195,177,133,${Math.max(0,t.life/2)})`;ctx.fillRect(t.x-2,t.y-2,4,3);}
-    if(showAttackGuide&&['windup','emerge','grab','barbs','aim'].includes(n.phase)){
+    for(const [i,t] of (n.trail||[]).entries()){if(e.kind==='burrower')drawBurrowerDirtTrail(ctx,t,i);else{ctx.fillStyle=`rgba(195,177,133,${Math.max(0,t.life/2)})`;ctx.fillRect(t.x-2,t.y-2,4,3);}}
+    if(e.kind==='burrower'&&(n.phase==='biteWindup'||n.phase==='emerge'&&n.biteAfterEmerge)){
+      const angle=Math.atan2(n.lockedY??0,n.lockedX??1),half=Math.acos(BURROWER_MOTION.arc);ctx.strokeStyle='#d4ac63';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.arc(e.x,e.y,BURROWER_MOTION.reach,angle-half,angle+half);ctx.closePath();ctx.stroke();
+    }
+    if(e.kind!=='burrower'&&showAttackGuide&&['windup','emerge','grab','barbs','aim'].includes(n.phase)){
       ctx.strokeStyle=n.phase==='aim'?'#ff6156':'#efcf78';ctx.lineWidth=2;ctx.beginPath();
       if(n.phase==='aim'&&n.aim){ctx.moveTo(e.x,e.y);ctx.lineTo(n.aim.x,n.aim.y);}
       else ctx.arc(e.x,e.y,n.phase==='emerge'?48:24,0,Math.PI*2);

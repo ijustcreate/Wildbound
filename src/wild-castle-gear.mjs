@@ -4,6 +4,10 @@ export const GREYHAVEN_GEAR = {
     armor:3,color:'#50334d',artColor:'#50334d',trimColor:'#b33249',
     description:'Count Dracula’s high-collared mantle. Scarlet satin shows between the folds.',
   },
+  skeleton_king_cloak:{
+    name:'Horned King’s mourning cloak',base:'cape',slot:'cape',style:'nightcourt',stack:1,rarity:'rare',supplyOnly:true,npcOnly:true,
+    armor:3,color:'#27282e',artColor:'#27282e',trimColor:'#3b3c43',description:'A weathered black mantle with a low cowl and torn hem. Worn by the Horned King.',
+  },
   dracula_waistcoat:{
     name:'Count’s waistcoat',base:'armor',slot:'chest',stack:1,rarity:'rare',supplyOnly:true,
     armor:3,color:'#791e36',artColor:'#791e36',description:'A wine velvet waistcoat with a silk cravat and tiny gold buttons.',

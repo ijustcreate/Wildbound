@@ -1,3 +1,4 @@
+import {onCourt} from './maple-court.mjs';
 import {boundlessTerrainAt} from './boundless-world.mjs';
 import {nativeWildTile} from './wild-native-biomes.mjs';
 import {wildLandsGround,wildLandsSurface} from './wild-lands-world.mjs';
@@ -16,6 +17,9 @@ const onFloor=(floors,x,y,margin)=>floors?.some(f=>
 export function snowGroundAt(g,x,y,floorMargin=0){
  const t=g.trainTest;
  if(t){
+  // Maple Court paints its own temperate lawns over unrelated Wild Lands biomes.
+  // Its scene never exposes the underlying alpine snow raster.
+  if(onCourt(t))return false;
   const d=t.design;
   return d.wildLands&&!d.activeRoom&&wildLandsGround(d,x,y)==='ice'&&wildLandsSurface(d,x,y)==='grass'&&
    !wildLandsPathAt(x,y)&&nativeWildTile(t,x,y)==='snow'&&

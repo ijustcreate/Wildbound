@@ -3,7 +3,7 @@ import {drawMapleTracedRock} from './maple-creek-rock-art.mjs';
 import {CREEK_TRACE_FLOW} from './maple-creek-trace-data.mjs';
 import {paintMapleArchDeck,paintMapleArchRail} from './maple-creek-bridge-art.mjs';
 import {creekSite} from './maple-creek-features.mjs';
-import {X,Y,unit,bridge,creek,creekDistance,creekSurface as surface,mapleCreekRocks,mapleCreekBridge} from './maple-court.mjs';
+import {X,Y,unit,bridge,creek,creekDistance,creekSurface as surface,mapleCreekRocks,mapleCreekBridge,mapleCreekUnderpass} from './maple-court.mjs';
 import {waterRunsAt} from './wild-lands-art.mjs';
 import {drawWildWater} from './wild-water-art.mjs';
 import {drawForestAsset} from './forest-props.mjs';
@@ -70,6 +70,33 @@ function tileAt(x,y){
  tiles.set(id,tile);
  return tile;
 }
+// Local soft reveal only around a swimmer, never fade the whole bridge.
+function creekRevealWindows(b,g){
+ const windows=[];
+ for(const p of g.players||[]){
+  if(p.hp<=0||p.room||!p.swimming||p.trainDeck||p.jumpHeight||!!p.mapleWest!==!!g.trainTest?.finalGame?.western||!mapleCreekUnderpass(p.x,p.y,8))continue;
+  const t=Math.max(0,Math.min(1,(b.h/2+13-Math.abs(p.y-b.y))/22)),strength=t*t*(3-2*t);
+  if(strength<=0)continue;
+  let q={x:p.x,y:p.y-13,rx:34,ry:31,alpha:1-strength*.46};
+  // Merge overlapping windows; avoid even/odd cancellation in co-op.
+  for(let i=windows.length-1;i>=0;i--){const o=windows[i];if(Math.abs(o.x-q.x)>o.rx+q.rx||Math.abs(o.y-q.y)>o.ry+q.ry)continue;
+   const left=Math.min(o.x-o.rx,q.x-q.rx),right=Math.max(o.x+o.rx,q.x+q.rx),top=Math.min(o.y-o.ry,q.y-q.ry),bottom=Math.max(o.y+o.ry,q.y+q.ry);
+   q={x:(left+right)/2,y:(top+bottom)/2,rx:(right-left)/2,ry:(bottom-top)/2,alpha:Math.min(o.alpha,q.alpha)};windows.splice(i,1);i=windows.length;
+  }windows.push(q);
+ }
+ return windows;
+}
+function creekReveal(c,b,windows,paint){
+ if(!windows.length){paint(c,b);return;}
+ const ellipse=(q,scale=1)=>{c.moveTo(q.x+q.rx*scale,q.y);c.ellipse(q.x,q.y,q.rx*scale,q.ry*scale,0,0,Math.PI*2);};
+ c.save();c.beginPath();c.rect(b.x-b.w/2-20,b.y-b.h/2-100,b.w+40,b.h+145);windows.forEach(q=>ellipse(q));c.clip('evenodd');paint(c,b);c.restore();
+ for(const q of windows){
+  // One disjoint feather band and a softer inner opening; the solid board
+  // remains readable, with no full-bridge alpha or hard cutout.
+  c.save();c.beginPath();ellipse(q);ellipse(q,.72);c.clip('evenodd');c.globalAlpha*=1-(1-q.alpha)*.42;paint(c,b);c.restore();
+  c.save();c.beginPath();ellipse(q,.72);c.clip();c.globalAlpha*=q.alpha;paint(c,b);c.restore();
+ }
+}
 export function drawCourtCreek(c,bounds,g,mini,objects){
  const left=Math.max(X(129),bounds.left-48),right=Math.min(X(320),bounds.right+48);
  const top=Math.max(Y(110),bounds.top-48),bottom=Math.min(Y(400),bounds.bottom+48);
@@ -112,7 +139,13 @@ export function drawCourtCreek(c,bounds,g,mini,objects){
  }
  const b=mapleCreekBridge;
  const visible=b.x+b.w/2>bounds.left-40&&b.x-b.w/2<bounds.right+40&&b.y+b.h/2>bounds.top-90&&b.y-b.h/2<bounds.bottom+100;
- if(visible){paintMapleArchDeck(c,b);if(mini||!objects)paintMapleArchRail(c,b);else objects.push({depth:b.y+b.h/2,courtPaint:pen=>paintMapleArchRail(pen,b)});}
+ if(visible){
+  const windows=!mini&&objects?creekRevealWindows(b,g):[];
+  if(windows.length)objects.push({depth:b.y-b.h/2-1,courtPaint:pen=>creekReveal(pen,b,windows,paintMapleArchDeck)});
+  else paintMapleArchDeck(c,b);
+  if(mini||!objects)paintMapleArchRail(c,b);
+  else objects.push({depth:b.y+b.h/2,courtPaint:pen=>creekReveal(pen,b,windows,paintMapleArchRail)});
+ }
  c.restore();
 }
 const northTiles=new Map();

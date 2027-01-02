@@ -6,7 +6,7 @@ const red={outline:'#342332',shade:'#8e3545',body:'#c34842',light:'#ef7960'};
 const flightFeathers={ink:'#273041',shade:'#244754',black:'#326677',sheen:'#46988c',glint:'#e4ad60'};
 const feet='#967b66';
 
-export function drawPirateParrot(c,a,time,size,{reflection=false}={}){
+export function drawPirateParrot(c,a,time,size,{reflection=false,rainHalo=null}={}){
  const direction=facingIndex(a.faceX||0,a.faceY??1);
  const project=point=>projectPoint(point,direction);
  const polygon=(vertices,color)=>pixelPolygon(c,vertices.map(project),color);
@@ -18,7 +18,8 @@ export function drawPirateParrot(c,a,time,size,{reflection=false}={}){
  const shadow=Math.max(3,Math.round(5*scale));
  c.save();
  c.translate(Math.round(a.x),Math.round(a.y));
- if(!reflection){c.fillStyle='#26343b44';c.fillRect(-shadow,-1,shadow*2,3);}
+ if(!reflection){c.fillStyle='#26343b44';c.fillRect(-shadow,-1,shadow*2,3);}c.restore();
+ const body=c=>{c.save();c.translate(Math.round(a.x),Math.round(a.y));
  c.translate(0,-Math.round(a.owlHeight||0));
  c.scale(scale,scale);
 
@@ -48,5 +49,5 @@ export function drawPirateParrot(c,a,time,size,{reflection=false}={}){
   line([-1,hy+6,z+1],[0,hy+8,z],'#fff0c8');
  }
  c.restore();
- return true;
+ return true;};return rainHalo?rainHalo.paintRainActor(c,a,size,body):body(c);
 }

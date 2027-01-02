@@ -9,7 +9,7 @@ export function actorContact(game,actor,size,rigged=true,projectedSurface){
  const height=Math.max(0,(actor.groundHeight||0)+(actor.jumpHeight||0));
  const candidate=projectedSurface??supportHeight(game,actor,rigged?1:14);
  const surface=actor.groundHeight>0?actor.groundHeight:candidate<=height?candidate:0;
- const flight=actor.hp>0?(actor.kind==='imp'?(actor.impFlightHeight??20):actor.kind==='succubus'?(actor.succubusFlightHeight||0):0):0;
+ const flight=actor.hp>0?(actor.kind==='imp'?(actor.impFlightHeight??20):['succubus','succubus_humanoid'].includes(actor.kind)?(actor.succubusFlightHeight||0):0):0;
  const separation=Math.max(0,height-surface)+flight,spread=Math.min(1,separation/60);
  if(actor.kind==='imp')size*=.7;
  return {x:actor.x,y:actor.y-surface+(rigged?1:14),surface,separation,

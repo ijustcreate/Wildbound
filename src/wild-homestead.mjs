@@ -8,7 +8,7 @@ import {visitingCottage,onCourt,yardSeats} from './maple-court.mjs';
 import {syncCourtCars} from './maple-court-life.mjs';
 import {tickDiagonCritters} from './diagon-critters.mjs';
 import {teaReady} from './house-appliance-state.mjs';
-import {houseLivingTarget,interactHouseLiving,tickHouseLiving} from './house-living.mjs';
+import {houseLivingTarget,interactHouseLiving,tickHouseLiving,houseBedPrompt} from './house-living.mjs';
 import {activeHouseSeat,houseSeatPrompt} from './house-chair-seating.mjs';
 import {houseLightOn,isHouseLight,toggleWorldLight} from './house-lights.mjs';
 import {interactHouseSurface,surfaceAction} from './house-surfaces.mjs';
@@ -72,7 +72,7 @@ export function wildHomesteadPrompt(g,p){
  if(living?.kind==='chair'||living?.kind==='sofa')return houseSeatPrompt(g,p,living);
  if(living?.kind==='practice_ball')return 'KICK BALL';
  if(living?.kind==='piano')return 'PLAY PIANO';
- if(living?.kind==='bed')return 'REST';
+ if(living?.kind==='bed')return houseBedPrompt(g,p,living);
  if(living?.kind==='wrapped_gift')return 'UNWRAP GIFT';
  if(living&&teaReady(living))return 'POUR TEA';
  if(living)return (living.kind==='sink'?'TAP ':'STOVE ')+(living.applianceOn?'OFF':'ON');

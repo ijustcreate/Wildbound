@@ -1,7 +1,7 @@
 import {drawGuildReturnMarker} from './guild-challenge-art.mjs';
 import {drawAshenWardenPixel} from './ashen-warden-pixel-art.mjs';
 import {drawAshenWarningLayer,drawAshenRetreatCue,drawAshenImpactLayer,drawAshenActiveSmoke,warmAshenEffectArt} from './ashen-warning-art.mjs';
-import {ASHEN_NAME,ASHEN_BOUNDS,ASHEN_HEARTH,ASHEN_ATTACK_SHAPES as shape,ashenDuelState} from './ashen-duel.mjs';
+import {ASHEN_NAME,ASHEN_BOUNDS,ASHEN_HEARTH,ASHEN_ATTACK_SHAPES as shape,ashenDuelState,ASHEN_DUEL_FORM_LABELS} from './ashen-duel.mjs';
 import {bossChallengeLabel} from './boss-challenge-calibration.mjs';
 import {drawInteractionPrompts} from './interaction-prompts.mjs';
 import {drawPortalFlash} from './portal-transition.mjs';
@@ -133,6 +133,9 @@ function drawHazards(c,s,time){
  drawAshenWarningLayer(c,s,time);drawAshenRetreatCue(c,s,time);
 }
 
+// Native warning, impact and hazard rendering for the isolated controlled
+// actor. Uses real combat presentation, without room HUD or geometry.
+export function drawControlledAshenEffects(c,s,time=0){if(s?.controlled)drawHazards(c,s,time);}
 // The challenge test needs its own frame, not the walking camera. Fit the
 // complete authored arena below its status strip, then let the normal camera
 // interpolator handle entry and exit. Idle exploration stays untouched.
@@ -162,7 +165,7 @@ export function drawAshenDuelHud(renderer,g,w,h,s=ashenDuelState(g)){const c=ren
   if(view?.height&&roster?.getBoundingClientRect&&(w<500||gutter)){const box=roster.getBoundingClientRect();if(box.height>0)y=Math.max(y,Math.ceil((box.bottom-view.top)*h/view.height)+3);}
   y=Math.min(y,Math.max(5,h-58));const bh=51,barX=x+8,barW=bw-16,barY=y+19,phases=s.config.phaseHp?.length||4,unit=barW/phases;
   c.save();c.fillStyle='#19121feb';c.fillRect(x,y,bw,bh);c.strokeStyle='#9b7960';c.lineWidth=1;c.strokeRect(x+.5,y+.5,bw-1,bh-1);c.fillStyle='#e9ce9e';c.fillRect(x+3,y+3,bw-6,1);c.fillStyle='#fff0cd';c.textAlign='center';c.font='bold 11px system-ui';
-  c.fillText(s.config.name.toUpperCase(),x+bw/2,y+14,bw-12);
+  c.fillText((s.boss.ashenForm&&s.boss.ashenForm!=='original'?ASHEN_DUEL_FORM_LABELS[s.boss.ashenForm]:s.config.name).toUpperCase(),x+bw/2,y+14,bw-12);
   for(let i=0;i<phases;i++){const sx=barX+i*unit,ww=Math.max(1,unit-2);c.fillStyle=i<s.phase-1?'#53434d':'#302637';c.fillRect(sx,barY,ww,9);if(i<s.phase-1){c.fillStyle='#372a34';c.fillRect(sx+2,barY+3,ww-4,3);}else if(i===s.phase-1){const filled=ww*clamp01((s.won&&['salute','return'].includes(s.mode)?0:s.boss.hp)/Math.max(1,s.boss.maxHp));c.fillStyle=phaseColor(s);c.fillRect(sx,barY,filled,9);c.fillStyle='#f0d6b2';c.fillRect(sx,barY,filled,1);}else{c.fillStyle='#806879';c.fillRect(sx,barY,ww,1);}}
   c.fillStyle='#f7e0c5';c.font='bold 9px system-ui';c.fillText(s.phase+'/'+phases+' '+(s.config.phaseNames?.[s.phase-1]||'STANCE')+' · '+Math.ceil(s.won&&['salute','return'].includes(s.mode)?0:s.boss.hp)+'/'+s.boss.maxHp+' HP',x+bw/2,y+37,bw-10);
   c.fillStyle=s.mode==='recovery'?'#d8ffb0':s.mode==='windup'||s.mode==='strike'?'#ffcc90':'#c7aecb';const status=s.mode==='recovery'?'GUARD OPEN · COUNTER NOW':s.mode==='transition'?(s.performance?.line||s.performance?.label||'NEW STANCE · STAND CLEAR'):s.mode==='windup'?ATTACK_NAMES[s.move?.name]||'PREPARE':s.mode==='strike'?s.move?.committed?'IMPACT · KEEP CLEAR':ATTACK_NAMES[s.move?.name]||'STRIKE':s.mode==='salute'||s.mode==='return'?'DUEL ENDED':s.mode==='ready'?(s.performance?.line||s.performance?.label||'PREPARE TO DUEL'):'GUARDED · FLANK OR WAIT';c.fillText(status,x+bw/2,y+47,bw-10);

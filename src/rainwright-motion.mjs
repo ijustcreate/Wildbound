@@ -31,7 +31,7 @@ export function replaceRainwrightMotion(model){
  Object.assign(rainwrightMotion,structuredClone(model));
 }
 export function rainwrightVisualActor(actor,model=rainwrightMotion){
- const visual={...actor,rigOverride:true,equipment:{...RAINWRIGHT_EQUIPMENT,...actor.equipment},appearance:{skin:'#977154',shirt:'#30646a',pants:'#263c49',shoes:'#7c6045',hair:'none',hairColor:'#253136',...actor.appearance}};
+ const visual={...actor,rigOverride:true,rainwrightDirectionalOrder:true,equipment:{...RAINWRIGHT_EQUIPMENT,...actor.equipment},appearance:{skin:'#977154',shirt:'#30646a',pants:'#263c49',shoes:'#7c6045',hair:'none',hairColor:'#253136',...actor.appearance}};
  if(!actor.animationAction){
   if(actor.hp<=0)visual.animationAction='death';
   else if(actor.rainwrightStagger>0){visual.animationAction='hurt';visual.playerFrame=(1-actor.rainwrightStagger/.4)*(model.clips.hurt.length-1);}

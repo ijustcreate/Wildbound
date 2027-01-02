@@ -77,7 +77,7 @@ export function defaultBeastMotion(kind) {
   return legacyInsectMotion(kind);
 }
 export function nativeBoarMotion() {
-    const m = defaultRhinoMotion();
+    const m = defaultRhinoMotion({legacy:true});
     m.type = 'boar';
     m.name = "Boar";
     Object.assign(m.palette, {

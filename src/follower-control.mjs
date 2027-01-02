@@ -1,3 +1,4 @@
+import {DEFAULT_MAPPING,worldShoulderActionLabel} from './controls.mjs';
 import {waterAt} from './environment.mjs';
 import {isFox} from './fox-attack-motion.mjs';
 import {ensureSkeletonEquipment} from './skeleton-equipment.mjs';
@@ -8,6 +9,7 @@ import {actorRadius,navigateEnemy,segmentOpen} from './navigation.mjs';
 import {activeScoobyPet} from './scooby-pet.mjs';
 
 const heroFollowActors=new WeakMap();
+const cycleOrders=new WeakMap();
 const FOLLOW_SPEED=145;
 const FOLLOW_DISTANCE=56;
 const ESCAPE_TURNS=[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI];
@@ -68,7 +70,7 @@ export function followControlledUnit(game,player,follower,dt){
 }
 
 const ownerKey = (p) => String(p.profileId || p.id);
-export const FELINE_CONTROL_KINDS = new Set(['lion','tiger','panther','white_lion','snow_leopard']);
+export const FELINE_CONTROL_KINDS = new Set(['lion','tiger','panther','white_lion','snow_leopard','night_stalker','frost_lion']);
 
 function followerCandidates(game,player){
   return [
@@ -181,26 +183,35 @@ export function restoreFollowerControl(game,player){
  return follower;
 }
 
-export function cycleFollowerControl(game, player) {
-  const roster = ownedFollowers(game, player);
-  const current = controlledFollower(game, player);
-  if (!current && !roster.length) return null;
-  const index = current ? roster.findIndex((a) => a.id === current.id) : -1;
-  if (current && index === roster.length - 1) {
+export function cycleFollowerControl(game, player, direction=1) {
+  const current = controlledFollower(game, player),owned=ownedFollowers(game,player);
+  if (!current&&!owned.length){cycleOrders.delete(player);return null;}
+  const hero=player.controlPetPosition||player.controlMainPosition||player;
+  const nearest=[...owned].sort((a,b)=>Math.hypot(a.x-hero.x,a.y-hero.y)-Math.hypot(b.x-hero.x,b.y-hero.y)||String(a.id).localeCompare(String(b.id)));
+  // Keep one deterministic order while possessing; moving a controlled pet
+  // cannot reorder the next button and make a companion unreachable.
+  const previous=current?cycleOrders.get(player)||[]:[];
+  const ids=[...previous.filter(id=>owned.some(a=>a.id===id)),...nearest.map(a=>a.id).filter(id=>!previous.includes(id))];
+  cycleOrders.set(player,ids);
+  const roster=ids.map(id=>owned.find(a=>a.id===id)),index=current?roster.findIndex(a=>a.id===current.id):-1;
+  const nextIndex=(index+1+(direction<0?-1:1)+roster.length+1)%(roster.length+1)-1;
+  if(current&&nextIndex===-1){
     finishControlledAprilAttack(current); delete current.controlledBy;
-    restoreMain(player);
+    restoreMain(player);cycleOrders.delete(player);
     game.message?.("Back to your character.");
     return null;
   }
   if (current) { finishControlledAprilAttack(current); delete current.controlledBy; }
-  const next = roster.length ? roster[(index + 1) % roster.length] : null;
+  const next=roster[nextIndex]||null;
   if (!next) {
     restoreMain(player);
     game.message?.("Back to your character.");
     return null;
   }
   beginControl(player, next);
-  game.message?.(`Controlling ${next.name || next.kind}. Your hero is following. Right bumper cycles companions.`);
+  const mapping=game.mapping||DEFAULT_MAPPING,family=player.controllerFamily||'generic';
+  const nextLabel=worldShoulderActionLabel(mapping,'controlCycle',family),reverseLabel=worldShoulderActionLabel(mapping,'controlCycleReverse',family);
+  game.message?.(`Controlling ${next.name || next.kind}. Your hero is following. On foot: ${nextLabel} next${mapping.controlCycle===5&&mapping.interact===3&&mapping.block===6?' / '+reverseLabel+' previous':''}.`);
   return next;
 }
 

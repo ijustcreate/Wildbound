@@ -71,3 +71,26 @@ export function drawLobbyCastShadow(c,x,y,width,depth=14){
   c.moveTo(-half*.5,0);c.lineTo(-half*.37,depth*.24);c.lineTo(half*.44,depth*.23);c.lineTo(half*.55,0);c.closePath();c.fill();
   c.restore();
 }
+
+/** The real lit hearth casts a bounded warm pool over floor, props and actors.
+ *  A screen blend preserves native surface detail; the local glow is not baked
+ *  into the static room cache, and an unlit hearth incurs no draw work. */
+export function drawLobbyHearthEmission(c,goal,lit,time=0,poke=0,flooTint=false){
+  if(!lit)return;
+  const x=goal.x,y=goal.y;
+  // A quiet, deterministic flame variation, not screen-wide exposure.
+  const flicker=.90+.055*Math.sin(time*8.1)+.035*Math.sin(time*17.3);
+  const boost=1+Math.max(0,Math.min(1,poke))*.15;
+  c.save();
+  c.globalCompositeOperation='screen';
+  c.globalAlpha=Math.min(1,flicker*boost);
+  c.beginPath();c.rect(LOBBY_FLOOR.left,LOBBY_FLOOR.top,LOBBY_FLOOR.right-LOBBY_FLOOR.left,LOBBY_FLOOR.bottom-LOBBY_FLOOR.top);c.clip();
+  c.translate(x,y+25);c.scale(1,.83);
+  const pool=c.createRadialGradient(0,-21,5,0,0,112);
+  pool.addColorStop(0,flooTint?'rgba(96,188,255,.55)':'rgba(255,145,42,.53)');
+  pool.addColorStop(.38,flooTint?'rgba(75,159,255,.32)':'rgba(255,125,26,.31)');
+  pool.addColorStop(.72,flooTint?'rgba(68,137,240,.10)':'rgba(246,101,18,.10)');
+  pool.addColorStop(1,'rgba(255,120,25,0)');
+  c.fillStyle=pool;c.fillRect(-112,-112,224,224);
+  c.restore();
+}

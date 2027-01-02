@@ -27,6 +27,10 @@ export const DAMAGE_COLORS={physical:'#fff2cf',magic:'#c6a3ff',fire:'#ff9b57',ic
 export function damageEnemy(target,amount,type='physical',context){
   if(target?.arenaLeagueNpc)return damageLeagueNpc(target,amount,type,context);
   const ownerSource=context?.p||context?.g?.players?.find(p=>p.id===context?.shot?.owner);
+  // A neutral greenhouse specimen is provoked only by actual player-owned
+  // damage, never autonomous ally or environmental pressure.
+  const peacefulGreenhouse=target?.hogwartsGreenhousePlant&&!target.hogwartsGreenhouseAngry&&target.faction!=='ally';
+  if(peacefulGreenhouse&&!context?.g?.players?.some(p=>p===ownerSource||p.id===ownerSource?.id))return 0;
   if(!context?.shot&&trainOutsideCombatBlocked(context?.g,ownerSource,target))return 0;
   if(target.ashenDuelBoss)return damageAshenBoss(target,amount,context);
   if(target.kind==='hunter'&&target.night?.phase==='departing')return 0;
@@ -70,6 +74,7 @@ export function damageEnemy(target,amount,type='physical',context){
     if(target.denQueen)amount=Math.min(amount,Math.max(0,target.hp-target.maxHp*(2-target.wave)/3));
     amount=crabShellDamage(target,amount,type);
     const dealt=Math.min(Math.max(0,target.hp),amount);if(!dealt)return 0;
+    if(peacefulGreenhouse){target.hogwartsGreenhouseAngry=true;target.faction='enemy';target.state='hunt';target.aggro=true;}
     if(target.kind==='anaconda'){
       const point=context?.contact||context?.shot||source||target,hit=anacondaContact(target,point,0);
       target.anacondaHitSection=hit?.index??0;
@@ -91,7 +96,7 @@ export function damageEnemy(target,amount,type='physical',context){
       const source=context?.p||context?.shot;target.state='flee';target.timer=0;target.calmPlacement=false;
       target.fleeTime=Math.max(target.fleeTime||0,3.2);target.fleeFromX=source?.x??target.x-(target.faceX||0)*32;target.fleeFromY=source?.y??target.y-(target.faceY||1)*32;
     }
-    interruptShoreGoblin(target);interruptReaper(target);if(target.kind==='ghost'){interruptGhost(target);if(target.state==='windup'){target.state='recover';target.timer=.4;target.cooldown=.5;}}target.hp=Math.max(0,target.hp-amount);
+    interruptShoreGoblin(target);interruptReaper(target);if(target.kind==='ghost'||target.kind==='restless_wraith'){interruptGhost(target);if(target.state==='windup'){target.state='recover';target.timer=.4;target.cooldown=.5;}}target.hp=Math.max(0,target.hp-amount);
     noteArmoredCrabHit(target,dealt);
     if(plant&&!target.hp){delete target.houseVines;delete target.animationAction;delete target.poseTime;target.attack=0;}
     if(game&&(damageDebug.player||damageDebug.enemy)){

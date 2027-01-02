@@ -1,3 +1,4 @@
+import {drawShelfBinding} from './book-bindings.mjs';
 import {paintTradeItem,paintCourtyard,paintWorkyard} from './brinebell-room-art.mjs';
 import {drawHerbPlot} from './brinebell-flora.mjs';
 import {workshop,raster,noise,timber,iron,leaf,clay,copper,stone} from './brinebell-pixel-workshop.mjs';
@@ -115,7 +116,7 @@ function paint(c,k,sx=1,sy=1){
   }break;
  case 'banner':poly([[10,9],[49,9],[48,33],[32,45],[12,36]],k==='banner'?blue:clay[1]);beam(6,8,54,8,2);ring(30,23,7,6,gold);l(29,14,29,33,gold,2);break;
  case 'roundtable':case 'patiotables':case 'counciltable':{const many=k==='patiotables';for(let i=0;i<(many?3:1);i++){const x=many?[13,44,28][i]:30,y=many?[18,19,34][i]:29,rx=many?10:21;chair(x-7,y-12);chair(x+7,y-13);beam(x,y-1,x,y+10,5);oval(x,y+1,rx,9,timber[0]);oval(x,y-2,rx,8,timber[3]);if(k==='counciltable')paper(x-4,y-4);else{bottle(x+1,y,leaf[2]);for(const j of [-5,5]){ring(x+j+2,y-3,1,1,timber[1]);r(x+j-1,y-5,3,4,timber[1]);r(x+j,y-5,2,3,cream);}}chair(x-6,y+12);}break;}
- case 'bottles':case 'breadrack':case 'ropeshelf':case 'bookcase':rack();for(let j=0;j<3;j++){const y=15+j*13;beam(5,y,56,y,3);for(let i=0;i<5;i++){const x=10+i*9;if(k==='breadrack')loaf(x,y-4,.8);else if(k==='ropeshelf')coil(x,y-4,4);else if(k==='bottles')bottle(x,y-4,[blue,leaf[2],gold][i%3],8);else r(x-2,y-12,5,10,[clay[1],leaf[1],blue][(i+j)%3]);}}break;
+ case 'bottles':case 'breadrack':case 'ropeshelf':case 'bookcase':rack();for(let j=0;j<3;j++){const y=15+j*13;beam(5,y,56,y,3);for(let i=0;i<5;i++){const x=10+i*9;if(k==='breadrack')loaf(x,y-4,.8);else if(k==='ropeshelf')coil(x,y-4,4);else if(k==='bottles')bottle(x,y-4,[blue,leaf[2],gold][i%3],8);else drawShelfBinding(c,x-2,y-12,5,10,(i+j)%6);}}break;
  case 'ciderpress':barrel(30,44,16,21,true);beam(9,43,9,8,4);beam(51,43,51,8,4);beam(6,9,53,9,5);beam(30,25,30,5,4,iron);for(let j=0;j<4;j++)l(28,12+j*3,32,10+j*3,cream);beam(17,4,42,4,2);break;
  case 'twine':
   for(const [x,y,color] of [[12,22,'#a95544'],[32,22,'#667d8e'],[48,32,'#ae9158']]){

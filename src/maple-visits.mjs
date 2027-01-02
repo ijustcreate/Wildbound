@@ -1,4 +1,12 @@
 export const MAPLE_ICE_CREAM_STOCK=['maple_ice_cream_vanilla','maple_ice_cream_chocolate','maple_ice_cream_strawberry'];
+export const MAPLE_ICE_CREAM_PRICE=1;
+const scoopGreeting='Vanilla, Chocolate, Strawberry · 1 gold a scoop';
+export function normalizeMapleIceCreamMerchant(m){
+ if(!m?.sundae)return m;
+ // Existing saved truck stocks may still contain the previous free price.
+ for(const row of m.stock||[])if(MAPLE_ICE_CREAM_STOCK.includes(row.item?.type)&&row.seller==null)row.price=MAPLE_ICE_CREAM_PRICE;
+ m.greeting=scoopGreeting;return m;
+}
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {carProject} from './car-projection.mjs';
 import {vehicleGroundIntrusion} from './vehicle-ground-footprint.mjs';
@@ -114,7 +122,7 @@ export function visitTarget(g,p){
  if(p.scoopShop&&(p.shopAlong??61)>68)return {visit:'leave',label:'STEP OUTSIDE'};
  if(p.cone&&p.cone.until>t.time)return {visit:'eat',label:'EAT '+flavors[p.cone.flavor].toUpperCase()+' · '+Math.ceil(p.cone.until-t.time)+'s'};
  const truck=currentTruck(t);
- if(p.scoopShop)return {visit:'talk',label:'MAISIE · FREE ICE CREAM'};
+ if(p.scoopShop)return {visit:'talk',label:'MAISIE · ICE CREAM · 1 GOLD'};
  if(truck?.stop&&Math.abs(truck.speed||0)<18&&distance(p,carProject(truck,60,87))<52)
   return {visit:'enter',label:'ENTER ICE CREAM SHOP'};
  if(cat?.found)return;
@@ -132,11 +140,12 @@ export function useVisit(g,p,target){
   Object.assign(p,{scoopShop:enter,shopSide:29,shopAlong:61,faceX:0,faceY:enter?-1:1,moving:false,walking:false,dashTime:0,jumpHeight:0});
   Object.assign(p,enter?shopPosition(v,p):exit);
   g.onSound?.('doorOpen',p);
-  if(enter)courtSpeech(g,maisie,'Come on in! Ice cream is free today.');
+  if(enter)courtSpeech(g,maisie,'Come on in! Ice cream is one gold a scoop.');
  }else if(target.visit==='talk'){
   if(!f.scoopMerchant||!f.scoopMerchant.stock.every(row=>MAPLE_ICE_CREAM_STOCK.includes(row.item?.type)))f.scoopMerchant={name:'Maisie',shopTitle:'MAPLE COURT ICE CREAM',trainTailor:true,sundae:true,
-   stock:MAPLE_ICE_CREAM_STOCK.map(type=>({item:{type,qty:1},price:0})),revision:0,
-   greeting:'Vanilla, Chocolate, Strawberry - Free scoops',visual:maisie};
+   stock:MAPLE_ICE_CREAM_STOCK.map(type=>({item:{type,qty:1},price:MAPLE_ICE_CREAM_PRICE})),revision:0,
+   greeting:scoopGreeting,visual:maisie};
+  normalizeMapleIceCreamMerchant(f.scoopMerchant);
   p.ui={shop:'merchant',sundae:true,panel:'stock',index:0,page:0,ownerDevice:p.device};
  }else if(target.visit==='eat'){
   delete p.cone;p.hp=Math.min(p.maxHp,p.hp+30);say(g,'Sweet relief! Restored up to 30 HP.');

@@ -11,5 +11,5 @@ export function drawWhaleRig(c,a,time=0,model=whaleMotion,supplied=null){
  const d=facingIndex(a.faceX,a.faceY),action=model.clips[a.animationAction]?a.animationAction:a.moving?'swim':'idle';
  const pose=supplied||poseAt(model,action,a.playerFrame??time*model.clips[action].fps),point=projectPoint(pose.body,d);
  c.save();c.translate(point.x,point.y);c.scale(model.shape.scale,model.shape.scale);
- if(model.visibility.body?.[d]!==false)paintWhaleDirection(c,d,{submerged:!!a.submerged,reveal:a.reveal||0,time});c.restore();return {body:point};
+ if(model.visibility.body?.[d]!==false)paintWhaleDirection(c,d,{submerged:!!a.submerged,reveal:a.reveal||0,time,speed:a.speed??49});c.restore();return {body:point};
 }

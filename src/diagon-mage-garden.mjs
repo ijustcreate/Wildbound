@@ -172,9 +172,10 @@ function drawBed(c,bed,g,time=g.time){
  }
  for(let i=0;i<(kind==='reed'?9:11);i++){
   const n=grain(seed,i),px=x-18+grain(i,seed)*36,py=y+Math.round(n*7)-4;
-  const h=kind==='reed'?17+n*15:7+n*17,tip=px+Math.sin(time*.8+n*3)*1.8;
+  const cut=kind==='daisy'&&bed.cut===true,h=cut?3+n*5:kind==='reed'?17+n*15:7+n*17,tip=px+Math.sin(time*.8+n*3)*1.8;
   line(c,'#384d41',px,py,tip,py-h,2);line(c,'#7c9c63',px,py-2,tip,py-h+2,1);
-  line(c,'#648458',px,py-4,px+(i%2?5:-4),py-10,2);
+  line(c,'#648458',px,py-4,px+(i%2?5:-4),py-(cut?5:10),2);
+  if(cut)continue;
   if(kind==='reed'){
    if(i%3===0){b(c,tip-1,py-h-4,3,7,'#6f614a');b(c,tip,py-h-4,1,4,'#ac9271');}
    continue;

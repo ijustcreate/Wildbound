@@ -205,7 +205,8 @@ function drawNeck(c, chest, head, neck, view, mirror) {
   c.fill();
   c.strokeStyle = ink;
   c.lineWidth = 1.2;
-  c.stroke();
+  // The seam where the neck enters the chest is an internal overlap, not a second contour.
+  c.beginPath();c.moveTo(chest.x-7.4,chest.y+1);c.quadraticCurveTo(neck.x-6.4,neck.y-4,head.x-5.8,head.y+1);c.moveTo(head.x+5.5,head.y+3);c.quadraticCurveTo(neck.x+5.5,neck.y,chest.x+7.5,chest.y+2.5);c.stroke();
 
   c.save();
   c.translate(neck.x, neck.y + 3.4);
@@ -244,12 +245,13 @@ function paintDog(c, pose, direction, blink) {
       y: (elbow.y + frontPaw.y) / 2,
     }, frontPaw];
     const hindleg = ['hip', 'knee', 'hock', 'rearPaw'].map(name => p[name + side]);
-    const close = endOn || side === (mirror === 1 ? 'L' : 'R');
+    const close = endOn || p['hip'+side].depth>=p['hip'+(side==='L'?'R':'L')].depth;
     legs.push({points: foreleg, close, rear: false}, {points: hindleg, close, rear: true});
   }
   legs.sort((a, b) => a.points[0].depth - b.points[0].depth);
   for (const {points, close, rear} of legs) drawLeg(c, points, forward, close, rear);
   if (view < 3) drawTorso(c, p, view, mirror);
+  if(view===2)for(const leg of legs)if(leg.rear&&leg.close){c.save();c.beginPath();c.rect(-1000,leg.points[1].y-1,2000,1000);c.clip();drawLeg(c,leg.points,forward,true,true);c.restore();}
   drawNeck(c, p.chest, p.head, p.neck, view, mirror);
   if (view >= 3) drawTorso(c, p, view, mirror);
   drawHead(c, p.head, view, mirror, blink);

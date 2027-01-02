@@ -1,3 +1,4 @@
+import {drawAlanLeafMantle} from './alan-gear-art.mjs';
 import {paintShield,shieldIcon} from './shield-art.mjs';
 import {atelierLimb} from './atelier-art.mjs';
 import { ITEMS, itemKind } from './items.mjs';
@@ -100,6 +101,8 @@ export function fittedGear(c, id, anchor, direction, side, dye) {
   }
   const r=gearPixels(c,anchor), profile=direction===2||direction===6;
   const rear=direction>=3&&direction<=5;
+  if(id==='alan_wrappings'){for(let y=-5;y<0;y++){r(-2,y,5,1,'#39291f');r(-1,y,3,1,y%2?'#926346':'#6e4835');r(-1,y,1,1,'#bb9367');}return;}
+  if(id==='alan_boots'){const toe=profile?(direction===2?-1:1):0;for(let y=-7;y<=2;y++){const half=y>=0?3:2,x=toe*(y>=0?1:0);r(x-half,y,half*2+1,1,'#34251e');r(x-half+1,y,half*2-1,1,y===2?'#473022':rear?'#70482d':'#9b6a43');if(y<0&&!rear&&y%2)r(-1,y,3,1,'#d0a373');}return;}
   if(kind==='gloves') {
     // Taper from the cuff into a rounded palm, with a small offset thumb.
     // The open outline belongs to the whole glove rather than every band.
@@ -158,13 +161,7 @@ export function fittedGear(c, id, anchor, direction, side, dye) {
       return;
     }
     if(id==='reedwatch_talzin_mantle'){drawReedwatchMantle(c,anchor,direction,side,p);return;}
-    if(id==='alan_leaf_mantle'){
-      for(const [x,len] of [[-2,3],[0,5],[2,3]]){
-        r(x,-2,3,2,'#1f3928');r(x,-1,2,2,x===0?'#729853':'#3f713e');
-        for(let y=1;y<len;y++){const inset=Math.floor(y/3);r(x+inset,y,Math.max(1,3-inset),1,'#254e30');r(x+inset+1,y,1,1,y===1?'#83a35c':'#477b41');}
-      }
-      return;
-    }
+    if(id==='alan_leaf_mantle'){drawAlanLeafMantle(c,anchor,direction,side);return;}
     if(def.bansheeGear){bansheeShoulder(c,anchor,direction,side,p);return;}
     const widths=profile?[1,2,2,1]:[1,2,3,3,2,1],top=-Math.floor(widths.length/2);
     widths.forEach((half,i)=>{

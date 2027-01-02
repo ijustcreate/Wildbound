@@ -126,6 +126,13 @@ export function paintLayers(queue, model, direction, context, joints, posedDepth
     const from=sorted.indexOf(part),to=sorted.findIndex(p=>part.finalOccluders.includes(p.id));
     if(to>=0&&from>to){sorted.splice(from,1);sorted.splice(to,0,part);}
   }
+  // A near-side carried staff must be on top of the face after the
+  // cape pass has restored head and headwear. Only named local overlays
+  // opt in; no change to ordinary held props or global depth sorting.
+  for(const part of sorted.filter(p=>p.finalOverlays?.length)){
+    const from=sorted.indexOf(part),to=sorted.reduce((n,p,i)=>part.finalOverlays.includes(p.id)?Math.max(n,i):n,-1);
+    if(to>=0&&from<to){sorted.splice(from,1);sorted.splice(to,0,part);}
+  }
   const finalOrder=sorted.map(p=>p.id);
   const views=layers.get(model)||{}; views[direction]=finalOrder; layers.set(model,views);
   onOrder?.(finalOrder);

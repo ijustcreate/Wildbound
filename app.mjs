@@ -1,7 +1,12 @@
+import { Game, CENTER, EVENTS, FINISH, cameraTarget } from "./src/core.mjs";
+import {trainPrompt} from './src/train-test.mjs';
+import {SkillWheel,worldSkillButtons} from './src/player-skill-wheel.mjs';
+import {playerSkillContext,canUsePlayerSkill,requestPlayerSkill} from './src/player-skills.mjs';
+import {PointClickOrders,POINT_CLICK_KEY} from './src/point-click.mjs';
 import {bindAdaptiveBacking,observeAdaptiveBacking,adaptiveBackingEnabled} from './src/adaptive-render-backing.mjs';
 import {LOBBY_VISIT_ROOM,nearLobbyVisitBoard} from './src/lobby-floo-visit-layout.mjs';
 import {archiveFreeRoamCheckpoint,listFreeRoamCheckpoints,loadFreeRoamCheckpoint} from './src/lobby-free-roam-checkpoint.mjs';
-import {bindGraphicsCameraZoom} from './src/graphics-camera-zoom.mjs';
+import {bindGraphicsCameraZoom,stepGraphicsCameraZoom} from './src/graphics-camera-zoom.mjs';
 import {bindCinematicDepthBlur,cinematicDepthBlurEnabled} from './src/cinematic-depth-blur.mjs';
 import {blockingArcadeDialog,arcadeDeviceDialog} from './src/felix-arcade-session-view.mjs';
 import {createLiveDiagnosticReporter} from './src/live-diagnostic-reporter.mjs';
@@ -63,7 +68,7 @@ import {ArcadeMusic,bindArcadeEffectsMixer,stopMidnightEffects,stopFrogEffects,s
 import { creatureCue } from './src/sound-bank.mjs';
 import { openCharacterGallery } from "./src/character-gallery.mjs";
 import {canChangeActiveExplorer,createExplorerChangeConfirmation} from "./src/explorer-change-confirm.mjs";
-import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES, normalizeMapping, serializeMapping, renderPlayerMappings, controllerFamily, controllerMenuButtons, controllerButtonNames, CONTROLLER_NAMES, vehiclePadInput, lobbyPadInput, isDpadButton, trainCabButtons, trainCabOwnsControls, trainCabThrottleY, trainCabSignalInput } from "./src/controls.mjs";
+import { controlLabels, KEYS, PAD_NAMES, DEFAULT_MAPPING, KEYBOARD_ACTION_CODES, normalizeMapping, serializeMapping, renderPlayerMappings, controllerFamily, controllerMenuButtons, controllerButtonNames, CONTROLLER_NAMES, vehiclePadInput, lobbyPadInput, createWorldShoulderRouter, worldShoulderEligible, isDpadButton, trainCabButtons, trainCabOwnsControls, trainCabThrottleY, trainCabSignalInput } from "./src/controls.mjs";
 import { mountTouchControls } from "./src/touch-controls.mjs";
 import { mountWebUpdate } from "./src/web-update.mjs";
 import {observatoryPartnerCanMove,placeObservatoryOverlay} from './src/observatory-ui.mjs';
@@ -85,7 +90,7 @@ import { FieldKit } from "./src/field-kit.mjs";
 import { FrameMetrics, FixedClock } from "./src/performance.mjs";
 import {observeRailwayFrame} from "./src/railway-stream-budget.mjs";
 import {frameLoad,resetCadence,captureMotion,motionPhase} from './src/simulation-cadence.mjs';
-import { createPerformanceOverlay } from './src/performance-overlay.mjs';
+import { createPerformanceOverlay,withPerformanceTravelDetail } from './src/performance-overlay.mjs';
 import { createLiveEditor } from './src/live-edit-runtime.mjs';
 import { DEFAULT_APPEARANCE, appearanceControls } from "./src/appearance.mjs";
 import { drawPlayer } from "./src/player-motion.mjs";
@@ -95,7 +100,6 @@ import { MUSIC_TRACKS, musicTrack, levelMusicPair, expeditionMusicLevel } from "
 import { AdaptiveMusic } from './src/adaptive-music.mjs';
 import { CombatMusicThreat } from './src/adaptive-music-threat.mjs';
 import { mountMusicPicker } from './src/music-picker.mjs';
-import { Game, CENTER, EVENTS, FINISH, cameraTarget } from "./src/core.mjs";
 import {canSee} from './src/adventure.mjs';
 import { Assets } from "./src/assets.mjs";
 import { Renderer, drawMenu,drawDie } from "./src/render.mjs";
@@ -108,6 +112,7 @@ import {BoardPanelZoom,boardZoomExperimentEnabled,BOARD_ZOOM_PREF} from './src/b
 import {boardEmblem,drawBoardEmblem} from "./src/board-emblem.mjs";
 import { drawBoard } from "./src/board.mjs";
 import {drawBoardInvitation,boardInvitationPointer} from './src/board-invitation.mjs';
+import {boardEventDisplayName} from './src/board-art.mjs';
 import { dismissHomesteadBoardResult, homesteadBoardView } from "./src/homestead-board.mjs";
 import { Animator } from "./src/animation.mjs";
 import { ITEM_ART_TYPES, drawItem } from "./src/item-art.mjs";
@@ -2348,12 +2353,20 @@ window.addEventListener("keydown", (e) => {
     keys.add(e.code);
   }
 }, true);
+window.addEventListener("keydown",e=>{if(e.code==="Escape"&&pointClickEnabled){pointClickOrders.cancel(pointClickPlayer());drawPointClickOverlay();}},true);
+const skillWheel=new SkillWheel();
+const skillWorld=p=>screen==='play'&&!paused&&!warming&&!liveEditor.active&&rooms.role!=='client'&&!blockingArcadeDialog()&&!document.querySelector('dialog[open]')&&playerSkillContext(game,p);
+const keyboardSkillPlayer=()=>game.players.find(p=>p.device==='keyboard');
+window.addEventListener('keydown',e=>{if(e.code==='Escape')skillWheel.cancelAll();},true);
+window.addEventListener('pointercancel',()=>skillWheel.cancel('mouse'));
+window.addEventListener('pointermove',e=>{if(skillWheel.active.has('mouse')){mouse.x=e.clientX;mouse.y=e.clientY;}});
 window.addEventListener("keyup", (e) => {
   arcadeKeyboardRelease.delete(e.code);
   if(e.code==='KeyA'||!e.ctrlKey||!e.shiftKey)minimapTravelHeld=false;
   keys.delete(e.code);
 },true);
 window.addEventListener("blur", () => {
+  skillWheel.cancelAll();
   keys.clear();
   arcadeKeyboardRelease.clear();
   minimapTravelHeld=false;
@@ -2362,15 +2375,46 @@ window.addEventListener("blur", () => {
   mouse.active = false;
   mouse.shackInteract = false;
 });
+const pointClickOrders=new PointClickOrders();
+const keyboardScheme=$('keyboard-control-scheme');
+let pointClickEnabled=localStorage.getItem(POINT_CLICK_KEY)==='point-click';
+if(keyboardScheme){keyboardScheme.value=pointClickEnabled?'point-click':'direct';keyboardScheme.addEventListener('change',()=>{pointClickEnabled=keyboardScheme.value==='point-click';localStorage.setItem(POINT_CLICK_KEY,pointClickEnabled?'point-click':'direct');pointClickOrders.cancel(game.players.find(p=>p.device==='keyboard'));mouse.down=false;mouse.dash=false;});}
+const pointClickPlayer=()=>game.players.find(p=>p.device==='keyboard');
+const pointClickOwns=(x,y)=>{const p=pointClickPlayer();if(!renderer?.viewport||!p)return false;if(!renderer.splitViews?.length)return true;const rect=renderer.canvas.getBoundingClientRect(),sx=(x-rect.left)/rect.width*renderer.viewport.w,sy=(y-rect.top)/rect.height*renderer.viewport.h;const view=renderer.splitViews.find(v=>v.poly?pointInCell(sx,sy,v.poly):sx>=v.x&&sx<=v.x+v.w&&sy>=v.y&&sy<=v.y+v.h);return !!view?.players.some(a=>a.id===p.id);};
+const pointClickReference=()=>{const p=pointClickPlayer(),view=renderer?.splitViews?.find(v=>v.players.some(a=>a.id===p?.id));if(!view)return undefined;const r=renderer.canvas.getBoundingClientRect();return {x:r.left+(view.x+view.w/2)/renderer.viewport.w*r.width,y:r.top+(view.y+view.h/2)/renderer.viewport.h*r.height};};
+const pointClickActive=()=>pointClickEnabled&&screen==='play'&&rooms.role!=='client'&&!paused&&!liveEditor.active&&!blockingArcadeDialog()&&!game.trainTest?.boardInvitation&&!!pointClickPlayer()&&!pointClickPlayer().ui;
+const pointMark=document.createElement('div'),pointMarquee=document.createElement('div'),pointSelections=[document.createElement('div'),document.createElement('div')];
+for(const node of [pointMark,pointMarquee,...pointSelections]){Object.assign(node.style,{position:'fixed',pointerEvents:'none',zIndex:8,display:'none',boxSizing:'border-box'});document.body.append(node);}
+Object.assign(pointMark.style,{width:'26px',height:'26px',border:'2px solid #f5de9b',borderRadius:'50%',transform:'translate(-50%, -50%)',boxShadow:'0 0 0 1px #24170a'});
+for(const n of pointSelections)Object.assign(n.style,{width:'28px',height:'14px',border:'1px solid #a6d884',borderRadius:'50%',transform:'translate(-50%,-50%)'});
+Object.assign(pointMarquee.style,{border:'1px solid #e6d99c',background:'#e5d99c20'});
+function drawPointClickOverlay(){
+ const p=pointClickPlayer(),command=pointClickOrders.command,drag=pointClickOrders.drag;
+ if(!pointClickActive()){pointMark.style.display=pointMarquee.style.display='none';for(const n of pointSelections)n.style.display='none';return;}
+ const selected=[p,p.hunterPet].filter(a=>a&&pointClickOrders.selected.has(a.id));pointSelections.forEach((n,i)=>{const a=selected[i];if(!a){n.style.display='none';return;}const q=renderer.worldToClient(a,pointClickReference());if(!q){n.style.display='none';return;}Object.assign(n.style,{display:'block',left:q.x+'px',top:q.y+'px'});});
+ const target=command?.kind==='attack'?command.enemy:command?.goal;
+ if(target){const c=renderer.worldToClient(target,pointClickReference());if(c)Object.assign(pointMark.style,{display:'block',left:c.x+'px',top:c.y+'px',borderColor:command.kind==='attack'?'#ef725f':'#e8dc9e'});}else pointMark.style.display='none';
+ if(drag&&Math.hypot(drag.x-drag.startX,drag.y-drag.startY)>=6)Object.assign(pointMarquee.style,{display:'block',left:Math.min(drag.x,drag.startX)+'px',top:Math.min(drag.y,drag.startY)+'px',width:Math.abs(drag.x-drag.startX)+'px',height:Math.abs(drag.y-drag.startY)+'px'});else pointMarquee.style.display='none';
+}
 $("game-canvas").addEventListener("pointermove", (e) => {
   if (e.pointerType === 'touch' && touchControls?.enabled()) return;
   if(liveEditor.active)return;
+  if(pointClickOrders.drag){pointClickOrders.drag.x=e.clientX;pointClickOrders.drag.y=e.clientY;drawPointClickOverlay();}
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   mouse.active = true;
 });
 $("game-canvas").addEventListener("pointerdown", (e) => {
   if(screen==="play"&&!paused&&!liveEditor.active&&game.trainTest?.boardInvitation){if(e.button===0)boardInvitationPointer(renderer,game,e.clientX,e.clientY);e.preventDefault();return;}
+  if(e.button===2&&e.pointerType!=='touch'&&skillWorld(keyboardSkillPlayer())&&pointClickOwns(e.clientX,e.clientY)){
+    const attackHeld=mouse.down;mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;mouse.dash=false;
+    if(!attackHeld&&canUsePlayerSkill(game,keyboardSkillPlayer()))skillWheel.start('mouse',game,keyboardSkillPlayer(),{x:e.clientX,y:e.clientY});e.preventDefault();return;
+  }
+  if(pointClickEnabled&&screen==='play'&&rooms.role!=='client'&&!liveEditor.active&&e.pointerType!=='touch'&&!(minimapTravelHeld&&e.ctrlKey&&e.shiftKey)){
+    if(!pointClickActive()||!pointClickOwns(e.clientX,e.clientY)){e.preventDefault();return;}
+    if(e.button===2){pointClickOrders.cancel(pointClickPlayer());mouse.down=false;mouse.dash=false;drawPointClickOverlay();e.preventDefault();return;}
+    if(e.button===0){pointClickOrders.drag={startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY};mouse.down=false;mouse.dash=false;e.preventDefault();return;}
+  }
   if(e.button===0&&screen==='play'&&!paused&&!liveEditor.active&&renderer?.viewport&&!blockingArcadeDialog()){
     const point=renderer.screenToWorld(e.clientX,e.clientY);
     const rect=renderer.canvas.getBoundingClientRect(),sx=(e.clientX-rect.left)/rect.width*renderer.viewport.w,sy=(e.clientY-rect.top)/rect.height*renderer.viewport.h;
@@ -2403,7 +2447,15 @@ $("game-canvas").addEventListener("pointerdown", (e) => {
   }
 });
 $("game-canvas").addEventListener("contextmenu", (e) => e.preventDefault());
-window.addEventListener("pointerup", () => {
+window.addEventListener("pointerup", (e) => {
+  if(e.button===2&&skillWheel.active.has('mouse')){const s=skillWheel.active.get('mouse');skillWheel.update('mouse',(e.clientX-s.point.x)/55,(e.clientY-s.point.y)/55);skillWheel.end('mouse',{valid:skillWorld(s.p)&&s.g===game,tap:'cast',aim:renderer?.viewport?renderer.screenToWorld(e.clientX,e.clientY):null});e.preventDefault();}
+
+  const d=pointClickOrders.drag,p=pointClickPlayer();
+  if(d){pointClickOrders.drag=null;if(pointClickActive()&&pointClickOwns(e.clientX,e.clientY)&&e.button===0){
+    if(Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>=6){
+     pointClickOrders.cancel(p);pointClickOrders.select(game,p,a=>{const q=renderer.worldToClient(a,pointClickReference());return q&&q.x>=Math.min(d.startX,e.clientX)&&q.x<=Math.max(d.startX,e.clientX)&&q.y>=Math.min(d.startY,e.clientY)&&q.y<=Math.max(d.startY,e.clientY);});
+    }else pointClickOrders.click(game,p,renderer.screenToWorld(e.clientX,e.clientY));
+  }drawPointClickOverlay();}
   mouse.down = false;
   mouse.dash = false;
 });
@@ -2643,11 +2695,16 @@ function dialogController(pad, previous) {
   }
 }
 const npcPanelPads=new Map();
+const worldShoulders=createWorldShoulderRouter();
 function inputFrame() {
+  worldShoulders.beginFrame();let worldZoomDelta=0;
   if(!pauseCheatActive())pauseCheat.reset();
   if(!window.desktop&&document.visibilityState==='hidden'&&lobbyLanding?.active)return {};
   const inputs = {},
     pads = Array.from(getGamepads() || []).filter(Boolean);
+  const pointerSkill=skillWheel.active.get('mouse');if(pointerSkill){if(!skillWorld(pointerSkill.p)||pointerSkill.g!==game)skillWheel.cancel('mouse');else skillWheel.update('mouse',(mouse.x-pointerSkill.point.x)/55,(mouse.y-pointerSkill.point.y)/55);}
+  for(const [key,s] of skillWheel.active)if(key!=='mouse'&&(!skillWorld(s.p)||s.g!==game||!pads.some(p=>'pad:'+p.index===key)))skillWheel.cancel(key);
+
   // Offscreen smoke tests supply synthetic pads, not real shared controllers.
   const now = performance.now(), claimSupported = !!window.desktop?.claimController && !window.desktop?.testMode;
   const seenControllerClaims = new Set();
@@ -2829,6 +2886,18 @@ function inputFrame() {
       previousPads.set(pad.index,pad.buttons.map(button=>button.pressed));
       continue;
     }
+    // Physical L3 owns the wheel only during normal world gameplay.
+    if(skillWorld(playerForPad)&&!modal&&!joinedNow){
+      const held=!!pad.buttons[10]?.pressed,active=skillWheel.active.has(device);
+      if(held&&!active&&!previous[10]&&!pressed('attack')&&canUsePlayerSkill(game,playerForPad)){
+        const point=renderer?.worldToClient(playerForPad)||{x:innerWidth/2,y:innerHeight/2};skillWheel.start(device,game,playerForPad,point);
+      }
+      if(skillWheel.active.has(device)){
+        if(held)skillWheel.update(device,pad.axes[0]||0,pad.axes[1]||0);
+        else skillWheel.end(device,{valid:skillWorld(playerForPad),tap:null});
+        inputs[device]={};previousPads.set(pad.index,pad.buttons.map(b=>b.pressed));continue;
+      }
+    }
     if (
       !modal &&
       screen === "play" &&
@@ -2946,6 +3015,21 @@ function inputFrame() {
     if(campInput.vibration&&!modal&&pressed('attack')&&!previous[buttonFor('attack')]){
       try{pad.vibrationActuator?.playEffect('dual-rumble',{duration:65,strongMagnitude:.12,weakMagnitude:.2})?.catch(()=>{});}catch{}
     }
+    const shoulderEligible=worldShoulderEligible(game,controllerPlayer,{screen,paused,modal,joinedNow,inCab,rescuing:rescueHeld&&reservesResurrectionButton(game,controllerPlayer)});
+    const holdInteract=shoulderEligible&&!game.trainTest&&!!pad.buttons[3]?.pressed&&!previous[3]&&!!(controllerPlayer.sealHold||controllerPlayer.progress>=48&&Math.hypot(controllerPlayer.x-800,controllerPlayer.y-800)<120||game.nearbyLoot?.(controllerPlayer)||game.nearbyArrow?.(controllerPlayer));
+    const shoulder=worldShoulders.route(pad,previous,mapping,shoulderEligible,{holdInteract,base:{
+      interact:pressed('interact'),resurrect:!joinedNow&&rescueHeld,potion:pressed('potion'),
+      controlCycle:pressed('controlCycle')&&!previous[mapping.controlCycle]&&!controllerPlayer?.ui&&!modal,
+      block:pressed('block'),holdPosition:pressed('block')
+    }});
+    worldZoomDelta+=shoulder.zoom;
+    const skillCastButton=skillWorld(controllerPlayer)&&!modal&&!joinedNow&&mapping.loot===1;
+    const hasLoot=skillCastButton&&shoulder.interact&&!!game.trainTest&&!!(game.nearbyLoot?.(controllerPlayer)||game.nearbyArrow?.(controllerPlayer));
+    const skillButtons=worldSkillButtons({eligible:skillCastButton,mapping,pad,previous,shoulder,hasLoot,hasPrompt:hasLoot&&!!trainPrompt(game,controllerPlayer),train:!!game.trainTest,baseLoot:pressed('loot')});
+    if(skillButtons.cast){
+      const aim=Math.hypot(continuousAim.x,continuousAim.y)>.25?{x:controllerPlayer.x+continuousAim.x,y:controllerPlayer.y+continuousAim.y}:null;
+      requestPlayerSkill(game,controllerPlayer,aim);
+    }
     inputs["pad:" + pad.index] = {
       ...(!joinedNow?vehiclePadInput(pad):{vehicleGas:0,vehicleBrake:0,vehicleReverse:false}),
       x: lootTogglePressed ? 0 : dead(pad.axes[0]),
@@ -2957,17 +3041,18 @@ function inputFrame() {
       quidditchBall: !!pad.buttons[2]?.pressed,
       broomDescend: directionPressed(13),
       attack: pressed("attack"),
-      loot: pressed("loot"),
+      loot: skillButtons.loot,
       jump: pressed("jump"),
       dodge: pressed("dodge"),
-      trap: pressed("trap"),
-      interact: pressed("interact"),
-      resurrect: !joinedNow&&rescueHeld,
-      controlCycle: pressed('controlCycle') && !previous[mapping.controlCycle] && !controllerPlayer?.ui && !modal,
+      trap: mapping.trap!==10&&pressed("trap"),
+      interact: skillButtons.interact,
+      resurrect: shoulder.resurrect,
+      controlCycle: shoulder.controlCycle,
+      controlCycleReverse: shoulder.controlCycleReverse,
       summon: false,
-      potion: pressed("potion"),
-      block: pressed("block"),
-      holdPosition: pressed("block"),
+      potion: shoulder.potion,
+      block: shoulder.block,
+      holdPosition: shoulder.holdPosition,
       inventory: pressed("inventory"),
       portal: pressed("portal"),
       bait: false,
@@ -2989,6 +3074,7 @@ function inputFrame() {
       pad.buttons.map((b) => b.pressed),
     );
   }
+  if(worldZoomDelta&&screen==='play'&&!paused&&game.phase==='play'&&!blockingArcadeDialog())stepGraphicsCameraZoom(Math.sign(worldZoomDelta));
   if (claimSupported) {
     for (const [index, key] of controllerClaims) {
       if (!seenControllerClaims.has(key) && now - (controllerLastSeen.get(key) || 0) > 1500)
@@ -3044,7 +3130,7 @@ function inputFrame() {
       (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0)),
     aimX: aim ? aim.x - p.x : 0,
     aimY: aim ? aim.y - p.y : 0,
-    attack: mouse.down || keys.has("KeyF"),
+    attack: !skillWheel.active.has("mouse")&&(mouse.down || keys.has("KeyF")),
     jump: keys.has("KeyJ"),
     dodge: keys.has("Space") || mouse.dash,
     trap: keys.has("KeyQ"),
@@ -3071,6 +3157,10 @@ function inputFrame() {
     drop: keys.has("Delete") && !keys.has("ShiftLeft") && !keys.has("ShiftRight"),
     dropOne: keys.has("Delete") && (keys.has("ShiftLeft") || keys.has("ShiftRight")),
   };
+  if(pointClickEnabled&&screen==='play'&&rooms.role!=='client'){
+    if(skillWheel.active.has("mouse"))inputs.keyboard={};else if(pointClickActive())inputs.keyboard=pointClickOrders.input(game,p,inputs.keyboard);
+    else pointClickOrders.cancel(p);
+  }
   const lobbyPanel = screen === 'lobby' && playableLobby?.state.members.get(p?.id)?.panel;
   const touchAvailable = !paused && !liveEditor.active && !blockingArcadeDialog() &&
     !(screen === 'lobby' && playableLobby?.boardReadyMenuOpen);
@@ -3272,7 +3362,9 @@ function frame(now) {
           renderer.playHudMap=null;
           motionPhase(game,fixedClock.remainder/fixedClock.step);
           renderer.trainMotionFrame=prepareTrainRenderFrame(game,previousTrainRenderStep,fixedClock.remainder/fixedClock.step);
-          renderer.draw(game, dt);
+          if(metrics.enabled)withPerformanceTravelDetail(game,()=>renderer.draw(game,dt));
+          else renderer.draw(game, dt);
+          drawPointClickOverlay();
           syncCrtSplitState(renderer);
           syncPlayMapOffset($('play'),renderer);
           syncMapHudButtons($('play'),renderer);
@@ -3344,10 +3436,10 @@ function frame(now) {
           placard.querySelector('small').textContent=travel?'Whole party':portal?card.tip:'';
           placard.querySelector('span').textContent=card.verse||'';
         }
-        drawBoard(c, boardGame, portal?roll.landingAt+letterAge:roll?.elapsed??game.time, { closeup: true,drawDie,revealDuration:duration,...(card?{previewTitle:card.name,previewWarning:card.verse,previewAge:letterAge,externalLetters:true}:{}) });
+        drawBoard(c, boardGame, portal?roll.landingAt+letterAge:roll?.elapsed??game.time, { closeup: true,drawDie,revealDuration:duration,...(card?{previewTitle:boardEventDisplayName(card),previewWarning:card.verse,previewAge:letterAge,externalLetters:true}:{}) });
         c.restore();
         $("board-caption").textContent = roll
-          ? roll.resolved&&!card ? [boardGame.event?.name,boardGame.event?.tip].filter(Boolean).join(" — ") : ""
+          ? roll.resolved&&!card ? [boardEventDisplayName(boardGame.event),boardGame.event?.tip].filter(Boolean).join(" — ") : ""
           : pinnedHome ? "Interact at the Homestead table to roll." : "Figures walk every space. The jungle keeps moving.";
       }
       hudAge += dt;

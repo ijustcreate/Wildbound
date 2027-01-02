@@ -35,12 +35,16 @@ function pick(list,roll){
  return list[Math.max(0,Math.min(list.length-1,Math.floor((Number.isFinite(value)?value:0)*list.length)))];
 }
 
-function landingWorld(g,room){
+function landingWorld(g,room,reuseSurface=false){
  const live=g.trainTest;
+ // Whale washout stays in the current surface scene, so the live authored
+ // design and already-synchronized house are authoritative. New room travel
+ // still uses the original detached world setup.
+ const sameSurface=reuseSurface&&!room&&!roomOf(live)&&live.stationAssetRoom===null&&Array.isArray(live.stationAssetWorlds)&&!!g.house;
  const view=Object.create(g);
- view.trainTest={...live,design:{...live.design,activeRoom:room||undefined},
+ view.trainTest={...live,design:sameSurface?live.design:{...live.design,activeRoom:room||undefined},
   streamDisabled:true,terrainStream:null,nativeCollisionRoom:undefined,
-  wildNativeWorlds:new Map(live.wildNativeWorlds),nativeKinds:new Map(live.nativeKinds),stationAssetRoom:undefined};
+  wildNativeWorlds:new Map(live.wildNativeWorlds),nativeKinds:new Map(live.nativeKinds),stationAssetRoom:sameSurface?live.stationAssetRoom:undefined};
  if(room!==roomOf(live)){
   const layer=expeditionActorsFor(g,room);
   view.enemies=layer?layer.enemies:room==='diagon'?[]:room===HOLLOW_ROOM?live.hollowActors?.enemies:
@@ -49,7 +53,7 @@ function landingWorld(g,room){
      roomOf(live)===HOLLOW_ROOM?live.hollowSurfaceActors?.enemies:live.wildBiomeRoomActors?.surface?.enemies;
  }
  if(room) view.house=null;
- else syncStationAssets(view);
+ else if(!sameSurface)syncStationAssets(view);
  return view;
 }
 
@@ -80,8 +84,8 @@ function groundLandings(view,anchor,travellers,reserved=[],firstPoint,limit,{acc
  return placements;
 }
 
-export function planWildGroundArrivals(g,room,anchor,travellers,limit,{occupied=[],...options}={}){
- const view=landingWorld(g,room);
+export function planWildGroundArrivals(g,room,anchor,travellers,limit,{occupied=[],reuseSurface=false,...options}={}){
+ const view=landingWorld(g,room,reuseSurface);
  const reserved=expeditionPlayers(g).filter(p=>expeditionRoom(g,p)===room&&expeditionReality(g,p)===expeditionReality(g)&&!travellers.includes(p));
  const landingOptions=hogwartsMap(room)&&travellers.some(actor=>g.players.includes(actor))
   ?{...options,accept:point=>(!options.accept||options.accept(point))&&hogwartsExitClear(room,point.x,point.y,view.trainTest.time,view.trainTest.design)}

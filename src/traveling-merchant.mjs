@@ -1,3 +1,4 @@
+import {normalizeMapleIceCreamMerchant} from './maple-visits.mjs';
 import {ITEMS,BACKPACK_SLOTS,canGive,give,sellValue,MARLOW_EQUIPMENT} from './items.mjs';
 import {protectedItem} from './field-systems.mjs';
 import {drawTorchFlame} from './torch-flame.mjs';
@@ -8,6 +9,7 @@ import {emporiumOwlOffer,owlAdoptionReason,purchaseEmporiumOwl} from './owl-comp
 import {drawWaterActor} from './actor-water-art.mjs';
 import {drawPintoHorse} from './pinto-horse-art.mjs';
 import {atAlleyCounter} from './diagon-alley.mjs';
+import {atZonkoCounter,zonkoMerchant} from './hogsmeade.mjs';
 export function merchantSites(g){
  const queue=[[25,25]],seen=new Set(['25:25']),sites=[];
  for(let i=0;i<queue.length;i++){const [tx,ty]=queue[i],x=tx*32+16,y=ty*32+16;
@@ -35,7 +37,7 @@ export function tickMerchant(g,dt){
  const h=m.horse;if(h){const gap=Math.hypot(h.x-m.x,h.y-m.y);if(gap>44)walk(h,m.x-(m.faceX||1)*35,m.y-(m.faceY||0)*35,25,14);else h.moving=false;}
 }
 export function openMerchant(g,p){if(p.fate)return false;const m=g.merchant;if(!m||p.room||Math.hypot(p.x-m.x,p.y-m.y)>65)return false;p.ui={shop:'merchant',panel:'stock',index:0,page:0,notice:'“Mind the horse. She counts your change.”'};return true;}
-export const merchantFor=(g,p)=>p.ui?.sundae?g.trainTest?.finalGame?.scoopMerchant:p.ui?.alleyShop?g.trainTest?.alleyMerchants?.[p.ui.alleyShop]:p.ui?.trainTailor?g.trainTest?.tailor:g.merchant;
+export const merchantFor=(g,p)=>p.ui?.zonkoMerchant?zonkoMerchant(g,p):p.ui?.sundae?normalizeMapleIceCreamMerchant(g.trainTest?.finalGame?.scoopMerchant):p.ui?.alleyShop?g.trainTest?.alleyMerchants?.[p.ui.alleyShop]:p.ui?.trainTailor?g.trainTest?.tailor:g.merchant;
 // Only Marlow's existing free-roaming camp explicitly offers a fish premium.
 const vendorFor=(g,p)=>merchantFor(g,p)===g.merchant&&g.merchant?.name==='Marlow Moss'?'marlow':undefined;
 export function merchantRows(g,p){
@@ -55,11 +57,12 @@ export function merchantPurchaseReason(p,item,price,g){
 }
 export function merchantAction(g,p,action){
  const u=p.ui;if(u?.shop!=='merchant')return false;const m=merchantFor(g,p);
- const inReach=m&&(u.sundae?p.scoopShop:u.alleyShop?atAlleyCounter(g,p,u.alleyShop):Math.hypot(p.x-m.x,p.y-m.y)<=100);
+ const inReach=m&&(u.zonkoMerchant?atZonkoCounter(g,p):u.sundae?p.scoopShop:u.alleyShop?atAlleyCounter(g,p,u.alleyShop):Math.hypot(p.x-m.x,p.y-m.y)<=100);
  if(!inReach||action==='close'||p.room){p.ui=null;return true;}
+ if(m.zonko&&u.panel!=='stock')u.panel='stock';
  const rows=merchantRows(g,p),at=Math.max(0,rows.findIndex(row=>row.index===u.index));
  if(action.startsWith('panel:')||action==='tab'||action==='panel'||action==='panelNext'||action==='panelPrev'){
-  const tabs=m.trainTailor?['stock']:['stock','pack','buyback'];u.panel=action.startsWith('panel:')?action.slice(6):tabs[(tabs.indexOf(u.panel)+(action==='panelPrev'?2:1))%3];
+  const tabs=m.trainTailor||m.buyOnly?['stock']:['stock','pack','buyback'];u.panel=action.startsWith('panel:')?action.slice(6):tabs[(tabs.indexOf(u.panel)+(action==='panelPrev'?2:1))%3];
   if(!tabs.includes(u.panel))u.panel='stock';u.index=merchantRows(g,p)[0]?.index??0;u.page=0;u.notice='';
  }
  else if(action.startsWith('select:')){const n=Number(action.slice(7));if(rows.some(row=>row.index===n))u.index=n;}
@@ -85,7 +88,7 @@ export function merchantAction(g,p,action){
     u.notice=`${owl.name} is your companion. Open Companion care to give it a name.`;
    }else{
    if(!give(p.inventory,entry.item.type,entry.item.qty,BACKPACK_SLOTS,entry.item))return true;
-   p.coins-=entry.price;if(m.alleyShop){const receipt=((g.trainTest.alleyPurchases??={})[p.id]??={spent:0,gold:0,items:[],delta:{}});receipt.baseline??={};receipt.baseline[entry.item.type]??=p.inventory.filter(a=>a?.type===entry.item.type).reduce((n,a)=>n+a.qty,0)-entry.item.qty;receipt.spent+=entry.price;receipt.delta[entry.item.type]=(receipt.delta[entry.item.type]||0)+entry.item.qty;}else if(m.trainTailor&&!m.sundae){const receipt=((g.trainTest.tailorPurchases??={})[p.id]??={spent:0,items:[]});receipt.spent+=entry.price;receipt.items.push(structuredClone(entry.item));}if(entry.seller)m.stock.splice(u.index,1);u.index=Math.min(u.index,Math.max(0,m.stock.length-1));u.page=Math.floor(u.index/8);u.notice=m.sundae?'Ice cream added to backpack.':m.trainTailor?'A fine fit. Safe travels to Hogwarts!':'“A fine trade. Try not to get eaten.”';
+   p.coins-=entry.price;if(m.alleyShop){const receipt=((g.trainTest.alleyPurchases??={})[p.id]??={spent:0,gold:0,items:[],delta:{}});receipt.baseline??={};receipt.baseline[entry.item.type]??=p.inventory.filter(a=>a?.type===entry.item.type).reduce((n,a)=>n+a.qty,0)-entry.item.qty;receipt.spent+=entry.price;receipt.delta[entry.item.type]=(receipt.delta[entry.item.type]||0)+entry.item.qty;}else if(m.trainTailor&&!m.sundae){const receipt=((g.trainTest.tailorPurchases??={})[p.id]??={spent:0,items:[]});receipt.spent+=entry.price;receipt.items.push(structuredClone(entry.item));}if(entry.seller)m.stock.splice(u.index,1);u.index=Math.min(u.index,Math.max(0,m.stock.length-1));u.page=Math.floor(u.index/8);u.notice=m.zonko?'Wrapped and ready.':m.sundae?'Ice cream added to backpack.':m.trainTailor?'A fine fit. Safe travels to Hogwarts!':'“A fine trade. Try not to get eaten.”';
    }
   }const remaining=merchantRows(g,p);if(!remaining.some(row=>row.index===u.index))u.index=remaining[Math.min(at,remaining.length-1)]?.index??0;
   u.tradeSerial=(u.tradeSerial||0)+1;m.revision++;g.uiRevision=(g.uiRevision||0)+1;g.onSound?.(u.panel==='pack'?'sell':'purchase',p);g.persist?.();

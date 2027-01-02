@@ -19,4 +19,4 @@ export function trainSkill(p,id) {
   p.field.trainingPoints--; (p.field.skills??={})[id]=rank+1;
   return `${skill.name} upgraded.`;
 }
-export const SCROLL_BOSSES = new Set(['skeleton_boss','necromancer','dragon','gorilla','golem','krampus','frost_skeleton_mage','dreadmane_lion','oathless_captain','grim_reaper']);
+export const SCROLL_BOSSES = new Set(['skeleton_boss','necromancer','dragon','gorilla','gorilla_modern','golem','krampus','frost_skeleton_mage','dreadmane_lion','oathless_captain','grim_reaper']);

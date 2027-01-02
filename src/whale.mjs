@@ -1,7 +1,7 @@
 import {dispatchDialogueInput} from './dialogue-input.mjs';
 import {steerOceanWhale,initialWhalePursuit,WHALE_PURSUIT} from './ocean-whale-pursuit.mjs';
 import {requestPartyTravel,togetherParty} from './party-travel.mjs';
-import {whaleDeepWater,whaleWaterRegion,WHALE_WATERS,randomWhaleShore,isWhaleShore} from './whale-waters.mjs';
+import {whaleDeepWater,whaleWaterRegion,WHALE_WATERS,randomWhaleShore,isWhaleShore,randomWhaleShoreHint,prefetchWhaleShore} from './whale-waters.mjs';
 import {whaleBoatBlocked,whaleWaterWalkable,whaleDeckWalkable,whaleCabinWalkable,WHALE_LADDER,WHALE_DOOR,WHALE_FISHING,WHALE_BARREL} from './whale-layout.mjs';
 import {DEFAULT_APPEARANCE} from './appearance.mjs';
 import {startFlooTravel} from './floo-travel.mjs';
@@ -46,6 +46,7 @@ function ensureRoom(g){
 }
 export function enterWhale(g,p,{visit=false,index=0}={}){
  ensureRoom(g);
+ if(!visit)prefetchWhaleShore(g,p.whaleShore);
  const state=g.trainTest||g;state.whaleStartedAt??=clock(g);
  p.whaleReturn??={x:p.x,y:p.y};
  Object.assign(p,{room:WHALE_ROOM,roomX:visit?420+index%4*24:180,roomY:visit?280+Math.floor(index/4)*11:350,whaleDeck:visit,whaleCabin:visit,ui:null,swimming:!visit,diveDepth:0,jumpHeight:0,groundHeight:0,charge:0,moving:false});
@@ -58,7 +59,7 @@ export function washAshore(g,p,dead=false,{source='whale',safeOverride=null,pers
  let safe=safeOverride||cached;
  if(!safeOverride&&g.trainTest){
   safe=dead?randomWhaleShore(g,p):cached&&Number.isFinite(cached.x)&&Number.isFinite(cached.y)
-   ?planWildGroundArrivals(g,null,cached,[p],160)?.[0]:null;
+   ?planWildGroundArrivals(g,null,cached,[p],160,{reuseSurface:true})?.[0]:null;
   if(!safe)safe=randomWhaleShore(g,p);
  }else safe??=p.whaleReturn;
  if(!safe)return false;
@@ -147,7 +148,7 @@ export function tickWhaleOcean(g,p,dt,{evade=false}={}){
  }else{
   if(!eligible||evade)return;
   const start=initialWhalePursuit(p,water);if(!start)return;
-  if(!p.whaleShore||!isWhaleShore(d,p.whaleShore)){p.whaleShore=randomWhaleShore(g,p);if(!p.whaleShore)return;}
+  if(!p.whaleShore||!isWhaleShore(d,p.whaleShore)){p.whaleShore=randomWhaleShoreHint(g,p);if(!p.whaleShore)return;}
   hunt=p.whaleHunt={version:2,phase:'approach',age:0,...start,region:region.id,depth:0,breachAge:0};
   liveWhaleHunts.add(hunt);
   g.message?.('A tremendous shadow approaches beneath the water. Keep swimming toward the shallows!');
@@ -295,7 +296,7 @@ export function whaleDialogueAction(g,p,action){
    // Plan all distinct dry landing positions before requesting agreement. No
    // player leaves the whale if the party cannot be placed together safely.
    const group=expeditionPlayers(g),safe=p.whaleShore||randomWhaleShore(g,p)||p.whaleReturn;
-   const points=safe&&(g.trainTest?planWildGroundArrivals(g,null,safe,group,160):group.map((q,i)=>({x:safe.x+i*20,y:safe.y})));
+   const points=safe&&(g.trainTest?planWildGroundArrivals(g,null,safe,group,160,{reuseSurface:true}):group.map((q,i)=>({x:safe.x+i*20,y:safe.y})));
    if(!points){u.notice='The current is too rough for everyone to reach shore safely.';return true;}
    const arrivals=Object.fromEntries(group.map((q,i)=>[q.id,points[i]])),key='whale-escape:'+p.id+':'+clock(g);p.ui=null;
    return requestPartyTravel(g,p,'whale-escape','escape the whale',players=>{for(const q of players){q.whaleEscapeSequence={age:0,party:key,arrivals};q.moving=false;}},{canJoin:q=>inWhale(q)&&q.whaleCabin&&!q.whaleFall&&!q.whaleClimb,onCancel:()=>{p.ui=u;}});

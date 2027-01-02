@@ -1,3 +1,4 @@
+import {prefetchHomesteadRoofRasters,bakedHomesteadRoof} from './homestead-roof-rasters.mjs';
 import {daylight} from './night-cycle.mjs';
 import {roofDamage,drawRoofFragments,clipRoofDamage,paintBrokenEdges} from './house-roof-damage.mjs';
 const cache=new Map();let pixels=0;
@@ -144,17 +145,18 @@ export function houseRoofCacheStats(){return {surfaces:cache.size,pixels,limit:M
 // World-depth of a roof is its ground-level front wall, not its raised eave.
 export const houseRoofDepth=f=>f.y+f.h+.5;
 export function houseRoofSubjects(g,visible=()=>true){
+ prefetchHomesteadRoofRasters(g.house);
  return visibleRoofGeometry(g).filter(({floor})=>visible({x:floor.x+floor.w/2,y:floor.y+floor.h/2},Math.hypot(floor.w,floor.h)/2+120))
   .map(geometry=>({geometry,depth:houseRoofDepth(geometry.floor)}));
 }
 export function drawHouseRoofGeometry(c,geometry,lights=false){
  const {floor}=geometry;
- const b=geometry.bounds,key=JSON.stringify([b,geometry.eaves,floor.roofColors]);let entry=cache.get(key);
- if(!entry&&typeof document!=='undefined'&&b.w*b.h<=MAX_PIXELS){
+ const b=geometry.bounds,key=JSON.stringify([b,geometry.eaves,floor.roofColors]);let entry=cache.get(key);const baked=!entry&&bakedHomesteadRoof(key);
+ if(!entry&&!baked&&typeof document!=='undefined'&&b.w*b.h<=MAX_PIXELS){
   const canvas=document.createElement('canvas');canvas.width=Math.ceil(b.w);canvas.height=Math.ceil(b.h);const p=canvas.getContext('2d');p.translate(-b.x,-b.y);paintRoof(p,geometry);entry={canvas,pixels:canvas.width*canvas.height};
   while(cache.size&&(cache.size>=8||pixels+entry.pixels>MAX_PIXELS)){const first=cache.keys().next().value;pixels-=cache.get(first).pixels;cache.delete(first);}cache.set(key,entry);pixels+=entry.pixels;
  }
- c.save();clipRoofDamage(c,geometry);c.imageSmoothingEnabled=false;if(entry)c.drawImage(entry.canvas,b.x,b.y);else paintRoof(c,geometry);if(lights)drawRoofChristmasLights(c,geometry);c.restore();
+ c.save();clipRoofDamage(c,geometry);c.imageSmoothingEnabled=false;if(entry)c.drawImage(entry.canvas,b.x,b.y);else if(baked)c.drawImage(baked,b.x,b.y);else paintRoof(c,geometry);if(lights)drawRoofChristmasLights(c,geometry);c.restore();
  paintBrokenEdges(c,geometry);
 }
 export function drawHouseRoofLightGeometry(c,g,geometry){

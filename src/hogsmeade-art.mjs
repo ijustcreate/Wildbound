@@ -8,7 +8,8 @@ import {boggartBunnyPoint,drawBoggartBunny,drawBoggartCabinet,drawBoggartRelease
 import {flooFireTint} from './floo-travel.mjs';
 import {drawThreeBroomsticksFacade,drawThreeBroomsticksHearth,drawThreeBroomsticksRoof,drawThreeBroomsticksThreshold,drawThreeBroomsticksWalls,paintThreeBroomsticksFloor,paintThreeBroomsticksProp} from './three-broomsticks-art.mjs';
 import {TAROT_WITCH} from './tarot-reading.mjs';
-import {drawTavernPatronStool,THREE_BROOMSTICKS_PATRONS} from './three-broomsticks-patrons.mjs';
+import {drawTavernPatronStool,tavernPatrons,tavernSpeech} from './three-broomsticks-patrons.mjs';
+import {speechMouth} from './dialogue-mouth.mjs';
 
 const materials={
  oak:['#3a2c24','#5e4330','#855c3d','#ab8253','#dcc18a'],rust:['#402c2b','#694542','#975d4b','#bc7f63','#e9b586'],
@@ -356,14 +357,18 @@ export function hogsmeadeSubjects(g,visible){
 
 function queueTavernPatrons(result,g,visible){
  const party=g.players.filter(player=>player.hp>0&&!player.room&&!player.trainRide);
- for(const npc of [...THREE_BROOMSTICKS_PATRONS,TAROT_WITCH]){
+ const visitors=tavernPatrons(g),speech=tavernSpeech(g);
+ const readerSeat={x:HOGSMEADE_BUILDINGS[0].x-54,y:HOGSMEADE_BUILDINGS[0].y+25};
+ result.push({depth:readerSeat.y-1,paint:c=>drawTavernPatronStool(c,readerSeat)});
+ for(const base of [...visitors,TAROT_WITCH]){
+  const npc=speech?.npc===base?{...base,speechMouth:speechMouth(speech.text,speech.elapsed)}:base;
   if(!visible(npc,64))continue;
-  if(npc.id===TAROT_WITCH.id)result.push({depth:HOGSMEADE_BUILDINGS[0].y+31.4,paint:c=>{
-   const x=HOGSMEADE_BUILDINGS[0].x-84,y=HOGSMEADE_BUILDINGS[0].y+13;
-   c.fillStyle='#37292a';c.fillRect(x-5,y-2,10,7);c.fillStyle='#bba17b';c.fillRect(x-4,y-3,8,6);c.fillStyle='#544c4f';c.fillRect(x-3,y-3,6,4);c.fillStyle='#c7a773';c.fillRect(x-1,y-2,2,2);
-  }});
-  if(npc.seat!=='bench'&&npc.seat!=='table-stool')result.push({depth:npc.y-1,paint:c=>drawTavernPatronStool(c,npc)});
+  // The reader’s face-up spread is painted on the actual cached tabletop.
+  if(!npc.moving&&npc.seat!=='bench'&&npc.seat!=='table-stool'&&npc.seat!=='reader-stool')result.push({depth:npc.y-1,paint:c=>drawTavernPatronStool(c,npc)});
   result.push({depth:npc.y,npc});
+  if(speech?.npc===base&&party.some(player=>Math.hypot(player.x-npc.x,player.y-npc.y)<115)){
+   result.push({depth:HOGSMEADE_BUILDINGS[0].y+HOGSMEADE_BUILDINGS[0].h/2+2,paint:c=>{const inn=HOGSMEADE_BUILDINGS[0],w=pixelChatTextWidth(speech.text)+12,left=inn.x-inn.w/2+5,right=inn.x+inn.w/2-5,x=Math.round(Math.max(left,Math.min(right-w,npc.x-w/2))),y=Math.round(npc.y-55);c.fillStyle='#302b29ed';c.fillRect(x,y,w,15);c.fillStyle='#b99a6c';c.fillRect(x,y,w,1);c.fillRect(x,y+14,w,1);const pointer=Math.max(x+3,Math.min(x+w-4,Math.round(npc.x)));c.fillRect(pointer-1,y+15,3,2);c.fillRect(pointer,y+17,1,2);text(c,speech.text,x+w/2,y+4,'#f4e4c3');}});
+  }
   if(party.some(player=>Math.hypot(player.x-npc.x,player.y-npc.y)<25)){
    result.push({depth:npc.y+.2,paint:c=>text(c,npc.name,npc.x,npc.y-36,'#f1dbb0')});
   }

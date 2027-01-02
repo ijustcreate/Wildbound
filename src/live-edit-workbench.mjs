@@ -168,7 +168,7 @@ export class PlacementWorkbench {
     this.zoomLabel.textContent=Math.round((this.view.mapZoom??this.view.zoom)*1000)/10+'%';
     this.navigationHint.textContent=this.overview?
       (this.e.painting?'Drag to paint · Alt-click to zoom here':'Click to zoom here · Gold marks your character'):
-      'Scroll to zoom here · Middle-drag to pan';
+      'Scroll to zoom here · Right-drag to pan';
   }
   resetCamera(){
     this.fitted=false;
@@ -402,9 +402,15 @@ export class PlacementWorkbench {
         this.e.message='';
       }
       this.e.refresh();
-    }),node('small', 'Middle-drag to pan the expanded view. Scroll to zoom.'));
+    }),node('small', 'Right-drag to pan the expanded view. Scroll to zoom.'));
+    this.e.canvas.addEventListener('contextmenu',ev=>{if(this.e.active)ev.preventDefault();});
     this.e.canvas.addEventListener('pointerdown', (ev) => {
-      if (!this.e.active || (!this.outdoors&&!this.view.expand) || ev.button !== 1 || this.e.gesture) return;
+      if (!this.e.active || ![1,2].includes(ev.button) || this.e.gesture || ev.button===1&&!this.outdoors&&!this.view.expand) return;
+      if(!this.outdoors&&!this.view.expand&&ev.button===2){
+        const {camera}=this.e.getContext().renderer;
+        this.view.expand=true;this.expandInput.checked=true;this.view.focus={x:camera.x,y:camera.y};
+        this.syncView();this.updateNavigation();
+      }
       if(this.outdoors&&!this.view.mapZoom){
         const {camera}=this.e.getContext().renderer;
         this.setCamera(camera,camera.zoom);

@@ -127,9 +127,80 @@ export function drawMoistLightScatter(c,g,camera,w,h,viewer,wet){
  for(const v of m.list){c.save();c.translate(Math.round(v.x),Math.round(v.y));c.rotate(v.angle);c.globalAlpha=v.alpha*.72*(.89+.11*Math.sin((g.time||0)*2.2+v.x));c.drawImage(localArt,-v.size/2,-v.size*.37,v.size,v.size*.75);c.restore();}
  c.restore();return m.list.length;
 }
-function flareAperture(c,x,y,r,color){
- c.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3+.2,px=x+r*Math.cos(a),py=y+r*Math.sin(a);if(i)c.lineTo(px,py);else c.moveTo(px,py);}c.closePath();c.fillStyle=color;c.fill();
+// A lens ghost is the image of a six-bladed aperture.  The hexagonal
+// signed distance (max of its three mirrored support planes) gives a
+// constant-width optical edge even at the corners.  Chromatic aberration
+// radially separates wavelengths: red outside, violet inside.  Bake each
+// modest native raster once; four small sprite draws replace the former
+// flat polygon ghosts, with no extra screen pass or frame allocations.
+const prismGhosts=Object.freeze([
+ {axis:.38,radius:.025,angle:.20,alpha:.90,size:26,phase:.13},
+ {axis:.84,radius:.043,angle:.24,alpha:.72,size:42,phase:.41},
+ {axis:1.34,radius:.065,angle:.17,alpha:.60,size:58,phase:.67},
+ {axis:1.66,radius:.108,angle:.29,alpha:.42,size:90,phase:.92},
+]);
+const prismSpectrum=[[255,68,68],[255,155,61],[255,229,80],[78,225,121],[52,201,255],[88,113,255],[215,72,246]];
+let prismArt;
+function makePrismGhost(spec){
+ const n=spec.size,cv=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(n,n):document.createElement('canvas');
+ cv.width=cv.height=n;const c=cv.getContext('2d'),im=c.createImageData(n,n),d=im.data;
+ const ca=Math.cos(spec.angle),sa=Math.sin(spec.angle),radius=n*.445,inradius=radius*Math.sqrt(3)/2;
+ // A narrow, slightly enlarged red channel at the outer edge and a
+ // contracted violet channel at the inner edge.  Rim width is measured in
+ // native pixels, not arbitrary screen-space gradient percentages.
+ const dispersion=Math.max(1.1,Math.min(2.15,radius*.068)),band=dispersion*2.5;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const ax=x+.5-n/2,ay=y+.5-n/2,rx=ax*ca+ay*sa,ry=-ax*sa+ay*ca;
+  const sd=Math.max(Math.abs(rx),Math.abs(rx*.5+ry*.866025404),Math.abs(rx*.5-ry*.866025404))-inradius;
+  const u=clamp((dispersion-.4-sd)/(band-.8)),i=Math.min(6,Math.floor(u*6)),j=Math.min(6,i+1),f=u*6-i;
+  const edge=smooth((sd+band-dispersion+.7)/1.1)*(1-smooth((sd-dispersion+.55)/1.25));
+  const inward=smooth((-sd-.2)/Math.max(2,radius*.32)),fill=inward*.055;
+  const phase=Math.atan2(ay,ax),asym=.66+.34*(.5+.5*Math.cos(phase-spec.phase*Math.PI*2));
+  const haze=Math.exp(-(((sd-dispersion*.45)/(dispersion+1.3))**2))*.055;
+  const alpha=edge*.62*asym+fill+haze;
+  if(alpha<.004)continue;
+  const k=(y*n+x)*4,chromatic=edge/(edge+fill+haze+.001);
+  for(let ch=0;ch<3;ch++)d[k+ch]=Math.round((prismSpectrum[i][ch]*(1-f)+prismSpectrum[j][ch]*f)*chromatic+[235,220,209][ch]*(1-chromatic));
+  d[k+3]=Math.round(clamp(alpha)*255);
+ }
+ c.putImageData(im,0,0);return cv;
 }
+function drawPrismGhosts(c,sx,sy,dx,dy,span,gain){
+ prismArt??=prismGhosts.map(makePrismGhost);
+ c.imageSmoothingEnabled=false;
+ for(let i=0;i<prismGhosts.length;i++){
+  const s=prismGhosts[i],r=span*s.radius,extent=2*r/.89;
+  if(r<1.5)continue;
+  c.globalAlpha=gain*s.alpha;
+  c.drawImage(prismArt[i],Math.round(sx+dx*s.axis-extent/2),Math.round(sy+dy*s.axis-extent/2),Math.max(1,Math.round(extent)),Math.max(1,Math.round(extent)));
+ }
+}
+const prismShelterViews=new WeakMap();
+function prismVisibility(c,g,viewer,bow,camera,w,h){
+ if(camera.zoom<.25||!bow)return false;
+ const width=Math.round(SIZE*bow.scale),height=Math.round(HEIGHT*bow.scale),x=Math.round(bow.x-width/2),y=Math.round(bow.y-height*.54),z=camera.zoom;
+ if(x+width<camera.x-w/(z*2)||x>camera.x+w/(z*2)||y+height<camera.y-h/(z*2)||y>camera.y+h/(z*2))return false;
+ // A viewport can intersect the broad transparent sprite rectangle yet
+ // contain no arc. Bound the actual elliptical spectral band, including
+ // feathered feet; no ghost suddenly appears in a clear interior pan.
+ const l=Math.max(0,(camera.x-w/(2*z)-x)*SIZE/width),r=Math.min(SIZE,(camera.x+w/(2*z)-x)*SIZE/width);
+ const t=Math.max(0,(camera.y-h/(2*z)-y)*HEIGHT/height),b=Math.min(HEIGHT*.91+22,(camera.y+h/(2*z)-y)*HEIGHT/height);
+ if(r<=l||b<=t)return false;
+ const cx=SIZE/2,cy=HEIGHT*.91;
+ const nx=Math.max(l-cx,cx-r,0)/178,ny=Math.max(t-cy,cy-b,0)/168;
+ const fx=Math.max(Math.abs(l-cx),Math.abs(r-cx))/178,fy=Math.max(Math.abs(t-cy),Math.abs(b-cy))/168;
+ const visibility=smooth((1.075-Math.hypot(nx,ny))/.12)*smooth((Math.hypot(fx,fy)-.875)/.12);
+ if(visibility<.001)return false;
+ // The real roof floor is also dry if an actor's room flag has not yet
+ // been set by a doorway transition. Reuse the existing shelter geometry.
+ const tick=Math.floor((g.time||0)*2),key=g.trainTest?.design;let view=prismShelterViews.get(c);
+ if(!view||view.game!==g||view.key!==key||view.tick!==tick||Math.abs(view.x-camera.x)>48||Math.abs(view.y-camera.y)>48||view.zoom!==z||view.w!==w||view.h!==h){
+  const b=weatherBounds(camera,w,h);b.left-=60;b.right+=60;b.top-=60;b.bottom+=60;
+  view={game:g,key,tick,x:camera.x,y:camera.y,zoom:z,w,h,roofs:weatherShelters(g,b)};prismShelterViews.set(c,view);
+ }
+ return view.roofs.some(s=>contains(s.floor,viewer.x,viewer.y))?0:visibility;
+}
+
 // View-space optical bloom on the sun-to-lens axis, separate from the
 // world-anchored bow. The existing depth pass remains crisp beneath it.
 export function drawRainbowOptics(c,g,camera,w,h,viewer){
@@ -147,9 +218,6 @@ export function drawRainbowOptics(c,g,camera,w,h,viewer){
  // wash, no automatic flare without a true clearing window.
  const streak=c.createLinearGradient(sx-span*.52,sy,sx+span*.52,sy);streak.addColorStop(0,'#fff2bf00');streak.addColorStop(.5,'#fff2bf52');streak.addColorStop(1,'#fff2bf00');
  c.fillStyle=streak;c.fillRect(sx-span*.52,sy-1,span*1.04,2);
- flareAperture(c,sx+dx*.38,sy+dy*.38,span*.022,'#ffe3a559');
- flareAperture(c,sx+dx*.84,sy+dy*.84,span*.041,'#c2e7bc22');
- flareAperture(c,sx+dx*1.34,sy+dy*1.34,span*.062,'#a3d6ee27');
- flareAperture(c,sx+dx*1.66,sy+dy*1.66,span*.11,'#e9a9b318');
+ const visibility=prismVisibility(c,g,viewer,bow,camera,w,h);if(visibility)drawPrismGhosts(c,sx,sy,dx,dy,span,gain*visibility);
  c.restore();return true;
 }

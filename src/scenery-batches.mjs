@@ -1,3 +1,4 @@
+import {blackHoleVegetation,blackHoleTreeRoot} from './black-hole-wand.mjs';
 import {isTallCrop} from './wheat-grass.mjs';
 // Batch distant scenery in depth order. Every live subject and any tree whose
 // opacity depends on a nearby actor ends a run, preserving native occlusion.
@@ -46,7 +47,7 @@ export function sceneryBatches(renderer,g,t,objects,paint){
  if(t.sceneryBatchStats?.frame!==renderer.frameSerial)t.sceneryBatchStats={frame:renderer.frameSerial,builds:0,hits:0,live:0};const metrics=t.sceneryBatchStats;
  const moving=movingFootprints(objects),runs=[];let list=[],band=null;
  const flush=()=>{if(list.length)runs.push(list);list=[];};
- for(const o of objects){const p=o.tree,b=Math.floor(o.depth/BAND),live=!p||o.canopyFade||p.eastwoodPart||p.forestSilk||p.forestFixture||p.graveyard&&t.viewZoom>=.42||p.falling||p.burning||Number.isFinite(p.bushBurnAt)||p.harvest||p.chipped||p.depleted||isTallCrop(p)||p.kind==='bush'&&renderer.camera.zoom>=.55||['campfire','torch','grave_candles','spirit_lamp','wild_campsite'].includes(p.kind)||touchesMovingObject(moving,o);
+ for(const o of objects){const p=o.tree,b=Math.floor(o.depth/BAND),live=!p||(/tree|palm/.test(p.kind)&&blackHoleVegetation(g,p.x,blackHoleTreeRoot(p)))||o.canopyFade||p.eastwoodPart||p.forestSilk||p.forestFixture||p.graveyard&&t.viewZoom>=.42||p.falling||p.burning||Number.isFinite(p.bushBurnAt)||p.harvest||p.chipped||p.depleted||isTallCrop(p)||p.kind==='bush'&&renderer.camera.zoom>=.55||['campfire','torch','grave_candles','spirit_lamp','wild_campsite'].includes(p.kind)||touchesMovingObject(moving,o);
   if(live){flush();runs.push(o);band=null;}else{if(band!==b)flush();band=b;list.push(o);}
  }flush();t.sceneryBands??=new Map();t.sceneryBandBytes??=0;const output=[];
  for(const run of runs){if(!Array.isArray(run)){output.push(run);continue;}if(run.length<3){metrics.live+=run.length;output.push(...run);continue;}

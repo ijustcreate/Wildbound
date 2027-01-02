@@ -6,11 +6,11 @@ import {friendlyIceTarget} from './frost-prison.mjs';
 import {clearShot} from './navigation.mjs';
 import {arenaCanFight,arenaShotPermit,inDiagonArena} from './diagon-arena-layout.mjs';
 import {hogwartsDuelTargetRule} from './hogwarts-duelling-rules.mjs';
-import {backyardCombatBall} from './backyard-ball.mjs';
+import {backyardCombatBalls} from './backyard-ball.mjs';
 export const CHARM_SECONDS=5,CHARM_GRACE=2,CHARM_KISS_LIMIT=16;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const isCharmed=p=>Number.isFinite(p?.succubusCharm?.remaining)&&p.succubusCharm.remaining>0&&p.hp>0&&!p.room;
-export function charmOwner(g,p){return (g.enemies||[]).find(e=>e.id===p.succubusCharm?.owner&&e.kind==='succubus'&&e.hp>0&&e.faction!=='ally');}
+export function charmOwner(g,p){return (g.enemies||[]).find(e=>e.id===p.succubusCharm?.owner&&['succubus','succubus_humanoid'].includes(e.kind)&&e.hp>0&&e.faction!=='ally');}
 export function clearCharm(p,grace=true){
  if(!p.succubusCharm)return false;delete p.succubusCharm;
  if(grace)p.charmGrace=CHARM_GRACE;
@@ -18,7 +18,7 @@ export function clearCharm(p,grace=true){
  return true;
 }
 export function applyCharm(g,p,owner){
- if(!g.players.includes(p)||p.hp<=0||p.room||p.invincible||p.invuln>0||p.charmGrace>0||isCharmed(p)||owner?.kind!=='succubus'||owner.hp<=0||owner.faction==='ally')return false;
+ if(!g.players.includes(p)||p.hp<=0||p.room||p.invincible||p.invuln>0||p.charmGrace>0||isCharmed(p)||!['succubus','succubus_humanoid'].includes(owner?.kind)||owner.hp<=0||owner.faction==='ally')return false;
  p.succubusCharm={owner:owner.id,remaining:CHARM_SECONDS,attackCooldown:.6};
  p.ui=null;p.consumeInput=false;p.charge=0;p.blocking=false;p.bowAiming=false;p.dashTime=0;p.slideX=p.slideY=0;p.previousInput={};delete p.queuedAttack;
  g.message?.(`${p.name} is charmed for 5 seconds! Dodge the hearts; defeat her to break the spell.`);return true;
@@ -44,7 +44,7 @@ export function charmCanTarget(g,source,target){
  const player=source?.charmShot!==undefined?null:(g.players||[]).find(p=>p===source||p.id===source?.owner);
  const controlled=source?.charmShot??isCharmed(player);
  if(controlled)return (g.players||[]).includes(target)&&target.id!==(source?.owner??player?.id)&&!isCharmed(target);
- if(isCharmed(target)&&(g.enemies||[]).includes(source))return source.kind==='succubus'&&source.succubusPetFallback===true;
+ if(isCharmed(target)&&(g.enemies||[]).includes(source))return ['succubus','succubus_humanoid'].includes(source.kind)&&source.succubusPetFallback===true;
  return true;
 }
 export function playerCombatTargets(g,source,enemies=g.enemies){
@@ -52,8 +52,8 @@ export function playerCombatTargets(g,source,enemies=g.enemies){
  const ashen=ashenCombatTargets(g,source,enemies);if(ashen!==null)return ashen;
  if(g.trainTest?.design?.activeRoom==='felix-arcade')return []; // Friendly practice only.
  const owner=source?.owner??source?.id;
- const ball=backyardCombatBall(g,source);
-  return [...(enemies||[]),...(ball&&!enemies?.includes(ball)?[ball]:[]),...(g.ghosts||[]).filter(a=>(a.wildTiger||a.rainwright)&&a.faction==='hostile'&&!a.room&&a.hp>0),...(g.players||[]).filter(p=>p.id!==owner&&!p.room&&
+ const balls=backyardCombatBalls(g,source);
+  return [...(enemies||[]),...balls.filter(ball=>!enemies?.includes(ball)),...(g.ghosts||[]).filter(a=>(a.wildTiger||a.rainwright)&&a.faction==='hostile'&&!a.room&&a.hp>0),...(g.players||[]).filter(p=>p.id!==owner&&!p.room&&
    (hogwartsDuelTargetRule(g,source,p)??(inDiagonArena(g)?arenaCanFight(g,source,p):friendlyIceTarget(g,source,p)||g.pvp||isCharmed(p)||source?.charmShot||isCharmed(source))))].filter(e=>
     hogwartsDuelTargetRule(g,source,e)!==false&&!((e.kind==='moonblossom_stalker'||e.wildSlimeRole||e.smokeMonsterRole||e.kind==='drowned_reef'&&Number.isFinite(e.tikiRiseAge))&&e.unattackable)&&samePirateCombatFloor(source,e)&&charmCanTarget(g,source,e));
 }
@@ -73,7 +73,7 @@ export function tickCharmedPlayer(g,p,dt){
 }
 export function tickSuccubusKisses(g,dt){
  const kisses=(g.succubusKisses||[]).slice(-CHARM_KISS_LIMIT);
- for(const k of kisses){const owner=(g.enemies||[]).find(e=>e.id===k.owner&&e.kind==='succubus'&&e.hp>0&&e.faction!=='ally');k.life-=dt;
+ for(const k of kisses){const owner=(g.enemies||[]).find(e=>e.id===k.owner&&['succubus','succubus_humanoid'].includes(e.kind)&&e.hp>0&&e.faction!=='ally');k.life-=dt;
   if(!owner){k.life=0;continue;}
   const steps=Math.max(1,Math.ceil(Math.hypot(k.vx,k.vy)*dt/4));
   for(let n=0;n<steps&&k.life>0;n++){

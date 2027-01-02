@@ -1,3 +1,4 @@
+import {ADA_LOOK,ADA_GEAR} from './modern-npc-looks.mjs';
 import {give} from './items.mjs';
 
 export const EASTER_ORCHARD_BASKET = 'easter-orchard-basket';
@@ -73,7 +74,7 @@ export function interactEasterProp(game, player, prop) {
 export const EASTER_RESIDENTS = Object.freeze([
   {id:'easter-orchard-keeper', name:'Ada Orchardkeeper', title:'Pear orchard keeper',
     line:'The pears need a careful hand. I put a painted egg under the ripe ones for anyone who helps sort the basket.',
-    appearance:{skin:'#965f50',hair:'crop',hairColor:'#5c3942',shirt:'#c98f8d',pants:'#82684d',shoes:'#5e4839',face:'classic'},
+    appearance:{...ADA_LOOK},equipment:{...ADA_GEAR},
     topics:[
       {label:'Where are the painted eggs?', action:'easter-orchard-eggs', reply:'Look beside dark roots in the woods. If you come up short for a prize, sort my basket and I’ll set spare eggs aside for the Bunny.'},
       {label:'Which pears are ready?', action:'easter-orchard-pears', reply:'Golden shoulders, green tips, and soft stems. Lift them gently before you turn the basket.'},

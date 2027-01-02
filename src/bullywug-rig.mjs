@@ -20,7 +20,20 @@ export function bullywugPalette(actor,palette){
 export function defaultBullywugMotion(){const m=defaultShoreGoblinMotion();m.name='Bullywug / frogfolk shore rig';m.frogBody=true;m.palette={...m.palette,...BULLYWUG_PALETTE};return m;}
 export const bullywugMotion=defaultBullywugMotion();
 export function replaceBullywugMotion(m){if(!validateShoreGoblinMotion(m))throw Error('Invalid bullywug rig');const copy=structuredClone(m);copy.frogBody=true;for(const k of Object.keys(bullywugMotion))delete bullywugMotion[k];Object.assign(bullywugMotion,copy);}
+// Actual jump physics owns the world height and landing. Sample existing native
+// pose clips only; no change to anatomy, palette or hostile AI.
+export function bullywugControlledPose(a){
+ if(!a.controlledBy&&!a.allyOwner||a.controlledAttack||a.hp<=0||a.flash>0||a.frozen>0)return a;
+ if(a.jumpHeight>0){
+  const v=a.jumpVelocity||0,peak=Math.max(1,a.jumpPeakHeight||a.jumpHeight),h=Math.max(0,Math.min(1,a.jumpHeight/peak));
+  const progress=v>0?Math.min(.5,(a.jumpAge||0)/.5):.5+(1-h)*.49;
+  return {...a,animationAction:'jump',poseTime:progress,playerFrame:undefined};
+ }
+ if(a.landTime>0)return {...a,animationAction:'jump_land',poseTime:Math.max(0,Math.min(1,1-a.landTime/.22)),playerFrame:undefined};
+ return a;
+}
 export function drawBullywug(c,a,t,m=bullywugMotion,suppliedPose=null){
+ a=bullywugControlledPose(a);
  const palette=bullywugPalette(a,m.palette);
  return drawShoreGoblin(c,a,t,palette===m.palette?m:{...m,palette},suppliedPose);
 }

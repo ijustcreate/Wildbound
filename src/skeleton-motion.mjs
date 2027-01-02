@@ -1,3 +1,4 @@
+import {ARMORED_SKELETON_ARCHER,isSkeletalArcherKind} from './skeleton-equipment.mjs';
 import {tacticalHumanoidAnimation,tacticalHumanoidPose} from './tactical-motion.mjs';
 import {
   defaultPlayerMotion,
@@ -124,12 +125,12 @@ export function drawSkeleton(
   c,
   a,
   time,
-  model = skeletonMotions[a.sprite || a.kind],
+  model = skeletonMotions[a.kind===ARMORED_SKELETON_ARCHER?'archer':a.sprite || a.kind],
   pose = null,
 ) {
-  const kind = model.type,
+  const kind = a.kind===ARMORED_SKELETON_ARCHER?a.kind:model.type,
     gear =
-      kind === "archer"
+      isSkeletalArcherKind(kind)
         ? { hand1: "bow", hand2: "occupied" }
         : kind === "skeleton_wizard"
           ? { hand1: "warlock_staff", chest: "warlock_robe", cape: "warlock_cape", pants: "warlock_trousers", gloves: "warlock_gloves" }
@@ -145,8 +146,19 @@ export function drawSkeleton(
   const costume=SKELETON_COSTUME_KINDS.includes(kind);
   const dressed=costume?ensureSkeletonEquipment({...a,kind,equipment:a.equipment&&{...a.equipment},inventory:a.inventory&&[...a.inventory]}):a;
   const equipment=costume?dressed.equipment:{...gear,...a.equipment};
+  // The old frost mage ID is the acolyte. A distinct boss role uses the
+  // same editable skeleton, preserving existing saves and authored gear.
+  if(kind==='frost_skeleton_mage'){
+    if(!equipment.gloves||equipment.gloves==='skeleton_arms')equipment.gloves='frost_mage_gloves';
+    if(a.frostMageRole==='boss'){
+      if(!equipment.chest||equipment.chest==='skeleton_ribcage')equipment.chest='frost_archmage_robe';
+      if(!equipment.hand1||equipment.hand1==='ice_wand')equipment.hand1='frost_archmage_staff';
+    }
+    c.save();c.globalAlpha*=.20+.035*Math.sin(time*3.4);
+    for(let i=3;i>0;i--){c.fillStyle=i===1?'#97e4ff':'#397eb6';c.beginPath();c.ellipse(0,1,5+i*3,2+i*.8,0,0,Math.PI*2);c.fill();}c.restore();
+  }
   if(equipment.hand1==='skeleton_long_axe')equipment.hand2='occupied';
-  const actor = { ...a, equipment,skeletonCostume:costume,appearance:costume?{skin:'#d4a073',shirt:'#487663',pants:'#665479',shoes:'#493b2d',hair:'crop',hairColor:'#65472f',face:'classic',...a.appearance}:a.appearance };
+  const actor = { ...a, equipment,nativeSkeletalHead:kind===ARMORED_SKELETON_ARCHER||a.nativeSkeletalHead,skeletonCostume:costume,appearance:costume?{skin:'#d4a073',shirt:'#487663',pants:'#665479',shoes:'#493b2d',hair:'crop',hairColor:'#65472f',face:'classic',...a.appearance}:a.appearance };
   if (!a.animationAction) {
     if(a.combatRole&&a.tactics){
       Object.assign(actor,tacticalHumanoidAnimation(actor,model));
@@ -157,7 +169,7 @@ export function drawSkeleton(
       actor.playerFrame = Math.min(1,Math.max(0,1-(a.timer||0)/.65))*(model.clips[actor.animationAction].length-1)*.3;
     } else if (a.attack > 0) {
       actor.animationAction =
-        kind === "archer"
+        isSkeletalArcherKind(kind)
           ? "draw"
           : kind === "skeleton_wizard"
             ? "cast"

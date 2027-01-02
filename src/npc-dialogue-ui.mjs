@@ -1,3 +1,4 @@
+import {BOARD_DISPLACEMENT_TEXT} from './board-displacement-tutorial.mjs';
 import {drawGeometryLessonPanel} from './hogwarts-geometry-art.mjs';
 import {drawCemeteryResident} from './cemetery-resident-art.mjs';
 import {mountUniversalDialogue} from './universal-dialogue.mjs';
@@ -38,6 +39,14 @@ function rewardText(value) {
 
 export function npcDialoguePanel(panel, g, p, button) {
   const u = p.ui, view = npcDialogueView(g, p);
+  if(u.boardDisplacementTutorial){
+    const head=panel.querySelector('header');if(head)head.textContent=p.name+' · Away from the board';
+    const section=el('section','','npc-dialogue-body');section.setAttribute('role','dialog');section.setAttribute('aria-label','Away from the board');section.style.cssText='padding:16px;max-width:420px;line-height:1.5';
+    section.append(el('h2','Away from the board'),el('p',BOARD_DISPLACEMENT_TEXT,'npc-dialogue-text'));
+    const next=button('Continue','board-displacement:continue',()=>npcDialogueAction(g,p,'board-displacement:continue'));next.classList.add('npc-dialogue-choice','selected');section.append(next,el('small',p.device==='keyboard'?'Enter · Continue   Esc · Close':controllerButtonNames(p.controllerFamily||'generic')[0]+' · Continue','npc-dialogue-help'));
+    const close=panel.querySelector('[data-action="close"]');if(close)close.onclick=()=>npcDialogueAction(g,p,'close');
+    panel.append(section);return;
+  }
   panel.classList.toggle('saber-forge-session',!!view?.forge);
   const party=!!u.partyTravel,invite=!!u.flooInvite;
   const inviteTitle=party?'Travel together?':invite?(view?.title||'Travel by Floo Powder'):null;
@@ -59,7 +68,7 @@ export function npcDialoguePanel(panel, g, p, button) {
     close.onclick = () => { if (p.ui === u) npcDialogueAction(g, p, 'close'); };
   }
   panel.classList.toggle('tarot-session',!!view?.tarot);
-  if(view?.tarot){panel.classList.remove('universal-dialogue-panel','ud-rich','ud-travel','ud-twilight','ud-narrow','ud-touch');if(head)head.textContent=p.name+' · TAROT READING';tarotPanel(panel,g,p,view,button,npcDialogueAction);return;}
+  if(view?.tarot){panel.classList.remove('universal-dialogue-panel','ud-rich','ud-travel','ud-twilight','ud-narrow','ud-touch');if(head)head.textContent=view.npc.name+' · Tarot Card Reader';tarotPanel(panel,g,p,view,button,npcDialogueAction);return;}
   if(view?.forge){panel.classList.remove('universal-dialogue-panel','ud-rich','ud-travel','ud-twilight','ud-narrow','ud-touch');if(head)head.textContent=p.name+' · Mirror forge';saberForgePanel(panel,g,p,view,button);return;}
   const box = el('section', '', 'npc-dialogue');
   box.classList.toggle('floo-invite-dialogue',invite||party);

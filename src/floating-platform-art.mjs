@@ -4,7 +4,7 @@ import {wildHomestead} from './wild-homestead-layout.mjs';
 
 // Native-pixel props: short rounded bark cylinders, lighter upper-left cut
 // grain and shaded waterline; the solid pool disc has a teal-and-cream rim
-// and segmented seam. No high-resolution textures or per-frame allocations.
+// and an uninterrupted deck. No high-resolution textures or per-frame allocations.
 const sprites=new Map();
 const poly=(c,points,color)=>pixelPolygon(c,points.map(([x,y])=>({x,y})),color);
 const line=(c,x,y,X,Y,color,width=1)=>pixelLine(c,{x,y},{x:X,y:Y},color,width);
@@ -46,8 +46,7 @@ function raft(c,{rx,ry}){
  poly(c,oval(rx-9,ry-8,-4),'#83c9b9');
  poly(c,[[-rx+2,-2],[-rx+7,-9],[-rx+6,4],[-rx+1,4]],'#e9d7a8');
  poly(c,[[rx-2,-2],[rx-7,-9],[rx-6,4],[rx-1,4]],'#e9d7a8');
- line(c,-rx+8,-ry+5,rx-9,-ry+5,'#f0edc8');line(c,-rx+9,ry-4,rx-9,ry-4,'#477e78');
- line(c,-rx+8,0,rx-8,0,'#5da69e');line(c,0,-ry+8,0,ry-9,'#609f95');
+ line(c,-rx+9,ry-4,rx-9,ry-4,'#477e78');
 }
 function sprite(f){
  const key=f.kind+':'+f.site+':'+f.rx+':'+f.ry;let image=sprites.get(key);if(image)return image;

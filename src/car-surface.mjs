@@ -15,6 +15,7 @@ export const hasDeck=v=>pickup(v)||v.kind==='rv';
 export const deckHeight=v=>pickup(v)?26:24;
 const onDeck=(v,q)=>hasDeck(v)&&!v.submerging&&!v.sink&&gap(q)<=0&&q.along>=(pickup(v)?4:-16);
 export function ridingDeck(v,p){
+ if(v.kind==='rv'&&p.rvCabin===v.id&&p.rvLoftClimb)return !v.submerging&&!v.sink&&!p.vehicleId&&!p.room&&!p.trainRide;
  return (pickup(v)||p.rvCabin===v.id)&&!p.vehicleId&&!p.room&&!p.trainRide&&p.groundHeight===deckHeight(v)&&(p.rvRest==='bed'||onDeck(v,local(v,p.x,p.y)));
 }
 export const RV_ROOF=94;
@@ -119,7 +120,7 @@ export function carActorDepth(vehicles,p,depth,g){
  for(const v of vehicles||[]){
   if(g&&!sameCarEra(g,p,v)||v.sink>=1||p.vehicleId||Math.abs(p.x-v.x)>v.h||Math.abs(p.y-v.y)>v.h)continue;
   const q=local(v,p.x,p.y);
-  if(v.kind==='rv'&&(p.rvClimb?.id===v.id||((p.jumpHeight||p.groundHeight||0)>=RV_ROOF&&gap(q)<45)))return Math.max(depth,v.y+.2);
+  if(v.kind==='rv'&&(p.rvClimb?.id===v.id||p.rvCabin===v.id&&p.rvLoftClimb||((p.jumpHeight||p.groundHeight||0)>=RV_ROOF&&gap(q)<45)))return Math.max(depth,v.y+.2);
   if(v.iceCream&&p.scoopShop)return v.y+.2;
   if(gap(q)>22)continue;
   const above=(p.jumpHeight||p.groundHeight||0)>=hood&&overHood(v,q);

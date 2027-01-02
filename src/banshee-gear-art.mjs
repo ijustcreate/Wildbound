@@ -1,16 +1,20 @@
 // Native-resolution pixels, fitted to the existing humanoid attachment anchors.
 const pixels=(c,a={x:0,y:0})=>(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(a.x+x),Math.round(a.y+y),w,h);};
 export function bansheeHood(c,h,d,p){
- const r=pixels(c,h),back=d>=3&&d<=5,side=d===2||d===6;
- r(-2,-11,5,1,p.ink);r(-4,-10,9,2,p.ink);r(-6,-8,13,5,p.ink);
- r(-3,-10,7,1,p.base);r(-4,-8,9,2,p.base);r(-5,-6,2,4,p.base);r(4,-7,2,4,p.dark);r(-4,-8,2,2,p.light);
- r(0,-10,1,1,p.trim);r(0,-9,1,1,p.shine);
- if(back){r(-5,-3,11,7,p.ink);r(-4,-3,9,6,p.base);r(-3,-2,2,4,p.light);r(3,-3,1,6,p.dark);}
- else{
-  const cheeks=side?[d===2?4:-5]:[-5,4];
-  for(const x of cheeks){r(x,-3,2,8,p.ink);r(x,-3,1,7,p.base);r(x,3,2,1,p.trim);}
-  // Only the brow is covered; the shared face/elf ears remain visible below it.
-  r(side?(d===2?-3:0):-3,-4,side?4:7,1,p.dark);
+ const r=pixels(c,h),back=d>=3&&d<=5,side=d===2||d===6,turn=d===2?-1:d===6?1:0;
+ // Deep plum cowl with a pointed prow, thin silver crest and angular cheek
+ // edging; stay registered on the existing fitted human skull and eyes.
+ for(const [y,l,w] of [[-13,0,1],[-12,-1,3],[-11,-3,7],[-10,-4,9],[-9,-5,11],[-8,-6,13],[-7,-6,13],[-6,-6,13]]){r(l,y,w,1,p.ink);if(w>3)r(l+1,y,w-2,1,p.base);}
+ r(-3,-10,2,2,p.light);r(2,-9,2,2,p.dark);
+ r(-1,-11,2,1,p.trim);r(0,-10,1,2,p.shine);
+ if(back){for(const [y,w] of [[-5,11],[-4,11],[-3,11],[-2,11],[-1,10],[0,10],[1,9],[2,9],[3,7],[4,5]]){r(-Math.floor(w/2),y,w,1,p.ink);r(-Math.floor(w/2)+1,y,w-2,1,p.base);}
+  r(-3,-5,1,6,p.light);r(2,-6,1,8,p.dark);r(0,1,1,2,p.trim);
+ }else{
+  const cheeks=side?[turn<0?4:-5]:[-5,4];
+  // Thin flared cheek panels leave the face cutout and ears intact.
+  for(const x of cheeks){r(x,-5,2,8,p.ink);r(x,-5,1,6,p.base);r(x+(x<0?0:1),0,1,3,p.trim);r(x,3,2,1,p.ink);}
+  r(side?(turn<0?-3:-1):-3,-5,side?4:7,1,p.dark);
+  r(side?(turn<0?-1:0):0,-5,1,2,p.trim);
  }
 }
 export function widenBansheeCape(rows){
@@ -21,26 +25,28 @@ export function widenBansheeCape(rows){
  });
 }
 export function bansheeShoulder(c,a,d,side,p){
- const r=pixels(c,a),rear=d>=3&&d<=5,sign=side==='L'?-1:1;
- r(-4,-3,9,5,p.ink);r(-3,-3,7,3,p.base);r(-3,-3,6,1,p.light);
- r(sign<0?-5:3,-5,2,3,p.ink);r(sign<0?-5:4,-5,1,3,p.trim);
- r(sign<0?-3:2,-7,1,4,p.shine);r(sign<0?-5:4,1,2,3,p.ink);r(sign<0?-5:4,1,1,2,p.light);
- if(!rear){
-  r(-2,-2,5,4,p.trim);r(-1,-3,3,1,p.shine);r(-1,-1,1,1,p.ink);r(1,-1,1,1,p.ink);
-  r(0,0,1,1,p.dark);r(-1,2,3,1,p.light);r(0,2,1,1,p.ink);
- }else{r(-2,-1,5,1,p.dark);r(0,-2,1,3,p.shine);}
+ const r=pixels(c,a),rear=d>=3&&d<=5,sign=(side==='L'?-1:1)*(rear?-1:1);
+ const row=(y,l,w)=>{r(l,y,w,1,p.ink);if(w>2)r(l+1,y,w-2,1,p.base);};
+ // Swept angular silver pauldron with a dark skull plate and subtle plum
+ // inset; left/right mirrored in the rear rather than screen-stamped.
+ for(const v of [[-4,-3,7],[-3,-4,9],[-2,-5,11],[-1,-5,11],[0,-5,11],[1,-4,9],[2,-3,7],[3,-2,5]])row(...v);
+ r(sign<0?-6:4,-6,2,4,p.ink);r(sign<0?-5:4,-6,1,3,p.shine);
+ r(sign<0?-5:4,-8,2,3,p.ink);r(sign<0?-4:4,-8,1,3,p.trim);r(-3,-3,6,1,p.shine);r(-4,0,8,1,p.dark);
+ if(!rear){r(-2,-2,5,4,p.dark);r(-1,-2,3,1,p.trim);r(-2,-1,1,1,p.shine);r(2,-1,1,1,p.shine);r(-1,0,3,1,p.ink);r(0,1,1,2,p.trim);}
+ else{r(-2,-2,5,1,p.light);r(-1,-1,3,1,p.dark);r(0,-2,1,4,p.trim);}
+ r(sign<0?-4:3,2,1,2,'#80516a');r(-2,3,4,1,'#563344');
 }
 export function bansheeCuirass(c,points,d,p,skin){
  const r=pixels(c),a=points.chest,b=points.pelvis,back=d>=3&&d<=5,side=d===2||d===6;
  const steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)));
  for(let n=0;n<=steps;n++){
   const t=n/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,w=side?4:7;
-  const bare=!back&&t>.38&&t<.8;
+  const bare=!back&&t>.49&&t<.70;
   r(x-w/2,y,w,1,bare?skin:t>.8?p.dark:p.base);
   r(x-w/2,y,1,1,bare?'#6d96ab':p.trim);
   if(!bare&&!side)r(x+w/2-1,y,1,1,p.dark);
  }
- r(a.x-3,a.y,6,1,p.trim);r(b.x-3,b.y-1,7,2,p.ink);r(b.x-3,b.y-1,7,1,p.trim);
+ r(a.x-4,a.y,8,1,p.trim);r(a.x-3,a.y+1,6,2,p.dark);r(a.x-2,a.y+2,4,1,p.light);r(b.x-4,b.y-1,9,2,p.ink);r(b.x-4,b.y-1,9,1,p.trim);
  if(!back){r(a.x,a.y+1,1,2,'#9ae5ed');r(b.x,b.y-2,1,2,p.shine);}
 }
 export function bansheeGearIcon(c,kind,p){

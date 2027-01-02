@@ -94,8 +94,8 @@ function skitterFrame(c,actor,phase,u,cycle,d){
   add(mid,()=>{const A=proj(a),B=proj(b);pixelLine(c,A,B,P.ink,w+2);pixelLine(c,A,B,P.tail,w);pixelLine(c,{x:A.x-.4,y:A.y-.5},{x:B.x-.4,y:B.y-.5},P.tailHi,Math.max(1,w-1));if(i<6)box(c,P.knuckle,B.x-1,B.y,2,1);},-.1);
  }
  for(const {i,hip,knuckle,foot,digit} of legs){
-  add(hip.map((v,j)=>(v+knuckle[j])*.5),()=>drawLimb(c,hip,knuckle,d,3.8));
-  add(knuckle.map((v,j)=>(v+foot[j])*.5),()=>{drawLimb(c,knuckle,foot,d,2.5);drawLimb(c,foot,digit,d,1.3);const k=proj(knuckle);box(c,P.ridge,k.x-1,k.y-1,2,2);});
+  add(hip.map((v,j)=>(v+knuckle[j])*.5),()=>drawLimb(c,hip,knuckle,d,3.1));
+  add(knuckle.map((v,j)=>(v+foot[j])*.5),()=>{drawLimb(c,knuckle,foot,d,1.9);drawLimb(c,foot,digit,d,1.0);const k=proj(knuckle);box(c,P.ridge,k.x-1,k.y-1,2,2);});
  }
  // Low broad shell and belly plates read as spider-hand anatomy rather
  // than upright humanoid. Separate the shell highlight from each finger.
@@ -139,7 +139,7 @@ export function drawHiveBroodActor(c,a,time=0,size=48){
  let phase=a.hp<=0?'death':a.flash>.05&&a.broodPhase!=='pop'?'hit':a.broodPhase||'idle';if(!stages.includes(phase))phase='idle';
  const dur=a.broodDuration||.55,u=phase==='death'?clamp((a.deathTimer||0)/.6):phase==='hit'?clamp(1-(a.flash||0)/.2):clamp((a.broodAge||0)/dur);
  const loop=['idle','walk','run'].includes(phase),cycles=phase==='idle'?.8:phase==='walk'?4.2:6.2,cycle=((time*cycles+(Number(a.id)||0)*.19)%1+1)%1,n=loop?8:9,i=loop?Math.floor(cycle*n):Math.round(u*(n-1)),d=facingIndex(a.faceX,a.faceY);
- const key=[phase,d,i].join('/'),cv=cached(skitterCache,key,104,80,MAX_SKITTER,p=>skitterFrame(p,a,phase,loop?0:i/(n-1),loop?i/n:0,d)),s=size/48*.88,alt=a.broodLift||0;
+ const key=[phase,d,i].join('/'),cv=cached(skitterCache,key,104,80,MAX_SKITTER,p=>skitterFrame(p,a,phase,loop?0:i/(n-1),loop?i/n:0,d)),s=size/48*.82,alt=a.broodLift||0;
  c.save();c.imageSmoothingEnabled=false;oval(c,a.x,a.y+1,5,2,'#16142180');
  c.translate(Math.round(a.x),Math.round(a.y-alt));c.scale(s,s);
  if(cv)c.drawImage(cv,-52,-80*.72);else skitterFrame(c,a,phase,u,cycle,d);

@@ -66,6 +66,19 @@ function drawSparkle(c,x,y,color,size=2) {
   c.fillRect(Math.round(x),Math.round(y),size,size);
   if(size>2)c.fillRect(Math.round(x+size),Math.round(y+1),1,Math.max(1,size-2));
 }
+// A small gel body keeps approximately constant volume while compressing
+// against real contact, stretching on rise/fall, and rounding at the apex.
+// Physics remains entirely in jumping.mjs; the shape only follows its state.
+export function slimeJumpShape(actor){
+ if(actor.kind!=='slime'||actor.wildSlimeRole==='boss'||actor.hp<=0)return {wide:1,tall:1,phase:'ordinary'};
+ const fit=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=fit(x);return x*x*(3-2*x);};let tall=1,phase='rest';
+ if((actor.jumpHeight||0)>0){const age=actor.jumpAge||0,velocity=actor.jumpVelocity||0,launch=Math.max(1,actor.jumpLaunchVelocity||125);
+  if(age<.065){const t=ease(age/.065);tall=.70+(1.65-.70)*t;phase='takeoff';}
+  else if(velocity>0){tall=1.42+.25*ease(velocity/launch);phase='rise';}
+  else {const speed=Math.abs(velocity)/launch;tall=1.42+.15*ease(speed);phase=speed<.14?'apex':'fall';}
+ }else if(actor.landTime>0){const t=ease(1-fit(actor.landTime/.22));tall=.64+.36*t;phase='land';}
+ return {wide:1/Math.sqrt(tall),tall,phase};
+}
 export function drawSlime(c, actor, time, model=slimeMotion, suppliedPose=null) {
   const action=slimeAction(actor), d=facingIndex(actor.faceX,actor.faceY), pose=structuredClone(suppliedPose||poseAt(model,action,slimeFrame(actor,time,model)));
   if(actor.moving&&['walk','run'].includes(action)){const wobble=Math.sin((actor.step||time*10)*.72)*1.8;for(const key of ['core','crest','rimL','rimR','gelL','gelR'])if(pose[key])pose[key][0]+=wobble;}
@@ -73,7 +86,7 @@ export function drawSlime(c, actor, time, model=slimeMotion, suppliedPose=null) 
   const biome=SLIME_BIOMES.includes(actor.slimeBiome)?actor.slimeBiome:'forest';
   const pal={...palettes[biome]};
   if(biome==='forest')for(const name of Object.keys(pal))if(model.palette?.[name])pal[name]=model.palette[name];
-  const size=model.shape?.width||21, height=(model.shape?.height||40)*(actor.hp<=0 ? .15 : 1);
+  const deformation=slimeJumpShape(actor),size=(model.shape?.width||21)*deformation.wide,height=(model.shape?.height||40)*(actor.hp<=0 ? .15 : 1)*deformation.tall;
   const core=pose.core, top=pose.crest, q=[];
   const add=(id,bones,depth,fn)=>q.push({id,bones,depth,fn});
   const silhouette=()=>pixelPolygon(c,ring(core,size,height*.14,d),pal.outline);
@@ -107,10 +120,10 @@ export function drawSlime(c, actor, time, model=slimeMotion, suppliedPose=null) 
         c.fillStyle=pal.body;c.fillRect(x-1,y-2,2,1);
         continue;
       }
-      const width=front>.4?6:4,left=x-Math.floor(width/2);
+      const small=actor.kind==='slime'&&actor.wildSlimeRole!=='boss',width=front>.4?6:4,left=x-Math.floor(width/2);
       c.fillStyle=pal.outline;c.fillRect(left+1,y-4,width-2,1);c.fillRect(left,y-3,width,6);c.fillRect(left+1,y+3,width-2,1);
       c.fillStyle=pal.eyes;c.fillRect(left+1,y-3,width-2,5);
-      c.fillStyle=pal.mouth;c.fillRect(x+(d>4?0:-1),y-1,2,3);
+      c.fillStyle=pal.mouth;c.fillRect(x+(d>4?0:-1),y-1,2,small?2:3);
       c.fillStyle=pal.highlight;c.fillRect(x-1,y-3,2,1);
     }
   };
@@ -151,12 +164,13 @@ export function slimeTrailFootprint(actor,size=43,model=slimeMotion){
 export function drawSlimeTrail(c,actor,time,visible,size=43){
  const trail=actor.oozeTrail;
  if(!trail?.length)return;
- const palette=palettes[actor.slimeBiome]||palettes.forest;
- const {rx,ry}=slimeTrailFootprint(actor,size);
+ const snail=actor.kind==='snail';
+ const palette=snail?{shade:'#6b637e',body:'#a9a6b9',light:'#d1d1e0',highlight:'#e7e1ed'}:palettes[actor.slimeBiome]||palettes.forest;
+ const {rx,ry}=snail?{rx:Math.max(2,size/48*6),ry:Math.max(1,size/48*2.6)}:slimeTrailFootprint(actor,size);
  c.save();
  const opacity=c.globalAlpha,latest=trail.length-1;
  for(let i=0;i<=latest;i++){
-  const mark=trail[i],fade=1-Math.max(0,time-mark.time)/TRAIL_SECONDS;
+  const mark=trail[i],fade=1-Math.max(0,time-mark.time)/(snail?8:TRAIL_SECONDS);
   if(!(fade>0)||!visible(mark,Math.ceil(rx+4)))continue;
   // Oldest ends at a narrow bead; newest touches the complete body width.
   // Age also shrinks abandoned trails, so they fade in place after stopping.
@@ -165,10 +179,10 @@ export function drawSlimeTrail(c,actor,time,visible,size=43){
   const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1;
   // Stamps are 7 world pixels apart. Retain tangent overlap at the thin
   // tail without widening it across the direction of travel.
-  const w=Math.max(1,Math.round(rx*taper),Math.ceil(Math.abs(dx/length)*4));
-  const h=Math.max(1,Math.round(ry*taper),Math.ceil(Math.abs(dy/length)*4));
+  const w=Math.max(1,Math.round(rx*taper),Math.ceil(Math.abs(dx/length)*(snail?1.6:4)));
+  const h=Math.max(1,Math.round(ry*taper),Math.ceil(Math.abs(dy/length)*(snail?1.6:4)));
   const x=Math.round(mark.x),y=Math.round(mark.y)+2;
-  c.globalAlpha=opacity*fade*.48*Math.min(1,12/rx);
+  c.globalAlpha=opacity*fade*(snail?.31:.48)*Math.min(1,12/rx);
   const inset=Math.max(0,Math.min(w-1,Math.round(w*.22))),edge=Math.max(1,Math.round(h*.32));
   // Three stepped bands keep the same native pixel edge at every zoom.
   c.fillStyle=palette.shade;c.fillRect(x-w+inset,y-h,Math.max(1,2*(w-inset)),2*h);

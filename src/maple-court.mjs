@@ -1,6 +1,8 @@
+import {LEFT_NEIGHBOR_BALL_KEY} from './maple-yard-layout.mjs';
 import {earlyBirdLayout,earlyBirdBlocked} from './early-bird-layout.mjs';
 import {businessPlan} from './maple-businesses.mjs';
-import {makeLots,lotBlocked} from './maple-court-lots.mjs';
+import {makeLots,lotBlocked,yardRaisedHeight} from './maple-court-lots.mjs';
+import {furnitureHeight} from './house-design.mjs';
 import {carBlocks} from './car-surface.mjs';
 import {wagonBlocks} from './maple-wagon.mjs';
 import {cottagePlan} from './maple-court-cottage.mjs';
@@ -85,7 +87,7 @@ export function courtStructures(state){
   }
   model.poles=poles.map(([x,y],i)=>fixture('pole:'+i,'utilityPole',X(x),Y(y),18,18));
   for(const l of model.lots){
-   l.fixtures=l.props.filter(f=>f.kind!=='chalk').map(f=>
+   l.fixtures=l.props.filter(f=>f.kind!=='chalk'&&f.yardKey!==LEFT_NEIGHBOR_BALL_KEY).map(f=>
     fixture(f.yardKey,f.kind,f.cx,f.cy,f.w||24,f.h||16,f));
   }
   instances.set(state,model);
@@ -117,9 +119,36 @@ export function makeCourtCars(){
  return fleet;
 }
 const parked=makeCourtCars();
-export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,height=0){
+export function courtYardSupport(g,x,y){
+ if(!onCourt(g.trainTest))return 0;
+ const st=g.trainTest.finalGame;
+ for(const lot of courtStructures(st).lots){
+  if(x<lot.left||x>lot.right||y<lot.top||y>lot.bottom)continue;
+  let top=0;
+  for(const f of lot.fixtures||[])if(!f.destroyed&&x>=f.x&&x<f.x+f.w&&y>=f.y&&y<f.y+f.h)top=Math.max(top,yardRaisedHeight(f));
+  for(const f of courtStructures(st).cottages[lot.index]?.furniture||[])if(!f.destroyed&&['chair','table','bench'].includes(f.kind)&&x>=f.x&&x<f.x+f.w&&y>=f.y&&y<f.y+f.h&&sectionBlocked(f,x,y,.1))top=Math.max(top,furnitureHeight(f));
+  return top;
+ }
+ return 0;
+}
+export function courtRaisedActorDepth(g,a,depth=a.y){
+ if(!onCourt(g.trainTest)||!((a.groundHeight||0)+(a.jumpHeight||0)))return depth;
+ const elevation=(a.groundHeight||0)+(a.jumpHeight||0),st=g.trainTest.finalGame;
+ for(const l of courtStructures(st).lots){
+  if(a.x<l.left||a.x>l.right||a.y<l.top||a.y>l.bottom)continue;
+  for(const f of l.fixtures||[]){const top=yardRaisedHeight(f);if(top&&!f.destroyed&&elevation>=top&&a.x>=f.x&&a.x<f.x+f.w&&a.y>=f.y&&a.y<f.y+f.h)depth=Math.max(depth,f.y+f.h+.01);}
+  for(const f of courtStructures(st).cottages[l.index]?.furniture||[]){const top=['chair','table','bench'].includes(f.kind)?furnitureHeight(f):0;if(top&&!f.destroyed&&elevation>=top&&a.x>=f.x&&a.x<f.x+f.w&&a.y>=f.y&&a.y<f.y+f.h)depth=Math.max(depth,f.y+f.h+.01);}
+ }
+ return depth;
+}
+export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,height=0,flying=false,projectile=false){
  if(offCourt(wx,wy,r))return true;
- if(creekRailBlocked(mapleCreekBridge,wx,wy,r,height,from)||creekRockBlocked(mapleCreekRocks,wx,wy,r,height,from))return true;
+ const under=from?.swimming&&!from.trainDeck&&!from.jumpHeight&&!from.wingHover&&!from.broomMount;
+ const b=mapleCreekBridge,bridgeWet=under&&Math.abs(wy-b.y)<=b.h/2+r+5&&Math.abs(wx-b.x)<=b.w/2+r&&creekSurface(wx,wy)!=='grass';
+ // The elevated handrails are not walls across the creek. Keep the masonry
+ // abutments solid and all authored rock footprints intact for swimmers.
+ if(bridgeWet&&!mapleCreekUnderpass(wx,wy,r))return true;
+ if((!bridgeWet&&creekRailBlocked(b,wx,wy,r,height,from))||creekRockBlocked(mapleCreekRocks,wx,wy,r,height,from))return true;
  if((from?.mapleWest??state?.western)&&state?.mapleTeams){
   const stableX=X(117),stableY=Y(280),near=(v,d)=>Math.hypot(wx-v.x,wy-v.y)<r+d;
   if(Math.abs(wx-stableX)<88+r&&wy>stableY-45-r&&wy<stableY+8+r)return true;
@@ -130,7 +159,8 @@ export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,heig
  const x=(wx-home.x)/unit+141,y=(wy-home.y-854)/unit+64,p=r/unit;
  const inside=([a,b,w,h])=>Math.abs(x-a)<w/2+p&&Math.abs(y-b)<h/2+p;
  if((from?.mapleWest??state?.western)?inside([29,299,14,10]):earlyBirdBlocked(earlyBird,wx,wy,r,from,height))return true;
- if(courtStructures(state).lots.some(l=>lotBlocked(l,wx,wy,r,from?.mapleWest??state?.western)))return true;
+ const mount=from?.broomMount,clearsFence=!projectile&&(flying||height>=32&&(from?.wingHover||mount&&(mount.kind!=='astral-steed'||mount.longJump)));
+ if(courtStructures(state).lots.some(l=>lotBlocked(l,wx,wy,r,from?.mapleWest??state?.western,height,clearsFence)))return true;
  if(bells.some(([u,v,,i])=>Math.abs(x-u)<p+(i===3?1.45:.85)&&Math.abs(y-v)<p+.54))return true;
  if(play.some(inside))return true;
  if(Math.abs(wx-parkChess.x)<14+r&&Math.abs(wy-parkChess.y)<9+r)return true;
@@ -138,7 +168,7 @@ export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,heig
  for(const b of west?businesses:courtStructures(state).cottages){
   if(wx<=b.left-r||wx>=b.right+r||wy<=b.top-r||wy>=b.front+(b.porch?.h||0)+r)continue;
   const blocked=shape=>shape.kind==='shower'?showerBlocked(shape,wx,wy,r):sectionBlocked(shape,wx,wy,Math.max(r,.001));
-  if(b.walls.some(blocked)||b.furniture.some(blocked))return true;
+  if(b.walls.some(blocked)||b.furniture.some(f=>blocked(f)&&(!['chair','table','bench'].includes(f.kind)||!furnitureHeight(f)||height<furnitureHeight(f))))return true;
  }
  for(const v of vehicles){
   if(v.kind==='time-machine'?!!west!==!!v.mapleWest:west)continue;
@@ -151,6 +181,16 @@ export function courtBlocked(wx,wy,r=0,vehicles=parked,from=null,state=null,heig
   if((x-a)**2+(y-b)**2<(p+.65)**2)return true;
  }
  return false;
+}
+// The native arch's 23px end piers are solid; the wet central channel has
+// water beneath its raised deck. r expands the entry band but clears piers.
+export function mapleCreekUnderpass(x,y,r=0){
+ const b=mapleCreekBridge,left=b.x-b.w/2,right=b.x+b.w/2;
+ return Math.abs(y-b.y)<=b.h/2+r+5&&x-r>=left+23&&x+r<=right-23&&creekSurface(x,y)!=='grass';
+}
+export function mapleBridgeSwimmerDepth(p,depth){
+ return p.swimming&&!p.trainDeck&&!p.jumpHeight&&mapleCreekUnderpass(p.x,p.y,8)?
+  Math.min(depth,mapleCreekBridge.y-mapleCreekBridge.h/2-1.01):depth;
 }
 export const onCourtBridge=(x,y,r=0)=>Math.abs(y-Y(bridge[1]))<=bridge[3]*unit/2-r&&Math.abs(x-X(bridge[0]))<=bridge[2]*unit/2+r;
 export function creekSurface(x,y){

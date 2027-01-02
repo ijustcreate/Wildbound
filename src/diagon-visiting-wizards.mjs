@@ -1,10 +1,11 @@
+import {ARTHUR_LOOK,ARTHUR_GEAR} from './modern-npc-looks.mjs';
 export const DIAGON_VISITING_WIZARDS = Object.freeze([
   {
     id: 'arthur-weasley',
     name: 'Arthur Weasley',
     title: 'Collector of ordinary inventions',
-    look: { hair: 'sidepart', hairColor: '#a95232', skin: '#d6a481', shirt: '#58674b', pants: '#75543e', face: 'glasses' },
-    equipment: { cape: 'alley_lantern_mantle', feet: 'hogwarts_shoes' },
+    look: {...ARTHUR_LOOK},
+    equipment: {...ARTHUR_GEAR},
     stops: ['bank', 'ink', 'owls', 'fountain'],
     speed: 34,
     question: 'What are you sketching?',

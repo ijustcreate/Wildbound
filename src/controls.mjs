@@ -20,6 +20,63 @@ export const PAD_NAMES = [
 ];
 export const DEFAULT_MAPPING = {attack:2,jump:0,dodge:7,loot:1,trap:10,interact:3,pause:9,board:14,potion:4,block:6,controlCycle:5,inventory:8,portal:12,map:13,field:11};
 export const isDpadButton=index=>index>=12&&index<=15;
+// Normal world only; modal, arcade, cab, transport, interaction panels and
+// explicitly remapped shoulders retain their existing physical meaning.
+export function worldShoulderEligible(g,p,{screen='play',paused=false,modal=false,joinedNow=false,inCab=false,rescuing=false}={}){
+ const room=p?.wildLandsRoom!==undefined?p.wildLandsRoom:g?.trainTest?.design?.activeRoom;
+ return screen==='play'&&!paused&&!modal&&!joinedNow&&!inCab&&!rescuing&&g?.phase==='play'&&!g.openingBoard&&!g.portalTransition&&!g.worldTravel&&!g.liveEditView?.expand&&!g.trainTest?.preparing&&!g.trainTest?.wildLandsOverview&&
+ !!p&&p.hp>0&&!p.ui&&!p.room&&!p.consumeInput&&!p.trainRide&&!p.vehicleId&&!p.rvCabin&&!p.broomMount&&!p.wingHover&&!p.pirateRide&&!p.brinebellBoat&&!p.stableHorseId&&!p.northernAquarium&&!p.northernTunnel&&!p.courtSeat&&!p.bedRest&&!p.sleeping&&!p.fishing&&!p.waterFishing&&!p.carriedBy&&
+ !/^(quidditch-pitch|diagon-arena|felix-arcade|ashen-duel-sanctum|.*hockey.*)$/.test(room||'');
+}
+const leftZoom=m=>m.potion===4&&m.block===6;
+const rightZoom=m=>m.controlCycle===5&&m.interact===3;
+export function worldShoulderActionLabel(mapping,action,family){
+ const names=controllerButtonNames(family),label=i=>names[i]||'Button '+i;
+ if(action==='potion'&&leftZoom(mapping))return label(6)+'+'+label(4);
+ if(action==='controlCycle'&&rightZoom(mapping))return label(3)+'+'+label(5);
+ if(action==='controlCycleReverse'&&rightZoom(mapping)&&mapping.block===6)return label(3)+'+'+label(6);
+ return label(mapping[action]);
+}
+export function createWorldShoulderRouter(){
+ let frame=0;const states=new Map();
+ return {beginFrame(){return ++frame;},route(pad,previous=[],mapping=DEFAULT_MAPPING,eligible=false,{holdInteract=false,base={}}={}){
+  const down=i=>!!pad.buttons[i]?.pressed,rise=i=>down(i)&&!previous[i];
+  let s=states.get(pad.index);if(!s||s.frame!==frame-1){s={};states.set(pad.index,s);}
+  s.frame=frame;
+  for(const [key,index] of [['left',4],['right',5],['trigger',6]])if(!down(index)||rise(index))delete s[key];
+  const out={...base,zoom:0,controlCycleReverse:false};
+  const left=eligible&&leftZoom(mapping),right=eligible&&rightZoom(mapping),reverse=right&&mapping.block===6;
+  const y=down(3),lt=down(6),lb=down(4),rb=down(5);
+  if(!eligible){s.yMode=null;if(s.left)out.potion=false;if(s.right)out.controlCycle=false;if(s.trigger)out.block=out.holdPosition=false;return out;}
+  if(right&&rise(3))s.yMode=holdInteract?'pass':'pending';
+  // The ordinary tap commits on release and can therefore never interact if
+  // it became a companion chord. Genuine hold-to-use contexts pass through.
+  const allowsChord=right&&y&&s.yMode!=='pass';
+  const next=allowsChord&&rb&&(rise(5)||rise(3)),back=allowsChord&&reverse&&lt&&(rise(6)||rise(3));
+  if(next||back){
+   s.yMode='chord';
+   if(rb)s.right='chord';
+   if(lt&&reverse)s.trigger='chord';
+   out.controlCycle=next!==back;out.controlCycleReverse=back&&!next;
+  }else if(right)out.controlCycle=false;
+  if(right){
+   if(y&&s.yMode!=='pass')out.interact=false;
+   if(!y){out.interact=s.yMode==='pending';s.yMode=null;}
+   if(s.yMode==='chord')out.resurrect=false;
+  }
+  if(left){
+   out.potion=false;
+   if(rise(4)){
+    s.left='used';
+    if(lt&&!y){out.potion=true;s.trigger='chord';}
+    else if(!y)out.zoom--;
+   }
+  }
+  if(right&&rise(5)&&!y){s.right='used';out.zoom++;}
+  if(s.trigger){out.block=false;out.holdPosition=false;}
+  return out;
+ }};
+}
 
 // Cab-specific controls follow the printed buttons. In particular Switch and
 // RG34XXSP are ABXY, so their A/X are different *positions* from Xbox A/X.
@@ -142,7 +199,8 @@ export function renderPlayerMappings(root, game, mapping, pads = Array.from(getG
       row.device.startsWith('pad:')?'Controller disconnected':row.device;card.append(desc);
     const list=document.createElement('dl');
       const bindings=row.device==='keyboard'?{Move:'WASD / arrows',Aim:'Mouse',...KEYS}:{Move:'Left stick',Aim:'Right stick','Loot labels':controllerButtonNames(row.pad||'generic')[15],'Summon skill':'Keyboard R · Tame / Raise Skeleton',...Object.fromEntries(Object.entries(mapping).map(([k,v])=>[k==='controlCycle'?'Control creature':k,`${labelsForController(mapping, row.pad || 'generic')[k]} · ${v}`]))};
-    if(row.device!=='keyboard'){const names=controllerButtonNames(row.pad||'generic');Object.assign(bindings,{'Lobby hold / ranged aim':names[6],'Lobby inventory':names[8],'Lobby pause':names[9],'Lobby dash':names[7],'Lobby storage portal':names[12],'Lobby potion':names[4]});}
+    if(row.device!=='keyboard'){const names=controllerButtonNames(row.pad||'generic');Object.assign(bindings,{'World zoom out / in':(leftZoom(mapping)?names[4]:'custom')+' / '+(rightZoom(mapping)?names[5]:'custom'),'World potion':worldShoulderActionLabel(mapping,'potion',row.pad||'generic'),'World companion next':worldShoulderActionLabel(mapping,'controlCycle',row.pad||'generic'),...(rightZoom(mapping)&&mapping.block===6?{'World companion previous':worldShoulderActionLabel(mapping,'controlCycleReverse',row.pad||'generic')}:{}),'Lobby hold / ranged aim':names[6],'Lobby inventory':names[8],'Lobby pause':names[9],'Lobby dash':names[7],'Lobby storage portal':names[12],'Lobby potion':names[4]});}
+    if(row.device==='keyboard')bindings['Special skill']='RMB / hold to choose';else {const names=controllerButtonNames(row.pad||'generic');if(mapping.loot===1){bindings.loot=names[3]+' · world / '+names[1]+' contextual';bindings['Cast selected skill']=names[1];}if(mapping.trap===10)bindings.trap='Choose Place trap from skill wheel';bindings['Choose special skill']=names[10]+' hold + left stick';}
     for(const [action,key] of Object.entries(bindings)){const term=document.createElement('dt'),value=document.createElement('dd');term.textContent=action;value.textContent=key;list.append(term,value);}
     card.append(list);root.append(card);
     const family=row.device==='keyboard'?'keyboard':row.pad?controllerFamily(row.pad):'xbox';
@@ -160,7 +218,7 @@ export function renderPlayerMappings(root, game, mapping, pads = Array.from(getG
     if(family==='keyboard'){
       appendGroup('MOVE · WASD','wasd',[['up','W'],['left','A'],['down','S'],['right','D']]);
       appendGroup('MOVE · ARROWS','arrows',[['up','↑'],['left','←'],['down','↓'],['right','→']]);
-      appendGroup('MOUSE','mouse',[['left','Attack'],['right','Dodge']]);
+      appendGroup('MOUSE','mouse',[['left','Attack'],['right','Cast / hold skill wheel']]);
     }else{
       appendGroup('D-PAD','dpad',[['up','Up'],['left','Left'],['down','Down'],['right','Right']]);
       appendGroup('FACE BUTTON POSITIONS','face',[['up','Top'],['left','Left'],['right','Right'],['down','Bottom']]);
@@ -180,7 +238,7 @@ export function renderPlayerMappings(root, game, mapping, pads = Array.from(getG
 export const KEYS = {
   attack: "F / click",
   jump: "J",
-  dodge: "Space / RMB",
+  dodge: "Space",
   loot: "E · tap near loot",
   interact: "E",
   trap: "Q",

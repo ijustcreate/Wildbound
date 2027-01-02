@@ -35,18 +35,21 @@ import {retireLegacyBackyardSpawns} from './wild-biome-spawns.mjs';
 import {discardStalledWildLandsLobs} from './imps.mjs';
 import {ashenSnapshotPlayer,ashenSnapshotActors} from './ashen-duel.mjs';
 import {hogwartsDuelMatch,hogwartsDuelSnapshotActors,hogwartsDuelSnapshotPlayer,inHogwartsDuellingFloor} from './hogwarts-duelling-rules.mjs';
+// Tarot answers are transient conversation data; never persist an unfinished reading.
+const omitTarotReading=p=>p.ui?.hogsmeadeNpc==='tavern-tarot-witch'?{...p,ui:null}:p;
 export function saveSession(game) {
   if(game.trainTest?.persistent){
     const duel=inHogwartsDuellingFloor(game)&&hogwartsDuelMatch(game);
     const snapshotGame={...game,...snapshotLeagueActors(game),...hogwartsDuelSnapshotActors(game,duel),...ashenSnapshotActors(game,game.trainTest),
       players:expeditionPlayers(game).map(p=>redwoodCheckpointPlayer(game.trainTest,ashenSnapshotPlayer(hogwartsDuelSnapshotPlayer(snapshotLeaguePlayer(arenaPracticeSnapshotPlayer(p))),game.trainTest)))};
     const state=snapshot(snapshotGame);
+    state.players=state.players.map(omitTarotReading);
     delete state.trainTest;
     state.house=null;
     return {version:1,state,wilds:snapshotWildLands(game.trainTest)};
   }
   checkpointBoundlessWorld(game);
-  return { version: 1, state: snapshot({...game,...snapshotLeagueActors(game),players:(game.players||[]).map(p=>snapshotLeaguePlayer(arenaPracticeSnapshotPlayer(p)))}) };
+  return { version: 1, state: snapshot({...game,...snapshotLeagueActors(game),players:(game.players||[]).map(p=>omitTarotReading(snapshotLeaguePlayer(arenaPracticeSnapshotPlayer(p))))}) };
 }
 function hydrateEncounterState(state) {
   if (state.eventActionRun instanceof Set) return;

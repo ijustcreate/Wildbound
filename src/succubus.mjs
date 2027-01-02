@@ -3,7 +3,7 @@ import {requestEnemyGroupTurn} from './enemy-group-combat.mjs';
 import {SUCCUBUS_EQUIPMENT} from './items.mjs';
 import {clearShot,navigateEnemy} from './navigation.mjs';
 import {CHARM_KISS_LIMIT,isCharmed,succubusTargets} from './succubus-charm.mjs';
-export const SUCCUBUS_EVENT=Object.freeze({name:'A kiss with thorns',kind:'succubus',count:2,hp:180,speed:56,damage:18,weight:4,verse:'Two velvet wings eclipse the light.\nTheir sweetest promise hides a bite.',tip:'Dodge or shield the slow heart kisses. Charm lasts 5 seconds: your friend fights for them. Interrupt their windups and strike between whip lashes.'});
+export const SUCCUBUS_EVENT=Object.freeze({name:'A kiss with thorns',kind:'succubus',count:2,squad:['succubus','succubus_humanoid'],hp:180,speed:56,damage:18,weight:4,verse:'Two velvet wings eclipse the light.\nTheir sweetest promise hides a bite.',tip:'Dodge or shield the slow heart kisses. Charm lasts 5 seconds: your friend fights for them. Interrupt their windups and strike between whip lashes.'});
 export function initializeSuccubus(e){
  e.equipment={...SUCCUBUS_EQUIPMENT,...e.equipment};e.succubusAggroRange=520;
  e.succubusKissCooldown??=1+(e.id%2)*1.4;e.succubusFlightTimer??=3+(e.id%2);e.succubusFlightHeight??=0;

@@ -49,14 +49,24 @@ const hazardousPlants=[['carnivorous_flower',113,147,'orchid'],['mimic_vine',304
 
 export function tickHogwartsGreenhouse(g){
  const t=g.trainTest,map=hogwartsGreenhouseMap(t?.design.activeRoom);
- if(map?.species!=='restricted'||t.hogwartsGreenhousePrepared)return;
+ if(map?.species!=='restricted')return;
+ // Existing room saves may contain the old hostile-by-default plants.
+ // Preserve evidence of a real prior player hit, not mere proximity aggro.
+ for(const e of g.enemies)if(e.hogwartsGreenhousePlant&&e.hogwartsGreenhouseAngry===undefined){
+  e.hogwartsGreenhouseAngry=e.killedBy!=null&&e.hp<e.maxHp;
+  if(!e.hogwartsGreenhouseAngry&&e.faction!=='ally'){
+   e.faction='neutral';e.aggro=false;e.state='idle';e.attack=0;e.moving=false;
+   delete e.houseVines;delete e.speciesCombat;delete e.animationAction;delete e.poseTime;
+  }
+ }
+ if(t.hogwartsGreenhousePrepared)return;
  t.hogwartsGreenhousePrepared=true;
  if(g.enemies.some(enemy=>enemy.hogwartsGreenhousePlant))return;
  for(const [kind,x,y,plantVariant]of hazardousPlants){
   const point=hogwartsWorldPoint({x,y}),stats=creatures[kind].stats;
   g.enemies.push({id:g.nextId++,kind,skin:kind,size:creatureRenderSize(kind),...point,homeX:point.x,homeY:point.y,
-   hogwartsGreenhousePlant:true,group:map.id,hp:stats.hp,maxHp:stats.hp,damage:stats.damage,speed:0,
-   state:'hunt',faceX:0,faceY:1,step:0,attack:0,cooldown:1.1,flash:0,dx:0,dy:0,timer:1,tacticTime:1.6,
+   hogwartsGreenhousePlant:true,hogwartsGreenhouseAngry:false,faction:'neutral',group:map.id,hp:stats.hp,maxHp:stats.hp,damage:stats.damage,speed:0,
+   state:'idle',faceX:0,faceY:1,step:0,attack:0,cooldown:1.1,flash:0,dx:0,dy:0,timer:1,tacticTime:1.6,
    orbit:1,temperament:'patient',plantVariant});
  }
 }

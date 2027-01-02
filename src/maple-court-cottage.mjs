@@ -52,7 +52,8 @@ export function cottagePlan({left,top,right,front,index,style,turn}){
  function lounge(x,y,wide=false){
   rug(x-6,y+6,102,100);
   prop('sofa',x,y,90,34);
-  prop('table',x+17,y+67,56,30,0,{television:true});
+  // The cabinet screen faces the sofa, opposite the sofa's seat direction.
+  prop('table',x+17,y+67,56,30,2,{television:true});
   if(wide)prop('chair',x+104,y+55,22,22,1);
  }
  function dine(x,y){
@@ -115,10 +116,29 @@ export function cottagePlan({left,top,right,front,index,style,turn}){
    bedroom(232,12,132,125);bath(12,12,150,125);split(162,12,137,80);
    kitchen(20,h-50,2);prop('counter',20,h-114,32,64);lounge(261,167);break;
  }
+ // Stock galley cabinets beside the world-left wall must meet its inner
+ // face. Shift only near-wall fixtures, leaving islands, windows, and
+ // the rotated neighboring kitchens at their authored coordinates.
+ const galley=furniture.filter(f=>['sink','counter','stove'].includes(f.kind));
+ const shifted=new Set();
+ // Shift each contiguous horizontal run as a unit, so pushing its sink
+ // against the wall cannot open a gap between the sink and countertop.
+ const leftWall=walls.filter(q=>q.x===left&&q.w===12);
+ for(const f of galley){
+  const gap=f.x-(left+12);
+  if(shifted.has(f)||gap<=0||gap>14)continue;
+  const backed=leftWall.some(q=>q.y<=f.y&&q.y+q.h>=f.y+f.h)||
+   leftWall.filter(q=>q.y<f.y+f.h&&q.y+q.h>f.y).reduce((n,q)=>n+Math.min(f.y+f.h,q.y+q.h)-Math.max(f.y,q.y),0)>=f.h;
+  if(!backed)continue;
+  const run=[f];let edge=f.x+f.w;
+  for(;;){const next=galley.find(q=>!shifted.has(q)&&!run.includes(q)&&q.x===edge&&q.y===f.y&&q.h===f.h);if(!next)break;run.push(next);edge+=next.w;}
+  for(const q of run){q.x-=gap;shifted.add(q);}
+  if(run.length===1)f.artTurn=3;
+ }
  const porch=index===0?rect(36,h,620,108):null;
  if(porch){
-  for(const x of [38,638])for(const y of [h+2,h+90])prop('porch_post',x,y,16,16);
-  for(const x of [256,398])prop('porch_post',x,h+90,16,16);
+  for(const x of [38,638])for(const y of [h+2,h+90])prop('porch_post',x,y,16,16,0,{awningPostHeight:y<h+20?76:60,artTopPad:84});
+  for(const x of [256,398])prop('porch_post',x,h+90,16,16,0,{awningPostHeight:60,artTopPad:84});
   for(const x of [76,590])prop('plant',x,h+58,22,22,0,{flowers:true});
   prop('chair',442,h+40,22,22,3);prop('chair',532,h+40,22,22,1);
   prop('plant',488,h+40,22,22,0,{flowers:true});

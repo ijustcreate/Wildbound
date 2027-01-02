@@ -10,6 +10,7 @@ import {
 import { drawOrientedPixelVolume as volume } from "./murk-wolf-pixels.mjs";
 import { pixelPolygon } from "./pixel-shapes.mjs";
 import { paintLayers } from "./render-order.mjs";
+import {drawCaptainHead} from "./captain-head-art.mjs";
 import {drawFacialHair} from './hair-design.mjs';
 import {drawFittedExplorerHair,drawTurnaroundSkull,drawTurnaroundEars,explorerEyeBounds} from './explorer-turnaround-art.mjs';
 import {directionalHelmet} from './wearable-art.mjs';
@@ -64,7 +65,8 @@ export function replaceOathlessCaptainMotion(m) {
 export function captainAction(a) {
   if (a.hp <= 0) return "death";
   if (a.flash > 0 || a.hit > 0) return "hurt";
-  if (a.jumpHeight > 0 && ["", "run", "walk", "idle"].includes(a.animationAction || "")) return "jump";
+  if (a.jumpHeight > 0 && ["", "run", "walk", "idle", "jump"].includes(a.animationAction || "")) return "jump";
+  if(a.kind==="oathless_captain"&&!a.villagerId&&a.landTime>0&&!a.captainAction&&!a.controlledAttack)return "land";
   if (a.swimming && ["", "run", "walk", "idle"].includes(a.animationAction || ""))
     return a.moving ? "swim" : "swim_idle";
   if (a.animationAction)
@@ -76,6 +78,11 @@ export function captainAction(a) {
 export function captainFrame(a, t, m = oathlessCaptainMotion) {
   const c = m.clips[captainAction(a)] || m.clips.idle;
   if (Number.isFinite(a.playerFrame)) return a.playerFrame;
+  if(a.kind==="oathless_captain"&&!a.villagerId&&captainAction(a)==="jump"&&a.jumpHeight>0){
+    const height=Math.max(0,Math.min(1,a.jumpHeight/Math.max(1,a.jumpPeakHeight||a.jumpHeight)));
+    return ((a.jumpVelocity||0)>0?Math.min(.5,(a.jumpAge||0)/.56):.5+.5*(1-height))*(c.length-1);
+  }
+  if(a.kind==="oathless_captain"&&!a.villagerId&&captainAction(a)==="land")return Math.max(0,Math.min(1,1-a.landTime/.22))*(c.length-1);
   if (a.hp <= 0) return Math.min(c.length - 1, (a.deathTime || 0) * c.fps);
   if (Number.isFinite(a.poseTime)) return a.poseTime * (c.length - 1);
   return (a.captainClock ?? t) * c.fps;
@@ -156,6 +163,7 @@ export function drawOathlessCaptain(
   const look={hair:'sidepart',hairColor:pal.hair,skin:pal.skin,...a.appearance};
   const authoredFace=Object.entries(m.boneSprites||{}).some(([id,views])=>
     /face|head|eye|ear|nose|mouth/i.test(id)&&views[d]?.pixels?.some(Boolean));
+  const originalCaptain=a.kind==='oathless_captain'&&!a.villagerId&&!authoredFace;
   const part = (bone, id, bones, paint, depth = p[bone].depth) => {
     if (m.visibility?.[bone]?.[d] !== false)
       q.push({
@@ -239,7 +247,12 @@ export function drawOathlessCaptain(
       "Captain greave " + s,
       ["knee" + s, "foot" + s, "toe" + s],
       () => {
-        segment(p["knee" + s], p["foot" + s], m.shape.legWidth, gold);
+        segment(p["knee" + s], p["foot" + s], m.shape.legWidth, originalCaptain?{...gold,body:pal.steel,shade:pal.steelShade,light:pal.goldLight}:gold);
+        if(originalCaptain){
+          const k=p["knee"+s],f=p["foot"+s],dx=f.x-k.x,dy=f.y-k.y,n=Math.hypot(dx,dy)||1,x=dy/n,y=-dx/n;
+          pixelPolygon(c,[{x:k.x+x*2.5,y:k.y+y*2.5},{x:k.x+dx*.35+x*1.8,y:k.y+dy*.35+y*1.8},{x:k.x+dx*.35-x*1.8,y:k.y+dy*.35-y*1.8},{x:k.x-x*2.5,y:k.y-y*2.5}],pal.goldShade);
+          pixelPolygon(c,[{x:k.x+x*1.8,y:k.y+y*1.8},{x:k.x+dx*.24+x*1.2,y:k.y+dy*.24+y*1.2},{x:k.x+dx*.24-x*1.2,y:k.y+dy*.24-y*1.2},{x:k.x-x*1.8,y:k.y-y*1.8}],pal.goldLight);
+        }
         segment(p["foot" + s], p["toe" + s], 4.4, {
           ...gold,
           body: pal.leather,
@@ -268,7 +281,15 @@ export function drawOathlessCaptain(
       "shoulder" + s,
       "Captain pauldron " + s,
       ["shoulder" + s],
-      () => volume(c, pose["shoulder" + s], torso, [3.8, 3.4, 2.4], d, gold),
+      () => {
+        if(!originalCaptain)return volume(c,pose["shoulder"+s],torso,[3.8,3.4,2.4],d,gold);
+        const o=pose["shoulder"+s],n=s==="L"?-1:1;
+        volume(c,o,torso,[3.9,3.2,2.6],d,{...steel,body:pal.blueShade,light:pal.blueLight});
+        const ground=local(o,torso,[n*.9,1.8,.2]);
+        poly([[n*-3,0,1],[n*1.5,0,2.4],[n*4.1,0,.2],[n*3,0,-1.6],[0,0,-3],[n*-2.4,0,-1]].map(v=>local(ground,torso,v)),pal.goldShade);
+        poly([[n*-2.2,.2,1],[n*1.3,.2,1.8],[n*3.3,.2,.2],[n*2.3,.2,-1],[0,.2,-2.1],[n*-1.8,.2,-.9]].map(v=>local(ground,torso,v)),pal.gold);
+        poly([[n*-2,.4,1],[n*1.4,.4,1.8],[n*2.7,.4,.4],[n*1.5,.4,0]].map(v=>local(ground,torso,v)),pal.goldLight);
+      },
       p["shoulder" + s].depth + 0.3,
     );
   }
@@ -281,7 +302,7 @@ export function drawOathlessCaptain(
         const coat =
           gear.chest && ITEMS[gear.chest]
             ? { ...blue, body: ITEMS[gear.chest].color }
-            : blue;
+            : originalCaptain?{...steel,body:pal.blueShade,shade:'#202e47',light:pal.blueLight}:blue;
         volume(
           c,
           mid(pose.pelvis, pose.chest, 0.56),
@@ -295,6 +316,7 @@ export function drawOathlessCaptain(
           coat,
         );
         volume(c, pose.pelvis, torso, [3.7, 2.9, 2.3], d, gold);
+        if(!originalCaptain||d<3||d>5){
         const panel = [
           [-2.9, 3, -1.5],
           [2.9, 3, -1.5],
@@ -311,9 +333,23 @@ export function drawOathlessCaptain(
           ].map((v) => local(pose.chest, torso, v)),
           pal.blueShade,
         );
+        // Forged chest plate's gold trim, split belt and angular steel ribs.
+        if(originalCaptain){
+          const chest=pose.chest;
+          poly([[-4.5,3.2,.4],[-2.5,3.5,1.6],[0,3.6,-.5],[2.5,3.5,1.6],[4.5,3.2,.4],[3.4,3.1,-3.8],[0,3.7,-5],[-3.4,3.1,-3.8]].map(v=>local(chest,torso,v)),pal.goldShade);
+          poly([[-3.8,3.45,.25],[-2.1,3.7,1],[0,3.8,-.8],[2.1,3.7,1],[3.8,3.45,.25],[2.9,3.4,-3.4],[0,3.9,-4.3],[-2.9,3.4,-3.4]].map(v=>local(chest,torso,v)),pal.steel);
+          poly([[-3.2,3.8,-.2],[-1.8,3.9,.5],[0,4.1,-1.2],[1.8,3.9,.5],[3.2,3.8,-.2],[0,4.2,-2]].map(v=>local(chest,torso,v)),pal.steelLight);
+          const belt=projectPoint(local(pose.pelvis,torso,[0,3.1,.1]),d);
+          ellipse(c,belt.x,belt.y,2.0,1.3,pal.goldShade);ellipse(c,belt.x-.2,belt.y-.25,1.2,.7,pal.goldLight);
+        }
         // Simple original sun badge; readable at game scale.
         const badge = projectPoint(local(pose.chest, torso, [0, 3.3, -4.5]), d);
-        ellipse(c, badge.x, badge.y, 1.5, 1.8, pal.goldLight);
+        ellipse(c, badge.x, badge.y, originalCaptain?1.1:1.5, originalCaptain?1.3:1.8, pal.goldLight);
+        }else if(originalCaptain){
+          poly([[-4.3,-3,-.5],[4.3,-3,-.5],[3.4,-3,-6.7],[0,-3,-8],[-3.4,-3,-6.7]].map(v=>local(pose.chest,torso,v)),pal.goldShade);
+          poly([[-3.6,-3.2,-1],[3.6,-3.2,-1],[2.7,-3.2,-6],[0,-3.2,-7.1],[-2.7,-3.2,-6]].map(v=>local(pose.chest,torso,v)),pal.blueShade);
+          poly([[-1.0,-3.3,-1.5],[1,-3.3,-1.5],[1,-3.3,-6.5],[-1,-3.3,-6.5]].map(v=>local(pose.chest,torso,v)),pal.gold);
+        }
       }),
     p.chest.depth,
   );
@@ -345,11 +381,14 @@ export function drawOathlessCaptain(
         pal.blue,
       );
     },
-    p.pelvis.depth + 3.1,
+    originalCaptain?projectPoint(local(pose.pelvis,torso,[0,3,-.4]),d).depth+.12:p.pelvis.depth + 3.1,
   );
   part("neck", "Captain neck", ["neck"], () =>
     segment(p.neck, p.head, 3.5, skin),
   );
+  if(originalCaptain){
+    part("head","Captain face",["head","eyeL","eyeR","nose","mouth","hair"],()=>drawCaptainHead(c,p.head,d,{...pal,skin:look.skin||pal.skin},action),p.head.depth+.45);
+  }else{
   part(
     "hair",
     "Captain hair rear",
@@ -449,6 +488,7 @@ export function drawOathlessCaptain(
     },
     p.head.depth + 7,
   );
+  }
   const handsVisible = !a.ragdollPose && ![
     "salute",
     "talk",
@@ -558,6 +598,10 @@ export function drawOathlessCaptain(
         }),
       p.head.depth + 9,
     );
-  paintLayers(q, m, d, c, p);
+  if(originalCaptain){
+    const chest=q.find(v=>v.id==='Captain breastplate');
+    for(const [id,side] of [['Captain weapon','R'],['Captain offhand','L']]){const v=q.find(v=>v.id===id);if(!v)continue;const hand=p['hand'+side];if(hand.depth<p.chest.depth-.25)v.finalOccluders=['Captain breastplate','Captain face'];}
+  }
+  paintLayers(q, m, d, c, p,originalCaptain&&!m.renderOrder?.[d]?.length);
   return p;
 }

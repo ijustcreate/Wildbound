@@ -190,7 +190,7 @@ function drawRegionLife(c,g,layer,only=null){
   observeBabblefishCritter(c,a,{offset:size*.55+bounce});
   c.save();c.fillStyle='#090e172f';c.beginPath();c.ellipse(a.x,a.y,size*.25,size*.07,0,0,Math.PI*2);c.fill();
   if(a.kind==='shadow_stag'){
-   drawWildFauna(c,{...a,kind:'shadow_stag',id:a.id,step:g.time*9,state:'graze'},g.time,size);c.restore();continue;
+   drawWildFauna(c,{...a,kind:'shadow_stag',id:a.id,step:(a.travelDistance||0)*.13,state:'graze',walking:true},g.time,size);c.restore();continue;
   }
   if(a.kind==='monarch_fairy_dragon'){
    drawMonarchFairyDragon(c,{...a,state:a.fleeing?'flee':a.moving?'flutter':'idle'},g.time,size);c.restore();continue;

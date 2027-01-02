@@ -53,7 +53,8 @@ export function drawAlleyGoblin(c,actor,time,model=alleyGoblinMotion,suppliedPos
  const clip=model.clips[action];
  const frame=Number.isFinite(actor.playerFrame)?actor.playerFrame:Number.isFinite(actor.poseTime)?actor.poseTime*(clip.length-1):time*clip.fps;
  const angle=facingIndex(actor.faceX,actor.faceY),role=actor.goblinRole||'banker',cloth=goblinOutfit(role);
- const pose=suppliedPose||poseAt(model,action,frame);
+ const originalPose=suppliedPose||poseAt(model,action,frame),pose=role==='diagon-helper'?originalPose:{...originalPose};
+ if(role!=='diagon-helper')for(const [k,s]of [['L',-1],['R',1]]){for(const [name,amount]of [['elbow',.8],['hand',1.45]]){const joint=name+k,v=originalPose[joint];pose[joint]=[v[0]+s*amount,v[1],v[2]];}}
  const p=Object.fromEntries(Object.entries(pose).map(([name,point])=>[name,projectPoint(point,angle)]));
  const parts=[];
  const layer=(id,bone,bones,fn,depth=p[bone].depth)=>parts.push({id,bone,bones,fn,depth});
@@ -78,7 +79,7 @@ export function drawAlleyGoblin(c,actor,time,model=alleyGoblinMotion,suppliedPos
    limb(c,p[foot],p[toe],4.8,cloth.ink);limb(c,p[foot],p[toe],3.4,stocking?cloth.accent:cloth.boots);
    ellipse(c,p[toe].x,p[toe].y-.55,1.6,1.05,stocking?cloth.light:cloth.shade);
   },edge+.1);
-  const armDepth=(p[shoulder].depth+p[elbow].depth+p[hand].depth)/3;
+  const armDepth=helper?(p[shoulder].depth+p[elbow].depth+p[hand].depth)/3:Math.abs(p[shoulder].depth-p.chest.depth)<.05?p.chest.depth+.12:p.chest.depth+Math.sign(p[shoulder].depth-p.chest.depth)*1.8;
   layer('Arm '+side,shoulder,[shoulder,elbow,hand],()=>drawGoblinArm(c,p[shoulder],p[elbow],p[hand],role,cloth),armDepth);
   layer('Hand '+side,hand,[hand],()=>drawGoblinHand(c,p[hand],side,angle,role),armDepth+.07);
  }

@@ -21,7 +21,7 @@ const rows=[
  ['swamp','Hunters of the reedbank',[unit('crocodile',82,12),unit('spore',52,8),unit('snake',40,8)],'A mossy back divides the reeds.\nThe still air carries drifting seeds.','Draw the crocodile away from the spore. Punish its short lunge after stepping outside the burst.'],
  ['swamp','The bog lantern escort',[shield(),unit('water_elemental',62,8),unit('zombie',62,9)],'A cold glow wavers in the rain.\nThe drowned march down the boards again.','Circle the shield and bait the water fan. Avoid being boxed in by the slow zombie.'],
  ['caverns','The crystal sentries',[unit('crystal_golem',110,13),unit('arcane_eye',55,9),unit('bat',32,7)],'A crystal hums below the floor.\nOne narrow eye surveys the door.','Sidestep the eye after its aim locks. Attack the golem during recovery and watch for the bat’s dive.'],
- ['caverns','Fangs beneath the shelf',[unit('cave_monster',80,11),unit('eye_tentacle',62,9),unit('beetle',62,9)],'Loose stones fall from a hidden jaw.\nA watching stalk withdraws its claw.','Bait the pounce away from the tentacle. Cross the locked lash, then punish the cave monster’s landing.'],
+ ['caverns','Fangs beneath the shelf',[unit('evil_hand',80,11),unit('eye_tentacle',62,9),unit('beetle',62,9)],'Loose stones fall from a hidden jaw.\nA watching stalk withdraws its claw.','Bait the pounce away from the tentacle. Cross the locked lash, then punish the grasping hand’s recovery.'],
  ['shadow','The veilwood hunters',[unit('forest_golem',100,12),unit('watcher',58,8),unit('ghost',50,8)],'Old roots unfold beneath the veil.\nA watchful glow turns cold and pale.','Sidestep the watcher’s locked gaze. Use the golem’s recovery to cross its ground and flank the ghost.'],
  ['shadow','The thornlight court',[unit('evil_hand',58,10),unit('enchanted_book',58,8),unit('spore',48,8)],'A page turns where no fingers lie.\nA buried hand reaches for the sky.','Bait the hand’s short grab, then close on the book after its volley. Stay outside the spore’s burst.'],
 ];
@@ -69,7 +69,7 @@ export function encounterBiome(g){
 }
 export function encounterContext(g){const zone=encounterBiome(g);return zone===g.generatedEnvironment?g:Object.assign(Object.create(g),{generatedEnvironment:zone,environment:zone});}
 const hostile=e=>e.hp>0&&!e.room&&!e.wildlife&&!e.stampede&&!e.stampeding&&!e.pet&&!e.hunterPet&&e.allyOwner==null&&e.ownerKey==null&&!e.controlledBy&&!['ally','neutral'].includes(e.faction)&&!e.practiceTarget;
-const bosses=new Set(['dragon','gorilla','anaconda','grim_reaper','banshee_queen','dreadmane_lion','scorpion_boss','skeleton_boss','necromancer','succubus','hunter','krampus']);
+const bosses=new Set(['dragon','gorilla','gorilla_modern','anaconda','grim_reaper','banshee_queen','dreadmane_lion','scorpion_boss','skeleton_boss','necromancer','succubus','hunter','krampus']);
 const isBoss=e=>e.boss||e.cryptBoss||e.role==='boss'||bosses.has(e.kind);
 const pressureCost=e=>isBoss(e)?3:['golem','crystal_golem','forest_golem','ogre'].includes(e.kind)?2:1;
 function localPressure(g){
