@@ -11,5 +11,5 @@ export function replaceSuccubusHumanoidMotion(m){if(m?.type!=='succubus_humanoid
 export function succubusHumanoidVisualActor(a,time=0,m=succubusHumanoidMotion){const d=facingIndex(a.faceX,a.faceY),front=d===0||d===1||d===7;
  const actor=succubusVisualActor(a,time,m);
  actor.appearance={skin:'#e9b49c',shirt:'#783a55',pants:'#3e263e',shoes:'#37243b',hair:'long',hairColor:'#793f63',face:'elf',build:'slim',eyeColor:'#b8e7d5',...a.appearance};
- actor.equipment={...SUCCUBUS_EQUIPMENT,...a.equipment,neck:front?'charm':null};actor.succubusHumanoidNative=true;return actor;}
+ actor.equipment={...SUCCUBUS_EQUIPMENT,...a.equipment,neck:front?'charm':null};actor.succubusHumanoidNative=true;if(!a.animationAction&&!a.attack&&!a.succubusAttack&&a.hp>0&&!(a.frozen>0)&&a.state!=='snared'&&(a.wingHover||a.jumpHeight>1)){actor.animationAction='fly';delete actor.playerFrame;delete actor.poseTime;}return actor;}
 export function drawSuccubusHumanoid(c,a,time,m=succubusHumanoidMotion,pose=null){return drawPlayer(c,succubusHumanoidVisualActor(a,time,m),time,m,pose);}

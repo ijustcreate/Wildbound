@@ -1,4 +1,6 @@
 // Optional native-pixel attachments. Default humanoids gain no extra bones.
+import {projectPoint} from './actor-projection.mjs';
+import {humanoidPolygon,pixelLine} from './pixel-shapes.mjs';
 export const SUCCUBUS_JOINTS=Object.freeze({
  wingRootL:{parent:'chest',position:[-4,-3,24]},wingMidL:{parent:'wingRootL',position:[-12,-6,31]},wingTipL:{parent:'wingMidL',position:[-23,-8,24]},
  wingRootR:{parent:'chest',position:[4,-3,24]},wingMidR:{parent:'wingRootR',position:[12,-6,31]},wingTipR:{parent:'wingMidR',position:[23,-8,24]},
@@ -24,6 +26,12 @@ export function attachmentPose(positions,actor,time,model){
   if(name.startsWith('wingMid'))out[name][2]+=flap*(flying?5:1);
   if(name.startsWith('wingTip')){out[name][0]*=flying?1:.66;out[name][2]+=flap*(flying?8:2)-4;}
   if(name.startsWith('tail'))out[name][0]+=Math.sin(phase*.6)*(name==='tailTip'?3:1);
+ }
+ if(actor.succubusHumanoidNative){
+  for(const side of ['L','R']){
+   const root=out['wingRoot'+side],mid=out['wingMid'+side],tip=out['wingTip'+side],width=flying?1.28:.95;
+   for(const joint of [mid,tip]){joint[0]=root[0]+(joint[0]-root[0])*width;joint[1]=root[1]+(joint[1]-root[1])*(flying?1.04:1);joint[2]=root[2]+(joint[2]-root[2])*(flying?1.06:.94);}
+  }
  }
  return out;
 }
@@ -63,6 +71,7 @@ function dragonfly(c,root,mid,tip,time,tint){
 export function drawHumanoidWing(c,p,side,palette={},shape='scalloped',time=0,tint){
  const root=p['wingRoot'+side],mid=p['wingMid'+side],tip=p['wingTip'+side],sign=side==='L'?-1:1;
  const ink=palette.ink||'#281e34',base=palette.base||'#564065',dark=palette.dark||'#35273f',light=palette.light||'#8e738e',bone=palette.bone||'#c3beb3';
+ if(shape==='velvet')return drawVelvetWing(c,root,mid,tip,palette);
  if(shape==='dragonfly')return dragonfly(c,root,mid,tip,time,tint);
  if(shape==='upright'){
   // Keep the tall bat-wing shoulder and pale outer bones from the original.
@@ -115,4 +124,30 @@ export function paintSuccubusItem(c,id){
   const points=[{x:6,y:21},{x:9,y:16},{x:9,y:7},{x:14,y:4},{x:20,y:7},{x:20,y:12},{x:15,y:14},{x:13,y:11}];
   for(let i=1;i<points.length;i++){line(c,points[i-1],points[i],'#302030',3);line(c,points[i-1],points[i],i===1?'#ba9760':'#974863');}rect(c,6,18,3,2,'#e1bb77');rect(c,18,7,1,4,'#da8ca6');return true;
  }return false;
+}
+
+// New human Velvet anatomy inspired by the original generated reference:
+// genuinely tapered swept horns begin inside the temple and rise backwards,
+// with near/far depth and a profile-safe far silhouette.
+export function drawVelvetHorns(c,h,d){
+ const draw=(sign,far)=>{
+  const coords=[[sign*3.7,.5,3.7],[sign*5.5,-.25,5.0],[sign*6.5,-1.2,7.0],[sign*5.9,-2.2,9.3],[sign*4.7,-2.45,10.0]],pts=coords.map(v=>{const q=projectPoint(v,d);return{x:h.x+q.x,y:h.y+q.y-(far?.65:0)};});
+  const widths=[far?1.9:2.8,far?1.5:2.4,1.6,1.0,.22],left=[],right=[];
+  for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b.x-a.x,dy=b.y-a.y,n=Math.hypot(dx,dy)||1,w=widths[i]*.5;left.push({x:pts[i].x-dy/n*w,y:pts[i].y+dx/n*w});right.push({x:pts[i].x+dy/n*w,y:pts[i].y-dx/n*w});}
+  humanoidPolygon(c,[...left,...right.slice().reverse()],'#34202d');
+  for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],p=left[i],q=left[i+1];humanoidPolygon(c,[a,b,q,p],i===0?'#834052':i===1?'#b76375':'#ca8290');}
+  pixelLine(c,pts[1],pts[2],'#6d344b',.5);
+ };
+ const sin=Math.sin(d*Math.PI/4),profile=Math.abs(sin)>.95,near=sin>0?1:-1;
+ if(!profile)draw(-near,Math.abs(sin)>.2);draw(near,false);
+}
+function drawVelvetWing(c,r,m,t,palette){
+ const point=(a,b)=>({x:r.x+(m.x-r.x)*a+(t.x-r.x)*b,y:r.y+(m.y-r.y)*a+(t.y-r.y)*b}),peak=point(1.25,-.08),wrist=point(.50,.55),wingtip=point(.03,1.13),finger2=point(-.38,.93),finger3=point(-.53,.56),rootEnd=point(-.34,.10),notch1=point(-.10,.83),notch2=point(-.16,.55),notch3=point(-.10,.22);
+ const ink=palette.ink||'#312239',base='#75456e',shade='#49314f',light='#b57697',rib='#a26688';
+ const contour=[r,peak,wrist,wingtip,notch1,finger2,notch2,finger3,notch3,rootEnd];
+ humanoidPolygon(c,contour,ink);
+ for(const [a,b,k]of [[peak,wrist,base],[wrist,wingtip,base],[wingtip,notch1,shade],[notch1,finger2,shade],[finger2,notch2,base],[notch2,finger3,shade],[finger3,notch3,base],[notch3,rootEnd,shade]])humanoidPolygon(c,[r,a,b],k);
+ for(let i=0;i<contour.length;i++)pixelLine(c,contour[i],contour[(i+1)%contour.length],ink,.9);
+ for(const end of [wrist,wingtip,finger2,finger3])pixelLine(c,r,end,rib,.65);
+ pixelLine(c,r,peak,light,.9);pixelLine(c,peak,wrist,light,.75);pixelLine(c,wrist,wingtip,light,.6);
 }

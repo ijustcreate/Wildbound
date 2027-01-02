@@ -44,8 +44,10 @@ export function drawEnchantedBook(c,actor,time,model,d,action,frame){
  // The spine is a real longitudinal hinge. Covers/pages project from it on
  // both sides with volume and face selection rather than facing-specific icons.
  const sides=[-1,1].sort((a,b)=>P([a*6,0,hover],d).depth-P([b*6,0,hover],d).depth);
- const slope=1.30;
- const anchor=(s,u,v,t=0)=>P([s*(u*Math.cos(angle)-t*Math.sin(angle)),v+shove,hover-v*slope+u*Math.sin(angle)+t*Math.cos(angle)],d);
+ // Preserve the approved rear silhouette while shortening the front hinge
+ // pitch and preventing three-quarter cover foreshortening into a tall strip.
+ const face=[2,6].includes(d)?0:Math.cos(d*Math.PI/4),rear=face<-.9,rearDiag=!rear&&face<0,slope=rear?1.30:face>=0?.57+.13*(1-face):1.60,spread=rear?1:rearDiag?1.20:1.12+.045*Math.max(0,face),length=rearDiag?.78:1;
+ const anchor=(s,u,v,t=0)=>P([s*(u*Math.cos(angle)*spread-t*Math.sin(angle)),v*length+shove,hover-v*length*slope+u*Math.sin(angle)+t*Math.cos(angle)],d);
  const facing=s=>{const n=P([-s*Math.sin(angle),slope*Math.cos(angle),Math.cos(angle)],d);return n.depth+.5*Math.cos(angle)>0;};
  const shape=(s,list,col,t=0)=>poly(c,list.map(([u,v])=>anchor(s,u,v,t)),col);
  const path=(s,list,col,t=0,w=1)=>{for(let i=1;i<list.length;i++)line(c,anchor(s,...list[i-1],t),anchor(s,...list[i],t),w,col);};
@@ -65,9 +67,9 @@ export function drawEnchantedBook(c,actor,time,model,d,action,frame){
  }
  // Front-facing open gutter is parchment; leather spine visible only
  // from behind or on the closed book. Two page blocks meet at the hinge.
- const spineA=P([0,-11+shove,hover+11*slope],d),spineB=P([0,11+shove,hover-11*slope],d);
- if(facing(-1)&&facing(1)&&angle<1.2){const A=P([0,-9+shove,hover+9*slope+1.1],d),B=P([0,9+shove,hover-9*slope+1.1],d);line(c,A,B,1.2,C.paperShade);line(c,{x:A.x+.65,y:A.y},{x:B.x+.65,y:B.y},.8,C.paperLight);}
- else if(!facing(-1)&&!facing(1)||angle>=1.2){line(c,spineA,spineB,3.6,C.ink);line(c,spineA,spineB,2.2,C.edge);for(const y of [-7,0,7])dot(c,P([0,y+shove,hover-y*slope],d),C.gold,2);}
+ const spineA=P([0,-11*length+shove,hover+11*length*slope],d),spineB=P([0,11*length+shove,hover-11*length*slope],d);
+ if(facing(-1)&&facing(1)&&angle<1.2){const A=P([0,-9*length+shove,hover+9*length*slope+1.1],d),B=P([0,9*length+shove,hover-9*length*slope+1.1],d);line(c,A,B,1.2,C.paperShade);line(c,{x:A.x+.65,y:A.y},{x:B.x+.65,y:B.y},.8,C.paperLight);}
+ else if(!facing(-1)&&!facing(1)||angle>=1.2){line(c,spineA,spineB,3.6,C.ink);line(c,spineA,spineB,2.2,C.edge);for(const y of [-7,0,7])dot(c,P([0,y*length+shove,hover-y*length*slope],d),C.gold,2);}
  const ribbonStart=P([1,9+shove,hover-2],d),ribbonMid=P([3,13+shove,hover-5+Math.sin(f*Math.PI*2)],d),ribbonEnd=P([3.8,16+shove,hover-6.5+Math.sin(f*Math.PI*2)],d);line(c,ribbonStart,ribbonMid,1.8,C.edge);line(c,ribbonMid,ribbonEnd,1.6,C.trim);
  if(action==='snap'&&f>.35&&f<.68){for(let i=0;i<3;i++)dot(c,P([(i-1)*5,12+shove,hover+10],d),C.magic,i===1?2:1);}
 }

@@ -31,6 +31,7 @@ function makeSprite(s,time,dir,sample){
  const cv=document.createElement('canvas');cv.width=WIDTH;cv.height=HEIGHT;const c=cv.getContext('2d');
  const b=s.boss,p=ashenVariantKeyPose(s,time,sample),angle=dir*TAU/8,fx=Math.cos(angle),fy=Math.sin(angle),sx=-fy,sy=fx;
  const [accent,bright]=COLORS[(s.phase-1)%4];
+ const heavyHuman=p.armor?.form==='human',mass=heavyHuman?1.32:1,waistMass=heavyHuman?1.24:1;
  const proj=(x,y,z)=>({x:ORIGIN_X+x*sx+y*fx,y:ORIGIN_Y+(x*sy+y*fy)*.43-z});
  const P=v=>proj(...v),rot=(x,y,a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
  const C=p.chest,T=P(C),H=P(p.hip),head=P(p.head);
@@ -43,6 +44,7 @@ function makeSprite(s,time,dir,sample){
  const tilt=Math.max(-.48,Math.min(.48,Math.atan2(T.x-H.x,Math.max(13,H.y-T.y))*.8));
  const rel=(o,x,y,a=0)=>{const q=rot(x,y,a);return offset(o,q[0],q[1]);};
  const polyR=(o,pts,color,outline=INK,a=0)=>polygon(c,pts.map(([x,y])=>rel(o,x,y,a)),color,outline);
+ const plate=(o,pts,color,outline=INK,a=0,wide=mass,tall=1)=>polyR(o,pts.map(([x,y])=>[x*wide,y*tall]),color,outline,a);
  const clothScale=2.0,unscale=q=>q.map(v=>v/clothScale),clothProject=q=>P(q.map(v=>v*clothScale));
  const drawCape=()=>{
   const top=unscale([C[0],C[1]-3,C[2]+5]),bottom=unscale(p.cape),
@@ -61,14 +63,15 @@ function makeSprite(s,time,dir,sample){
  if(front)drawCape();
  function leg(i){
   const foot=P(i<0?p.lf:p.rf),knee=P(i<0?p.lk:p.rk),hip=P(p.absolute?.['hip'+(i<0?'L':'R')]||[p.hip[0]+i*6,p.hip[1],p.hip[2]-1]);
-  limb(c,hip,knee,5.0,DARK,MID);limb(c,knee,foot,4.2,SHAD,MID);
-  polyR(knee,[[-5,-3],[0,-5],[5,-3],[5,2],[1,6],[-4,3]],'#718089');
-  polyR(knee,[[-3,-3],[0,-4],[3,-3],[2,-1],[-3,0]],'#c0c5bf',null);
+  limb(c,hip,knee,5.0*mass,DARK,MID);limb(c,knee,foot,4.2*mass,SHAD,MID);
+  plate(knee,[[-5,-3],[0,-5],[5,-3],[5,2],[1,6],[-4,3]],'#718089');
+  plate(knee,[[-3,-3],[0,-4],[3,-3],[2,-1],[-3,0]],'#c0c5bf',null);
   rect(c,knee.x-1,knee.y+1,3,1,BRONZE);
+  if(heavyHuman){plate(knee,[[-5,1],[-3,5],[0,7],[3,5],[5,1],[3,2],[0,4],[-3,2]],BRONZE,null);}
   // Grounded pointed sabatons turn with facing rather than symmetrical cubes.
   const toe=p.absolute?.['toe'+(i<0?'L':'R')]?P(p.absolute['toe'+(i<0?'L':'R')]):offset(foot,fx*6,fy*3);
-  polygon(c,[offset(foot,-4,-5),offset(foot,4,-5),offset(toe,5,0),offset(toe,2,3),offset(toe,-3,3),offset(foot,-5,2)],DARK);
-  polygon(c,[offset(foot,-3,-4),offset(foot,2,-4),offset(toe,3,-1),offset(toe,-3,0)],MID,null);
+  polygon(c,[offset(foot,-4*mass,-5),offset(foot,4*mass,-5),offset(toe,5*mass,0),offset(toe,2*mass,3),offset(toe,-3*mass,3),offset(foot,-5*mass,2)],DARK);
+  polygon(c,[offset(foot,-3*mass,-4),offset(foot,2*mass,-4),offset(toe,3*mass,-1),offset(toe,-3*mass,0)],MID,null);
   rect(c,toe.x-2,toe.y+1,5,1,EDGE);
  }
  const depth=v=>v[0]*sy+v[1]*fy;const farLeg=depth(p.lf)<depth(p.rf)?-1:1;leg(farLeg);leg(-farLeg);
@@ -86,14 +89,15 @@ function makeSprite(s,time,dir,sample){
  }
  function armDraw(i,gear=true){
   const {shoulder:sh,elbow:e,hand}=arms[(i+1)/2];
-  limb(c,sh,e,4.6,DARK,MID);limb(c,e,hand,4.2,SHAD,LIGHT);
+  limb(c,sh,e,4.6*mass,DARK,MID);limb(c,e,hand,4.2*mass,SHAD,LIGHT);
   // Gauntlet plates follow the forearm, and hilt crosses the real palm.
-  polyR(e,[[-3,-4],[3,-4],[4,0],[1,4],[-3,3]],MID);
+  plate(e,[[-3,-4],[3,-4],[4,0],[1,4],[-3,3]],MID);
   rect(c,e.x-2,e.y-3,4,1,EDGE);
   if(gear)pauldron(i);
   if(i===1)weapon(hand);
-  polyR(hand,[[-4,-3],[1,-4],[4,-2],[5,1],[2,4],[-3,3]],DARK);
+  plate(hand,[[-4,-3],[1,-4],[4,-2],[5,1],[2,4],[-3,3]],DARK);
   rect(c,hand.x-2,hand.y-2,4,1,LIGHT);rect(c,hand.x+1,hand.y,2,1,BRONZE);
+  if(heavyHuman){plate(hand,[[-4,-2],[-3,-4],[3,-3],[4,0],[2,1],[-3,1]],MID,null);rect(c,hand.x-2,hand.y-3,4,1,EDGE);}
   if(i===-1&&p.spell>.2){
    const count=4+Math.round(p.spell*2.5);
    for(let k=0;k<count;k++){const a=k*TAU/count+time*2,d=4+p.spell*2+(k%2)*2;rect(c,hand.x+Math.cos(a)*d,hand.y+Math.sin(a)*d,1+k%2,1+k%2,k%3?accent:bright);}
@@ -108,6 +112,15 @@ function makeSprite(s,time,dir,sample){
    polyR(sh,[[-wide+2,2],[wide-1,1],[wide-2,3],[-wide+3,4]],BRONZE,null,pauldronTilt);
    const riv=rel(sh,i*wide*.65,-2,pauldronTilt);rect(c,riv.x,riv.y,2,2,accent);
    if(i===1){const not=rel(sh,wide-2,-7,pauldronTilt);rect(c,not.x,not.y,2,2,SHAD);}
+   if(heavyHuman){
+    // Forged overlapping shoulder lames, not a scaled human shoulder cap.
+    polyR(sh,[[-wide,-3],[-wide+2,-9],[-4,-11],[4,-10],[wide-1,-6],[wide+2,-2],[wide-1,1],[-wide+1,1]],DARK,INK,pauldronTilt);
+    polyR(sh,[[-wide+2,-6],[-4,-9],[3,-8],[wide-2,-5],[wide-3,-2],[-wide+2,-1]],MID,null,pauldronTilt);
+    polyR(sh,[[-wide+3,-6],[-4,-9],[1,-8],[wide-6,-5],[-4,-4],[-wide+3,-3]],LIGHT,null,pauldronTilt);
+    polyR(sh,[[-wide,1],[-wide+2,5],[-2,8],[wide-1,5],[wide,1],[wide-3,3],[-2,5],[-wide+3,3]],BRONZE,INK,pauldronTilt);
+    const badge=rel(sh,i*(wide-3),-5,pauldronTilt);rect(c,badge.x-1,badge.y,2,2,accent);
+   }
+
  }
  // Front view: both shoulder plates are in front of the breastplate;
  // rear/profile far plate remains correctly behind the torso.
@@ -115,13 +128,24 @@ function makeSprite(s,time,dir,sample){
  armDraw(far,!frontal);
  // Tapered corslet, layered pointed breast plates, embossed brass ridge.
  const waist=H,span=(p.armor?.width||1)*(8+Math.abs(bodyF[1])*7);
- polyR(waist,[[-12,-5],[12,-5],[14,5],[7,13],[0,8],[-7,13],[-13,5]],DARK,INK,tilt*.6);
- for(let i=-1;i<=1;i++){const center=rel(waist,i*7,1,tilt*.6);polyR(center,[[-3,-4],[3,-4],[4,5],[0,9],[-3,7]],i===0?MID:DARK,INK,tilt*.6);rect(c,center.x-2,center.y-3,4,1,BRONZE);}
- polygon(c,[rel(T,-span,-9,tilt),rel(T,-span-2,-2,tilt),rel(T,-9,10,tilt),rel(waist,-8,0,tilt),rel(waist,8,0,tilt),rel(T,9,9,tilt),rel(T,span+2,-2,tilt),rel(T,span,-9,tilt)],DARK);
+ plate(waist,[[-12,-5],[12,-5],[14,5],[7,13],[0,8],[-7,13],[-13,5]],DARK,INK,tilt*.6,waistMass);
+ for(let i=-1;i<=1;i++){const center=rel(waist,i*7*waistMass,1,tilt*.6);plate(center,[[-3,-4],[3,-4],[4,5],[0,9],[-3,7]],i===0?MID:DARK,INK,tilt*.6,waistMass);rect(c,center.x-2,center.y-3,4,1,BRONZE);}
+ polygon(c,[rel(T,-span,-9,tilt),rel(T,-span-2,-2,tilt),rel(T,-9*waistMass,10,tilt),rel(waist,-8*waistMass,0,tilt),rel(waist,8*waistMass,0,tilt),rel(T,9*waistMass,9,tilt),rel(T,span+2,-2,tilt),rel(T,span,-9,tilt)],DARK);
  polyR(T,[[-span+1,-9],[0,-12],[span-1,-9],[span-3,-2],[8,6],[0,12],[-8,6],[-span+3,-2]],MID,INK,tilt);
  polyR(T,[[-span+4,-8],[-3,-9],[-1,-2],[-6,6],[-10,2]],LIGHT,null,tilt);
  polyR(T,[[2,-8],[span-4,-8],[span-3,-1],[8,4],[2,7]],SHAD,null,tilt);
  polyR(T,[[-span+3,0],[-8,6],[0,11],[8,6],[span-3,0],[8,8],[0,13],[-8,8]],BRONZE,null,tilt);
+ if(heavyHuman){
+   // Full-depth chest cuirass with side flanges and layered abdominal plates.
+   const w=span+1,inner=w*.58;
+   polyR(T,[[-w,-10],[-inner,-12],[0,-9],[inner,-12],[w,-10],[w+1,-2],[inner+2,5],[0,12],[-inner-2,5],[-w-1,-2]],DARK,INK,tilt);
+   polyR(T,[[-w+3,-8],[-inner,-10],[-2,-7],[-3,1],[-inner,5],[-w+2,-2]],MID,null,tilt);
+   polyR(T,[[2,-7],[inner,-10],[w-3,-8],[w-2,-2],[inner,5],[3,1]],MID,null,tilt);
+   polyR(T,[[-w+4,-7],[-inner,-9],[-3,-6],[-4,-3],[-inner,-4],[-w+4,-3]],LIGHT,null,tilt);
+   polyR(T,[[3,-6],[inner,-9],[w-4,-7],[w-4,-4],[inner,-5],[4,-3]],'#85939a',null,tilt);
+   polyR(T,[[-w+1,-1],[-inner,5],[0,10],[inner,5],[w-1,-1],[inner,8],[0,14],[-inner,8]],BRONZE,null,tilt);
+   for(let i=0;i<2;i++){const z=rel(waist,0,-8+i*4,tilt*.6);plate(z,[[-8,-2],[0,0],[8,-2],[8,0],[0,3],[-8,0]],i?DARK:MID,INK,tilt*.6,waistMass);}
+ }
  if(front){
    if(p.armor?.form==='captain')polyR(T,[[-span,-8],[0,-5],[span,-8],[span-2,-5],[0,-2],[-span+2,-5]],BRONZE,null,tilt);
    polyR(T,[[0,-6],[4,-1],[2,5],[0,7],[-3,3],[-4,-2]],'#59424b',INK,tilt);
@@ -134,7 +158,7 @@ function makeSprite(s,time,dir,sample){
    const q=rel(T,0,-6,tilt);rect(c,q.x-1,q.y,2,14,BRONZE);
    for(let i=0;i<3;i++){const r=rel(T,-6,-4+i*4,tilt);rect(c,r.x,r.y,12,1,DARK);}
  }
- polyR(waist,[[-8,-3],[8,-3],[8,0],[-8,0]],INK,null,tilt*.6);const buckle=rel(waist,0,-2,tilt*.6);rect(c,buckle.x-3,buckle.y-1,6,3,BRONZE);rect(c,buckle.x-1,buckle.y-1,2,2,EDGE);
+ plate(waist,[[-8,-3],[8,-3],[8,0],[-8,0]],INK,null,tilt*.6,waistMass);const buckle=rel(waist,0,-2,tilt*.6);rect(c,buckle.x-3,buckle.y-1,6,3,BRONZE);rect(c,buckle.x-1,buckle.y-1,2,2,EDGE);
  // The cape is closest to the camera when we see his back. Shoulders and
  // near arm still layer in front, while the cape covers the back plate.
  if(!front)drawCape();

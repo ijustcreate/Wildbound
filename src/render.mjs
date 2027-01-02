@@ -1284,7 +1284,7 @@ export class Renderer {
       ctx.restore();
       if(player&&a.waterFishing)drawFishingLine(ctx,a,game.time,{layer:'front',size});
       if(player)drawFishingPrompt(ctx,game,a);
-      if(a.kind==='golem'&&(a.rockGrabCharge||0)>.28){
+      if(a.kind==='golem'&&a.rigOverride&&(a.rockGrabCharge||0)>.28){
         const x=a.x+(a.faceX||0)*11,y=a.y+(a.faceY||0)*11-34-(a.rockGrabCharge||0)*10;
         ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.fillStyle='#18282477';ctx.beginPath();ctx.ellipse(0,28,12,4,0,0,Math.PI*2);ctx.fill();
         ctx.fillStyle='#263b3a';ctx.beginPath();ctx.moveTo(-8,1);ctx.lineTo(-6,-6);ctx.lineTo(-2,-11);ctx.lineTo(6,-8);ctx.lineTo(10,-1);ctx.lineTo(7,6);ctx.lineTo(0,9);ctx.lineTo(-7,6);ctx.closePath();ctx.fill();

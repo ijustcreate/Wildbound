@@ -1,10 +1,12 @@
 import {projectPoint} from './player-motion.mjs';
 import {solveTwoBone} from './ik.mjs';
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),scale=(a,s)=>a.map(x=>x*s),mix=(a,b,t)=>add(scale(a,1-t),scale(b,t)),norm=v=>scale(v,1/(Math.hypot(...v)||1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const skin={ink:'#3b292b',base:'#b8744d',light:'#df9a64',shine:'#edbd84',dark:'#754637'};
+const skin={ink:'#38282a',base:'#ba754b',light:'#da945e',shine:'#edb477',dark:'#774536'};
 const wood={ink:'#342c2c',base:'#72513e',light:'#a37a4e',shine:'#c5a16c',dark:'#4e392e'};
-const hide={ink:'#38292c',base:'#75624a',light:'#9c865e',shine:'#ba9c6a',dark:'#564638'};
+const hide={ink:'#36282a',base:'#5d4a3a',light:'#8d7150',shine:'#b69865',dark:'#41362f'};
 const bone='#e5d4ad';
 export function ogreClubPose(p,action,t){
  const h=p.handR,fore=norm(sub(h,p.elbowR));
@@ -20,9 +22,24 @@ export function ogreClubPose(p,action,t){
 }
 export function ogreArtPose(source,action,t){
  const p=Object.fromEntries(Object.entries(source).map(([k,v])=>[k,v.slice()]));
- if(['walk','run'].includes(action)){
-  const bob=Math.sin(t*Math.PI*4-.6)*1.7-.65;
-  for(const [k,v]of Object.entries(p))if(!/foot/.test(k))v[2]+=bob*(/knee/.test(k)?.35:1);
+ // Re-proportion the existing editable heavy rig; rest follows the
+ // agreed cyclops concept with a real pelvis, long thighs/shins, plantigrade
+ // feet and seated shoulder cuffs. Only renderer pose changes, not collision.
+ const moving=['walk','run'].includes(action),stride=action==='run'?8.0:5.5;
+ const crouch=action==='club_slam'?4.0*Math.sin(Math.PI*clamp(t)):(action==='special'||action==='windup')?1.2*Math.sin(Math.PI*clamp(t)):0;
+ const lift=action==='death'?0:4.5-crouch,phase=((t%1)+1)%1;
+ for(const [k,v]of Object.entries(p))if(!/^(foot|knee|hip)/.test(k))v[2]+=lift;
+ const support=(u)=>u<.66?[(.5-u/.66)*stride,0]:[(-.5+(u-.66)/.34)*stride,Math.sin((u-.66)/.34*Math.PI)*(action==='run'?2.1:1.3)];
+ for(const [side,sign]of [['L',-1],['R',1]]){
+  const hip=p['hip'+side],foot=p['foot'+side],sh=p['shoulder'+side],el=p['elbow'+side],hand=p['hand'+side];
+  hip[0]=sign*6.7;hip[2]+=lift;const cycle=(phase+(sign>0?.5:0))%1,[dy,dz]=moving?support(cycle):[0,0];
+  if(action!=='death'){
+   foot[0]=sign*7.3;foot[1]=moving?hip[1]+3+dy:hip[1]+3;foot[2]=1+dz;
+   const upper=9.2,lower=9.2,v=sub(foot,hip),len=Math.min(upper+lower-.02,Math.hypot(...v)||.001),u=norm(v),ahead=[0,1,0],dot=u[1],bend=norm(sub(ahead,scale(u,dot))),mid=add(hip,add(scale(u,len/2),scale(bend,Math.sqrt(Math.max(0,upper*upper-len*len/4)))));
+   p['knee'+side]=mid;
+  }
+  sh[0]+=sign*1.7;el[0]+=sign*.85;hand[0]+=sign*.6;
+  if(moving){const swing=-dy*.65;hand[1]+=swing;el[1]+=swing*.38;hand[2]+=Math.abs(dy)*.10;}
  }
  if(action==='club_hold'||action==='club_slam'){
   const rise=action==='club_hold'?Math.min(1,t*1.4):1-Math.min(1,t*1.28),head=p.head,body=p.chest;
@@ -35,7 +52,7 @@ export function ogreArtPose(source,action,t){
  }
  return p;
 }
-export function drawOgreNative(c,model,p,d,action,t){
+function paintOgreNative(c,model,p,d,action,t){
  const P=x=>projectPoint(x,d),poly=(v,ink)=>pixelPolygon(c,v.map(P),ink),line=(a,b,ink,w=1)=>pixelLine(c,P(a),P(b),ink,w),q=[];
  const queue=(v,fn,bias=0)=>q.push({z:P(v).depth+bias,fn});
  function limb(a,b,w1,w2,colors=skin,bias=0,detail){
@@ -58,15 +75,15 @@ export function drawOgreNative(c,model,p,d,action,t){
  const body=p.chest,waist=p.pelvis;
  for(const side of ['L','R']){
   const hip=p['hip'+side],knee=p['knee'+side],foot=p['foot'+side],shoulder=p['shoulder'+side],elbow=p['elbow'+side],hand=p['hand'+side];
-  limb(hip,knee,5.7,4.0);limb(knee,foot,4.1,3.4);limb(add(foot,[0,-1,1]),add(foot,[0,5,1]),3.6,3.2,skin,.15,(a,b,s,u)=>{for(const x of [-2,0,2])line(add(b,[x,-1,1]),add(b,[x,1,1]),skin.shine);});
+  limb(hip,knee,6.25,4.5,skin,0,(a,b,s,u)=>line(mix(a,b,.28),mix(a,b,.73),skin.light,.8));limb(mix(hip,knee,.90),foot,4.5,3.8);limb(add(foot,[0,-1,1]),add(foot,[0,6,.7]),4.15,3.65,skin,.15,(a,b,s,u)=>{for(const x of [-2.5,0,2.5])line(add(b,[x,-1,1]),add(b,[x,1,1]),skin.dark,.7);line(add(a,[-2,1,2]),add(b,[-1,-2,1]),skin.shine,.7);});
   const root=mix(body,shoulder,.76),jointed={...skin,ink:skin.dark};
-  limb(root,mix(shoulder,elbow,.38),7.3,6.4,jointed,.05);
-  limb(shoulder,elbow,7.0,4.8,jointed,.1);limb(mix(shoulder,elbow,.92),hand,5.4,4.1,jointed,.12);limb(add(hand,[0,0,1]),add(hand,[0,2,-1]),4.2,3.2,skin,.3);
+  limb(root,mix(shoulder,elbow,.38),8.2,6.9,jointed,.05);
+  limb(shoulder,elbow,7.5,5.3,jointed,.1);limb(mix(shoulder,elbow,.88),hand,5.45,4.2,jointed,.12,(a,b,s,u)=>line(mix(a,b,.3),mix(a,b,.72),skin.light,.85));limb(add(hand,[0,0,1]),add(hand,[0,2,-1]),4.2,3.2,skin,.3);
   // A shoulder cap shares the torso colour ramp, covering the internal seam.
   queue(root,()=>{line(mix(body,shoulder,.72),mix(shoulder,elbow,.19),skin.base,7);line(mix(body,shoulder,.78),mix(shoulder,elbow,.13),skin.light,2);},.28);
  }
- limb(waist,body,11.3,13.3,skin,0,(a,b,s,u)=>{
-  for(const sign of [-1,1]){const p=mix(a,b,.73);line(add(p,[sign*3,4,0]),add(p,[sign*8,3,1]),skin.light,1);}
+ limb(waist,body,11.7,13.8,skin,0,(a,b,s,u)=>{
+  for(const sign of [-1,1]){const p=mix(a,b,.73);line(add(p,[sign*3,4,0]),add(p,[sign*8,3,1]),skin.light,.9);line(add(p,[sign*1,-5,1]),add(p,[sign*7,-5,-2]),skin.dark,.7);}
  });
  // Large hanging belly laid over the ribcage, a simple leather loincloth
  // cinched around the pelvis with a front and back hem. Real depth sorting.
@@ -75,8 +92,8 @@ export function drawOgreNative(c,model,p,d,action,t){
   const h=waist,f=sign*6;
   queue(add(h,[0,f,-1]),()=>{
    poly([add(h,[-9,f,2]),add(h,[9,f,2]),add(h,[7,f,-7]),add(h,[1,f+sign,-10]),add(h,[-7,f,-8])],hide.ink);
-   poly([add(h,[-7,f+sign,1]),add(h,[7,f+sign,1]),add(h,[6,f+sign,-6]),add(h,[1,f+sign,-8]),add(h,[-6,f+sign,-6])],hide.base);
-   line(add(h,[-7,f+sign,0]),add(h,[7,f+sign,0]),hide.light,1.5);
+   poly([add(h,[-7,f+sign,1]),add(h,[7,f+sign,1]),add(h,[6,f+sign,-6]),add(h,[3,f+sign,-4]),add(h,[1,f+sign,-9]),add(h,[-2,f+sign,-6]),add(h,[-5,f+sign,-8]),add(h,[-6,f+sign,-5])],hide.base);
+   line(add(h,[-7,f+sign,0]),add(h,[7,f+sign,0]),hide.light,1.5);line(add(h,[-8,f+sign,2]),add(h,[8,f+sign,2]),hide.dark,1.0);
    line(add(h,[-2,f+sign,-1]),add(h,[-1,f+sign,-6]),hide.dark);
    if(sign===1){const p=P(add(h,[0,f+sign,1]));c.fillStyle=bone;c.fillRect(Math.round(p.x)-1,Math.round(p.y)-1,3,2);}
   },.6);
@@ -97,9 +114,9 @@ export function drawOgreNative(c,model,p,d,action,t){
   const horn=[v(-2,2,5),v(1,2,5),v(2,1,10),v(0,-1,12),v(-1,0,8)];poly(horn,skin.ink);poly(horn.map(x=>mix(v(0,2,7),x,.7)),wood.light);
   if(frontness>-.5){
    poly([v(-5,4,2),v(-3,5,4),v(3,5,4),v(5,4,2),v(3,5,0),v(-3,5,0)],skin.ink);
-   poly([v(-2.6,5.5,2),v(-1.6,5.5,3),v(1.6,5.5,3),v(2.6,5.5,1),v(1.6,5.5,.4),v(-1.6,5.5,.4)],bone);
+   poly([v(-3.5,5.5,2),v(-2.3,5.5,3.4),v(2.3,5.5,3.4),v(3.5,5.5,1),v(2.1,5.5,.2),v(-2.2,5.5,.2)],bone);line(v(-3.6,5.6,3.5),v(3.5,5.6,3.5),skin.dark,.8);
    const eye=P(v(0,5.7,1.6));c.fillStyle='#ad7c39';c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,2,2);c.fillStyle=skin.ink;c.fillRect(Math.round(eye.x),Math.round(eye.y),1,1);
-   line(v(-4,5,-2.7),v(4,5,-2.7),skin.ink,1.5);
+   line(v(-4.5,5,-2.7),v(4.5,5,-2.7),skin.ink,2.1);line(v(-2.8,5.3,-3.1),v(2.8,5.3,-3.1),bone,.8);line(v(-5,4,0),v(-6,3,-2),skin.dark,.8);line(v(5,4,0),v(6,3,-2),skin.dark,.8);
    for(const side of [-1,1])poly([v(side*4,4,-4),v(side*2.5,4.5,-4),v(side*3.6,5.2,side===1?-1:-.25)],bone);
   }else line(v(-3,-4,4),v(3,-4,4),skin.dark,1);
  },1.6);
@@ -115,4 +132,11 @@ export function drawOgreNative(c,model,p,d,action,t){
  if(action==='club_hold'||action==='club_slam')queue(p.handL,()=>{const h=P(p.handL);c.fillStyle=skin.dark;c.fillRect(Math.round(h.x)-2,Math.round(h.y)-2,5,4);c.fillStyle=skin.base;c.fillRect(Math.round(h.x)-2,Math.round(h.y)-1,4,3);c.fillStyle=skin.light;c.fillRect(Math.round(h.x)-1,Math.round(h.y)-1,2,1);},2);
  q.sort((a,b)=>a.z-b.z);for(const j of q)j.fn();
  return club;
+}
+
+let sharpOgreSurface;
+export function drawOgreNative(c,model,p,d,action,t){
+ const canvas=sharpOgreSurface??=(typeof OffscreenCanvas==='function'?new OffscreenCanvas(256,256):document.createElement('canvas'));if(canvas.width!==256||canvas.height!==256)canvas.width=canvas.height=256;
+ const pen=canvas.getContext('2d');pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,256,256);pen.setTransform(2,0,0,2,128,128);pen.__humanoidDetail=true;
+ const club=paintOgreNative(pen,model,p,d,action,t);pen.__humanoidDetail=false;c.save();c.imageSmoothingEnabled=false;c.drawImage(canvas,-64,-64,128,128);c.restore();return club;
 }

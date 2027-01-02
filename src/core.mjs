@@ -717,6 +717,7 @@ for (const event of EVENTS) {
   }
 }
 Object.assign(creatures.skeleton_armored_archer.stats,creatures.archer.stats);
+for(const kind of ['beetle_amber','beetle_amethyst'])Object.assign(creatures[kind].stats,creatures.beetle.stats);
 import {enemyCanSeeTarget,forgetHiddenTarget} from './enemy-sight.mjs';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -2068,7 +2069,7 @@ export class Game {
       if(e.faction==='ally'||creatures[e.kind]?.faction==='ally'){
         if(e.controlledBy){
           e.cooldown=Math.max(0,(e.cooldown||0)-dt);e.invuln=Math.max(0,(e.invuln||0)-dt);e.flash=Math.max(0,(e.flash||0)-dt);e.hit=Math.max(0,(e.hit||0)-dt);e.stun=Math.max(0,(e.stun||0)-dt);
-          if(e.kind!=='dragon'&&!isClassicScout(e))tickJump(e,dt,this,collisionOffset(this,e));continue;
+          if(e.kind!=='dragon'&&!isClassicScout(e)&&!(e.kind==='succubus_humanoid'&&e.wingHover))tickJump(e,dt,this,collisionOffset(this,e));continue;
         }
         if(e.kind==='dragon')tickDragonFlight(this,e,false,dt);else tickJump(e,dt,this,collisionOffset(this,e));if(e.kind==='alan')tickAlan(this,e,dt);else tickFriendlyCreature(this,e,dt);if(e.kind==='anaconda')updateAnacondaBody(this,e);continue;
       }
@@ -2269,6 +2270,7 @@ export class Game {
             rock: true,
           });
           e.boulderReady = false;
+          e.golemRockReleaseAt=this.time;
           e.attack = 0.45;
           e.state = "recover";
           e.timer = 0.9;
@@ -2894,8 +2896,9 @@ export class Game {
       if(this.openingBoard)faceOpeningBoard(p);else updateAimFacing(p,input,controlled?(!!chargeAimFollower||isSkeletalArcherKind(controlled.kind)&&itemKind(p.equipment?.hand1)==='bow'):undefined);
       if(p.swordFacing&&p.attack>0){p.faceX=p.swordFacing.x;p.faceY=p.swordFacing.y;}
       if(controlled?.kind==='dragon'){tickDragonPilotFlight(this,controlled,input,dt);for(const key of ['jumpHeight','groundHeight','jumpVelocity','jumpAge','landTime'])p[key]=controlled[key]||0;}
+      if(controlled?.kind==='succubus_humanoid'){tickWingFlight(this,controlled,input,dt,collisionOffset(this,controlled));for(const key of ['jumpHeight','groundHeight','jumpVelocity','jumpAge','landTime'])p[key]=controlled[key]||0;}
       if(isClassicScout(controlled)){tickClassicScoutPilotFlight(this,controlled,input,dt);for(const key of ['jumpHeight','groundHeight','jumpVelocity','jumpAge','landTime'])p[key]=controlled[key]||0;}
-      const canJump=!controlled||controlled.kind!=='dragon'&&!isClassicScout(controlled)&&(!stationaryCreature(controlled)&&!flies(controlled)&&!controlled.wingHover);
+      const canJump=!controlled||!['dragon','succubus_humanoid'].includes(controlled.kind)&&!isClassicScout(controlled)&&(!stationaryCreature(controlled)&&!flies(controlled)&&!controlled.wingHover);
       if(!this.openingBoard&&canJump&&input.jump&&!jumpActor.jumpHeld&&!jumpActor.wingHover)startJump(jumpActor);
       jumpActor.jumpHeld=!!input.jump;
       if(controlled)p.jumpHeld=false;

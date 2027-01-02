@@ -221,6 +221,7 @@ export function drawDreadmaneLion(
       Object.entries(pose).map(([n, v]) => [n, projectPoint(v, d)]),
     ),
     panther = model.type === "night_stalker",
+    crownedLion = !panther && (actor.kind === "dreadmane_lion" || (!actor.kind && model === dreadmaneLionMotion)),
     pal =
       model.palette.maneShade && model.palette.maneHighlight
         ? model.palette
@@ -339,11 +340,11 @@ export function drawDreadmaneLion(
       "spine",
       "Dreadmane body",
       ["pelvis", "spine", "chest", "neck"],
-      () => drawDreadmaneBody(c, pose, d, pal, model.shape.bodyWidth, panther),
+      () => drawDreadmaneBody(c, pose, d, pal, model.shape.bodyWidth, panther, crownedLion),
       (p.pelvis.depth + p.chest.depth) * 0.5,
     );
   else
-    dreadmaneBodyParts(pose, pal, model.shape.bodyWidth, panther).forEach((part, i) => {
+    dreadmaneBodyParts(pose, pal, model.shape.bodyWidth, panther, crownedLion).forEach((part, i) => {
       const bone = ["pelvis", "spine", "chest", "neck"][i];
       add(
         "spine",
@@ -363,7 +364,7 @@ export function drawDreadmaneLion(
     "neck",
     "Dreadmane mane",
     ["neck", "head"],
-    () => drawDreadmaneMane(c, pose, d, pal, model.shape.maneSize),
+    () => drawDreadmaneMane(c, pose, d, pal, model.shape.maneSize, crownedLion),
     projectPoint(dreadmaneManeCenter(pose), d).depth,
   );
   // Native skull and cheeks follow the head frame; facial pieces remain separate.
@@ -385,7 +386,7 @@ export function drawDreadmaneLion(
         const a = p[ear],
           b = p[tip],
           x = (a.x + b.x) / 2,
-          y = (a.y + b.y) / 2;
+          y = (a.y + b.y) / 2 - (crownedLion && [2, 6].includes(d) ? 1.5 : 0);
         if(pal.felinePattern==='tiger'){
           ellipse(c,x,y,2.9,2.9,pal.outline);
           ellipse(c,x,y-.15,2.15,2.20,pal.body);

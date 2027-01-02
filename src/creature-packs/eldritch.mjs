@@ -312,6 +312,13 @@ function bodyMass(c, p, w, h, pal) {
   pixel(c, p, -Math.floor(w * .55), -Math.floor(h * .35), Math.max(2, Math.floor(w * .8)), Math.max(2, Math.floor(h * .3)), pal.light);
   pixel(c, p, Math.floor(w * .35), 1, Math.max(1, Math.floor(w * .34)), Math.max(2, Math.floor(h * .55)), pal.shade);
 }
+// World-aligned root collar with a softly irregular ground apron; joins the
+// projected starting segment rather than leaving a floating flat-cut cap.
+function plantedRootCollar(c,root,next,d,pal,rx,ry,scale=1){
+ const around=(w,h,z,inner=0)=>Array.from({length:16},(_,i)=>{const a=i*Math.PI/8,k=1+.07*Math.sin(i*2.78)+.035*Math.cos(i*1.82),q=projectPoint([Math.cos(a)*w*k*scale,Math.sin(a)*h*k*scale,z*scale],d);return {x:root.x+q.x,y:root.y+q.y};});
+ pixelPolygon(c,around(rx,ry,0),pal.outline);pixelPolygon(c,around(rx-1.1,ry-.9,.3),pal.shade);pixelPolygon(c,around(rx-2.65,ry-2.1,.7),pal.body);
+ const join={x:root.x+(next.x-root.x)*.10,y:root.y+(next.y-root.y)*.10};blob(c,join,Math.max(1,(rx-3.5)*scale),Math.max(1,3.5*scale),pal.shade);blob(c,join,Math.max(.8,(rx-4.5)*scale),Math.max(.8,2.7*scale),pal.body);
+}
 function pixelPolygon(c, points, color) {
   const minY = Math.floor(Math.min(...points.map(p => p.y))), maxY = Math.ceil(Math.max(...points.map(p => p.y)));
   c.fillStyle = color;
@@ -673,9 +680,7 @@ function drawEldritch(c, actor, time, model, suppliedPose) {
     // One tall fleshy stalk runs continuously from a grounded root collar into
     // the bulb. Leave the rig's side tendril joints available to animation,
     // but don't draw them as little feet around the base.
-    blob(c, p.base, 9, 4, pal.outline);
-    blob(c, p.base, 7, 3, pal.shade);
-    blob(c, p.base, 5, 2, pal.body);
+    plantedRootCollar(c,p.base,p.stem1,d,pal,12,8.4);
     const path=[p.base,p.stem1,p.stem2,p.stem3,p.eye];
     let scratch=jadeScratch.get(model);if(!scratch){scratch={curve:curveScratch(),ribbon:ribbonScratch(),radii:[]};jadeScratch.set(model,scratch);}
     const curve=roundedVinePolyline(path,scratch.curve,{trimLimit:8,fraction:.49,cornerDot:.999,asymmetric:true}),q=curve.points,n=curve.count,r=scratch.radii;
@@ -688,13 +693,9 @@ function drawEldritch(c, actor, time, model, suppliedPose) {
     blob(c, p.eye, 11, 10, pal.shade);
     blob(c, p.eye, 9, 8, pal.body);
     pixel(c, p.eye, -7, -6, 13, 2, pal.shade);
-    if (seen('eye')) {
-      blob(c, p.eye, 6, 6, pal.outline);
-      blob(c, p.eye, 4, 5, pal.accent);
-      pixel(c, p.eye, -1, -4, 2, 8, pal.outline);
-      pixel(c, p.eye, -3, -2, 1, 3, pal.eye);
-      pixel(c, p.eye, 2, -3, 1, 2, pal.light);
-    }
+    const face=Math.cos(d*Math.PI/4),side=Math.sin(d*Math.PI/4),iris={x:p.eye.x-side*7.3,y:p.eye.y+face*1.6};
+    if(face>-.73){const w=Math.max(1.4,6*Math.max(.24,face));blob(c,iris,w+1,6,pal.outline);blob(c,iris,w*.72,4.8,pal.accent);pixel(c,iris,-.75,-3.8,1.5,7.6,pal.outline);pixel(c,iris,-w*.42,-2,1,2,pal.eye);}
+    else {const ridge={x:p.eye.x+side*3,y:p.eye.y-1};blob(c,ridge,6,6,pal.shade);blob(c,{x:ridge.x-1,y:ridge.y-2},4,3,pal.body);}
   } else if (kind === 'jade_tentacle') {
     // A planted, organic tentacle: one unbroken curved, shaded ribbon
     // tapers into a hooked tip. No column of disconnected disks or joints.
@@ -705,7 +706,7 @@ function drawEldritch(c, actor, time, model, suppliedPose) {
     const curve=roundedVinePolyline(path,scratch.curve,{trimLimit:8,fraction:.49,cornerDot:.999,asymmetric:true}),q=curve.points,n=curve.count,r=scratch.radii;
     for(let i=0;i<n;i++){const u=q[i].u/(path.length-1);r[i]=Math.max(.6,(1.1+7.4*(1-u)**.83)*Math.sqrt(collapse));}
     const ribbon=prepareVineRibbon(q,n,scratch.ribbon);
-    blob(c,p.base,10,4,pal.outline);blob(c,p.base,8,3,pal.shade);blob(c,p.base,6,2.4,pal.body);
+    plantedRootCollar(c,p.base,p.segment1,d,pal,13,9.3,Math.max(.12,Math.sqrt(collapse)));
     paintVineRibbon(c,q,n,r,ribbon,pal.outline);
     paintVineRibbon(c,q,n,r,ribbon,pal.shade,{inset:1});
     paintVineRibbon(c,q,n,r,ribbon,pal.body,{inset:2,lift:-.55});

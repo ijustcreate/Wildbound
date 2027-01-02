@@ -92,15 +92,19 @@ export function drawSkeletonWizardHat(c,h,d,motion){
 // Low open-faced helmet, native half-pixel grid: exposed bone sockets and
 // jaw, metal cap and a short plated nape, no closed human face mask.
 export function drawArmoredArcherCap(c,h,d){
- const x=Math.round(h.x*2)/2,y=Math.round(h.y*2)/2,side=d===2||d===6,back=d>=3&&d<=5,w=side?3.5:4.5;
+ // Same fitted native skull (.76 of the base skeletal head), with its crown
+ // contour covered by iron instead of leaving a bone halo round a small cap.
+ const x=Math.round(h.x*2)/2,y=Math.round(h.y*2)/2,side=d===2||d===6,back=d>=3&&d<=5,w=side?5:6.0;
  const rect=(a,b,w,h,col)=>{c.fillStyle=col;c.fillRect(x+a,y+b,w,h);};
- for(const [dy,q] of [[-6,1.5],[-5.5,2.5],[-5,3.5],[-4.5,w],[-4,w],[-3.5,w],[-3,w]])rect(-q,dy,q*2,.5,'#252b30');
- for(const [dy,q] of [[-5.5,1.5],[-5,2.5],[-4.5,w-.5],[-4,w-.5],[-3.5,w-.5]])rect(-q,dy,q*2,.5,dy<-4.5?'#a2a7a5':'#737c81');
+ const rows=[[-8,1.5],[-7.5,3],[-7,4],[-6.5,w-.5],[-6,w],[-5.5,w],[-5,w],[-4.5,w],[-4,w],[-3.5,w],[-3,w]];
+ for(const [dy,q] of rows)rect(-q,dy,q*2,.5,'#252b30');
+ for(const [dy,q] of rows.slice(1,-1))rect(-q+.5,dy,q*2-1,.5,dy<-6?'#a2a7a5':dy<-4?'#858f91':'#737c81');
  rect(-w+.5,-3,w*2-1,.5,'#b6bdb9');rect(-w,-2.5,w*2,.5,'#31383e');
- if(back){for(const [dy,q] of [[-2,w-.5],[-1.5,w-.5],[-1,w-1]])rect(-q,dy,q*2,.5,'#535d62');rect(-w+1,-.5,w*2-2,.5,'#343b41');}
- else if(side){const s=d===2?1:-1;rect(s*(w-1.25)-.5,-2.5,1,3,'#424b51');rect(s*(w-1.25)-.5,-2.5,.5,1.5,'#8c9698');}
- else for(const s of [-1,1])rect(s*(w-1)-.5,-2.5,1,1.5,'#535d62');
+ if(back){for(const [dy,q] of [[-2,w-.3],[-1.5,w-.5],[-1,w-.7],[-.5,w-1],[0,w-1.3],[.5,w-1.6]])rect(-q,dy,q*2,.5,dy<-.5?'#535d62':'#343b41');}
+ else if(side){const sign=d===2?1:-1;rect(sign*(w-1.3)-.7,-2.5,1.5,4,'#424b51');rect(sign*(w-1.3)-.6,-2.5,.5,2,'#8c9698');}
+ else for(const sign of [-1,1])rect(sign*(w-1)-.55,-2.5,1.1,1.9,'#535d62');
 }
+
 
 export function drawArmoredArcherPauldron(c,p,d,side){
  const x=Math.round(p.x*2)/2,y=Math.round(p.y*2)/2,profile=d===2||d===6,back=d>=3&&d<=5,w=profile?2.5:3.5;

@@ -410,7 +410,7 @@ function paintWildlife(c,actor,time,model,suppliedPose){
     const u=actor.moving?Math.cos((actor.step||0)/.13*Math.PI/5):0;
     layers.push({id:'grounded soft foot',bone:'pelvis',bones:['pelvis'],depth:-100,finalOccluders:['amethyst shell'],fn:()=>pixelVolume(c,pose.pelvis,8*(1+.10*u),13*(1-.09*u),3*(1-.08*u),d,pal)});
     if(p.shell)layers.push({id:'amethyst shell',bone:'shell',bones:['shell'],depth:p.shell.depth,fn:()=>pixelVolume(c,pose.shell,12,11,9,d,{...pal,body:pal.shell,light:pal.shellLight,shade:pal.shellShade,outline:pal.outline})});
-    if(p.head)volume('raised snail head','head',5.5,5,5,{...pal,body:pal.face,light:pal.light,shade:pal.body,outline:pal.outline});
+    if(p.head){const facingFront=d===0&&actor.moving,headAt=pose.head.map((v,i)=>v+(facingFront?(i===1?1.4:i===2?-1.6:0):0)),headPoint=projectPoint(headAt,d);layers.push({id:'raised snail head',bone:'head',bones:['head'],depth:facingFront?Math.max(p.shell.depth+.05,p.head.depth):p.head.depth,fn:()=>pixelVolume(c,headAt,facingFront?6.6:5.5,5,facingFront?5.6:5,d,{...pal,body:pal.face,light:pal.light,shade:pal.body,outline:pal.outline})});if(facingFront)p.head=headPoint;}
     for(const side of ['L','R'])if(p['eyestalk'+side]){
       const eye=p['eyestalk'+side];
       layers.push({id:'attached eye stalk '+side,bone:'head',bones:['head','eyestalk'+side],depth:eye.depth+.2,fn:()=>{

@@ -23,7 +23,7 @@ export function weightedGolemPose(p,model,actor,time,kind){
  const action=actor.animationAction,phase=actor.constructAI?.phase;
  const walking=['walk','run'].includes(action)||actor.moving&&!actor.attack&&!['windup','specialWindup','recover','dive'].includes(phase)&&!['attack','rocklift','throw','grab'].includes(actor.state);
  const air=actor.jumpHeight>0,landing=actor.landTime>0&&!air;
- if(!walking&&!air&&!landing){if(kind==='wood'&&(!action||action==='idle'))for(const s of ['L','R']){p['elbow'+s][2]-=1.5;p['hand'+s][1]+=3.3;}return p;}
+ if(!walking&&!air&&!landing){if(kind==='stone')for(const side of ['L','R']){const hip=p['hip'+side],knee=p['knee'+side],foot=p['foot'+side],target=V(foot[0],foot[1]-2.7,foot[2]),j=bendLeg(hip,target,len(sub(hip,knee)),len(sub(knee,foot)));p['knee'+side]=j.knee;p['foot'+side]=j.foot;}if(kind==='wood'&&(!action||action==='idle'))for(const s of ['L','R']){p['elbow'+s][2]-=1.5;p['hand'+s][1]+=3.3;}return p;}
  const cycle=gait(actor,model,time,t.stride,kind),stance=.64;
  const step=off=>{const x=frac(cycle+off),u=clamp((x-stance)/(1-stance)),extent=t.stride*stance*.5;
   // Slow lift, forceful last fifth descent, then planted weight transfer.
@@ -39,7 +39,7 @@ export function weightedGolemPose(p,model,actor,time,kind){
  p.pelvis=add(p.pelvis,hipDelta);p.chest=add(p.chest,upperDelta);p.head=add(p.head,upperDelta);
  for(const [s,stepPose] of [['L',l],['R',r]]){
   const hip=p['hip'+s]=add(p['hip'+s],hipDelta),foot=p['foot'+s],restF=(model.joints['foot'+s]?.position?.[2]??0),ground=Math.max(0,restF);
-  const y=walking?stepPose.y:foot[1];
+  const y=(walking?stepPose.y:foot[1])-(kind==='stone'?2.7:0);
   // Airborne world altitude is renderer-owned. Tuck locally only, so
   // landing reestablishes exact foot plane rather than adding extra lift.
   const target=V(foot[0],y+(air?tuck*3.4:0),air?ground+tuck*(kind==='wood'?8:5.6):ground+(walking&&!landing?stepPose.z:0));

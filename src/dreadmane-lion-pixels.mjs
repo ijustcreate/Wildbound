@@ -32,7 +32,7 @@ function drawParts(c, parts, d) {
   );
   for (const p of parts) drawDreadmaneBodyPart(c, p, d);
 }
-export function dreadmaneBodyParts(p, pal, width, panther = false) {
+export function dreadmaneBodyParts(p, pal, width, panther = false, crownedLion = false) {
   const b = axes(sub(p.shoulderL, p.shoulderR), sub(p.chest, p.pelvis)),
     length = Math.hypot(...sub(p.chest, p.pelvis)),
     coat = skin(pal),
@@ -77,16 +77,26 @@ export function dreadmaneBodyParts(p, pal, width, panther = false) {
       palette: panther ? (pal.felinePattern==='tiger'?{...coat,tigerRegion:'chest'}:coat) : ruff,
       fur: !panther,
       ruff: "neck",
+      dorsalRuff: crownedLion,
     },
   ];
 }
-export function drawDreadmaneBody(c, p, d, pal, width, panther = false) {
-  drawParts(c, dreadmaneBodyParts(p, pal, width, panther), d);
+export function drawDreadmaneBody(c, p, d, pal, width, panther = false, crownedLion = false) {
+  drawParts(c, dreadmaneBodyParts(p, pal, width, panther, crownedLion), d);
 }
 export function drawDreadmaneBodyPart(c, part, d) {
   const palette=part.fur&&part.ruff==="neck"?{...part.palette,outline:part.palette.body}:part.palette;
   volume(c, part.center, part.axes, part.radii, d, palette);
   if (part.fur) drawShoulderFur(c, part, d);
+  if (part.dorsalRuff) {
+    // Continuous raised mane ridge between the crown and the shoulder fan.
+    // Its long roots follow the actual animated neck, not a screen-space blob.
+    const [rx,ry,rz]=part.radii,b=part.axes;
+    const ridge={...part,center:local(part.center,b,[0,-ry*.08,rz*.43]),radii:[rx*.72,ry*1.12,rz*.79],palette:{...palette,outline:palette.body},ruff:'neck',dorsalRuff:false};
+    volume(c,ridge.center,b,ridge.radii,d,ridge.palette);
+    drawShoulderFur(c,ridge,d);
+  }
+
   if(part.tigerCheek){
     const {center,axes:b,radii:r,palette,side}=part;
     const ray=[Math.sin(d*Math.PI/4),Math.cos(d*Math.PI/4),.5];
@@ -164,7 +174,7 @@ export function dreadmaneManeCenter(p) {
     [0, -3.65, -0.7],
   );
 }
-export function drawDreadmaneMane(c, p, d, pal, size) {
+export function drawDreadmaneMane(c, p, d, pal, size, crownedLion = false) {
   const b = axes(sub(p.eyeL, p.eyeR), sub(p.nose, p.head)),
     origin = dreadmaneManeCenter(p),
     palette = {
@@ -175,7 +185,7 @@ export function drawDreadmaneMane(c, p, d, pal, size) {
     };
   // Locks have broad roots, a raised ridge and a tapered end. They turn with
   // the neck instead of painting screen-space stripes on a circular collar.
-  volume(c, origin, b, [size * .87, size * .72, size * .92], d, palette);
+  volume(c, origin, b, [size * .87, size * (crownedLion?.77:.72), size * .92], d, palette);
   const facets = [],
     ray = [Math.sin((d * Math.PI) / 4), Math.cos((d * Math.PI) / 4), 0.5];
   const dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0);
@@ -193,7 +203,7 @@ export function drawDreadmaneMane(c, p, d, pal, size) {
       point(angle - span, .76, .42),
       point(angle + span, .76, .42),
       point(angle + span * .8, .94, -.27),
-      point(angle, length, -.62),
+      point(angle, length, crownedLion&&Math.sin(angle)>.25?-.80:-.62),
       point(angle - span * .8, .94, -.27),
     ];
     const ridge = point(angle, .94, -.12);

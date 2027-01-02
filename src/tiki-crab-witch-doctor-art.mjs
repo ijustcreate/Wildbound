@@ -35,12 +35,12 @@ function choosePhase(actor,phase){
 export function tikiCrabWitchPose({actor={},phase,progress,t=0,time=t}={}){
  phase=choosePhase(actor,phase);
  const u=clamp(progress??actor.tikiProgress??actor.tikiPhaseProgress??actor.animationProgress??actor.poseTime??0);
- const loop=Number.isFinite(time)?time:0,cycle=actor.moving&&Number.isFinite(actor.step)?actor.step/.13*TAU/13:loop*TAU*2.9;
+ const loop=Number.isFinite(time)?time:0,cycle=actor.moving&&Number.isFinite(actor.step)?actor.step/.13*TAU/22:loop*TAU*1.55;
  let bob=Math.sin(loop*TAU*.72)*.32,raise=0,clawOpen=.6,brace=0,lean=0,collapse=0;
  switch(phase){
-  case 'scuttle':bob=Math.abs(Math.sin(cycle))*.75;clawOpen=.58+Math.sin(cycle)*.14;break;
+  case 'scuttle':bob=(1-Math.cos(cycle*2))*.19;clawOpen=.58+Math.sin(cycle*.5-.65)*.065;break;
   case 'cast-start':raise=1-(1-u)**3;brace=raise;clawOpen=.62+.38*raise;lean=-raise*.65;bob=-.65*raise;break;
-  case 'channel':raise=.96+Math.sin(loop*TAU*1.3)*.08;brace=1;clawOpen=.78+Math.sin(loop*TAU*1.7)*.18;lean=Math.sin(loop*TAU*.72)*.4;bob=Math.sin(loop*TAU*1.3)*.35;break;
+  case 'channel':raise=.96+Math.sin(loop*TAU*.6)*.045;brace=1;clawOpen=.78+Math.sin(loop*TAU*.73-.48)*.08;lean=Math.sin(loop*TAU*.46)*.28;bob=Math.sin(loop*TAU*.6)*.2;break;
   case 'cast-finish':raise=(1-u)**2;brace=1-u;clawOpen=mix(.92,.45,u);lean=Math.sin(u*Math.PI)*1.5;bob=-Math.sin(u*Math.PI)*.55;break;
   case 'hit':lean=Math.sin(u*Math.PI)*-2.4;bob=Math.sin(u*Math.PI)*-.9;clawOpen=.35+u*.2;break;
   case 'death':collapse=1-(1-u)**2;bob=-collapse*5.4;raise=-collapse;brace=collapse;lean=collapse*2.1;clawOpen=.22+collapse*.5;break;
@@ -76,12 +76,15 @@ function paintTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phase,prog
  // Four independently phased legs per side; the diagonal pair lifts as a
  // scuttle gait, not a rotating body. The planted feet remain at ground z=0.
  for(const s of [-1,1])for(let i=0;i<4;i++){
-  const swing=pose.phase==='scuttle'?Math.sin(cycle+(i%2)*Math.PI+(s===1?Math.PI:0)):0;
-  const lift=pose.phase==='scuttle'?Math.max(0,swing)*1.5:0;
+  const phase=((cycle/TAU+(i%2)*.5+(s===1?.5:0))%1+1)%1,stance=.66,u=phase<stance?0:(phase-stance)/(1-stance),scuttling=pose.phase==='scuttle';
+  // A 22-world-pixel stride at native scale 78/48: foot retracts during
+  // planted stance and lifts smoothly for the return instead of twitching.
+  const swing=scuttling?(phase<stance?1-2*phase/stance:-1+2*u*u*(3-2*u)):0;
+  const lift=scuttling&&phase>=stance?Math.sin(u*Math.PI)*1.7:0;
   const spread=1+brace*.12-collapse*.25;
   const root=v(s*(6.0- Math.abs(i-1.4)*.5),4.3-i*3.4,zBody-4.2);
   const knee=v(s*(12+i*1.05)*spread,6.8-i*4.9+swing*.9,7.2+lift+bob*.2);
-  const foot=v(s*(13.7+i*2.8)*spread,13.4-i*7.9+swing*2.3,Math.max(0,lift*.8));
+  const foot=v(s*(13.7+i*2.8)*spread,13.4-i*7.9+swing*4.45,Math.max(0,lift*.8));
   layer(v((root[0]+foot[0])/2,(root[1]+foot[1])/2,2),()=>{
    limb(root,knee,2.8-i*.13);
    volume(knee,1.6,1.5,1.4,limbPal);
@@ -108,7 +111,7 @@ function paintTikiCrabWitchDoctor(c,{actor={},time=0,t=time,direction,phase,prog
  });
  // Claws articulate in world coordinates: oversized LEFT is not mirrored.
  for(const s of [-1,1]){
-  const big=s===-1,armLift=big?raise*7.0:raise*2.2,scuttle=pose.phase==='scuttle'?Math.sin(cycle+s*Math.PI*.5):0;
+  const big=s===-1,armLift=big?raise*7.0:raise*2.2,scuttle=pose.phase==='scuttle'?Math.sin(cycle*.5+s*Math.PI*.5-.4)*.46:0;
   const root=v(s*9.5,4.3,zBody+.1),elbow=v(s*(14.3+(big?1:0)),6.4+scuttle*.9,zBody+(big?2.3:.4)+armLift*.42);
   const wrist=v(s*(big?18.4:17.7),8.1+(big?7.5:1.1)+scuttle*2.0,zBody+(big?7.2:-.5)+armLift-collapse*1.1+scuttle*.85);
   const w=big?5.2:3.2;

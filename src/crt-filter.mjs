@@ -28,8 +28,11 @@ export function crtPhosphorGeometry(width,height,dpr=1){
     dotRow:Math.max(3,Math.round(triplet*0.85))/dpr,blur:Math.max(.35,.72/dpr)};
 }
 export function bindCrtFilter(toggle,overlay,storage){
-  if(!toggle||!overlay)return;
+  if(!overlay)return;
   boundOverlay=overlay;
+  // The bootstrap and application may even be separately bundled. Reuse
+  // the one DOM-owned binding; attach the Settings control when it exists.
+  if(overlay.__wildboundCrtBinding){const b=overlay.__wildboundCrtBinding;syncFallbackSplit=b.syncSplit;b.attachControl(toggle);return;}
   const doc=overlay.ownerDocument??globalThis.document;
   const root=doc?.body;
   if(root&&overlay.parentNode!==root)root.append(overlay);
@@ -40,7 +43,7 @@ export function bindCrtFilter(toggle,overlay,storage){
   overlay.setAttribute?.('aria-hidden','true');overlay.inert=true;
   let topLayer=!!root&&typeof overlay.showPopover==='function'&&typeof overlay.hidePopover==='function';
   try{storage??=globalThis.localStorage;}catch{}
-  const select=toggle.tagName==='SELECT';
+  let control=null,select=false;
   let profile='off';
   try{if(storage?.getItem(KEY)==='on')profile=activeProfile(storage?.getItem(PROFILE_KEY));}catch{}
   const fallbackMasks=new Map();
@@ -79,14 +82,15 @@ export function bindCrtFilter(toggle,overlay,storage){
       try{hideTop();overlay.setAttribute('popover','manual');overlay.showPopover();if(!isOpen())throw Error('CRT top layer unavailable');}
       catch{topLayer=false;hideTop();overlay.removeAttribute('popover');}
     }
-    overlay.dataset.crtArcade=String(!!doc.querySelector('dialog[open] :is(.cab-crt,.cab-party-viewport)'));
+    const cabinet=[...doc.querySelectorAll('dialog[open] :is(.cab-crt,.cab-party-viewport)')].some(e=>!e.hidden&&e.getClientRects().length&&(!e.checkVisibility||e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})));
+    overlay.dataset.crtArcade=String(cabinet);
     applyFallback();updateGeometry(overlay);
   }
   function scheduleTop(){
     if(profile==='off'||scheduled)return;
     scheduled=true;queueMicrotask(()=>{scheduled=false;if(profile!=='off')refreshTop();});
   }
-  const onToggle=e=>{if(e.target!==overlay&&e.newState==='open'&&(e.target?.hasAttribute?.('popover')||e.target?.tagName==='DIALOG'))scheduleTop();};
+  const onToggle=e=>{if(e.target===overlay){if(profile!=='off'&&topLayer&&e.newState==='closed'&&!isOpen())scheduleTop();return;}if(e.newState==='open'&&(e.target?.hasAttribute?.('popover')||e.target?.tagName==='DIALOG'))scheduleTop();};
   const onFull=()=>scheduleTop();
   function setListening(on){
     if(!doc||on===listening)return;listening=on;
@@ -103,7 +107,7 @@ export function bindCrtFilter(toggle,overlay,storage){
   syncFallbackSplit=split=>{for(const mask of fallbackMasks.values())mask.dataset.crtSplit=split;};
   const apply=(next,persist=false)=>{
     profile=CRT_PROFILES.includes(next)?next:'off';
-    if(select)toggle.value=profile;else toggle.checked=profile!=='off';
+    if(control){if(select)control.value=profile;else control.checked=profile!=='off';}
     observer?.disconnect();observer=null;
     overlay.dataset.crtProfile=profile;
     if(profile==='off'){
@@ -116,6 +120,10 @@ export function bindCrtFilter(toggle,overlay,storage){
     }
     if(persist)try{storage?.setItem(KEY,profile==='off'?'off':'on');if(profile!=='off')storage?.setItem(PROFILE_KEY,profile);}catch{}
   };
-  apply(profile);
-  toggle.onchange=()=>apply(select?toggle.value:toggle.checked?'original':'off',true);
+  function attachControl(next){
+    if(!next)return;control=next;select=control.tagName==='SELECT';if(select)control.value=profile;else control.checked=profile!=='off';
+    control.onchange=()=>apply(select?control.value:control.checked?'original':'off',true);
+  }
+  overlay.__wildboundCrtBinding={attachControl,syncSplit:syncFallbackSplit};
+  apply(profile);attachControl(toggle);
 }

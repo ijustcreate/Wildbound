@@ -1,5 +1,6 @@
 import {projectPoint,poseAt} from './player-motion.mjs';
 import {weightedGolemPose} from './golem-weighted-pose.mjs';
+import {heavyGolemStrikePose} from './golem-heavy-strike-pose.mjs';
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
 const clamp=(a,l=0,h=1)=>Math.max(l,Math.min(h,a));
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,t)=>a.map(v=>v*t);
@@ -51,7 +52,7 @@ export function crystalGolemRenderPose(model,actor,time,provided,stats){
    frame=(elapsed<.26?.43+.57*clamp(elapsed/.26):clamp((elapsed-.26)/Math.max(.01,stats.recovery-.26)))*(clip.length-1);
   }else frame=time*clip.fps;
  }
- return poseAt(model,action,frame);
+ return heavyGolemStrikePose(model,poseAt(model,action,frame),actor,stats);
 }
 // Art geometry is larger; actual collision radius, root, feet, damage and
 // rig clip data are untouched. The exposed joints create real dark gaps.

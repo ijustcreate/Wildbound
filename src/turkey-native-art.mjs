@@ -22,7 +22,7 @@ export function turkeyArtPose(m,raw,frame,clip,action){
   const z=moving&&t>=duty?Math.sin(sw*Math.PI)*2.7:0;
   pose['hip'+s]=shift(pelvis,sgn*3.8,0,-3.5);pose['knee'+s]=shift(pelvis,sgn*3.6,2.3+y*.22,-5.9);
   pose['foot'+s]=[sgn*3.8,y+2,dead?2:1+z];
-  pose['hock'+s]=[sgn*3.6,y*.45-.9,4.8+z*.6];
+  pose['hock'+s]=[sgn*3.6,y*.58-2.1,3.8+z*.62];
   const wingRoot=shift(chest,sgn*5.5,-.5,1.6),wingBob=flight?clamp((raw['wingTip'+s]?.[2]??10)-m.joints['wingTip'+s].position[2],-4,8)*.6:Math.sin(u+sgn*.7)*.85;
   pose['wing'+s]=wingRoot;pose['wingTip'+s]=shift(wingRoot,sgn*(flight?10:2.8),flight?-3:-7,wingBob-2.3);
  }
@@ -35,8 +35,8 @@ export function drawNativeTurkey(c,m,raw,d,frame,clip,action){
  for(const [s,sign] of [['L',-1],['R',1]]){
   const hip=pose['hip'+s],k=pose['knee'+s],h=pose['hock'+s],foot=pose['foot'+s],near=projectPoint(hip,d).depth>=depth;
   q.push({id:'Articulated turkey leg '+s,bone:'hip'+s,bones:['hip'+s,'knee'+s,'foot'+s],depth:depth+(near?-.06:-.5),fn:()=>{
-   line(hip,k,pal.outline,4);line(hip,k,pal.body,3);
-   line(k,h,pal.outline,3);line(k,h,pal.leg,1.8);line(h,foot,pal.outline,2.7);line(h,foot,pal.legLight,1.5);
+   line(hip,k,pal.outline,4);line(k,h,pal.outline,3);line(h,foot,pal.outline,2.7);
+   line(hip,k,pal.body,3);line(k,h,pal.leg,1.9);line(h,foot,pal.legLight,1.5);
    for(const t of [-1,0,1]){const toe=shift(foot,t*2.3,3.8-Math.abs(t)*.55,-.4);line(foot,toe,pal.outline,2);line(foot,toe,pal.legLight,1);}
    line(foot,shift(foot,0,-1.5,0),pal.leg,1);
   }});

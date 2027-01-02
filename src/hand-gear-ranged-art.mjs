@@ -97,20 +97,20 @@ function bowLimb(c, tip, grip, colors) {
 
 export function drawRefinedBow(c, id, { top, mid, bottom, stringHand }) {
   if(id==='banshee_bow'){
-    // A consciously curved frost-silver recurved bow. Preserve grip and
-    // string hand, so animation, aiming and projectile origin stay exact.
-    line(c,top,stringHand,'#b3cbd4');line(c,stringHand,bottom,'#b3cbd4');
+    // Silver-onyx recurve: coherent tapered limbs, dark thin string, centered
+    // grip. The existing hand overlays the grip and the real nock at draw.
+    line(c,top,stringHand,'#8eabb6');line(c,stringHand,bottom,'#8eabb6');
+    const backX=(top.x+bottom.x)/2-mid.x,sign=backX<0?-1:1;
     for(const tip of [top,bottom]){
-      const dx=tip.x-mid.x,dy=tip.y-mid.y,len=Math.hypot(dx,dy)||1;
-      let nx=-dy/len,ny=dx/len;if(nx*(stringHand.x-mid.x)+ny*(stringHand.y-mid.y)>0){nx=-nx;ny=-ny;}
-      const q=(t,w)=>({x:mid.x+dx*t+nx*w,y:mid.y+dy*t+ny*w});
-      const path=[mid,q(.22,1.3),q(.46,2.8),q(.68,2.5),q(.85,1.1),tip];
-      for(let i=1;i<path.length;i++){beam(c,path[i-1],path[i],'#252632',i<3?3.2:2.7,i===5?1.3:2.7);}
-      for(let i=1;i<path.length;i++){beam(c,path[i-1],path[i],'#7993a7',i<3?1.8:1.5,i===5?.75:1.5);}
-      line(c,q(.23,2),q(.68,3),'#d2e4e9');line(c,q(.68,2.5),tip,'#a8d4dc');
-      const horn=q(.80,3.8);polygon(c,'#29303d',[q(.67,1.7),horn,tip]);polygon(c,'#c3dae1',[q(.73,1.9),q(.82,3),q(.92,.6)]);
+      const dx=tip.x-mid.x,dy=tip.y-mid.y;
+      const q=(t,b)=>({x:mid.x+dx*t+b*sign,y:mid.y+dy*t});
+      const path=[mid,q(.23,-.6),q(.47,-.2),q(.74,.5),q(.91,.25),tip];
+      for(let i=1;i<path.length;i++)beam(c,path[i-1],path[i],'#242631',i<3?3.1:2.4,i===5?1.1:2.4);
+      for(let i=1;i<path.length;i++)beam(c,path[i-1],path[i],i>=4?'#9dbdc8':'#667d94',i<3?1.8:1.45,i===5?.7:1.35);
+      line(c,q(.27,-.65),q(.73,-.05),'#c8e0e5');line(c,q(.86,.1),tip,'#d9edf1');
+      const t=gearPixels(c,tip);t(0,0,1,1,'#9ce5e6');
     }
-    const grip=gearPixels(c,mid);grip(-1,-2,3,4,'#342b3b');grip(-1,-2,3,1,'#c0ced9');grip(0,-1,1,2,'#b5f0ed');grip(-1,1,3,1,'#8ca5b3');
+    const grip=gearPixels(c,mid);grip(-1,-2,3,4,'#342b3b');grip(-1,-2,3,1,'#96aebd');grip(0,-1,1,2,'#b5f0ed');grip(-1,1,3,1,'#7893a6');
     return true;
   }
   if (id !== 'bow' && id !== 'starter_bow') return false;

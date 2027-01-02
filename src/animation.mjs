@@ -1,3 +1,4 @@
+import {isAdultDragon} from './dragon-adult-variants.mjs';
 import {isFelineCoat,felineCoatVisual} from './feline-coats.mjs';
 import {isBasicLion,basicLionAction,basicLionClip,basicLionFrame} from './basic-lion-retarget.mjs';
 import {drawWasp} from './wasp-art.mjs';
@@ -68,6 +69,7 @@ import {drawHunterPet,hunterPetRenderScale} from './hunter-pet-render.mjs';
 import {drawSpiderEgg} from './spider-egg-art.mjs';
 import { NIGHT_KINDS, STAMPEDE_KINDS, nightMotions, nightMotionRevisions, nightAction, nightFrame } from './night-rigs.mjs';
 import {activeVixenLeap} from './forest-fox-rig.mjs';
+import {wolfAction,wolfFrame} from './wolf-motion.mjs';
 import { ITEMS } from "./items.mjs";
 import {
   playerMotion,
@@ -616,7 +618,7 @@ export class Animator {
     // Players have exactly one animation path. Old sheets and creature modes
     // cannot override the shared player definition loaded by Animation Studio.
     const subject=rigSubject(nameKey);
-    const density=rigDensity(size);
+    const density=isAdultDragon(actor)?2:rigDensity(size);
     if (subject) {
       const torch=subject.draw===drawPlayer&&hasHeldTorch(actor);
       const emitter=subject.draw===drawPlayer&&actor.collectDreamemberEmitter;
@@ -667,12 +669,12 @@ export class Animator {
         if(!surface){surface=rigFrameSurface(64,density);const pen=surface.getContext('2d');rigSubject(nameKey).draw(pen,{...actor,playerFrame:poseFrame,forestBristlePhase:forestSpiderBristlePhase(actor,time,poseFrame)},time,model);rememberRigFrame(this.spiderFrames,key,surface,128*128*128);}
         ctx.imageSmoothingEnabled=false;this.rainCachedImage(ctx,surface,key,surface,Math.round(actor.x-size*4/3),Math.round(actor.y-size*4/3),size*8/3,size*8/3);return;
       }
-      if(nameKey==='beetle'&&(!explicitPose||actor.enemyCombatFrame)&&!actor.rigOverride){
-        if(this.beetleRevision!==beastMotionRevisions.beetle){this.beetleFrames.clear();this.beetleRevision=beastMotionRevisions.beetle;}
-        const model=beastMotions.beetle,action=beetleAction(actor),clip=model.clips[action]||model.clips.idle,raw=beetleFrame(actor,time,model);
+      if(['beetle','beetle_amber','beetle_amethyst'].includes(nameKey)&&(!explicitPose||actor.enemyCombatFrame)&&!actor.rigOverride){
+        const revision=[beastMotionRevisions.beetle,beastMotionRevisions.beetle_amber,beastMotionRevisions.beetle_amethyst].join(':');if(this.beetleRevision!==revision){this.beetleFrames.clear();this.beetleRevision=revision;}
+        const model=beastMotions[nameKey],action=beetleAction(actor),clip=model.clips[action]||model.clips.idle,raw=beetleFrame(actor,time,model);
         const frame=Math.floor((clip.loop?(raw%clip.length+clip.length)%clip.length:Math.max(0,Math.min(clip.length-1,raw)))*2)/2;
         const poseFrame=this.reduceGaits&&clip.loop&&this.crowdIds.has(actor.id)?Math.floor(frame):frame;
-        const key=[density,facingIndex(actor.faceX,actor.faceY),action,poseFrame,!!actor.nightWildEyes].join(':');let surface=this.beetleFrames.get(key);
+        const key=[density,nameKey,facingIndex(actor.faceX,actor.faceY),action,poseFrame,!!actor.nightWildEyes].join(':');let surface=this.beetleFrames.get(key);
         if(!surface){surface=rigFrameSurface(48,density);const c=surface.getContext('2d');rigSubject(nameKey).draw(c,{...actor,playerFrame:poseFrame},time,model);rememberRigFrame(this.beetleFrames,key,surface,128*96*96);}
         ctx.imageSmoothingEnabled=false;this.rainCachedImage(ctx,surface,key,surface,Math.round(actor.x-size),Math.round(actor.y-size),size*2,size*2);return;
       }
@@ -928,7 +930,7 @@ export class Animator {
       }
       const humanoid=!!(subject.data?.joints?.handL&&subject.data?.joints?.footL&&!subject.data.skeleton&&!subject.data.robot);
       // Native articulated pixel parts use a bounded surface at detail resolution.
-      const detailed=humanoid||['murk_wolf','dreadmane_lion','slime','forest_fox','reed_shark_field'].includes(nameKey);
+      const detailed=humanoid||['wolf','murk_wolf','dreadmane_lion','slime','forest_fox','reed_shark_field'].includes(nameKey);
       let surface=detailed?(this.humanoidSurface=healthyActorRaster(this.humanoidSurface,512,512,'actor-humanoid')):(this.rigSurface=healthyActorRaster(this.rigSurface,256,256,'actor-rig'));
       if(detailed&&['golem','forest_golem','mud_golem','gargoyle'].includes(nameKey))surface=this.largeGolemSurface=healthyActorRaster(this.largeGolemSurface,704,704,'actor-large-golem');
       else if(detailed&&(tallHat||nameKey==='crystal_golem'))surface=this.tallHumanoidSurface=healthyActorRaster(this.tallHumanoidSurface,576,576,'actor-tall');
@@ -994,10 +996,10 @@ export class Animator {
         const cat=nameKey==='wolf'||['panther','white_lion','snow_leopard'].includes(nameKey);
         const beast=beastMotions[nameKey]&&nameKey!=='boar';
         const feline=isFelineCoat(nameKey)?felineCoatVisual(actor):null;
-        const action=feline?feline.animationAction:skeleton?playerAction(actor):cat?lionAction(actor):beast?(actor.moving?'run':'idle'):null;
+        const action=feline?feline.animationAction:skeleton?playerAction(actor):cat?(nameKey==='wolf'?wolfAction(actor,subject.data):lionAction(actor)):beast?(actor.moving?'run':'idle'):null;
         const clip=subject.data?.clips?.[action];
         if(clip?.loop&&['idle','walk','run'].includes(action)){
-          const raw=feline?(feline.playerFrame??time*clip.fps):skeleton?playerFrame(actor,time,subject.data,action):cat?lionFrame(actor,time,subject.data):actor.moving?(actor.step||0)*8/13:time*clip.fps;
+          const raw=feline?(feline.playerFrame??time*clip.fps):skeleton?playerFrame(actor,time,subject.data,action):cat?(nameKey==='wolf'?wolfFrame(actor,time,subject.data):lionFrame(actor,time,subject.data)):actor.moving?(actor.step||0)*8/13:time*clip.fps;
           const stride=this.reduceGaits&&action==='idle'&&clip.length>=6?2:1;
           const frame=Math.floor(((raw%clip.length+clip.length)%clip.length)/stride)*stride;
           const key=[nameKey,actor.skin,actor.alpha,actor.wildAlphaWolf,actor.wildWolfPackSize,!!actor.fernGladeAlpha,action,!!actor.nightWildEyes,

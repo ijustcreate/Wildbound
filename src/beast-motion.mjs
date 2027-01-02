@@ -14,7 +14,7 @@ import {
   limb,
   validateMotion,
 } from "./player-motion.mjs";
-export const BEAST_KINDS = ["panther", "boar", "beetle", "white_lion", "snow_leopard", "spider", "tarantula"];
+export const BEAST_KINDS = ["panther", "boar", "beetle", "beetle_amber", "beetle_amethyst", "white_lion", "snow_leopard", "spider", "tarantula"];
 const pantherPose = (model, frame, changes = {}) => ({frame, joints: Object.fromEntries(Object.keys(model.joints).map(name => [name, changes[name] || (['face','eyeL','eyeR','earL','earR','muzzle','nose'].includes(name) ? changes.head : null) || [0,0,0]]))});
 function pantherClip(model, fps, length, loop, frames) {
   return {fps,length,loop,keys:frames.map(([frame,joints])=>pantherPose(model,frame,joints))};
@@ -36,6 +36,7 @@ function addPantherClips(model) {
 }
 export function defaultBeastMotion(kind) {
   if(kind==='beetle')return defaultBeetleMotion();
+  if(kind==='beetle_amber'||kind==='beetle_amethyst'){const m=defaultBeetleMotion(),amber=kind==='beetle_amber';m.type=kind;m.name=amber?'Burnished Amber Scarab':'Amethyst Scarab';m.palette=amber?{body:'#995e35',shade:'#593b2f',light:'#d9a74e',face:'#72503c',eye:'#e8d39d',outline:'#302525',highlight:'#f1d292',rim:'#bf8640',joint:'#8a6545'}:{body:'#655486',shade:'#392f53',light:'#a58db9',face:'#514669',eye:'#e0ba8b',outline:'#26233d',highlight:'#d5bfdd',rim:'#806d99',joint:'#726285'};return m;}
   if(kind==='spider'||kind==='tarantula')return defaultSpiderMotion(kind);
   if(kind==='white_lion'||kind==='snow_leopard'){
     const m=kind==='white_lion'?defaultLionMotion():defaultBeastMotion('panther');m.type=kind;m.name=kind==='white_lion'?'White lion':'Snow leopard';
@@ -292,7 +293,7 @@ export function drawBeast(
   m = beastMotions[a.sprite || (a.kind==='baby_spider'?'spider':a.kind)],
   suppliedPose = null,
 ) {
-  if(m.type==='beetle')return drawBeetle(c,a,time,m,suppliedPose);
+  if(['beetle','beetle_amber','beetle_amethyst'].includes(m.type))return drawBeetle(c,a,time,m,suppliedPose);
   if(m.type==='spider'||m.type==='tarantula')return drawSpider(c,a,time,m,suppliedPose);
   if (['panther','white_lion','snow_leopard'].includes(m.type)) {
     const p=drawLion(c,a,time,m,suppliedPose);

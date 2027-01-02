@@ -8,7 +8,17 @@ const add=(a,b,s=1)=>a.map((v,i)=>v+b[i]*s);
 const norm=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)};
 // Quarter-unit curves fit the existing 4x actor surface, including the boss.
 // This rerasterizes the geometry; no finished sprite is enlarged or filtered.
-function pixelVolume(c,center,rx,ry,rz,d,pal){c.save();c.scale(.25,.25);rasterVolume(c,center.map(v=>v*4),rx*4,ry*4,rz*4,d,pal);c.restore();}
+function pixelVolume(c,center,rx,ry,rz,d,pal,markings){c.save();c.scale(.25,.25);rasterVolume(c,center.map(v=>v*4),rx*4,ry*4,rz*4,d,pal,markings);c.restore();}
+function vixenFur(pal){
+ const tint=(hex,n)=>{const v=parseInt(hex.slice(1),16),cl=x=>Math.max(0,Math.min(255,x));return '#'+[cl((v>>16)+n),cl(((v>>8)&255)+n),cl((v&255)+n)].map(q=>q.toString(16).padStart(2,'0')).join('');};
+ const light={...pal,body:tint(pal.body,9),shade:tint(pal.shade,7),light:tint(pal.light,7)},shade={...pal,body:tint(pal.body,-9),shade:tint(pal.shade,-7),light:tint(pal.light,-7)};
+ return {key:'vixen-quantized-fur-'+pal.body+'-'+pal.shade,material(x,y,z){
+  // Quantized staggered fur clusters on the actual sphere surface; sparse
+  // low-contrast tone shifts are cached with the original native volume.
+  const a=Math.floor((x+1)*11),b=Math.floor((y+1)*13),k=Math.floor((z+1)*9),h=((Math.imul(a,73)^Math.imul(b,151)^Math.imul(k,199))>>>0)%23;
+  return h<2?light:h===2?shade:pal;
+ }};
+}
 function pixelPolygon(c,points,color,step=.25){
  c.fillStyle=color;const low=Math.ceil(Math.min(...points.map(p=>p.y))/step-.5),high=Math.ceil(Math.max(...points.map(p=>p.y))/step-.5);
  for(let row=low;row<high;row++){const y=(row+.5)*step,cuts=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];if((a.y>y)!==(b.y>y))cuts.push(a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y));}cuts.sort((a,b)=>a-b);for(let i=0;i+1<cuts.length;i+=2){const left=Math.ceil(cuts[i]/step-.5)*step,right=Math.ceil(cuts[i+1]/step-.5)*step;if(right>left)c.fillRect(left,row*step,right-left,step);}}
@@ -44,26 +54,28 @@ export function drawForestFoxPixels(c,model,pose,d,actor={}){
  const previousDetail=c.__humanoidDetail;c.__humanoidDetail=true;
  try{
  const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),q=[],pal=model.palette,s=model.shape;
+ const wolf=!!actor.wolfNativeArt;
  const queen=true,queenPixel=(points,color)=>pixelPolygon(c,points,color,.5),snap=v=>Math.round(v*2)/2;
  const grain=(q,color,w=.5,h=.5)=>{c.fillStyle=color;c.fillRect(snap(q.x)-w*.5,snap(q.y)-h*.5,w,h);};
- const fur={body:pal.body,shade:pal.shade,light:pal.light,outline:pal.outline},cream={body:pal.cream,shade:pal.creamShade,light:pal.creamLight,outline:pal.outline},boots={body:pal.boots,shade:pal.outline,light:pal.bootLight,outline:pal.outline};
+ const fur={body:pal.body,shade:pal.shade,light:pal.light,outline:pal.outline},texture=actor.vixenPresto?vixenFur(fur):null,cream={body:pal.cream,shade:pal.creamShade,light:pal.creamLight,outline:pal.outline},boots={body:pal.boots,shade:pal.outline,light:pal.bootLight,outline:pal.outline};
  const layer=(id,bone,fn,depth=p[bone].depth,bones=[bone])=>{if(model.visibility?.[bone]?.[d]!==false)q.push({id:'Forest fox '+id,bone,bones,depth,fn});};
  const tail=tailContour(pose,d,s.tailWidth);
  layer('tail root','tailBase',()=>pixelLine(c,p.pelvis,p.tailBase,pal.body,4),p.tailBase.depth);
  layer('brush tail','tailMid',()=>{plume(c,tail,pal.shade);plume(c,tail,pal.body,.6);plume(c,tail.slice(1,8),pal.light,3,-1);},(p.tailBase.depth+p.tailTip.depth)/2);
- layer('pale tail tip','tailTip',()=>tailTip(c,tail,pal.cream), (p.tailBase.depth+p.tailTip.depth)/2+.01);
+ layer('pale tail tip','tailTip',()=>tailTip(c,tail,wolf?pal.boots:pal.cream), (p.tailBase.depth+p.tailTip.depth)/2+.01);
  for(const side of ['L','R'])for(const [label,a,b,foot]of [['front','shoulder','elbow','frontPaw'],['rear','hip','knee','rearPaw']]){
   const end=foot+side,hip=a+side,knee=b+side,near=p[end].depth>(p[foot+(side==='L'?'R':'L')].depth);
   layer(label+' upper leg '+side,hip,()=>{curvedLimb(c,p[hip],p[knee],pal.shade,label==='rear'?6:4,label==='rear'?1.8:-1);curvedLimb(c,{x:p[hip].x-1,y:p[hip].y},p[knee],pal.body,label==='rear'?4:3,label==='rear'?1.8:-1);pixelVolume(c,pose[knee],2.1,2.1,2.1,d,{...fur,outline:pal.shade,light:pal.body});},p[end].depth+(near?.25:-.25));
   layer(label+' dark sock '+side,end,()=>{if(label==='rear'){pixelLine(c,p[knee],p['hock'+side],pal.shade,s.limbWidth);pixelLine(c,p['hock'+side],p[end],pal.boots,2);}else spindle(c,pose[knee],pose[end],1.6,1.1,d,boots);pixelVolume(c,add(pose[end],[0,1,0]),1.6,2.5,1.3,d,boots);},p[end].depth+(near?.3:-.3));
  }
- layer('torso','chest',()=>{const center=mix(pose.pelvis,pose.chest,.5);pixelVolume(c,center,s.bodyWidth,11,5.8,d,{...fur,outline:pal.shade});if(queen){const side=Math.sin(d*Math.PI/4)>=0?1:-1;for(const [x,y,z,tone,w] of [[.35,-5,4.1,'light',1.5],[.48,-3,4.3,'light',1],[.54,1,4.2,'light',1.5],[.64,4,3.6,'body',1],[.63,-5,3.1,'shade',1],[.73,-1,2.9,'body',1.5],[.75,3,2.5,'shade',1]])grain(projectPoint(add(center,[side*x*s.bodyWidth,y,z]),d),pal[tone],w,.5);}},(p.chest.depth+p.pelvis.depth)/2);
+ layer('torso','chest',()=>{const center=mix(pose.pelvis,pose.chest,.5);pixelVolume(c,center,s.bodyWidth,11,5.8,d,{...fur,outline:pal.shade},texture);if(queen){const side=Math.sin(d*Math.PI/4)>=0?1:-1;for(const [x,y,z,tone,w] of [[.35,-5,4.1,'light',1.5],[.48,-3,4.3,'light',1],[.54,1,4.2,'light',1.5],[.64,4,3.6,'body',1],[.63,-5,3.1,'shade',1],[.73,-1,2.9,'body',1.5],[.75,3,2.5,'shade',1]])grain(projectPoint(add(center,[side*x*s.bodyWidth,y,z]),d),pal[tone],w,.5);}},(p.chest.depth+p.pelvis.depth)/2);
  layer('throat ruff','neck',()=>{pixelLine(c,p.chest,p.neck,pal.body,9);pixelLine(c,p.neck,p.head,pal.body,9);pixelVolume(c,pose.neck,5.4,5.8,5.5,d,{...fur,outline:pal.shade});pixelVolume(c,add(pose.neck,[0,1,-2.5]),4.1,4.8,3.2,d,{...cream,outline:pal.creamShade});},p.neck.depth-.15);
+ if(wolf)layer('wolf shoulder ruff','chest',()=>{const center=add(pose.chest,[0,1.5,.55]);pixelVolume(c,center,6.9,6.1,5.7,d,{...fur,outline:pal.shade});const angle=d*Math.PI/4;for(const sign of [-1,1]){if(sign*Math.sin(angle)<-.2)continue;const root=projectPoint(add(center,[sign*5,-1,1]),d),a=projectPoint(add(center,[sign*5.4,-4,-1]),d),b=projectPoint(add(center,[sign*4.8,-5,-3]),d);pixelPolygon(c,[root,a,b,projectPoint(add(center,[sign*4,-2,-3]),d)],pal.shade,.5);}},p.chest.depth+.1);
  // Head-local basis follows donor rotation rather than holding the face upright.
  const forward=norm(sub(pose.nose,pose.head)),up=norm(sub(pose.headTop,pose.head)),sideAxis=norm(sub(pose.headSide,pose.head));
  const point=(base,x,y,z)=>add(add(add(base,sideAxis,x),forward,y),up,z);
  layer('skull','head',()=>{
-  pixelVolume(c,pose.head,s.headRadius,5.6,5.5,d,{...fur,outline:pal.shade,light:pal.body});
+  pixelVolume(c,pose.head,s.headRadius,5.6,5.5,d,{...fur,outline:pal.shade,light:pal.body},actor.vixenPresto?vixenFur({...fur,light:pal.body}):null);
   if(!queen&&(d<3||d>5))for(const sign of[-1,1])pixelPolygon(c,[[sign*4.5,-1,-.5],[sign*6,-2,-1],[sign*4.5,2.5,-3.2],[sign*1,5,-2]].map(v=>projectPoint(point(pose.head,...v),d)),pal.cream);
   if(queen){
    // Small stocky fur clusters rather than broad smooth vector contours.
@@ -72,7 +84,8 @@ export function drawForestFoxPixels(c,model,pose,d,actor={}){
  },p.head.depth);
  if(queen)for(const side of ['L','R']){
   const sign=side==='L'?1:-1,normal=add(sideAxis.map(v=>v*sign),forward,.58),angle=d*Math.PI/4;
-  if(normal[0]*Math.sin(angle)+normal[1]*Math.cos(angle)+normal[2]*.25<.08)continue;
+  const cheekProfile=actor.kind==='forest_fox'&&(d===2||d===6),nearCheek=projectPoint(point(pose.head,sign*5,0,-1),d).depth>=projectPoint(point(pose.head,-sign*5,0,-1),d).depth;
+  if(cheekProfile?!nearCheek:normal[0]*Math.sin(angle)+normal[1]*Math.cos(angle)+normal[2]*.25<.08)continue;
   layer('queen cheek '+side,'head',()=>{
    const poly=(coords,col)=>queenPixel(coords.map(v=>projectPoint(point(pose.head,...v),d)),col);
    // The cheek is a real near-side pad, pointed backward into two fur tufts.
@@ -81,6 +94,8 @@ export function drawForestFoxPixels(c,model,pose,d,actor={}){
    poly([[sign*4.4,.25,-1.1],[sign*5.9,-1.15,-1.05],[sign*5.25,-.25,-1.95],[sign*5.45,.1,-2.65],[sign*3.5,2.6,-3.0],[sign*2.6,3.6,-2.52],[sign*4.1,1.3,-1.55]],pal.cream);
    for(const [y,z]of[[.1,-1.9],[1.05,-2.3],[2.25,-2.65]])grain(projectPoint(point(pose.head,sign*4.65,y,z),d),pal.creamLight,.75,.5);
   },p.head.depth+.26);
+  if(cheekProfile){const part=q.at(-1);if(part?.id==='Forest fox queen cheek '+side)part.attachmentOrder={anchors:['Forest fox skull','Forest fox throat ruff'],behind:false};}
+
  }
  for(const side of ['L','R']){
   const bone='ear'+side,near=p[bone].depth>=p['ear'+(side==='L'?'R':'L')].depth;
@@ -97,6 +112,7 @@ export function drawForestFoxPixels(c,model,pose,d,actor={}){
   poly([point(pose.head,-2.4,1,-1),point(pose.head,2.4,1,-1),point(pose.nose,1,0,-.6),point(pose.nose,-1,0,-.6)],pal.cream);
   poly([point(pose.head,-2.2,1,1),point(pose.head,2.2,1,1),point(pose.nose,.7,0,.25),point(pose.nose,-.7,0,.25)],pal.body);
  },p.muzzle.depth+.12);
+ if(wolf&&actor.wolfHowlPose)layer('wolf open howl','jaw',()=>{const a=projectPoint(point(pose.muzzle,0,.3,-.7),d),b=projectPoint(point(pose.jaw,0,3.6,-.5),d);pixelLine(c,a,b,pal.nose,2.8);pixelLine(c,{x:b.x,y:b.y+1},{x:b.x,y:b.y+.1},pal.creamShade,1.1);},p.muzzle.depth+.15);
  layer('nose','nose',()=>{const a=p.nose;c.fillStyle=pal.nose;c.fillRect(Math.round(a.x)-1,Math.round(a.y)-1,2,2);},p.nose.depth+.2);
  for(const side of ['L','R']){
   const sign=side==='L'?1:-1,normal=add(sideAxis.map(v=>v*sign*.85),forward,.6),angle=d*Math.PI/4;

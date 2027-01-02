@@ -94,11 +94,11 @@ import {drawHolidayVisitorCoat,drawHolidayVisitorHead,drawHolidayVisitorProp,pos
 import {drawDiagonMuppetCoat,drawDiagonMuppetDetails,drawDiagonMuppetHandProp,drawDiagonMuppetHead} from './diagon-carol-muppet-art.mjs';
 import {greyhavenIdleBow,greyhavenIdleWeight,poseGreyhavenIdleArms,fitIdleArms} from './greyhaven-idle.mjs';
 import {drawGhostHood,drawGhostRobe,drawGhostMist,drawGhostClaws,drawGhostGloves,drawGhostEyes,SPECTRAL_CLOTH,DARK_CLOTH} from './ghost-art.mjs';
-import {widenBansheeCape} from './banshee-gear-art.mjs';
+import {widenBansheeCape,bansheeBoot,bansheeBowPose} from './banshee-gear-art.mjs';
 import {keeperGearDetails,keeperHeadgear,keeperStaff,keeperBlade,keeperBand} from './keeper-gear-art.mjs';
 import {pumpkinHeadgear} from './pumpkin-art.mjs';
 import {drawGuardianRaven,albumClothes,albumHead,albumProp,albumTail,albumMantle,mantles} from './album-gear-art.mjs';
-import {SUCCUBUS_JOINTS,attachmentPose,drawHumanoidWing,drawHumanoidTail} from './succubus-attachments.mjs';
+import {SUCCUBUS_JOINTS,attachmentPose,drawHumanoidWing,drawHumanoidTail,drawVelvetHorns} from './succubus-attachments.mjs';
 import { wearableDetails, directionalHelmet } from "./wearable-art.mjs";
 import { drawHumanHead, skinPalette } from './human-head.mjs';
 import {BLANK_EXPLORER_LOOK,BLANK_EXPLORER_COLORS,drawBlankExplorerFace} from './blank-explorer.mjs';
@@ -970,6 +970,7 @@ export function playerPose(actor,time,model=playerMotion){
    R:{hand:[2.2,4.8+2.2*v,-3.6+1.2*v],elbow:[1.5,.7,-4.1]}
   },u);
  }
+ if(actor.kind==='banshee_queen'&&actor.equipment?.hand1==='banshee_bow'&&!actor.rigOverride&&!actor.layerPreview&&['idle','walk','run','draw','ranged'].includes(action)){const aiming=action==='draw'||action==='ranged',stride=actor.moving?Math.max(-.65,Math.min(.65,pose.handL[1]-pose.shoulderL[1]-1))*.20:0;fitIdleArms(pose,model,{L:{hand:aiming?[2.7,7.1,-.7]:[3.9,3.4+stride,-5.4],elbow:aiming?[2.1,3.4,-2.1]:[2.6,.8,-3.5]}},1);}
  const fitted=fitPlayerHeight(pose,actor.appearance);
  if(actor.chessSeat&&action==='train_sit'){
   // Keep the thighs on the cushion and let the shins hang below the knees.
@@ -1829,7 +1830,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     for(const name of Object.keys(SUCCUBUS_JOINTS))if(name.startsWith('wing')?ITEMS[gear.shoulders]?.humanoidWings:model.humanoidTail===true)p[name]=points[name];
     if(ITEMS[gear.shoulders]?.humanoidWings)for(const side of ['L','R']){
       const root=points['wingRoot'+side];
-      add(root.depth,()=>drawHumanoidWing(c,points,side,ITEMS[gear.shoulders]?.wingPalette||model.appendagePalette,ITEMS[gear.shoulders]?.wingShape,time,actor.fairyTint),'Wing '+side,['wingRoot'+side,'wingMid'+side,'wingTip'+side,'chest']);
+      add(root.depth,()=>drawHumanoidWing(c,points,side,ITEMS[gear.shoulders]?.wingPalette||model.appendagePalette,actor.succubusHumanoidNative?'velvet':ITEMS[gear.shoulders]?.wingShape,time,actor.fairyTint),'Wing '+side,['wingRoot'+side,'wingMid'+side,'wingTip'+side,'chest']);
       queue.at(-1).attachmentOrder={anchors:['Body and pelvis','Cape'],behind:root.depth<=p.chest.depth};
     }
     if(model.humanoidTail===true){add(points.tailBase.depth,()=>drawHumanoidTail(c,points),'Tail',['tailBase','tailMid','tailTip','pelvis']);queue.at(-1).attachmentOrder={anchors:['Body and pelvis'],behind:points.tailBase.depth<=p.pelvis.depth};}
@@ -1891,12 +1892,12 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     const carrier={...actor,inventory:actor.inventory||[]};
     const ammo=Math.min(3,count(carrier,quiverType(carrier)));
     const dx=q.bottom.x-q.top.x,dy=q.bottom.y-q.top.y,length=Math.hypot(dx,dy)||1;
-    const nx=-dy/length,ny=dx/length;
+    const nx=-dy/length,ny=dx/length,bansheeQuiver=ITEMS[gear.back].bansheeGear;
     for(let arrow=0;arrow<ammo;arrow++){
-      const offset=arrow-1,base={x:q.top.x+nx*offset,y:q.top.y+ny*offset},tip={x:base.x-dx/length*(5+arrow%2),y:base.y-dy/length*(5+arrow%2)};
-      limb(c,base,tip,1,'#d9bd81');limb(c,{x:tip.x-nx,y:tip.y-ny},{x:tip.x+nx,y:tip.y+ny},1,'#f2edcc');
+      const offset=arrow-1,base={x:q.top.x+nx*offset,y:q.top.y+ny*offset},tip={x:base.x-dx/length*((bansheeQuiver?3:5)+arrow%2),y:base.y-dy/length*((bansheeQuiver?3:5)+arrow%2)};
+      limb(c,base,tip,1,bansheeQuiver?'#829da9':'#d9bd81');limb(c,{x:tip.x-nx,y:tip.y-ny},{x:tip.x+nx,y:tip.y+ny},1,bansheeQuiver?'#c2dbe2':'#f2edcc');
     }
-    const quiverMaterial=gearPalette(gear.back),bansheeQuiver=ITEMS[gear.back].bansheeGear;
+    const quiverMaterial=gearPalette(gear.back);
     limb(c,q.top,q.bottom,q.width+2,bansheeQuiver?quiverMaterial.ink:'#30251a');
     limb(c,q.top,q.bottom,q.width,ITEMS[gear.back].artColor||'#96643e');
     limb(c,{x:q.top.x+nx,y:q.top.y+ny},{x:q.bottom.x+nx,y:q.bottom.y+ny},1,bansheeQuiver?quiverMaterial.light:'#c6a779');
@@ -2096,6 +2097,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           d,
         );
         const footGear=ITEMS[gear.feet]?.singleBoot&&side==='L'?null:gear.feet;
+        if(footGear==='banshee_boots'&&!model.wearables?.[footGear]?.[d]?.pixels?.some(Boolean)){wear('feet',foot,()=>bansheeBoot(c,foot,knee,toe,visualDirection??d,gearPalette(footGear,cosmetics.dye)));return;}
         const bootRoll=playerGaitBootRoll(actor,time,model,visualDirection??d,'foot'+side);
         const bootKnee=bootRoll!==null?{x:foot.x,y:foot.y-1}:
           turnaround&&!footGear&&playerAction(actor)==='idle'?{x:foot.x,y:knee.y}:knee;
@@ -2536,7 +2538,16 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             const staffPitch=action==='cast'?-.6+Math.sin(phase*Math.PI)*.95:SWING_ACTIONS.includes(action)?Math.sin(phase*Math.PI)*1.1:.09;
             const skeletalStaff=actor.kind==='skeleton_caster'||model.type==='skeleton_wizard';
             const outer=(d===2?-1:d===6?1:Math.sign(Math.cos(d*Math.PI/4))*(side==='R'?1:-1))||1;
-            const angle=skeletalStaff?outer*(.33+(action==='cast'?Math.sin(phase*Math.PI)*.30:0)):carry?(side==='R'?1:-1)*.18*Math.cos(d*Math.PI/4):staffPitch*(d<4?-1:1),dx=Math.sin(angle),dy=-Math.cos(angle);
+            let angle=skeletalStaff?outer*(.33+(action==='cast'?Math.sin(phase*Math.PI)*.30:0)):carry?(side==='R'?1:-1)*.18*Math.cos(d*Math.PI/4):staffPitch*(d<4?-1:1);
+            if(weaponId==='frost_archmage_staff'){
+              // Grip stays at the actual animated hand; point long crystal
+              // head away from the hood using a stable facing/hand sign.
+              const sign=d===2?-1:d===6?1:(side==='R'?1:-1)*(Math.cos(d*Math.PI/4)>=0?1:-1);
+              const minimum=(d===0||d===4?.42:.31)+(action==='cast'?Math.sin(phase*Math.PI)*.12:0);
+              const clearance=(9.5-sign*(hand.x-p.head.x))/23;
+              angle=sign*Math.asin(Math.max(.26,Math.min(.67,Math.max(minimum,clearance))));
+            }
+            const dx=Math.sin(angle),dy=-Math.cos(angle);
             const tip={x:hand.x+dx*23,y:hand.y+dy*23},buttLength=weaponId==='frost_archmage_staff'?11:skeletalStaff?9:7,butt={x:hand.x-dx*buttLength,y:hand.y-dy*buttLength};
             if(weaponId==='frost_archmage_staff'){
               limb(c,butt,tip,3,'#22334c');limb(c,butt,tip,1,'#80b3c7');
@@ -3131,7 +3142,8 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
         wear("head", h, () => {
           const enlarged=nativeSkeleton&&model.nativeSkeletonRevision===2&&!model.wearables?.[gear.head]?.[d];
           if(enlarged){c.save();c.translate(h.x,h.y);c.scale(1.3,1.3);c.translate(-h.x,-h.y);}
-          if(gear.head==='armored_archer_cap')drawArmoredArcherCap(c,h,d);
+          if(actor.succubusHumanoidNative&&gear.head==='succubus_horns')drawVelvetHorns(c,h,d);
+          else if(gear.head==='armored_archer_cap')drawArmoredArcherCap(c,h,d);
           else if(actor.forestDarkSpirit)drawGhostHood(c,h,d,true);
           else if(gear.head==='one_eyed_willy_eyepatch')
             drawWillyEyepatch(c,h,d,visible('eyeL')?facePoints.eyeL:null);
@@ -3177,22 +3189,23 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
             mid = { x: hand.x + facing*bulge, y: hand.y },
             bottom = { x: hand.x + facing, y: hand.y + length };
           const action=equipmentPose.action,aimed=['draw','ranged'].includes(action),t=equipmentPose.frame/(model.clips[action]?.length-1||1);
-          const bowDirection=visualDirection??d;
+          const bowDirection=visualDirection??d,bansheeBow=gear.hand1==='banshee_bow';
+          const aimedBow=()=>bansheeBow?bansheeBowPose(hand,bowDirection,length,false):bowRigGeometry(hand,bowDirection,length,false);
           const carriedBow=weight=>{
-            const original=bowRigGeometry(hand,bowDirection,length,true);
+            const original=bansheeBow?bansheeBowPose(hand,bowDirection,length,true):bowRigGeometry(hand,bowDirection,length,true);
             return actor.greyhavenCostume==='robin'&&weight>0
               ? blendBowHold(original,greyhavenIdleBow(hand,bowDirection,length),weight) : original;
           };
           if(model.combatRevision===4||!aimed){
-            ({top,mid,bottom}=aimed?bowRigGeometry(hand,bowDirection,length,false):carriedBow(greyhavenRest));
+            ({top,mid,bottom}=aimed?aimedBow():carriedBow(greyhavenRest));
           }
           if(!actor.animationAction&&Number.isFinite(actor.bowAimBlend)&&['idle','walk','run','draw','ranged'].includes(action)){
             const idleWeight=aimed&&actor.greyhavenCostume==='robin'&&!actor.moving
               ? greyhavenIdleWeight({...actor,attack:0,charge:0,bowAiming:false},'idle') : greyhavenRest;
-            ({top,mid,bottom}=blendBowHold(carriedBow(idleWeight),bowRigGeometry(hand,bowDirection,length,false),actor.bowAimBlend));
+            ({top,mid,bottom}=blendBowHold(carriedBow(idleWeight),aimedBow(),actor.bowAimBlend));
           }
           const aimLength=Math.hypot(actor.faceX||0,actor.faceY||0)||1,aimX=(actor.faceX||0)/aimLength,aimY=(actor.faceY||0)/aimLength;
-          const nock={x:hand.x-aimX*6,y:hand.y-aimY*6};
+          const nock=bansheeBow&&aimed?{x:p.handR.x,y:p.handR.y}:{x:hand.x-aimX*6,y:hand.y-aimY*6};
           const stringHand=aimed?nock:model.combatRevision===4?{x:(top.x+bottom.x)/2,y:(top.y+bottom.y)/2}:p.handR;
           if (!drawRefinedBow(c,gear.hand1,{top,mid,bottom,stringHand})) {
             // Smooth laminated limbs, not the old two straight segments forming a V.
@@ -3244,7 +3257,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
           // Fingers close over the grip instead of being hidden behind the bow.
           pixel(hand.x-1,hand.y-1,3,3,gear.gloves?gearPalette(gear.gloves,cosmetics.dye).base:pal.head);
           pixel(hand.x-1,hand.y+1,2,1,gear.gloves?gearPalette(gear.gloves,cosmetics.dye).dark:pal.headShade);
-        }));
+        }),gear.hand1==='banshee_bow'?0:undefined);
       },
       "Bow",
     );
@@ -3397,14 +3410,15 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     const paint=part.fn;
     if(paint)part.fn=()=>{paint();c.__partPass(part.id,p)};
   }
-  // Archmage grip depth is a directional attachment, not the swinging
-  // wrist's instantaneous Z. In profile the visible hand and staff pass
-  // in front of the face; the opposite hand stays naturally behind it.
-  if((d===2||d===6)&&['idle','walk','run'].includes(equipmentPose.action))for(const side of ['L','R']){
+  // Stable native attachment side around all eight facings. Near grips
+  // layer over the cuirass, far grips stay behind the hood/torso. The tip
+  // geometry above keeps the crystal clear without moving the actual hand.
+  for(const side of ['L','R']){
     if(gear[side==='R'?'hand1':'hand2']!=='frost_archmage_staff')continue;
     const staff=drawQueue.find(part=>part.id==='Held item '+side);if(!staff)continue;
-    const near=(d===2&&side==='R')||(d===6&&side==='L');
+    const near=d===0||d>0&&d<4&&side==='R'||d>4&&side==='L';
     const headLayers=['Head shape','Head and headwear','Hair / nape and accessory'];
+    staff.attachmentOrder={anchors:['Body and pelvis','Arm '+side,'Upper arm '+side,'Forearm '+side],behind:!near};
     if(near)staff.finalOverlays=headLayers;
     else staff.finalOccluders=['Body and pelvis',...headLayers];
   }
@@ -3421,7 +3435,7 @@ function paintPlayer(c,actor,time,model,suppliedPose,restModel){
     const body=drawQueue.find(part=>part.id==='Body and pelvis');
     if(body){const paint=body.fn;body.fn=()=>{paint(); // connect neck to actual underside of native head
       const top={x:p.head.x,y:p.head.y+3},base={x:p.chest.x,y:p.chest.y-1};
-      limb(c,base,top,3.6,pal.headShade);limb(c,base,{x:top.x-.25,y:top.y},2.5,pal.head);
+      limb(c,base,top,actor.succubusHumanoidNative?4.4:3.6,pal.headShade);limb(c,base,{x:top.x-.25,y:top.y},actor.succubusHumanoidNative?3.1:2.5,pal.head);
     };}
     for(const part of drawQueue){const arm=/^(?:Arm|Upper arm|Forearm) ([LR])$/.exec(part.id);
       if(arm){const side=arm[1],near=sideNear(side),upper='Upper arm '+side;const anchors=part.id.startsWith('Forearm')&&drawQueue.some(q=>q.id===upper)?[upper]:near&&model.type==='zombie'?['Body and pelvis','Tattered cloth']:['Body and pelvis'];part.attachmentOrder={anchors,behind:anchors[0]!==upper&&!near};part.finalOccluders=[...new Set([...(part.finalOccluders||[]),'Head shape','Head and headwear'])];}

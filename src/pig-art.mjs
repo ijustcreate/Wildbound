@@ -21,7 +21,7 @@ export function drawPig(c,e,time,size=47){
   vol(foot,3,3,2,{...pal,body:'#65514c',light:'#ab8580',shade:'#453b39'});
   line([side*6,end*10+swing-2,2],[side*6,end*10+swing+2,2],pal.outline,1);
  }
- vol([0,-2,pose.body],11,17,10);vol([0,0,pose.body-5],8,12,4,{...pal,body:pal.light,light:pal.light});
+ vol([0,-2,pose.body],11,17,10);if(e.kind==='pig_spotted')vol([0,0,pose.body-5],8,12,4,{...pal,body:pal.light,light:pal.light});
  // Large dark saddle spot wraps over the back and both flanks of the brown pig.
  if(e.kind==='pig_spotted'){
   const spot={...pal,body:'#5c4140',shade:'#47343a',light:'#896257'};
@@ -30,7 +30,7 @@ export function drawPig(c,e,time,size=47){
  }
  const curl=[[0,-18,pose.body+2],[3+pose.tail,-22,pose.body+5],[5+pose.tail,-22,pose.body+9],[3+pose.tail,-20,pose.body+10],[1+pose.tail,-21,pose.body+8],[2+pose.tail,-23,pose.body+7]];
  for(let n=1;n<curl.length;n++){line(curl[n-1],curl[n],pal.outline,3);line(curl[n-1],curl[n],pal.light,1);}
- vol([0,13,pose.head],9,9,9);vol([0,19,pose.head-2],7.5,6,5,{...pal,body:pal.light});
+ vol([0,13,pose.head],9,9,9);vol([0,19,pose.head-2],7.5,6,5,e.kind==='pig_spotted'?{...pal,body:pal.light}:{...pal,body:pal.body,outline:pal.shade});
  const snout={...pal,body:e.kind==='pig_spotted'?'#bd9381':'#ce7885',shade:'#854959',light:'#f0b0aa'};
  vol([0,24,pose.head-1],6,3,4,snout);
  for(const side of [-1,1]){
@@ -39,7 +39,7 @@ export function drawPig(c,e,time,size=47){
   // All three surfaces of an ear share one anatomical attachment depth.
   // Far roots sit behind the skull, near roots paint over it.
   const headDepth=projectPoint([0,13,pose.head],d).depth,earNear=projectPoint([side*7,13,pose.head],d).depth>=headDepth;
-  const earDepth=e.kind==='pig_spotted'?headDepth+(earNear?.17:-.17):undefined;
+  const earDepth=headDepth+(earNear?.17:-.17);
   poly([[side*5,10,top-5],[side*12,10+ear,top+3],[side*12,14+ear,top-2],[side*7,16,top-4]],pal.outline,earDepth);
   poly([[side*6,11,top-5],[side*11,11+ear,top+1],[side*10,14+ear,top-3]],pal.body,earDepth==null?undefined:earDepth+.001);
   poly([[side*7,12,top-4],[side*10,12+ear,top],[side*9,14,top-3]],snout.shade,earDepth==null?undefined:earDepth+.002);

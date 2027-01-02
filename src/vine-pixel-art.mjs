@@ -39,7 +39,7 @@ export function drawVineJaws(c,p,d,shape,face,pose){
  // Local hinge and curved lips in actual 3-D, not screen-horizontal rows.
  // The bite pose's top/bottom joint separation controls gape continuously.
  const h=pose.head,P=v=>projectPoint(v,d),add=(x,y,z)=>[h[0]+x,h[1]+y,h[2]+z];
- const w=(shape.headRadius||10)*.94,gap=Math.max(.8,Math.min(12,(pose.jawTop[2]-pose.jawBottom[2]-8)*.66+1.7));
+ const w=(shape.headRadius||10)*.94,gap=Math.max(.8,Math.min(19,(pose.jawTop[2]-pose.jawBottom[2]-10)*1.14+3.0));
  const curve=u=>3.8*(1-u*u),opening=u=>gap*.55*(1-.85*u*u);
  const top=u=>add(u*w,7.4-2.4*u*u,curve(u)+opening(u)+.2),bot=u=>add(u*w,7.4-2.4*u*u,curve(u)-opening(u)-.2);
  const nodes=Array.from({length:9},(_,i)=>-1+i*.25);

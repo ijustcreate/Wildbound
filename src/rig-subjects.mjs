@@ -172,19 +172,19 @@ export const RIG_SUBJECTS = {
       kind,
       {
         name:
-          ['beetle','spider','tarantula'].includes(kind)
-            ? kind==='tarantula'?'Sandy tarantula / eight legs':kind==='spider'?'Black spider / eight legs':"Jade scarab / six articulated legs"
+          ['beetle','beetle_amber','beetle_amethyst','spider','tarantula'].includes(kind)
+            ? kind==='beetle_amber'?'Burnished Amber Scarab / six articulated legs':kind==='beetle_amethyst'?'Amethyst Scarab / six articulated legs':kind==='tarantula'?'Sandy tarantula / eight legs':kind==='spider'?'Black spider / eight legs':"Jade scarab / six articulated legs"
             : kind[0].toUpperCase() + kind.slice(1) + " / quadruped",
         data: beastMotions[kind],
         defaults: () => defaultBeastMotion(kind),
         replace: (m) => replaceBeastMotion(kind, m),
         draw: drawBeast,
         sprite: kind,
-        selected: kind === "beetle" ? "antennaL" : "head",
+        selected: kind.startsWith("beetle") ? "antennaL" : "head",
         palette: Object.keys(beastMotions[kind].palette),
         tracks:
-          ['beetle','spider','tarantula'].includes(kind)
-            ? ["foot0L", "foot1R", "foot2L", kind!=='beetle'?'foot3R':"antennaL"]
+          ['beetle','beetle_amber','beetle_amethyst','spider','tarantula'].includes(kind)
+            ? ["foot0L", "foot1R", "foot2L", !kind.startsWith('beetle')?'foot3R':"antennaL"]
             : ["frontPawL", "frontPawR", "rearPawL", "rearPawR", "tailTip"],
         clip: "run",
         scale: 6,
@@ -297,7 +297,7 @@ export const RIG_SUBJECTS = {
     draw: drawWolf,
     sprite: "wolf",
     selected: "frontPawR",
-    palette: ["head", "body", "cream", "legs", "tail"],
+    palette: Object.keys(wolfMotion.palette),shapeKeys:Object.keys(wolfMotion.shape),
     tracks: ["frontPawL", "frontPawR", "rearPawL", "rearPawR", "tailTip"],
     clip: "run",
   },

@@ -76,7 +76,12 @@ export function drawRedwoodBearRig(c,actor,time,model=redwoodBearMotion,supplied
  const frame=actor.playerFrame??(action==='warning'&&actor.actionAge!=null?actor.actionAge*clip.fps:time*clip.fps);
  const pose=suppliedPose||poseAt(model,action,frame),palette=model.palette;
  const depth=point=>projectPoint(point,direction).depth;
- const shade={outline:palette.outline,shade:palette.shade,body:palette.body,light:palette.light};
+ // Every rasterized ellipsoid used its own very dark one-pixel rim.
+ // Those intersecting rims peppered the internal body with nearly black
+ // marks. Use the actual shadow-fur tone at the contour of overlapping
+ // volumes, retaining dark feature pixels (eye, nose, claws) separately.
+ const shade={outline:palette.shade,shade:palette.shade,body:palette.body,light:palette.light};
+
  const pad={...shade,body:palette.paw,light:palette.body};
  const tawny={...shade,shade:palette.body,body:palette.light,light:palette.ruff};
  const muzzle={...shade,shade:palette.body,body:palette.muzzle,light:'#edb880'};
@@ -117,7 +122,7 @@ export function drawRedwoodBearRig(c,actor,time,model=redwoodBearMotion,supplied
  }
  volume('jaw',pose.jaw,[4.8,5,2.8],muzzle);
  volume('muzzle',pose.muzzle,[5.7,5,3.4],muzzle,1);
- volume('nose',pose.nose,[3.0,2.1,2.4],{...pad,body:palette.nose,light:'#6b4a35'},1);
+ volume('nose',pose.nose,[3.0,2.1,2.4],{...pad,outline:palette.outline,body:palette.nose,light:'#6b4a35'},1);
  for(const side of ['L','R']){
   const ear='ear'+side,eye='eye'+side,point=pose[ear];
   volume(ear,point,[3.4,2.5,3.5],shade,1);

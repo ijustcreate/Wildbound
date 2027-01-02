@@ -12,7 +12,7 @@ export function drawReedSharkFieldPixels(c,m,pose,d,actor={}){
  if(actor.jumpHeight>0){const q=pose.pelvis,angle=Math.max(-.35,Math.min(.35,(actor.jumpVelocity||0)/360)),co=Math.cos(angle),si=Math.sin(angle);pose=Object.fromEntries(Object.entries(pose).map(([k,v])=>{const y=v[1]-q[1],z=v[2]-q[2];return [k,[v[0],q[1]+y*co-z*si,q[2]+y*si+z*co]];}));}
  const p=Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,projectPoint(v,d)])),pal=m.palette,q=[],detail=c.__humanoidDetail;c.__humanoidDetail=false;
  const fur={body:pal.body,shade:pal.shade,light:pal.light,outline:pal.outline},cream={body:pal.cream,shade:pal.creamShade,light:pal.creamLight,outline:pal.outline};
- const skin={body:pal.body,shade:pal.shade,light:pal.light,outline:pal.shade};
+ const skin={body:pal.body,shade:pal.shade,light:pal.light,outline:pal.body};
  const mottled={key:'field-shark-blue-v5',material(x,y,z){if(z<-.40)return cream;const n=Math.sin(x*93+y*74+z*117)*43758.54;return z>.0&&n-Math.floor(n)>.88?{...skin,body:'#778c9d',light:'#9aa9b2'}:skin;}};
  const poly=(pts,color)=>pixelPolygon(c,pts.map(v=>projectPoint(v,d)),color);
  const layer=(id,bone,fn,depth=p[bone].depth,bones=[bone])=>q.push({id,bone,bones,depth,fn});
@@ -42,7 +42,7 @@ export function drawReedSharkFieldPixels(c,m,pose,d,actor={}){
    const a=projectPoint(add(pose.chest,[0,0,-3]),d),b=projectPoint(add(pose.head,[0,0,-2.5]),d);pixelLine(c,a,b,pal.creamShade,2.4);
   },(p.chest.depth+p.pelvis.depth)*.5,['pelvis','chest','neck']);
   layer('Tall swept dorsal fin','chest',()=>{
-   const mid=blend(pose.chest,pose.pelvis,.35),base=add(mid,[0,6,3.5]),rear=add(mid,[0,-9,3.0]),tip=add(mid,[0,-5,19]);
+   const mid=blend(pose.chest,pose.pelvis,.35),base=add(mid,[0,8,2.5]),rear=add(mid,[0,-10,2.4]),tip=add(mid,[0,-7,18]);
    poly([base,add(mid,[0,2,10]),add(mid,[0,-2,15]),tip,add(mid,[0,-5.7,10]),add(mid,[0,-7.5,5]),rear],pal.outline);poly([add(base,[0,-1,.5]),add(tip,[0,.1,-2]),add(rear,[0,1,1])],pal.shade);
    poly([add(base,[0,-.8,1]),add(tip,[0,.05,-2]),add(mid,[0,-2,6.5])],pal.light);
   },(p.pelvis.depth+p.chest.depth)*.5+.12,['chest','pelvis']);
@@ -73,7 +73,7 @@ export function drawReedSharkFieldPixels(c,m,pose,d,actor={}){
     c.fillStyle=pal.eye;c.fillRect(Math.round(e.x),Math.round(e.y)-1,2,1);
     for(let i=0;i<3;i++){const g=projectPoint(at(head,sign*4.65,-1.5-i*1.15,.1),d),h=projectPoint(at(head,sign*4.4,-1.7-i*1.15,-1.6),d);pixelLine(c,g,h,pal.shade,.9);}
     const mouthA=projectPoint(at(head,sign*4.3,.8,-1.45),d),mouthB=projectPoint(at(front,sign*2.7,.8,-1.45-drop*.18),d),mouthC=projectPoint(at(front,sign*1.7,1.7,-1.25),d);pixelLine(c,mouthA,mouthB,pal.outline,1);pixelLine(c,mouthB,mouthC,pal.outline,1);
-    for(let i=0;i<(opened?4:2);i++){const tooth=at(blend(head,nose,.38+i*.14),sign*2.9,0,-1.45),a=projectPoint(tooth,d),b=projectPoint(at(tooth,0,0,opened?-1.6:-.45),d);pixelLine(c,a,b,pal.creamLight,1.0);}
+    for(let i=0;i<4;i++){const tooth=at(blend(head,nose,.28+i*.18),sign*(3.6-i*.16),.25,-1.42),a=at(tooth,0,-.62,0),b=at(tooth,0,.65,0),z=at(tooth,0,.10,opened?-2.2:-.96);poly([a,b,z],pal.creamLight);}
    }
   },p.head.depth,['head','nose','jaw','eyeL','eyeR','neck']);
   paintLayers(q,m,d,c,p);return p;

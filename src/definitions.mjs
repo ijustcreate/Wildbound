@@ -1,3 +1,4 @@
+import {ADULT_DRAGON_VARIANTS,adultDragonStats} from './dragon-adult-variants.mjs';
 import {migrateTreeEntEvent} from './retired-tree-ent.mjs';
 import {OLTHOI_FIELDS,isRetiredOlthoiKind} from './olthoi-island-layout.mjs';
 import {BRINEBELL_RIGS} from './brinebell-rigs.mjs';
@@ -327,9 +328,12 @@ for (const name of [
 for(const [kind,base] of [['tiger','lion'],['gorilla','golem'],['white_lion','lion'],['snow_leopard','panther'],['spider','beetle'],['tarantula','beetle'],['baby_spider','beetle'],['spider_egg','beetle']]){
   creatures[kind]=creatureDefaults(base);creatures[kind].name=kind;creatures[kind].aiKind=base;
 }
+const beetleVariants=[['beetle_amber','Burnished Amber Scarab'],['beetle_amethyst','Amethyst Scarab']];
+for(const [kind,name] of beetleVariants)creatures[kind]={...structuredClone(creatures.beetle),name,aiKind:'beetle',testOnly:true};
 creatures.skeleton_armored_archer={...creatureDefaults('archer'),name:'Armored Skeleton Archer',aiKind:'archer',testOnly:true,stats:{...creatures.archer.stats}};
 creatures.gorilla_modern={...creatureDefaults('golem'),name:'Gorilla',aiKind:'golem'};
 creatures.gorilla.testOnly=true;
+for(const spec of Object.values(ADULT_DRAGON_VARIANTS))creatures[spec.id]={...creatureDefaults('dragon'),name:spec.name,aiKind:'dragon',testOnly:true,stats:adultDragonStats(creatures.dragon.stats)};
 creatures.frost_lion={...creatureDefaults('lion'),name:'Frost Lion',aiKind:'lion',startArea:'ice',testOnly:true};
 for(const kind of ['lion','wolf','bat','panther','tiger'])creatures[kind].tamable=true;
 creatures.grim_reaper={...creatureDefaults('skeleton'),name:'Grim Reaper',aiKind:'grim_reaper'};
@@ -436,7 +440,7 @@ Object.assign(creatures.flame_skull.stats,{hp:420,speed:54,damage:22,detection:5
 Object.assign(creatures.flame_skull.behaviors,{ranged:false,melee:false,dash:false,jump:false});
 Object.assign(creatures.zombie.stats,{hp:80,speed:32,damage:14,detection:360,attackRange:54,windup:.65,recovery:1.25});
 Object.assign(creatures.zombie.behaviors,{ranged:false,melee:true,loot:true,dash:false,jump:false});
-creatures.crawling_zombie={...creatureDefaults('zombie'),name:'Crawling Zombie',aiKind:'zombie',stats:{...creatures.zombie.stats,speed:40},behaviors:{...creatures.zombie.behaviors}};
+creatures.crawling_zombie={...creatureDefaults('zombie'),name:'Crawling Zombie',aiKind:'zombie',stats:{...creatures.zombie.stats,speed:46},behaviors:{...creatures.zombie.behaviors}};
 for(const [kind,settings]of Object.entries(WILD_FAUNA_DEFAULTS)){
  creatures[kind]=creatureDefaults(kind);const cfg=creatures[kind];cfg.name=settings.name;cfg.faction=settings.faction;
  Object.assign(cfg.stats,{hp:settings.hp,speed:settings.speed,damage:settings.damage,detection:kind==='scorpion'?150:240,attackRange:kind==='scorpion'?44:40});
@@ -820,6 +824,7 @@ export function applyDefinitions(d, events, items, { spriteOverrides = true } = 
       stats: { ...creatureDefaults(k).stats, ...c.stats },
     };
   }
+  for(const [kind,name] of beetleVariants)if(!d.creatures?.[kind]?.edited)creatures[kind]={...structuredClone(creatures.beetle),name,aiKind:'beetle',testOnly:true,edited:false};
   if(!d.creatures?.skeleton_armored_archer?.edited){creatures.skeleton_armored_archer.stats={...creatures.archer.stats};creatures.skeleton_armored_archer.behaviors={...creatures.archer.behaviors};}
   if (!d.creatures?.panther?.edited) {
     creatures.panther.stats.dashDistance = 80;

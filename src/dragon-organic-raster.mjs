@@ -1,3 +1,5 @@
+import {addAdultDragonDetails} from './dragon-adult-details.mjs';
+import {isAdultDragon} from './dragon-adult-variants.mjs';
 // Native pixel-depth renderer for the fleshed ordinary dragons. All articulated
 // surfaces share a depth buffer; no independently outlined body blocks, no
 // painter-sort guesses at wing/body intersections. One native opaque bitmap
@@ -54,9 +56,15 @@ function makeMesh(p,actor,time){
    for(const sign of [-1,1])loft([[add(q,[0,0,1.6]),1.15,1.05],[add(q,[sign*span,-.7,.1]),1.03,.96],[add(q,[sign*span*.75,-.5,-3.5]),.84,.80],[add(q,[sign*1.7,.75,-4.75]),.60,.55]],0,2);
   }
  }else loft([[last,.73,.65],[p.tailTip,1.42,1.22],[p.tailMid,2.2,1.8],[p.tailBase,3.0,2.65],[rump,5.55,5.15],[p.pelvis,7.35,6.7],[mid,8.5,7.9],[p.chest,7.6,7.65],[neckMid,4.75,5.25],[p.neck,3.95,4.25],[mix(p.neck,p.head,.54),4.25,4.25],[p.head,5.5,5.5],[p.snout,3.95,3.05],[nose,2.85,2.1]],0,2);
- // A modest lower jaw, opening according to the donor mouth articulation.
- const jawBase=mix(p.head,p.jaw,.25),jawTip=add(p.jaw,[0,2.1,.05]);
- loft([[jawBase,3.5,2],[p.jaw,3.4,1.45],[jawTip,2.45,.7]],5,2);
+ // The mandibular hinge is attached to the lower skull, not dragged down
+ // by the opening tip. Keep an opaque skin/bone outer jaw and a dark thin
+ // upper mouth surface, so the bite reads as a connected animal jaw.
+ const jawBase=add(mix(p.head,p.snout,.16),[0,0,-3.5]),jawMid=mix(jawBase,p.jaw,.56),jawTip=add(p.jaw,[0,2.2,.05]);
+ loft([[jawBase,bone?2.55:2.8,1.5],[jawMid,bone?2.5:2.95,1.40],[p.jaw,bone?2.3:2.7,1.18],[jawTip,bone?1.85:2.2,.65]],0,2);
+ const inner=v=>add(v,[0,0,.8]);
+ loft([[inner(jawBase),1.55,.38],[inner(jawMid),bone?1.85:2.15,.40],[inner(p.jaw),1.95,.35],[add(jawTip,[0,-.35,.5]),1.35,.20]],5,1);
+ const aperture=Math.max(0,p.snout[2]-p.jaw[2]-4.6);
+ if(aperture>1.2)for(const sign of [-1,1]){const tooth=add(p.jaw,[sign*1.85,.6,.7]);tube(tooth,add(tooth,[0,.1,Math.min(1.35,.78+aperture*.12)]),.42,.08,3);}
  for(const side of ['L','R']){
   const sign=side==='L'?-1:1,g=dragonWingAnatomy(p,side);
   // Anatomical membrane sectors are curved at each trailing edge. All
@@ -88,20 +96,31 @@ function makeMesh(p,actor,time){
  }
  // A distinct moving sagittal tail stabiliser with triangular membrane.
  const fin=tailFin(p,actor,time);if(bone){tube(fin.root,fin.joint,.67,.53,0);tube(fin.joint,fin.end,.53,.16,0);tube(fin.end,fin.tip,.35,.15,0);}else{flat(fin.root,fin.joint,fin.end,6);flat(fin.root,fin.end,fin.tip,6);tube(fin.root,fin.joint,.45,.27,2);tube(fin.joint,fin.end,.27,.10,2);}
- for(const [a,b,f] of [[p.pelvis,p.chest,.16],[p.pelvis,p.chest,.55],[p.pelvis,p.chest,.90],[p.tailBase,p.tailMid,.23],[p.tailBase,p.tailMid,.52]]){const pos=mix(a,b,f),base=add(pos,[0,0,f<.2?6.0:5.0]),peak=add(base,[0,-.8,2.4]);flat(add(base,[-1.15,.9,0]),peak,add(base,[1.15,-1,0]),6);}
+ // Dorsal ridges are attached to the actual curved loft's local upper
+ // surface. The old fixed +5/+6 offset floated above the narrow tail and
+ // all skeletal vertebrae. Embed the foot into each variant's radius.
+ for(const [a,b,f,tail] of [[p.pelvis,p.chest,.16,false],[p.pelvis,p.chest,.55,false],[p.pelvis,p.chest,.90,false],[p.tailBase,p.tailMid,.23,true],[p.tailBase,p.tailMid,.52,true]]){
+  const dir=unit(sub(b,a)),side=unit(Math.abs(dir[2])>.98?cross(dir,[0,1,0]):cross(dir,[0,0,1])),up=unit(cross(side,dir));
+  const pos=mix(a,b,f),radius=tail?(bone?2-.4*f:2.65-.85*f):(bone?2.8-.20*Math.sin(f*Math.PI):6.7+1.0*Math.sin(f*Math.PI));
+  const base=add(pos,mul(up,radius*.73)),peak=add(add(base,mul(up,tail?(bone?1.35:1.75):(bone?1.7:2.6))),mul(dir,-.7));
+  const back=add(base,mul(dir,-1.1)),front=add(base,mul(dir,.9)),width=tail?.55:1.0;
+  const left=add(base,mul(side,width)),right=add(base,mul(side,-width));
+  flat(back,peak,left,6);flat(left,peak,front,6);flat(front,peak,right,6);flat(right,peak,back,6);
+ }
+ if(isAdultDragon(actor))addAdultDragonDetails(p,actor,{loft,flat,bead,tube});
  return tri;
 }
 let depthBuffer=new Float32Array(0),colorBuffer=new Uint8Array(0),renderFrameBytes=0;
 const renderFrames=new Map();
 const projectedRig=(p,d)=>Object.fromEntries(Object.entries(p).map(([key,v])=>[key,projectPoint(v,d)]));
-function drawFrame(c,f){c.save();c.imageSmoothingEnabled=false;c.drawImage(f.surface,f.x,f.y);c.restore();}
+function drawFrame(c,f){c.save();c.imageSmoothingEnabled=false;const q=f.density||1;if(q===1)c.drawImage(f.surface,f.x,f.y);else c.drawImage(f.surface,f.x/q,f.y/q,f.surface.width/q,f.surface.height/q);c.restore();}
 export function drawOrganicDragon(c,actor,p,d,pal,time=0){
- const lut=colors(pal),tuck=Math.round(clamp((actor.jumpHeight||0)/54)*8),key=[pal.body,pal.shade,pal.light,pal.detail,pal.eye,pal.outline,actor.dragonVariant||'red',d,tuck,actor.animationAction==='fly'?1:0,...Object.values(p).flatMap(v=>v.map(x=>Math.round(x*1.6)))].join(',');
+ const density=isAdultDragon(actor)?2:1,lut=colors(pal),tuck=Math.round(clamp((actor.jumpHeight||0)/54)*8),key=[pal.body,pal.shade,pal.light,pal.detail,pal.eye,pal.outline,actor.dragonVariant||'red',density,d,tuck,actor.animationAction==='fly'?1:0,...Object.values(p).flatMap(v=>v.map(x=>Math.round(x*1.6)))].join(',');
  let cached=renderFrames.get(key);if(cached){renderFrames.delete(key);renderFrames.set(key,cached);drawFrame(c,cached);return projectedRig(p,d);}
  const tris=makeMesh(p,actor,time),a=d*Math.PI/4,co=Math.cos(a),si=Math.sin(a);let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
- const project=v=>{if(v.screen)return v.screen;const p=v.p,x=p[0]*co-p[1]*si,depth=p[0]*si+p[1]*co,y=.5*depth-p[2];minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);return v.screen={x,y,z:depth,l:dot(v.n,light)};};
+ const project=v=>{if(v.screen)return v.screen;const p=v.p,x=(p[0]*co-p[1]*si)*density,depth=p[0]*si+p[1]*co,y=(.5*depth-p[2])*density;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);return v.screen={x,y,z:depth,l:dot(v.n,light)};};
  const shapes=tris.map(t=>({a:project(t.a),b:project(t.b),c:project(t.c),mat:t.mat}));
- minX=Math.floor(minX)-1;minY=Math.floor(minY)-1;maxX=Math.ceil(maxX)+1;maxY=Math.ceil(maxY)+1;const w=maxX-minX+1,h=maxY-minY+1,n=w*h;if(!(n>0)||n>90000)return;
+ minX=Math.floor(minX)-1;minY=Math.floor(minY)-1;maxX=Math.ceil(maxX)+1;maxY=Math.ceil(maxY)+1;const w=maxX-minX+1,h=maxY-minY+1,n=w*h;if(!(n>0)||n>90000*density*density)return;
  if(depthBuffer.length<n){depthBuffer=new Float32Array(n);colorBuffer=new Uint8Array(n);}depthBuffer.fill(-Infinity,0,n);colorBuffer.fill(0,0,n);
  for(const t of shapes){const [A,B,C]=[t.a,t.b,t.c],u=B.x-A.x,v=B.y-A.y,r=C.x-A.x,s=C.y-A.y,det=u*s-v*r;if(Math.abs(det)<.00001)continue;const xl=Math.max(minX,Math.ceil(Math.min(A.x,B.x,C.x)-.5)),xr=Math.min(maxX,Math.floor(Math.max(A.x,B.x,C.x)-.5)),yt=Math.max(minY,Math.ceil(Math.min(A.y,B.y,C.y)-.5)),yb=Math.min(maxY,Math.floor(Math.max(A.y,B.y,C.y)-.5)),inv=1/det,shadeBase=actor.dragonVariant==='bone'?.60:t.mat===1?.28:.33,shadeSlope=actor.dragonVariant==='bone'?.35:t.mat===1?.46:.63;
   for(let y=yt;y<=yb;y++)for(let x=xl;x<=xr;x++){const dx=x+.5-A.x,dy=y+.5-A.y,b=(dx*s-dy*r)*inv,cc=(u*dy-v*dx)*inv;if(b<-.0001||cc<-.0001||b+cc>1.0001)continue;const aa=1-b-cc,z=aa*A.z+b*B.z+cc*C.z,idx=(y-minY)*w+x-minX;if(z<depthBuffer[idx])continue;depthBuffer[idx]=z;let l=aa*A.l+b*B.l+cc*C.l;if(t.mat===1)l=Math.abs(l);const tone=clamp(shadeBase+l*shadeSlope);colorBuffer[idx]=1+t.mat*7+(actor.dragonVariant==='bone'?Math.round(tone*3)*2:Math.round(tone*6));}
@@ -112,6 +131,6 @@ export function drawOrganicDragon(c,actor,p,d,pal,time=0){
  const outline=lut.length-1,rgba=new Uint8ClampedArray(n*4),rgbLut=lut.map(v=>v?rgb(v):[0,0,0]);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,col=colorBuffer[i];if(!col)continue;const neighbors=(x>0&&colorBuffer[i-1]?1:0)+(x<w-1&&colorBuffer[i+1]?1:0)+(y>0&&colorBuffer[i-w]?1:0)+(y<h-1&&colorBuffer[i+w]?1:0),mat=Math.floor((col-1)/7),boundary=neighbors===3&&mat!==3&&mat!==4,edge=actor.dragonVariant==='bone'?(mat*7+2):outline;const color=rgbLut[boundary?edge:col],j=i*4;rgba[j]=color[0];rgba[j+1]=color[1];rgba[j+2]=color[2];rgba[j+3]=255;}
  let surface=null;const bytes=n*4;while(renderFrames.size&&(renderFrames.size>=64||renderFrameBytes+bytes>3*1024*1024)){const old=renderFrames.keys().next().value,f=renderFrames.get(old);surface=f.surface;renderFrameBytes-=f.bytes;renderFrames.delete(old);}surface??=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):document.createElement('canvas');if(surface.width!==w)surface.width=w;if(surface.height!==h)surface.height=h;surface.getContext('2d').putImageData(new ImageData(rgba,w,h),0,0);
- cached={surface,x:minX,y:minY,bytes};renderFrames.set(key,cached);renderFrameBytes+=bytes;drawFrame(c,cached);
+ cached={surface,x:minX,y:minY,bytes,density};renderFrames.set(key,cached);renderFrameBytes+=bytes;drawFrame(c,cached);
  return projectedRig(p,d);
 }

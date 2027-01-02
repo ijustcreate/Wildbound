@@ -65,9 +65,12 @@ function clawBlade(c,a,b,knee,near){
 export function drawBurrowerPixels(c,model,raw,d,actor,time){
  const {pose,visual:v}=burrowerBodyPose(actor,raw,time),p=Object.fromEntries(Object.entries(pose).map(([k,a])=>[k,projectPoint(a,d)])),q=[],seed=Number(actor.id)||17;
  const push=(id,bone,fn,depth=p[bone]?.depth||0,bones=[bone])=>q.push({id,bone,bones,depth,fn});
- const center=pose.pelvis;
- const inSoil=['burrow','underground','burrowing','emerge'].includes(v.phase)||actor.underground;
- if(inSoil&&!(actor.jumpHeight>0))push('Uneven burrow soil','pelvis',()=>dirt(c,d,center,v,seed),-100);
+ // A grounded burrower always owns a soil aperture below its torso.
+ // During real airborne/jump phase the opening stays on the substrate,
+ // not attached to the vertically lifted sprite.
+ const center=[0,pose.head[1]-15,0];
+ const grounded=!(actor.jumpHeight>1||actor.airborne);
+ if(grounded)push('Uneven burrow soil','pelvis',()=>dirt(c,d,center,v,seed),-100);
  if(!v.buried){
   for(let i=5;i>=0;i--){const n='segment'+i,a=pose[n];if(a[2]<.4||model.visibility[n]?.[d]===false)continue;
    const width=7.3-i*.60,half=6.2-i*.24,height=Math.min(4.7-i*.36,a[2]+.6);

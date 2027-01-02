@@ -2,9 +2,9 @@ import {solveTwoBone} from './ik.mjs';
 const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i])),clip=(x,a,b)=>Math.max(a,Math.min(b,x));
 // Anatomical, distance-clocked canine stride. Real accepted movement, not
 // wall time, controls stance. A slight reach limit keeps paws on the floor.
-export function canineGaitPose(model,base,actor,{scale=.90,run=false}={}){
+export function canineGaitPose(model,base,actor,{scale=.90,run=false,sweep:requestedSweep}={}){
  const rest=Object.fromEntries(Object.entries(model.joints).map(([k,v])=>[k,v.position])),pose=Object.fromEntries(Object.entries(base).map(([n,v])=>[n,v.slice()]));
- const stance=run?.58:.72,sweep=run?7.2:5.2,worldStride=sweep*scale/stance,cycle=(actor.step||0)/.13/worldStride,phase=((cycle%1)+1)%1,bob=Math.abs(Math.sin(phase*Math.PI*2))*(run?.6:.3);
+ const stance=run?.58:.72,sweep=requestedSweep??(run?7.2:5.2),worldStride=sweep*scale/stance,cycle=(actor.step||0)/.13/worldStride,phase=((cycle%1)+1)%1,bob=Math.abs(Math.sin(phase*Math.PI*2))*(run?.6:.3);
  for(const n of ['pelvis','chest','neck','head','face','muzzle','nose','eyeL','eyeR','earL','earR','tailBase','tailMid','tailTip'])if(rest[n]&&pose[n]){pose[n][2]=rest[n][2]+bob-.6;if(n==='tailMid'||n==='tailTip')pose[n][0]=rest[n][0]+Math.sin((phase-(n==='tailTip'?.12:0))*Math.PI*2)*(n==='tailTip'?1.3:.65);}
  for(const side of ['L','R'])for(const front of [true,false]){
   const a=(front?'shoulder':'hip')+side,b=(front?'elbow':'knee')+side,z=(front?'frontPaw':'rearPaw')+side,h='hock'+side;if(!rest[a]||!rest[b]||!rest[z])continue;

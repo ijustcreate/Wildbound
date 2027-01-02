@@ -20,24 +20,16 @@ function taper(c,world,widths,d,color,edge=C.ink){
   polygon(c,[{x:p.x+u*w,y:p.y+v*w},{x:q.x+u*z,y:q.y+v*z},{x:q.x-u*z,y:q.y-v*z},{x:p.x-u*w,y:p.y-v*w}],col);disk(c,p,w,w,col);disk(c,q,z,z,col);
  }}
 function mass(c,a,d,rx,ry,col,highlight=C.light,outline=true){const q=P(a,d);if(outline)disk(c,q,rx+1,ry+1,C.ink);disk(c,q,rx,ry,col);disk(c,{x:q.x-rx*.23,y:q.y-ry*.30},rx*.66,ry*.48,highlight);}
-function wing(c,p,s,d){
+function wing(c,p,s,d,beat){
  const r=p['wingRoot'+s],t=p['wingTip'+s],f=p['wingFinger'+s],n=s==='L'?-1:1;
  // Plane follows the existing real animated tip and finger joints. Distinct
  // hindwing/forewing lobes, scalloped margins; veins remain attached on flap.
- const span=t.map((v,i)=>v-r[i]),fore=f.map((v,i)=>v-r[i]);
- const root=P(r,d),tip=P(add(t,0,0,10),d),finger=P(add(f,0,0,-9),d);
- const side=Math.sin(d*Math.PI/4),edge=Math.pow(Math.abs(side),8);
- // The sail is a flexible wing with a slight rearward cuff. At profile
- // change the fold/pitch enough to retain readably visible orange area;
- // actual donor tip height still controls the flap and the root stays fixed.
- const near=n*side>0,flap=Math.max(-7,Math.min(7,(t[2]-r[2])*.48));
- const arm={x:(tip.x-root.x)*(1-edge)+side*edge*(near?17:13),y:(tip.y-root.y)*(1-edge)+edge*(-15-flap)};
- const vane={x:(finger.x-root.x)*(1-edge)+side*edge*(near?5:7),y:(finger.y-root.y)*(1-edge)+edge*(11+Math.max(-3,Math.min(3,(f[2]-r[2])*.22)))};
- const determinant=arm.x*vane.y-arm.y*vane.x,minimum=75;
- if(Math.abs(determinant)<minimum){
-  const l=Math.max(1,Math.hypot(arm.x,arm.y)),sign=determinant<0?-1:determinant>0?1:n;
-  const widen=(minimum-Math.abs(determinant))/l;vane.x-=sign*arm.y/l*widen;vane.y+=sign*arm.x/l*widen;
- }
+ // Wings hinge around the longitudinal body axis. A true projected sail
+ // naturally foreshortens on side/diagonal views instead of screen rotation.
+ const root=P(r,d),theta=.30+beat*.73,span=22.0;
+ const lift=Math.sin(theta),spread=Math.cos(theta);
+ const tip=P(add(r,n*span*spread,-3,span*lift),d),finger=P(add(r,n*7.5*(.55+.45*spread),17,5*lift-3),d);
+ const arm={x:tip.x-root.x,y:tip.y-root.y},vane={x:finger.x-root.x,y:finger.y-root.y};
  const q=(u,v,z=0)=>({x:root.x+arm.x*u+vane.x*v,y:root.y+arm.y*u+vane.y*v-z});
  const point=(a)=>q(...a),shape=(arr,col)=>polygon(c,arr.map(point),col);
  const outer=[[0,0],[.32,-.22],[.82,-.42],[1.14,-.26],[1.25,-.04],[1.18,.22],[.97,.42],[.78,.46],[.91,.69],[.86,.96],[.65,1.11],[.36,1.13],[.10,.88],[-.10,.43]];
@@ -65,29 +57,32 @@ export function blinkyTail(p,model,action,frame){
 export function drawBlinkyMonarch(c,p,d,actor,model,action,frame){
  // A compact forward head over the shoulder, moved as a complete skull
  // assembly so muzzle, eyes and jaw remain attached throughout donor poses.
+ const clip=model.clips[action]||model.clips.idle,beat=Math.sin(frame/Math.max(1,clip.length)*Math.PI*2),bob=action==='death'?0:Math.cos(frame/Math.max(1,clip.length)*Math.PI*4)*1.2;
+ p=Object.fromEntries(Object.entries(p).map(([k,v])=>[k,add(v,0,0,bob)]));
  const chest=p.chest,head=p.head,neck=p.neck,lean=action==='breath'?.86:.72;
  const corrected=[...head];corrected[1]=chest[1]+(head[1]-chest[1])*lean;corrected[2]=chest[2]+(head[2]-chest[2])*.74;
  const shift=corrected.map((v,i)=>v-head[i]);p={...p,head:corrected,neck:mix(chest,corrected,.63)};
  for(const k of ['eyeL','eyeR','snout','jaw'])p[k]=p[k].map((v,i)=>v+shift[i]);
- p.snout=mix(p.head,p.snout,.74);p.jaw=mix(p.head,p.jaw,.76);
+ p.snout=add(p.head,0,6.1,-1.3);p.jaw=add(p.head,0,5.3,-3.3);
+ p.eyeL=add(p.head,-4.4,2.9,1.3);p.eyeR=add(p.head,4.4,2.9,1.3);
  const pp=k=>P(p[k],d),orders=['L','R'].sort((a,b)=>pp('wingRoot'+a).depth-pp('wingRoot'+b).depth),tail=blinkyTail(p,model,action,frame);
  const leg=s=>{for(const [a,b,k]of [['shoulder','elbow','frontPaw'],['hip','knee','rearPaw']]){const j=p[a+s],m=p[b+s],paw=p[k+s];taper(c,[j,m,paw],[5,3.5,2.5],d,C.skin);const q=P(paw,d);disk(c,q,2.8,1.6,C.deep);for(let i=-1;i<=1;i++)pixel(c,P(add(paw,i*1.4,1.6,-.1),d),C.belly);}};
  const drawTail=()=>{taper(c,tail,[7,6.7,6.2,5.7,5.2,4.5,3.8,3.2,2.7,2,1],d,C.skin);for(let i=1;i<tail.length;i++){const q=P(tail[i],d);pixel(c,{x:q.x-1,y:q.y-1},i%3===0?C.belly:C.light,i%3===0?2:1);}};
  const rear=P(p.tailBase,d).depth>pp('chest').depth;
- if(!rear)drawTail();wing(c,p,orders[0],d);leg(orders[0]);
+ if(!rear)drawTail();wing(c,p,orders[0],d,beat);leg(orders[0]);
  taper(c,[p.pelvis,mix(p.pelvis,p.chest,.46),p.chest,p.neck,p.head],[13,15,13,8,8],d,C.skin);
  mass(c,p.pelvis,d,7.2,5.3,C.skin,C.light,false);mass(c,p.chest,d,6.7,4.8,C.skin,C.light,false);
  const shoulder=pp('chest');pixel(c,{x:shoulder.x-2,y:shoulder.y+2},C.belly,3);
  for(let i=1;i<=3;i++){const q=P(add(mix(p.pelvis,p.chest,i/4),0,0,6),d);pixel(c,q,C.glint,2);}
- wing(c,p,orders[1],d);leg(orders[1]);if(rear)drawTail();
+ wing(c,p,orders[1],d,beat);leg(orders[1]);if(rear)drawTail();
  // Head last keeps expressive face visible through wing overlap, actual
  // eyes/horns are projected around the local skull in all eight views.
- mass(c,p.head,d,6.7,6.1,C.skin,C.light,false);const face=Math.cos(d*Math.PI/4);
+ mass(c,p.head,d,6.6,6.0,C.skin,C.light);const face=Math.cos(d*Math.PI/4);
  if(face>-.60){
   taper(c,[mix(p.head,p.snout,.38),p.snout],[6.5,4.8],d,C.belly,C.deep);
   const q=pp('snout'),h=pp('head'),dx=q.x-h.x,dy=q.y-h.y,l=Math.hypot(dx,dy)||1;
   pixel(c,{x:q.x,y:q.y-1},C.deep);stroke(c,{x:q.x-dx/l*3,y:q.y+1.8},{x:q.x,y:q.y+1.6},1,C.deep);
   if(action==='breath'){const jaw=pp('jaw');stroke(c,q,jaw,2,C.deep);pixel(c,jaw,C.gold,2);}
  }
- for(const [s,n]of [['L',-1],['R',1]]){const start=add(p.head,n*4,-1,3),mid=add(p.head,n*7,-4,7),end=add(p.head,n*9,-6,8);taper(c,[start,mid,end],[3,2,1],d,C.horn);pixel(c,P(end,d),C.belly);if(face>=-.25&&model.visibility['eye'+s]?.[d]!==false){const q=pp('eye'+s);disk(c,q,2.8,3,C.deep);disk(c,q,2.1,2.2,C.ink);pixel(c,{x:q.x-.6,y:q.y-.8},C.cream,2);}}
+ for(const [s,n]of [['L',-1],['R',1]]){const start=add(p.head,n*4,-1,3),mid=add(p.head,n*7,-4,7),end=add(p.head,n*9,-6,8);taper(c,[start,mid,end],[3,2,1],d,C.horn);pixel(c,P(end,d),C.belly);if(face>=-.25&&(face>.5||n*Math.sin(d*Math.PI/4)>0)){const q=pp('eye'+s);disk(c,q,2.8,3,C.deep);disk(c,q,2.1,2.2,C.ink);pixel(c,{x:q.x-.6,y:q.y-.8},C.cream,2);}}
 }

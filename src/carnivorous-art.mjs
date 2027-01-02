@@ -69,10 +69,10 @@ export function drawCarnivorous(c,actor,model,pose,d){
    paint();
   },-90);
  }
- for(const n of ['leafL','leafR'])add('Stem '+n,[n,'stem1'],()=>{const q=p[n],a=p.stem1;pixelPolygon(c,[a,{x:q.x-4,y:q.y+2},{x:q.x+(n==='leafL'?-5:5),y:q.y-3},{x:q.x+2,y:q.y-6}],pal.body);pixelLine(c,a,q,pal.light);});
- const front=d<3||d>5,count=4;
+ for(const n of ['leafL','leafR'])add('Stem '+n,[n,'stem1'],()=>{const q=p[n],a=p.stem1;pixelPolygon(c,[a,{x:q.x-4,y:q.y+2},{x:q.x+(n==='leafL'?-5:5),y:q.y-3},{x:q.x+2,y:q.y-6}],pal.body);pixelLine(c,a,q,pal.light);},(d>=3&&d<=5)?-94:p[n].depth);
+ const front=d<2||d>6,count=4;
  // Rear view exposes the green calyx at the stem joint, not a pink mouth.
- add('Head',['head'],()=>pixelVolume(c,[head[0],head[1]+2,head[2]],5,3,4,d,{body:front?pal.face:pal.body,shade:pal.shade,light:front?pal.detail:pal.light,outline:pal.outline}));
+ add('Head',['head'],()=>{pixelVolume(c,[head[0],head[1]+1,head[2]-2],6,5,5,d,{body:pal.body,shade:pal.shade,light:pal.light,outline:pal.outline});pixelVolume(c,[head[0],head[1]+4.4,head[2]-.6],4.7,4.5,4.2,d,{body:pal.body,shade:pal.shade,light:pal.light,outline:pal.outline});if(front)pixelVolume(c,[head[0],head[1]+5,head[2]+1],4.4,2.4,3.2,d,{body:pal.face,shade:pal.shade,light:pal.detail,outline:pal.outline});});
  for(let i=0;i<count;i++){
   const a=Math.PI/2+i*Math.PI*2/count,u=[Math.cos(a),Math.sin(a)],name=i===0?'jawTop':i===2?'jawBottom':i===1?'eyeL':'eyeR';
   const at=(r,w,depth=0)=>v(head[0]+u[0]*r-u[1]*w,head[1]+7+depth+(1-open)*r*.6,head[2]+u[1]*r+u[0]*w);

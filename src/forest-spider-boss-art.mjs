@@ -95,6 +95,7 @@ export function dressForestSpiderBoss(c,layers,pose,d,shape,visible,a,time){
    // Hairy broad squat abdomen vs distinct swollen teardrop widow abdomen,
    // with unmarked charcoal sheen (no red hourglass or red eyes).
    if(hairy)solidAbdomen(c,at('pelvis'),abdomenW*4,abdomenL*4,abdomenH*4,d);
+   else solidAbdomen(c,at('pelvis',0,0,2.5),abdomenW*4,abdomenL*4,abdomenH*4,d,obsidian);
    pixelVolume(c,at('pelvis',0,0,hairy?0:2.5),abdomenW*4,abdomenL*4,abdomenH*4,d,hairy?umber:obsidian,hairy?brushed:widowGloss);
    bodyHair('pelvis',abdomenW,abdomenL,abdomenH,1);
   }else if(part.id==='Thorax'){

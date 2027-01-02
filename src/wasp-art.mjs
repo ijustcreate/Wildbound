@@ -29,8 +29,9 @@ export function drawWaspPose(c,a,time){
  pixelVolume(c,abdomen,4.5,8.7,3.6,d,yellow,stripe);
  pixelVolume(c,[0,-14.1,sting?4.6:8.1],2.4,4,2.5,d,dark);
  pixelLine(c,p([0,-16,sting?3:7]),p(tip),dark.outline,sting?2:1);
- pixelVolume(c,thorax,3.6,4.8,3.7,d,dark,{key:'wasp-thorax-bars',material:(x,y)=>y>.15||Math.abs(x)>.65?yellow:null});
- wing(near);
+ const paintThorax=()=>pixelVolume(c,thorax,3.8,5.2,3.7,d,dark,{key:'wasp-thorax-bars',material:(x,y)=>y>.15||Math.abs(x)>.65?yellow:null});
+ // Rear diagonals show the thorax surface between the wing roots.
+ if(d===3||d===5){wing(near);paintThorax();}else{paintThorax();wing(near);}
  pixelVolume(c,[0,10,9.3],3.5,3.1,3,d,yellow);
  for(const side of [-1,1]){
   const eye=p([side*2.65,11.7,10.5]);if(![3,4,5].includes(d)&&(d!==2||side<0)&&(d!==6||side>0)){c.fillStyle=dark.shade;c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,3,2);c.fillStyle='#e6d79f';c.fillRect(Math.round(eye.x)-1,Math.round(eye.y)-1,1,1);if(a.nightWildEyes)paintWildEye(c,a,eye.x,eye.y);}

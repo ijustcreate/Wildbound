@@ -16,6 +16,13 @@ const sites=[
  {id:'northwood-pig',kind:'pig_spotted',zone:'forest',at:point(12400,-6760)},
  {id:'northwood-pig-2',kind:'pig_spotted',zone:'forest',at:point(12462,-6798)},
  {id:'island-chicken',kind:'chicken',zone:'forest',at:point(8500,-4530)},
+ // Sparse additional native residents: keep all original spotted pigs and
+ // existing local cap, while adding pink pigs and solitary forest bears.
+ {id:'northwood-pink-pig',kind:'pig',zone:'forest',at:point(12290,-6680)},
+ {id:'mid-island-pink-pig',kind:'pig',zone:'forest',at:point(8460,-4420)},
+ {id:'northwood-bear',kind:'redwood_bear',zone:'forest',at:point(12560,-6670)},
+ {id:'northwest-bear',kind:'redwood_bear',zone:'forest',at:point(8400,-6820)},
+
  // Brinebell's own survey: orchard-side yard, herb-side green, and
  // central green behind the walk, not a front door or the harbor planks.
  {id:'brinebell-orchard',kind:'chicken',zone:'town',at:surveyPoint(302,100)},
@@ -33,9 +40,10 @@ export function islandFaunaHomeValid(g,t,site,p,live){
  if((site.zone==='forest'&&(wildLandsGround(d,p.x,p.y)!=='forest'||northernCoastMargin(p.x,p.y)<155))||
     (site.zone==='town'&&!brinebellClearing(p.x,p.y)))return false;
  if([t.route,...(t.otherRoutes||[])].some(route=>route&&nearestTrainTrack(route,p.x,p.y).distance<125))return false;
- if(live.some(e=>e.hp>0&&dist(e,p)<30))return false;
+ const bear=site.kind==='redwood_bear',clearance=bear?21:14;
+ if(live.some(e=>e.hp>0&&dist(e,p)<(bear?47:30)))return false;
  if(!streamRegion(t,p.x,p.y,4))return null;
- return !g.blocked(p.x,p.y,14)&&[[20,0],[-20,0],[0,20],[0,-20]].every(([dx,dy])=>wildLandsSurfaceAt(d,p.x+dx,p.y+dy)==='grass'&&!g.blocked(p.x+dx,p.y+dy,10));
+ const step=bear?27:20;return !g.blocked(p.x,p.y,clearance)&&[[step,0],[-step,0],[0,step],[0,-step]].every(([dx,dy])=>wildLandsSurfaceAt(d,p.x+dx,p.y+dy)==='grass'&&!g.blocked(p.x+dx,p.y+dy,bear?17:10));
 }
 // Separate tiny ordinary-only resident budget: they do not take hostile
 // encounter slots or multiply in Twilight. The existing wild-hibernation

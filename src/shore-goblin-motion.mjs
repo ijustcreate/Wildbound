@@ -163,7 +163,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
   if(a.drownedReef){
    // Three reef-worn rib plates visible through the cool belly tone.
    if(!rear)for(let i=0;i<3;i++){const v=body(0,6.4,-2+i*2),q=body(2.8-i*.3,6.5,-2+i*2);pixelLine(c,v,q,pal.shade,1);pixelLine(c,{x:v.x,y:v.y-1},{x:q.x,y:q.y-1},pal.bone,1);}
-   if(!rear){const a=body(-2.4,6.8,bodyLength*.55),b=body(1.5,6.8,bodyLength*.35);pixelLine(c,a,b,'#554858',2);pixelLine(c,a,{x:a.x+2,y:a.y+1},'#b2b6a0',1);} const b=body(-5.4,0,bodyLength*.62);ellipse(c,b.x,b.y,2.3,2.1,pal.outline);ellipse(c,b.x,b.y-.3,1.65,1.6,pal.bone);c.fillStyle=pal.shade;c.fillRect(Math.round(b.x),Math.round(b.y),1,1);
+   if(!rear){const a=body(-2.4,6.8,bodyLength*.55),b=body(1.5,6.8,bodyLength*.35);pixelLine(c,a,b,'#554858',2);pixelLine(c,a,{x:a.x+2,y:a.y+1},'#b2b6a0',1);} const b=body(-5.4,0,bodyLength*.62),center=body(0,0,bodyLength*.62);if(b.depth>center.depth+.25){ellipse(c,b.x,b.y,2.3,2.1,pal.outline);ellipse(c,b.x,b.y-.3,1.65,1.6,pal.bone);c.fillStyle=pal.shade;c.fillRect(Math.round(b.x),Math.round(b.y),1,1);}
   }
  },(p.pelvis.depth+p.chest.depth)/2);
  add('pelvis','Shore kelp belt',['pelvis'],()=>{
@@ -252,7 +252,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
    else{pixelLine(c,mouth(-width,0),mouth(-width*.48,-.7),pal.shade,1.5);pixelLine(c,mouth(-width*.48,-.7),mouth(width*.5,-.7),pal.shade,1.5);pixelLine(c,mouth(width*.5,-.7),mouth(width,0),pal.shade,1.5);}
    return;
   }
-  if(murloc&&!/attack|unarmed|spear|club|bite|cast|spell|cry/.test(action)){pixelLine(c,mouth(-rx*.85,0),mouth(rx*.85,0),pal.mouth,1.2);return;}
+  if(murloc&&!/attack|unarmed|spear|club|bite|cast|spell|cry/.test(action)){pixelLine(c,mouth(-rx*.85,0),mouth(-rx*.35,-.5),pal.mouth,1.2);pixelLine(c,mouth(-rx*.35,-.5),mouth(rx*.35,-.5),pal.mouth,1.2);pixelLine(c,mouth(rx*.35,-.5),mouth(rx*.85,0),pal.mouth,1.2);pixelLine(c,mouth(-rx*.32,1),mouth(rx*.32,1),pal.cream,1);return;}
   ring(rx+1,ry+1,pal.outline);ring(rx,ry,pal.mouth);
   for(const x of profile?[-1,1]:[-rx*.65,0,rx*.65])polygon([mouth(x-.7,ry-.5),mouth(x+.7,ry-.5),mouth(x,ry-2)],pal.bone);
   pixelLine(c,mouth(-rx*.5,-ry+.5),mouth(rx*.5,-ry+.5),pal.fin,1);
@@ -263,7 +263,7 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  },p.head.depth+2.5);
  // The native grip remains the pivot. Carried weapons lean outward from the
  // face; actual attack and cast clips keep the source attachment direction.
- const h=p.gripR,carried=['idle','walk','run','guard','spell_prepare','ready'].includes(action),tipWorld=(frog||murloc)&&carry&&role==='spear'?pose.gripR.map((v,i)=>v+(i===0?4:i===1?(murloc?19:13):(murloc?13:19))):pose.weaponTipR.map((v,i)=>v+(carried?-side[i]*5-forward[i]*4:0)),tip=projectPoint(tipWorld,d),dx=tip.x-h.x,dy=tip.y-h.y,n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n;
+ const h=p.gripR,carried=['idle','walk','run','guard','spell_prepare','ready'].includes(action),tipWorld=(frog||murloc)&&carry&&role==='spear'?pose.gripR.map((v,i)=>v+(i===0?4:i===1?(murloc?16:13):(murloc?16:19))):pose.weaponTipR.map((v,i)=>v+(carried?-side[i]*5-forward[i]*4:0)),tip=projectPoint(tipWorld,d),dx=tip.x-h.x,dy=tip.y-h.y,n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n;
  if(!a.merlockSleeping&&!a.drownedReef)add('gripR','Shore weapon',['handR','gripR','weaponTipR'],()=>{
   const length=role==='melee'?.48:role==='healer'?.76:.92,end={x:h.x+dx*length,y:h.y+dy*length},base={x:h.x-dx*.22,y:h.y-dy*.22};
   pixelLine(c,base,end,pal.outline,3);pixelLine(c,base,end,pal.wood,1.7);
@@ -292,9 +292,9 @@ export function drawShoreGoblin(c,a,t,m=shoreGoblinMotion,suppliedPose=null){
  if(frog||a.drownedReef||murloc){
   // Static camera-side anatomy, not per-frame hand/pelvis depth crossings.
   // The whole belt stays attached to pelvis in every walking frame.
-  const sn=Math.sin(d*Math.PI/4),near=side=>Math.abs(sn)<.1?false:(side==='R'?1:-1)*sn>0;
+  const sn=Math.sin(d*Math.PI/4),near=side=>Math.abs(sn)<.1?false:((frog||murloc)?(side==='L'?1:-1):(side==='R'?1:-1))*sn>0;
   for(const part of q){const id=part.id,side=id.slice(-1);
-   if(id.startsWith('Shore leg '))part.depth=near(side)?1:-8;
+   if(id.startsWith('Shore leg '))part.depth=near(side)?(frog||murloc?3.2:1):-8;
    else if(id==='Shore body')part.depth=0;
    else if(id==='Shore kelp belt')part.depth=3;
    else if(id==='Shore neck')part.depth=2;

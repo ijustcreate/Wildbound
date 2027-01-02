@@ -46,6 +46,8 @@ function ringBell(g,e,targets){
  }
 }
 export function tickZombie(g,e,targets,dt,stats={},behaviors={}){
+ // Existing stock crawler checkpoints used exactly40; update only that legacy native default, not customized speeds or ordinary zombies.
+ if(e.kind==='crawling_zombie'&&e.speed===40&&stats.speed===46)e.speed=46;
  if(e.hp<=0||e.faction==='ally'){cancel(e);return;}if(e.frozen>0){e.moving=false;return;}
  if(e.state==='snared'){cancel(e);e.timer-=dt;if(e.timer<=0)e.hp=0;return;}
  if(e.flash>0){cancel(e);e.cooldown=Math.max(e.cooldown,.5);return;}

@@ -21,8 +21,8 @@ export function llamaRestJoints(base){
 export function llamaPose(model,actor,sample,time,supplied=false){
  if(supplied)return sample;
  const rest=model.joints,q=Object.fromEntries(Object.entries(rest).map(([k,v])=>[k,v.position.slice()]));
- const moving=actor.hp>0&&actor.moving&&!actor.frozen,run=moving&&(actor.state==='flee'||actor.movementGait==='run'||actor.walking===false),stride=run?23:15,stance=run?.58:.72,travel=(actor.step||0)/.13,cycle=travel/stride;
- const bob=moving?Math.abs(Math.sin(cycle*Math.PI*2))*(run?1:.5):Math.sin(time*1.6+(Number(actor.id)||0))*.22;
+ const moving=actor.hp>0&&actor.moving&&!actor.frozen,run=moving&&(actor.state==='flee'||actor.movementGait==='run'||actor.animationAction==='run'||actor.animationAction==='trot'),stride=run?28:22,stance=run?.57:.73,travel=(actor.step||0)/.13,renderScale=47/48,angle=facingIndex(actor.faceX,actor.faceY)*Math.PI/4,ca=Math.cos(angle),sa=Math.sin(angle),longitudinal=1+ca*ca,lateral=sa*ca/longitudinal,cycle=travel*longitudinal/(stride*renderScale);
+ const bob=moving?Math.abs(Math.sin(cycle*Math.PI*2))*(run?1:.35):Math.sin(time*1.6+(Number(actor.id)||0))*.22;
  const action=actor.animationAction||actor.state,headDelta=(k,i)=>cl((sample?.[k]?.[i]??rest[k].position[i])-rest[k].position[i],-2,2)*.5;
  const warn=action==='spit-warning'?Math.sin(Math.max(0,Math.min(1,actor.poseTime??.5))*Math.PI):0;
  for(const n of ['pelvis','chest','neck','head','muzzle','tailBase','tailMid','tailTip','eyeL','eyeR','earL','earR']){
@@ -34,10 +34,10 @@ export function llamaPose(model,actor,sample,time,supplied=false){
   const off=run?(front===(sgn<0)?0:.5):(front?(sgn<0?0:.5):(sgn<0?.75:.25));
   const u=((cycle+off)%1+1)%1,sw=u<stance?0:(u-stance)/(1-stance),sweep=stride*stance;
   const dy=moving?(u<stance?sweep*(.5-u/stance):sweep*(-.5+sw*sw*(3-2*sw))):0,lift=moving&&u>=stance?Math.sin(sw*Math.PI)*(run?4.1:2.6):0;
-  q[root][2]+=bob;q[paw][1]+=dy;q[paw][2]+=lift;
+  q[root][2]+=bob;q[paw][0]+=dy*lateral;q[paw][1]+=dy;q[paw][2]+=lift;
   const a=q[root],b=q[paw],y=b[1]-a[1],z=b[2]-a[2],len=Math.hypot(y,z)||1,ny=-z/len,nz=y/len;
-  const bend=front?2.2:3.2;q[knee]=[a[0],a[1]+y*.47+ny*bend,a[2]+z*.47+nz*bend];
-  if(!front)q['hock'+side]=[a[0],a[1]+y*.75-ny*2.2,a[2]+z*.75-nz*2.2];
+  const bend=front?2.2:3.2;q[knee]=[a[0]+(b[0]-a[0])*.47,a[1]+y*.47+ny*bend,a[2]+z*.47+nz*bend];
+  if(!front)q['hock'+side]=[a[0]+(b[0]-a[0])*.75,a[1]+y*.75-ny*2.2,a[2]+z*.75-nz*2.2];
  }
  if(actor.hp<=0){const t=cl((actor.deathTimer||0)/.55,0,1);for(const v of Object.values(q)){v[0]+=v[2]*t*.46;v[2]*=1-t*.90;}}
  return q;

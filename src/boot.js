@@ -84,11 +84,14 @@
   new MutationObserver(() => {
     if (loader.classList.contains("done")) boot.stopAnimation();
   }).observe(loader, { attributes: true, attributeFilter: ["class"] });
+  // Boot the saved display preference independently of the large game graph.
+  // It covers the startup loader, lobby title, and later application UI.
+  const earlyCrt=import('./crt-filter.mjs').then(m=>m.bindCrtFilter(null,document.getElementById('crt-screen-effect'))).catch(()=>{});
   const domReady = new Promise((resolve) => {
     if (document.readyState !== "loading") resolve();
     else document.addEventListener("DOMContentLoaded", resolve, { once: true });
   });
-  boot.ready = Promise.all([firstPaint, domReady])
+  boot.ready = Promise.all([firstPaint, domReady, earlyCrt])
     .then(
       () =>
         new Promise((resolve) =>

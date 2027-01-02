@@ -1,11 +1,12 @@
 // Original cloth effigy; one directional head painter and a supported knee
 // gait. No change to the actor's combat role, collision or authored timing.
 import {projectPoint} from './actor-projection.mjs';
+import {solveTwoBone} from './ik.mjs';
 import {pixelPolygon,pixelLine,pixelVolume} from './pixel-shapes.mjs';
 const R=Math.round,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const add=(a,x,y,z)=>[a[0]+x,a[1]+y,a[2]+z];
 export function voodooDollPose(raw,model,action,frame){
- const p={...raw},clip=model.clips[action]||model.clips.idle,f=clip.loop?((frame%clip.length+clip.length)%clip.length)/clip.length:clamp(frame/Math.max(1,clip.length-1),0,1);
+ const p=Object.fromEntries(Object.entries(raw).map(([n,v])=>[n,v.slice()])),clip=model.clips[action==='meleeRecover'?'recover':action]||model.clips.idle,f=clip.loop?((frame%clip.length+clip.length)%clip.length)/clip.length:clamp(frame/Math.max(1,clip.length-1),0,1);
  const walk=action==='walk'||action==='run'||action==='move',dead=action==='death',pel=p.pelvis,shift=walk?(action==='run'?5.3:3.6):0;
  for(const side of ['L','R']){
   const sign=side==='L'?-1:1,t=(f+(side==='R'?.5:0))%1,stance=t<.62,u=stance?0:(t-.62)/.38;
@@ -15,6 +16,15 @@ export function voodooDollPose(raw,model,action,frame){
   const hip=add(pel,sign*3.4,0,-1);
   const knee=[(hip[0]+foot[0])*.5+sign*.35,(hip[1]+foot[1])*.5+3.2+lift*.25,Math.max(foot[2]+2,(hip[2]+foot[2])*.50)];
   p['hip'+side]=hip;p['knee'+side]=knee;p['foot'+side]=foot;
+ }
+ // Readable single-arm windup/held anticipation, broad cross-body swipe
+ // at native melee contact, then short follow-through and return.
+ if(['windup','attack','meleeRecover'].includes(action)){
+  const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);},mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+  const sh=p.shoulderR,el=p.elbowR,h=p.handR,restHand=model.joints.handR.position,restEl=model.joints.elbowR.position,restSh=model.joints.shoulderR.position,L=[dist(restSh,restEl),dist(restEl,restHand)];
+  const prep=[sh[0]+8,sh[1]-6,sh[2]+6],contact=[sh[0]-8,sh[1]+16,sh[2]-2];
+  let q=action==='meleeRecover'?mix(contact,restHand,smooth((f-.13)/.42)):action==='attack'?mix(prep,contact,smooth(f)):f<.38?mix(restHand,prep,smooth(f/.38)):f<.72?prep:mix(prep,contact,smooth((f-.72)/.28));
+  const pole=[sh[0]+7,sh[1]+2,sh[2]+3],sol=solveTwoBone(sh,pole,h,q,L);p.elbowR=sol.mid;p.handR=sol.end;
  }
  return p;
 }

@@ -6,9 +6,17 @@ export function bansheeHood(c,h,d,p){
  // edging; stay registered on the existing fitted human skull and eyes.
  for(const [y,l,w] of [[-13,0,1],[-12,-1,3],[-11,-3,7],[-10,-4,9],[-9,-5,11],[-8,-6,13],[-7,-6,13],[-6,-6,13]]){r(l,y,w,1,p.ink);if(w>3)r(l+1,y,w-2,1,p.base);}
  r(-3,-10,2,2,p.light);r(2,-9,2,2,p.dark);
- r(-1,-11,2,1,p.trim);r(0,-10,1,2,p.shine);
- if(back){for(const [y,w] of [[-5,11],[-4,11],[-3,11],[-2,11],[-1,10],[0,10],[1,9],[2,9],[3,7],[4,5]]){r(-Math.floor(w/2),y,w,1,p.ink);r(-Math.floor(w/2)+1,y,w-2,1,p.base);}
-  r(-3,-5,1,6,p.light);r(2,-6,1,8,p.dark);r(0,1,1,2,p.trim);
+ if(!back){r(-1,-11,2,1,p.trim);r(0,-10,1,2,p.shine);}
+ if(back){
+  // Continuous rear hood and neck cowl. Shade the volume instead of leaving a bright seam or isolated lower tabs.
+  const bias=d===3?-1:d===5?1:0;
+  for(const [y,w] of [[-5,13],[-4,13],[-3,13],[-2,13],[-1,12],[0,12],[1,11],[2,10],[3,9],[4,8],[5,6]]){
+   const x=-Math.floor(w/2)+bias;r(x,y,w,1,p.ink);if(w>2)r(x+1,y,w-2,1,y>=3?p.dark:p.base);
+   if(y<3){r(x+1,y,1,1,p.dark);r(x+w-2,y,1,1,p.dark);}
+  }
+  r(-3+bias,-5,2,4,p.light);r(-2+bias,-1,1,3,p.light);r(1+bias,-5,1,7,p.dark);r(0+bias,3,2,1,p.dark);
+  // A narrow fold joins the cloak at the nape; no floating silver/gold pixels.
+  r(-3+bias,4,6,1,p.dark);
  }else{
   const cheeks=side?[turn<0?4:-5]:[-5,4];
   // Thin flared cheek panels leave the face cutout and ears intact.
@@ -66,4 +74,29 @@ export function bansheeGearIcon(c,kind,p){
   r(9,2,6,3,p.trim);r(11,3,2,2,'#9ae5ed');r(10,8,1,10,p.light);r(15,7,1,12,p.dark);
  }else return false;
  return true;
+}
+
+// World-space foot geometry: the shin cuff follows its joint while the toe follows
+// the projected forward vector, never the rotating shin's backwards screen angle.
+function bootStroke(c,a,b,w,color){
+ const dx=b.x-a.x,dy=b.y-a.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)*2));c.fillStyle=color;
+ for(let i=0;i<=n;i++){const t=i/n,x=Math.round(a.x+dx*t-w/2),y=Math.round(a.y+dy*t-w/2);c.fillRect(x,y,w,w);}
+}
+export function bansheeBoot(c,foot,knee,toe,d,p){
+ const kx=knee.x-foot.x,ky=knee.y-foot.y,kl=Math.hypot(kx,ky)||1;
+ const shaft={x:foot.x+kx/kl*Math.min(5,kl),y:foot.y+ky/kl*Math.min(5,kl)};
+ const angle=d*Math.PI/4,dx=toe.x-foot.x,dy=toe.y-foot.y,dl=Math.hypot(dx,dy)||1;
+ // Native toe projection is intentionally short in rear view, with a planted heel.
+ const rear=d>=3&&d<=5,forward={x:foot.x+dx/dl*(rear?1.8:3.1),y:foot.y+dy/dl*(rear?1.5:2.7)};
+ bootStroke(c,shaft,foot,4,p.ink);bootStroke(c,shaft,foot,2,p.base);
+ bootStroke(c,foot,forward,4,p.ink);bootStroke(c,foot,forward,2,rear?p.dark:p.base);
+ const r=pixels(c,shaft);r(-2,-1,4,1,p.trim);r(-1,0,1,2,p.light);
+ const toeR=pixels(c,forward);if(!rear)toeR(-1,-1,2,1,p.light);toeR(-1,1,2,1,p.dark);
+}
+// Bow stands in a plausible vertical plane across all eight projections; the
+// two nocks remain behind the real left-hand grip. A lowered carry leans only mildly.
+export function bansheeBowPose(hand,d,length=10,carried=false){
+ const a=d*Math.PI/4,fx=-Math.sin(a),fy=Math.cos(a),plane=Math.abs(fx)>.35?fx:(fy>=0?-.48:.48);
+ const lean=carried?3.8*plane:1.2*plane,back=-plane*(carried?2.1:3.2),rise=length*(carried?.92:1.18);
+ return {mid:hand,top:{x:hand.x+back+lean,y:hand.y-rise-1.2*fy},bottom:{x:hand.x+back-lean,y:hand.y+rise-1.2*fy}};
 }

@@ -245,8 +245,9 @@ function drawConstruct(c,actor,time,model,providedPose=null){
   if(kind==='voodoo_doll'&&!actor.rigOverride&&!Object.keys(model.boneSprites||{}).length){
     let action=actor.hp<=0?'death':clip,progress=Number.isFinite(actor.poseTime)?actor.poseTime:null;const ai=actor.constructAI;
     if(progress===null&&ai&&['windup','specialWindup','recover'].includes(ai.phase)){action=ai.phase==='specialWindup'?'special':ai.phase;progress=Math.max(0,Math.min(1,1-ai.timer/Math.max(.01,ai.phase==='recover'?s.stats.recovery:ai.aim?.duration||s.stats.windup)));}
-    const nativeClip=model.clips[action]||model.clips.idle,at=actor.poseFrame??actor.playerFrame??(progress!==null?progress*(nativeClip.length-1):actor.moving?(actor.step||0)*.65:time*nativeClip.fps);
-    return drawVoodooDollNative(c,model,providedPose||poseAt(model,action,at),d,action,at);
+    if(ai?.phase==='recover'&&ai.aim?.duration<=s.stats.windup*1.1)action='meleeRecover';
+    const clipName=action==='meleeRecover'?'recover':action,nativeClip=model.clips[clipName]||model.clips.idle,at=actor.poseFrame??actor.playerFrame??(progress!==null?progress*(nativeClip.length-1):actor.moving?(actor.step||0)*.65:time*nativeClip.fps);
+    return drawVoodooDollNative(c,model,providedPose||poseAt(model,clipName,at),d,action,at);
   }
   if(kind==='jimothy')return drawJimothy(c,actor,time,model,d,clip,frame);
   if(kind==='gargoyle')return drawStoneGargoyle(c,actor,time,model,d,clip,frame,providedPose);

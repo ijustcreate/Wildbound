@@ -1,3 +1,4 @@
+import {drawRedwoodBearRig,redwoodBearMotion} from './redwood-bear-motion.mjs';
 import {scorpionArtPose} from './scorpion-pose.mjs';
 import {observeBabblefishCritter} from './babblefish-emotes.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
@@ -18,13 +19,13 @@ const deerPal={body:'#b88352',shade:'#78503c',light:'#dfb37a',outline:'#48382f'}
   try{return drawForestFoxPixels(c,arcticMotion,poseAt(arcticMotion,action,frame),d,e);}finally{c.restore();}
  }
  // Native ungulate leg solver: phase is distance driven, not wall clock.
- // Fore carpus bends forward; hind stifle/hock forms a clear reverse kink.
+ // Nearly straight fore carpus; articulated hind stifle/hock. Distance drives planted steps.
  export function deerLegPose(a,side,end,body,scale=1){
-  const active=a.moving&&!a.frozen&&a.state!=='snared',run=a.state==='flee'||a.movementGait==='run'||active&&a.walking===false,stance=run?.56:.68,travel=(run?24:15)/scale,offset=run?(side===end?0:.5):(side<0?(end>0?0:.5):(end>0?.25:.75)),phase=(((a.step||0)/.13/travel/scale+offset)%1+1)%1,t=active?phase:0;
+  const active=a.moving&&!a.frozen&&a.state!=='snared',run=a.state==='flee'||a.movementGait==='run'||active&&a.walking===false,stance=run?.56:.68,travel=run?28:22,offset=run?(side===end?0:.5):(side<0?(end>0?0:.5):(end>0?.25:.75)),phase=(((a.step||0)/.13/travel/scale+offset)%1+1)%1,t=active?phase:0;
   const sweep=travel*stance,sw=t<stance?0:(t-stance)/(1-stance),y=active?(t<stance?sweep*(.5-t/stance):sweep*(-.5+sw*sw*(3-2*sw))):0,lift=active&&t>=stance?Math.sin(Math.PI*sw)*(run?5:3):0;
   const x=side*5,root=[x,end*10,body-3],foot=[x,end*10+y,1+lift],dy=foot[1]-root[1],dz=foot[2]-root[2],length=Math.hypot(dy,dz)||1,ny=-dz/length,nz=dy/length;
   // Bounded lateral joint displacement, with independent distal hock in rear.
-  const knee=[x,root[1]+dy*.48+ny*(end>0?2.9:4.1),root[2]+dz*.48+nz*(end>0?2.9:4.1)];
+  const knee=[x,root[1]+dy*.48+ny*(end>0?.65:4.1),root[2]+dz*.48+nz*(end>0?.65:4.1)];
   const hock=end<0?[x,root[1]+dy*.75-ny*3.1,root[2]+dz*.75-nz*3.1]:null;
   return {root,knee,hock,foot,phase:t,stance:!active||t<stance};
  }
@@ -34,6 +35,12 @@ export function drawWildFauna(c,e,time,size=47){
  observeBabblefishCritter(c,e,{offset:size*.6,generic:true});
  if(e.kind==='arctic_fox')return drawArcticFox(c,e,time,size);
  if(e.kind==='river_otter')return drawOtter(c,e,time,size);
+ if(e.kind==='redwood_bear'){
+  const action=e.animationAction&&redwoodBearMotion.clips[e.animationAction]?e.animationAction:e.moving?(e.state==='flee'||e.movementGait==='run'?'run':'walk'):(e.fleeTime>0?'warning':'idle'),cl=redwoodBearMotion.clips[action],frame=Number.isFinite(e.playerFrame)?e.playerFrame:e.moving?(e.step||0)/.13*cl.length/(action==='run'?27:17):time*cl.fps;
+  c.save();c.translate(Math.round(e.x),Math.round(e.y));c.scale(size/47,size/47);c.imageSmoothingEnabled=false;
+  try{return drawRedwoodBearRig(c,{...e,atOrigin:true,noShadow:true,animationAction:action,playerFrame:frame},time);}finally{c.restore();}
+ }
+
  if(e.kind==='pig'||e.kind==='pig_spotted')return drawPig(c,e,time,size*.7);
  const deer=DEER_KINDS.includes(e.kind),shadowStag=e.kind==='shadow_stag',scorpion=e.kind==='scorpion',pal=scorpion?shell:shadowStag?shadowPal:deer?deerPal:fur,d=facingIndex(e.faceX,e.faceY),frozen=e.frozen>0||e.state==='snared',moving=e.moving&&!frozen;
  const t=frozen?0:(e.step||time*3),stride=moving?Math.sin(t*1.3)*4:0,bob=frozen?0:moving?Math.abs(Math.sin(t*1.3))*1.5:Math.sin(time*1.6)*.35,parts=[];
@@ -53,7 +60,7 @@ export function drawWildFauna(c,e,time,size=47){
   const fox=!deer,leg=deer?17:9,action=fox&&e.hp>0&&!frozen?e.animationAction:null,progress=Math.max(0,Math.min(1,e.poseTime||0));
   const swipe=action==='swipe'?Math.sin(progress*Math.PI):0,bite=action==='bite'?Math.sin(progress*Math.PI):0;
   const reach=bite*7,body=leg+6+bob-swipe*1.5-bite*2,head=deer?body+11:body+4+bite*2;
-  if(e.kind==='stag'||e.kind==='baby_deer'||e.kind==='mother_deer'||e.kind==='shadow_stag'){for(const side of [-1,1])for(const end of [-1,1]){const q=deerLegPose(e,side,end,body,s),p0=projectPoint(q.root,d),p1=projectPoint(q.knee,d),pf=projectPoint(q.foot,d),ph=q.hock?projectPoint(q.hock,d):null,depth=(p0.depth+pf.depth)*.5;const far=side*Math.sin(d*Math.PI/4)<-.15;parts.push({depth:far?Math.min(depth,projectPoint([0,0,body],d).depth-1):depth,paint:()=>{pixelLine(c,p0,p1,pal.shade,4);pixelLine(c,p0,p1,pal.body,2);pixelLine(c,p1,ph||pf,pal.shade,3);pixelLine(c,p1,ph||pf,pal.light,1);if(ph){pixelLine(c,ph,pf,pal.shade,2);pixelLine(c,ph,pf,pal.body,1);}c.fillStyle='#48382f';c.fillRect(Math.round(pf.x)-1,Math.round(pf.y)-1,3,2);c.fillStyle='#9d8060';c.fillRect(Math.round(pf.x)-1,Math.round(pf.y)-1,2,1);}});}}else for(const side of [-1,1])for(const end of [-1,1]){const x=side*5,y=end*(deer?10:11),swing=swipe||bite?0:stride*(side===end?1:-1),paw=side===1&&end===1?swipe:0,sweep=paw*Math.cos(progress*Math.PI)*10,knee=[x+sweep*.45,y+swing*.6+paw*3,leg*.5+Math.max(0,swing)*.4+paw*4],foot=[x+sweep,y+swing+paw*12,1+paw*7];line([x,y,body-3],knee,pal.shade,deer?3:4);line(knee,foot,pal.body,2);vol(foot,2.3,2.8,1.6,{...pal,body:deer?'#42382f':'#b5c8d3',light:deer?'#84725a':'#f7f5e7'});}
+  if(e.kind==='stag'||e.kind==='baby_deer'||e.kind==='mother_deer'||e.kind==='shadow_stag'){for(const side of [-1,1])for(const end of [-1,1]){const q=deerLegPose(e,side,end,body,s),p0=projectPoint(q.root,d),p1=projectPoint(q.knee,d),pf=projectPoint(q.foot,d),ph=q.hock?projectPoint(q.hock,d):null,depth=(p0.depth+pf.depth)*.5;const far=side*Math.sin(d*Math.PI/4)<-.15;parts.push({depth:far?Math.min(depth,projectPoint([0,0,body],d).depth-1):depth,paint:()=>{const rear=!!ph;pixelLine(c,p0,p1,pal.shade,rear?5:3.6);pixelLine(c,p1,ph||pf,pal.shade,rear?4:2.8);if(ph)pixelLine(c,ph,pf,pal.shade,3);pixelLine(c,p0,p1,pal.body,rear?3.7:2.5);pixelLine(c,p1,ph||pf,pal.body,rear?2.8:1.8);if(ph)pixelLine(c,ph,pf,pal.body,1.8);c.fillStyle='#48382f';c.fillRect(Math.round(pf.x)-1,Math.round(pf.y)-1,3,2);c.fillStyle='#9d8060';c.fillRect(Math.round(pf.x)-1,Math.round(pf.y)-1,2,1);}});}}else for(const side of [-1,1])for(const end of [-1,1]){const x=side*5,y=end*(deer?10:11),swing=swipe||bite?0:stride*(side===end?1:-1),paw=side===1&&end===1?swipe:0,sweep=paw*Math.cos(progress*Math.PI)*10,knee=[x+sweep*.45,y+swing*.6+paw*3,leg*.5+Math.max(0,swing)*.4+paw*4],foot=[x+sweep,y+swing+paw*12,1+paw*7];line([x,y,body-3],knee,pal.shade,deer?3:4);line(knee,foot,pal.body,2);vol(foot,2.3,2.8,1.6,{...pal,body:deer?'#42382f':'#b5c8d3',light:deer?'#84725a':'#f7f5e7'});}
   vol([0,-1,body],fox?7:7.5,fox?17:15,fox?7.5:8);
   vol([0,4,body-3],fox?5.5:5,10,3,{...pal,body:fox?'#fff6e6':'#ead0a2',light:'#fff6df'});
   if(fox){const sway=frozen?0:Math.sin(time*2+e.id)*2;line([0,-15,body],[sway,-27,body-3],pal.shade,7);vol([sway,-24,body-1],5.5,10,5.8);vol([sway,-31,body-2],4,5,4,{...pal,body:'#f8f5df',light:'#ffffff'});}

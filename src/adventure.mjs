@@ -1,3 +1,4 @@
+import {configureAdultDragon} from './dragon-adult-variants.mjs';
 import {spawnBlackHole,tickBlackHoles,blackHoleCapturesXP} from './black-hole-wand.mjs';
 import {dropOlthoiForgeMaterial} from './olthoi-forge-items.mjs';
 import {trainOutsideCombatBlocked} from './train-combat-shelter.mjs';
@@ -312,6 +313,7 @@ export function canSee(g, a) {
 }
 export const adventureMethods = {
   configureCreature(e, refresh = true) {
+    if(configureAdultDragon(e,creatures.dragon.stats,refresh)){e.faction=creatures.dragon.faction;return;}
     // Retire the old copper fox visual on fresh stock spawns without changing its saved identity, temperament, stats, encounter or population.
     if(!refresh&&e.kind==='fox'&&!e.rigOverride&&(!e.sprite||e.sprite==='fox'))e.sprite='forest_fox';
     // Retarget only fresh stock panthers; named actors, saved and custom rigs remain compatible.

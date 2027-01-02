@@ -77,7 +77,7 @@ export function regularSkeletonAttack(base,e){
  return base;
 }
 export function tickSpeciesCombat(g,e,dt,targets){
- let base=SPECIES_ATTACKS[e.kind];const cfg=creatures[e.kind];
+ let base=SPECIES_ATTACKS[e.kind]||(['beetle_amber','beetle_amethyst'].includes(e.kind)?SPECIES_ATTACKS.beetle:null);const cfg=creatures[e.kind];
  if(!base||e.combatRole||cfg?.edited&&!e.tickTockCrocodile&&!e.hornedKingPriest||e.faction==='ally'||e.controlledBy||e.hunterPet||e.pet)return false;
  if(e.hp<=0)return true;
  if(e.kind==='olthoi_classic_soldier'){

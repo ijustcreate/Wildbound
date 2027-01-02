@@ -27,7 +27,7 @@ export function crawlingHandGeometry(p,model,action,frame,actor={}){
 }
 export function drawCrawlingHand(c,p,d,model,action,frame,actor={}){
  const q=crawlingHandGeometry(p,model,action,frame,actor),pivot=q.palm,pp=v=>P(v,d);
- const f=(item)=>{const a=item.points.map(pp),w=item.w;for(let i=1;i<a.length;i++){link(c,a[i-1],a[i],w+1,ink);link(c,a[i-1],a[i],w,skin);link(c,{x:a[i-1].x-.45,y:a[i-1].y-.7},{x:a[i].x-.45,y:a[i].y-.7},Math.max(1,w*.32),light);if(i<3)dot(c,{x:a[i].x,y:a[i].y+.5},shadow);}dot(c,a[3],nail);};
+ const f=(item)=>{const a=item.points.map(pp),w=item.w;for(let i=1;i<a.length;i++){if(i!==1||Math.cos(d*Math.PI/4)<.3)link(c,a[i-1],a[i],w+1,ink);link(c,a[i-1],a[i],w,skin);link(c,{x:a[i-1].x-.45,y:a[i-1].y-.7},{x:a[i].x-.45,y:a[i].y-.7},Math.max(1,w*.32),light);if(i<3)dot(c,{x:a[i].x,y:a[i].y+.5},shadow);}dot(c,a[3],nail);};
  const digits=[...q.finger,q.thumb].sort((a,b)=>pp(a.points[2]).depth-pp(b.points[2]).depth),w=pp(q.wrist),st=pp(q.stump),end=pp(q.tip);
  const stump=()=>{link(c,w,st,7.2,ink);link(c,w,st,5.6,skin);link(c,w,st,2.2,light);disk(c,st,2.8,cut);link(c,st,end,3.5,ink);link(c,st,end,2.5,boneShade);link(c,{x:st.x-.4,y:st.y-.5},{x:end.x-.4,y:end.y-.5},1.35,bone);disk(c,end,1.6,bone);};
  // Palm is a compact beveled solid from top and lower bevel, not a large
@@ -40,6 +40,8 @@ export function drawCrawlingHand(c,p,d,model,action,frame,actor={}){
  for(let i=0;i<upper.length;i++){const j=(i+1)%upper.length;poly(c,[upper[i],upper[j],lower[j],lower[i]],shadow);}
  poly(c,upper,ink);poly(c,shape(outline.map(([x,y])=>[x*.84,y*.85]),1.5),skin);
  poly(c,shape([[-4,-3],[2,-4],[4,0],[2,2],[-3,1]],1.6),light);
+ // A continuous skin band crosses the front knuckle roots, eliminating the dark palm edge only where the four digits join.
+ if(Math.cos(d*Math.PI/4)>.3)poly(c,shape([[-5.1,3.25],[5.1,3.25],[4.9,5.35],[-4.9,5.35]],1.45),skin);
  for(let i=0;i<4;i++){const a=q.finger[i].points[0],b=pp(add(a,0,0,1));dot(c,b,glint);const h=pp(add(a,0,-2.0,1.8));dot(c,h,shadow);}
  for(const digit of digits)if(pp(digit.points[2]).depth>=pp(pivot).depth)f(digit);
  if(w.depth>=pp(pivot).depth)stump();

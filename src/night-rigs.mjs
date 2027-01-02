@@ -1,7 +1,7 @@
 import {drawNightStalkerPanther} from './night-stalker-panther.mjs';
 import {drawBurrowerPixels} from './burrower-pixels.mjs';
 import {drawCarrionPackNative} from './scavenger-crawler-art.mjs';
-import {MYSTERY_DOG_RIG,sampleMysteryDogPose} from './mystery-dog-motion.mjs';
+import {canineGaitPose} from './native-canine-gait.mjs';
 import {wildDrinkPose} from './wild-drink-pose.mjs';
 import {paintWildEye} from './night-wildlife.mjs';
 import {fitHerdRig} from './herd-motion.mjs';
@@ -409,15 +409,10 @@ export function drawNightRig(c, actor, time, model = nightMotions[actor.sprite] 
   if(kind==='carrion_pack'&&!actor.rigOverride&&!Object.keys(model.boneSprites||{}).length){
     const action=nightAction(kind,actor,model);
     if(!suppliedPose&&['stalk','walk','run','retreat'].includes(action)&&actor.hp>0){
-      // Retarget only locomotion from the existing articulated canine rig.
-      // Keep the original hyena skeleton, silhouette and bite clip intact.
-      const gait=action==='walk'||actor.walking||actor.movementGait==='walk'?'walk':action==='retreat'?'trot':'run',clip=MYSTERY_DOG_RIG.clips[gait];
-      const frame=Number.isFinite(actor.playerFrame)?actor.playerFrame:!actor.moving?time*clip.fps:(actor.step||0)/.13*clip.length/(gait==='walk'?28:38);
-      const dog=sampleMysteryDogPose({animationAction:gait,playerFrame:frame},time),rest=poseAt(model,'idle',0),p={};
-      for(const [key,value]of Object.entries(rest)){const donor=key,source=MYSTERY_DOG_RIG.joints[donor]?.position,at=dog[donor];
-       p[key]=source&&at?value.map((v,i)=>v+(at[i]-source[i])*(i===1?1.15:i===2?.95:1)):value.slice();}
-      // Rear knee uses the donor knee, not the forward-facing elbow. Paws
-      // retain the genuine canine alternating contact and swing heights.
+      // Accepted travel distance drives the actual native planted canine
+      // stance. Preserve the approved hyena rest geometry and attack poses.
+      const run=!(action==='walk'||actor.walking||actor.movementGait==='walk');
+      const rest=poseAt(model,'idle',0),p=canineGaitPose(model,rest,actor,{scale:creatureRenderSize(kind)/48,run,sweep:run?13.5:9.8});
       return drawCarrionPackNative(c,model,p,d);
     }
     return drawCarrionPackNative(c,model,pose,d);

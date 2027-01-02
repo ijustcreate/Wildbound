@@ -70,8 +70,20 @@ export function ashenVariantKeyPose(s,time=0,sample=ashenRigSample(s,time)){
  const footMin=Math.min((donor.toeL||donor.footL)[2],(donor.toeR||donor.footR)[2]),floor=jumping?footMin:m.floor;
  const q=Object.fromEntries(Object.entries(donor).map(([k,v])=>[k,[v[0]*m.scale,v[1]*m.scale,(v[2]-floor)*m.scale]]));
  for(const side of ['L','R'])if(!q['toe'+side])q['toe'+side]=[q['foot'+side][0],q['foot'+side][1]+4.5,q['foot'+side][2]-1.5];
+ // Human Warden only: fit a heavy armored frame to the same live native
+ // skeleton. Widen along its instantaneous shoulder axis, not screen x;
+ // preserve all clip phases, z/contact anchors and forward stride.
+ if(form==='human'){
+  const v=sub(q.shoulderR,q.shoulderL),n=Math.hypot(v[0],v[1])||1,axis=[v[0]/n,v[1]/n];
+  for(const [side,sign] of [['L',-1],['R',1]]){
+   for(const [joint,amount] of [['shoulder',4.5],['elbow',3.1],['hand',1.8],['hip',1.7],['knee',2.0],['foot',2.1],['toe',2.1]]){
+    const a=q[joint+side];if(a){a[0]+=axis[0]*sign*amount;a[1]+=axis[1]*sign*amount;}
+   }
+  }
+ }
+
  const shoulder=sub(q.shoulderR,q.shoulderL),yaw=Math.atan2(shoulder[1],shoulder[0]),roll=Math.atan2(shoulder[2],Math.hypot(shoulder[0],shoulder[1])),arms=side=>[...sub(q['elbow'+side],q.chest),...sub(q['hand'+side],q.chest)];
  const blade=form==='captain'&&q.swordTip&&q.swordGrip?unit(sub(q.swordTip,q.swordGrip)):SWING_ACTIONS.includes(action)?unit(combatWeaponVector(action,swordBladeTime(u,action),'sword','R')):[.28,.42,-.86];
- const wide=clamp(Math.hypot(...shoulder)/20,.61,.87),cape=[q.pelvis[0],q.pelvis[1]-17,7];
- return {hip:q.pelvis,chest:q.chest,head:q.head,yaw,roll,headRoll:0,lf:q.footL,rf:q.footR,lk:q.kneeL,rk:q.kneeR,left:arms('L'),right:arms('R'),blade,cape,flare:s.boss.moving?3:0,spell:['cast','battle_cry'].includes(action)?Math.sin(Math.PI*u):0,absolute:q,armor:{width:wide,pauldron:form==='captain'?5.5:6.3,form}};
+ const wide=form==='human'?clamp(Math.hypot(...shoulder)/20,1.15,1.43):clamp(Math.hypot(...shoulder)/20,.61,.87),cape=[q.pelvis[0],q.pelvis[1]-17,7];
+ return {hip:q.pelvis,chest:q.chest,head:q.head,yaw,roll,headRoll:0,lf:q.footL,rf:q.footR,lk:q.kneeL,rk:q.kneeR,left:arms('L'),right:arms('R'),blade,cape,flare:s.boss.moving?3:0,spell:['cast','battle_cry'].includes(action)?Math.sin(Math.PI*u):0,absolute:q,armor:{width:wide,pauldron:form==='human'?10.6:form==='captain'?5.5:6.3,form}};
 }

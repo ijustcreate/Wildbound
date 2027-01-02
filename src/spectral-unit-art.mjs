@@ -21,9 +21,18 @@ function limbRank(p){return ['L','R'].sort((a,b)=>(p['hand'+a].depth+p['shoulder
 function hoodShell(c,h,d,pal,wraith=false){
  const back=d>=3&&d<=5,side=d===2||d===6,turn=Math.round(-Math.sin(d*Math.PI/4)*3),w=side?6:8,x=h.x,y=h.y;
  const point=projectPoint([0,-7,7],d),tx=Math.round(point.x),ty=Math.min(-9,Math.round(point.y));
+ if(wraith){
  poly(c,[[x-w,y+3],[x-w-1,y-4],[x-w+2,y-9],[x+(wraith?tx:0),y+(wraith?ty-3:-12)],[x+w-3,y-8],[x+w+1,y-3],[x+w,y+4],[x+2,y+7],[x-3,y+7]],pal.ink);
  poly(c,[[x-w+1,y+2],[x-w,y-4],[x-w+3,y-8],[x+(wraith?tx:0),y+(wraith?ty-1:-10)],[x+w-3,y-7],[x+w,y-2],[x+w-1,y+3],[x+2,y+6],[x-3,y+6]],pal.body);
  poly(c,[[x-w+1,y-4],[x-w+3,y-8],[x+(wraith?tx:0),y+(wraith?ty-1:-10)],[x+w-2,y-6],[x+1,y-7],[x-w+3,y]],pal.light);
+ }else{
+  // Rounded cloth crown and draping curved cheek edge with intentional one-pixel steps.
+  poly(c,[[x-w+2,y+5],[x-w,y+2],[x-w-1,y-2],[x-w,y-6],[x-w+3,y-10],[x-2,y-12],[x+2,y-12],[x+w-3,y-10],[x+w,y-6],[x+w+1,y-2],[x+w,y+2],[x+w-2,y+5],[x+2,y+7],[x-2,y+7]],pal.ink);
+  poly(c,[[x-w+3,y+4],[x-w+1,y+1],[x-w,y-2],[x-w+1,y-6],[x-w+4,y-9],[x-2,y-11],[x+2,y-11],[x+w-4,y-9],[x+w-1,y-6],[x+w,y-2],[x+w-1,y+2],[x+w-3,y+4],[x+2,y+6],[x-2,y+6]],pal.body);
+  poly(c,[[x-w+1,y-5],[x-w+4,y-9],[x-2,y-11],[x+2,y-11],[x+w-4,y-9],[x+2,y-8],[x-2,y-8],[x-w+3,y-3]],pal.light);
+  line(c,on(h,-w+3,1),on(h,-3,5),1,pal.shade);
+ }
+
  if(back){line(c,on(h,turn-1,-7),on(h,turn+1,5),2,pal.shade);line(c,on(h,turn-2,-5),on(h,turn,4),1,pal.light);return;}
  const cx=x+turn,rx=side?4:5;
  poly(c,[[cx-rx,y-2],[cx-rx+1,y-5],[cx,y-7],[cx+rx-1,y-5],[cx+rx,y-1],[cx+rx-1,y+3],[cx+2,y+5],[cx-3,y+5],[cx-rx,y+1]],wraith?G.face:N.ink);
@@ -44,8 +53,14 @@ function hoodShell(c,h,d,pal,wraith=false){
 function mantle(c,p,d,pal,wraith=false){
  const b=p.pelvis,u=p.chest,sl=p.shoulderL,sr=p.shoulderR,w=d===2||d===6?5:8,x=u.x,y=u.y;
  const hem={x:b.x+(wraith?Math.round((u.x-b.x)*.25):0),y:b.y+(wraith?8:11)},hw=wraith?Math.max(3,w-3):w;
+ if(wraith){
  poly(c,[[x-w-1,y-4],[x+w+1,y-4],[hem.x+hw+1,hem.y-2],[hem.x+3,hem.y+3],[hem.x,hem.y],[hem.x-3,hem.y+2],[hem.x-hw-1,hem.y-1]],pal.ink);
  poly(c,[[x-w,y-3],[x+w,y-3],[hem.x+hw,hem.y-2],[hem.x+2,hem.y+1],[hem.x,hem.y-1],[hem.x-3,hem.y+1],[hem.x-hw,hem.y-1]],pal.body);
+ }else{
+  poly(c,[[x-w-1,y-1],[x-w,y-4],[x-3,y-6],[x+3,y-6],[x+w,y-4],[x+w+1,y-1],[x+w-1,y+3],[hem.x+hw+1,hem.y-3],[hem.x+hw-1,hem.y],[hem.x+3,hem.y+3],[hem.x,hem.y],[hem.x-3,hem.y+2],[hem.x-hw-1,hem.y-1]],pal.ink);
+  poly(c,[[x-w,y-1],[x-w+1,y-3],[x-3,y-5],[x+3,y-5],[x+w-1,y-3],[x+w,y-1],[x+w-2,y+3],[hem.x+hw,hem.y-3],[hem.x+hw-2,hem.y-1],[hem.x+2,hem.y+1],[hem.x,hem.y-1],[hem.x-3,hem.y+1],[hem.x-hw,hem.y-1]],pal.body);
+ }
+
  poly(c,[[x-w+2,y-2],[x-1,y],[hem.x-2,hem.y-2],[hem.x-hw+1,hem.y-2]],pal.shade);
  line(c,on(u,-w+2,-2),on(hem,-hw+2,-1),2,pal.light);line(c,on(u,w-2,-2),on(hem,hw-2,-1),1,pal.shade);
  if(!wraith){
@@ -82,7 +97,7 @@ function staff(c,g,t,casting){
 export function drawNecromancerNative(c,actor,time,pose,d){
  const p=proj(pose,d),rank=limbRank(p),geo=necromancerStaffGeometry(p,d),b=p.pelvis,top=p.chest;
  const casting=actor.hp>0&&(actor.animationAction==='cast'||actor.summonPulse>0||actor.healEffect>0||actor.speciesCombat?.support&&actor.speciesCombat?.phase==='windup');
- const arm=side=>{const h=side==='R'?geo.hand:p.handL;sleeve(c,p['shoulder'+side],p['elbow'+side],h,N,5);rect(c,h.x-2,h.y-2,4,4,N.ink);rect(c,h.x-1,h.y-2,3,3,N.boneShade);if(side==='R')staff(c,geo,time,casting);};
+ const arm=side=>{const h=side==='R'?geo.hand:p.handL;const sh=p['shoulder'+side],el=p['elbow'+side];line(c,sh,el,7,N.ink);line(c,el,h,6,N.ink);poly(c,[[sh.x-3,sh.y],[sh.x-2,sh.y-3],[sh.x+1,sh.y-4],[sh.x+3,sh.y-2],[sh.x+3,sh.y+2],[sh.x+1,sh.y+3],[sh.x-2,sh.y+2]],N.shade);line(c,sh,el,5,N.shade);line(c,el,h,4,N.body);line(c,on(sh,-1,-1),on(el,-1,-1),2,N.light);line(c,on(el,-1,-1),on(h,-1,-1),1,N.light);poly(c,[[h.x-2,h.y-1],[h.x-1,h.y-3],[h.x+1,h.y-3],[h.x+2,h.y-1],[h.x+2,h.y+1],[h.x,h.y+2],[h.x-2,h.y+1]],N.ink);rect(c,h.x-1,h.y-2,3,3,N.boneShade);if(side==='R')staff(c,geo,time,casting);};
  // Tattered cloak follows pelvis and existing foot motion, no double draw.
  const w=d===2||d===6?6:10,drift=Math.sin(time*4)*(actor.moving?2:1);
  poly(c,[[top.x-w,top.y-4],[top.x+w,top.y-4],[b.x+w+drift,b.y+18],[b.x+3,b.y+15],[b.x-2,b.y+19],[b.x-w+drift,b.y+16]],N.ink);
@@ -93,14 +108,14 @@ export function drawNecromancerNative(c,actor,time,pose,d){
 function claw(c,h,e,side,pal){
  // Three individually separated curling fingers follow the wrist direction.
  let dx=h.x-e.x,dy=h.y-e.y,l=Math.hypot(dx,dy);if(l<2){dx=side==='L'?-1:1;dy=3;l=Math.hypot(dx,dy);}
- let ux=dx/l,uy=dy/l,px=-uy,py=ux;
+ let ux=dx/l,uy=dy/l,px=-uy,py=ux;const size=.77,point=(x,y)=>on(h,x*size,y*size);
  // The mitten root has a continuous solid silhouette; each claw has its
  // own separated tip and curved distal knuckle, not overlapping squares.
- poly(c,[[h.x-3,h.y-2],[h.x+2,h.y-2],[h.x+3,h.y+1],[h.x+1,h.y+3],[h.x-3,h.y+2]],pal.ink);
- rect(c,h.x-2,h.y-1,4,3,pal.light);
+ poly(c,[[-3,-2],[2,-2],[3,1],[1,3],[-3,2]].map(([x,y])=>[h.x+x*size,h.y+y*size]),pal.ink);
+ rect(c,h.x-1.5,h.y-1,3,2,pal.light);
  for(let i=-1;i<=1;i++){
-  const r=on(h,ux*1.8+px*i*2,uy*1.8+py*i*2),m=on(h,ux*(5+(i===0?1:0))+px*i*3.2,uy*(5+(i===0?1:0))+py*i*3.2);
-  const tip=on(h,ux*(8+(i===0?1:0))+px*(i*3.8-.9),uy*(8+(i===0?1:0))+py*(i*3.8-.9));
+  const r=point(ux*1.8+px*i*2,uy*1.8+py*i*2),m=point(ux*(5+(i===0?1:0))+px*i*3.2,uy*(5+(i===0?1:0))+py*i*3.2);
+  const tip=point(ux*(8+(i===0?1:0))+px*(i*3.8-.9),uy*(8+(i===0?1:0))+py*(i*3.8-.9));
   line(c,r,m,2,pal.ink);line(c,m,tip,2,pal.ink);line(c,r,m,1,pal.light);line(c,m,tip,1,pal.body);rect(c,tip.x,tip.y,1,1,pal.glow);
  }
 }

@@ -53,18 +53,33 @@ export function drawNativeMonkey(c,a,time,model,pose,d,action,frame,supplied=fal
  const volume=(v,rx,ry,rz,palette=pal,bias=0)=>{parts.push([q(v).depth+bias,()=>pixelVolume(c,v,rx,ry,rz,d,palette)]);};
  const segment=(v,w,width,color=pal.body,bias=0)=>{const u=q(v),z=q(w);parts.push([(u.depth+z.depth)*.5+bias,()=>{pixelLine(c,u,z,pal.outline,width+1.4);pixelLine(c,u,z,color,width);if(width>=3)pixelLine(c,{x:u.x-.5,y:u.y-.6},{x:z.x-.5,y:z.y-.6},pal.light,1);}]);};
  const tail=monkeyTailPoints(p);
- for(let i=1;i<tail.length;i++)segment(tail[i-1],tail[i],2.6-1.05*i/tail.length,pal.body);
- // Every limb root is inside an opaque anatomical volume. Independent depth
- // per physical segment keeps near palms/feet over belly, far ones behind it.
+ // Paint each anatomical chain as one connected silhouette before its
+ // material pass. Outlines are not re-drawn at every internal joint.
+ const chain=(pts,widths,colors,bias=0,depth=null)=>{
+  const joints=pts.map(q);
+  parts.push([depth??(joints.reduce((n,v)=>n+v.depth,0)/joints.length+bias),()=>{
+   for(let i=1;i<joints.length;i++)pixelLine(c,joints[i-1],joints[i],pal.outline,widths[i-1]+1.2);
+   for(let i=1;i<joints.length;i++)pixelLine(c,joints[i-1],joints[i],colors[i-1],widths[i-1]);
+  }]);
+ };
+ const torsoDepth=(q(p.pelvis).depth+q(p.chest).depth)*.5;
+ chain(tail,tail.slice(1).map((_,i)=>2.7-1.05*(i+1)/tail.length),tail.slice(1).map(()=>pal.body),0,Math.min(q(p.tailBase).depth,torsoDepth)-.7);
+ const connected={...pal,outline:pal.shade},joined={...pal,outline:pal.body};
  for(const side of ['L','R']){
   const h=p['hip'+side],k=p['knee'+side],f=p['foot'+side],s=p['shoulder'+side],e=p['elbow'+side],hand=p['hand'+side];
-  volume(h,2.6,2.8,3.4);segment(h,k,3.2);segment(k,f,2.5,pal.shade);volume(f,2.1,3.0,1.4,facePal,.2);
-  volume(s,2.7,2.6,3.0);segment(s,e,3.2);segment(e,hand,2.5,pal.body);volume(hand,2.0,1.8,2.1,facePal,.2);
+  // Root lies in torso; a far limb must never put a dark border across the body.
+  const far=sideSign(side)*Math.sin(d*Math.PI/4)<-.08;
+  const legDepth=far?Math.min(q(h).depth,torsoDepth)-.4:Math.max(q(h).depth,q(k).depth)+.12;
+  const armDepth=far?Math.min(q(s).depth,torsoDepth)-.4:Math.max(q(s).depth,q(e).depth)+.12;
+  volume(h,2.6,2.8,3.4,connected,far?-.5:0);
+  chain([h,k,f],[3.4,2.8],[pal.body,pal.body],0,legDepth);volume(f,2.1,3.0,1.4,facePal,.2);
+  volume(s,2.7,2.6,3.0,connected,far?-.5:0);
+  chain([s,e,hand],[3.6,2.8],[pal.body,pal.body],0,armDepth);volume(hand,2.0,1.8,2.1,facePal,.2);
  }
- volume(p.pelvis,5.0,4.0,5.0);
- volume(mix(p.pelvis,p.chest,.52),5.4,4.3,6.4);
- volume(p.chest,5.8,4.0,5.1);
- volume(add(p.chest,0,3, -1.7),4.0,2.0,5.0,facePal,.1);
+ volume(p.pelvis,5.0,4.0,5.0,connected);
+ volume(mix(p.pelvis,p.chest,.52),5.4,4.3,6.4,joined);
+ volume(p.chest,5.8,4.0,5.1,connected);
+ volume(add(p.chest,0,3,-1.7),4.0,2.0,5.0,{...facePal,outline:facePal.shade},.1);
  // Head silhouette is a single shaded cranial volume, facial patch forward.
  volume(add(p.head,0,-.4,-1.1),2.9,2.9,4.2);
  for(const side of ['L','R'])if(visible('ear'+side)){const ear=p['ear'+side];volume(ear,2.25,1.5,2.6,dark);volume(add(ear,sideSign(side)*.6,.45,0),1.4,1.0,1.6,facePal,.08);}

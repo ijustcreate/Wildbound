@@ -1,6 +1,8 @@
 import {projectPoint,poseAt} from './player-motion.mjs';
 import {weightedGolemPose} from './golem-weighted-pose.mjs';
+import {heavyGolemStrikePose} from './golem-heavy-strike-pose.mjs';
 import {pixelPolygon,pixelLine} from './pixel-shapes.mjs';
+import {solveTwoBone} from './ik.mjs';
 const clamp=t=>Math.max(0,Math.min(1,t));
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s),mid=(a,b,t=.5)=>add(a,mul(sub(b,a),t));
 const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>mul(v,1/(Math.hypot(...v)||1));
@@ -27,7 +29,7 @@ export function earthenConstructPose(model,actor,time,provided,stats){
    const t=Math.max(0,stats.recovery-ai.timer);action=t<.24?((ai.aim?.duration||0)>stats.windup*1.1?'special':'attack'):'recover';clip=model.clips[action]||clip;frame=(t<.24?.43+.57*clamp(t/.24):clamp((t-.24)/Math.max(.01,stats.recovery-.24)))*(clip.length-1);
   }else frame=time*clip.fps;
  }
- return poseAt(model,action,frame);
+ return heavyGolemStrikePose(model,poseAt(model,action,frame),actor,stats);
 }
 function hull(points){
  const pts=points.slice().sort((a,b)=>a.x-b.x||a.y-b.y),cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x),a=[],b=[];
@@ -104,6 +106,23 @@ export function drawEarthenGolem(c,actor,time,model,pose,d,material){
  const p=weightedGolemPose(Object.fromEntries(Object.entries(pose).map(([n,v])=>[n,v.map((x,i)=>x*scale[i])])),model,actor,time,material==='wood'?'wood':material==='mud'?'mud':'stone');
  // A hunch lowers the head into the powerful shoulders of stone and mud.
  if(material==='mud')p.head=pt(p.head,0,3.4,-5.4);else if(material==='stone')p.head=pt(p.head,0,1.7,Math.min(-3,(p.shoulderL[2]+p.shoulderR[2])*.5+2.8-p.head[2]));
+ let heldRock=null;
+ if(material==='stone'&&actor.hp>0){
+  const lift=actor.state==='rocklift'||actor.boulderReady||actor.rockGrabCharge>0;
+  const thrown=actor.throwTime>0||Number.isFinite(actor.golemRockReleaseAt)&&time-actor.golemRockReleaseAt>=0&&time-actor.golemRockReleaseAt<.48;
+  if(lift){
+   const t=actor.boulderReady?1:actor.controlledBy!=null?clamp(actor.rockGrabCharge||0):clamp(1-(actor.timer||0)/.8),rise=clamp((t-.24)/.65),smoothRise=rise*rise*(3-2*rise);
+   const tuck=1-smoothRise,center=[0,19-4*smoothRise,4+42*smoothRise];
+   for(const key of ['pelvis','chest','head','shoulderL','shoulderR'])if(p[key])p[key]=pt(p[key],0,tuck*5,-tuck*8);
+   for(const side of ['L','R']){const sign=side==='L'?-1:1,sh=p['shoulder'+side],el=p['elbow'+side],h=p['hand'+side],target=pt(center,sign*7,0,0),pole=pt(sh,sign*8,5,-3);const sol=solveTwoBone(sh,pole,h,target,[Math.hypot(...sub(el,sh)),Math.hypot(...sub(h,el))]);p['elbow'+side]=sol.mid;p['hand'+side]=sol.end;}
+   // Native contact points determine the lifted boulder center, so there is
+   // no floating disconnected marker. Early stone emerges at ground level.
+   const grip=mid(p.handL,p.handR);heldRock=mid(center,grip,clamp(t*3));heldRock[2]=Math.max(4,heldRock[2]);
+  }else if(thrown){
+   const t=actor.throwTime>0?1-actor.throwTime/.48:clamp((time-actor.golemRockReleaseAt)/.48),snap=1-clamp(t);
+   for(const side of ['L','R']){const sign=side==='L'?-1:1,sh=p['shoulder'+side],el=p['elbow'+side],h=p['hand'+side],target=mid(h,pt(sh,sign*4,24,-5),snap),sol=solveTwoBone(sh,pt(sh,sign*7,5,-2),h,target,[Math.hypot(...sub(el,sh)),Math.hypot(...sub(h,el))]);p['elbow'+side]=sol.mid;p['hand'+side]=sol.end;}
+  }
+ }
  const queue=[],project=v=>projectPoint(v,d),seen=n=>model.visibility?.[n]?.[d]!==false;
  const q=(bone,center,fn,gap=0)=>{if(seen(bone))queue.push({depth:dot(center,ray)+gap,fn});};
  const rock=(name,center,axis,rx,ry,len,seed,texture=true)=>{const b=boulder(center,axis,rx,ry,len,seed,material);q(name,center,()=>drawBoulder(c,{...b,seed,texture},d,ray,pal,material,time));};
@@ -135,6 +154,7 @@ export function drawEarthenGolem(c,actor,time,model,pose,d,material){
    rock('hand'+side,hand,sub(elbow,hand),5.6*width,5.1*width,8.7*width,seed+9);
   }
  }
+ if(heldRock){const b=boulder(heldRock,[0,0,1],7.7,7.2,13.3,119,'stone'),soilStone={...pal,ink:'#343329',deep:'#4d493b',shade:'#666050',body:'#938774',light:'#c7b99d',edge:'#e4d5b6'};q('chest',heldRock,()=>drawBoulder(c,{...b,seed:119,texture:true},d,ray,soilStone,'stone',time),.7);}
  const torso=mid(p.pelvis,p.chest,.58);
  if(wood){
   q('chest',torso,()=>barkSegment(c,project(pt(p.chest,0,0,4)),project(pt(p.pelvis,0,0,-1)),10.0,6.4,pal,23));
