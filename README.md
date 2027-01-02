@@ -6,11 +6,11 @@ A pixel adventure for one to four local players. Gather your party, roll the liv
 
 ## Current Alpha · 332
 
-**[Regular Web Alpha 333](https://ijustcreate.github.io/Wildbound/alpha/)** · **[Alpha 333 Handheld](https://ijustcreate.github.io/Wildbound-Handheld/alpha-handheld/)** · [Handheld repository](https://github.com/ijustcreate/Wildbound-Handheld)
+**[Regular Web Alpha 334](https://ijustcreate.github.io/Wildbound/alpha/)** · **[Alpha 334 Handheld](https://ijustcreate.github.io/Wildbound-Handheld/alpha-handheld/)** · [Handheld repository](https://github.com/ijustcreate/Wildbound-Handheld)
 
-Alpha 333 includes cumulative native creature, environment, lighting, gameplay and controller refinements, with matched browser and desktop source checkpoints. Existing movement, co-op, arcade, world streaming and save namespaces are preserved. [Alpha 332 immutable archive](https://github.com/ijustcreate/Wildbound/tree/5112e25d83964391425c4896a62c2f822263c75b/releases/alphav0.332).
+Alpha 334 includes cumulative native creature, environment, lighting, gameplay and controller refinements, with matched browser and desktop source checkpoints. Existing movement, co-op, arcade, world streaming and save namespaces are preserved. [Alpha 332 immutable archive](https://github.com/ijustcreate/Wildbound/tree/5112e25d83964391425c4896a62c2f822263c75b/releases/alphav0.332).
 
-The game is an AI-assisted independent project by Felix Embree. It remains an **active Alpha**: reference-system and browser QA do not imply every device is performance-certified. Both current editions share the Alpha 333 game revision while keeping their own local saves; the handheld browser targets 720 × 480. Original work is intended to be freely shareable, but third-party content and licensing terms are not represented as a blanket open-source license. No raw archival game client or proprietary donor assets are distributed with this update.
+The game is an AI-assisted independent project by Felix Embree. It remains an **active Alpha**: reference-system and browser QA do not imply every device is performance-certified. Both current editions share the Alpha 334 game revision while keeping their own local saves; the handheld browser targets 720 × 480. Original work is intended to be freely shareable, but third-party content and licensing terms are not represented as a blanket open-source license. No raw archival game client or proprietary donor assets are distributed with this update.
 
 ## Getting started and local co-op
 
